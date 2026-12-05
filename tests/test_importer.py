@@ -1,0 +1,55 @@
+"""Regression tests for the pinned split archive import. No network."""
+import hashlib
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("branding", ROOT / "tools/prepare-branding.py")
+branding = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(branding)
+
+class OriginalAssets(unittest.TestCase):
+    def test_exact_originals_and_runtime_selection(self):
+        entries = branding.read_packages()
+        self.assertEqual(len(entries), 122)
+        selected = branding.runtime_assets(entries)
+        self.assertEqual(len(selected), 45)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for name in [branding.ICON, *(p[0] for p in branding.PARTS)]:
+                (root / name).write_bytes((ROOT / name).read_bytes())
+            branding.build(root)
+            actual = {str(p.relative_to(root / "public")): p.read_bytes()
+                      for p in (root / "public").rglob("*") if p.is_file()}
+            self.assertEqual(actual, selected)
+            self.assertFalse(any(".zip" in p or p.endswith((".py", ".html")) for p in actual))
+
+    def test_missing_part_and_tampering(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / branding.ICON).write_bytes((ROOT / branding.ICON).read_bytes())
+            with self.assertRaisesRegex(ValueError, "Missing"):
+                branding.original_archives(root)
+            part, size, digest = branding.PARTS[0]
+            data = bytearray((ROOT / part).read_bytes())
+            data[-1] ^= 1
+            (root / part).write_bytes(data)
+            with self.assertRaisesRegex(ValueError, "hash mismatch"):
+                branding.original_archives(root)
+            self.assertFalse((root / "public").exists())
+
+    def test_wrong_length_and_symlink(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / branding.ICON).write_bytes(b"bad")
+            with self.assertRaisesRegex(ValueError, "size mismatch"):
+                branding.original_archives(root)
+            (root / branding.ICON).unlink()
+            (root / branding.ICON).symlink_to(ROOT / branding.ICON)
+            with self.assertRaisesRegex(ValueError, "unsafe"):
+                branding.original_archives(root)
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

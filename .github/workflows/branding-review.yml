@@ -7,6 +7,7 @@ on:
       - 'tools/**'
       - 'tests/**'
       - 'archives/**'
+      - 'Vayad-*.zip*'
       - 'package*.json'
       - 'vercel.json'
       - '.github/workflows/branding-review.yml'
@@ -34,6 +35,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - run: python3 tests/test_importer.py
       - run: python3 tools/prepare-branding.py
       - run: npm ci --ignore-scripts
       - run: npm run build
