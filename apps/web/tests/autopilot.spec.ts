@@ -19,6 +19,20 @@ test('composer quick-create menu and tab motion are keyboard reachable', async (
   expect(await icon.evaluate(el => getComputedStyle(el).animationName)).toBe('tab-pop');
 });
 
+test('composer expands for typing and never swallows the next tap', async ({page}) => {
+  await page.goto('/');
+  const field = page.getByLabel('Ask AI or create an invoice');
+  await field.click();
+  await expect(page.locator('form.composer')).toHaveClass(/expanded/);
+  await expect(page.getByText('Assistant Offline')).toBeVisible();
+  await page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Clients'}).click();
+  await expect(page).toHaveURL(/#clients$/);
+  await expect(page.locator('form.composer')).not.toHaveClass(/expanded/);
+  await field.click();
+  await page.getByRole('button', {name: 'Create', exact: true}).click();
+  await expect(page.getByRole('menu', {name: 'Create'})).toBeVisible();
+});
+
 test('overview figures come from the API, not the design mock-ups', async ({page}) => {
   await page.goto('/');
   const card = page.getByRole('article', {name: 'Total collected'});

@@ -55,7 +55,9 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   await expect(page.getByRole('status').filter({hasText:'Saved to your workspace'})).toBeVisible();
   expect(stored).toBe(true);
   expect(refreshed).toBe(true);
-  await page.getByRole('navigation').getByRole('button',{name:'Clients',exact:true}).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog',{name:'Review draft'})).toBeHidden();
+  await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:'Clients',exact:true}).click();
   await page.getByRole('button',{name:'Add client'}).click();
   let dialog=page.getByRole('dialog');
   await dialog.getByLabel('Client name').fill('Studio North');

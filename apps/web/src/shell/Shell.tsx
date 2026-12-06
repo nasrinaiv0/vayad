@@ -1,5 +1,4 @@
 import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode} from 'react';
-import {flushSync} from 'react-dom';
 import {FileText, LayoutGrid, ScanLine, Search, Settings, Sparkles, UserPlus} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
 import {CardsSoft, HomeSoft, MicSoft, PeopleSoft, PlusSoft, SendSoft, StackSoft} from '../components/ui/SoftIcons';
@@ -30,18 +29,10 @@ export function Header({identity, onAccount, onSearch, onSettings}: {identity: I
 
 export type QuickAction = 'invoice' | 'client' | 'templates';
 
-/** Runs a layout change as a GPU snapshot morph where supported; instant otherwise. */
-function morph(update: () => void) {
-  if (typeof document.startViewTransition !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    update();
-    return;
-  }
-  document.startViewTransition(() => flushSync(update));
-}
-
 export function Composer({onSubmit, onQuick}: {onSubmit: (prompt: string) => void; onQuick: (action: QuickAction) => void}) {
   const [value, setValue] = useState('');
   const [focused, setFocused] = useState(false);
+  const [touched, setTouched] = useState(false);
   const [menu, setMenu] = useState(false);
   const plus = useRef<HTMLButtonElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -80,11 +71,12 @@ export function Composer({onSubmit, onQuick}: {onSubmit: (prompt: string) => voi
   const item = (label: string, icon: typeof FileText, action: QuickAction): ReactNode =>
     <button type="button" role="menuitem" onClick={() => quick(action)}><span className="quick-icon"><Icon as={icon} size={18}/></span>{label}</button>;
 
+  // Only the text field expands the composer; buttons never trigger a layout change mid-tap.
   return <div className="composer-wrap" ref={wrap}
-    onFocus={() => { if (!focused) morph(() => setFocused(true)); }}
+    onFocus={event => { if (event.target instanceof HTMLTextAreaElement) { setFocused(true); setTouched(true); } }}
     onBlur={event => {
       if (event.relatedTarget instanceof Node && wrap.current?.contains(event.relatedTarget)) return;
-      if (focused) morph(() => setFocused(false));
+      setFocused(false);
     }}>
     {menu && <div className="quick-menu" role="menu" aria-label="Create">
       {item('New invoice', FileText, 'invoice')}
@@ -92,7 +84,7 @@ export function Composer({onSubmit, onQuick}: {onSubmit: (prompt: string) => voi
       {item('Browse templates', LayoutGrid, 'templates')}
       <button type="button" role="menuitem" disabled aria-describedby="scan-soon"><span className="quick-icon"><Icon as={ScanLine} size={18}/></span>Scan document<span className="soon" id="scan-soon">Soon</span></button>
     </div>}
-    <form className={'composer' + (expanded ? ' expanded' : '')} onSubmit={submit} aria-label="Assistant">
+    <form className={'composer' + (expanded ? ' expanded' : touched ? ' settled' : '')} onSubmit={submit} aria-label="Assistant">
       <label className="visually-hidden" htmlFor="composer-input">Ask AI or create an invoice</label>
       <textarea id="composer-input" className="composer-field" rows={1} value={value} onChange={event => setValue(event.target.value)} onKeyDown={onKeyDown}
         placeholder="Ask AI or create an invoice…" maxLength={500} autoComplete="off" enterKeyHint="send" spellCheck/>

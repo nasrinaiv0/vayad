@@ -76,11 +76,11 @@ Screens: Home (period selector, KPI icon tiles, recent, upcoming automation, rec
 
 Shell: avatar header; composer pill morphs into a card on focus/typing (View Transitions, instant fallback); dock is icon-only with soft filled icons (home, two cards, stack, people), sliding spring pill and tap pop; all motion transform/opacity and disabled under reduced motion.
 
-Local evidence: `npx playwright test` 41/43 pass (see §8). Screenshots generated under `artifacts/` (git-ignored).
+Local evidence: `npx playwright test` 44/44 pass (Chromium, axe WCAG 2.2 AA at 320/390/834/1440 in light and dark). Screenshots generated under `artifacts/` (git-ignored).
 
 ## 8. Continuation checklist (next session)
 
-1. Fix remaining browser tests: `autopilot.spec.ts › composer quick-create menu` (disabled "Scan document" menuitem locator) and `private-drafts.spec.ts` (times out with `page.clock` + 300 ms totals debounce; consider `page.clock.runFor` after each edit or removing the clock where unnecessary).
+1. ~~Fix remaining browser tests~~ DONE: the composer test exposed a real bug (a View Transition on focus swallowed the first tap on "+" or a dock tab); replaced with GPU-only CSS keyframes and added a regression test. The private-draft test now closes the modal Review dialog before navigating.
 2. Regenerate the 78 original-vs-actual screenshots (13 screens × 3 devices × 2 themes) with `artifacts` capture scripts; attach to PR; owner visual approval for new automation UI.
 3. Template catalog: add category metadata (hotel, restaurant, retail, services) to drive the reference's category chips; keep free/premium entitlement tests.
 4. DB: write `supabase/tests/automation.sql` (RLS cross-tenant, viewer limits, immutable snapshot/rule version, idempotency key, single allocation per payment, numbering) and a two-session `claim_jobs` race script; add to CI `draft-isolation`. Load the `supabase-postgres-best-practices` skill first; review `SECURITY DEFINER` helpers against it.

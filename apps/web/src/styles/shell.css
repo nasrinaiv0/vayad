@@ -46,7 +46,6 @@
 /* ---- Composer: pill that morphs into a card on focus or typing ------------------------------------ */
 .composer-wrap { position: relative; width: min(100%, 680px); }
 .composer {
-  view-transition-name: composer;
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'plus field action';
   align-items: center; column-gap: 6px; min-height: 60px; padding: 6px;
   border-radius: 30px; background: var(--surface);
@@ -95,9 +94,14 @@
 .composer-mode b { color: var(--text); font-weight: 600; }
 .composer-mode svg { color: var(--accent-text); }
 @keyframes mode-in { from { opacity: 0; transform: translateX(-6px); } }
-::view-transition-group(composer) { animation-duration: 320ms; animation-timing-function: var(--ease-spring); }
-::view-transition-old(composer), ::view-transition-new(composer) { height: 100%; animation-duration: 220ms; animation-timing-function: var(--ease-out); }
-:root { view-transition-name: none; }
+/* Morph: GPU-only keyframes (transform/opacity) that never block taps, unlike view transitions. */
+.composer { transform-origin: 50% 100%; }
+.composer.expanded { animation: composer-grow 320ms var(--ease-spring); }
+.composer.expanded .composer-field { animation: field-in 260ms var(--ease-out); }
+.composer.settled { animation: composer-settle 280ms var(--ease-spring); }
+@keyframes composer-grow { from { transform: scale(.96, .62); opacity: .85; } }
+@keyframes field-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes composer-settle { from { transform: scale(1.03, 1.5); opacity: .9; } }
 
 .quick-menu {
   position: absolute; left: 6px; bottom: calc(100% + 8px); z-index: 20; min-width: 220px; padding: 6px; display: grid;
