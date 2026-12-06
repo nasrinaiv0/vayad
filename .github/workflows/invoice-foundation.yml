@@ -2,7 +2,7 @@ name: Invoice foundation
 on:
   pull_request:
   push:
-    branches: [main, feat/invoice-draft-foundation, feat/invoice-template-library]
+    branches: [main, feat/invoice-draft-foundation, feat/invoice-template-library, feat/workspace-polish]
 permissions:
   contents: read
 jobs:
