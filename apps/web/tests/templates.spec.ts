@@ -1,0 +1,52 @@
+import {test,expect} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+test('catalog access policy, orientations and PDF download',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:'Templates'}).click();
+  await expect(page.getByRole('article',{name:'Fictional invoice preview'})).toBeVisible();
+  await expect(page.locator('.template-tile')).toHaveCount(30);
+  await page.getByRole('button',{name:'Free 10',exact:true}).click();
+  await expect(page.locator('.template-tile')).toHaveCount(10);
+  await page.getByLabel('Page layout').selectOption('landscape');
+  await expect(page.locator('.invoice-paper.landscape')).toBeVisible();
+  const sampleLink=page.getByRole('link',{name:'Download sample PDF'});
+  await expect(sampleLink).toHaveAttribute('download','vayad-draft.pdf');
+  await sampleLink.scrollIntoViewIfNeeded();
+  await expect.poll(()=>sampleLink.evaluate(el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit);})).toBe(true);
+  const [download]=await Promise.all([page.waitForEvent('download'),sampleLink.click()]);
+  expect(download.suggestedFilename()).toBe('vayad-draft.pdf');
+  expect(await download.failure()).toBeNull();
+  await page.getByRole('button',{name:'Premium 20',exact:true}).click();
+  await expect(page.locator('.template-tile')).toHaveCount(20);
+  await page.getByRole('button',{name:'Preview Black and gold luxury (premium)',exact:true}).click();
+  await expect(page.locator('.invoice-paper.luxury')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Premium locked',exact:true})).toBeDisabled();
+  await expect(page.getByRole('link',{name:'Download sample PDF'})).toHaveCount(0);
+  expect((await page.request.get('/api/v1/templates/VAY-008/preview')).status()).toBe(404);
+  expect((await page.request.post('/api/v1/templates/VAY-006/apply',{data:{},headers:{'X-Premium':'true'}})).status()).toBe(401);
+});
+
+for(const width of [320,390,834,1440]){
+  for(const theme of ['light','dark'] as const){
+    test('catalog '+width+' '+theme,async({page},info)=>{
+      await page.setViewportSize({width,height:width<500?844:1000});
+      await page.emulateMedia({colorScheme:theme,reducedMotion:'reduce'});
+      await page.goto('/');
+      await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:'Templates'}).click();
+      await expect(page.getByRole('article',{name:'Fictional invoice preview'})).toBeVisible();
+      await page.getByRole('button',{name:'Free 10',exact:true}).click();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+      expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+      await page.screenshot({path:info.outputPath('catalog-free.png')});
+      await page.getByRole('button',{name:'Premium 20',exact:true}).click();
+      await page.getByRole('button',{name:'Preview Black and gold luxury (premium)',exact:true}).click();
+      await page.getByLabel('Page layout').selectOption('landscape');
+      await expect(page.locator('.invoice-paper.luxury.landscape')).toBeVisible();
+      await page.getByRole('heading',{name:'Make every invoice yours.'}).scrollIntoViewIfNeeded();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+      expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+      await page.screenshot({path:info.outputPath('catalog-premium.png')});
+    });
+  }
+}
