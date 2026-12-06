@@ -1,6 +1,62 @@
 {
   "components": {
     "schemas": {
+      "Catalog": {
+        "additionalProperties": false,
+        "properties": {
+          "future_count": {
+            "const": 70,
+            "default": 70,
+            "title": "Future Count",
+            "type": "integer"
+          },
+          "mode": {
+            "const": "draft-only",
+            "default": "draft-only",
+            "title": "Mode",
+            "type": "string"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/Selection"
+            },
+            "title": "Templates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "templates"
+        ],
+        "title": "Catalog",
+        "type": "object"
+      },
+      "Design": {
+        "additionalProperties": false,
+        "properties": {
+          "accent": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Accent",
+            "type": "string"
+          },
+          "layout": {
+            "enum": [
+              "classic",
+              "editorial",
+              "luxury",
+              "sidebar",
+              "geometric"
+            ],
+            "title": "Layout",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layout",
+          "accent"
+        ],
+        "title": "Design",
+        "type": "object"
+      },
       "DraftQuote": {
         "additionalProperties": false,
         "properties": {
@@ -64,6 +120,102 @@
         "title": "Health",
         "type": "object"
       },
+      "InvoiceDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[ -~]+$",
+            "title": "Client",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "PHP",
+              "USD",
+              "EUR"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLine"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 500,
+            "pattern": "^[ -~]*$",
+            "title": "Notes",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[ -~]+$",
+            "title": "Reference",
+            "type": "string"
+          },
+          "seller": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[ -~]+$",
+            "title": "Seller",
+            "type": "string"
+          },
+          "tax_basis_points": {
+            "default": 0,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Tax Basis Points",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seller",
+          "client",
+          "reference",
+          "currency",
+          "items"
+        ],
+        "title": "InvoiceDraft",
+        "type": "object"
+      },
+      "InvoiceLine": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[ -~]+$",
+            "title": "Description",
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,3})?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit_price": {
+            "pattern": "^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,2})?$",
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity",
+          "unit_price",
+          "description"
+        ],
+        "title": "InvoiceLine",
+        "type": "object"
+      },
       "Line": {
         "additionalProperties": false,
         "properties": {
@@ -83,6 +235,55 @@
           "unit_price"
         ],
         "title": "Line",
+        "type": "object"
+      },
+      "Preview": {
+        "additionalProperties": false,
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/InvoiceDraft"
+          },
+          "line_totals": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Line Totals",
+            "type": "array"
+          },
+          "orientation": {
+            "enum": [
+              "portrait",
+              "landscape"
+            ],
+            "title": "Orientation",
+            "type": "string"
+          },
+          "subtotal": {
+            "title": "Subtotal",
+            "type": "string"
+          },
+          "tax": {
+            "title": "Tax",
+            "type": "string"
+          },
+          "template": {
+            "$ref": "#/components/schemas/Selection"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template",
+          "orientation",
+          "draft",
+          "line_totals",
+          "subtotal",
+          "tax",
+          "total"
+        ],
+        "title": "Preview",
         "type": "object"
       },
       "QuoteResult": {
@@ -121,6 +322,43 @@
           "kind"
         ],
         "title": "QuoteResult",
+        "type": "object"
+      },
+      "Selection": {
+        "additionalProperties": false,
+        "properties": {
+          "can_apply": {
+            "title": "Can Apply",
+            "type": "boolean"
+          },
+          "design": {
+            "$ref": "#/components/schemas/Design"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "free",
+              "premium"
+            ],
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tier",
+          "design",
+          "can_apply"
+        ],
+        "title": "Selection",
         "type": "object"
       },
       "ValidationError": {
@@ -225,6 +463,239 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/v1/templates": {
+      "get": {
+        "operationId": "listTemplates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Catalog",
+        "tags": [
+          "draft templates"
+        ]
+      }
+    },
+    "/api/v1/templates/{template_id}/apply": {
+      "post": {
+        "operationId": "applyTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Selection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Template",
+        "tags": [
+          "draft templates"
+        ]
+      }
+    },
+    "/api/v1/templates/{template_id}/draft.pdf": {
+      "post": {
+        "operationId": "exportDraftPdf",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orientation",
+            "required": false,
+            "schema": {
+              "default": "portrait",
+              "enum": [
+                "portrait",
+                "landscape"
+              ],
+              "title": "Orientation",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft Pdf",
+        "tags": [
+          "draft templates"
+        ]
+      }
+    },
+    "/api/v1/templates/{template_id}/preview": {
+      "get": {
+        "operationId": "previewTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orientation",
+            "required": false,
+            "schema": {
+              "default": "portrait",
+              "enum": [
+                "portrait",
+                "landscape"
+              ],
+              "title": "Orientation",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Template",
+        "tags": [
+          "draft templates"
+        ]
+      }
+    },
+    "/api/v1/templates/{template_id}/sample.pdf": {
+      "get": {
+        "operationId": "sampleTemplatePdf",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orientation",
+            "required": false,
+            "schema": {
+              "default": "portrait",
+              "enum": [
+                "portrait",
+                "landscape"
+              ],
+              "title": "Orientation",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sample Pdf",
+        "tags": [
+          "draft templates"
+        ]
       }
     }
   }

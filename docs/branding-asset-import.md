@@ -1,0 +1,7 @@
+# Original asset import — 2026-12-06 PHT
+
+Scope: draft PR #5 only. Parent 85483aac6395757f622e829f870a5da7a3af471a contains all three exact user-uploaded files. PRs #1–4 remain untouched. No merge, production deployment or publication.
+
+Verified in the recovered persistent Vercel sandbox against the actual uploaded Git files: logo archive 1,654,190 bytes SHA-256 4e261c06d6ccb0db6669b259277c1ac49fe74dcc513ee17b37cd3ac72624be09; mascot part01 16,777,216 bytes SHA-256 5c3be369549be0533a202cd26d49634bb583a2687d46a3d10dbd072b6db4643a; part02 15,037,352 bytes SHA-256 4ce755d7cf168409801341b160b30aa180e77b2b6a7b20007f364fdfdc375100. Concatenated original mascot ZIP SHA-256 f66b8951afeca156be758916433ed3b35b7f11a85fdddc91fb5fddb45ebcb801. No substitutions. All 122 original entries read with CRC verification. 45 allowlisted web assets, including 16 expressions, 23 rig textures, four MP4s, manifest and icon. All other original files preserved in repository archives, not deployed to web root.
+
+Pre-commit: 3 importer regressions passed (including missing, corrupt, wrong-sized, and symlinked inputs); pinned npm dependency audit zero known vulnerabilities; strict TypeScript, production build and 13 numerical motion tracks passed. Browser, experimental GLB and independent review are separate gates; previous procedural model is not approved plush artwork. Native store acceptance remains outstanding. Do not merge until reviewed.

@@ -38,10 +38,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog */
+        get: operations["listTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{template_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Template */
+        post: operations["applyTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{template_id}/draft.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft Pdf */
+        post: operations["exportDraftPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{template_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Template */
+        get: operations["previewTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{template_id}/sample.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sample Pdf */
+        get: operations["sampleTemplatePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Catalog */
+        Catalog: {
+            /**
+             * Future Count
+             * @default 70
+             * @constant
+             */
+            future_count: 70;
+            /**
+             * Mode
+             * @default draft-only
+             * @constant
+             */
+            mode: "draft-only";
+            /** Templates */
+            templates: components["schemas"]["Selection"][];
+        };
+        /** Design */
+        Design: {
+            /** Accent */
+            accent: string;
+            /**
+             * Layout
+             * @enum {string}
+             */
+            layout: "classic" | "editorial" | "luxury" | "sidebar" | "geometric";
+        };
         /** DraftQuote */
         DraftQuote: {
             /**
@@ -70,12 +182,65 @@ export interface components {
              */
             status: "ok";
         };
+        /** InvoiceDraft */
+        InvoiceDraft: {
+            /** Client */
+            client: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "PHP" | "USD" | "EUR";
+            /** Items */
+            items: components["schemas"]["InvoiceLine"][];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Reference */
+            reference: string;
+            /** Seller */
+            seller: string;
+            /**
+             * Tax Basis Points
+             * @default 0
+             */
+            tax_basis_points: number;
+        };
+        /** InvoiceLine */
+        InvoiceLine: {
+            /** Description */
+            description: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit Price */
+            unit_price: string;
+        };
         /** Line */
         Line: {
             /** Quantity */
             quantity: string;
             /** Unit Price */
             unit_price: string;
+        };
+        /** Preview */
+        Preview: {
+            draft: components["schemas"]["InvoiceDraft"];
+            /** Line Totals */
+            line_totals: string[];
+            /**
+             * Orientation
+             * @enum {string}
+             */
+            orientation: "portrait" | "landscape";
+            /** Subtotal */
+            subtotal: string;
+            /** Tax */
+            tax: string;
+            template: components["schemas"]["Selection"];
+            /** Total */
+            total: string;
         };
         /** QuoteResult */
         QuoteResult: {
@@ -93,6 +258,21 @@ export interface components {
             line_totals: string[];
             /** Subtotal */
             subtotal: string;
+        };
+        /** Selection */
+        Selection: {
+            /** Can Apply */
+            can_apply: boolean;
+            design: components["schemas"]["Design"];
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "free" | "premium";
         };
         /** ValidationError */
         ValidationError: {
@@ -165,6 +345,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Catalog"];
+                };
+            };
+        };
+    };
+    applyTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Selection"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exportDraftPdf: {
+        parameters: {
+            query?: {
+                orientation?: "portrait" | "landscape";
+            };
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewTemplate: {
+        parameters: {
+            query?: {
+                orientation?: "portrait" | "landscape";
+            };
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sampleTemplatePdf: {
+        parameters: {
+            query?: {
+                orientation?: "portrait" | "landscape";
+            };
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
