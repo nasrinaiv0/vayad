@@ -1,0 +1,13 @@
+# Draft implementation checkpoint
+
+Scope: PR #5 only. Preserve PRs #1–4; do not merge, deploy production or publish. Base recovery commit e316b82d9db9cd913d807ba3bc9f914e6d8bd2c5.
+
+Both original archives were recovered in the isolated OpenAI workspace; their exact SHA-256 and file counts are enforced by tools/prepare-branding.py. All 122 original entries were checked byte-for-byte against their archives. The runtime intentionally exposes only the official Google Play icon, 16 static WebP expressions, 23 articulated WebP textures, four MP4 hero sequences, and the original manifest. Archival HTML, native resources and source remain in the original ZIPs.
+
+Pre-commit local verification: strict TypeScript compilation; 13 pose tracks, numerical endpoints and eyelid checks; four responsive Chromium viewports (1440, 820, 390 and 320 px), 16 expression selections each, 13 desktop motion selections, mobile/tablet taunt, OS and local reduced motion, keyboard, offscreen suspension/resume, missing-texture static fallback, no overflow, no external HTTP requests and no page errors. Browser harness embeds compiled modules and original assets because direct navigation is restricted. This is local harness evidence, not deployed acceptance. Vercel sandbox npm audit on the pinned TypeScript dependency reported zero vulnerabilities.
+
+The original ZIPs are NOT committed in this checkpoint: connector has no file-reference binary upload and the asset workspace has no authenticated Git transport. Import both exact ZIPs into archives/ before building. CI deliberately fails closed if missing or modified; separate source job can still validate the code. No placeholder artwork.
+
+The original 2.5D artwork is the default. This controller reconstructs the 13 motion states; the original stand-alone hero accents and full playback control parity are not yet implemented. Prior procedural GLB is lost from expired nonpersistent sandbox; no reconstructed 3D file or current 3D validation claim. Independent review, native acceptance, actual deployed browser/headers, and exact-head full CI remain release blockers. Do not merge.
+
+Independent reviewer: verify archive hashes, source and exact-head CI, actual browser/CSP, motion continuity, true blink, layer intersections, reduced-motion changes, page lifecycle, disposal and resource budgets; evaluate padding, buttons, typography, contrast, touch targets and responsive layout. Do not substitute synthetic or procedural art for approved plush. Review native icon configuration, asset rights and regional compliance before release. Report exact model identity, findings and reproducible evidence; no unverified approval.
