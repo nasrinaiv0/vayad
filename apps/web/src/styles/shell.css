@@ -12,7 +12,7 @@
 .profile-avatar {
   width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
   font-weight: 600; font-size: 1rem; color: #fff; background: hsl(var(--hue) 38% 38%);
-  box-shadow: 0 0 0 2px var(--canvas), 0 0 0 3px var(--hairline-strong);
+  box-shadow: 0 0 0 2px var(--canvas), 0 0 0 2.5px var(--hairline-strong);
 }
 .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .profile-dot { position: absolute; right: 4px; bottom: 4px; width: 11px; height: 11px; border-radius: 50%; background: var(--toggle-on); box-shadow: 0 0 0 2px var(--canvas); }
@@ -49,7 +49,7 @@
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'plus field action';
   align-items: center; column-gap: 6px; min-height: 60px; padding: 6px;
   border-radius: 30px; background: var(--surface);
-  border: 1px solid var(--hairline-strong);
+  border: var(--line) solid var(--hairline-strong);
   box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, .05);
   transition: border-color var(--dur) var(--ease-out);
 }
@@ -105,7 +105,7 @@
 
 .quick-menu {
   position: absolute; left: 6px; bottom: calc(100% + 8px); z-index: 20; min-width: 220px; padding: 6px; display: grid;
-  background: var(--surface); border: 1px solid var(--hairline-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-sheet);
+  background: var(--surface); border: var(--line) solid var(--hairline-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-sheet);
   transform-origin: bottom left; animation: menu-rise var(--dur-slow) var(--ease-spring) both;
 }
 @keyframes menu-rise { from { opacity: 0; transform: translateY(8px) scale(.94); } }

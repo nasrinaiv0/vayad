@@ -9,6 +9,7 @@ import type {Route} from '../../lib/router';
 import {useWorkspaceData, type DemoInvoice, type InvoiceStatus} from '../../lib/workspace';
 import {useSavedDrafts, type SavedDraft} from '../account/privateWorkspace';
 import {ShareDialog} from '../share/ShareDialog';
+import {useToast} from '../../components/ui/Toast';
 import {invoiceShareText, paperFor} from './InvoiceDetail';
 import {InvoicePaper} from './InvoicePaper';
 import {InvoiceRow} from './InvoiceRow';
@@ -72,6 +73,7 @@ function DemoInvoices({invoices, seller, onOpen}: {invoices: DemoInvoice[]; sell
   const [sharing, setSharing] = useState<DemoInvoice | null>(null);
   const [notice, setNotice] = useState('');
   const wide = useMediaQuery(WIDE);
+  const toast = useToast();
   const counts = useMemo(() => {
     const result: Record<string, number> = {all: invoices.length};
     invoices.forEach(i => { result[i.status] = (result[i.status] ?? 0) + 1; });
@@ -87,7 +89,7 @@ function DemoInvoices({invoices, seller, onOpen}: {invoices: DemoInvoice[]; sell
 
   async function copyNumber(invoice: DemoInvoice) {
     setMenu(null);
-    try { await navigator.clipboard.writeText(invoice.number); setNotice(invoice.number + ' copied'); } catch { setNotice('Copy is unavailable'); }
+    try { await navigator.clipboard.writeText(invoice.number); setNotice(invoice.number + ' copied'); toast(invoice.number + ' copied'); } catch { setNotice('Copy is unavailable'); toast('Copy is unavailable', 'error'); }
   }
 
   return <>

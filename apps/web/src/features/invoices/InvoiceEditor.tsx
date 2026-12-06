@@ -7,6 +7,7 @@ import {addDays, CURRENCIES, useDraft, useDraftTotals, type Draft, type DraftLin
 import {formatDate, formatDecimal, symbolFor} from '../../lib/format';
 import {privateStorageConfigured, saveDraft} from '../account/privateWorkspace';
 import {ShareDialog} from '../share/ShareDialog';
+import {useToast} from '../../components/ui/Toast';
 import {InvoicePaper, type PaperLine} from './InvoicePaper';
 
 const TERMS = [0, 7, 14, 30, 60] as const;
@@ -173,6 +174,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, due, onSh
 }) {
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
   const id = useRef(crypto.randomUUID());
   const ready = totals.status === 'ready' ? totals.totals : null;
   async function save() {
@@ -180,7 +182,8 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, due, onSh
     setStatus('Saving…');
     try {
       await saveDraft(id.current, draft);
-      setStatus('Saved to your workspace');
+      setStatus('');
+      toast('Draft saved to your workspace');
       id.current = crypto.randomUUID();
     } catch {
       setStatus('Save failed. Try again.');

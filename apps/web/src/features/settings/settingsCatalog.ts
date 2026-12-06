@@ -1,7 +1,8 @@
+import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {
   Activity, Bell, BellRing, Building, CalendarDays, ChartLine, Cloud, CloudDownload, Coins, Database, Download, Droplet, FileText,
   Globe, HardDrive, Hash, Image, KeyRound, LayoutDashboard, LifeBuoy, List, Lock, Mail, MapPin, MessageCircle, Palette, Percent,
-  Repeat, Scale, ScanFace, ScrollText, Shield, ShieldCheck, Smartphone, Sparkles, Trash, Type, User, UserX, Wallet, Bug, Workflow, Gauge,
+  Repeat, Scale, ScanFace, Square, ScrollText, Shield, ShieldCheck, Smartphone, Trash, Type, User, UserX, Wallet, Bug, Workflow, Gauge,
 } from 'lucide-react';
 import type {IconType} from '../../components/ui/primitives';
 
@@ -13,7 +14,7 @@ export type RowKind =
   | {type: 'link'; to: 'help' | 'templates'};
 
 export type PanelId = 'profile' | 'plan' | 'connected' | 'export' | 'theme' | 'glass' | 'text' | 'currency' | 'numbering' |
-  'tax' | 'terms' | 'automation' | 'automation-history' | 'status' | 'report' | 'storage' | 'clear' | 'licenses' | 'sync';
+  'tax' | 'terms' | 'corners' | 'automation' | 'automation-history' | 'status' | 'report' | 'storage' | 'clear' | 'licenses' | 'sync';
 
 export interface SettingRow { id: string; label: string; icon: IconType; kind: RowKind; danger?: boolean; keywords?: string }
 export interface SettingSection { title: string; rows: SettingRow[] }
@@ -30,6 +31,7 @@ export const SETTINGS: readonly SettingSection[] = [
   ]},
   {title: 'Appearance', rows: [
     {id: 'theme', label: 'Theme', icon: Palette, kind: {type: 'panel', panel: 'theme'}, keywords: 'dark light mode'},
+    {id: 'corners', label: 'Corner style', icon: Square, kind: {type: 'panel', panel: 'corners'}, keywords: 'squircle rounded radius shape'},
     {id: 'glass', label: 'Liquid Glass', icon: Droplet, kind: {type: 'panel', panel: 'glass'}, keywords: 'transparency blur'},
     {id: 'text', label: 'Text size & font', icon: Type, kind: {type: 'panel', panel: 'text'}, keywords: 'accessibility large'},
     {id: 'region', label: 'Country or region', icon: MapPin, kind: soon('Philippines is the first supported region')},
@@ -57,7 +59,7 @@ export const SETTINGS: readonly SettingSection[] = [
     {id: 'privacy', label: 'Security & privacy', icon: ShieldCheck, kind: soon()},
     {id: 'mfa', label: 'Two-factor authentication', icon: KeyRound, kind: soon()},
     {id: 'sessions', label: 'Active sessions', icon: Smartphone, kind: soon()},
-    {id: 'ai-share', label: 'AI data sharing', icon: Sparkles, kind: {type: 'locked', note: 'Off: no AI provider is connected and no data is shared'}},
+    {id: 'ai-share', label: 'AI data sharing', icon: AriesGlyph, kind: {type: 'locked', note: 'Off: no AI provider is connected and no data is shared'}},
     {id: 'clear', label: 'Clear data on this device', icon: Trash, kind: {type: 'panel', panel: 'clear'}, danger: true},
     {id: 'delete', label: 'Delete account', icon: UserX, kind: soon('Contact support to delete your account'), danger: true},
   ]},
@@ -74,7 +76,7 @@ export const SETTINGS: readonly SettingSection[] = [
   {title: 'Automation & AI', rows: [
     {id: 'recurring', label: 'Recurring invoices', icon: Repeat, kind: soon()},
     {id: 'automation', label: 'Automated reminders', icon: Workflow, kind: {type: 'panel', panel: 'automation'}, keywords: 'schedule rules if else follow up due date'},
-    {id: 'ai', label: 'AI preferences', icon: Sparkles, kind: {type: 'locked', note: 'The assistant runs offline, rule-based'}},
+    {id: 'ai', label: 'AI preferences', icon: AriesGlyph, kind: {type: 'locked', note: 'The assistant runs offline, rule-based'}},
     {id: 'history', label: 'Automation history', icon: ChartLine, kind: {type: 'panel', panel: 'automation-history'}},
   ]},
   {title: 'Support', rows: [
@@ -93,7 +95,7 @@ export const SETTINGS: readonly SettingSection[] = [
 
 export const PANEL_TITLE: Record<PanelId, string> = {
   profile: 'Profile', plan: 'Plan & Usage', connected: 'Connected Accounts', export: 'Import & Export', theme: 'Theme', glass: 'Liquid Glass',
-  text: 'Text size & font', currency: 'Home currency', numbering: 'Invoice numbering', tax: 'Tax & discounts', terms: 'Payment terms',
+  text: 'Text size & font', corners: 'Corner style', currency: 'Home currency', numbering: 'Invoice numbering', tax: 'Tax & discounts', terms: 'Payment terms',
   automation: 'Automated reminders', 'automation-history': 'Automation history', status: 'Service status', report: 'Report a problem',
   storage: 'Storage on this device', clear: 'Clear data on this device', licenses: 'Licenses & acknowledgments', sync: 'Cloud sync',
 };

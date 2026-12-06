@@ -1,11 +1,13 @@
+import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import type {ReactNode} from 'react';
 import {useState} from 'react';
-import {CalendarClock, ChevronDown, Clock, FileText, Layers, Plus, ScanLine, Sparkles, TrendingDown, TrendingUp, Users} from 'lucide-react';
+import {CalendarClock, ChevronDown, Clock, FileText, Layers, Plus, ScanLine, TrendingDown, TrendingUp, Users} from 'lucide-react';
 import {Aries} from '../../Aries';
 import {EmptyState, ErrorState, FictionalLabel, Icon, Kpi, PageHeader, SectionHeader, Skeleton} from '../../components/ui/primitives';
 import {formatBasisPoints, formatInstant, formatMinor, formatToday} from '../../lib/format';
 import type {Route} from '../../lib/router';
 import {primaryTotals, useWorkspaceData, type DemoWorkspace} from '../../lib/workspace';
+import {useCountUp} from '../../lib/motion';
 import {InvoiceRow} from '../invoices/InvoiceRow';
 import {TrendChart} from './TrendChart';
 
@@ -29,7 +31,7 @@ export function Home({demoActive, workspaceLabel, onSwitchWorkspace, onNewInvoic
         <div className="welcome-copy">
           <h2 id="home-title">Your invoices, organised</h2>
           <p>Draft an itemised invoice, check server-calculated totals and keep clients in one private workspace. Issued invoices and payments will appear here once issuance is enabled.</p>
-          <div className="button-row">{newButton}<button type="button" className="button secondary" onClick={onAsk}><Icon as={Sparkles} size={18}/>Ask the assistant</button></div>
+          <div className="button-row">{newButton}<button type="button" className="button secondary" onClick={onAsk}><Icon as={AriesGlyph} size={18}/>Ask the assistant</button></div>
         </div>
         <Aries/>
       </div>
@@ -48,6 +50,7 @@ export function Home({demoActive, workspaceLabel, onSwitchWorkspace, onNewInvoic
 function Overview({data, switcher, newButton, onNewInvoice, onOpen}: {data: DemoWorkspace; switcher: ReactNode; newButton: ReactNode; onNewInvoice: () => void; onOpen: (route: Route) => void}) {
   const totals = primaryTotals(data);
   const [period, setPeriod] = useState<'all' | '30d'>('all');
+  const collected = useCountUp(totals ? (period === 'all' ? totals.collected_minor : totals.collected_30d_minor) : 0);
   const recent = data.invoices.filter(i => i.lifecycle !== 'void').slice(0, 6);
   const overdue = data.invoices.filter(i => i.status === 'overdue');
   if (!totals) return <EmptyState title="No issued invoices yet">Issued invoices will appear here.</EmptyState>;
@@ -66,7 +69,7 @@ function Overview({data, switcher, newButton, onNewInvoice, onOpen}: {data: Demo
               <option value="all">All time</option><option value="30d">Last 30 days</option>
             </select><Icon as={ChevronDown} size={15}/></label>
         </div>
-        <strong className="total-value">{formatMinor(currency, period === 'all' ? totals.collected_minor : totals.collected_30d_minor, {cents: true})}</strong>
+        <strong className="total-value" aria-live="off">{formatMinor(currency, collected, {cents: true})}</strong>
         <span className={'trend-note ' + (trend !== null && trend > 0 ? 'tone-positive' : 'tone-muted')}>
           {trend === null ? 'No collections in the previous 30 days' : <><Icon as={trend >= 0 ? TrendingUp : TrendingDown} size={15}/>{formatBasisPoints(trend)} vs. previous 30 days</>}
         </span>

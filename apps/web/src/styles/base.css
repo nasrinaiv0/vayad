@@ -20,7 +20,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: not-allowed; }
 a { color: inherit; }
 img, svg { display: block; }
-hr { border: 0; border-top: 1px solid var(--hairline); margin: var(--space-2) 0; }
+hr { border: 0; border-top: var(--line) solid var(--hairline); margin: var(--space-2) 0; }
 .amount, .kpi-value, .total-value, dd, td, .mono, .chip-count, input[inputmode='decimal'], input[type='number'] { font-variant-numeric: tabular-nums; }
 .mono { font-family: var(--font-mono); font-size: 0.75rem; }
 

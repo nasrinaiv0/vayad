@@ -1,5 +1,6 @@
+import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {useState} from 'react';
-import {BookOpen, ChevronRight, FileText, Headphones, LayoutGrid, Repeat, ShieldCheck, Sparkles, Users, Wallet} from 'lucide-react';
+import {BookOpen, ChevronRight, FileText, Headphones, LayoutGrid, Repeat, ShieldCheck, Users, Wallet} from 'lucide-react';
 import {Badge, Icon, PageHeader, SearchField, type IconType} from '../../components/ui/primitives';
 import type {Route} from '../../lib/router';
 
@@ -19,7 +20,7 @@ const TOPICS: readonly Topic[] = [
     ['What about partial payments?', 'Partial payments reduce the balance; reminders then mention the remaining amount.']]},
   {id: 'clients', title: 'Managing clients', icon: Users, articles: [
     ['How do I add a client?', 'Sign in, open Clients and choose Add client. Only you can see your clients.']]},
-  {id: 'automation', title: 'AI & automation', icon: Sparkles, articles: [
+  {id: 'automation', title: 'AI & automation', icon: AriesGlyph, articles: [
     ['How do reminders work?', 'You choose when each email goes out (for example 3 days before the due date at 9:00) and what happens if the client has or hasn’t paid. Reminders stop when payment is verified.'],
     ['Does the assistant use AI?', 'Not yet. The assistant reads simple requests offline and always asks you to review before anything changes.']]},
   {id: 'security', title: 'Account security', icon: ShieldCheck, articles: [

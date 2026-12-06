@@ -46,3 +46,16 @@ test('settings search filters groups and unavailable features are labelled', asy
   await page.getByRole('searchbox', {name: 'Search settings'}).fill('two-factor');
   await expect(page.getByText('Soon')).toBeVisible();
 });
+
+test('corner style is a user choice and defaults to rounded corners', async ({page}) => {
+  await page.goto('/#settings/corners');
+  await expect(page.locator('html')).toHaveAttribute('data-corners', 'default');
+  const card = page.locator('.panel-card').first();
+  expect(await card.evaluate(el => getComputedStyle(el).getPropertyValue('corner-shape') || 'round')).toMatch(/^(round|superellipse\(1\))$/);
+  await page.getByRole('radio', {name: 'Squircle'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-corners', 'squircle');
+  const supported = await page.evaluate(() => CSS.supports('corner-shape', 'squircle'));
+  if (supported) expect(await card.evaluate(el => getComputedStyle(el).getPropertyValue('corner-shape'))).toMatch(/^(squircle|superellipse\(2\))$/);
+  await page.reload();
+  await expect(page.getByRole('radio', {name: 'Squircle'})).toHaveAttribute('aria-checked', 'true');
+});

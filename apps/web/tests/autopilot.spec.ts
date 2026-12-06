@@ -47,6 +47,7 @@ test('overview figures come from the API, not the design mock-ups', async ({page
 });
 
 test('automation studio previews the 3-days-before schedule and dry-runs safely', async ({page}) => {
+  await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto('/#settings/automation');
   const preview = page.getByRole('region', {name: 'Schedule preview'}).or(page.locator('section[aria-labelledby="preview-title"]'));
   await expect(preview.getByText('Send invoice')).toBeVisible();

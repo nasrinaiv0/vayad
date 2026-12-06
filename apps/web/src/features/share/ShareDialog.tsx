@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {Copy, Ellipsis, FileText, Mail, MessageCircle, Printer, Send} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, type IconType} from '../../components/ui/primitives';
+import {useToast} from '../../components/ui/Toast';
 
 interface ShareDialogProps {
   open: boolean;
@@ -22,13 +23,15 @@ const FORMATS: readonly Format[] = ['PDF', 'DOCX', 'PNG', 'XLSX'];
 export function ShareDialog({open, onClose, fileName, subtitle, subject, text}: ShareDialogProps) {
   const [format, setFormat] = useState<Format>('PDF');
   const [message, setMessage] = useState('');
+  const toast = useToast();
   const canShare = typeof navigator.share === 'function';
   const encoded = encodeURIComponent(text);
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      setMessage('Copied to clipboard.');
+      setMessage('');
+      toast('Copied to clipboard');
     } catch {
       setMessage('Copy is unavailable. Select the text below instead.');
     }

@@ -5,6 +5,7 @@ import {useCallback, useLayoutEffect, useSyncExternalStore} from 'react';
 export type Theme = 'system' | 'light' | 'dark';
 export type TextSize = 'default' | 'large' | 'larger';
 export type HomeCurrency = 'PHP' | 'USD' | 'EUR';
+export type Corners = 'default' | 'squircle';
 
 export interface Preferences {
   theme: Theme;
@@ -14,9 +15,10 @@ export interface Preferences {
   paymentTermsDays: 7 | 14 | 30 | 60;
   inAppAlerts: boolean;
   showOutstanding: boolean;
+  corners: Corners;
 }
 
-const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', glass: true, homeCurrency: 'PHP', paymentTermsDays: 30, inAppAlerts: true, showOutstanding: true};
+const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', glass: true, homeCurrency: 'PHP', paymentTermsDays: 30, inAppAlerts: true, showOutstanding: true, corners: 'default'};
 const THEME_KEY = 'vayad.appearance'; // kept from the previous release so saved themes survive
 const KEY = 'vayad.preferences';
 const listeners = new Set<() => void>();
@@ -37,6 +39,7 @@ function read(): Preferences {
         if (s.paymentTermsDays === 7 || s.paymentTermsDays === 14 || s.paymentTermsDays === 30 || s.paymentTermsDays === 60) result.paymentTermsDays = s.paymentTermsDays;
         if (typeof s.inAppAlerts === 'boolean') result.inAppAlerts = s.inAppAlerts;
         if (typeof s.showOutstanding === 'boolean') result.showOutstanding = s.showOutstanding;
+        if (s.corners === 'squircle' || s.corners === 'default') result.corners = s.corners;
       }
     }
   } catch { /* Storage can be unavailable in private sessions: defaults apply. */ }
@@ -82,5 +85,6 @@ export function useApplyPreferences(): void {
     root.dataset.theme = prefs.theme;
     root.dataset.textSize = prefs.textSize;
     root.dataset.glass = prefs.glass ? 'on' : 'off';
-  }, [prefs.theme, prefs.textSize, prefs.glass]);
+    root.dataset.corners = prefs.corners;
+  }, [prefs.theme, prefs.textSize, prefs.glass, prefs.corners]);
 }

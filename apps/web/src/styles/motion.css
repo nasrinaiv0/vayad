@@ -1,0 +1,118 @@
+/* Vayad motion system. Transform, opacity and clip-path only; every rule is interruptible and
+   switched off by the global prefers-reduced-motion rule in base.css. */
+
+/* ---- Optional squircle corners (Settings › Appearance › Corner style) ----------------------------
+   Superellipse corners read softer than circular arcs, so radii scale up. Unsupported browsers and
+   the default setting keep regular rounded corners. */
+@supports (corner-shape: squircle) {
+  :root[data-corners='squircle'] { --radius-xs: 10px; --radius-sm: 15px; --radius-md: 20px; --radius-lg: 28px; --radius-xl: 36px; }
+  :root[data-corners='squircle'] *, :root[data-corners='squircle'] *::before, :root[data-corners='squircle'] *::after { corner-shape: squircle; }
+  :root[data-corners='squircle'] :is(.row-icon, .kpi-icon, .quick-icon, .avatar-lg, .share-icon) { border-radius: 30%; }
+}
+
+/* ---- View entrances: direction-aware, then a short stagger ---------------------------------------- */
+.content[data-direction='forward'] .view { animation-name: view-in-forward; }
+.content[data-direction='back'] .view { animation-name: view-in-back; }
+@keyframes view-in-forward { from { opacity: 0; transform: translateX(24px); } }
+@keyframes view-in-back { from { opacity: 0; transform: translateX(-24px); } }
+
+.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > * {
+  animation: rise-in 420ms var(--ease-out) both;
+  animation-delay: calc(var(--stagger, 0) * 40ms + 60ms);
+}
+.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(1) { --stagger: 0; }
+.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(2) { --stagger: 1; }
+.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(3) { --stagger: 2; }
+.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(4) { --stagger: 3; }
+.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(5) { --stagger: 4; }
+.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(6) { --stagger: 5; }
+.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(7) { --stagger: 6; }
+.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(n + 8) { --stagger: 7; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+.sheet .account-list > *, .sheet .share-grid > * { animation-delay: calc(var(--stagger, 0) * 35ms + 80ms); }
+
+/* ---- Live data: trend line draws in, amounts settle --------------------------------------------- */
+.trend { animation: draw-in 900ms var(--ease-out) 120ms both; }
+@keyframes draw-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.trend-dot { transform-box: fill-box; transform-origin: center; animation: dot-pop 420ms var(--ease-spring) 900ms both; }
+@keyframes dot-pop { from { transform: scale(0); } }
+.kpi-value, .total-value { display: inline-block; }
+.status { animation: chip-in 320ms var(--ease-spring) both; animation-delay: calc(var(--stagger, 0) * 40ms + 200ms); }
+@keyframes chip-in { from { opacity: 0; transform: scale(.8); } }
+
+/* ---- Tactile surfaces ------------------------------------------------------------------------------ */
+@media (hover: hover) {
+  .kpi, .topic, .template-tile, .resume, .bill-to { transition: transform var(--dur) var(--ease-spring), background-color var(--dur) var(--ease-out); }
+  .kpi:hover, .topic:hover, .resume:hover, .bill-to:hover { transform: translateY(-2px); }
+  .row .row-icon { transition: transform var(--dur) var(--ease-spring); }
+  .row:hover .row-icon { transform: scale(1.06) rotate(-3deg); }
+}
+.row:active { transform: scale(.985); transition: transform var(--dur-fast) var(--ease-spring); }
+.chevron, .row > svg:last-child { transition: transform var(--dur) var(--ease-spring); }
+.row:hover .chevron { transform: translateX(3px); }
+.link-button svg { transition: transform var(--dur) var(--ease-spring); }
+.link-button:hover svg { transform: translateX(2px); }
+.segmented button, .chip { transition: color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring); }
+
+/* ---- Loading: shimmer skeletons and a slim top progress bar --------------------------------------- */
+.skeleton { position: relative; overflow: hidden; animation: none; }
+.skeleton::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 70%, transparent), transparent);
+  animation: shimmer 1.3s ease-in-out infinite;
+}
+@keyframes shimmer { to { transform: translateX(100%); } }
+.progress {
+  position: fixed; z-index: 40; top: 0; left: 0; right: 0; height: 3px; overflow: hidden; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.progress::after {
+  content: ''; position: absolute; inset: 0; background: var(--accent); transform-origin: left;
+  animation: progress-run 1.4s var(--ease-out) infinite;
+}
+@keyframes progress-run { 0% { transform: translateX(-100%) scaleX(.4); } 60% { transform: translateX(40%) scaleX(.6); } 100% { transform: translateX(110%) scaleX(.3); } }
+
+/* ---- Header picks up a hairline once content scrolls beneath it ----------------------------------- */
+@supports (animation-timeline: scroll()) {
+  #root { timeline-scope: --content; }
+  .content { scroll-timeline: --content block; }
+  .app-header { position: relative; }
+  .app-header::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--hairline-strong); opacity: 0;
+    animation: hairline-in linear both; animation-timeline: --content; animation-range: 0 48px;
+  }
+  @keyframes hairline-in { to { opacity: 1; } }
+}
+
+/* ---- Toasts and offline banner ------------------------------------------------------------------- */
+.toasts {
+  position: fixed; z-index: 60; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%);
+  display: grid; gap: 8px; justify-items: center; pointer-events: none; width: min(92vw, 420px);
+}
+.toast {
+  display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: var(--radius-pill);
+  background: var(--text); color: var(--canvas); font-size: 0.875rem; font-weight: 500; box-shadow: var(--shadow-sheet);
+  animation: toast-in 420ms var(--ease-spring) both;
+}
+.toast svg { flex: none; }
+.toast-success svg { color: var(--toggle-on); }
+.toast-error svg { color: #f38b7f; }
+.toast.leaving { animation: toast-out 220ms var(--ease-out) both; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-16px) scale(.92); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(-10px) scale(.96); } }
+.offline {
+  position: fixed; z-index: 45; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: var(--radius-pill);
+  background: var(--warning-bg); color: var(--warning); font-size: 0.8125rem; font-weight: 600; backdrop-filter: blur(12px);
+  animation: toast-in 420ms var(--ease-spring) both;
+}
+
+/* ---- Dialog and menu choreography ----------------------------------------------------------------- */
+.sheet[open] .sheet-content > * { animation: rise-in 360ms var(--ease-out) both; }
+.sheet[open] .sheet-content > :nth-child(2) { animation-delay: 40ms; }
+.sheet[open] .sheet-content > :nth-child(3) { animation-delay: 80ms; }
+.sheet[open] .sheet-content > :nth-child(n + 4) { animation-delay: 120ms; }
+.menu button, .quick-menu button { animation: rise-in 260ms var(--ease-out) both; }
+.quick-menu button:nth-child(2) { animation-delay: 30ms; }
+.quick-menu button:nth-child(3) { animation-delay: 60ms; }
+.quick-menu button:nth-child(4) { animation-delay: 90ms; }

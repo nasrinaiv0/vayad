@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode} from 'react';
-import {FileText, LayoutGrid, ScanLine, Search, Settings, Sparkles, UserPlus} from 'lucide-react';
+import {FileText, LayoutGrid, ScanLine, Search, Settings, UserPlus} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
+import {AriesGlyph} from '../components/ui/AriesBotIcon';
 import {CardsSoft, HomeSoft, MicSoft, PeopleSoft, PlusSoft, SendSoft, StackSoft} from '../components/ui/SoftIcons';
 import {avatarHue, initials} from '../lib/format';
 import {TABS, type Tab} from '../lib/router';
@@ -91,7 +92,7 @@ export function Composer({onSubmit, onQuick}: {onSubmit: (prompt: string) => voi
       <button ref={plus} type="button" className="composer-plus" aria-label="Create" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(open => !open)}>
         <PlusSoft/>
       </button>
-      <span className="composer-mode" aria-hidden={!expanded}><Icon as={Sparkles} size={15}/>Assistant <b>Offline</b></span>
+      <span className="composer-mode" aria-hidden={!expanded}><Icon as={AriesGlyph} size={20}/>Assistant <b>Offline</b></span>
       {empty
         ? <button type="button" className="composer-round composer-mic" disabled aria-label="Voice input" title="Voice input isn't available yet"><MicSoft/></button>
         : <button type="submit" className="composer-round composer-send" aria-label="Send"><SendSoft/></button>}

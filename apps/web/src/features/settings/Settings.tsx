@@ -5,7 +5,7 @@ import {Dialog} from '../../components/ui/Dialog';
 import {Badge, Icon, SearchField, Segmented, Toggle} from '../../components/ui/primitives';
 import {getJson, isObject} from '../../lib/api';
 import {clearStoredDrafts} from '../../lib/draft';
-import {resetPreferences, usePreferences, type HomeCurrency, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
+import {resetPreferences, usePreferences, type Corners, type HomeCurrency, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
 import {formatInstant} from '../../lib/format';
 import {useWorkspaceData} from '../../lib/workspace';
@@ -61,6 +61,8 @@ function Panel({id, user, onOpen}: {id: PanelId; user: User | null; onOpen: (rou
       note="System follows your device setting."/>;
     case 'text': return <Choice<TextSize> label="Text size" value={prefs.textSize} onChange={v => setPref('textSize', v)} options={[{value: 'default', label: 'Default'}, {value: 'large', label: 'Large'}, {value: 'larger', label: 'Larger'}]}
       note="Scales all text and controls. Browser zoom also works."/>;
+    case 'corners': return <Choice<Corners> label="Corner style" value={prefs.corners} onChange={v => setPref('corners', v)} options={[{value: 'default', label: 'Default'}, {value: 'squircle', label: 'Squircle'}]}
+      note={typeof CSS !== 'undefined' && CSS.supports('corner-shape', 'squircle') ? 'Squircle uses smooth, continuous corners like iOS app icons.' : 'Squircle isn\'t supported by this browser yet, so default corners are shown.'}/>;
     case 'glass': return <div className="card panel-card"><ul className="toggle-list"><li><span>Translucent dock and composer</span><Toggle label="Liquid Glass" checked={prefs.glass} onChange={v => setPref('glass', v)}/></li></ul>
       <p className="fine-print">Automatically turned off when your device asks to reduce transparency.</p></div>;
     case 'currency': return <Choice<HomeCurrency> label="Home currency" value={prefs.homeCurrency} onChange={v => setPref('homeCurrency', v)} options={[{value: 'PHP', label: 'PHP ₱'}, {value: 'USD', label: 'USD $'}, {value: 'EUR', label: 'EUR €'}]}

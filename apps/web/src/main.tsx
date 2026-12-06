@@ -7,7 +7,9 @@ import './styles/base.css';
 import './styles/shell.css';
 import './styles/components.css';
 import './styles/views.css';
+import './styles/motion.css';
 import {App} from './app/App';
+import {ToastProvider} from './components/ui/Toast';
 import {useWorkspaceUser} from './features/account/privateWorkspace';
 import {DraftProvider} from './lib/draft';
 import {useApplyPreferences} from './lib/preferences';
@@ -18,11 +20,13 @@ function Root() {
   useApplyPreferences();
   const user = useWorkspaceUser();
   const owner = user?.id ?? 'guest';
-  return <WorkspaceDataProvider>
-    <DraftProvider key={owner} owner={owner}>
-      <App key={owner} user={user}/>
-    </DraftProvider>
-  </WorkspaceDataProvider>;
+  return <ToastProvider>
+    <WorkspaceDataProvider>
+      <DraftProvider key={owner} owner={owner}>
+        <App key={owner} user={user}/>
+      </DraftProvider>
+    </WorkspaceDataProvider>
+  </ToastProvider>;
 }
 
 const root = document.getElementById('root');

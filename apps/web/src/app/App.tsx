@@ -1,9 +1,12 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {WifiOff} from 'lucide-react';
+import {Icon} from '../components/ui/primitives';
+import {haptic} from '../lib/motion';
 import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../components/ui/Dialog';
 import {blankDraft, useDraft, type Draft} from '../lib/draft';
 import {usePreferences} from '../lib/preferences';
-import {navigate, parseRoute, tabFor, useHash, type Route, type Tab} from '../lib/router';
+import {navigate, parseRoute, routeHash, tabFor, TABS, useHash, type Route, type Tab} from '../lib/router';
 import {useWorkspaceData} from '../lib/workspace';
 import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
@@ -22,6 +25,12 @@ import {Settings} from '../features/settings/Settings';
 import {TemplateLibrary} from '../TemplateLibrary';
 
 const TAB_ROUTE: Record<Tab, Route> = {Home: {view: 'home'}, Invoices: {view: 'invoices'}, Templates: {view: 'templates'}, Clients: {view: 'clients'}};
+
+function subscribeOnline(onChange: () => void) {
+  window.addEventListener('online', onChange);
+  window.addEventListener('offline', onChange);
+  return () => { window.removeEventListener('online', onChange); window.removeEventListener('offline', onChange); };
+}
 
 function focusContent() {
   requestAnimationFrame(() => {
@@ -60,7 +69,22 @@ export function App({user}: {user: User | null}) {
     focusContent();
   }, [hash]);
 
-  const open = (next: Route) => navigate(next);
+  // Direction of travel along the dock, recorded at navigation time (Back/Forward simply crossfade).
+  const travel = useRef<{hash: string; dir: number}>({hash: '', dir: 0});
+  const open = (next: Route) => {
+    travel.current = {hash: routeHash(next), dir: Math.sign(TABS.indexOf(tabFor(next, tab)) - TABS.indexOf(tab))};
+    navigate(next);
+  };
+  const direction = travel.current.hash === hash ? travel.current.dir : 0;
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchOpen(true); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const sellerName = data?.workspace_name ?? (user?.email?.split('@')[0] ?? 'Your business');
   const clientNames = data?.clients.map(c => c.name) ?? [];
 
@@ -112,12 +136,14 @@ export function App({user}: {user: User | null}) {
   return <>
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
     <Header identity={identity} onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>
-    <main id="content" tabIndex={-1} className="content">
+    {state.status === 'loading' && <div className="progress" aria-hidden="true"/>}
+    {!online && <div className="offline" role="status"><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
+    <main id="content" tabIndex={-1} className="content" data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}>{view}</div>
     </main>
     <div className="bottom">
       <Composer onSubmit={setPrompt} onQuick={quick}/>
-      <Dock active={tab} onSelect={next => open(TAB_ROUTE[next])}/>
+      <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
     </div>
 
     <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>
