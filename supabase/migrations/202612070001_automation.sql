@@ -24,7 +24,7 @@ create table public.workspace_members (
 -- Membership check used by every policy. SECURITY DEFINER avoids recursive RLS on members.
 create function vayad_private.is_member(ws uuid, roles text[] default
   array['owner', 'admin', 'member', 'viewer']) returns boolean
-language sql stable security definer set search_path = pg_catalog, public as $$
+language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.workspace_members m
                  where m.workspace_id = ws and m.user_id = (select auth.uid())
                    and m.role = any(roles))
@@ -88,7 +88,7 @@ create trigger invoices_immutable before update on public.invoices
 
 -- Atomic numbering: row lock on the sequence; gaps only if the issuing transaction aborts.
 create function vayad_private.allocate_invoice_number(ws uuid) returns text
-language plpgsql security definer set search_path = pg_catalog, public as $$
+language plpgsql security definer set search_path = '' as $$
 declare result text;
 begin
   if not vayad_private.is_member(ws, array['owner', 'admin']) then
@@ -266,6 +266,32 @@ create table public.audit_events (
   detail jsonb not null default '{}'
 );
 
+-- Foreign keys used by RLS policies, joins and cascades are indexed (Postgres does not do it).
+create index workspace_members_user on public.workspace_members(user_id);
+create index invoices_client on public.invoices(client_id);
+create index email_connections_workspace on public.email_connections(workspace_id);
+create index rule_versions_workspace on public.automation_rule_versions(workspace_id);
+create index assignments_workspace on public.automation_assignments(workspace_id);
+create index assignments_rule_version on public.automation_assignments(rule_version_id);
+create index assignments_connection on public.automation_assignments(connection_id);
+create index jobs_workspace on public.automation_jobs(workspace_id);
+create index jobs_invoice on public.automation_jobs(invoice_id);
+create index jobs_assignment on public.automation_jobs(assignment_id);
+create index jobs_rule_version on public.automation_jobs(rule_version_id);
+create index outbox_workspace on public.delivery_outbox(workspace_id);
+create index portal_links_invoice on public.portal_links(invoice_id);
+create index payment_events_workspace on public.payment_events(workspace_id);
+create index payments_workspace on public.payments(workspace_id);
+create index payments_invoice on public.payments(invoice_id);
+create index allocations_workspace on public.payment_allocations(workspace_id);
+create index allocations_invoice on public.payment_allocations(invoice_id);
+create index allocations_payment on public.payment_allocations(payment_id);
+create index proofs_workspace on public.payment_proofs(workspace_id);
+create index proofs_invoice on public.payment_proofs(invoice_id);
+create index activity_workspace on public.client_activity(workspace_id);
+create index activity_invoice on public.client_activity(invoice_id);
+create index audit_workspace on public.audit_events(workspace_id, at desc);
+
 -- Row-level security: members read their workspace; owners/admins manage automation;
 -- ledger, jobs, outbox, events and activity are written only by the worker role.
 do $$
@@ -350,7 +376,7 @@ end $$;
 -- Claim due jobs; concurrent workers never receive the same row.
 create function vayad_private.claim_jobs(worker text, at timestamptz, lease interval,
                                          lim int) returns setof public.automation_jobs
-language sql security invoker set search_path = pg_catalog, public as $$
+language sql security invoker set search_path = '' as $$
   update public.automation_jobs j
      set state = case when j.state = 'dispatch_pending' then 'dispatch_pending' else 'leased' end,
          lease_owner = worker, lease_until = at + lease,
