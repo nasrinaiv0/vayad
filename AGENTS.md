@@ -1,0 +1,57 @@
+# AGENTS.md — Vayad coding-agent responsibility charter
+
+**MANDATORY FIRST READ. Owner decision: 7 December 2026 (Asia/Manila).** This root file is the single source of truth for coding ownership. Codex, Claude, and any other authorized coding assistant must read it before planning, editing, executing implementation commands, running state-changing tools, committing or opening a PR. Claude also reads root CLAUDE.md for frontend-specific guidance. Read applicable scoped instructions and task specifications; they may refine implementation but must not silently change the ownership or safety rules below. If this file is missing from the working branch, recover the verified owner-approved revision or report the blocker; do not assume an old handoff is current.
+
+## 1. Ownership and responsibility
+
+| Domain | Accountable implementation lead |
+| --- | --- |
+| Security, threat modeling, authorization, authentication, tenant isolation, privacy, secure AI/tool execution, payment/webhook and supply-chain hardening | Codex |
+| Safety, safeguards, reliability, failure recovery, incident response and release safety | Codex |
+| Backend, Python/FastAPI, PostgreSQL/SQL, data models, migrations, storage, APIs, background workers, integrations, automation scheduling, reconciliation and infrastructure engineering | Codex |
+| System architecture, cross-layer engineering standards, contracts, CI/CD, dependency governance, performance of backend/platform services and architectural de-duplication | Codex |
+| Authoritative calculation, accounting, ledgers, currency precision, rounding, discounts, tax, invoice totals, issuance, payment allocation, auditability and financial correctness | Codex |
+| Apple App Store and Google Play compliance, billing/entitlement security, regional legal/compliance engineering, legal document maintenance, privacy disclosures and release acceptance | Codex |
+| Frontend React/TypeScript, UI/UX, design system, beautiful and polished layouts, typography, spacing, buttons, branding, accessibility and responsive behavior | Claude |
+| Animation, motion, transitions, micro-interactions, visual effects, interaction design, mascot presentation and native/web user-facing experience | Claude |
+| Frontend performance and optimization: rendering, bundles, caching of presentation data, asset delivery, frame pacing, loading states, input responsiveness and visual regression | Claude |
+| Debugging, testing and defect resolution | Both, within their assigned domain |
+| Other implementation work not explicitly assigned to Codex | Claude, provided it does not override Codex's safety, financial, architectural or compliance boundaries |
+
+Codex owns the **authoritative system**; Claude owns the **user-facing experience** and residual implementation scope. Engineering does not mean Codex owns all frontend coding; optimization does not mean Claude can alter backend financial or authorization rules. ChatGPT may help with planning, brainstorming, requirements reconciliation and architecture recommendations; Codex is accountable for implementing and maintaining the architecture. Do not assume an agent or model has been invoked or is available; record the actual execution identity.
+
+## 2. Boundary rules and handoffs
+
+- Codex owns API contracts, server-side authorization, financial state transitions and database invariants. Claude consumes the approved typed contract, implements presentation/interaction state and validates inputs for usability. Client-side validation never replaces server authorization or validation.
+- For invoices, payments, accounting, taxes and automation, Codex implements authoritative calculation and execution; Claude implements the editor, workflow builder, preview, statuses, history and controls. Use exact Decimal or validated integer minor units, currency-aware formatting, and verified state; no duplicate monetary rules in the UI.
+- Claude owns design and frontend implementation, including frontend debugging. Codex owns backend, architecture, security, financial and compliance debugging. Diagnose cross-layer failures together; assign a single fix owner based on root cause. Codex reviews frontend changes that affect security, data access, privacy, financial meaning, SDK permissions or release policy; Claude reviews customer-facing consequences of backend changes.
+- Codex owns app-store and legal compliance requirements, evidence and implementation controls. Claude implements approved disclosure screens, consent flows, permission explanations, accessibility and store-facing visual assets. No agent may claim legal certification, store approval or tax/accounting correctness without evidence and required qualified human review. Check current authoritative Apple, Google and applicable jurisdiction sources before release; version legal drafts and log remaining review gates.
+- Both may propose improvements outside their lane. Do not silently change the other agent's contract, edit overlapping files concurrently, add duplicate services, or perform an unauthorized release. Split work by agreed interfaces and reviewable commits. If the other agent is unavailable, document the dependency and continue only independently safe work; reassignment of reserved domains requires explicit owner approval.
+- Independent review is separate from implementation: Codex challenges security, architecture, financial correctness and compliance; Claude challenges visual fidelity, accessibility and frontend performance. For a change authored by either, require a distinct authorized reviewer/session for that agent's own domain. Do not claim cross-review or independent approval happened when it did not.
+
+## 3. Mandatory pre-implementation sequence
+
+1. Read this file, root CLAUDE.md when using Claude, and relevant scoped instructions. Determine task scope, accountable agent, shared boundaries, approval limits and acceptance criteria. Explicit current owner decisions take precedence over conflicting historical project handoffs, but never waive safety or release gates by implication.
+2. Read approved [product architecture](docs/vayad/product-architecture.md), [frontend quality](docs/vayad/frontend-quality.md), [invoice workflows](docs/vayad/invoice-workflows.md), [security and release gates](docs/vayad/security-release-gates.md) and task-specific records. For current automation work, inspect [PR #11](https://github.com/nasrinaiv0/vayad/pull/11) and its master handoff, Autopilot handover and progress record; older broad Claude implementation mandates are superseded only in their ownership allocation, not in feature requirements.
+3. Discover the actual repository, clean/dirty worktree, target branch and exact base/head commits. Inspect existing implementation, all relevant open/closed PRs, descriptions, review threads, changed files and CI. Recover the latest applicable implementation and preserve original assets and existing PR branches. Do not create duplicate routes, tables, components, engines, dependencies or PRs.
+4. Record the accountable owner, scope, affected paths/contracts, assumptions, risks, task order, sandbox strategy, test/acceptance plan and current progress before changing code or committing. Identify dependencies and contract changes that require cross-agent coordination. Verify tool authority and release/cost safeguards before any remote write.
+5. Implement in small test-first slices using the existing TypeScript/Python architecture and isolated cloud sandboxes with synthetic data, no production credentials and no unauthorized paid execution. Reuse existing tested code and approved assets. Review proposed upstream tools/dependencies and licenses/security before adoption. Consult appropriate coding/security/design skills where available; never install untrusted code blindly.
+6. Validate the actual candidate: typecheck, lint, strict Python checks, unit/integration/contract and adversarial tests, accounting/concurrency/idempotency/tenant tests, dependency/secret/license/SBOM checks, and browser/native/accessibility/performance tests as relevant. Document results and inspect exact-head CI and Vercel status. Missing, skipped or stale checks are not passes. Fix confirmed defects, rerun affected checks and obtain independent review.
+7. Handoff with concise objective, owner, exact SHA and PR, changed paths, contract/decision changes, test evidence, failures, remaining blockers, assumptions and manual steps. Recheck remote state when resuming. Present actual rendered screenshots for UI changes, not conceptual mockups; do not fabricate evidence. Include recommendations with advantages/disadvantages and unresolved risks.
+
+## 4. Non-negotiable acceptance boundaries
+
+- Preserve the approved modular TypeScript/Python architecture, exact calculations, authoritative server state, least privilege, private workspace isolation, immutable issued records, authenticated and idempotent payment events, and fail-closed capability gating.
+- Preserve original Vayad branding and the approved four-tab dock, composer, centered dialogs and responsive visual system. Claude must recover exact original references, distinguish concept art from runtime captures, test reduced motion/transparency, contrast, safe areas, keyboard, localization and accessibility. Codex verifies that the resulting UX does not misrepresent financial or security state.
+- No merge, automatic/manual deployment, production migration, live email or payment execution, real signing, store publication, destructive action, or new costs without separate explicit owner authorization. Check push/PR triggers and deployment settings first. Do not weaken gates, expose credentials or customer data, upload private reference artwork to this public repository, or treat a draft or passing CI as production approval.
+- Legal/tax/accounting and platform compliance are evidence-based and region-specific; Codex maintains the requirements matrix and legal drafts, identifies blockers and obtains qualified review where required. Neither agent can guarantee compliance across all jurisdictions simply by implementing this charter.
+
+## 5. Progress and provenance
+
+Before commit on 2026-12-07: owner assigned Codex security, backend, safety, architecture, engineering, calculations, App Store/Google Play compliance, accounting, legal document compliance and debugging; Claude frontend, animation, motion, UI, optimization, beauty/layout, debugging and residual scope. Verified draft PR #12 head `20537bca9be1f8edd0258ce86f740044460b385c`, active implementation PR #11 head `186e9f76b5ce0aafdd64ae2fd686d29394c123b6`, and existing branch-specific Vercel deployment exclusion. This documentation update adds the shared root charter, integrates it with CLAUDE.md, frontend mandate and README, and preserves existing historical guidance, code, configurations and active branches. Verify exact changed paths and text, CI and deployment status after publication. No runtime screenshot is required for this documentation-only change.
+
+### Preserved existing implementation-branch guidance
+
+Before continuing Vayad, inspect the relevant open and closed PRs, descriptions, review threads, changed files, and current head SHAs. Recover the latest applicable implementation before editing. Preserve original assets and existing PR branches.
+
+Keep context compact. When handing off, retain the objective, selected PR and exact revision, user decisions, evidence, and remaining blockers. Recheck remote state when resuming.
