@@ -22,7 +22,7 @@ test('draft totals are calculated by the API and invalidated on editing', async 
 for (const width of [320,390,834,1440]) {
   for (const theme of ['light','dark'] as const) {
     test('responsive '+width+' '+theme, async ({page}, info) => {
-      await page.setViewportSize({width,height:width<500?844:1000});
+      await page.setViewportSize({width,height:width===834?1194:width===1440?1024:844});
       await page.emulateMedia({colorScheme:theme,reducedMotion:'reduce'});
       await page.goto('/');
       await expect(page.getByRole('navigation',{name:'Primary'}).getByRole('button')).toHaveCount(4);
@@ -34,6 +34,18 @@ for (const width of [320,390,834,1440]) {
       const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
       expect(results.violations).toEqual([]);
       await page.screenshot({path:info.outputPath('invoice.png'),fullPage:true});
+      await page.getByRole('button',{name:'Calculate draft'}).click();
+      const breakdown=page.getByRole('region',{name:'Draft breakdown'});
+      await breakdown.scrollIntoViewIfNeeded();
+      await page.screenshot({path:info.outputPath('estimate.png')});
+      await page.getByRole('navigation').getByRole('button',{name:'Clients'}).click();
+      await page.screenshot({path:info.outputPath('clients.png')});
+      await page.getByRole('button',{name:'Workspace actions',exact:true}).click();
+      await page.getByRole('button',{name:'Workspace help'}).click();
+      await page.screenshot({path:info.outputPath('help.png')});
+      await page.keyboard.press('Escape');
+      await page.getByRole('button',{name:'Sign in to view clients'}).click();
+      await page.screenshot({path:info.outputPath('account.png')});
     });
   }
 }

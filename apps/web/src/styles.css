@@ -38,3 +38,20 @@ dialog form label {display:grid;gap:4px;margin-block:12px}
 dialog input {padding-inline:12px;width:100%}
 dialog p[role=status]:not(:empty),.save-private {margin-top:12px}
 @media(max-width:400px){.brand small{display:none}.brand img{width:34px;height:34px}.brand{gap:6px}.brand strong{font-size:28px}.account-controls{gap:4px}.account-button{font-size:13px;padding-inline:9px}}
+.action-trigger{min-height:44px;font-weight:600;color:var(--text);cursor:pointer}
+.action-list{display:grid;gap:4px;margin-block:12px}
+.action-list button,.contact-row{display:flex;justify-content:space-between;align-items:center;text-align:start;border:0;border-bottom:1px solid var(--edge);border-radius:0;background:var(--panel);color:var(--text);padding:12px 4px}
+.action-list button:hover,.contact-row:hover{background:var(--bg)}
+.search-label{display:grid;gap:5px;font-size:14px;font-weight:600}
+.help-topics dt{font-weight:700}.help-topics dd{margin:5px 0 16px;color:var(--muted)}
+.breakdown table{width:100%;border-collapse:collapse;text-align:end;font-size:clamp(12px,2vw,15px);font-variant-numeric:tabular-nums}
+.breakdown th,.breakdown td{padding:10px 4px;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}.breakdown th:first-child{text-align:start}.breakdown p:last-child{margin-top:14px}
+.client-intro{max-width:44ch}.client-toolbar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.client-toolbar input{max-width:100%;padding-inline:12px}.contact-row{width:100%}.contact-row small{overflow-wrap:anywhere}.client-avatar{border-radius:12px;background:var(--bg);font:normal 24px Georgia;padding:8px 12px}.contact-person{display:flex;align-items:center;gap:14px}
+@media print{
+ html,body,#root,main.content{display:block;height:auto;overflow:visible;background:white;color:black;width:100%;margin:0;padding:0}
+ .top,.bottom,main.content>:not(.breakdown),dialog,.breakdown button,.skip{display:none!important}
+ .breakdown{border:0;box-shadow:none;padding:1cm;background:white;color:black}
+ .breakdown p,.breakdown .eyebrow{color:#333}
+ .breakdown tr{break-inside:avoid}
+}
+.bottom dialog{pointer-events:auto}

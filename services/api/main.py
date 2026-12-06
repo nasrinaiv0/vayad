@@ -1,4 +1,6 @@
 """Local draft calculator. No storage, customer data, tax or issuance."""
+import os
+import re
 from typing import Literal
 
 from fastapi import FastAPI, Request
@@ -74,7 +76,13 @@ class BoundedRequests:
 app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
               redoc_url=None, openapi_url=None, redirect_slashes=False)
 app.add_middleware(BoundedRequests)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+allowed_hosts = ["localhost", "127.0.0.1"]
+if os.getenv("VERCEL") == "1":
+    for key in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+        host = os.getenv(key, "")
+        if re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", host):
+            allowed_hosts.append(host)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
 
 @app.exception_handler(RequestValidationError)

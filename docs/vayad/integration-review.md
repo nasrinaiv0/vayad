@@ -19,3 +19,11 @@ The owner selected Supabase Auth and Postgres, worldwide availability, and Phili
 The configured project is zeuvupohuhhmlwhcomnb. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in the local build environment. Review the migration before applying it and verify two accounts against the real Auth and Data APIs. The isolated tests use a simulated sign-in and a disposable PostgreSQL auth schema. Those tests do not establish tenant configuration, session revocation, MFA, backups, business-team roles or recovery.
 
 PHP is the default currency. Philippine BIR registration, invoicing fields, numbering, electronic reporting, retention and privacy obligations require qualified review for the intended taxpayer type. Release approval for any additional country requires its own legal and tax determination. Draft subtotals and sample PDFs remain provisional.
+
+## Frontend release candidate
+
+The four workspace tabs support direct links and browser history. The invoice editor distinguishes starting a new draft from resuming one. It displays line totals returned by the API and prints a provisional estimate. The template library supports keyboard navigation, search and empty states. Settings persist the selected theme. Workspace actions include in-app help. Signed-in users can add, search and edit private contacts after the client migration is applied.
+
+Checks cover mobile draft replacement, refresh-token recovery, separate owners reading and editing clients, template search, printable totals and focus restoration. Screenshots in the CI artifact cover mobile, tablet and desktop in both themes. The Vercel configuration packages Vite assets and one Python ASGI function for the existing API routes.
+
+The configured Supabase project had an empty public schema at the last management API check. The personal draft and client migrations have been exercised on disposable PostgreSQL-compatible databases. Real account isolation and a hosted frontend-to-function smoke test are still required. Review the release head and both migrations before production promotion.

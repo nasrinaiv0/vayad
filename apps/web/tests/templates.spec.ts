@@ -30,7 +30,7 @@ test('catalog access policy, orientations and PDF download',async({page})=>{
 for(const width of [320,390,834,1440]){
   for(const theme of ['light','dark'] as const){
     test('catalog '+width+' '+theme,async({page},info)=>{
-      await page.setViewportSize({width,height:width<500?844:1000});
+      await page.setViewportSize({width,height:width===834?1194:width===1440?1024:844});
       await page.emulateMedia({colorScheme:theme,reducedMotion:'reduce'});
       await page.goto('/');
       await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:'Templates'}).click();
@@ -43,10 +43,33 @@ for(const width of [320,390,834,1440]){
       await page.getByRole('button',{name:'Preview Black and gold luxury (premium)',exact:true}).click();
       await page.getByLabel('Page layout').selectOption('landscape');
       await expect(page.locator('.invoice-paper.luxury.landscape')).toBeVisible();
-      await page.getByRole('heading',{name:'Make every invoice yours.'}).scrollIntoViewIfNeeded();
+      await page.getByRole('heading',{name:'Template library',exact:true}).scrollIntoViewIfNeeded();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
       expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
       await page.screenshot({path:info.outputPath('catalog-premium.png')});
     });
   }
 }
+
+test('search, tier filters and preview navigation stay in sync',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/');
+  await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:'Templates'}).click();
+  await expect(page.locator('.template-tile')).toHaveCount(30);
+  const search=page.getByRole('searchbox',{name:'Search templates'});
+  await search.fill('vay-006',{timeout:2500});
+  const tile=page.getByRole('button',{name:'Preview Black and gold luxury (premium)'});
+  await expect(page.locator('.template-tile')).toHaveCount(1);
+  await expect(tile).toHaveAttribute('aria-pressed','true');
+  await tile.click();
+  await expect(page.getByRole('heading',{name:'Black and gold luxury',exact:true})).toBeFocused();
+  await page.getByRole('button',{name:'Back to templates'}).click();
+  await expect(tile).toBeFocused();
+  await page.getByRole('button',{name:'Free 10',exact:true}).click();
+  await expect(page.getByText('No matching templates')).toBeVisible();
+  await expect(page.getByRole('article',{name:'Fictional invoice preview'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Clear search'}).click();
+  await expect(page.locator('.template-tile')).toHaveCount(10);
+  await expect(page.locator('.template-tile[aria-pressed="true"]')).toHaveCount(1);
+  await expect(page.getByRole('link',{name:'Download sample PDF'})).toBeVisible();
+});
