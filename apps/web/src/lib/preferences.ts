@@ -6,19 +6,23 @@ export type Theme = 'system' | 'light' | 'dark';
 export type TextSize = 'default' | 'large' | 'larger';
 export type HomeCurrency = 'PHP' | 'USD' | 'EUR';
 export type Corners = 'default' | 'squircle';
+export type InvoiceRange = 'all' | '30' | '90';
+export const PAYMENT_TERMS = [7, 14, 30, 60] as const;
 
 export interface Preferences {
   theme: Theme;
   textSize: TextSize;
   glass: boolean;
   homeCurrency: HomeCurrency;
-  paymentTermsDays: 7 | 14 | 30 | 60;
+  paymentTermsDays: typeof PAYMENT_TERMS[number];
+  invoiceRange: InvoiceRange;
   inAppAlerts: boolean;
+  paymentReminders: boolean;
   showOutstanding: boolean;
   corners: Corners;
 }
 
-const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', glass: true, homeCurrency: 'PHP', paymentTermsDays: 30, inAppAlerts: true, showOutstanding: true, corners: 'default'};
+const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', glass: true, homeCurrency: 'PHP', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, corners: 'default'};
 const THEME_KEY = 'vayad.appearance'; // kept from the previous release so saved themes survive
 const KEY = 'vayad.preferences';
 const listeners = new Set<() => void>();
@@ -37,7 +41,9 @@ function read(): Preferences {
         if (typeof s.glass === 'boolean') result.glass = s.glass;
         if (s.homeCurrency === 'USD' || s.homeCurrency === 'EUR' || s.homeCurrency === 'PHP') result.homeCurrency = s.homeCurrency;
         if (s.paymentTermsDays === 7 || s.paymentTermsDays === 14 || s.paymentTermsDays === 30 || s.paymentTermsDays === 60) result.paymentTermsDays = s.paymentTermsDays;
+        if (s.invoiceRange === 'all' || s.invoiceRange === '30' || s.invoiceRange === '90') result.invoiceRange = s.invoiceRange;
         if (typeof s.inAppAlerts === 'boolean') result.inAppAlerts = s.inAppAlerts;
+        if (typeof s.paymentReminders === 'boolean') result.paymentReminders = s.paymentReminders;
         if (typeof s.showOutstanding === 'boolean') result.showOutstanding = s.showOutstanding;
         if (s.corners === 'squircle' || s.corners === 'default') result.corners = s.corners;
       }
@@ -58,13 +64,14 @@ export function setPreference<K extends keyof Preferences>(key: K, value: Prefer
   listeners.forEach(fn => fn());
 }
 
-export function resetPreferences(): void {
+export function resetPreferences(): Preferences {
   try {
     localStorage.removeItem(KEY);
     localStorage.removeItem(THEME_KEY);
   } catch { /* ignore */ }
   snapshot = {...DEFAULTS};
   listeners.forEach(fn => fn());
+  return snapshot;
 }
 
 function subscribe(fn: () => void) {

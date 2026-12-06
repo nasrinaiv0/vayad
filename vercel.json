@@ -22,7 +22,8 @@
       "feat/invoice-template-library": false,
       "feat/production-integration": false,
       "claude/ecstatic-maxwell-bxz9xv": false,
-      "codex/autopilot-ledger-integrity": false
+      "codex/autopilot-ledger-integrity": false,
+      "codex/workspace-settings": false
     }
   },
   "headers": [

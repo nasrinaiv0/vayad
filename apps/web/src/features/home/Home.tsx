@@ -8,6 +8,7 @@ import {formatBasisPoints, formatInstant, formatMinor, formatToday} from '../../
 import type {Route} from '../../lib/router';
 import {primaryTotals, useWorkspaceData, type DemoWorkspace} from '../../lib/workspace';
 import {useCountUp} from '../../lib/motion';
+import {usePreferences} from '../../lib/preferences';
 import {InvoiceRow} from '../invoices/InvoiceRow';
 import {TrendChart} from './TrendChart';
 
@@ -50,9 +51,11 @@ export function Home({demoActive, workspaceLabel, onSwitchWorkspace, onNewInvoic
 function Overview({data, switcher, newButton, onNewInvoice, onOpen}: {data: DemoWorkspace; switcher: ReactNode; newButton: ReactNode; onNewInvoice: () => void; onOpen: (route: Route) => void}) {
   const totals = primaryTotals(data);
   const [period, setPeriod] = useState<'all' | '30d'>('all');
+  const [preferences] = usePreferences();
   const collected = useCountUp(totals ? (period === 'all' ? totals.collected_minor : totals.collected_30d_minor) : 0);
   const recent = data.invoices.filter(i => i.lifecycle !== 'void').slice(0, 6);
   const overdue = data.invoices.filter(i => i.status === 'overdue');
+  const upcoming = preferences.paymentReminders ? data.upcoming.slice(0, 4) : [];
   if (!totals) return <EmptyState title="No issued invoices yet">Issued invoices will appear here.</EmptyState>;
   const currency = totals.currency;
   const trend = totals.trend_bp;
@@ -90,22 +93,22 @@ function Overview({data, switcher, newButton, onNewInvoice, onOpen}: {data: Demo
         <SectionHeader id="recent-title" title="Recent invoices" action={<button type="button" className="link-button" onClick={() => onOpen({view: 'invoices'})}>View all</button>}/>
         <ul className="rows">{recent.map((invoice, index) => <InvoiceRow key={invoice.id} invoice={invoice} showDate onOpen={() => onOpen({view: 'invoice', id: invoice.id})} extra={index >= 3}/>)}</ul>
       </section>
-      <section className="card list-card upcoming" aria-labelledby="upcoming-title">
+      {preferences.inAppAlerts && <section className="card list-card upcoming" aria-labelledby="upcoming-title">
         <SectionHeader id="upcoming-title" title="Upcoming" subtitle="Attention and automation"/>
         <ul className="plain-list">
           {overdue.length > 0 && <li><button type="button" className="row" onClick={() => onOpen({view: 'invoices'})}>
             <span className="row-icon ghost"><Icon as={Clock} size={18}/></span>
             <span className="row-main"><strong>Overdue invoices</strong><small>Review {overdue.length} outstanding {overdue.length === 1 ? 'payment' : 'payments'}</small></span>
           </button></li>}
-          {data.upcoming.slice(0, 4).map(item => <li key={item.invoice_number + item.local}>
+          {upcoming.map(item => <li key={item.invoice_number + item.local}>
             <button type="button" className="row" onClick={() => onOpen({view: 'invoice', id: item.invoice_id})}>
               <span className="row-icon ghost"><Icon as={CalendarClock} size={18}/></span>
               <span className="row-main"><strong>{item.step}</strong><small>{item.invoice_number} · {item.client_name} · {formatInstant(item.local, data.timezone)}</small></span>
             </button>
           </li>)}
-          {data.upcoming.length === 0 && overdue.length === 0 && <li className="muted-note">Nothing needs attention.</li>}
+          {upcoming.length === 0 && overdue.length === 0 && <li className="muted-note">Nothing needs attention.</li>}
         </ul>
-      </section>
+      </section>}
       <section className="card receivables wide-only-block" aria-labelledby="receivables-title">
         <h2 id="receivables-title">Receivables at a glance</h2>
         <dl>

@@ -2,9 +2,10 @@ import {useMemo, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ArrowDownUp, Copy, EllipsisVertical, Eye, FilePen, FileText, Plus, Share2} from 'lucide-react';
 import {Chips, EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, SearchField, Skeleton} from '../../components/ui/primitives';
-import {useDraft} from '../../lib/draft';
+import {addDays, useDraft} from '../../lib/draft';
 import {formatDate, formatMinor, minorToDecimal} from '../../lib/format';
 import {useMediaQuery, WIDE} from '../../lib/media';
+import {usePreferences, type InvoiceRange} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
 import {useWorkspaceData, type DemoInvoice, type InvoiceStatus} from '../../lib/workspace';
 import {useSavedDrafts, type SavedDraft} from '../account/privateWorkspace';
@@ -34,7 +35,7 @@ export function InvoiceList({demoActive, user, onNewInvoice, onOpen, onOpenSaved
       ? <EmptyState icon={FileText} title="No issued invoices yet">Issued invoices appear here once issuance is enabled for your workspace. Start a draft estimate any time.</EmptyState>
       : state.status === 'loading' ? <div className="card"><Skeleton lines={6}/></div>
       : state.status === 'error' ? <ErrorState message={state.message} onRetry={retry}/>
-      : <DemoInvoices invoices={state.data.invoices} seller={state.data.workspace_name} onOpen={onOpen}/>}
+      : <DemoInvoices invoices={state.data.invoices} asOf={state.data.as_of} seller={state.data.workspace_name} onOpen={onOpen}/>}
   </section>;
 }
 
@@ -63,7 +64,9 @@ function SavedDrafts({user, onOpenSaved}: {user: User; onOpenSaved: (draft: Save
   </section>;
 }
 
-function DemoInvoices({invoices, seller, onOpen}: {invoices: DemoInvoice[]; seller: string; onOpen: (route: Route) => void}) {
+function DemoInvoices({invoices, asOf, seller, onOpen}: {invoices: DemoInvoice[]; asOf: string; seller: string; onOpen: (route: Route) => void}) {
+  const [preferences] = usePreferences();
+  const [range, setRange] = useState(preferences.invoiceRange);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState<'recent' | 'amount' | 'due'>('recent');
@@ -74,13 +77,17 @@ function DemoInvoices({invoices, seller, onOpen}: {invoices: DemoInvoice[]; sell
   const [notice, setNotice] = useState('');
   const wide = useMediaQuery(WIDE);
   const toast = useToast();
+  const asOfDate = asOf.slice(0, 10);
+  const earliest = range === 'all' ? null : addDays(asOfDate, 1 - Number(range));
+  const inRange = useMemo(() => earliest ? invoices.filter(i => i.issue_date >= earliest && i.issue_date <= asOfDate) : invoices,
+    [invoices, earliest, asOfDate]);
   const counts = useMemo(() => {
-    const result: Record<string, number> = {all: invoices.length};
-    invoices.forEach(i => { result[i.status] = (result[i.status] ?? 0) + 1; });
+    const result: Record<string, number> = {all: inRange.length};
+    inRange.forEach(i => { result[i.status] = (result[i.status] ?? 0) + 1; });
     return result;
-  }, [invoices]);
+  }, [inRange]);
   const term = query.trim().toLocaleLowerCase();
-  const visible = invoices.filter(i => (filter === 'all' || i.status === filter) &&
+  const visible = inRange.filter(i => (filter === 'all' || i.status === filter) &&
     (!term || [i.client_name, i.number, formatMinor(i.currency, i.total_minor), minorToDecimal(i.currency, i.total_minor)].some(v => v.toLocaleLowerCase().includes(term))));
   if (sort === 'amount') visible.sort((a, b) => b.total_minor - a.total_minor);
   if (sort === 'due') visible.sort((a, b) => a.due_date.localeCompare(b.due_date));
@@ -104,15 +111,19 @@ function DemoInvoices({invoices, seller, onOpen}: {invoices: DemoInvoice[]; sell
           </div>}
         </div>
       </div>
+      <label className="period invoice-date-filter"><span className="visually-hidden">Invoice date range</span>
+        <select value={range} onChange={event => { setRange(event.target.value as InvoiceRange); setFilter('all'); }}>
+          <option value="all">All time</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
+        </select></label>
       <Chips label="Filter invoices" options={options} value={filter} onChange={setFilter}/>
     </div>
     <p className="visually-hidden" role="status">{visible.length} {visible.length === 1 ? 'invoice' : 'invoices'}{notice ? '. ' + notice : ''}</p>
     {visible.length === 0
-      ? <EmptyState title="No matching invoices" action={<button type="button" className="button secondary" onClick={() => { setQuery(''); setFilter('all'); }}>Clear filters</button>}>Try another client name, number or amount.</EmptyState>
+      ? <EmptyState title="No matching invoices" action={<button type="button" className="button secondary" onClick={() => { setQuery(''); setFilter('all'); setRange('all'); }}>Clear filters</button>}>Try another client name, number or date range.</EmptyState>
       : <div className="split">
         <section className="card list-card" aria-label="Invoices">
           <p className="block-title wide-only-block">Recent invoices</p>
-          <ul className="rows">{visible.map(invoice => <InvoiceRow key={invoice.id} invoice={invoice}
+          <ul className="rows">{visible.map(invoice => <InvoiceRow key={invoice.id} invoice={invoice} showOutstanding={preferences.showOutstanding}
             selected={wide && selected?.id === invoice.id}
             onOpen={() => wide ? setSelectedId(invoice.id) : onOpen({view: 'invoice', id: invoice.id})}
             trailing={<div className="row-menu">

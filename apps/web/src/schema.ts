@@ -143,6 +143,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings Status
+         * @description Report deployment availability. Account connection records are private.
+         */
+        get: operations["getSettingsStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/templates": {
         parameters: {
             query?: never;
@@ -981,6 +1001,36 @@ export interface components {
              */
             tier: "free" | "premium";
         };
+        /** SettingsProvider */
+        SettingsProvider: {
+            /**
+             * Connection Available
+             * @default false
+             * @constant
+             */
+            connection_available: false;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "gmail" | "outlook" | "paymongo" | "maya";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "email" | "payment";
+        };
+        /** SettingsStatus */
+        SettingsStatus: {
+            /**
+             * Automation Mode
+             * @constant
+             */
+            automation_mode: "preview-only";
+            capabilities: components["schemas"]["Capabilities"];
+            /** Providers */
+            providers: components["schemas"]["SettingsProvider"][];
+        };
         /** SimulatedStep */
         SimulatedStep: {
             /**
@@ -1281,6 +1331,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    getSettingsStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsStatus"];
                 };
             };
         };

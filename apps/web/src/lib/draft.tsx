@@ -1,7 +1,7 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import type {components} from '../schema';
 import {ApiError, isAbort, isObject, postJson} from './api';
-import {usePreferences, type HomeCurrency} from './preferences';
+import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
 
 export type Totals = components['schemas']['InvoiceTotals'];
 export type DraftCurrency = HomeCurrency;
@@ -61,35 +61,38 @@ const storageKey = (owner: string) => 'vayad.draft.' + owner;
 function restore(owner: string): Draft | null {
   try {
     const raw = localStorage.getItem(storageKey(owner));
-    if (!raw) return null;
-    const value: unknown = JSON.parse(raw);
-    if (!isObject(value) || !Array.isArray(value.lines) || !CURRENCIES.includes(value.currency as DraftCurrency)) return null;
-    const lines = value.lines.slice(0, MAX_LINES).flatMap((line, index): DraftLine[] => {
-      if (!isObject(line)) return [];
-      const text = (key: string, fallback: string) => typeof line[key] === 'string' ? (line[key] as string).slice(0, 200) : fallback;
-      return [{id: index, description: text('description', ''), quantity: text('quantity', '1'), unit: text('unit', ''),
-        unit_price: text('unit_price', '0.00'), discount_percent: text('discount_percent', '0'), tax_percent: text('tax_percent', '0')}];
-    });
-    if (!lines.length) return null;
-    return {
-      currency: value.currency as DraftCurrency,
-      clientName: typeof value.clientName === 'string' ? value.clientName.slice(0, 120) : '',
-      issueDate: typeof value.issueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.issueDate) ? value.issueDate : today(),
-      termsDays: typeof value.termsDays === 'number' && [0, 7, 14, 30, 60].includes(value.termsDays) ? value.termsDays : 30,
-      notes: typeof value.notes === 'string' ? value.notes.slice(0, 1000) : '',
-      lines,
-    };
+    return raw ? parseDraft(JSON.parse(raw)) : null;
   } catch {
     return null;
   }
+}
+
+export function parseDraft(value: unknown): Draft | null {
+  if (!isObject(value) || !Array.isArray(value.lines) || !CURRENCIES.includes(value.currency as DraftCurrency)) return null;
+  const lines = value.lines.slice(0, MAX_LINES).flatMap((line, index): DraftLine[] => {
+    if (!isObject(line)) return [];
+    const text = (key: string, fallback: string) => typeof line[key] === 'string' ? (line[key] as string).slice(0, 200) : fallback;
+    return [{id: index, description: text('description', ''), quantity: text('quantity', '1'), unit: text('unit', ''),
+      unit_price: text('unit_price', '0.00'), discount_percent: text('discount_percent', '0'), tax_percent: text('tax_percent', '0')}];
+  });
+  if (!lines.length) return null;
+  const date = typeof value.issueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.issueDate)
+    ? new Date(value.issueDate + 'T00:00:00Z') : null;
+  return {
+    currency: value.currency as DraftCurrency,
+    clientName: typeof value.clientName === 'string' ? value.clientName.slice(0, 120) : '',
+    issueDate: date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value.issueDate ? value.issueDate as string : today(),
+    termsDays: typeof value.termsDays === 'number' && [0, ...PAYMENT_TERMS].includes(value.termsDays) ? value.termsDays : 30,
+    notes: typeof value.notes === 'string' ? value.notes.slice(0, 1000) : '',
+    lines,
+  };
 }
 
 /** Device keys that belong to this account: preferences plus its own draft, never another
  * account's draft left on a shared browser. */
 export function deviceKeysFor(owner: string): string[] {
   try {
-    return Object.keys(localStorage).filter(key => key.startsWith('vayad.') &&
-      (!key.startsWith('vayad.draft.') || key === storageKey(owner)));
+    return ['vayad.appearance', 'vayad.preferences', storageKey(owner)].filter(key => localStorage.getItem(key) !== null);
   } catch {
     return [];
   }
@@ -100,15 +103,10 @@ export function clearDraft(owner: string): void {
   try { localStorage.removeItem(storageKey(owner)); } catch { /* storage unavailable */ }
 }
 
-export function clearStoredDrafts(): void {
-  try {
-    Object.keys(localStorage).filter(key => key.startsWith('vayad.draft.')).forEach(key => localStorage.removeItem(key));
-  } catch { /* ignore */ }
-}
-
 /* ---- Context ---------------------------------------------------------------------------------- */
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'unavailable';
+type DraftDefaults = Pick<Preferences, 'homeCurrency' | 'paymentTermsDays'>;
 
 interface DraftContextValue {
   draft: Draft;
@@ -120,6 +118,7 @@ interface DraftContextValue {
   removeLine: (id: number) => void;
   replace: (next: Draft) => void;
   reset: () => void;
+  clearDeviceDraft: (defaults: DraftDefaults) => boolean;
 }
 
 const DraftContext = createContext<DraftContextValue | null>(null);
@@ -130,12 +129,15 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const nextId = useRef(draft.lines.reduce((max, line) => Math.max(max, line.id), 0) + 1);
   const first = useRef(true);
+  const timer = useRef<number>(0);
+  const cleared = useRef<Draft | null>(null);
 
   // Persisting to device storage is a side effect on an external system, debounced.
   useEffect(() => {
     if (first.current) { first.current = false; return undefined; }
+    if (draft === cleared.current) return undefined;
     setSaveState('saving');
-    const timer = window.setTimeout(() => {
+    timer.current = window.setTimeout(() => {
       try {
         localStorage.setItem(storageKey(owner), JSON.stringify(draft));
         setSaveState('saved');
@@ -143,7 +145,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
         setSaveState('unavailable');
       }
     }, 400);
-    return () => window.clearTimeout(timer);
+    return () => window.clearTimeout(timer.current);
   }, [draft, owner]);
 
   const update = useCallback((patch: Partial<Omit<Draft, 'lines'>>) => setDraft(old => ({...old, ...patch})), []);
@@ -157,10 +159,24 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   const removeLine = useCallback((id: number) => setDraft(old => old.lines.length <= 1 ? old : {...old, lines: old.lines.filter(line => line.id !== id)}), []);
   const replace = useCallback((next: Draft) => setDraft({...next, lines: next.lines.map(line => ({...line, id: nextId.current++}))}), []);
   const reset = useCallback(() => setDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), lines: [blankLine(nextId.current++)]}), [prefs.homeCurrency, prefs.paymentTermsDays]);
+  const clearDeviceDraft = useCallback(({homeCurrency, paymentTermsDays}: DraftDefaults) => {
+    window.clearTimeout(timer.current);
+    const next = blankDraft(homeCurrency, paymentTermsDays);
+    cleared.current = next;
+    setDraft(next);
+    try {
+      localStorage.removeItem(storageKey(owner));
+      setSaveState('idle');
+      return true;
+    } catch {
+      setSaveState('unavailable');
+      return false;
+    }
+  }, [owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
-    draft, dirty: isDraftDirty(draft, prefs.homeCurrency), saveState, update, updateLine, addLine, removeLine, replace, reset,
-  }), [draft, prefs.homeCurrency, saveState, update, updateLine, addLine, removeLine, replace, reset]);
+    draft, dirty: isDraftDirty(draft, prefs.homeCurrency), saveState, update, updateLine, addLine, removeLine, replace, reset, clearDeviceDraft,
+  }), [draft, prefs.homeCurrency, saveState, update, updateLine, addLine, removeLine, replace, reset, clearDeviceDraft]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 

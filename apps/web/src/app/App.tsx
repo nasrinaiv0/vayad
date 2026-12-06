@@ -109,9 +109,10 @@ export function App({user}: {user: User | null}) {
     startDraft({...base, lines: saved.items.map((item, id) => ({id, description: '', quantity: item.quantity, unit: '', unit_price: item.unit_price, discount_percent: '0', tax_percent: '0'}))});
   }
 
+  const profileName = typeof user?.user_metadata.display_name === 'string' ? user.user_metadata.display_name.trim() : '';
   const identity: Identity = demoActive
     ? {title: data?.workspace_name ?? 'Horizon', subtitle: 'Business workspace', brand: false, synced: false}
-    : user ? {title: user.email ?? 'Personal', subtitle: 'Personal workspace', brand: false, synced: true}
+    : user ? {title: profileName || user.email || 'Personal', subtitle: 'Personal workspace', brand: false, synced: true}
     : {title: 'Vayad', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
   const workspaceLabel = demoActive ? 'Business workspace' : user ? 'Personal workspace' : 'Guest workspace';
 
@@ -131,7 +132,8 @@ export function App({user}: {user: User | null}) {
     case 'templates': view = <TemplateLibrary/>; break;
     case 'clients': view = <Clients demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
     case 'client': view = <ClientDetail id={route.id} onOpen={open}/>; break;
-    case 'settings': view = <Settings section={route.section} user={user} onOpen={open}/>; break;
+    case 'settings': view = <Settings section={route.section} user={user} demoActive={demoActive} onOpen={open}
+      onExit={() => open(TAB_ROUTE[tab])} onSignIn={() => setAccount('signin')}/>; break;
     case 'help': view = <Help onOpen={open}/>; break;
   }
 

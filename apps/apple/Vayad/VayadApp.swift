@@ -22,6 +22,8 @@ struct VayadApp: App {
             NavigationStack { SettingsView() }
                 .frame(minWidth: 520, minHeight: 560)
                 .environment(workspace)
+                .environment(draft)
+                .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
         }
         #endif
     }

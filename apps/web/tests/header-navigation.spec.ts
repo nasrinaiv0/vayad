@@ -44,7 +44,8 @@ test('settings search filters groups and unavailable features are labelled', asy
   await expect(page.getByRole('button', {name: 'Automated reminders'})).toBeVisible();
   await expect(page.getByRole('button', {name: 'Theme'})).toHaveCount(0);
   await page.getByRole('searchbox', {name: 'Search settings'}).fill('two-factor');
-  await expect(page.getByText('Soon')).toBeVisible();
+  await page.getByRole('button', {name: 'Two-factor authentication'}).click();
+  await expect(page.getByText('Unavailable', {exact: true})).toBeVisible();
 });
 
 test('corner style is a user choice and defaults to rounded corners', async ({page}) => {

@@ -145,6 +145,18 @@ class Capabilities(StrictModel):
     demo_fixtures: bool
 
 
+class SettingsProvider(StrictModel):
+    id: Literal["gmail", "outlook", "paymongo", "maya"]
+    kind: Literal["email", "payment"]
+    connection_available: Literal[False] = False
+
+
+class SettingsStatus(StrictModel):
+    capabilities: Capabilities
+    automation_mode: Literal["preview-only"]
+    providers: list[SettingsProvider]
+
+
 def demo_enabled() -> bool:
     return os.getenv("VAYAD_DEMO_FIXTURES") == "1" and os.getenv("VERCEL_ENV") != "production"
 
@@ -156,6 +168,21 @@ def capabilities(request: Request) -> Capabilities:
                         verified_identity=request.app.state.jwt_config is not None and
                         request.app.state.membership_resolver is not None,
                         demo_fixtures=demo_enabled())
+
+
+@app.get("/api/v1/settings/status", operation_id="getSettingsStatus")
+def settings_status(request: Request) -> SettingsStatus:
+    """Report deployment availability. Account connection records are private."""
+    return SettingsStatus(
+        capabilities=capabilities(request),
+        automation_mode="preview-only",
+        providers=[
+            SettingsProvider(id="gmail", kind="email"),
+            SettingsProvider(id="outlook", kind="email"),
+            SettingsProvider(id="paymongo", kind="payment"),
+            SettingsProvider(id="maya", kind="payment"),
+        ],
+    )
 
 
 class SchedulePreviewRequest(StrictModel):

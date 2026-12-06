@@ -1937,6 +1937,68 @@
         "title": "Selection",
         "type": "object"
       },
+      "SettingsProvider": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_available": {
+            "const": false,
+            "default": false,
+            "title": "Connection Available",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "gmail",
+              "outlook",
+              "paymongo",
+              "maya"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "email",
+              "payment"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "SettingsProvider",
+        "type": "object"
+      },
+      "SettingsStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "automation_mode": {
+            "const": "preview-only",
+            "title": "Automation Mode",
+            "type": "string"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/Capabilities"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/SettingsProvider"
+            },
+            "title": "Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "capabilities",
+          "automation_mode",
+          "providers"
+        ],
+        "title": "SettingsStatus",
+        "type": "object"
+      },
       "SimulatedStep": {
         "additionalProperties": false,
         "properties": {
@@ -2428,6 +2490,25 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/v1/settings/status": {
+      "get": {
+        "description": "Report deployment availability. Account connection records are private.",
+        "operationId": "getSettingsStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Settings Status"
       }
     },
     "/api/v1/templates": {

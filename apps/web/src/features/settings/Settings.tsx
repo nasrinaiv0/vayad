@@ -3,41 +3,58 @@ import type {User} from '@supabase/supabase-js';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, Icon, SearchField, Segmented, Toggle} from '../../components/ui/primitives';
-import {getJson, isObject} from '../../lib/api';
-import {clearStoredDrafts, deviceKeysFor} from '../../lib/draft';
-import {resetPreferences, usePreferences, type Corners, type HomeCurrency, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
+import {getJson, isArrayOf, isObject} from '../../lib/api';
+import {deviceKeysFor, parseDraft, useDraft, type Draft} from '../../lib/draft';
+import {resetPreferences, usePreferences, type Corners, type HomeCurrency, type InvoiceRange, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
 import {formatInstant} from '../../lib/format';
-import {useWorkspaceData} from '../../lib/workspace';
+import {isCapabilities, useWorkspaceData} from '../../lib/workspace';
+import type {components} from '../../schema';
+import {workspace} from '../../utils/supabase/client';
 import {AutomationStudio} from '../automation/AutomationStudio';
+import {BusinessProfiles} from './BusinessProfiles';
 import {PANEL_TITLE, SETTINGS, isPanel, type PanelId, type SettingRow} from './settingsCatalog';
 
-export function Settings({section, user, onOpen}: {section: string | null; user: User | null; onOpen: (route: Route) => void}) {
+const SETTING_ROWS = SETTINGS.flatMap(group => group.rows);
+const groupId = (title: string) => 'settings-' + title.toLowerCase().replace(/[^a-z]+/g, '-');
+
+export function Settings({section, user, demoActive, onOpen, onExit, onSignIn}: {
+  section: string | null; user: User | null; demoActive: boolean;
+  onOpen: (route: Route) => void; onExit: () => void; onSignIn: () => void;
+}) {
   const [query, setQuery] = useState('');
   const panel = isPanel(section) ? section : null;
-  if (panel) {
-    return <section className="settings" aria-labelledby="panel-title">
+  const unavailable = SETTING_ROWS.find(row => row.id === section && row.kind.type === 'soon');
+  if (panel || unavailable) {
+    return <section className={'settings' + (panel === 'automation' ? ' settings-wide' : '')} aria-labelledby="panel-title">
       <div className="back-header">
-        <button type="button" className="icon-button accent" aria-label="Back to settings" onClick={() => onOpen({view: 'settings', section: null})}><Icon as={ChevronLeft} size={22}/></button>
-        <h1 id="panel-title">{PANEL_TITLE[panel]}</h1>
+        <BackButton label="Back to settings" onClick={() => onOpen({view: 'settings', section: null})}/>
+        <h1 id="panel-title">{panel ? PANEL_TITLE[panel] : unavailable?.label}</h1>
       </div>
-      <div className={'panel-body' + (panel === 'automation' ? ' wide' : '')}><Panel id={panel} user={user} onOpen={onOpen}/></div>
+      <div className="panel-body">{panel ? <Panel id={panel} user={user} demoActive={demoActive} onOpen={onOpen} onSignIn={onSignIn}/>
+        : unavailable?.kind.type === 'soon' && <div className="card panel-card"><div><Badge>Unavailable</Badge></div><p>{unavailable.kind.note}</p></div>}</div>
     </section>;
   }
   const term = query.trim().toLocaleLowerCase();
   const sections = SETTINGS.map(s => ({...s, rows: s.rows.filter(r => !term || (s.title + ' ' + r.label + ' ' + (r.keywords ?? '')).toLocaleLowerCase().includes(term))}))
     .filter(s => s.rows.length);
   return <section className="settings" aria-labelledby="settings-title">
-    <div className="page-header"><div className="page-title"><h1 id="settings-title">Settings</h1><p>Preferences, privacy and account</p></div></div>
-    <SearchField label="Search settings" value={query} onChange={setQuery} placeholder="Search settings"/>
+    <div className="settings-header">
+      <div className="back-header"><BackButton label="Close settings" onClick={onExit}/><h1 id="settings-title">Settings</h1></div>
+      <SearchField label="Search settings" value={query} onChange={setQuery} placeholder="Search settings"/>
+    </div>
     {sections.length === 0 && <p className="muted-note" role="status">No settings match “{query}”.</p>}
     <div className="settings-columns">
-      {sections.map(s => <section key={s.title} className="settings-group" aria-labelledby={'set-' + s.title}>
-        <h2 id={'set-' + s.title}>{s.title}</h2>
+      {sections.map(s => <section key={s.title} className="settings-group" aria-labelledby={groupId(s.title)}>
+        <h2 id={groupId(s.title)}>{s.title}</h2>
         <ul className="card grouped">{s.rows.map(row => <SettingItem key={row.id} row={row} onOpen={onOpen}/>)}</ul>
       </section>)}
     </div>
   </section>;
+}
+
+function BackButton({label, onClick}: {label: string; onClick: () => void}) {
+  return <button type="button" className="icon-button settings-back" aria-label={label} onClick={onClick}><Icon as={ChevronLeft} size={23}/></button>;
 }
 
 function SettingItem({row, onOpen}: {row: SettingRow; onOpen: (route: Route) => void}) {
@@ -45,16 +62,21 @@ function SettingItem({row, onOpen}: {row: SettingRow; onOpen: (route: Route) => 
   const content = <><span className="grouped-icon"><Icon as={row.icon} size={19}/></span><span className="grouped-label">{row.label}</span></>;
   const kind = row.kind;
   if (kind.type === 'toggle') {
-    return <li className="grouped-row">{content}<Toggle label={row.label} checked={prefs[kind.pref]} onChange={v => setPref(kind.pref, v)}/></li>;
+    return <li className="grouped-row" title={kind.description}>{content}<Toggle label={row.label} {...(kind.description ? {description: kind.description} : {})}
+      checked={prefs[kind.pref]} onChange={v => setPref(kind.pref, v)}/></li>;
   }
-  if (kind.type === 'locked' || kind.type === 'soon') {
-    return <li className="grouped-row muted" aria-disabled="true">{content}<span className="grouped-note">{kind.note}</span>{kind.type === 'soon' ? <Badge>Soon</Badge> : <Toggle label={row.label} checked={false} disabled onChange={() => undefined}/>}</li>;
+  if (kind.type === 'locked') {
+    return <li className="grouped-row" title={kind.note}>{content}
+      <Toggle label={row.label} description={kind.note} checked={false} disabled onChange={() => undefined}/></li>;
   }
-  const go = () => kind.type === 'link' ? onOpen(kind.to === 'help' ? {view: 'help'} : {view: 'templates'}) : onOpen({view: 'settings', section: kind.panel});
+  const go = () => kind.type === 'link' ? onOpen(kind.to === 'help' ? {view: 'help'} : {view: 'templates'})
+    : onOpen({view: 'settings', section: kind.type === 'panel' ? kind.panel : row.id});
   return <li className="grouped-row-wrap"><button type="button" className={'grouped-row' + (row.danger ? ' danger' : '')} onClick={go}>{content}<Icon as={ChevronRight} size={18}/></button></li>;
 }
 
-function Panel({id, user, onOpen}: {id: PanelId; user: User | null; onOpen: (route: Route) => void}) {
+function Panel({id, user, demoActive, onOpen, onSignIn}: {
+  id: PanelId; user: User | null; demoActive: boolean; onOpen: (route: Route) => void; onSignIn: () => void;
+}) {
   const [prefs, setPref] = usePreferences();
   switch (id) {
     case 'theme': return <Choice<Theme> label="Theme" value={prefs.theme} onChange={v => setPref('theme', v)} options={[{value: 'system', label: 'System'}, {value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}]}
@@ -70,19 +92,26 @@ function Panel({id, user, onOpen}: {id: PanelId; user: User | null; onOpen: (rou
     case 'terms': return <Choice<string> label="Default payment terms" value={String(prefs.paymentTermsDays)} onChange={v => setPref('paymentTermsDays', parseTerms(v))}
       options={[{value: '7', label: '7 days'}, {value: '14', label: '14 days'}, {value: '30', label: '30 days'}, {value: '60', label: '60 days'}]} note="Applied to new drafts."/>;
     case 'automation': return <AutomationStudio/>;
-    case 'automation-history': return <AutomationHistory/>;
+    case 'automation-history': return <AutomationHistory demoActive={demoActive}/>;
     case 'connected': return <Connected/>;
     case 'status': return <ServiceStatus/>;
     case 'report': return <Report/>;
     case 'clear': return <ClearData/>;
     case 'storage': return <Storage owner={user?.id ?? 'guest'}/>;
     case 'licenses': return <Licenses/>;
-    case 'profile': return <Info rows={[['Signed in as', user?.email ?? 'Not signed in'], ['Workspace', user ? 'Personal workspace' : 'Guest']]} note="Profile editing arrives with business workspaces."/>;
-    case 'plan': return <Info rows={[['Plan', 'Free · draft-only'], ['Templates', '10 free previews · premium designs locked'], ['Issuance', 'Not enabled yet'], ['Automation', 'Preview and dry run only']]} note="Pricing and premium entitlements haven't been finalised."/>;
+    case 'profile': return <Profile user={user} onSignIn={onSignIn}/>;
+    case 'business': return <BusinessProfiles userId={user?.id ?? null} onSignIn={onSignIn}/>;
+    case 'plan': return <ServiceStatus/>;
     case 'numbering': return <Info rows={[['Format', 'INV-0001, assigned in order'], ['When', 'At issuance, atomically on the server'], ['Status', 'Issuance is not enabled yet']]} note="Numbers are never reused or edited after issuance; corrections use credit notes."/>;
     case 'tax': return <Info rows={[['Discounts', 'Per line, as a percentage'], ['Tax', 'Per line, as a percentage'], ['Rounding', 'Half-up at each line, per currency']]} note="Philippine VAT and BIR requirements need qualified review before issuing real invoices."/>;
     case 'sync': return <Info rows={[['Status', user ? 'Saved drafts and clients sync to your private workspace' : 'Sign in to sync drafts and clients'], ['On this device', 'The draft you are editing']]}/>;
-    case 'export': return <Export owner={user?.id ?? 'guest'} onOpen={onOpen}/>;
+    case 'export': return <><DraftBackup onOpen={onOpen}/><DeviceExport owner={user?.id ?? 'guest'}/></>;
+    case 'backup': return <DraftBackup onOpen={onOpen}/>;
+    case 'range': return <Choice<InvoiceRange> label="Invoice date range" value={prefs.invoiceRange} onChange={v => setPref('invoiceRange', v)}
+      options={[{value: 'all', label: 'All time'}, {value: '30', label: 'Last 30 days'}, {value: '90', label: 'Last 90 days'}]} note="Applied when you open Invoices."/>;
+    case 'offline': return <Info rows={[["On this device", "Your open draft and preferences"], ["Needs a connection", "Totals, saved drafts, clients and templates"]]}/>;
+    case 'privacy': return <Info rows={[["Cloud records", "Restricted to your authorized workspace"], ["Drafts on this device", "Stored in this browser for your current account"], ["AI data sharing", "Off"]]}/>;
+    case 'ai': return <Info rows={[["Assistant", "Uses built-in rules on this device"], ["AI data sharing", "Off"]]}/>;
   }
 }
 
@@ -98,24 +127,52 @@ function Info({rows, note}: {rows: ReadonlyArray<readonly [string, string]>; not
   return <div className="card panel-card"><dl className="facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>{note && <p className="fine-print">{note}</p>}</div>;
 }
 
+type SettingsStatus = components['schemas']['SettingsStatus'];
+type Provider = SettingsStatus['providers'][number];
+const PROVIDERS: Record<Provider['id'], string> = {
+  gmail: 'Gmail', outlook: 'Microsoft Outlook', paymongo: 'PayMongo', maya: 'Maya Checkout',
+};
+
+function isProvider(value: unknown): value is Provider {
+  return isObject(value) && typeof value.id === 'string' && Object.hasOwn(PROVIDERS, value.id) &&
+    (value.kind === 'email' || value.kind === 'payment') && value.connection_available === false;
+}
+
+function isSettingsStatus(value: unknown): value is SettingsStatus {
+  return isObject(value) && isCapabilities(value.capabilities) && value.automation_mode === 'preview-only' &&
+    isArrayOf(value.providers, isProvider);
+}
+
+function useSettingsStatus() {
+  const [state, setState] = useState<{data?: SettingsStatus; failed?: true}>({});
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setState({});
+    getJson('/api/v1/settings/status', isSettingsStatus, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setState({data}); })
+      .catch(() => { if (!controller.signal.aborted) setState({failed: true}); });
+    return () => controller.abort();
+  }, [attempt]);
+  return {state, retry: () => setAttempt(n => n + 1)};
+}
+
 function Connected() {
-  const rows: ReadonlyArray<[string, string, string]> = [
-    ['Gmail', 'Email', 'Send-only permission. Awaiting Google app verification.'],
-    ['Microsoft Outlook', 'Email', 'Mail.Send permission. Awaiting Microsoft app registration.'],
-    ['PayMongo', 'Payments · QR Ph', 'Merchant onboarding and sandbox review pending.'],
-    ['Maya Checkout', 'Payments', 'Merchant onboarding and sandbox review pending.'],
-  ];
+  const {state, retry} = useSettingsStatus();
+  if (state.failed) return <StatusUnavailable retry={retry}/>;
+  if (!state.data) return <p role="status">Checking provider availability…</p>;
   return <div className="panel-stack">
-    <ul className="card grouped">{rows.map(([name, kind, note]) => <li key={name} className="grouped-row muted">
-      <span className="grouped-label"><strong>{name}</strong><small>{kind} · {note}</small></span>
-      <Badge>Not connected</Badge>
+    <ul className="card grouped">{state.data.providers.map(provider => <li key={provider.id} className="grouped-row">
+      <span className="grouped-label"><strong>{PROVIDERS[provider.id]}</strong><small>{provider.kind === 'email' ? 'Email' : 'Payments'}</small></span>
+      <Badge>Unavailable</Badge>
     </li>)}</ul>
-    <p className="fine-print">Vayad never asks for your mailbox password. Connections use OAuth with the least permission needed to send invoices, and can be revoked at any time. Live connections stay off until provider review and your approval.</p>
+    <p className="fine-print">Live connections require provider setup and approval.</p>
   </div>;
 }
 
-function AutomationHistory() {
+function AutomationHistory({demoActive}: {demoActive: boolean}) {
   const {state} = useWorkspaceData();
+  if (!demoActive) return <p className="card panel-card">Live automation is unavailable in this build.</p>;
   if (state.status !== 'ready') return <p className="muted-note">No automation activity in this workspace.</p>;
   const items = state.data.clients.flatMap(c => c.activity.filter(a => a.kind.startsWith('automation') || a.kind.startsWith('email')).map(a => ({...a, client: c.name})))
     .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30);
@@ -125,22 +182,50 @@ function AutomationHistory() {
 }
 
 function ServiceStatus() {
-  const [state, setState] = useState<'checking' | 'ok' | 'down'>('checking');
-  const [checked, setChecked] = useState('');
-  useEffect(() => {
-    const controller = new AbortController();
-    getJson('/api/v1/health', (v): v is {status: 'ok'} => isObject(v) && v.status === 'ok', controller.signal)
-      .then(() => setState('ok')).catch(() => { if (!controller.signal.aborted) setState('down'); })
-      .finally(() => setChecked(new Date().toLocaleTimeString()));
-    return () => controller.abort();
-  }, []);
-  return <div className="card panel-card" role="status">
-    <dl className="facts">
-      <div><dt>Vayad service</dt><dd className={state === 'ok' ? 'tone-positive' : state === 'down' ? 'tone-danger' : undefined}>{state === 'checking' ? 'Checking…' : state === 'ok' ? 'Operational · draft-only' : 'Unreachable'}</dd></div>
-      <div><dt>Email sending</dt><dd>Off</dd></div><div><dt>Payments</dt><dd>Off</dd></div>
-    </dl>
-    {checked && <p className="fine-print">Checked at {checked}.</p>}
-  </div>;
+  const {state, retry} = useSettingsStatus();
+  if (state.failed) return <StatusUnavailable retry={retry}/>;
+  if (!state.data) return <p role="status">Checking service status…</p>;
+  const {capabilities, automation_mode: automation} = state.data;
+  return <div className="panel-stack"><Info rows={[
+    ['Vayad service', capabilities.mode === 'draft-only' ? 'Operational · draft-only' : 'Operational'],
+    ['Invoice issuance', capabilities.issuance ? 'Enabled' : 'Off'],
+    ['Email sending', capabilities.email_live ? 'Enabled' : 'Off'],
+    ['Payments', capabilities.payments_live ? 'Enabled' : 'Off'],
+    ['Automation', automation === 'preview-only' ? 'Preview and dry run' : automation],
+  ]}/><button type="button" className="button secondary" onClick={retry}>Check again</button></div>;
+}
+
+function StatusUnavailable({retry}: {retry: () => void}) {
+  return <div className="card panel-card"><p role="alert">Vayad could not verify service availability.</p>
+    <div><button type="button" className="button secondary" onClick={retry}>Try again</button></div></div>;
+}
+
+function Profile({user, onSignIn}: {user: User | null; onSignIn: () => void}) {
+  const initialName = typeof user?.user_metadata.display_name === 'string' ? user.user_metadata.display_name : '';
+  const [name, setName] = useState(initialName);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!user) return <div className="card panel-card"><p>Sign in to edit your profile.</p>
+    {workspace && <button type="button" className="button secondary" onClick={onSignIn}>Sign in</button>}</div>;
+  async function save() {
+    if (!workspace || busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const {error} = await workspace.auth.updateUser({data: {display_name: name.trim()}});
+      setMessage(error ? 'Could not save your profile.' : 'Profile saved.');
+    } catch {
+      setMessage('Could not save your profile. Check your connection.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <form className="card panel-card" onSubmit={event => { event.preventDefault(); void save(); }}>
+    <label className="field"><span className="field-label">Display name</span><input value={name} maxLength={80} onChange={event => setName(event.target.value)}/></label>
+    <dl className="facts"><div><dt>Email</dt><dd>{user.email ?? 'Unavailable'}</dd></div></dl>
+    <div><button type="submit" className="button primary" disabled={busy || name.trim() === initialName}>{busy ? 'Saving…' : 'Save profile'}</button></div>
+    <p className="field-hint" role="status">{message}</p>
+  </form>;
 }
 
 function Report() {
@@ -163,36 +248,87 @@ function Storage({owner}: {owner: string}) {
 
 function ClearData() {
   const [confirm, setConfirm] = useState(false);
-  const [done, setDone] = useState(false);
+  const [message, setMessage] = useState('');
+  const {clearDeviceDraft} = useDraft();
   return <div className="card panel-card">
-    <p>Removes every invoice draft and your display preferences from this device. Data saved to your private workspace is not affected.</p>
+    <p>Erases the draft for your current account and resets this browser’s preferences. Saved workspace records are kept.</p>
     <button type="button" className="button danger" onClick={() => setConfirm(true)}>Clear data on this device</button>
-    <p role="status" className="field-hint">{done ? 'Local data cleared. Reload to start fresh.' : ''}</p>
+    <p role="status" className="field-hint">{message}</p>
     <Dialog open={confirm} onClose={() => setConfirm(false)} title="Clear local data?" size="sm" description="This can't be undone.">
       <div className="button-row stretch">
         <button type="button" className="button secondary" onClick={() => setConfirm(false)}>Cancel</button>
-        <button type="button" className="button danger" onClick={() => { clearStoredDrafts(); resetPreferences(); setDone(true); setConfirm(false); }}>Clear</button>
+        <button type="button" className="button danger" onClick={() => {
+          const cleared = clearDeviceDraft(resetPreferences());
+          setMessage(cleared ? 'Device draft cleared and preferences reset.' : 'This browser did not allow Vayad to clear the saved draft.');
+          setConfirm(false);
+        }}>Clear</button>
       </div>
     </Dialog>
   </div>;
 }
 
-function Export({owner, onOpen}: {owner: string; onOpen: (route: Route) => void}) {
+function DraftBackup({onOpen}: {onOpen: (route: Route) => void}) {
+  const {draft, replace} = useDraft();
+  const [pending, setPending] = useState<Draft | null>(null);
+  const [message, setMessage] = useState('');
   function download() {
-    const data: Record<string, unknown> = {};
-    for (const key of deviceKeysFor(owner)) data[key] = localStorage.getItem(key);
-    const url = URL.createObjectURL(new Blob([JSON.stringify({exported_at: new Date().toISOString(), data}, null, 2)], {type: 'application/json'}));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'vayad-device-export.json';
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadJson('vayad-draft-backup.json', {format: 'vayad-draft', version: 1, draft});
+  }
+  async function load(file: File) {
+    try {
+      if (file.size > 131072) throw new Error();
+      const backup: unknown = JSON.parse(await file.text());
+      const restored = isObject(backup) && backup.format === 'vayad-draft' && backup.version === 1 ? parseDraft(backup.draft) : null;
+      if (!restored) throw new Error();
+      setMessage('');
+      setPending(restored);
+    } catch {
+      setMessage('Choose a valid Vayad draft backup under 128 KB.');
+    }
   }
   return <div className="card panel-card">
-    <p>Export your draft and preferences stored on this device as JSON. Importing invoices and clients from other apps isn't available yet.</p>
-    <div className="button-row"><button type="button" className="button secondary" onClick={download}>Export device data</button>
-      <button type="button" className="button secondary" onClick={() => onOpen({view: 'invoice-editor'})}>Open draft</button></div>
+    <p>Download the draft you’re editing as JSON, or restore it from a Vayad backup. The file may contain client details and invoice amounts.</p>
+    <div><button type="button" className="button secondary" onClick={download}>Download draft backup</button></div>
+    <label className="field"><span className="field-label">Choose a backup to restore</span><input type="file" accept="application/json,.json" onChange={event => {
+      const file = event.target.files?.[0];
+      if (file) void load(file);
+      event.target.value = '';
+    }}/></label>
+    <p role="status" className="field-hint">{message}</p>
+    <Dialog open={pending !== null} onClose={() => setPending(null)} title="Restore this draft?" size="sm" description="Restoring will replace the draft currently open on this device.">
+      <div className="button-row stretch"><button type="button" className="button secondary" onClick={() => setPending(null)}>Cancel</button>
+        <button type="button" className="button primary" onClick={() => {
+          if (!pending) return;
+          replace(pending);
+          setPending(null);
+          onOpen({view: 'invoice-editor'});
+        }}>Restore draft</button></div>
+    </Dialog>
   </div>;
+}
+
+function downloadJson(filename: string, value: unknown) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], {type: 'application/json'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function DeviceExport({owner}: {owner: string}) {
+  const [error, setError] = useState(false);
+  return <div className="card panel-card"><p>Export this browser’s stored preferences and your current account’s saved device draft.</p>
+    <div><button type="button" className="button secondary" onClick={() => {
+      try {
+        const data = Object.fromEntries(deviceKeysFor(owner).map(key => [key, localStorage.getItem(key)]));
+        downloadJson('vayad-device-export.json', {exported_at: new Date().toISOString(), data});
+        setError(false);
+      } catch {
+        setError(true);
+      }
+    }}>Export device data</button></div>
+    {error && <p role="alert">Device data could not be read.</p>}</div>;
 }
 
 function Licenses() {

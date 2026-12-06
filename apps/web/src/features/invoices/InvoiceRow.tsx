@@ -4,8 +4,8 @@ import {Icon, StatusChip} from '../../components/ui/primitives';
 import {formatDate, formatMinor} from '../../lib/format';
 import type {DemoInvoice} from '../../lib/workspace';
 
-export function InvoiceRow({invoice, onOpen, selected = false, showDate = true, trailing, extra = false}: {
-  invoice: DemoInvoice; onOpen: () => void; selected?: boolean; showDate?: boolean; trailing?: ReactNode; extra?: boolean;
+export function InvoiceRow({invoice, onOpen, selected = false, showDate = true, showOutstanding = false, trailing, extra = false}: {
+  invoice: DemoInvoice; onOpen: () => void; selected?: boolean; showDate?: boolean; showOutstanding?: boolean; trailing?: ReactNode; extra?: boolean;
 }) {
   return <li className={'row-item' + (selected ? ' selected' : '') + (extra ? ' wide-only-row' : '')}>
     <button type="button" className="row" onClick={onOpen} aria-current={selected ? 'true' : undefined}>
@@ -16,6 +16,9 @@ export function InvoiceRow({invoice, onOpen, selected = false, showDate = true, 
       </span>
       <span className="row-end">
         <strong className="amount">{formatMinor(invoice.currency, invoice.total_minor, {cents: true})}</strong>
+        {showOutstanding && invoice.lifecycle === 'issued' && invoice.outstanding_minor > 0 && <small className="tone-muted">
+          {formatMinor(invoice.currency, invoice.outstanding_minor, {cents: true})} due
+        </small>}
         <StatusChip status={invoice.status}/>
       </span>
     </button>
