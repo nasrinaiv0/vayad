@@ -55,3 +55,8 @@ dialog p[role=status]:not(:empty),.save-private {margin-top:12px}
  .breakdown tr{break-inside:avoid}
 }
 .bottom dialog{pointer-events:auto}
+.outbound-arrow,.forward-arrow{display:inline-block;position:relative;width:.65em;height:.65em;border-block-start:1.5px solid;border-inline-end:1.5px solid;flex-shrink:0}
+.outbound-arrow::after,.forward-arrow::after{content:'';position:absolute;width:125%;height:1.5px;top:-1px;right:0;background:currentColor;transform-origin:right;transform:rotate(-45deg)}
+.forward-arrow{transform:rotate(45deg);margin-inline-end:4px}
+.share-actions{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}
+.search-label textarea{width:100%;padding:12px;resize:vertical;background:var(--bg);color:var(--text);font:inherit;border:1px solid var(--edge);border-radius:12px}

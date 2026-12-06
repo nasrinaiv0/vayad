@@ -66,7 +66,7 @@ function Contacts(){
       <button className="primary" onClick={()=>open()}>Add client</button></div>
     <section className="panel" aria-label="Client directory" aria-busy={state==='loading'}>
       {state==='loading'?<p role="status">Loading clients…</p>:state==='error'?<><p role="alert">Your client directory could not be loaded.</p><button className="secondary" onClick={()=>setRefresh(n=>n+1)}>Retry</button></>:contacts.length===0?<p role="status">{search?'No clients match your search.':'Your directory is empty. Add your first client to get started.'}</p>:contacts.map(contact=><button className="contact-row" key={contact.id} onClick={()=>open(contact)}>
-        <span className="contact-person"><span className="client-avatar" aria-hidden="true">{Array.from(contact.name)[0]?.toUpperCase()}</span><span>{contact.name}<small>{contact.email}</small></span></span><span aria-hidden="true">→</span>
+        <span className="contact-person"><span className="client-avatar" aria-hidden="true">{Array.from(contact.name)[0]?.toUpperCase()}</span><span>{contact.name}<small>{contact.email}</small></span></span><span className="forward-arrow" aria-hidden="true"/>
       </button>)}
       {(page>0||more)&&<div className="client-toolbar"><button className="secondary" disabled={!page} onClick={()=>setPage(n=>n-1)}>Previous</button><span>Page {page+1}</span><button className="secondary" disabled={!more} onClick={()=>setPage(n=>n+1)}>Next</button></div>}
     </section>

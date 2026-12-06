@@ -9,7 +9,7 @@ export function NewDraftButton({hasDraft,onStart}:{hasDraft:boolean;onStart:()=>
   }
   return <>
     <button className="primary" onClick={()=>hasDraft?dialog.current?.showModal():onStart()}>
-      New draft <span aria-hidden="true">↗</span>
+      New draft <span className="outbound-arrow" aria-hidden="true"/>
     </button>
     {createPortal(<dialog ref={dialog} aria-labelledby="new-draft-title" aria-describedby="new-draft-description">
       <h2 id="new-draft-title">Start a new draft?</h2>

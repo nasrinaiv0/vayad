@@ -4,7 +4,6 @@ import './templates.css';
 import './template-tokens.css';
 
 type Catalog=components['schemas']['Catalog'];
-type Selection=components['schemas']['Selection'];
 type Preview=components['schemas']['Preview'];
 type Orientation=Preview['orientation'];
 const base='/api/v1/templates';
@@ -36,8 +35,6 @@ export function TemplateLibrary(){
   const [failure,setFailure]=useState('');
   const [previewFailed,setPreviewFailed]=useState(false);
   const [previewRetry,setPreviewRetry]=useState(0);
-  const [notice,setNotice]=useState<{id:string;text:string}|null>(null);
-  const [applied,setApplied]=useState<string|null>(null);
   const [retry,setRetry]=useState(0);
   const templates=catalog?.templates??[];
   const term=query.trim().toLocaleLowerCase();
@@ -62,7 +59,7 @@ export function TemplateLibrary(){
   useEffect(()=>{
     if(!selected)return;
     const controller=new AbortController();
-    setPreview(null);setPreviewFailed(false);setNotice(null);
+    setPreview(null);setPreviewFailed(false);
     fetch(base+'/'+encodeURIComponent(selected.id)+'/preview?orientation='+orientation,
       {signal:controller.signal,cache:'no-store',credentials:'same-origin'})
       .then(async r=>{if(!r.ok)throw Error();return await r.json() as Preview;})
@@ -70,18 +67,6 @@ export function TemplateLibrary(){
       .catch(()=>{if(!controller.signal.aborted)setPreviewFailed(true);});
     return ()=>controller.abort();
   },[selected,orientation,previewRetry]);
-  async function apply(){
-    if(!selected?.can_apply)return;
-    const id=selected.id;
-    setNotice(null);
-    try{
-      const response=await fetch(base+'/'+encodeURIComponent(id)+'/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',credentials:'same-origin',cache:'no-store'});
-      if(!response.ok)throw Error();
-      const value=await response.json() as Selection;
-      if(value.id!==id||!value.can_apply)throw Error();
-      setApplied(id);setNotice({id,text:'Template authorization verified.'});
-    }catch{setApplied(null);setNotice({id,text:'Template selection denied. Refresh your account access.'});}
-  }
   return <section className="template-library" aria-labelledby="template-title">
     <div className="library-heading"><h1 id="template-title">Template library</h1><p>Preview a design or download a free sample invoice.</p></div>
     {catalog&&<div className="library-controls">
@@ -115,10 +100,14 @@ export function TemplateLibrary(){
         <div className="preview-toolbar"><h2 id="template-preview-heading" tabIndex={-1} ref={previewHeading}>{selected.name}</h2><label>Page layout <select value={orientation} onChange={e=>setOrientation(e.target.value as Orientation)}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label></div>
 
         <div className="preview-actions">
-          <p>{selected.tier==='premium'&&!selected.can_apply?'Premium subscription required to apply or export this design.':!selected.can_apply?'Sign in to apply this design to your invoice.':'Verified account access.'}</p>
-          <button type="button" className="primary" onClick={()=>void apply()} disabled={!selected.can_apply}>{applied===selected.id?'Authorization verified':selected.tier==='premium'&&!selected.can_apply?'Premium locked':'Apply template'}</button>
-          {(selected.tier==='free'||selected.can_apply)&&<a className="sample-link" download="vayad-draft.pdf" href={base+'/'+encodeURIComponent(selected.id)+'/sample.pdf?orientation='+orientation}>Download sample PDF</a>}
-          {notice?.id===selected.id&&<p role="status">{notice.text}</p>}
+          {selected.tier==='free'?(
+            <a className="sample-link" download="vayad-draft.pdf" href={base+'/'+encodeURIComponent(selected.id)+'/sample.pdf?orientation='+orientation}>Download sample PDF</a>
+          ):(
+            <>
+              <p id="template-preview-access">This design is available for preview only.</p>
+              <button type="button" className="primary" disabled aria-describedby="template-preview-access">Premium locked</button>
+            </>
+          )}
         </div>
         {previewFailed?<p role="alert">Preview unavailable. <button type="button" className="secondary" onClick={()=>setPreviewRetry(n=>n+1)}>Retry preview</button></p>:preview&&preview.template.id===selected?.id&&preview.orientation===orientation?<DocumentPreview preview={preview}/>:<p role="status">Loading preview…</p>}
         <button type="button" className="secondary back-to-templates" onClick={()=>{

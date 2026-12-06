@@ -10,7 +10,12 @@ test('find a workspace action and review the calculated amounts for every line',
   await page.getByRole('button',{name:'Calculate draft'}).click();
   const detail=page.getByRole('region',{name:'Draft breakdown'});
   await expect(detail.locator('tbody').getByRole('cell',{name:'PHP 27.75'})).toBeVisible();
-  await expect(detail.getByRole('button',{name:'Print estimate'})).toBeEnabled();
+  await detail.getByRole('button',{name:'Share estimate'}).click();
+  const share=page.getByRole('dialog',{name:'Share estimate'});
+  await expect(share.getByLabel('Estimate text')).toHaveValue(/3 × PHP 9.25.*PHP 27.75/);
+  await expect(share.getByRole('button',{name:'Print estimate'})).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(detail.getByRole('button',{name:'Share estimate'})).toBeFocused();
 });
 
 test('client directory explains how a guest can access private contacts',async({page})=>{

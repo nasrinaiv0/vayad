@@ -73,3 +73,21 @@ test('search, tier filters and preview navigation stay in sync',async({page})=>{
   await expect(page.locator('.template-tile[aria-pressed="true"]')).toHaveCount(1);
   await expect(page.getByRole('link',{name:'Download sample PDF'})).toBeVisible();
 });
+
+test('draft library offers only previews and free samples even when apply is authorized',async({page})=>{
+  await page.route('**/api/v1/templates',async route=>{
+    const response=await route.fetch();
+    const catalog=await response.json();
+    for(const entry of catalog.templates)entry.can_apply=true;
+    await route.fulfill({response,json:catalog});
+  });
+  await page.goto('/');
+  await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:'Templates'}).click();
+  await expect(page.getByRole('article',{name:'Fictional invoice preview'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Apply template',exact:true})).toHaveCount(0,{timeout:1000});
+  await expect(page.getByRole('link',{name:'Download sample PDF'})).toBeVisible();
+  await page.getByRole('button',{name:'Premium 20',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Premium locked',exact:true})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Premium locked',exact:true})).toHaveAccessibleDescription('This design is available for preview only.');
+  await expect(page.getByRole('link',{name:'Download sample PDF'})).toHaveCount(0);
+});

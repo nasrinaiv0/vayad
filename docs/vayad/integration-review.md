@@ -4,7 +4,7 @@ The integration starts from PR #6 at 2a5f87ed6b2b4d35f36dbcf861e6c5177db7fded, r
 
 ## Independent reviewer handoff
 
-Claude Opus 5.5 should review the exact commit identified by the GitHub Actions run. Inspect screenshots inside its evidence artifact. Exercise theme, compact and landscape navigation, focus, reduced motion, asset failure, tab changes during animation, sample PDF export, template permissions and rounding. Report each finding with file, reproduction, viewport and severity. Check the original archive digests independently.
+The owner deferred the Claude Opus 5.5 review for this frontend release. When that review proceeds, use the exact commit identified by the GitHub Actions run. Inspect screenshots inside its evidence artifact. Exercise theme, compact and landscape navigation, focus, reduced motion, asset failure, tab changes during animation, sample PDF export, template permissions and rounding. Report each finding with file, reproduction, viewport and severity. Check the original archive digests independently.
 
 The integration browser regression initially failed because the workspace did not render the original mark. It now loads the original icon and Aries image under reduced motion. The browser suite also exercises the draft calculator and sample download against the Python service.
 
@@ -26,4 +26,4 @@ The four workspace tabs support direct links and browser history. The invoice ed
 
 Checks cover mobile draft replacement, refresh-token recovery, separate owners reading and editing clients, template search, printable totals and focus restoration. Screenshots in the CI artifact cover mobile, tablet and desktop in both themes. The Vercel configuration packages Vite assets and one Python ASGI function for the existing API routes.
 
-The configured Supabase project had an empty public schema at the last management API check. The personal draft and client migrations have been exercised on disposable PostgreSQL-compatible databases. Real account isolation and a hosted frontend-to-function smoke test are still required. Review the release head and both migrations before production promotion.
+The configured Supabase project had an empty public schema at the last management API check. The personal draft and client migrations have been exercised on disposable PostgreSQL-compatible databases. Both migrations were subsequently applied to the designated Vayad project. A read-only inspection confirmed row-level security, two draft policies, three contact policies and no anonymous read grant on either table. The live two-account exercise and hosted frontend-to-function smoke test are outstanding.
