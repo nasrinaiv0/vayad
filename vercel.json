@@ -3,7 +3,8 @@
     "deploymentEnabled": {
       "feat/invoice-draft-foundation": false,
       "feat/invoice-template-library": false,
-      "feat/production-integration": false
+      "feat/production-integration": false,
+      "docs/vayad-foundation-acceptance": false
     }
   },
   "headers": [
