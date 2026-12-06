@@ -1,0 +1,78 @@
+# Codemagic workflows for the native Apple app (apps/apple).
+# There is deliberately NO `triggering` section: pushes and pull requests never start a build.
+# Every run is started manually from the Codemagic dashboard, so no build minutes are spent
+# without the owner's decision.
+workflows:
+  apple-verify:
+    name: Vayad Apple · verify (unsigned build and tests)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+    scripts:
+      - name: Verify original branding archives and import the approved app icon
+        script: |
+          python3 tools/prepare-branding.py
+          python3 apps/apple/scripts/import_app_icon.py
+      - name: Generate the Xcode project (XcodeGen)
+        script: |
+          brew install xcodegen
+          cd apps/apple && xcodegen generate
+      - name: iPhone simulator · build and unit tests
+        script: |
+          set -o pipefail
+          cd apps/apple
+          SIM=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [0-9A-Za-z ]+' | sed 's/ *$//')
+          xcodebuild test -project Vayad.xcodeproj -scheme Vayad \
+            -destination "platform=iOS Simulator,name=$SIM" \
+            -resultBundlePath build/iphone.xcresult CODE_SIGNING_ALLOWED=NO | xcpretty
+      - name: iPad simulator · build
+        script: |
+          set -o pipefail
+          cd apps/apple
+          IPAD=$(xcrun simctl list devices available | grep -m1 -oE 'iPad [0-9A-Za-z ()-]+' | sed 's/ *(.*$//; s/ *$//')
+          xcodebuild build -project Vayad.xcodeproj -scheme Vayad \
+            -destination "platform=iOS Simulator,name=$IPAD" CODE_SIGNING_ALLOWED=NO | xcpretty
+      - name: Mac · build and unit tests
+        script: |
+          set -o pipefail
+          cd apps/apple
+          xcodebuild test -project Vayad.xcodeproj -scheme Vayad -destination 'platform=macOS' \
+            -resultBundlePath build/macos.xcresult CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO | xcpretty
+    artifacts:
+      - apps/apple/build/*.xcresult
+
+  apple-testflight:
+    name: Vayad Apple · TestFlight upload (owner approval required)
+    # Requires the owner to add an App Store Connect API key integration in Codemagic and to
+    # replace the integration name below. Never run before legal, privacy and store review.
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: OWNER_APP_STORE_CONNECT_INTEGRATION
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.nasrinai.vayad
+      vars:
+        VAYAD_API_BASE_URL: https://vayad.nasrinai.com
+    scripts:
+      - name: Verify branding and import the app icon
+        script: |
+          python3 tools/prepare-branding.py
+          python3 apps/apple/scripts/import_app_icon.py
+      - name: Generate the Xcode project
+        script: |
+          brew install xcodegen
+          cd apps/apple && xcodegen generate
+      - name: Apply signing profiles
+        script: xcode-project use-profiles --project apps/apple/Vayad.xcodeproj
+      - name: Build the iOS archive
+        script: xcode-project build-ipa --project apps/apple/Vayad.xcodeproj --scheme Vayad
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false

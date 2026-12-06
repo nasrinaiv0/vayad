@@ -88,3 +88,15 @@ Local evidence: `npx playwright test` 44/44 pass (Chromium, axe WCAG 2.2 AA at 3
 6. Exact-head CI, then independent review (Claude Opus) of the final head; resolve findings.
 7. Owner decisions still open: production alias serving draft PR #10; worker host; provider onboarding (Gmail/Outlook/PayMongo/Maya) and doc verification; legal/BIR review.
 8. Supabase MCP: `.mcp.json` added (project scope). The owner must authenticate with `claude /mcp` in a regular terminal; the session connector lacks access to project `zeuvupohuhhmlwhcomnb`.
+
+## 9. Native Apple app and owner direction (this session)
+
+- Owner chose **SwiftUI multiplatform** for native UI on iPhone, iPad and Mac (over a Capacitor shell). Code in `apps/apple` (XcodeGen `project.yml`, Core + Features + XCTest). Same Python API; no on-device financial maths; demo fixture decoded in tests.
+- Owner builds Apple apps with **Codemagic**: `codemagic.yaml` has manual-only workflows (`apple-verify`, `apple-testflight`); no triggers, so pushes never start paid builds. The app has **not been compiled** yet (no Xcode in this Linux session); the first `apple-verify` run is the compile gate.
+- Web: motion system, Aries bot icon replacing sparkles, 0.5 px hairline borders, corner style setting (Default rounded, optional Squircle), toasts, offline banner, Ctrl/Cmd+K.
+
+### Remaining before production (owner-gated items marked ★)
+1. Run Codemagic `apple-verify` once; fix compile findings. ★ (starts Codemagic minutes)
+2. SQL RLS / claim-race tests in CI; bundle splitting; independent review of the final head.
+3. ★ Production alias currently serves draft PR #10; decide keep/rollback.
+4. ★ Worker host, Supabase production migration with backup, provider onboarding (Gmail/Outlook/PayMongo/Maya), App Store Connect integration, legal/BIR/Data Privacy Act review, store privacy disclosures.

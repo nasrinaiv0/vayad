@@ -18,3 +18,7 @@ node_modules
 
 # Original design references are private: recover locally with tools/recover-design-references.py
 docs/vayad/design-references/**/*.png
+# Build-time copies of the original icon (see scripts/import_app_icon.py)
+Vayad/Resources/Assets.xcassets/AppIcon.appiconset/*.png
+Vayad.xcodeproj/
+build/
