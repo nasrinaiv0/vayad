@@ -380,8 +380,16 @@
       "CurrencyTotals": {
         "additionalProperties": false,
         "properties": {
+          "collected_30d_minor": {
+            "title": "Collected 30D Minor",
+            "type": "integer"
+          },
           "collected_minor": {
             "title": "Collected Minor",
+            "type": "integer"
+          },
+          "collected_prev_30d_minor": {
+            "title": "Collected Prev 30D Minor",
             "type": "integer"
           },
           "collection_rate_bp": {
@@ -407,6 +415,24 @@
           "overdue_minor": {
             "title": "Overdue Minor",
             "type": "integer"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/MonthPoint"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "trend_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend Bp"
           }
         },
         "required": [
@@ -416,7 +442,11 @@
           "outstanding_minor",
           "overdue_minor",
           "due_soon_minor",
-          "collection_rate_bp"
+          "collection_rate_bp",
+          "collected_30d_minor",
+          "collected_prev_30d_minor",
+          "trend_bp",
+          "series"
         ],
         "title": "CurrencyTotals",
         "type": "object"
@@ -477,6 +507,17 @@
             "title": "Activity",
             "type": "array"
           },
+          "avg_days_to_pay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Days To Pay"
+          },
           "collected_minor": {
             "title": "Collected Minor",
             "type": "integer"
@@ -497,6 +538,10 @@
             "title": "Invoiced Minor",
             "type": "integer"
           },
+          "last_invoice_date": {
+            "title": "Last Invoice Date",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -508,17 +553,32 @@
           "overdue_minor": {
             "title": "Overdue Minor",
             "type": "integer"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/MonthPoint"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "since": {
+            "title": "Since",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
           "email",
+          "since",
+          "last_invoice_date",
           "invoice_count",
           "invoiced_minor",
           "collected_minor",
           "outstanding_minor",
           "overdue_minor",
+          "avg_days_to_pay",
+          "series",
           "activity"
         ],
         "title": "DemoClient",
@@ -581,6 +641,13 @@
             "title": "Lifecycle",
             "type": "string"
           },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/DemoLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
           "next_send_local": {
             "anyOf": [
               {
@@ -604,12 +671,51 @@
             "title": "Overdue",
             "type": "boolean"
           },
+          "paid_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
           "paid_minor": {
             "title": "Paid Minor",
             "type": "integer"
           },
           "payment_status": {
             "title": "Payment Status",
+            "type": "string"
+          },
+          "schedule": {
+            "items": {
+              "$ref": "#/components/schemas/DemoStep"
+            },
+            "title": "Schedule",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "ready",
+              "sent",
+              "partially_paid",
+              "paid",
+              "overdue",
+              "void"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subtotal": {
+            "title": "Subtotal",
+            "type": "string"
+          },
+          "tax_total": {
+            "title": "Tax Total",
             "type": "string"
           },
           "total_minor": {
@@ -628,14 +734,83 @@
           "outstanding_minor",
           "issue_date",
           "due_date",
+          "paid_at",
           "lifecycle",
           "payment_status",
           "overdue",
+          "status",
           "delivery",
           "automation",
-          "next_send_local"
+          "next_send_local",
+          "lines",
+          "subtotal",
+          "tax_total",
+          "schedule"
         ],
         "title": "DemoInvoice",
+        "type": "object"
+      },
+      "DemoLine": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "unit_price": {
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "unit",
+          "unit_price",
+          "amount"
+        ],
+        "title": "DemoLine",
+        "type": "object"
+      },
+      "DemoStep": {
+        "additionalProperties": false,
+        "properties": {
+          "local": {
+            "title": "Local",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "local",
+          "state",
+          "reason"
+        ],
+        "title": "DemoStep",
         "type": "object"
       },
       "DemoWorkspace": {
@@ -648,6 +823,17 @@
           "as_of": {
             "title": "As Of",
             "type": "string"
+          },
+          "avg_days_to_pay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Days To Pay"
           },
           "clients": {
             "items": {
@@ -676,6 +862,10 @@
             "title": "Label",
             "type": "string"
           },
+          "owner_email": {
+            "title": "Owner Email",
+            "type": "string"
+          },
           "timezone": {
             "title": "Timezone",
             "type": "string"
@@ -702,9 +892,11 @@
         "required": [
           "as_of",
           "workspace_name",
+          "owner_email",
           "timezone",
           "totals",
           "active_clients",
+          "avg_days_to_pay",
           "invoices",
           "clients",
           "upcoming",
@@ -1157,6 +1349,25 @@
           "total"
         ],
         "title": "LineTotal",
+        "type": "object"
+      },
+      "MonthPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "collected_minor": {
+            "title": "Collected Minor",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "collected_minor"
+        ],
+        "title": "MonthPoint",
         "type": "object"
       },
       "Not-Input": {
@@ -1915,6 +2126,10 @@
             "title": "Client Name",
             "type": "string"
           },
+          "invoice_id": {
+            "title": "Invoice Id",
+            "type": "string"
+          },
           "invoice_number": {
             "title": "Invoice Number",
             "type": "string"
@@ -1929,6 +2144,7 @@
           }
         },
         "required": [
+          "invoice_id",
           "invoice_number",
           "client_name",
           "step",

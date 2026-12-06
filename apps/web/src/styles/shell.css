@@ -1,0 +1,165 @@
+/* Header, content frame, composer and dock: one shared shell on every device. */
+.app-header {
+  width: 100%; max-width: calc(var(--content-max) + 2 * var(--gutter)); margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  padding: max(10px, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) 2px max(var(--gutter), env(safe-area-inset-left));
+}
+.profile {
+  position: relative; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; transition: transform var(--dur-fast) var(--ease-spring);
+}
+.profile:active { transform: scale(.92); }
+.profile-avatar {
+  width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+  font-weight: 600; font-size: 1rem; color: #fff; background: hsl(var(--hue) 38% 38%);
+  box-shadow: 0 0 0 2px var(--canvas), 0 0 0 3px var(--hairline-strong);
+}
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile-dot { position: absolute; right: 4px; bottom: 4px; width: 11px; height: 11px; border-radius: 50%; background: var(--toggle-on); box-shadow: 0 0 0 2px var(--canvas); }
+.header-actions { display: flex; gap: 2px; flex: none; }
+
+.icon-button {
+  display: inline-grid; place-items: center; min-width: var(--control); min-height: var(--control);
+  border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text);
+  transition: background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
+}
+.icon-button:hover:not(:disabled) { background: var(--surface-2); }
+.icon-button:active:not(:disabled) { transform: scale(.9); }
+.icon-button:disabled { opacity: .45; }
+.icon-button.danger { color: var(--danger); }
+.icon-button.accent { color: var(--accent-text); }
+
+.content { min-height: 0; overflow: auto; outline: none; overscroll-behavior-y: contain; scroll-padding-block: 16px; }
+.view {
+  max-width: calc(var(--content-max) + 2 * var(--gutter)); margin: 0 auto;
+  padding: 2px max(var(--gutter), env(safe-area-inset-right)) 28px max(var(--gutter), env(safe-area-inset-left));
+  animation: view-in var(--dur-slow) var(--ease-out) both;
+}
+@keyframes view-in { from { opacity: 0; transform: translateY(8px); } }
+
+.bottom {
+  --icon-gap: var(--canvas);
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px;
+  padding: 6px max(12px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+/* ---- Composer: pill that morphs into a card on focus or typing ------------------------------------ */
+.composer-wrap { position: relative; width: min(100%, 680px); }
+.composer {
+  view-transition-name: composer;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'plus field action';
+  align-items: center; column-gap: 6px; min-height: 60px; padding: 6px;
+  border-radius: 30px; background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, .05);
+  transition: border-color var(--dur) var(--ease-out);
+}
+.composer-field {
+  grid-area: field; width: 100%; min-width: 0; max-height: 24px; padding: 0 6px; margin: 0; border: 0; outline: none; resize: none; overflow: hidden;
+  background: transparent; color: var(--text); font-size: 1rem; line-height: 24px; letter-spacing: -0.005em; white-space: nowrap; text-overflow: ellipsis;
+  field-sizing: content;
+}
+.composer-field::placeholder { color: var(--muted); }
+.composer-plus { grid-area: plus; }
+.composer-round { grid-area: action; }
+.composer-mode { display: none; }
+.composer-plus, .composer-round {
+  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; border: 0;
+  background: var(--surface-2); color: var(--text);
+  transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+}
+.composer-plus:hover, .composer-round:hover:not(:disabled) { background: var(--surface-3); }
+.composer-plus:active, .composer-round:active:not(:disabled) { transform: scale(.88); }
+.composer-plus .soft-icon { transition: transform var(--dur-slow) var(--ease-spring); }
+.composer-plus[aria-expanded='true'] .soft-icon { transform: rotate(45deg); }
+.composer-mic:disabled { color: var(--muted); }
+.composer-send { background: var(--accent); color: var(--on-accent); animation: send-ready var(--dur-slow) var(--ease-spring); }
+.composer-send:hover { background: var(--accent-press) !important; }
+@keyframes send-ready { from { transform: scale(.6); opacity: 0; } }
+
+.composer.expanded {
+  grid-template-areas: 'field field field' 'plus mode action'; grid-template-rows: auto auto;
+  row-gap: 6px; padding: 14px 8px 8px; border-radius: 28px;
+  border-color: color-mix(in srgb, var(--text) 22%, transparent);
+}
+.composer.expanded .composer-field {
+  max-height: 30vh; min-height: 28px; padding: 2px 10px; overflow-y: auto; white-space: pre-wrap; line-height: 1.45; font-size: 1.0625rem;
+}
+.composer.expanded .composer-plus, .composer.expanded .composer-mic { background: transparent; width: 44px; height: 44px; }
+.composer.expanded .composer-plus:hover, .composer.expanded .composer-mic:hover:not(:disabled) { background: var(--surface-2); }
+.composer.expanded .composer-send { width: 40px; height: 40px; margin-right: 2px; }
+.composer.expanded .composer-mode {
+  grid-area: mode; display: inline-flex; align-items: center; gap: 6px; justify-self: start;
+  color: var(--muted); font-size: 0.875rem; padding-left: 2px; animation: mode-in var(--dur-slow) var(--ease-out);
+}
+.composer-mode b { color: var(--text); font-weight: 600; }
+.composer-mode svg { color: var(--accent-text); }
+@keyframes mode-in { from { opacity: 0; transform: translateX(-6px); } }
+::view-transition-group(composer) { animation-duration: 320ms; animation-timing-function: var(--ease-spring); }
+::view-transition-old(composer), ::view-transition-new(composer) { height: 100%; animation-duration: 220ms; animation-timing-function: var(--ease-out); }
+:root { view-transition-name: none; }
+
+.quick-menu {
+  position: absolute; left: 6px; bottom: calc(100% + 8px); z-index: 20; min-width: 220px; padding: 6px; display: grid;
+  background: var(--surface); border: 1px solid var(--hairline-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-sheet);
+  transform-origin: bottom left; animation: menu-rise var(--dur-slow) var(--ease-spring) both;
+}
+@keyframes menu-rise { from { opacity: 0; transform: translateY(8px) scale(.94); } }
+.quick-menu button {
+  display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 10px; border: 0; border-radius: var(--radius-md);
+  background: transparent; text-align: start; font-size: 0.9375rem; font-weight: 500;
+}
+.quick-menu button:hover:not(:disabled), .quick-menu button:focus-visible { background: var(--surface-2); }
+.quick-menu button:disabled { color: var(--muted); }
+.quick-icon { width: 32px; height: 32px; border-radius: var(--radius-sm); display: grid; place-items: center; background: var(--surface-2); }
+
+/* ---- Dock: soft filled icons, sliding pill, tactile motion --------------------------------------- */
+.dock {
+  position: relative; width: min(100%, 460px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 2px 0; isolation: isolate;
+}
+.dock-thumb {
+  position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 0; width: 25%;
+  display: grid; place-items: center; pointer-events: none;
+  transform: translateX(calc(var(--index) * 100%)); transition: transform 420ms var(--ease-spring);
+}
+.dock-thumb::before { content: ''; width: min(88%, 92px); height: 100%; border-radius: var(--radius-pill); background: var(--dock-thumb); }
+.dock button {
+  min-width: 44px; min-height: 56px; display: grid; place-items: center; font-size: 0.75rem;
+  border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.dock-icon { display: grid; place-items: center; transition: transform var(--dur-fast) var(--ease-spring); }
+.dock button:active .dock-icon { transform: scale(.82); }
+.dock button[aria-current='page'] { color: var(--dock-active); }
+.dock button[aria-current='page'] .dock-icon { animation: tab-pop 460ms var(--ease-spring); }
+@keyframes tab-pop {
+  0% { transform: scale(.78) translateY(2px); }
+  55% { transform: scale(1.14) translateY(-2px); }
+  100% { transform: scale(1) translateY(0); }
+}
+.dock button:focus-visible { outline-offset: -2px; }
+.soft-icon { display: block; }
+
+@media (prefers-reduced-transparency: no-preference) {
+  :root[data-glass='on'] .composer, :root[data-glass='on'] .quick-menu {
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
+  }
+}
+
+@media (min-width: 600px) {
+  .bottom { padding-top: 10px; gap: 8px; }
+  h1 { font-size: 2.375rem; }
+}
+@media (min-width: 1024px) { h1 { font-size: 2.5rem; } }
+@media (max-width: 359px) {
+  .composer:not(.expanded) { min-height: 56px; padding: 5px; column-gap: 4px; }
+  .composer:not(.expanded) .composer-plus, .composer:not(.expanded) .composer-round { width: 44px; height: 44px; }
+  .composer-field { font-size: 0.9375rem; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #root { height: auto; min-height: 100dvh; }
+  .content { overflow: visible; }
+  .dock button { min-height: 48px; }
+}

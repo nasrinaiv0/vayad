@@ -1,44 +1,48 @@
-import {expect,test} from '@playwright/test';
+import {expect, test} from '@playwright/test';
+import {editLine} from './helpers';
 
-test('header search and settings remain reachable at 320px and remember the selected theme',async({page})=>{
-  await page.setViewportSize({width:320,height:640});
+test('header search and settings remain reachable at 320px and remember the selected theme', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 640});
   await page.goto('/');
-  const header=page.getByRole('banner');
-  const search=header.getByRole('button',{name:'Search workspace'});
-  await search.click({timeout:1500});
-  const actions=page.getByRole('dialog',{name:'Workspace actions'});
-  await expect(actions).toBeVisible();
+  const header = page.getByRole('banner');
+  const search = header.getByRole('button', {name: 'Search'});
+  await search.click();
+  const dialog = page.getByRole('dialog', {name: 'Search'});
+  await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(search).toBeFocused();
-  const settings=header.getByRole('button',{name:'Settings'});
-  await settings.click();
-  const dialog=page.getByRole('dialog',{name:'Workspace settings'});
-  await dialog.getByLabel('Theme').selectOption('dark');
-  await dialog.getByRole('button',{name:'Close'}).click();
-  await expect(settings).toBeFocused();
+  await header.getByRole('button', {name: 'Settings'}).click();
+  await expect(page).toHaveURL(/#settings$/);
+  await page.getByRole('button', {name: 'Theme'}).click();
+  await page.getByRole('radio', {name: 'Dark'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
-  await settings.click();
-  await expect(dialog.getByLabel('Theme')).toHaveValue('dark');
-  await page.keyboard.press('Escape');
-  expect(await header.evaluate(el=>el.getBoundingClientRect().right<=innerWidth)).toBe(true);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('radio', {name: 'Dark'})).toHaveAttribute('aria-checked', 'true');
+  expect(await header.evaluate(el => el.getBoundingClientRect().right <= innerWidth)).toBe(true);
 });
 
-test('direct links, Back and Forward retain the draft and current dock selection',async({page})=>{
-  await page.goto('/#invoices');
-  const quantity=page.getByLabel('Quantity 1');
-  await expect(quantity).toBeVisible({timeout:1500});
-  await quantity.fill('3');
-  const nav=page.getByRole('navigation',{name:'Primary'});
-  await nav.getByRole('button',{name:'Home'}).click();
+test('direct links, Back and Forward retain the draft and current dock selection', async ({page}) => {
+  await page.goto('/#invoices/new');
+  await editLine(page, 1, {quantity: '3'});
+  const nav = page.getByRole('navigation', {name: 'Primary'});
+  await nav.getByRole('button', {name: 'Home'}).click();
   await expect(page).toHaveURL(/#home$/);
   await page.goBack();
-  await expect(quantity).toHaveValue('3');
-  await expect(nav.getByRole('button',{name:'Invoices'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1, 3 ×/})).toBeVisible();
+  await expect(nav.getByRole('button', {name: 'Invoices'})).toHaveAttribute('aria-current', 'page');
   await page.goForward();
-  await expect(nav.getByRole('button',{name:'Home'})).toHaveAttribute('aria-current','page');
-  await page.getByRole('button',{name:/Open invoice editor/}).click();
-  await expect(quantity).toHaveValue('3');
+  await expect(nav.getByRole('button', {name: 'Home'})).toHaveAttribute('aria-current', 'page');
   await page.reload();
-  await expect(page.getByRole('heading',{name:'Invoice draft'})).toBeVisible();
+  await page.goto('/#invoices/new');
+  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1, 3 ×/})).toBeVisible();
+});
+
+test('settings search filters groups and unavailable features are labelled', async ({page}) => {
+  await page.goto('/#settings');
+  await page.getByRole('searchbox', {name: 'Search settings'}).fill('remind');
+  await expect(page.getByRole('button', {name: 'Automated reminders'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Theme'})).toHaveCount(0);
+  await page.getByRole('searchbox', {name: 'Search settings'}).fill('two-factor');
+  await expect(page.getByText('Soon')).toBeVisible();
 });

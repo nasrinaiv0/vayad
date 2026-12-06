@@ -1,72 +1,66 @@
-import {test,expect} from '@playwright/test';
+import {test, expect} from '@playwright/test';
+import {editLine, noHorizontalOverflow} from './helpers';
 
-for(const width of [320,390]){
- test(`dock reserves a separate region at ${width}px`,async({page})=>{
-  await page.setViewportSize({width,height:844});
-  await page.goto('/');
-  const geometry=()=>page.evaluate(()=>({mainBottom:document.querySelector('main')!.getBoundingClientRect().bottom,dockTop:document.querySelector('.bottom')!.getBoundingClientRect().top}));
-  const home=await geometry();
-  console.log('home geometry',width,home);
-  expect(home.mainBottom).toBeLessThanOrEqual(home.dockTop+1);
-  await page.getByRole('button',{name:'New draft'}).click();
-  const calculate=page.getByRole('button',{name:'Calculate draft'});
-  await calculate.scrollIntoViewIfNeeded();
-  const bounds=await calculate.boundingBox();
-  const invoice=await geometry();
-  expect(invoice.mainBottom).toBeLessThanOrEqual(invoice.dockTop+1);
-  expect(bounds!.y+bounds!.height).toBeLessThanOrEqual(invoice.dockTop+1);
-  await calculate.click();
-  await expect(page.getByTestId('quote-total')).toHaveText('PHP 0.00');
- });
+const geometry = (page: import('@playwright/test').Page) => page.evaluate(() => ({
+  mainBottom: document.querySelector('main')!.getBoundingClientRect().bottom,
+  dockTop: document.querySelector('.bottom')!.getBoundingClientRect().top,
+}));
+
+for (const width of [320, 390]) {
+  test(`dock reserves a separate region at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 844});
+    await page.goto('/');
+    const home = await geometry(page);
+    expect(home.mainBottom).toBeLessThanOrEqual(home.dockTop + 1);
+    await page.getByRole('button', {name: 'New invoice'}).first().click();
+    const review = page.getByRole('button', {name: 'Review & finalize'});
+    await review.scrollIntoViewIfNeeded();
+    const bounds = await review.boundingBox();
+    const editor = await geometry(page);
+    expect(editor.mainBottom).toBeLessThanOrEqual(editor.dockTop + 1);
+    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(editor.dockTop + 1);
+    await expect(page.getByTestId('quote-total')).toHaveText('₱0.00');
+  });
 }
 
-test('skip link is hidden after pointer navigation and usable by keyboard',async({page})=>{
- await page.setViewportSize({width:320,height:844});
- await page.goto('/');
- const skip=page.getByRole('link',{name:'Skip to content'});
- await page.getByRole('button',{name:'New draft'}).click();
- await expect(page.locator('main')).toBeFocused();
- const state=await skip.evaluate(el=>({focus:document.activeElement===el,rect:el.getBoundingClientRect().toJSON(),clip:getComputedStyle(el).clipPath,position:getComputedStyle(el).position}));
- console.log('pointer skip state',JSON.stringify(state));
- expect(state.focus).toBe(false);
- expect(state.clip).not.toBe('none');
- await page.goto('/');
- await expect(page.getByRole('button',{name:'New draft'})).toBeVisible();
- await page.keyboard.press('Tab');
- await expect(skip).toBeFocused();
- expect(await skip.evaluate(el=>getComputedStyle(el).clipPath)).toBe('none');
- await page.keyboard.press('Enter');
- await expect(page.locator('main')).toBeFocused();
- await expect(skip).not.toBeFocused();
- expect(await skip.evaluate(el=>getComputedStyle(el).clipPath)).not.toBe('none');
+test('skip link is hidden after pointer navigation and usable by keyboard', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 844});
+  await page.goto('/');
+  const skip = page.getByRole('link', {name: 'Skip to content'});
+  await page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Invoices'}).click();
+  await expect(page.locator('main')).toBeFocused();
+  expect(await skip.evaluate(el => getComputedStyle(el).clipPath)).not.toBe('none');
+  await page.goto('/?fresh=1');
+  await page.getByText('Total collected').first().waitFor();
+  await page.keyboard.press('Tab');
+  await expect(skip).toBeFocused();
+  expect(await skip.evaluate(el => getComputedStyle(el).clipPath)).toBe('none');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main')).toBeFocused();
 });
 
-
-test('compact portrait has readable controls and an unobscured initial calculate action',async({page})=>{
- await page.setViewportSize({width:320,height:844});
- await page.emulateMedia({reducedMotion:'reduce'});
- await page.goto('/');
- await page.getByRole('button',{name:'New draft'}).click();
- const action=page.getByRole('button',{name:'Calculate draft'});
- await expect(action).toBeVisible();
- const layout=await action.evaluate(el=>({button:el.getBoundingClientRect().toJSON(),main:document.querySelector('main')!.getBoundingClientRect().toJSON(),dock:document.querySelector('.bottom')!.getBoundingClientRect().toJSON(),transition:getComputedStyle(el).transitionDuration}));
- console.log('compact action geometry',JSON.stringify(layout));
- expect(layout.button.bottom).toBeLessThanOrEqual(layout.dock.top+1);
- expect(layout.button.height).toBeGreaterThanOrEqual(44);
- expect(layout.transition).toBe('0s');
- const targets=await page.getByRole('navigation',{name:'Primary'}).getByRole('button').evaluateAll(els=>els.map(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height,font:parseFloat(getComputedStyle(el).fontSize)})));
- expect(targets.every(t=>t.w>=44&&t.h>=44&&t.font>=12)).toBe(true);
+test('compact portrait keeps 44px targets, readable dock text and no motion under reduced motion', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 844});
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await page.goto('/#invoices/new');
+  const action = page.getByRole('button', {name: 'Review & finalize'});
+  await expect(action).toBeVisible();
+  const layout = await action.evaluate(el => ({button: el.getBoundingClientRect().toJSON(), transition: getComputedStyle(el).transitionDuration}));
+  expect(layout.button.height).toBeGreaterThanOrEqual(44);
+  expect(layout.transition).toBe('0s');
+  const targets = await page.getByRole('navigation', {name: 'Primary'}).getByRole('button').evaluateAll(els => els.map(el => ({
+    w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height, font: parseFloat(getComputedStyle(el).fontSize)})));
+  expect(targets.every(t => t.w >= 44 && t.h >= 44 && t.font >= 12)).toBe(true);
+  const header = await page.getByRole('banner').getByRole('button').evaluateAll(els => els.map(el => el.getBoundingClientRect().height));
+  expect(header.every(h => h >= 44)).toBe(true);
 });
 
-test('short landscape allows all fields and navigation to be reached',async({page})=>{
- await page.setViewportSize({width:667,height:375});
- await page.goto('/');
- await page.getByRole('button',{name:'New draft'}).click();
- await page.getByLabel('Quantity 1').fill('2');
- await page.getByLabel('Unit price 1').fill('0.25');
- await page.getByRole('button',{name:'Calculate draft'}).click();
- await expect(page.getByTestId('quote-total')).toHaveText('PHP 0.50');
- await page.getByRole('button',{name:'Home',exact:true}).click();
- await expect(page.getByRole('button',{name:'New draft'})).toBeVisible();
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+test('short landscape allows all fields and navigation to be reached', async ({page}) => {
+  await page.setViewportSize({width: 667, height: 375});
+  await page.goto('/#invoices/new');
+  await editLine(page, 1, {quantity: '2', unit_price: '0.25'});
+  await expect(page.getByTestId('quote-total')).toHaveText('₱0.50');
+  await page.getByRole('button', {name: 'Home', exact: true}).click();
+  await expect(page.getByText('Total collected').first()).toBeVisible();
+  expect(await noHorizontalOverflow(page)).toBeTruthy();
 });

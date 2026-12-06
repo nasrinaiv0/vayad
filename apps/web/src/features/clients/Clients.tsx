@@ -1,0 +1,173 @@
+import {useEffect, useRef, useState, type FormEvent} from 'react';
+import type {User} from '@supabase/supabase-js';
+import {ChevronRight, Clock, Layers, Plus, Users} from 'lucide-react';
+import {Dialog} from '../../components/ui/Dialog';
+import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, PageHeader, SearchField, Skeleton} from '../../components/ui/primitives';
+import {formatDate, formatMinor} from '../../lib/format';
+import {useMediaQuery, WIDE} from '../../lib/media';
+import {usePreferences} from '../../lib/preferences';
+import type {Route} from '../../lib/router';
+import {useWorkspaceData, type DemoClient} from '../../lib/workspace';
+import {workspace} from '../../utils/supabase/client';
+import {ClientSummary} from './ClientDetail';
+
+export function Clients({demoActive, user, onSignIn, onOpen}: {demoActive: boolean; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
+  const {state, retry} = useWorkspaceData();
+  if (user && workspace) return <PrivateDirectory key={user.id}/>;
+  const signIn = workspace ? <button type="button" className="button secondary small" onClick={onSignIn}>Sign in to view clients</button> : null;
+  return <section className="clients" aria-labelledby="clients-heading">
+    <PageHeader title="Clients" subtitle="Your customers and business contacts" meta={demoActive && state.status === 'ready' ? <FictionalLabel/> : undefined}
+      action={<button type="button" className="button primary" disabled={!workspace} onClick={onSignIn} aria-describedby="add-client-note"><Icon as={Plus} size={18}/>Add client</button>}/>
+    <h2 id="clients-heading" className="visually-hidden">Client list</h2>
+    <p id="add-client-note" className="visually-hidden">Sign in to add clients to your private workspace.</p>
+    {signIn && <div className="card notice-card slim"><p>Sign in to manage your private clients.{demoActive ? ' Below is fictional sample data.' : ''}</p>{signIn}</div>}
+    {!demoActive || state.status === 'empty' ? (!signIn && <EmptyState icon={Users} title="Client storage isn't connected">Client storage requires a connected workspace.</EmptyState>)
+      : state.status === 'loading' ? <div className="card"><Skeleton lines={6}/></div>
+      : state.status === 'error' ? <ErrorState message={state.message} onRetry={retry}/>
+      : <DemoClients clients={state.data.clients} currency={state.data.totals[0]?.currency ?? 'PHP'} activeCount={state.data.active_clients} onOpen={onOpen}/>}
+  </section>;
+}
+
+function DemoClients({clients, currency, activeCount, onOpen}: {clients: DemoClient[]; currency: string; activeCount: number; onOpen: (route: Route) => void}) {
+  const [query, setQuery] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [prefs] = usePreferences();
+  const wide = useMediaQuery(WIDE);
+  const term = query.trim().toLocaleLowerCase();
+  const visible = clients.filter(c => !term || (c.name + ' ' + c.email).toLocaleLowerCase().includes(term));
+  const selected = visible.find(c => c.id === selectedId) ?? visible[0] ?? null;
+  const collected = clients.reduce((sum, c) => sum + c.collected_minor, 0);
+  const outstanding = clients.reduce((sum, c) => sum + c.outstanding_minor, 0);
+  return <>
+    <div className="toolbar"><SearchField label="Search clients" value={query} onChange={setQuery} placeholder="Search clients, companies or email"/></div>
+    <div className="kpis kpis-3">
+      <Kpi icon={Users} label="Total clients" value={activeCount.toString()}/>
+      <Kpi icon={Layers} label="Collected" value={formatMinor(currency, collected)} tone="positive"/>
+      <Kpi icon={Clock} label="Outstanding" value={formatMinor(currency, outstanding)} tone="warning"/>
+    </div>
+    {visible.length === 0 ? <EmptyState title="No matching clients" action={<button type="button" className="button secondary" onClick={() => setQuery('')}>Clear search</button>}>Try a different name or email.</EmptyState> :
+      <div className="split">
+        <section className="card list-card" aria-labelledby="all-clients">
+          <h2 id="all-clients" className="block-title">All clients</h2>
+          <ul className="rows">{visible.map(client => <li key={client.id} className={'row-item' + (wide && selected?.id === client.id ? ' selected' : '')}>
+            <button type="button" className="row" aria-current={wide && selected?.id === client.id ? 'true' : undefined}
+              onClick={() => wide ? setSelectedId(client.id) : onOpen({view: 'client', id: client.id})}>
+              <Avatar name={client.name}/>
+              <span className="row-main"><strong>{client.name}</strong><small>{client.invoice_count} {client.invoice_count === 1 ? 'invoice' : 'invoices'} · Last: {formatDate(client.last_invoice_date, 'short')}</small></span>
+              <span className="row-end money-pair">
+                <strong className="amount tone-positive">{formatMinor(currency, client.collected_minor, {cents: true})}</strong><small>Collected</small>
+                {prefs.showOutstanding && <><strong className={'amount' + (client.outstanding_minor ? ' tone-warning' : '')}>{formatMinor(currency, client.outstanding_minor, {cents: true})}</strong><small>Outstanding</small></>}
+              </span>
+              <span className="chevron" aria-hidden="true"><Icon as={ChevronRight} size={18}/></span>
+            </button>
+          </li>)}</ul>
+        </section>
+        {selected && wide && <aside className="card side-panel" aria-label={selected.name + ' summary'}>
+          <ClientSummary client={selected} currency={currency} compact/>
+          <button type="button" className="button secondary block" onClick={() => onOpen({view: 'client', id: selected.id})}>Open client</button>
+        </aside>}
+      </div>}
+  </>;
+}
+
+/* ---- Private directory (signed-in, owner-only via RLS) ----------------------------------------- */
+
+type Contact = {id: string; name: string; email: string};
+const PAGE = 25;
+const isContact = (v: unknown): v is Contact => !!v && typeof v === 'object' &&
+  typeof (v as Contact).id === 'string' && typeof (v as Contact).name === 'string' && typeof (v as Contact).email === 'string';
+
+function PrivateDirectory() {
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [more, setMore] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [editing, setEditing] = useState<Contact | null>(null);
+
+  useEffect(() => {
+    if (!workspace) return undefined;
+    const controller = new AbortController();
+    setState('loading');
+    const timer = window.setTimeout(async () => {
+      try {
+        let query = workspace!.from('workspace_clients').select('id,name,email');
+        if (search.trim()) query = query.ilike('name', '%' + search.trim().replace(/[\\_%]/g, c => '\\' + c) + '%');
+        const first = page * PAGE;
+        const {data, error} = await query.order('name').order('id').range(first, first + PAGE).abortSignal(controller.signal);
+        if (controller.signal.aborted) return;
+        if (error || !Array.isArray(data) || !data.every(isContact)) throw new Error('invalid');
+        setContacts(data.slice(0, PAGE));
+        setMore(data.length > PAGE);
+        setState('ready');
+      } catch {
+        if (!controller.signal.aborted) setState('error');
+      }
+    }, search ? 180 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [search, page, refresh]);
+
+  return <section className="clients" aria-labelledby="private-clients">
+    <PageHeader title="Clients" subtitle="Your private client directory"
+      action={<button type="button" className="button primary" onClick={() => setEditing({id: crypto.randomUUID(), name: '', email: ''})}><Icon as={Plus} size={18}/>Add client</button>}/>
+    <h2 id="private-clients" className="visually-hidden">Private clients</h2>
+    <div className="toolbar"><SearchField label="Find a client" value={search} onChange={value => { setSearch(value); setPage(0); }} placeholder="Search clients by name"/></div>
+    <section className="card list-card" aria-label="Client directory" aria-busy={state === 'loading'}>
+      {state === 'loading' ? <><Skeleton lines={4}/><p className="visually-hidden" role="status">Loading clients…</p></>
+        : state === 'error' ? <ErrorState message="Your client directory could not be loaded." onRetry={() => setRefresh(n => n + 1)}/>
+        : contacts.length === 0 ? <EmptyState icon={Users} title={search ? 'No clients match your search' : 'No clients yet'}>{search ? 'Try a different name.' : 'Add your first client to get started.'}</EmptyState>
+        : <ul className="rows">{contacts.map(contact => <li key={contact.id} className="row-item">
+          <button type="button" className="row" onClick={() => setEditing(contact)}>
+            <Avatar name={contact.name}/>
+            <span className="row-main"><strong>{contact.name}</strong><small>{contact.email || 'No email'}</small></span>
+            <span className="chevron" aria-hidden="true"><Icon as={ChevronRight} size={18}/></span>
+          </button>
+        </li>)}</ul>}
+      {(page > 0 || more) && <div className="pager">
+        <button type="button" className="button secondary" disabled={!page} onClick={() => setPage(n => n - 1)}>Previous</button>
+        <span>Page {page + 1}</span>
+        <button type="button" className="button secondary" disabled={!more} onClick={() => setPage(n => n + 1)}>Next</button>
+      </div>}
+    </section>
+    {editing && <ContactDialog contact={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setSearch(''); setPage(0); setRefresh(n => n + 1); }}/>}
+  </section>;
+}
+
+function ContactDialog({contact, onClose, onSaved}: {contact: Contact; onClose: () => void; onSaved: () => void}) {
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const lock = useRef(false);
+  const existing = contact.name !== '';
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspace || lock.current) return;
+    const fields = new FormData(event.currentTarget);
+    const name = String(fields.get('name') ?? '').trim();
+    const email = String(fields.get('email') ?? '').trim();
+    if (!name) { setError('Enter a client name.'); return; }
+    lock.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      const result = existing
+        ? await workspace.from('workspace_clients').update({name, email}).eq('id', contact.id).select('id').single()
+        : await workspace.from('workspace_clients').insert({id: contact.id, name, email}).select('id').single();
+      if (result.error) throw result.error;
+      onSaved();
+    } catch {
+      setError('Could not save this client. Your entries are still here.');
+    } finally {
+      lock.current = false;
+      setSaving(false);
+    }
+  }
+  return <Dialog open onClose={onClose} title={existing ? 'Client details' : 'Add client'} busy={saving} size="sm">
+    <form onSubmit={save} className="form-stack">
+      <label className="field"><span className="field-label">Client name</span><input name="name" defaultValue={contact.name} required maxLength={120} autoComplete="organization"/></label>
+      <label className="field"><span className="field-label">Email address (optional)</span><input name="email" type="email" defaultValue={contact.email} maxLength={254} autoComplete="email"/></label>
+      {error && <p role="alert" className="inline-error">{error}</p>}
+      <button className="button primary block" disabled={saving}>{saving ? 'Saving…' : 'Save client'}</button>
+    </form>
+  </Dialog>;
+}

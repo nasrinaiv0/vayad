@@ -1,0 +1,204 @@
+import {useId, useRef, useState} from 'react';
+import type {User} from '@supabase/supabase-js';
+import {ChevronRight, CloudUpload, FileText, Plus, Printer, Share2, Trash} from 'lucide-react';
+import {Dialog} from '../../components/ui/Dialog';
+import {Icon, PageHeader} from '../../components/ui/primitives';
+import {addDays, CURRENCIES, useDraft, useDraftTotals, type Draft, type DraftLine, type TotalsState} from '../../lib/draft';
+import {formatDate, formatDecimal, symbolFor} from '../../lib/format';
+import {privateStorageConfigured, saveDraft} from '../account/privateWorkspace';
+import {ShareDialog} from '../share/ShareDialog';
+import {InvoicePaper, type PaperLine} from './InvoicePaper';
+
+const TERMS = [0, 7, 14, 30, 60] as const;
+const termsLabel = (days: number) => days === 0 ? 'Due on receipt' : 'Net ' + days + ' days';
+
+export function lineDetail(line: DraftLine, currency: string): string {
+  const price = /^\d+(\.\d{1,2})?$/.test(line.unit_price) ? formatDecimal(currency, line.unit_price) : symbolFor(currency) + (line.unit_price || '0');
+  return `${line.quantity || '0'}${line.unit ? ' ' + line.unit : ''} × ${price}`;
+}
+
+export function estimateText(draft: Draft, totals: TotalsState): string {
+  const ready = totals.status === 'ready' ? totals.totals : null;
+  return ['Vayad draft estimate', draft.clientName ? 'Bill to: ' + draft.clientName : '',
+    ...draft.lines.map((line, i) => `Item ${i + 1}: ${line.description || 'Item ' + (i + 1)} — ${line.quantity} × ${draft.currency} ${line.unit_price}` +
+      (ready ? ` = ${draft.currency} ${ready.lines[i]?.total ?? ''}` : '')),
+    ready ? `Draft total: ${draft.currency} ${ready.total}` : 'Total not calculated',
+    'Draft estimate — not a tax invoice. No payment obligation is created.'].filter(Boolean).join('\n');
+}
+
+export function draftPaperLines(draft: Draft, totals: TotalsState): PaperLine[] {
+  return draft.lines.map((line, i) => ({
+    description: line.description || 'Item ' + (i + 1),
+    detail: lineDetail(line, draft.currency),
+    amount: totals.status === 'ready' ? totals.totals.lines[i]?.total ?? '' : '',
+  }));
+}
+
+export function InvoiceEditor({user, clientNames, sellerName}: {user: User | null; clientNames: readonly string[]; sellerName: string}) {
+  const {draft, addLine, saveState} = useDraft();
+  const {state: totals, retry} = useDraftTotals(draft);
+  const [details, setDetails] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [review, setReview] = useState(false);
+  const [share, setShare] = useState(false);
+  const due = addDays(draft.issueDate, draft.termsDays);
+  const ready = totals.status === 'ready' ? totals.totals : null;
+  const money = (value: string | undefined) => value === undefined ? '—' : formatDecimal(draft.currency, value);
+  const editingIndex = draft.lines.findIndex(l => l.id === editing);
+  const zeroTax = ready ? /^0(\.0+)?$/.test(ready.tax_total) : false;
+
+  function add() {
+    setEditing(addLine());
+  }
+
+  return <section className="editor" aria-labelledby="editor-title">
+    <PageHeader title="New invoice" subtitle={<span role="status">Draft · {saveState === 'saving' ? 'Saving…' : saveState === 'unavailable' ? 'Not saved on this device' : 'Changes saved locally'}</span>}/>
+    <h2 id="editor-title" className="visually-hidden">Invoice draft</h2>
+    <div className="editor-grid">
+      <div className="editor-form">
+        <button type="button" className="card bill-to" onClick={() => setDetails(true)} aria-label={`Invoice details: bill to ${draft.clientName || 'no client'}, ${draft.currency}, ${termsLabel(draft.termsDays)}`}>
+          <span className="bill-to-text">
+            <small>BILL TO</small>
+            <strong>{draft.clientName || 'Add a client'}</strong>
+            <span>{draft.currency} · {termsLabel(draft.termsDays)} · Due {formatDate(due, 'short')}</span>
+          </span>
+          <Icon as={ChevronRight} size={18}/>
+        </button>
+
+        <section aria-labelledby="lines-title" className="lines-block">
+          <h2 id="lines-title" className="block-title">Line items</h2>
+          <ul className="card list-card lines">
+            {draft.lines.map((line, index) => <li key={line.id} className="row-item">
+              <button type="button" className="row" onClick={() => setEditing(line.id)} aria-label={`Edit line ${index + 1}: ${line.description || 'Item ' + (index + 1)}, ${lineDetail(line, draft.currency)}`}>
+                <span className="row-icon"><Icon as={FileText} size={17}/></span>
+                <span className="row-main"><strong>{line.description || 'Item ' + (index + 1)}</strong><small>{lineDetail(line, draft.currency)}{line.discount_percent !== '0' ? ` · −${line.discount_percent}%` : ''}{line.tax_percent !== '0' ? ` · tax ${line.tax_percent}%` : ''}</small></span>
+                <span className="row-end"><strong className="amount">{ready ? money(ready.lines[index]?.total) : '—'}</strong></span>
+              </button>
+            </li>)}
+          </ul>
+          <button type="button" className="button dashed" onClick={add} disabled={draft.lines.length >= 50}><Icon as={Plus} size={18}/>Add line item</button>
+        </section>
+
+        <div className="card summary">
+          <dl>
+            <div><dt>Subtotal</dt><dd>{money(ready?.subtotal)}</dd></div>
+            {ready && !/^0(\.0+)?$/.test(ready.discount_total) && <div><dt>Discounts</dt><dd>−{money(ready.discount_total)}</dd></div>}
+            <div><dt>Tax</dt><dd className={zeroTax ? 'tone-warning' : undefined}>{ready ? (zeroTax ? 'Not configured' : money(ready.tax_total)) : '—'}</dd></div>
+            <div className="summary-total"><dt>Draft total</dt><dd data-testid="quote-total" aria-live="polite">{ready ? money(ready.total) : totals.status === 'loading' ? 'Calculating…' : 'Not calculated'}</dd></div>
+          </dl>
+          {totals.status === 'invalid' && <p role="alert" className="inline-error">{totals.message}</p>}
+          {totals.status === 'error' && <p role="alert" className="inline-error">{totals.message} <button type="button" className="link-button" onClick={retry}>Retry</button></p>}
+        </div>
+        <button type="button" className="button primary block" disabled={!ready} onClick={() => setReview(true)}>Review &amp; finalize</button>
+        <p className="fine-print">Totals are calculated by the Vayad service. This is a draft estimate, not an issued invoice.</p>
+      </div>
+
+      <aside className="editor-preview desk-only-block" aria-label="Live preview">
+        <div className="card preview-card">
+          <p className="block-title">Live preview</p>
+          <InvoicePaper number="DRAFT" status="" seller={sellerName} client={draft.clientName} currency={draft.currency}
+            issueDate={draft.issueDate} dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null}
+            discount={ready?.discount_total ?? null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
+        </div>
+      </aside>
+    </div>
+
+    <DetailsDialog open={details} onClose={() => setDetails(false)} clientNames={clientNames} due={due}/>
+    {editingIndex >= 0 && <LineDialog index={editingIndex} onClose={() => setEditing(null)} total={ready?.lines[editingIndex]?.total} totals={totals}/>}
+    <ReviewDialog open={review} onClose={() => setReview(false)} draft={draft} totals={totals} user={user} sellerName={sellerName} due={due}
+      onShare={() => { setReview(false); setShare(true); }}/>
+    <ShareDialog open={share} onClose={() => setShare(false)} fileName="draft-estimate" subtitle={(draft.clientName || 'No client') + ' · Draft estimate'}
+      subject="Draft estimate" text={estimateText(draft, totals)}/>
+  </section>;
+}
+
+function DetailsDialog({open, onClose, clientNames, due}: {open: boolean; onClose: () => void; clientNames: readonly string[]; due: string}) {
+  const {draft, update} = useDraft();
+  const listId = useId();
+  return <Dialog open={open} onClose={onClose} title="Invoice details" size="sm" footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
+    <div className="form-stack">
+      <label className="field"><span className="field-label">Bill to</span>
+        <input value={draft.clientName} onChange={e => update({clientName: e.target.value.slice(0, 120)})} list={listId} placeholder="Client or company name" autoComplete="organization"/>
+        <datalist id={listId}>{clientNames.map(name => <option key={name} value={name}/>)}</datalist>
+      </label>
+      <div className="field-row two">
+        <label className="field"><span className="field-label">Currency</span>
+          <select value={draft.currency} onChange={e => update({currency: CURRENCIES.find(c => c === e.target.value) ?? draft.currency})}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select>
+        </label>
+        <label className="field"><span className="field-label">Payment terms</span>
+          <select value={draft.termsDays} onChange={e => update({termsDays: TERMS.find(t => t === Number(e.target.value)) ?? draft.termsDays})}>{TERMS.map(t => <option key={t} value={t}>{termsLabel(t)}</option>)}</select>
+        </label>
+      </div>
+      <label className="field"><span className="field-label">Issue date</span>
+        <input type="date" value={draft.issueDate} required onChange={e => e.target.value && update({issueDate: e.target.value})}/>
+      </label>
+      <p className="field-hint">Due {formatDate(due)}</p>
+      <label className="field"><span className="field-label">Notes and terms (optional)</span>
+        <textarea rows={3} value={draft.notes} maxLength={1000} onChange={e => update({notes: e.target.value})} placeholder="Bank details, thank-you note or terms"/>
+      </label>
+    </div>
+  </Dialog>;
+}
+
+function LineDialog({index, onClose, total, totals}: {index: number; onClose: () => void; total: string | undefined; totals: TotalsState}) {
+  const {draft, updateLine, removeLine} = useDraft();
+  const line = draft.lines[index];
+  if (!line) return null;
+  const n = index + 1;
+  const change = (patch: Partial<Omit<DraftLine, 'id'>>) => updateLine(line.id, patch);
+  return <Dialog open onClose={onClose} title={'Line item ' + n} size="sm"
+    footer={<div className="button-row stretch">
+      {draft.lines.length > 1 && <button type="button" className="button danger" aria-label={'Remove line ' + n} onClick={() => { removeLine(line.id); onClose(); }}><Icon as={Trash} size={17}/>Remove</button>}
+      <button type="button" className="button primary" onClick={onClose}>Done</button>
+    </div>}>
+    <div className="form-stack">
+      <label className="field"><span className="field-label">Description</span><input aria-label={'Description ' + n} value={line.description} maxLength={200} placeholder="What did you provide?" onChange={e => change({description: e.target.value})}/></label>
+      <div className="field-row two">
+        <label className="field"><span className="field-label">Quantity</span><input aria-label={'Quantity ' + n} inputMode="decimal" maxLength={10} value={line.quantity} onChange={e => change({quantity: e.target.value})}/></label>
+        <label className="field"><span className="field-label">Unit</span><input aria-label={'Unit ' + n} maxLength={16} placeholder="hr, pc, day" value={line.unit} onChange={e => change({unit: e.target.value})}/></label>
+      </div>
+      <label className="field"><span className="field-label">Unit price ({draft.currency})</span><input aria-label={'Unit price ' + n} inputMode="decimal" maxLength={12} value={line.unit_price} onChange={e => change({unit_price: e.target.value})}/></label>
+      <div className="field-row two">
+        <label className="field"><span className="field-label">Discount %</span><input aria-label={'Discount % ' + n} inputMode="decimal" maxLength={6} value={line.discount_percent} onChange={e => change({discount_percent: e.target.value})}/></label>
+        <label className="field"><span className="field-label">Tax %</span><input aria-label={'Tax % ' + n} inputMode="decimal" maxLength={6} value={line.tax_percent} onChange={e => change({tax_percent: e.target.value})}/></label>
+      </div>
+      <div className="line-total-row" aria-live="polite"><span>Line total</span><strong className="amount">{total !== undefined ? formatDecimal(draft.currency, total) : totals.status === 'loading' ? 'Calculating…' : '—'}</strong></div>
+      {totals.status === 'invalid' && <p role="alert" className="inline-error">{totals.message}</p>}
+    </div>
+  </Dialog>;
+}
+
+function ReviewDialog({open, onClose, draft, totals, user, sellerName, due, onShare}: {
+  open: boolean; onClose: () => void; draft: Draft; totals: TotalsState; user: User | null; sellerName: string; due: string; onShare: () => void;
+}) {
+  const [status, setStatus] = useState('');
+  const [saving, setSaving] = useState(false);
+  const id = useRef(crypto.randomUUID());
+  const ready = totals.status === 'ready' ? totals.totals : null;
+  async function save() {
+    setSaving(true);
+    setStatus('Saving…');
+    try {
+      await saveDraft(id.current, draft);
+      setStatus('Saved to your workspace');
+      id.current = crypto.randomUUID();
+    } catch {
+      setStatus('Save failed. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
+  return <Dialog open={open} onClose={() => { setStatus(''); onClose(); }} title="Review draft" busy={saving} size="lg"
+    description="Check the details below. Issuing numbered invoices isn't enabled yet, so this stays a draft estimate.">
+    <InvoicePaper number="DRAFT" status="" seller={sellerName} client={draft.clientName} currency={draft.currency} issueDate={draft.issueDate}
+      dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
+      tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
+    <div className="button-row stretch">
+      <button type="button" className="button primary" onClick={onShare}><Icon as={Share2} size={18}/>Share estimate</button>
+      <button type="button" className="button secondary" onClick={() => { onClose(); window.setTimeout(() => window.print(), 50); }}><Icon as={Printer} size={18}/>Print estimate</button>
+      {user && privateStorageConfigured && <button type="button" className="button secondary" disabled={saving} onClick={() => void save()}><Icon as={CloudUpload} size={18}/>Save private draft</button>}
+    </div>
+    {user && <p className="fine-print">Saved drafts keep currency, quantities and prices. Descriptions and notes stay on this device.</p>}
+    <p role="status" className="field-hint">{status}</p>
+  </Dialog>;
+}

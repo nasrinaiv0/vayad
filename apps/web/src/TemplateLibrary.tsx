@@ -68,11 +68,11 @@ export function TemplateLibrary(){
     return ()=>controller.abort();
   },[selected,orientation,previewRetry]);
   return <section className="template-library" aria-labelledby="template-title">
-    <div className="library-heading"><h1 id="template-title">Template library</h1><p>Preview a design or download a free sample invoice.</p></div>
+    <div className="page-header"><div className="page-title"><h1 id="template-title">Templates</h1><p>Professional invoice templates</p></div></div>
     {catalog&&<div className="library-controls">
       <label className="template-search">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
-        <input ref={searchInput} type="search" aria-label="Search templates" placeholder="Search by name or template ID" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input ref={searchInput} type="search" aria-label="Search templates" placeholder="Search templates or template ID" value={query} onChange={e=>setQuery(e.target.value)}/>
       </label>
       <div className="library-filters" role="group" aria-label="Filter templates">
         {(['all','free','premium'] as const).map(tier=><button type="button" key={tier} aria-pressed={filter===tier} onClick={()=>setFilter(tier)}>
@@ -80,6 +80,8 @@ export function TemplateLibrary(){
         </button>)}
       </div>
     </div>}
+    {catalog&&<div className="explore-banner" role="note"><div><small>Catalog target</small><strong>240+ Categories</strong><span>2,400+ invoice templates planned · {catalog.templates.length} previews today, {catalog.future_count} in review</span></div>
+      <span className="banner-art" aria-hidden="true">{[0,1,2].map(i=><span key={i} className="banner-sheet"><i/><b/><i/><i/><i/></span>)}</span></div>}
     {failure&&<div role="alert" className="library-notice">{failure} <button type="button" onClick={()=>setRetry(n=>n+1)}>Retry</button></div>}
     {!catalog&&!failure&&<p role="status">Loading template collection…</p>}
     {catalog&&<p className="library-count" role="status">{visible.length===0?'No matching templates':visible.length+' '+(visible.length===1?'template':'templates')}</p>}

@@ -348,8 +348,12 @@ export interface components {
         };
         /** CurrencyTotals */
         CurrencyTotals: {
+            /** Collected 30D Minor */
+            collected_30d_minor: number;
             /** Collected Minor */
             collected_minor: number;
+            /** Collected Prev 30D Minor */
+            collected_prev_30d_minor: number;
             /** Collection Rate Bp */
             collection_rate_bp: number;
             /** Currency */
@@ -362,6 +366,10 @@ export interface components {
             outstanding_minor: number;
             /** Overdue Minor */
             overdue_minor: number;
+            /** Series */
+            series: components["schemas"]["MonthPoint"][];
+            /** Trend Bp */
+            trend_bp: number | null;
         };
         /** DemoActivity */
         DemoActivity: {
@@ -382,6 +390,8 @@ export interface components {
         DemoClient: {
             /** Activity */
             activity: components["schemas"]["DemoActivity"][];
+            /** Avg Days To Pay */
+            avg_days_to_pay: number | null;
             /** Collected Minor */
             collected_minor: number;
             /** Email */
@@ -392,12 +402,18 @@ export interface components {
             invoice_count: number;
             /** Invoiced Minor */
             invoiced_minor: number;
+            /** Last Invoice Date */
+            last_invoice_date: string;
             /** Name */
             name: string;
             /** Outstanding Minor */
             outstanding_minor: number;
             /** Overdue Minor */
             overdue_minor: number;
+            /** Series */
+            series: components["schemas"]["MonthPoint"][];
+            /** Since */
+            since: string;
         };
         /** DemoInvoice */
         DemoInvoice: {
@@ -428,6 +444,8 @@ export interface components {
              * @enum {string}
              */
             lifecycle: "draft" | "issued" | "void";
+            /** Lines */
+            lines: components["schemas"]["DemoLine"][];
             /** Next Send Local */
             next_send_local: string | null;
             /** Number */
@@ -436,12 +454,49 @@ export interface components {
             outstanding_minor: number;
             /** Overdue */
             overdue: boolean;
+            /** Paid At */
+            paid_at: string | null;
             /** Paid Minor */
             paid_minor: number;
             /** Payment Status */
             payment_status: string;
+            /** Schedule */
+            schedule: components["schemas"]["DemoStep"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "ready" | "sent" | "partially_paid" | "paid" | "overdue" | "void";
+            /** Subtotal */
+            subtotal: string;
+            /** Tax Total */
+            tax_total: string;
             /** Total Minor */
             total_minor: number;
+        };
+        /** DemoLine */
+        DemoLine: {
+            /** Amount */
+            amount: string;
+            /** Description */
+            description: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            /** Unit Price */
+            unit_price: string;
+        };
+        /** DemoStep */
+        DemoStep: {
+            /** Local */
+            local: string;
+            /** Reason */
+            reason: string;
+            /** State */
+            state: string;
+            /** Step */
+            step: string;
         };
         /** DemoWorkspace */
         DemoWorkspace: {
@@ -449,6 +504,8 @@ export interface components {
             active_clients: number;
             /** As Of */
             as_of: string;
+            /** Avg Days To Pay */
+            avg_days_to_pay: number | null;
             /** Clients */
             clients: components["schemas"]["DemoClient"][];
             /** Exceptions */
@@ -461,6 +518,8 @@ export interface components {
              * @constant
              */
             label: "Fictional sample data";
+            /** Owner Email */
+            owner_email: string;
             /** Timezone */
             timezone: string;
             /** Totals */
@@ -649,6 +708,13 @@ export interface components {
             tax: string;
             /** Total */
             total: string;
+        };
+        /** MonthPoint */
+        MonthPoint: {
+            /** Collected Minor */
+            collected_minor: number;
+            /** Month */
+            month: string;
         };
         /** Not */
         "Not-Input": {
@@ -976,6 +1042,8 @@ export interface components {
         Upcoming: {
             /** Client Name */
             client_name: string;
+            /** Invoice Id */
+            invoice_id: string;
             /** Invoice Number */
             invoice_number: string;
             /** Local */

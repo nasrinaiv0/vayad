@@ -1,0 +1,135 @@
+import {useEffect, useRef, useState} from 'react';
+import type {User} from '@supabase/supabase-js';
+import {Dialog} from '../components/ui/Dialog';
+import {blankDraft, useDraft, type Draft} from '../lib/draft';
+import {usePreferences} from '../lib/preferences';
+import {navigate, parseRoute, tabFor, useHash, type Route, type Tab} from '../lib/router';
+import {useWorkspaceData} from '../lib/workspace';
+import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
+import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
+import {privateStorageConfigured, type SavedDraft} from '../features/account/privateWorkspace';
+import {AssistantDialog} from '../features/assistant/AssistantDialog';
+import type {DraftProposal} from '../features/assistant/proposal';
+import {ClientDetail} from '../features/clients/ClientDetail';
+import {Clients} from '../features/clients/Clients';
+import {Help} from '../features/help/Help';
+import {Home} from '../features/home/Home';
+import {InvoiceDetail} from '../features/invoices/InvoiceDetail';
+import {InvoiceEditor} from '../features/invoices/InvoiceEditor';
+import {InvoiceList} from '../features/invoices/InvoiceList';
+import {SearchDialog} from '../features/search/SearchDialog';
+import {Settings} from '../features/settings/Settings';
+import {TemplateLibrary} from '../TemplateLibrary';
+
+const TAB_ROUTE: Record<Tab, Route> = {Home: {view: 'home'}, Invoices: {view: 'invoices'}, Templates: {view: 'templates'}, Clients: {view: 'clients'}};
+
+function focusContent() {
+  requestAnimationFrame(() => {
+    const main = document.getElementById('content');
+    main?.scrollTo({top: 0});
+    main?.focus({preventScroll: true});
+    window.scrollTo(0, 0);
+  });
+}
+
+export function App({user}: {user: User | null}) {
+  const hash = useHash();
+  const route = parseRoute(hash);
+  const lastTab = useRef<Tab>('Home');
+  const tab = tabFor(route, lastTab.current);
+  lastTab.current = tab;
+
+  const {state} = useWorkspaceData();
+  const demoAvailable = state.status !== 'empty';
+  const [choice, setChoice] = useState<WorkspaceChoice>(user ? 'personal' : 'demo');
+  const demoActive = choice === 'demo' && demoAvailable;
+  const data = demoActive && state.status === 'ready' ? state.data : null;
+
+  const {dirty, replace, reset} = useDraft();
+  const [prefs] = usePreferences();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
+  const [prompt, setPrompt] = useState<string | null>(null);
+  const [pending, setPending] = useState<Draft | 'blank' | null>(null);
+
+  // Move focus to the new view only when the route actually changes (not on mount or StrictMode re-runs).
+  const lastHash = useRef(hash);
+  useEffect(() => {
+    if (lastHash.current === hash) return;
+    lastHash.current = hash;
+    focusContent();
+  }, [hash]);
+
+  const open = (next: Route) => navigate(next);
+  const sellerName = data?.workspace_name ?? (user?.email?.split('@')[0] ?? 'Your business');
+  const clientNames = data?.clients.map(c => c.name) ?? [];
+
+  function startDraft(next: Draft | 'blank') {
+    if (dirty) { setPending(next); return; }
+    applyDraft(next);
+  }
+  function applyDraft(next: Draft | 'blank') {
+    if (next === 'blank') reset(); else replace(next);
+    setPending(null);
+    open({view: 'invoice-editor'});
+  }
+  function fromProposal(p: DraftProposal) {
+    setPrompt(null);
+    const base = blankDraft(prefs.homeCurrency, prefs.paymentTermsDays);
+    startDraft({...base, clientName: p.client, lines: [{id: 0, description: p.description, quantity: p.quantity, unit: p.unit, unit_price: p.unitPrice, discount_percent: '0', tax_percent: '0'}]});
+  }
+  function fromSaved(saved: SavedDraft) {
+    const base = blankDraft(saved.currency, prefs.paymentTermsDays);
+    startDraft({...base, lines: saved.items.map((item, id) => ({id, description: '', quantity: item.quantity, unit: '', unit_price: item.unit_price, discount_percent: '0', tax_percent: '0'}))});
+  }
+
+  const identity: Identity = demoActive
+    ? {title: data?.workspace_name ?? 'Horizon', subtitle: 'Business workspace', brand: false, synced: false}
+    : user ? {title: user.email ?? 'Personal', subtitle: 'Personal workspace', brand: false, synced: true}
+    : {title: 'Vayad', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
+  const workspaceLabel = demoActive ? 'Business workspace' : user ? 'Personal workspace' : 'Guest workspace';
+
+  function quick(action: QuickAction) {
+    if (action === 'invoice') startDraft('blank');
+    else if (action === 'templates') open({view: 'templates'});
+    else if (user) open({view: 'clients'});
+    else setAccount('signin');
+  }
+
+  let view;
+  switch (route.view) {
+    case 'home': view = <Home demoActive={demoActive} workspaceLabel={workspaceLabel} onSwitchWorkspace={() => setAccount('switch')} onNewInvoice={() => startDraft('blank')} onOpen={open} onAsk={() => document.getElementById('composer-input')?.focus()}/>; break;
+    case 'invoices': view = <InvoiceList demoActive={demoActive} user={user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
+    case 'invoice-editor': view = <InvoiceEditor user={user} clientNames={clientNames} sellerName={sellerName}/>; break;
+    case 'invoice': view = <InvoiceDetail id={route.id} onOpen={open}/>; break;
+    case 'templates': view = <TemplateLibrary/>; break;
+    case 'clients': view = <Clients demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
+    case 'client': view = <ClientDetail id={route.id} onOpen={open}/>; break;
+    case 'settings': view = <Settings section={route.section} user={user} onOpen={open}/>; break;
+    case 'help': view = <Help onOpen={open}/>; break;
+  }
+
+  return <>
+    <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
+    <Header identity={identity} onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>
+    <main id="content" tabIndex={-1} className="content">
+      <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}>{view}</div>
+    </main>
+    <div className="bottom">
+      <Composer onSubmit={setPrompt} onQuick={quick}/>
+      <Dock active={tab} onSelect={next => open(TAB_ROUTE[next])}/>
+    </div>
+
+    <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>
+    <AccountDialog key={account === 'signin' ? 'signin' : 'switch'} open={account !== 'closed'} startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
+      user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={setChoice}/>
+    <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}
+      onNavigate={target => { setPrompt(null); open(target === 'automation' ? {view: 'settings', section: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates']); }}/>
+    <Dialog open={pending !== null} onClose={() => setPending(null)} title="Start a new invoice?" size="sm" description="Starting fresh replaces the line items, client and currency in your editor.">
+      <div className="button-row stretch">
+        <button type="button" className="button secondary" data-autofocus onClick={() => setPending(null)}>Keep current draft</button>
+        <button type="button" className="button primary" onClick={() => pending && applyDraft(pending)}>Start new invoice</button>
+      </div>
+    </Dialog>
+  </>;
+}

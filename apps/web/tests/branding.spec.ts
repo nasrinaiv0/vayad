@@ -1,11 +1,17 @@
 import {test, expect} from '@playwright/test';
 
-test('workspace renders the original icon and reduced-motion Aries artwork',async({page})=>{
-  await page.emulateMedia({reducedMotion:'reduce'});
+async function expectLoaded(image: import('@playwright/test').Locator) {
+  await expect(image).toBeVisible({timeout: 3000});
+  await expect.poll(() => image.evaluate(el => el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0), {timeout: 5000}).toBe(true);
+}
+
+test('the assistant shows the original Aries artwork and the account panel shows the app icon', async ({page}) => {
+  await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto('/');
-  for (const name of ['Vayad app icon','Aries, a cream plush ram with golden horns and yellow scarf']) {
-    const image=page.getByRole('img',{name,exact:true});
-    await expect(image).toBeVisible({timeout:2000});
-    expect(await image.evaluate(el=>el instanceof HTMLImageElement && el.complete && el.naturalWidth>0)).toBe(true);
-  }
+  await page.getByLabel('Ask AI or create an invoice').fill('hello');
+  await page.getByRole('button', {name: 'Send'}).click();
+  await expectLoaded(page.getByRole('dialog').getByRole('img', {name: 'Aries, a cream plush ram with golden horns and yellow scarf', exact: true}));
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', {name: /Switch account/}).click();
+  await expectLoaded(page.getByRole('dialog').getByRole('img', {name: 'Vayad app icon', exact: true}));
 });

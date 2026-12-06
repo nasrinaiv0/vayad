@@ -55,7 +55,7 @@ Enforced in `engine._require_role`, `payments.reconcile` (merchant + currency + 
 | B Connected accounts | PARTIAL: OAuth PKCE/state, adapters (fail-closed), fake provider | live OAuth blocked: provider apps, client ids, verified docs |
 | C Rule builder + scheduler | IMPLEMENTED backend; frontend in progress | `test_automation.py` |
 | D Payments + reconciliation | IMPLEMENTED with sandbox HMAC provider | PayMongo/Maya adapters blocked: merchant onboarding, docs |
-| E CRM + dashboards | Backend read model DONE; frontend NOT STARTED (current UI is still the PR #10 baseline; see side-by-side evidence generated locally) | `services/api/demo.py` |
+| E CRM + dashboards | Backend read model (engine-simulated 6-month history) DONE; frontend REBUILT (see §7) | `services/api/demo.py`, `apps/web/src/**` |
 | F Hardening + review | PENDING | |
 
 ## 5. Test evidence (local, this session)
@@ -67,3 +67,24 @@ Enforced in `engine._require_role`, `payments.reconcile` (merchant + currency + 
 ## 6. Known limits (not claimed as done)
 
 No live email, OAuth app, payment provider, worker host, production DB migration, issuance, or AI provider. HTTP endpoints that need durable storage (webhook ingress, rule CRUD, portal) exist as domain functions + SQL schema, not yet as deployed routes, because the API has no server-side DB connection and must not use a service-role key in the browser. Legal/tax (BIR, Data Privacy Act) review outstanding.
+
+## 7. Frontend rebuild (this branch)
+
+Rebuilt against the 90 recovered originals plus the owner's later direction (dark reference board, Claude-style composer and icon-only dock, smooth text and rounded edges). Feature-sliced: `lib/` (format, api, router, preferences, draft, workspace, media), `components/ui/` (Dialog, primitives, SoftIcons), `shell/` (header, morphing composer, dock), `features/` (home, invoices, clients, templates, settings, help, account, assistant, search, share, automation). Strict TS, no `any`, runtime-validated API responses, server-authoritative totals, exact minor-unit formatting.
+
+Screens: Home (period selector, KPI icon tiles, recent, upcoming automation, receivables), Invoices (search, sort, status chips with counts, overflow menu, desktop preview), Editor (Bill-to card + line-item dialogs, live preview, review/share/print/save), Invoice detail (paper, payment/delivery/automation timeline), Templates (existing entitlement-safe library + catalog-target hero), Clients (KPIs, two-amount rows, detail panel), Client detail (trend, tabs, certainty-labelled activity), Settings (grouped, searchable, real panels or "Soon"), Automation studio (IF/ELSE builder, server preview with local+UTC, dry run, gated enable), Help, centered Account switcher / AI assistant (offline rule-based, approve/decline) / Share / Search dialogs.
+
+Shell: avatar header; composer pill morphs into a card on focus/typing (View Transitions, instant fallback); dock is icon-only with soft filled icons (home, two cards, stack, people), sliding spring pill and tap pop; all motion transform/opacity and disabled under reduced motion.
+
+Local evidence: `npx playwright test` 41/43 pass (see §8). Screenshots generated under `artifacts/` (git-ignored).
+
+## 8. Continuation checklist (next session)
+
+1. Fix remaining browser tests: `autopilot.spec.ts › composer quick-create menu` (disabled "Scan document" menuitem locator) and `private-drafts.spec.ts` (times out with `page.clock` + 300 ms totals debounce; consider `page.clock.runFor` after each edit or removing the clock where unnecessary).
+2. Regenerate the 78 original-vs-actual screenshots (13 screens × 3 devices × 2 themes) with `artifacts` capture scripts; attach to PR; owner visual approval for new automation UI.
+3. Template catalog: add category metadata (hotel, restaurant, retail, services) to drive the reference's category chips; keep free/premium entitlement tests.
+4. DB: write `supabase/tests/automation.sql` (RLS cross-tenant, viewer limits, immutable snapshot/rule version, idempotency key, single allocation per payment, numbering) and a two-session `claim_jobs` race script; add to CI `draft-isolation`. Load the `supabase-postgres-best-practices` skill first; review `SECURITY DEFINER` helpers against it.
+5. Bundle: lazy-load Settings/Automation studio and Supabase client to cut the 175 KB gzip JS.
+6. Exact-head CI, then independent review (Claude Opus) of the final head; resolve findings.
+7. Owner decisions still open: production alias serving draft PR #10; worker host; provider onboarding (Gmail/Outlook/PayMongo/Maya) and doc verification; legal/BIR review.
+8. Supabase MCP: `.mcp.json` added (project scope). The owner must authenticate with `claude /mcp` in a regular terminal; the session connector lacks access to project `zeuvupohuhhmlwhcomnb`.

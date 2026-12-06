@@ -43,7 +43,7 @@ for(const width of [320,390,834,1440]){
       await page.getByRole('button',{name:'Preview Black and gold luxury (premium)',exact:true}).click();
       await page.getByLabel('Page layout').selectOption('landscape');
       await expect(page.locator('.invoice-paper.luxury.landscape')).toBeVisible();
-      await page.getByRole('heading',{name:'Template library',exact:true}).scrollIntoViewIfNeeded();
+      await page.getByRole('heading',{name:'Templates',exact:true}).scrollIntoViewIfNeeded();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
       expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
       await page.screenshot({path:info.outputPath('catalog-premium.png')});

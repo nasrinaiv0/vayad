@@ -1,0 +1,103 @@
+import {
+  Activity, Bell, BellRing, Building, CalendarDays, ChartLine, Cloud, CloudDownload, Coins, Database, Download, Droplet, FileText,
+  Globe, HardDrive, Hash, Image, KeyRound, LayoutDashboard, LifeBuoy, List, Lock, Mail, MapPin, MessageCircle, Palette, Percent,
+  Repeat, Scale, ScanFace, ScrollText, Shield, ShieldCheck, Smartphone, Sparkles, Trash, Type, User, UserX, Wallet, Bug, Workflow, Gauge,
+} from 'lucide-react';
+import type {IconType} from '../../components/ui/primitives';
+
+export type RowKind =
+  | {type: 'panel'; panel: PanelId}
+  | {type: 'toggle'; pref: 'inAppAlerts' | 'showOutstanding'}
+  | {type: 'locked'; note: string}
+  | {type: 'soon'; note: string}
+  | {type: 'link'; to: 'help' | 'templates'};
+
+export type PanelId = 'profile' | 'plan' | 'connected' | 'export' | 'theme' | 'glass' | 'text' | 'currency' | 'numbering' |
+  'tax' | 'terms' | 'automation' | 'automation-history' | 'status' | 'report' | 'storage' | 'clear' | 'licenses' | 'sync';
+
+export interface SettingRow { id: string; label: string; icon: IconType; kind: RowKind; danger?: boolean; keywords?: string }
+export interface SettingSection { title: string; rows: SettingRow[] }
+
+const soon = (note = 'Not available yet'): RowKind => ({type: 'soon', note});
+
+export const SETTINGS: readonly SettingSection[] = [
+  {title: 'Account', rows: [
+    {id: 'profile', label: 'Profile', icon: User, kind: {type: 'panel', panel: 'profile'}},
+    {id: 'business', label: 'Business profiles', icon: Building, kind: soon('Business workspaces need server-side membership')},
+    {id: 'export', label: 'Import & Export', icon: Download, kind: {type: 'panel', panel: 'export'}},
+    {id: 'plan', label: 'Plan & Usage', icon: Gauge, kind: {type: 'panel', panel: 'plan'}},
+    {id: 'connected', label: 'Connected Accounts', icon: Mail, kind: {type: 'panel', panel: 'connected'}, keywords: 'email gmail outlook payment paymongo maya integrations'},
+  ]},
+  {title: 'Appearance', rows: [
+    {id: 'theme', label: 'Theme', icon: Palette, kind: {type: 'panel', panel: 'theme'}, keywords: 'dark light mode'},
+    {id: 'glass', label: 'Liquid Glass', icon: Droplet, kind: {type: 'panel', panel: 'glass'}, keywords: 'transparency blur'},
+    {id: 'text', label: 'Text size & font', icon: Type, kind: {type: 'panel', panel: 'text'}, keywords: 'accessibility large'},
+    {id: 'region', label: 'Country or region', icon: MapPin, kind: soon('Philippines is the first supported region')},
+    {id: 'language', label: 'Language', icon: Globe, kind: soon('English only for now')},
+    {id: 'currency', label: 'Home currency', icon: Coins, kind: {type: 'panel', panel: 'currency'}},
+    {id: 'layout', label: 'Display & layout', icon: LayoutDashboard, kind: soon()},
+  ]},
+  {title: 'Invoice Preferences', rows: [
+    {id: 'template', label: 'Default invoice template', icon: FileText, kind: {type: 'link', to: 'templates'}},
+    {id: 'numbering', label: 'Invoice numbering', icon: Hash, kind: {type: 'panel', panel: 'numbering'}},
+    {id: 'tax', label: 'Tax & discounts', icon: Percent, kind: {type: 'panel', panel: 'tax'}, keywords: 'vat bir'},
+    {id: 'terms', label: 'Payment terms', icon: CalendarDays, kind: {type: 'panel', panel: 'terms'}, keywords: 'due net days'},
+    {id: 'branding', label: 'Branding & logo', icon: Image, kind: soon()},
+    {id: 'methods', label: 'Payment methods', icon: Wallet, kind: {type: 'panel', panel: 'connected'}, keywords: 'qr link paymongo maya'},
+  ]},
+  {title: 'Notifications', rows: [
+    {id: 'push', label: 'Push notifications', icon: Bell, kind: {type: 'locked', note: 'Requires the mobile app'}},
+    {id: 'email-notify', label: 'Email notifications', icon: Mail, kind: {type: 'locked', note: 'Requires a connected email account'}},
+    {id: 'alerts', label: 'In-app alerts', icon: MessageCircle, kind: {type: 'toggle', pref: 'inAppAlerts'}},
+    {id: 'reminders', label: 'Payment reminders', icon: BellRing, kind: {type: 'panel', panel: 'automation'}},
+  ]},
+  {title: 'Security & Privacy', rows: [
+    {id: 'lock', label: 'App lock', icon: Lock, kind: soon('Requires the mobile app')},
+    {id: 'biometric', label: 'Face ID / Fingerprint', icon: ScanFace, kind: {type: 'locked', note: 'Requires the mobile app'}},
+    {id: 'privacy', label: 'Security & privacy', icon: ShieldCheck, kind: soon()},
+    {id: 'mfa', label: 'Two-factor authentication', icon: KeyRound, kind: soon()},
+    {id: 'sessions', label: 'Active sessions', icon: Smartphone, kind: soon()},
+    {id: 'ai-share', label: 'AI data sharing', icon: Sparkles, kind: {type: 'locked', note: 'Off: no AI provider is connected and no data is shared'}},
+    {id: 'clear', label: 'Clear data on this device', icon: Trash, kind: {type: 'panel', panel: 'clear'}, danger: true},
+    {id: 'delete', label: 'Delete account', icon: UserX, kind: soon('Contact support to delete your account'), danger: true},
+  ]},
+  {title: 'Invoice History', rows: [
+    {id: 'outstanding', label: 'Show outstanding balances', icon: List, kind: {type: 'toggle', pref: 'showOutstanding'}},
+    {id: 'range', label: 'Default date range', icon: CalendarDays, kind: soon()},
+  ]},
+  {title: 'Data & Sync', rows: [
+    {id: 'sync', label: 'Cloud sync', icon: Repeat, kind: {type: 'panel', panel: 'sync'}},
+    {id: 'backup', label: 'Backup & restore', icon: CloudDownload, kind: soon()},
+    {id: 'storage', label: 'Storage on this device', icon: Database, kind: {type: 'panel', panel: 'storage'}},
+    {id: 'offline', label: 'Offline access', icon: HardDrive, kind: soon()},
+  ]},
+  {title: 'Automation & AI', rows: [
+    {id: 'recurring', label: 'Recurring invoices', icon: Repeat, kind: soon()},
+    {id: 'automation', label: 'Automated reminders', icon: Workflow, kind: {type: 'panel', panel: 'automation'}, keywords: 'schedule rules if else follow up due date'},
+    {id: 'ai', label: 'AI preferences', icon: Sparkles, kind: {type: 'locked', note: 'The assistant runs offline, rule-based'}},
+    {id: 'history', label: 'Automation history', icon: ChartLine, kind: {type: 'panel', panel: 'automation-history'}},
+  ]},
+  {title: 'Support', rows: [
+    {id: 'help', label: 'Help Center', icon: LifeBuoy, kind: {type: 'link', to: 'help'}},
+    {id: 'contact', label: 'Contact support', icon: MessageCircle, kind: soon('Support channel not configured yet')},
+    {id: 'report', label: 'Report a problem', icon: Bug, kind: {type: 'panel', panel: 'report'}},
+    {id: 'status', label: 'Service status', icon: Activity, kind: {type: 'panel', panel: 'status'}},
+  ]},
+  {title: 'Legal', rows: [
+    {id: 'terms-of-service', label: 'Terms of Service', icon: ScrollText, kind: soon('Pending legal review')},
+    {id: 'privacy-policy', label: 'Privacy Policy', icon: Shield, kind: soon('Pending legal review')},
+    {id: 'retention', label: 'Data retention policy', icon: Cloud, kind: soon('Pending legal review')},
+    {id: 'licenses', label: 'Licenses & acknowledgments', icon: Scale, kind: {type: 'panel', panel: 'licenses'}},
+  ]},
+];
+
+export const PANEL_TITLE: Record<PanelId, string> = {
+  profile: 'Profile', plan: 'Plan & Usage', connected: 'Connected Accounts', export: 'Import & Export', theme: 'Theme', glass: 'Liquid Glass',
+  text: 'Text size & font', currency: 'Home currency', numbering: 'Invoice numbering', tax: 'Tax & discounts', terms: 'Payment terms',
+  automation: 'Automated reminders', 'automation-history': 'Automation history', status: 'Service status', report: 'Report a problem',
+  storage: 'Storage on this device', clear: 'Clear data on this device', licenses: 'Licenses & acknowledgments', sync: 'Cloud sync',
+};
+
+export function isPanel(value: string | null): value is PanelId {
+  return value !== null && value in PANEL_TITLE;
+}

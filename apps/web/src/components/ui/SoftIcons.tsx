@@ -1,0 +1,69 @@
+import {useId} from 'react';
+
+/* Soft, filled navigation icons: rounded geometry only, no sharp corners.
+   Each icon is drawn on a 24px grid and inherits `currentColor`. */
+
+interface SoftIconProps { size?: number }
+
+const svg = (size: number) => ({width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true, focusable: false} as const);
+
+/** Home: rounded roof and a soft door notch. */
+export function HomeSoft({size = 24}: SoftIconProps) {
+  return <svg {...svg(size)} className="soft-icon">
+    <path fill="currentColor" d="M10.55 3.27a2.3 2.3 0 0 1 2.9 0l6.62 5.36c.6.49.93 1.22.93 1.99v7.63A2.75 2.75 0 0 1 18.25 21h-2.6c-.75 0-1.35-.6-1.35-1.35v-3.4a2.3 2.3 0 0 0-4.6 0v3.4c0 .75-.6 1.35-1.35 1.35h-2.6A2.75 2.75 0 0 1 3 18.25v-7.63c0-.77.34-1.5.93-1.99l6.62-5.36Z"/>
+  </svg>;
+}
+
+/** Invoices: two overlapping rounded cards; the gap is a true cut-out (mask), so it works on any background. */
+export function CardsSoft({size = 24}: SoftIconProps) {
+  const id = useId();
+  return <svg {...svg(size)} className="soft-icon">
+    <defs>
+      <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+        <rect width="24" height="24" fill="#fff"/>
+        <rect x="2.7" y="5.4" width="12.6" height="16.4" rx="3.2" fill="#000" stroke="#000" strokeWidth="3.4" strokeLinejoin="round" transform="rotate(-6 9 13.6)"/>
+      </mask>
+    </defs>
+    <g mask={`url(#${id})`}>
+      <rect x="8.9" y="2" width="12.2" height="16" rx="3.1" fill="currentColor" opacity=".62" transform="rotate(10 15 10)"/>
+    </g>
+    <rect x="2.7" y="5.4" width="12.6" height="16.4" rx="3.2" fill="currentColor" transform="rotate(-6 9 13.6)"/>
+  </svg>;
+}
+
+/** Templates: a stack of layouts with two soft tabs above. */
+export function StackSoft({size = 24}: SoftIconProps) {
+  return <svg {...svg(size)} className="soft-icon">
+    <rect x="7.6" y="2.6" width="8.8" height="2" rx="1" fill="currentColor" opacity=".7"/>
+    <rect x="5.6" y="6" width="12.8" height="2.2" rx="1.1" fill="currentColor" opacity=".85"/>
+    <path fill="currentColor" d="M6.4 9.6h11.2c1.6 0 2.9 1.3 2.9 2.9v5.1A3.4 3.4 0 0 1 17.1 21H6.9a3.4 3.4 0 0 1-3.4-3.4v-5.1c0-1.6 1.3-2.9 2.9-2.9Z"/>
+  </svg>;
+}
+
+/** Clients: the same two-people glyph as before, drawn filled with rounded shoulders. */
+export function PeopleSoft({size = 24}: SoftIconProps) {
+  return <svg {...svg(size)} className="soft-icon">
+    <circle cx="16.6" cy="7.6" r="3" fill="currentColor" opacity=".55"/>
+    <path fill="currentColor" opacity=".55" d="M15.2 12.9c.45-.07.9-.1 1.4-.1 2.85 0 5.2 1.75 5.2 4.2v.55c0 .8-.65 1.45-1.45 1.45h-2.9c.02-.2.03-.4.03-.6v-.35c0-1.95-.88-3.75-2.28-5.15Z"/>
+    <circle cx="9.2" cy="7.3" r="3.7" fill="currentColor"/>
+    <path fill="currentColor" d="M9.2 13c3.9 0 6.9 2.3 6.9 5.4v.4c0 1.2-.97 2.2-2.2 2.2H4.5a2.2 2.2 0 0 1-2.2-2.2v-.4c0-3.1 3-5.4 6.9-5.4Z"/>
+  </svg>;
+}
+
+/** Plus with rounded caps for the composer's quick-create button. */
+export function PlusSoft({size = 22}: SoftIconProps) {
+  return <svg {...svg(size)} className="soft-icon"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" fill="none"/></svg>;
+}
+
+/** Microphone with soft capsule body. */
+export function MicSoft({size = 22}: SoftIconProps) {
+  return <svg {...svg(size)} className="soft-icon">
+    <rect x="9" y="3" width="6" height="11.5" rx="3" stroke="currentColor" strokeWidth="1.8" fill="none"/>
+    <path d="M5.8 11.2a6.2 6.2 0 0 0 12.4 0M12 17.6V21" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none"/>
+  </svg>;
+}
+
+/** Send arrow with rounded joins. */
+export function SendSoft({size = 20}: SoftIconProps) {
+  return <svg {...svg(size)} className="soft-icon"><path d="M12 19V5.5M6.5 11 12 5.5l5.5 5.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" fill="none"/></svg>;
+}

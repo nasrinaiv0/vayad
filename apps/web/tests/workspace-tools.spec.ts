@@ -1,26 +1,40 @@
-import {test,expect} from '@playwright/test';
+import {test, expect} from '@playwright/test';
+import {editLine} from './helpers';
 
-test('find a workspace action and review the calculated amounts for every line',async({page})=>{
+test('search opens the editor, and the estimate can be reviewed and shared', async ({page}) => {
   await page.goto('/');
-  await page.getByRole('button',{name:'Workspace actions'}).click({timeout:2500});
-  await page.getByRole('searchbox',{name:'Find an action'}).fill('editor');
-  await page.getByRole('button',{name:'Open invoice editor',exact:true}).click();
-  await page.getByLabel('Quantity 1').fill('3');
-  await page.getByLabel('Unit price 1').fill('9.25');
-  await page.getByRole('button',{name:'Calculate draft'}).click();
-  const detail=page.getByRole('region',{name:'Draft breakdown'});
-  await expect(detail.locator('tbody').getByRole('cell',{name:'PHP 27.75'})).toBeVisible();
-  await detail.getByRole('button',{name:'Share estimate'}).click();
-  const share=page.getByRole('dialog',{name:'Share estimate'});
-  await expect(share.getByLabel('Estimate text')).toHaveValue(/3 × PHP 9.25.*PHP 27.75/);
-  await expect(share.getByRole('button',{name:'Print estimate'})).toBeEnabled();
+  await page.getByRole('banner').getByRole('button', {name: 'Search'}).click();
+  await page.getByRole('searchbox', {name: 'Search Vayad'}).fill('editor');
+  await page.getByRole('button', {name: /Open invoice editor/}).click();
+  await editLine(page, 1, {description: 'Design review', quantity: '3', unit_price: '9.25'});
+  await expect(page.getByRole('button', {name: /^Edit line 1: Design review/})).toContainText('₱27.75');
+  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  const review = page.getByRole('dialog', {name: 'Review draft'});
+  await expect(review.getByRole('article')).toContainText('₱27.75');
+  await review.getByRole('button', {name: 'Share estimate'}).click();
+  const share = page.getByRole('dialog', {name: 'Share invoice'});
+  await expect(share.getByRole('link', {name: 'Email'})).toHaveAttribute('href', /3%20%C3%97%20PHP%209\.25.*27\.75/);
+  await expect(share.getByRole('button', {name: 'Print'})).toBeEnabled();
+  await expect(share.getByRole('radio', {name: /DOCX/})).toBeDisabled();
   await page.keyboard.press('Escape');
-  await expect(detail.getByRole('button',{name:'Share estimate'})).toBeFocused();
+  await expect(share).toBeHidden();
 });
 
-test('client directory explains how a guest can access private contacts',async({page})=>{
+test('search finds fictional invoices and clients and navigates to them', async ({page}) => {
   await page.goto('/');
-  await page.getByRole('button',{name:'Clients',exact:true}).click();
-  await page.getByRole('button',{name:'Sign in to view clients'}).click({timeout:2500});
+  await page.getByRole('banner').getByRole('button', {name: 'Search'}).click();
+  const box = page.getByRole('searchbox', {name: 'Search Vayad'});
+  await box.fill('atlas');
+  await expect(page.getByRole('region', {name: 'Clients · fictional'})).toContainText('Atlas Hotel');
+  await box.fill('INV-0047');
+  await box.press('Enter');
+  await expect(page).toHaveURL(/#invoices\/i47$/);
+  await expect(page.getByRole('heading', {name: 'INV-0047', level: 1})).toBeVisible();
+});
+
+test('client directory explains how a guest can access private contacts', async ({page}) => {
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Clients', exact: true}).click();
+  await page.getByRole('button', {name: 'Sign in to view clients'}).click({timeout: 2500});
   await expect(page.getByRole('dialog').getByLabel('Email address')).toBeVisible();
 });
