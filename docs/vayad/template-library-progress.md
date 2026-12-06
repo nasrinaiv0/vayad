@@ -1,0 +1,12 @@
+# Template library recovery and draft acceptance
+Date: 2026-12-06. Base: 2414cb7d301ad8b20acc5e6839c7526cec89f77d.
+Original foundation and branding branches/snapshots remain separate.
+Source manifest SHA-256: 35bf4cc96fe2faced228feeb2e0a385a8458dd268b261a24a5b1f7f175379e4a.
+The 100 entries contain 10 free, 20 priority premium and 70 unavailable candidates.
+Only the 30 selected designs have render definitions; generated catalog imagery is a design reference, not a financial source or a distributable production invoice.
+Shared schema and design tokens serve the TypeScript preview and Python PDF renderer. The existing Decimal calculation path remains authoritative.
+Local acceptance before final regression: 13 Python tests, strict typing and lint, TypeScript build, npm and Python audits (no known vulnerabilities reported). Initial browser run 16/18; targeted tablet/desktop dark-mode accessibility retest 2/2. Next full run 17/18 exposed an intermittent download event; explicit download behavior and completion assertion did not solve the failure. A browser hit-test reproduced an overlapping fixed dock over the sticky preview action; the preview now participates in normal scrolling with bottom scroll clearance. The browser test asserts actual pointer reachability, download completion, and the filename. Final regression and exact-head CI remain required.
+Authentication and subscription verification are not integrated with a live provider; the server fails closed for real draft application/export. Test identity injection is limited to dependency overrides in tests. Legal review, tagged accessible PDFs, Unicode/font coverage, live authorization and regional tax rules are release blockers. The additional shared ChatGPT design is unavailable; it is not assigned a new ID or substituted for an existing entry.
+No production deployment or merge. Keep this PR draft. Independent review must state actual model/version and review the exact commit, all authorization boundaries, dependency audits, contrast, layouts, text sizes, spacing, PDF parity, keyboard navigation, performance and responsive behavior. Do not represent a prepared review request as a completed review.
+
+Follow-up: the initial normal-scroll correction still reproduced a blocked hit test. The action group now precedes the paper preview. The pointer and download completion assertions remain unchanged. Final acceptance pending.

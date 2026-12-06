@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "source_manifest_sha256": "35bf4cc96fe2faced228feeb2e0a385a8458dd268b261a24a5b1f7f175379e4a",
+  "designs": {
+    "VAY-001": {
+      "layout": "classic",
+      "accent": "#174A8B"
+    },
+    "VAY-002": {
+      "layout": "classic",
+      "accent": "#54319B"
+    },
+    "VAY-003": {
+      "layout": "editorial",
+      "accent": "#962348"
+    },
+    "VAY-004": {
+      "layout": "classic",
+      "accent": "#076A94"
+    },
+    "VAY-005": {
+      "layout": "geometric",
+      "accent": "#A44911"
+    },
+    "VAY-006": {
+      "layout": "luxury",
+      "accent": "#79550D"
+    },
+    "VAY-007": {
+      "layout": "classic",
+      "accent": "#20559A"
+    },
+    "VAY-009": {
+      "layout": "geometric",
+      "accent": "#513A92"
+    },
+    "VAY-010": {
+      "layout": "classic",
+      "accent": "#A91E35"
+    },
+    "VAY-012": {
+      "layout": "classic",
+      "accent": "#A64A18"
+    },
+    "VAY-013": {
+      "layout": "geometric",
+      "accent": "#5732A8"
+    },
+    "VAY-014": {
+      "layout": "sidebar",
+      "accent": "#116A69"
+    },
+    "VAY-016": {
+      "layout": "geometric",
+      "accent": "#895700"
+    },
+    "VAY-017": {
+      "layout": "classic",
+      "accent": "#16679B"
+    },
+    "VAY-018": {
+      "layout": "classic",
+      "accent": "#55349B"
+    },
+    "VAY-019": {
+      "layout": "geometric",
+      "accent": "#A51E32"
+    },
+    "VAY-020": {
+      "layout": "editorial",
+      "accent": "#12676C"
+    },
+    "VAY-023": {
+      "layout": "classic",
+      "accent": "#8F244D"
+    },
+    "VAY-026": {
+      "layout": "luxury",
+      "accent": "#886117"
+    },
+    "VAY-036": {
+      "layout": "luxury",
+      "accent": "#85600D"
+    },
+    "VAY-043": {
+      "layout": "editorial",
+      "accent": "#962348"
+    },
+    "VAY-056": {
+      "layout": "luxury",
+      "accent": "#72540E"
+    },
+    "VAY-065": {
+      "layout": "sidebar",
+      "accent": "#A24A10"
+    },
+    "VAY-066": {
+      "layout": "editorial",
+      "accent": "#366B34"
+    },
+    "VAY-068": {
+      "layout": "geometric",
+      "accent": "#5631A4"
+    },
+    "VAY-070": {
+      "layout": "editorial",
+      "accent": "#79550D"
+    },
+    "VAY-076": {
+      "layout": "luxury",
+      "accent": "#886117"
+    },
+    "VAY-086": {
+      "layout": "luxury",
+      "accent": "#79550D"
+    },
+    "VAY-090": {
+      "layout": "classic",
+      "accent": "#9E2032"
+    },
+    "VAY-096": {
+      "layout": "luxury",
+      "accent": "#85600D"
+    }
+  }
+}
