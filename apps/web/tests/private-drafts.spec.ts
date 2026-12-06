@@ -4,8 +4,14 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   const uid='11111111-1111-4111-8111-111111111111';
   const token=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:uid,exp:2147483647})).toString('base64url'),'fixture'].join('.');
   let stored=false;
+  let refreshed=false;
+  await page.clock.install();
   await page.route('https://vayad-fixture.supabase.co/**',async route=>{
     const path=new URL(route.request().url()).pathname;
+    if(path==='/auth/v1/token' && new URL(route.request().url()).searchParams.get('grant_type')==='refresh_token'){
+      expect(route.request().postDataJSON().refresh_token).toBe('fixture');
+      refreshed=true;
+    }
     if(path==='/auth/v1/token')return route.fulfill({json:{access_token:token,token_type:'bearer',expires_in:3600,refresh_token:'fixture',user:{id:uid,aud:'authenticated',role:'authenticated',email:'studio@example.test',created_at:'2026-01-01T00:00:00Z',app_metadata:{},user_metadata:{}}}});
     if(path==='/rest/v1/invoice_drafts' && route.request().method()==='POST'){
       expect(route.request().headers().authorization).toBe('Bearer '+token);
@@ -20,9 +26,15 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   await page.getByLabel('Password',{exact:true}).fill('fixture-password');
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
   await expect(page.getByRole('dialog')).toBeHidden();
+  await page.clock.setSystemTime(new Date(Date.now()+7200000));
+  await page.reload();
+  await page.getByRole('button',{name:'Account',exact:true}).click();
+  await expect(page.getByText('studio@example.test',{exact:true})).toBeVisible({timeout:3000});
+  await page.getByRole('button',{name:'Close',exact:true}).click();
   await page.getByRole('button',{name:'New draft'}).click();
   await page.getByRole('button',{name:'Calculate draft'}).click();
   await page.getByRole('button',{name:'Save private draft'}).click();
   await expect(page.getByRole('status').filter({hasText:'Saved to your workspace'})).toBeVisible();
   expect(stored).toBe(true);
+  expect(refreshed).toBe(true);
 });

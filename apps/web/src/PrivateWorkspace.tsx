@@ -1,14 +1,9 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {createClient,type User} from '@supabase/supabase-js';
+import type {User} from '@supabase/supabase-js';
+import {workspace} from './utils/supabase/client';
 import type {components} from './schema';
 
 type Draft=components['schemas']['DraftQuote'];
-const url=import.meta.env.VITE_SUPABASE_URL;
-const publishable=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-export const workspace=typeof url==='string' && /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) &&
-  typeof publishable==='string' && publishable.startsWith('sb_publishable_')
-  ? createClient(url,publishable,{auth:{persistSession:false,detectSessionInUrl:false}}):null;
-
 export function useWorkspaceUser(){
   const [user,setUser]=useState<User|null>(null);
   useEffect(()=>{
