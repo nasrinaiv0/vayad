@@ -10,3 +10,8 @@ test-results/
 artifacts/
 .env*
 !.env.example
+
+public/branding/
+public/mascots/
+node_modules
+.venv

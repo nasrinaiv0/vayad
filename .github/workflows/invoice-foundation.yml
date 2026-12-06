@@ -2,7 +2,7 @@ name: Invoice foundation
 on:
   pull_request:
   push:
-    branches: [main, feat/invoice-draft-foundation]
+    branches: [main, feat/invoice-draft-foundation, feat/invoice-template-library, feat/production-integration]
 permissions:
   contents: read
 jobs:
@@ -31,9 +31,11 @@ jobs:
       - run: |
           uv run --locked python -m services.api.export_openapi
           npm run generate:types
-          git diff --exit-code -- contracts/openapi.json apps/web/src/schema.ts
+          uv run --locked python -m services.api.export_template_tokens
+          git diff --exit-code -- contracts/openapi.json apps/web/src/schema.ts apps/web/src/template-tokens.css
       - run: npm run typecheck
       - run: npm run build
+      - run: python -m unittest discover -s tests -q
       - run: uv run --locked pytest -q
       - run: uv run --locked mypy
       - run: uv run --locked ruff check services/api
@@ -47,6 +49,22 @@ jobs:
           name: invoice-foundation-evidence
           path: |
             artifacts/*.json
+            artifacts/templates/*.pdf
             test-results/**/*.png
           if-no-files-found: error
           retention-days: 14
+  draft-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Exercise policies with two identities on disposable PostgreSQL
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres createdb vayad_isolation
+          for file in supabase/tests/bootstrap.sql supabase/migrations/*.sql supabase/tests/personal-drafts.sql; do
+            sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_isolation < "$file"
+          done
