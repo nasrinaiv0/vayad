@@ -1,0 +1,32 @@
+import {test,expect} from '@playwright/test';
+
+test('new draft confirms replacement while the invoice editor resumes existing work',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  await page.goto('/');
+  const newDraft=page.getByRole('button',{name:'New draft',exact:true});
+  const home=page.getByRole('button',{name:'Home',exact:true});
+  await newDraft.click();
+  await page.getByLabel('Currency').selectOption('EUR');
+  await page.getByLabel('Unit price 1').fill('12.50');
+  await page.getByRole('button',{name:'Add line'}).click();
+  await home.click();
+  await newDraft.click();
+  const dialog=page.getByRole('dialog',{name:'Start a new draft?'});
+  await expect(dialog).toBeVisible({timeout:2000});
+  await expect(dialog.getByRole('button',{name:'Keep current draft'})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(newDraft).toBeFocused();
+  await page.getByRole('button',{name:/Open invoice editor/}).click();
+  await expect(page.getByLabel('Unit price 1')).toHaveValue('12.50');
+  await expect(page.getByLabel('Quantity 2')).toBeVisible();
+  await expect(page.getByLabel('Currency')).toHaveValue('EUR');
+  await home.click();
+  await newDraft.click();
+  await dialog.getByRole('button',{name:'Start new draft'}).click();
+  await expect(page.getByLabel('Quantity 2')).toHaveCount(0);
+  await expect(page.getByLabel('Quantity 1')).toHaveValue('1');
+  await expect(page.getByLabel('Unit price 1')).toHaveValue('0.00');
+  await expect(page.getByLabel('Currency')).toHaveValue('PHP');
+  await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
+});

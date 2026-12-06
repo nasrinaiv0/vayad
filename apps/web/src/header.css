@@ -1,0 +1,9 @@
+.top.workspace-header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
+.workspace-profile{justify-self:start}
+.header-tools{display:flex;justify-self:end}
+.header-tools button{display:grid;place-items:center;min-width:44px;min-height:44px;background:transparent;color:var(--text);border:0}
+.header-tools button:hover{background:var(--panel)}
+.header-tools svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.theme-setting{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.theme-setting select{min-width:7em;padding-inline:10px}
+@media(max-width:370px){.workspace-header .brand img{width:28px;height:28px}.workspace-header .brand{gap:4px}.workspace-header .brand strong{font-size:23px}}

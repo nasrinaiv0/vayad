@@ -49,7 +49,7 @@ export function Account({user,openDraft}:{user:User|null;openDraft:(draft:Draft)
     }catch{setMessage('Sign-in is unavailable. Try again.')}finally{setBusy(false)}
   }
   if(!workspace)return null;
-  return <><button className="account-button" onClick={()=>{setMessage('');setOpen(true);dialog.current?.showModal()}}>Account</button>
+  return <><button id="workspace-account" className="account-button" onClick={()=>{setMessage('');setOpen(true);dialog.current?.showModal()}}>Account</button>
     <dialog ref={dialog} aria-labelledby="account-heading" onClose={()=>{setOpen(false);setMessage('');setRows([])}}>
       <div className="section-head"><h2 id="account-heading">{user?'Private workspace':'Sign in to Vayad'}</h2><button className="secondary" onClick={()=>dialog.current?.close()}>Close</button></div>
       {open && (user?<><p>{user.email}</p><h3>Recent drafts</h3>{rows.map(row=><button key={row.id} className="saved-draft" onClick={()=>{dialog.current?.close();openDraft(row)}}>{row.currency} draft · {row.items.length} {row.items.length===1?'item':'items'}<small>{new Date(row.created_at).toLocaleString()}</small></button>)}<button className="secondary" onClick={async()=>{const {error}=await workspace!.auth.signOut({scope:'local'});if(error)setMessage('Sign-out failed. Try again.')}}>Sign out</button></>:<form onSubmit={signIn}>
