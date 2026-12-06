@@ -53,3 +53,18 @@ jobs:
             test-results/**/*.png
           if-no-files-found: error
           retention-days: 14
+  draft-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Exercise policies with two identities on disposable PostgreSQL
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres createdb vayad_isolation
+          for file in supabase/tests/bootstrap.sql supabase/migrations/*.sql supabase/tests/personal-drafts.sql; do
+            sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_isolation < "$file"
+          done

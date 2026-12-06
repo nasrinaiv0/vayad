@@ -11,3 +11,11 @@ The integration browser regression initially failed because the workspace did no
 ## Open release decisions
 
 Production identity, workspace membership, durable private storage, backup recovery, issuance and regional invoice approval remain outstanding. The service runs in draft-only mode. Accessible PDF and Unicode coverage, native devices, legal review and independent review are pending. A passing preview or CI run is insufficient for production approval.
+
+## Supabase connection and Philippine launch scope
+
+The owner selected Supabase Auth and Postgres, worldwide availability, and Philippine invoicing as the first issuance market. The browser supports existing accounts using email/password and a personal draft workspace. It keeps the session in memory. Each account can save calculated drafts and reopen its fifty most recent entries. An account change resets the editor. The database grants column-specific inserts and owner-only reads. No service-role key is required.
+
+Once the owner identifies an approved nonproduction project, review and apply the migration there. Configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY for that build, allow only that exact project origin in connect-src, and verify two accounts against the real Auth and Data APIs. The isolated tests use a simulated sign-in and a disposable PostgreSQL auth schema. Those tests do not establish tenant configuration, session revocation, MFA, backups, business-team roles or recovery.
+
+PHP is the default currency. Philippine BIR registration, invoicing fields, numbering, electronic reporting, retention and privacy obligations require qualified review for the intended taxpayer type. Release approval for any additional country requires its own legal and tax determination. Draft subtotals and sample PDFs remain provisional.

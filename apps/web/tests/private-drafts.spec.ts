@@ -1,0 +1,28 @@
+import {test, expect} from '@playwright/test';
+
+test('private workspace sign-in and draft save use the signed-in identity',async({page})=>{
+  const uid='11111111-1111-4111-8111-111111111111';
+  const token=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:uid,exp:2147483647})).toString('base64url'),'fixture'].join('.');
+  let stored=false;
+  await page.route('https://vayad-fixture.supabase.co/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/auth/v1/token')return route.fulfill({json:{access_token:token,token_type:'bearer',expires_in:3600,refresh_token:'fixture',user:{id:uid,aud:'authenticated',role:'authenticated',email:'studio@example.test',created_at:'2026-01-01T00:00:00Z',app_metadata:{},user_metadata:{}}}});
+    if(path==='/rest/v1/invoice_drafts' && route.request().method()==='POST'){
+      expect(route.request().headers().authorization).toBe('Bearer '+token);
+      expect(route.request().postDataJSON()).toMatchObject({currency:'PHP',items:[{quantity:'1',unit_price:'0.00'}]});
+      stored=true;return route.fulfill({status:201,body:''});
+    }
+    return route.fulfill({json:[]});
+  });
+  await page.goto('/');
+  await page.getByRole('button',{name:'Account',exact:true}).click({timeout:2000});
+  await page.getByLabel('Email address').fill('studio@example.test');
+  await page.getByLabel('Password',{exact:true}).fill('fixture-password');
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('button',{name:'New draft'}).click();
+  await page.getByRole('button',{name:'Calculate draft'}).click();
+  await page.getByRole('button',{name:'Save private draft'}).click();
+  await expect(page.getByRole('status').filter({hasText:'Saved to your workspace'})).toBeVisible();
+  expect(stored).toBe(true);
+});
