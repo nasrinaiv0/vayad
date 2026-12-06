@@ -78,7 +78,11 @@ app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
 app.add_middleware(BoundedRequests)
 allowed_hosts = ["localhost", "127.0.0.1"]
 if os.getenv("VERCEL") == "1":
-    for key in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+    host_keys = ["VERCEL_URL", "VERCEL_BRANCH_URL"]
+    if os.getenv("VERCEL_ENV") == "production":
+        allowed_hosts.extend(["vayad.vercel.app", "vayad.nasrinai.com"])
+        host_keys.append("VERCEL_PROJECT_PRODUCTION_URL")
+    for key in host_keys:
         host = os.getenv(key, "")
         if re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", host):
             allowed_hosts.append(host)
