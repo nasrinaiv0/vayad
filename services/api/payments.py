@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -22,11 +23,13 @@ from urllib.parse import urlsplit
 import segno
 
 from .invoicing import payment_status
-from .store import State, Store
+from .store import Assignment, State, Store
 
 PORTAL_TTL = timedelta(days=60)
 SIGNATURE_TOLERANCE = timedelta(minutes=5)
 MAX_EVENT_BYTES = 65536
+SIGNATURE = re.compile(r"[0-9a-f]{64}")
+TIMESTAMP = re.compile(r"[0-9]{1,12}")  # ASCII digits only; ~year 33658 at most
 
 
 # ---- Portal capability links --------------------------------------------------------------
@@ -177,9 +180,13 @@ class HmacSignedProvider:
         raw = {k.lower(): v for k, v in headers.items()}.get(self._header, "")
         parts = dict(p.split("=", 1) for p in raw.split(",") if "=" in p)
         t, sig = parts.get("t", ""), parts.get("v1", "")
-        if not t.isdigit() or len(sig) != 64:
+        # Malformed input is a signature failure (401), never an unhandled error (500).
+        if not TIMESTAMP.fullmatch(t) or not SIGNATURE.fullmatch(sig):
             raise SignatureError("Missing signature")
-        signed_at = datetime.fromtimestamp(int(t), tz=now.tzinfo)
+        try:
+            signed_at = datetime.fromtimestamp(int(t), tz=now.tzinfo)
+        except (OverflowError, OSError, ValueError) as exc:
+            raise SignatureError("Invalid signature timestamp") from exc
         if abs(now - signed_at) > SIGNATURE_TOLERANCE:
             raise SignatureError("Stale signature")
         payload = t.encode() + b"." + body
@@ -267,6 +274,11 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
             if event.amount_minor <= 0:
                 entry["outcome"] = "review"
                 return "review"
+            if inv.lifecycle != "issued":
+                entry["outcome"] = "review"
+                note("payment.review", f"Payment for a {inv.lifecycle} invoice needs review",
+                     "provider_reported")
+                return "review"
             outstanding = inv.total_minor - paid_minor(s, inv.id)
             applied = min(event.amount_minor, max(outstanding, 0))
             excess = event.amount_minor - applied
@@ -296,12 +308,24 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
                 note("payment.review", "Refund for an unknown payment needs review",
                      "provider_reported")
                 return "review"
-            prior = sum(a["amount_minor"] for a in s.allocations
-                        if a["payment_id"] == event.payment_id)
-            reverse = min(event.amount_minor, prior)
+            # Refund the unapplied excess (held credit) first, then reverse applied money.
+            # A refund row records the credit it consumed in ``excess_minor``.
+            mine = [a for a in s.allocations if a["payment_id"] == event.payment_id]
+            applied = sum(a["amount_minor"] for a in mine)
+            credit = sum(a.get("excess_minor", 0) for a in mine if a["kind"] == "credit") - \
+                sum(a.get("excess_minor", 0) for a in mine if a["kind"] == "refund")
+            from_credit = min(event.amount_minor, max(credit, 0))
+            reverse = min(event.amount_minor - from_credit, applied)
+            if event.amount_minor <= 0 or from_credit + reverse < event.amount_minor:
+                note("payment.review", "Refund exceeds what this payment still holds; review",
+                     "provider_reported")
+                entry["outcome"] = "review"
+                return "review"
             s.allocations.append({"invoice_id": inv.id, "payment_id": event.payment_id,
-                                  "amount_minor": -reverse, "kind": "refund", "at": now})
-            payment["status"] = "refunded" if reverse >= prior else "paid"
+                                  "amount_minor": -reverse, "kind": "refund",
+                                  "excess_minor": from_credit, "at": now})
+            fully = reverse == applied and from_credit == credit
+            payment["status"] = "refunded" if fully else "paid"
             # Policy: never restart dunning automatically after a reversal.
             note("payment.refunded", "Refund recorded; collection not restarted automatically")
             entry["outcome"] = "review"
@@ -322,6 +346,62 @@ def _pause_for_review(s: State, invoice_id: str, reason: str) -> None:
     for a in s.assignments.values():
         if a.invoice_id == invoice_id and a.status == "active":
             a.status, a.stop_reason = "paused", reason
+
+
+def _require_owner(s: State, workspace_id: str, actor: str) -> None:
+    if not any(m.workspace_id == workspace_id and m.user_id == actor and
+               m.role in ("owner", "admin") for m in s.memberships):
+        raise PermissionError("Not authorized for this workspace")
+
+
+def resume_workflow(s: State, a: Assignment, now: datetime) -> None:
+    """Reactivate a paused workflow. Steps missed by more than the rule's grace are skipped;
+    the rest were held while paused and run on the next claim."""
+    rule = s.rule_versions[a.rule_version_id]["rule"]
+    grace = timedelta(hours=rule.policy.missed_run_grace_hours)
+    a.status, a.stop_reason = "active", ""
+    for job in s.jobs.values():
+        if job.assignment_id == a.id and job.state == "scheduled" and job.run_at < now - grace:
+            job.state, job.reason = "skipped", "missed while paused"
+
+
+def reject_proof(store: Store, proof_id: str, *, actor: str, now: datetime) -> None:
+    """Owner rejects client-submitted proof; reminders resume if nothing else is pending."""
+    with store.transaction() as s:
+        proof = s.proofs[proof_id]
+        inv = s.invoices[proof["invoice_id"]]
+        _require_owner(s, inv.workspace_id, actor)
+        if proof["status"] != "pending_review":
+            raise ValueError("Proof already reviewed")
+        proof["status"] = "rejected"
+        store.audit(s, workspace_id=inv.workspace_id, actor=actor, action="payment.proof_rejected",
+                    at=now, detail={"proof_id": proof_id})
+        store.record(s, workspace_id=inv.workspace_id, client_id=inv.client_id,
+                     invoice_id=inv.id, at=now, kind="payment.proof_rejected",
+                     summary="Owner rejected the submitted payment proof", source="owner",
+                     certainty="owner_recorded", actor=actor)
+        if any(p["invoice_id"] == inv.id and p["status"] == "pending_review"
+               for p in s.proofs.values()):
+            return
+        for a in s.assignments.values():
+            if a.invoice_id == inv.id and (a.status, a.stop_reason) == ("paused", "proof_pending"):
+                resume_workflow(s, a, now)
+
+
+def clear_dispute(store: Store, invoice_id: str, *, actor: str, now: datetime) -> None:
+    """Owner closes a dispute. The workflow stays paused until the owner resumes it."""
+    with store.transaction() as s:
+        inv = s.invoices[invoice_id]
+        _require_owner(s, inv.workspace_id, actor)
+        if not inv.disputed:
+            raise ValueError("Invoice is not disputed")
+        inv.disputed = False
+        store.audit(s, workspace_id=inv.workspace_id, actor=actor, action="invoice.dispute_cleared",
+                    at=now, detail={"invoice_id": invoice_id})
+        store.record(s, workspace_id=inv.workspace_id, client_id=inv.client_id,
+                     invoice_id=inv.id, at=now, kind="payment.dispute_cleared",
+                     summary="Owner cleared the dispute; resume reminders when ready",
+                     source="owner", certainty="owner_recorded", actor=actor)
 
 
 def submit_proof(store: Store, token: str, *, note_text: str, now: datetime) -> str:
@@ -350,6 +430,7 @@ def record_owner_payment(store: Store, *, workspace_id: str, invoice_id: str, am
     if amount_minor <= 0 or not 1 <= len(reference) <= 64:
         raise ValueError("Invalid payment record")
     with store.transaction() as s:
+        _require_owner(s, workspace_id, actor)
         inv = s.invoices[invoice_id]
         if inv.workspace_id != workspace_id or inv.lifecycle != "issued":
             raise PermissionError("Invoice not in workspace")
@@ -376,4 +457,4 @@ def record_owner_payment(store: Store, *, workspace_id: str, invoice_id: str, am
         else:
             for a in s.assignments.values():
                 if a.invoice_id == inv.id and a.status == "paused" and a.stop_reason == "proof_pending":
-                    a.status, a.stop_reason = "active", ""
+                    resume_workflow(s, a, now)

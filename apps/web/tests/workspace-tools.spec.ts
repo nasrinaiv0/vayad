@@ -38,3 +38,22 @@ test('client directory explains how a guest can access private contacts', async 
   await page.getByRole('button', {name: 'Sign in to view clients'}).click({timeout: 2500});
   await expect(page.getByRole('dialog').getByLabel('Email address')).toBeVisible();
 });
+
+test('device export and storage panel never include another account’s draft', async ({page}) => {
+  // A previous account on this browser left a draft behind (fictional data).
+  await page.addInitScript(() => {
+    localStorage.setItem('vayad.draft.previous-account', JSON.stringify({currency: 'PHP', clientName: 'Someone else', lines: []}));
+  });
+  await page.goto('/#settings/export');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'Export device data'}).click();
+  const file = await (await download).path();
+  const {readFile} = await import('node:fs/promises');
+  const exported = JSON.parse(await readFile(file, 'utf8')) as {data: Record<string, unknown>};
+  expect(Object.keys(exported.data)).not.toContain('vayad.draft.previous-account');
+  expect(JSON.stringify(exported)).not.toContain('Someone else');
+
+  await page.goto('/#settings/storage');
+  await expect(page.getByText('Nothing about clients or payments is stored on this device.')).toHaveCount(0);
+  await expect(page.getByText(/removed when you sign out/)).toBeVisible();
+});

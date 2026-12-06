@@ -29,7 +29,7 @@ This file is updated **before** each commit. Nothing here is a production approv
 ## 2. State machines
 
 - Rule version: `draft → approved(active)`; immutable, id = digest. Material change ⇒ new version + new approval.
-- Assignment: `active ⇄ paused` → `stopped | completed`. Auto-pause on dispute, proof pending, connection revoked/error.
+- Assignment: `active ⇄ paused` → `stopped | completed`. Auto-pause on dispute, proof pending, connection revoked/error. While paused, due jobs are **held** (not claimed); resuming skips only steps missed by more than the rule's grace. The owner can reject a proof (resumes if none pending) or clear a dispute (then resume). Workspace pause is the incident kill switch: due jobs skip with a reason.
 - Job: `scheduled → leased → dispatch_pending → provider_accepted` | `retry_scheduled` (transport, ≤5, backoff+jitter, Retry-After) | `dead_letter` | `bounced` | `failed` | `unknown` (held for review) | `skipped` | `cancelled` | `completed` (non-send action).
 - Payment: `pending → paid → refunded`; `failed`. Dispute flags invoice and pauses. Overpayment ⇒ credit allocation + review. Refund never restarts dunning.
 - Invoice lifecycle (`draft/issued/void`), delivery and payment status are independent; overdue is derived.
@@ -123,3 +123,29 @@ Commands (fresh PostgreSQL 16 cluster per run, CI file order): `bootstrap.sql` �
 Independent review record: the review of `f7e684e..adce924` ran as a read-only subagent of this session on the same model. Under CLAUDE.md it does **not** satisfy the separate-session independent-review gate; its 10 findings are being fixed and need confirmation by a separate reviewer session.
 
 Remaining for this P0: an atomic `issue_invoice` that issues and numbers on the server boundary only (today `allocate_invoice_number` is callable by owners directly, so numbers can be skipped), same-draft concurrent issuance, and the Python durable repository on these tables.
+
+**Post-commit (`6160332f`).** Exact-head Actions green for both `verify` and `draft-isolation` on push and pull request: [run 47710840463](https://github.com/nasrinaiv0/vayad/actions/runs/47710840463), [run 47710835911](https://github.com/nasrinaiv0/vayad/actions/runs/47710835911). Next: the review findings below.
+
+## 11. Independent-review findings (2026-12-06 UTC)
+
+**Pre-commit record.** Actor: Claude Code (`claude-opus-5-5`). Base `6160332` (green). Scope: `services/api/{engine,payments,store}.py`, `services/api/tests/test_review_findings.py` (new), the automation migration's `claim_jobs` and lease CHECK, `supabase/tests/automation.sql`, `apps/web/src/{lib/draft.tsx,features/settings/Settings.tsx,features/account/AccountDialog.tsx}`, one browser test, `apps/apple/Vayad/Core/Money.swift` plus an XCTest. Each finding was reproduced against the code first. Every new Python and browser test fails on the previous code; the SQL changes were mutation-checked.
+
+| # | Finding (reviewer severity) | Resolution |
+|---|---|---|
+| 1 | One raising job stops the worker for all workspaces (High) | `run_due` isolates each job: it fails for owner review before dispatch, or is held `unknown` after dispatch (never re-sent); control characters rejected in SQL |
+| 2 | Refunding only the overpaid part reversed applied money (High) | Refunds consume held credit first (`excess_minor` on the refund row), then reverse applied money; over-refunds go to review |
+| 3 | Pause skipped due jobs, so resume-within-grace never sent; proof/dispute blocked forever (Medium) | Paused workflows hold jobs (Python claim and SQL `claim_jobs`); `resume_workflow` applies grace; new owner-only `reject_proof` and `clear_dispute` |
+| 4 | `lpad` truncation past INV-9999 (Medium) | Fixed in §10 |
+| 5 | Acknowledgment skipped opt-out/suppression and reopened the workflow (Medium) | Acknowledgment has its own recipient and mailbox checks; the workflow stays `completed/paid` |
+| 6 | Unbounded `not_found` retries; leases left on finished jobs (Medium) | Same five-attempt cap; leases released on every exit; the store now enforces the SQL CHECKs on commit, and SQL requires lease owner and expiry together |
+| 7 | Another account's draft visible on a shared browser (Medium) | Sign-out clears the account's draft; export and storage panel cover the current account only; copy corrected |
+| 8 | Payments on void invoices applied (Low/Medium) | Routed to review, never applied |
+| 9 | Malformed signature headers raised 500-class errors (Low) | ASCII-only timestamp and hex signature; overflow mapped to `SignatureError` |
+| 10 | Swift dates a day early west of UTC (Low) | Calendar days formatted in UTC; XCTest across four zones (compiles only on Codemagic) |
+| — | Workspace without owner; `edit_clients` after removal (read-only notes) | Fixed in §10 |
+
+Also: `record_owner_payment` now checks owner/admin membership (test added).
+
+Commands: `uv run --locked pytest -q` → 59 passed; `uv run --locked mypy` and `ruff check services/api` clean; `npx tsc --noEmit` clean; `npx playwright test` → 46 passed (Chromium + axe); SQL suites and the four-scenario concurrency script pass on a fresh PostgreSQL 16 cluster. Demo output is byte-identical to the Swift fixture. Not run: the Swift build (no Xcode here; first Codemagic `apple-verify` is owner-gated).
+
+Remaining: a separate-session independent re-review of these fixes; atomic server-side issuance; durable repository and worker host; provider onboarding; owner visual approval; legal review.

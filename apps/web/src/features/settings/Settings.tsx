@@ -4,7 +4,7 @@ import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, Icon, SearchField, Segmented, Toggle} from '../../components/ui/primitives';
 import {getJson, isObject} from '../../lib/api';
-import {clearStoredDrafts} from '../../lib/draft';
+import {clearStoredDrafts, deviceKeysFor} from '../../lib/draft';
 import {resetPreferences, usePreferences, type Corners, type HomeCurrency, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
 import {formatInstant} from '../../lib/format';
@@ -75,14 +75,14 @@ function Panel({id, user, onOpen}: {id: PanelId; user: User | null; onOpen: (rou
     case 'status': return <ServiceStatus/>;
     case 'report': return <Report/>;
     case 'clear': return <ClearData/>;
-    case 'storage': return <Storage/>;
+    case 'storage': return <Storage owner={user?.id ?? 'guest'}/>;
     case 'licenses': return <Licenses/>;
     case 'profile': return <Info rows={[['Signed in as', user?.email ?? 'Not signed in'], ['Workspace', user ? 'Personal workspace' : 'Guest']]} note="Profile editing arrives with business workspaces."/>;
     case 'plan': return <Info rows={[['Plan', 'Free · draft-only'], ['Templates', '10 free previews · premium designs locked'], ['Issuance', 'Not enabled yet'], ['Automation', 'Preview and dry run only']]} note="Pricing and premium entitlements haven't been finalised."/>;
     case 'numbering': return <Info rows={[['Format', 'INV-0001, assigned in order'], ['When', 'At issuance, atomically on the server'], ['Status', 'Issuance is not enabled yet']]} note="Numbers are never reused or edited after issuance; corrections use credit notes."/>;
     case 'tax': return <Info rows={[['Discounts', 'Per line, as a percentage'], ['Tax', 'Per line, as a percentage'], ['Rounding', 'Half-up at each line, per currency']]} note="Philippine VAT and BIR requirements need qualified review before issuing real invoices."/>;
     case 'sync': return <Info rows={[['Status', user ? 'Saved drafts and clients sync to your private workspace' : 'Sign in to sync drafts and clients'], ['On this device', 'The draft you are editing']]}/>;
-    case 'export': return <Export onOpen={onOpen}/>;
+    case 'export': return <Export owner={user?.id ?? 'guest'} onOpen={onOpen}/>;
   }
 }
 
@@ -155,17 +155,17 @@ function Report() {
   </div>;
 }
 
-function Storage() {
-  const keys = (() => { try { return Object.keys(localStorage).filter(k => k.startsWith('vayad.')); } catch { return []; } })();
+function Storage({owner}: {owner: string}) {
+  const keys = deviceKeysFor(owner);
   const bytes = keys.reduce((n, k) => n + (localStorage.getItem(k)?.length ?? 0) * 2, 0);
-  return <Info rows={[['Items stored', String(keys.length)], ['Approximate size', (bytes / 1024).toFixed(1) + ' KB'], ['Contents', 'Preferences and the draft you are editing']]} note="Nothing about clients or payments is stored on this device."/>;
+  return <Info rows={[['Items stored', String(keys.length)], ['Approximate size', (bytes / 1024).toFixed(1) + ' KB'], ['Contents', 'Preferences and your unsaved invoice draft']]} note="The draft can include a client name, notes and line items. It is kept for your account only and removed when you sign out."/>;
 }
 
 function ClearData() {
   const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState(false);
   return <div className="card panel-card">
-    <p>Removes the draft you are editing and your display preferences from this device. Data saved to your private workspace is not affected.</p>
+    <p>Removes every invoice draft and your display preferences from this device. Data saved to your private workspace is not affected.</p>
     <button type="button" className="button danger" onClick={() => setConfirm(true)}>Clear data on this device</button>
     <p role="status" className="field-hint">{done ? 'Local data cleared. Reload to start fresh.' : ''}</p>
     <Dialog open={confirm} onClose={() => setConfirm(false)} title="Clear local data?" size="sm" description="This can't be undone.">
@@ -177,10 +177,10 @@ function ClearData() {
   </div>;
 }
 
-function Export({onOpen}: {onOpen: (route: Route) => void}) {
+function Export({owner, onOpen}: {owner: string; onOpen: (route: Route) => void}) {
   function download() {
     const data: Record<string, unknown> = {};
-    try { Object.keys(localStorage).filter(k => k.startsWith('vayad.')).forEach(k => { data[k] = localStorage.getItem(k); }); } catch { /* ignore */ }
+    for (const key of deviceKeysFor(owner)) data[key] = localStorage.getItem(key);
     const url = URL.createObjectURL(new Blob([JSON.stringify({exported_at: new Date().toISOString(), data}, null, 2)], {type: 'application/json'}));
     const link = document.createElement('a');
     link.href = url;
@@ -189,7 +189,7 @@ function Export({onOpen}: {onOpen: (route: Route) => void}) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return <div className="card panel-card">
-    <p>Export the draft and preferences stored on this device as JSON. Importing invoices and clients from other apps isn't available yet.</p>
+    <p>Export your draft and preferences stored on this device as JSON. Importing invoices and clients from other apps isn't available yet.</p>
     <div className="button-row"><button type="button" className="button secondary" onClick={download}>Export device data</button>
       <button type="button" className="button secondary" onClick={() => onOpen({view: 'invoice-editor'})}>Open draft</button></div>
   </div>;

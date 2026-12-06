@@ -57,14 +57,22 @@ enum Dates {
 
     static func day(_ iso: String) -> Date? { isoDay.date(from: String(iso.prefix(10))) }
 
+    /// Calendar days are parsed at UTC midnight, so they must be formatted in UTC too;
+    /// the device zone would show 20 January as 19 January west of UTC.
+    private static func calendarDay(_ style: Date.FormatStyle) -> Date.FormatStyle {
+        var style = style.locale(Locale(identifier: "en_US"))
+        style.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        return style
+    }
+
     static func short(_ iso: String) -> String {
         guard let date = day(iso) else { return iso }
-        return date.formatted(.dateTime.month(.abbreviated).day().locale(Locale(identifier: "en_US")))
+        return date.formatted(calendarDay(.dateTime.month(.abbreviated).day()))
     }
 
     static func long(_ iso: String) -> String {
         guard let date = day(iso) else { return iso }
-        return date.formatted(.dateTime.month(.abbreviated).day().year().locale(Locale(identifier: "en_US")))
+        return date.formatted(calendarDay(.dateTime.month(.abbreviated).day().year()))
     }
 
     static func instant(_ iso: String, timeZone: String) -> String {

@@ -15,6 +15,7 @@ Execution semantics (mirrored by the SQL schema):
 from __future__ import annotations
 
 import hashlib
+import logging
 import random
 import secrets
 from dataclasses import dataclass, field
@@ -35,11 +36,19 @@ from .mail import (
     compose,
     valid_email,
 )
-from .payments import paid_minor
-from .store import TERMINAL_JOB_STATES, Assignment, Job, State, Store
+from .payments import paid_minor, resume_workflow
+from .store import (
+    LEASED_JOB_STATES,
+    MAX_TRANSPORT_ATTEMPTS,
+    TERMINAL_JOB_STATES,
+    Assignment,
+    Job,
+    State,
+    Store,
+)
 
+log = logging.getLogger("vayad.worker")
 LEASE = timedelta(minutes=5)
-MAX_TRANSPORT_ATTEMPTS = 5
 BACKOFF_BASE = timedelta(seconds=30)
 BACKOFF_CAP = timedelta(hours=2)
 
@@ -148,7 +157,8 @@ class Engine:
                 occurrence = max((j.occurrence for j in s.jobs.values()
                                   if j.assignment_id == a.id), default=0) + 1
                 for j in pending:
-                    j.state, j.reason, j.lease_owner = "cancelled", "due date changed", None
+                    j.state, j.reason = "cancelled", "due date changed"
+                    j.lease_owner = j.lease_until = None
                 rule = s.rule_versions[a.rule_version_id]["rule"]
                 self._enqueue_steps(s, a, rule, now, occurrence=occurrence, only_steps=steps)
             self.store.audit(s, workspace_id=inv.workspace_id, actor=actor,
@@ -165,14 +175,10 @@ class Engine:
             self._require_role(s, a.workspace_id, actor, {"owner", "admin"})
             if a.status not in ("active", "paused"):
                 raise ValueError("Workflow has finished")
-            a.status, a.stop_reason = ("paused", "owner") if paused else ("active", "")
-            if not paused:
-                rule = s.rule_versions[a.rule_version_id]["rule"]
-                grace = timedelta(hours=rule.policy.missed_run_grace_hours)
-                for j in s.jobs.values():
-                    if j.assignment_id == a.id and j.state == "scheduled" and \
-                            j.run_at < now - grace:
-                        j.state, j.reason = "skipped", "missed while paused"
+            if paused:
+                a.status, a.stop_reason = "paused", "owner"
+            else:
+                resume_workflow(s, a, now)
             inv = s.invoices[a.invoice_id]
             self.store.record(s, workspace_id=a.workspace_id, client_id=inv.client_id,
                               invoice_id=inv.id, at=now,
@@ -197,7 +203,7 @@ class Engine:
     def claim(self, worker: str, now: datetime, limit: int = 20) -> list[str]:
         """Equivalent of ``SELECT ... FOR UPDATE SKIP LOCKED`` then lease update."""
         with self.store.transaction() as s:
-            due = sorted((j for j in s.jobs.values() if self._claimable(j, now)),
+            due = sorted((j for j in s.jobs.values() if self._claimable(s, j, now)),
                          key=lambda j: (j.run_at, j.id))[:limit]
             for j in due:
                 if j.state == "leased" or (j.state == "dispatch_pending"):
@@ -208,13 +214,16 @@ class Engine:
             return [j.id for j in due]
 
     @staticmethod
-    def _claimable(j: Job, now: datetime) -> bool:
+    def _claimable(s: State, j: Job, now: datetime) -> bool:
+        if j.state in LEASED_JOB_STATES:  # crash recovery runs even while paused
+            return j.lease_until is not None and j.lease_until < now
+        # A paused workflow holds its jobs; resuming applies the missed-run grace policy.
+        if s.assignments[j.assignment_id].status == "paused":
+            return False
         if j.state == "scheduled":
             return j.run_at <= now
         if j.state == "retry_scheduled":
             return j.next_attempt_at is not None and j.next_attempt_at <= now
-        if j.state in ("leased", "dispatch_pending"):
-            return j.lease_until is not None and j.lease_until < now
         return False
 
     def run(self, job_id: str, worker: str, now: datetime) -> str:
@@ -226,6 +235,7 @@ class Engine:
                 return self._recover_dispatch(s, job, now)
             decision = self._decide(s, job, now)
             if decision is None:
+                _settle(job)
                 return job.state
             message, provider_name, token_ref = decision
             job.state, job.message_digest = "dispatch_pending", message.digest
@@ -234,10 +244,13 @@ class Engine:
         # Fresh guard immediately before the external call.
         with self.store.transaction() as s:
             job = s.jobs[job_id]
-            block = self._hard_block(s, job, now, send=job.action != "send_acknowledgment")
+            is_ack = job.action == "send_acknowledgment"
+            block = self._hard_block(s, job, now, send=not is_ack) or \
+                (self._ack_block(s, job) if is_ack else "")
             if block or job.lease_owner != worker:
                 job.state, job.reason = "cancelled", block or "lease lost before dispatch"
                 s.outbox[job.idempotency_key]["state"] = "cancelled"
+                _settle(job)
                 self._note(s, job, now, "automation.skipped", f"Send cancelled: {job.reason}")
                 return job.state
         result = self.providers[provider_name].send(message, token_ref)
@@ -246,7 +259,35 @@ class Engine:
 
     def run_due(self, worker: str, now: datetime) -> list[str]:
         self.sweep_acknowledgments(now)
-        return [self.run(j, worker, now) for j in self.claim(worker, now)]
+        results: list[str] = []
+        for job_id in self.claim(worker, now):
+            try:
+                results.append(self.run(job_id, worker, now))
+            except Exception as exc:  # noqa: BLE001 - one bad job must not starve the queue
+                results.append(self._quarantine(job_id, worker, now, exc))
+        return results
+
+    def _quarantine(self, job_id: str, worker: str, now: datetime, exc: Exception) -> str:
+        """Park a job whose processing raised, so it cannot block the jobs behind it.
+
+        Before dispatch the job fails for owner review. If the provider may already have the
+        message (``dispatch_pending``), it is held as ``unknown`` and never re-sent blindly.
+        """
+        kind = type(exc).__name__
+        log.error("automation job failed", extra={"job_id": job_id, "error_type": kind})
+        with self.store.transaction() as s:
+            job = s.jobs[job_id]
+            if job.lease_owner != worker or job.state in TERMINAL_JOB_STATES:
+                return job.state
+            if job.state == "dispatch_pending":
+                job.state, job.reason = "unknown", f"worker error after dispatch ({kind})"
+                s.outbox[job.idempotency_key]["state"] = "unknown"
+            else:
+                job.state, job.reason = "failed", f"worker error ({kind})"
+            _settle(job)
+            self._note(s, job, now, "automation.error",
+                       "Step stopped by an internal error; owner review required")
+            return job.state
 
     # ---- Decision -----------------------------------------------------------------------------
 
@@ -288,7 +329,10 @@ class Engine:
         version = s.rule_versions.get(job.rule_version_id)
         if ws.paused:
             return "workspace automation paused"
-        if a.status != "active" or job.rule_version_id != a.rule_version_id:
+        if job.action == "send_acknowledgment":
+            if (a.status, a.stop_reason) != ("completed", "paid"):
+                return "acknowledgment no longer applicable"
+        elif a.status != "active" or job.rule_version_id != a.rule_version_id:
             return f"workflow {a.status}" + (f" ({a.stop_reason})" if a.stop_reason else "")
         if version is None or version["status"] != "active" or \
                 version["workspace_id"] != job.workspace_id:
@@ -318,8 +362,28 @@ class Engine:
             return "minimum spacing not reached"
         return ""
 
+    def _ack_block(self, s: State, job: Job) -> str:
+        """Recipient and mailbox checks that apply to the payment acknowledgment too."""
+        a = s.assignments[job.assignment_id]
+        inv = s.invoices[job.invoice_id]
+        client = s.clients[inv.client_id]
+        conn = s.connections[a.connection_id]
+        if conn.status != "connected" or conn.workspace_id != inv.workspace_id or \
+                conn.provider not in self.live_providers:
+            return "email connection unavailable for acknowledgment"
+        if not valid_email(client.email) or client.opted_out or \
+                (inv.workspace_id, client.email.lower()) in s.suppressed:
+            return "recipient invalid, opted out or suppressed"
+        return ""
+
     def _decide(self, s: State, job: Job, now: datetime) -> tuple[Message, str, str] | None:
         block = self._hard_block(s, job, now, send=False)
+        if block and s.assignments[job.assignment_id].status == "paused" and \
+                job.action != "send_acknowledgment":
+            # Paused after the claim: hold the job; resuming applies the grace policy.
+            job.state = "retry_scheduled" if job.next_attempt_at else "scheduled"
+            job.reason = block
+            return None
         if block:
             job.state, job.reason = "cancelled" if "paid" in block else "skipped", block
             self._note(s, job, now, "automation.skipped", f"Step skipped: {block}")
@@ -351,11 +415,7 @@ class Engine:
             self._maybe_finish(s, a, now)
             return None
         is_ack = action == "send_acknowledgment"
-        block = "" if is_ack else self._hard_block(s, job, now, send=True)
-        if is_ack:
-            conn = s.connections[a.connection_id]
-            if conn.status != "connected" or conn.provider not in self.live_providers:
-                block = "email connection unavailable for acknowledgment"
+        block = self._ack_block(s, job) if is_ack else self._hard_block(s, job, now, send=True)
         if block:
             job.state, job.reason = "cancelled" if "paid" in block else "skipped", block
             self._note(s, job, now, "automation.skipped", f"Send skipped: {block}")
@@ -390,6 +450,7 @@ class Engine:
         a = s.assignments[job.assignment_id]
         out = s.outbox[job.idempotency_key]
         if out["state"] == "provider_accepted":
+            _settle(job)
             return job.state  # another worker already recorded acceptance
         if isinstance(result, Accepted):
             job.state, job.provider_message_id = "provider_accepted", result.provider_message_id
@@ -432,7 +493,7 @@ class Engine:
         else:
             assert isinstance(result, Ambiguous)
             return self._recover_dispatch(s, job, now, reason=result.reason)
-        job.lease_owner = job.lease_until = None
+        _settle(job)
         return job.state
 
     def _recover_dispatch(self, s: State, job: Job, now: datetime, reason: str = "") -> str:
@@ -442,10 +503,16 @@ class Engine:
         if status == "accepted":
             return self._apply_result(s, job, Accepted(pid or "recovered"), now, conn.provider)
         if status == "not_found":
-            job.state, job.next_attempt_at = "retry_scheduled", now + BACKOFF_BASE
             job.transport_attempts += 1
-            s.outbox[job.idempotency_key]["state"] = "retry_scheduled"
-            job.lease_owner = job.lease_until = None
+            if job.transport_attempts >= MAX_TRANSPORT_ATTEMPTS:
+                job.state, job.reason = "dead_letter", "provider never received the message"
+                s.outbox[job.idempotency_key]["state"] = "failed"
+                self._note(s, job, now, "email.failed",
+                           "Sending failed repeatedly; owner review required")
+            else:
+                job.state, job.next_attempt_at = "retry_scheduled", now + BACKOFF_BASE
+                s.outbox[job.idempotency_key]["state"] = "retry_scheduled"
+            _settle(job)
             return job.state
         job.state, job.reason = "unknown", f"outcome unknown ({reason or 'lease expired'})"
         s.outbox[job.idempotency_key]["state"] = "unknown"
@@ -473,15 +540,15 @@ class Engine:
         with self.store.transaction() as s:
             for a in list(s.assignments.values()):
                 rule: RuleDefinition = s.rule_versions[a.rule_version_id]["rule"]
-                if a.stop_reason != "paid" or not rule.policy.acknowledge_payment:
+                if (a.status, a.stop_reason) != ("completed", "paid") or \
+                        not rule.policy.acknowledge_payment:
                     continue
                 job = Job("job_" + secrets.token_hex(8), a.workspace_id, a.invoice_id, a.id,
                           a.rule_version_id, -1, 0, now, now.isoformat(),
                           job_key(a.workspace_id, a.invoice_id, a.rule_version_id, -1, 0, "ack"),
                           action="send_acknowledgment")
-                if self.store.add_job(s, job):
-                    a.status = "active"  # temporarily, so the ack passes the guard
-                    a.stop_reason = "paid"
+                # The workflow stays completed; the guard admits acknowledgments of paid ones.
+                self.store.add_job(s, job)
 
     # ---- Helpers ---------------------------------------------------------------------------------
 
@@ -499,3 +566,9 @@ class Engine:
         if not any(m.workspace_id == workspace_id and m.user_id == actor and m.role in roles
                    for m in s.memberships):
             raise PermissionError("Not authorized for this workspace")
+
+
+def _settle(job: Job) -> None:
+    """Release the lease once a job leaves a leased state (SQL CHECK on automation_jobs)."""
+    if job.state not in LEASED_JOB_STATES:
+        job.lease_owner = job.lease_until = None

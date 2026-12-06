@@ -27,4 +27,14 @@ final class MoneyTests: XCTestCase {
         XCTAssertEqual(Dates.long("2027-01-20"), "Jan 20, 2027")
         XCTAssertEqual(Dates.short("2026-11-26"), "Nov 26")
     }
+
+    func testCalendarDaysDoNotShiftWestOfUTC() {
+        let original = NSTimeZone.default
+        defer { NSTimeZone.default = original }
+        for zone in ["America/Los_Angeles", "Pacific/Pago_Pago", "Asia/Manila", "Pacific/Kiritimati"] {
+            NSTimeZone.default = TimeZone(identifier: zone)!
+            XCTAssertEqual(Dates.short("2027-01-20"), "Jan 20", zone)
+            XCTAssertEqual(Dates.long("2027-01-20"), "Jan 20, 2027", zone)
+        }
+    }
 }

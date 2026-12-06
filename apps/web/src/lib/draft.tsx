@@ -84,6 +84,22 @@ function restore(owner: string): Draft | null {
   }
 }
 
+/** Device keys that belong to this account: preferences plus its own draft, never another
+ * account's draft left on a shared browser. */
+export function deviceKeysFor(owner: string): string[] {
+  try {
+    return Object.keys(localStorage).filter(key => key.startsWith('vayad.') &&
+      (!key.startsWith('vayad.draft.') || key === storageKey(owner)));
+  } catch {
+    return [];
+  }
+}
+
+/** Removes one account's draft, e.g. on sign-out on a shared device. */
+export function clearDraft(owner: string): void {
+  try { localStorage.removeItem(storageKey(owner)); } catch { /* storage unavailable */ }
+}
+
 export function clearStoredDrafts(): void {
   try {
     Object.keys(localStorage).filter(key => key.startsWith('vayad.draft.')).forEach(key => localStorage.removeItem(key));

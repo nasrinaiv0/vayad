@@ -1,10 +1,11 @@
 """Transactional in-memory store for isolated tests and the local worker emulator.
 
 Mirrors the PostgreSQL schema in ``supabase/migrations/202612070001_automation.sql``:
-unique constraints are enforced here exactly as in SQL so idempotency and race tests
-exercise the same invariants. ``transaction()`` serializes writers (like row locks on the
-touched rows) and rolls back every change when the block raises. Production uses the SQL
-schema; nothing here is durable.
+unique constraints and the ``automation_jobs`` CHECK constraints are enforced here as in
+SQL, so idempotency, lease and race tests exercise the same invariants. ``transaction()``
+serializes writers (like row locks on the touched rows), validates the rows on commit and
+rolls back every change when the block raises. Production uses the SQL schema; nothing here
+is durable.
 """
 from __future__ import annotations
 
@@ -23,6 +24,8 @@ JobState = Literal["scheduled", "leased", "dispatch_pending", "retry_scheduled",
                    "cancelled", "failed", "dead_letter", "completed"]
 TERMINAL_JOB_STATES = frozenset({"provider_accepted", "delivered", "bounced", "skipped",
                                  "cancelled", "failed", "dead_letter", "completed"})
+LEASED_JOB_STATES = frozenset({"leased", "dispatch_pending"})
+MAX_TRANSPORT_ATTEMPTS = 5  # automation_jobs.transport_attempts CHECK (0..5)
 
 
 class Conflict(Exception):
@@ -157,6 +160,20 @@ class State:
     sequences: dict[str, int] = field(default_factory=dict)
 
 
+def check_constraints(s: State) -> None:
+    """The CHECK constraints of ``automation_jobs``, applied on commit (SQLSTATE 23514)."""
+    for job in s.jobs.values():
+        leased = job.state in LEASED_JOB_STATES
+        if leased != (job.lease_owner is not None and job.lease_until is not None):
+            raise Conflict(f"Job {job.id} lease does not match state {job.state}")
+        if (job.lease_owner is None) != (job.lease_until is None):
+            raise Conflict(f"Job {job.id} lease owner and expiry must be set together")
+        if not 0 <= job.transport_attempts <= MAX_TRANSPORT_ATTEMPTS:
+            raise Conflict(f"Job {job.id} transport attempts out of range")
+        if len(job.reason) > 200:
+            raise Conflict(f"Job {job.id} reason too long")
+
+
 class Store:
     def __init__(self) -> None:
         self._lock = threading.RLock()
@@ -170,6 +187,7 @@ class Store:
             seq = self._activity_seq
             try:
                 yield self.state
+                check_constraints(self.state)
             except BaseException:
                 self.state = backup
                 self._activity_seq = seq

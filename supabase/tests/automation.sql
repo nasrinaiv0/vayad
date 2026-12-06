@@ -53,6 +53,10 @@ do $$ begin
     raise exception 'Positive refund allocation accepted';
   exception when check_violation then null; end;
   begin
+    update public.automation_jobs set lease_owner = 'w1' where id = 'd0000000-0000-4000-8000-000000000001';
+    raise exception 'Lease owner without expiry accepted';
+  exception when check_violation then null; end;
+  begin
     update public.invoices set total_minor = 1 where id = '1a000000-0000-4000-8000-000000000001';
     raise exception 'Issued snapshot amount was editable';
   exception when insufficient_privilege then null; end;
@@ -138,12 +142,17 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 
--- 6. Worker claims due jobs once and recovers expired leases -------------------------------------
+-- 6. Worker holds jobs of paused workflows, claims due jobs once and recovers expired leases ------
 reset role;
 set local role vayad_worker;
 do $$
 declare first_id uuid; second_id uuid; recovered text;
 begin
+  -- Owner A paused the workflow in section 2: its due jobs are held, not claimed or skipped.
+  if exists (select from vayad_private.claim_jobs('w0', '2027-01-20 00:00+00', interval '5 minutes', 10)) then
+    raise exception 'Worker claimed a job of a paused workflow';
+  end if;
+  update public.automation_assignments set status = 'active', stop_reason = '' where id = 'a5000000-0000-4000-8000-000000000001';
   select id into first_id from vayad_private.claim_jobs('w1', '2027-01-20 00:00+00', interval '5 minutes', 1);
   select id into second_id from vayad_private.claim_jobs('w2', '2027-01-20 00:00+00', interval '5 minutes', 1);
   if first_id is null or second_id is null or first_id = second_id then raise exception 'Workers claimed the same job (% / %)', first_id, second_id; end if;

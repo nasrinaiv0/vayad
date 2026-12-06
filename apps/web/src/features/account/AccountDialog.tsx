@@ -4,6 +4,7 @@ import {Building, LogOut, Plus, UserPlus} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, Badge, Icon, Segmented} from '../../components/ui/primitives';
 import {privateStorageConfigured, signIn, signOut} from './privateWorkspace';
+import {clearDraft} from '../../lib/draft';
 
 export type WorkspaceChoice = 'personal' | 'demo';
 
@@ -42,7 +43,10 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
     setBusy(true);
     const ok = await signOut().catch(() => false);
     setBusy(false);
-    if (ok) onClose(); else setMessage('Sign-out failed. Try again.');
+    if (!ok) { setMessage('Sign-out failed. Try again.'); return; }
+    // Shared devices: the next person must not find this account's unsaved draft.
+    if (user) clearDraft(user.id);
+    onClose();
   }
 
   return <Dialog open={open} onClose={() => { setMessage(''); setSigningIn(startWithSignIn); onClose(); }} title={signingIn ? 'Sign in to Vayad' : 'Switch account'} busy={busy} size="sm">

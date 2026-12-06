@@ -237,6 +237,7 @@ create table public.automation_jobs (
   provider_message_id text,
   message_digest text,
   check ((state in ('leased', 'dispatch_pending')) = (lease_owner is not null and lease_until is not null)),
+  check ((lease_owner is null) = (lease_until is null)),
   unique (workspace_id, idempotency_key),
   foreign key (workspace_id, invoice_id) references public.invoices(workspace_id, id)
     on delete cascade,
@@ -471,8 +472,11 @@ language sql security invoker set search_path = '' as $$
                        else j.reason end
    where j.id in (
      select id from public.automation_jobs
-      where (state = 'scheduled' and run_at <= at)
-         or (state = 'retry_scheduled' and next_attempt_at <= at)
+      where ((state = 'scheduled' and run_at <= at)
+             or (state = 'retry_scheduled' and next_attempt_at <= at))
+            -- A paused workflow holds its jobs; resuming applies the missed-run grace policy.
+            and not exists (select from public.automation_assignments a
+                            where a.id = assignment_id and a.status = 'paused')
          or (state in ('leased', 'dispatch_pending') and lease_until < at)
       order by run_at, id
       limit least(greatest(lim, 1), 100)
