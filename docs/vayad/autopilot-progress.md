@@ -100,3 +100,26 @@ Local evidence: `npx playwright test` 44/44 pass (Chromium, axe WCAG 2.2 AA at 3
 2. SQL RLS / claim-race tests in CI; bundle splitting; independent review of the final head.
 3. ★ Production alias currently serves draft PR #10; decide keep/rollback.
 4. ★ Worker host, Supabase production migration with backup, provider onboarding (Gmail/Outlook/PayMongo/Maya), App Store Connect integration, legal/BIR/Data Privacy Act review, store privacy disclosures.
+
+## 10. Tenant isolation and concurrency on disposable PostgreSQL (2026-12-06 UTC)
+
+**Pre-commit record.** Actor: Claude Code (session model `claude-opus-5-5`, last served `claude-opus-5-5`). Branch `claude/ecstatic-maxwell-bxz9xv`, base `52a83a1af4c374d6fa98a1af41bdd8fad03b3e6e` (PR #11 head; its handoff snapshot pinned `c6e18a8`, superseded by `adce924`, `186e9f7`, `6aaa39a`, `52a83a1`). Objective: the P0 "disposable PostgreSQL tests cover cross-tenant RBAC, immutable revisions and sequences, event dedupe and two-session claim races" from the master handoff. Scope: `supabase/migrations/202612070001_automation.sql`, `supabase/tests/automation-tenancy.sql` (new), `supabase/tests/automation-race.sh`, CI loop. Assumption: the automation migration has only been applied to disposable databases, so it is corrected in place; production is untouched and live providers stay disabled.
+
+Defects the new tests exposed (each fix was reverted once to confirm its test fails, then restored):
+
+| Test | Defect on `52a83a1` | Fix |
+|---|---|---|
+| Worker writes with another workspace's ids | Jobs, workflows, payments, ledger rows, portal links, proofs, outbox and activity could point at a different workspace's invoice, client, rule, mailbox or payment | Every child row references its parent by `(workspace_id, id)` composite keys; FK indexes rebuilt as composites |
+| Revoked member | The creator of a workspace client kept reading and editing it through the personal `read_clients`/`edit_clients` policies after removal or demotion | Personal policies apply to rows without a workspace only |
+| Workspace creation | `insert` let a user create a workspace with no owner membership (unreadable) | `vayad_private.create_workspace(name, timezone)` creates workspace + owner atomically; direct insert revoked; time zone validated |
+| Numbering past 9999 | `lpad(…, 4)` truncated INV-10000 to INV-1000 (also found by the review) | Pad to at least four digits, never truncate |
+| Header injection | Workspace and client names/emails accepted CR/LF (review finding) | Control characters rejected (`NOT VALID` on the existing client table) |
+| Ledger / retention | Worker could edit ledger rows; issued invoices could be deleted | Append-only trigger on `payment_allocations`; delete refused on `invoices` |
+
+Two-session concurrency (`supabase/tests/automation-race.sh`), each with a lock-wait handshake rather than timing: due-job claim (40 jobs), expired-lease recovery (12 leased + 8 `dispatch_pending`, which stay `dispatch_pending`), concurrent numbering (2 × 25 → exactly INV-0001…INV-0050; a rolled-back allocation is reused, so no gap), and the same webhook event delivered twice at once (one event, one allocation, credited once). Mutations caught: claim without row locks (25 duplicates), unlocked numbering (26 distinct of 50), no event key.
+
+Commands (fresh PostgreSQL 16 cluster per run, CI file order): `bootstrap.sql` → migrations → `personal-drafts.sql` → `automation.sql` → `automation-tenancy.sql` → `automation-race.sh`. All passed locally.
+
+Independent review record: the review of `f7e684e..adce924` ran as a read-only subagent of this session on the same model. Under CLAUDE.md it does **not** satisfy the separate-session independent-review gate; its 10 findings are being fixed and need confirmation by a separate reviewer session.
+
+Remaining for this P0: an atomic `issue_invoice` that issues and numbers on the server boundary only (today `allocate_invoice_number` is callable by owners directly, so numbers can be skipped), same-draft concurrent issuance, and the Python durable repository on these tables.
