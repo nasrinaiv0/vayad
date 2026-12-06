@@ -1,0 +1,52 @@
+name: Invoice foundation
+on:
+  pull_request:
+  push:
+    branches: [main, feat/invoice-draft-foundation]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.23.0'
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+        with:
+          version: '0.13.12'
+          enable-cache: false
+      - run: uv python install 3.14.4
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: uv sync --locked --python 3.14.4
+      - run: mkdir -p artifacts
+      - run: npm audit --audit-level=low
+      - run: uv run --locked pip-audit --strict --format cyclonedx-json --output artifacts/python-sbom.json
+      - run: npm sbom --package-lock-only --sbom-format cyclonedx > artifacts/npm-sbom.json
+      - run: |
+          uv run --locked python -m services.api.export_openapi
+          npm run generate:types
+          git diff --exit-code -- contracts/openapi.json apps/web/src/schema.ts
+      - run: npm run typecheck
+      - run: npm run build
+      - run: uv run --locked pytest -q
+      - run: uv run --locked mypy
+      - run: uv run --locked ruff check services/api
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Browser and accessibility tests, isolated loopback
+        run: |
+          sudo -n unshare --net bash -c 'ip link set lo up; test -z "$(ip route show default)" && runuser -u "$1" -- env HOME="$2" PATH="$3" UV_OFFLINE=1 UV_NO_SYNC=1 npm run test:browser' bash "$(id -un)" "$HOME" "$PATH"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: invoice-foundation-evidence
+          path: |
+            artifacts/*.json
+            test-results/**/*.png
+          if-no-files-found: error
+          retention-days: 14
