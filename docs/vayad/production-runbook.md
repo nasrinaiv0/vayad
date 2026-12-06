@@ -36,7 +36,7 @@ Status: **not released.** Engineering gates are tracked in `autopilot-progress.m
 | `VAYAD_JWKS_JSON`, `VAYAD_JWT_ISSUER` | API (Vercel env) | Supabase JWKS (public keys only) |
 | Webhook signing secrets (2 for rotation) | Worker/API env | ≥ 32 bytes; rotate by adding the new one first |
 | OAuth client IDs/secrets | Worker env (secret manager) | Refresh tokens stored as `vault://` references only |
-| App Store Connect API key | Codemagic integration | Referenced by `apple-testflight` |
+| Apple Distribution certificate and App Store provisioning profile | Codemagic iOS code signing identities | Used by `apple-ios-archive` for `com.nasrinai.vayad` |
 
 `VAYAD_DEMO_FIXTURES` must be unset in production (the API also refuses it when `VERCEL_ENV=production`).
 
@@ -45,7 +45,7 @@ Status: **not released.** Engineering gates are tracked in `autopilot-progress.m
 1. Merge order: PR #10 into its base, then PR #11 (or retarget #11 to `main`), each with green exact-head CI.
 2. Promote a reviewed preview deployment to production; confirm aliases.
 3. Smoke test with two real test accounts: sign-in, private drafts/clients isolation, template sample PDF, settings.
-4. Apple: run `apple-testflight`, internal TestFlight testing, then App Review with privacy disclosures.
+4. Apple: run `apple-ios-archive` using the approved API origin and review the signed IPA. If separately approved, upload it to App Store Connect for internal TestFlight testing, then follow App Review with the required privacy disclosures. [Build and connection instructions](../../apps/apple/README.md)
 
 ## 6. Monitoring and incidents
 

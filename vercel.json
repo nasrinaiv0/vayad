@@ -19,7 +19,8 @@
       "feat/invoice-draft-foundation": false,
       "feat/invoice-template-library": false,
       "feat/production-integration": false,
-      "claude/ecstatic-maxwell-bxz9xv": false
+      "claude/ecstatic-maxwell-bxz9xv": false,
+      "ci/apple-codemagic": false
     }
   },
   "headers": [
