@@ -2,7 +2,8 @@
   "git": {
     "deploymentEnabled": {
       "feat/invoice-draft-foundation": false,
-      "feat/invoice-template-library": false
+      "feat/invoice-template-library": false,
+      "feat/workspace-polish": false
     }
   },
   "headers": [
