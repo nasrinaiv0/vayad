@@ -149,3 +149,22 @@ Also: `record_owner_payment` now checks owner/admin membership (test added).
 Commands: `uv run --locked pytest -q` → 59 passed; `uv run --locked mypy` and `ruff check services/api` clean; `npx tsc --noEmit` clean; `npx playwright test` → 46 passed (Chromium + axe); SQL suites and the four-scenario concurrency script pass on a fresh PostgreSQL 16 cluster. Demo output is byte-identical to the Swift fixture. Not run: the Swift build (no Xcode here; first Codemagic `apple-verify` is owner-gated).
 
 Remaining: a separate-session independent re-review of these fixes; atomic server-side issuance; durable repository and worker host; provider onboarding; owner visual approval; legal review.
+
+**Post-commit (`f4fe614`).** Exact-head Actions green for `verify` and `draft-isolation` on push and pull request: [run 47711802733](https://github.com/nasrinaiv0/vayad/actions/runs/47711802733), [run 47711798587](https://github.com/nasrinaiv0/vayad/actions/runs/47711798587).
+
+## 12. Ownership charter adopted on this branch (2026-12-07 Asia/Manila)
+
+**Pre-commit record.** Actor: Claude Code (`claude-opus-5-5`). Base `f4fe61441a276c6fca3f98e0665b67b0ab147908`. Owner merged [PR #12](https://github.com/nasrinaiv0/vayad/pull/12) into `main` at `a81c4ce` (22:44 UTC): root `AGENTS.md` charter and `CLAUDE.md`. Owner instructed this session to (1) copy both files into PR #11 unchanged and (2) hand the backend commits to Codex. Scope: `AGENTS.md` and `CLAUDE.md`, byte-identical to `a81c4ce` (the previous three-line branch `AGENTS.md` is preserved verbatim inside the charter's "Preserved existing implementation-branch guidance"). `README.md`, `frontend-quality.md` and `vercel.json` updates on `main` arrive with the eventual base update; `vercel.json` differs between `main` and this branch and must be reconciled then.
+
+Routing under the charter:
+
+| Work | Owner | State |
+|---|---|---|
+| `6160332` migration hardening, tenancy and concurrency SQL tests | Codex (migrations, tenant isolation) | Authored by Claude at the owner's request before the charter merged; **needs Codex review** |
+| `f4fe614` engine, ledger and webhook fixes (`services/api`), `claim_jobs`, lease CHECK | Codex (backend, financial, security) | Same; **needs Codex review** |
+| `f4fe614` device-draft privacy fix, storage/export copy (`apps/web`) | Claude | Done; browser test added |
+| `f4fe614` Swift calendar-day formatting (`Money.swift`) | Claude (native UI) with Codex build | Not compiled; first Codemagic `apple-verify` run (PR #13, Codex) is the compile gate |
+| Atomic server-side issuance, durable repository, worker host, provider adapters | Codex | Not started by Claude; stopped here |
+| 78 original-vs-runtime comparisons, accessibility, motion and frontend performance | Claude | Next |
+
+Production check (read-only): merging PR #12 created no Vercel deployment; production remains `dpl_4H32Ui6SSJ96zRLv6uYAVLrkSXHH` on draft #10's `f7e684e`.
