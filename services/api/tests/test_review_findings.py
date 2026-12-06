@@ -1,6 +1,7 @@
 """Regression tests for the independent review of PR #11 (findings numbered as reported)."""
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -10,6 +11,7 @@ from services.api.mail import Ambiguous
 from services.api.payments import (
     SignatureError,
     clear_dispute,
+    create_portal_link,
     paid_minor,
     record_owner_payment,
     reject_proof,
@@ -68,6 +70,28 @@ def test_refund_consumes_held_credit_before_reversing_applied_payment() -> None:
     # A refund larger than what remains is never applied blindly.
     assert pay(w, "evt_4", 1, at, kind="payment.refunded") == "review"
     assert paid_minor(w.store.state, "inv_48") == 0
+
+
+@pytest.mark.parametrize("kind", ["payment.paid", "payment.failed", "payment.refunded",
+                                  "payment.disputed", "payment.dispute_closed"])
+def test_verified_event_cannot_move_a_payment_to_another_invoice(kind: str) -> None:
+    w = build()
+    at = manila(2027, 1, 18)
+    with w.store.transaction() as s:
+        s.invoices["inv_49"] = replace(s.invoices["inv_48"], id="inv_49", number="INV-0049")
+    other_token = create_portal_link(w.store, workspace_id="ws_horizon", invoice_id="inv_49",
+                                     now=at, actor=OWNER)
+    assert pay(w, "evt_original", 500_000, at) == "applied"
+
+    other_portal = replace(w, token=other_token)
+    assert pay(other_portal, "evt_unrelated", 100_000, at, kind=kind) == "rejected"
+    assert pay(other_portal, "evt_unrelated", 100_000, at, kind=kind) == "duplicate"
+    assert paid_minor(w.store.state, "inv_48") == 500_000
+    assert paid_minor(w.store.state, "inv_49") == 0
+    assert not w.store.state.invoices["inv_49"].disputed
+
+    assert pay(w, "evt_refund", 100_000, at, kind="payment.refunded") == "review"
+    assert paid_minor(w.store.state, "inv_48") == 400_000
 
 
 # 3a. Jobs that fall due while a workflow is paused are held, then follow the grace policy.

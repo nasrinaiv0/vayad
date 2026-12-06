@@ -241,6 +241,12 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
                         at=now, detail={"event_id": event.event_id})
             return "rejected"
 
+        payment = s.payments.get(event.payment_id)
+        if payment is not None and payment["invoice_id"] != inv.id:
+            store.audit(s, workspace_id=ws_id, actor="provider", action="payment.invoice_mismatch",
+                        at=now, detail={"event_id": event.event_id})
+            return "rejected"
+
         def note(kind: str, summary: str, certainty: Literal["verified", "provider_reported"]
                  = "verified") -> None:
             store.record(s, workspace_id=ws_id, client_id=client.id, invoice_id=inv.id, at=now,
@@ -253,7 +259,6 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
             note("payment.review", f"Payment in {event.currency} needs review", "provider_reported")
             return "review"
 
-        payment = s.payments.get(event.payment_id)
         if event.type == "payment.pending":
             if payment is None:
                 s.payments[event.payment_id] = {"invoice_id": inv.id, "status": "pending",

@@ -25,6 +25,7 @@ insert into public.workspace_clients(id, owner_id, workspace_id, name, email) va
   ('dd000000-0000-4000-8000-000000000004', 'd0000000-0000-4000-8000-00000000000d', null, 'Personal of D', '');
 insert into public.invoices(id, workspace_id, client_id, number, currency, total_minor, issue_date, due_date, snapshot, snapshot_sha256) values
   ('1a000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'ca000000-0000-4000-8000-000000000001', 'INV-0001', 'PHP', 2500000, '2027-01-06', '2027-01-20', '{}', repeat('a', 64)),
+  ('1a000000-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000001', 'ca000000-0000-4000-8000-000000000001', 'INV-0004', 'PHP', 1250000, '2027-01-06', '2027-01-20', '{}', repeat('a', 64)),
   ('1b000000-0000-4000-8000-000000000002', 'bbbbbbbb-0000-4000-8000-000000000002', 'cb000000-0000-4000-8000-000000000002', 'INV-0001', 'PHP', 990000, '2027-01-06', '2027-01-20', '{}', repeat('b', 64));
 insert into public.email_connections(id, workspace_id, provider, sender) values
   ('e0000000-0000-4000-8000-00000000000a', 'aaaaaaaa-0000-4000-8000-000000000001', 'fake', 'billing@a.example.test'),
@@ -106,6 +107,16 @@ do $$ begin
     raise exception 'Workspace A payment allocated to a workspace B invoice';
   exception when foreign_key_violation then null; end;
   begin
+    insert into public.payment_allocations(workspace_id, invoice_id, payment_id, kind, amount_minor)
+    values ('aaaaaaaa-0000-4000-8000-000000000001', '1a000000-0000-4000-8000-000000000003', 'pay_a', 'refund', -1);
+    raise exception 'Refund applied to a different invoice in the same workspace';
+  exception when foreign_key_violation then null; end;
+  begin
+    update public.payments set invoice_id = '1a000000-0000-4000-8000-000000000003'
+    where provider_payment_id = 'pay_a';
+    raise exception 'Worker reassigned a payment to another invoice';
+  exception when insufficient_privilege then null; end;
+  begin
     insert into public.portal_links(token_sha256, workspace_id, invoice_id, expires_at)
     values (repeat('9', 64), 'bbbbbbbb-0000-4000-8000-000000000002', '1a000000-0000-4000-8000-000000000001', now() + interval '1 day');
     raise exception 'Workspace B portal link exposes a workspace A invoice';
@@ -142,6 +153,10 @@ do $$ begin
   -- The ledger is append-only: corrections are new rows, never edits.
   insert into public.payment_allocations(workspace_id, invoice_id, payment_id, kind, amount_minor)
   values ('aaaaaaaa-0000-4000-8000-000000000001', '1a000000-0000-4000-8000-000000000001', 'pay_a', 'payment', 1000000);
+  insert into public.payment_allocations(workspace_id, invoice_id, payment_id, kind, amount_minor)
+  values ('aaaaaaaa-0000-4000-8000-000000000001', '1a000000-0000-4000-8000-000000000001', 'pay_a', 'refund', -1000000);
+  update public.payments set status = 'refunded' where provider_payment_id = 'pay_a';
+  if not found then raise exception 'Worker could not update payment status'; end if;
   begin
     update public.payment_allocations set amount_minor = 1 where payment_id = 'pay_a';
     raise exception 'Worker edited a ledger entry';
