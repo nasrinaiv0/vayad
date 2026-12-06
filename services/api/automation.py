@@ -1,0 +1,290 @@
+"""Owner-approved invoice collection workflows: grammar, schedule and validation.
+
+The grammar is data, never code: typed facts, fixed operators, bounded size. Each step has a
+schedule anchor (due date, issue date or approval) with a day offset and local wall time in
+an IANA zone, then IF / ELSE IF / ELSE clauses that select exactly one action.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import UTC, date, datetime, time, timedelta
+from itertools import pairwise
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
+
+from pydantic import Field, StringConstraints, field_validator, model_validator
+
+from .domain import StrictModel
+
+MAX_STEPS = 12
+MAX_CLAUSES = 6
+MAX_LEAVES = 24
+MAX_DEPTH = 4
+HARD_SEND_CAP = 10
+LocalTime = Annotated[str, StringConstraints(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
+Name = Annotated[str, StringConstraints(min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]+$")]
+
+# ---- Conditions --------------------------------------------------------------------------------
+
+BoolFact = Literal["overdue", "disputed", "extension_requested", "payment_pending",
+                   "proof_pending", "recipient_valid", "connection_healthy", "reply_observed",
+                   "invoice_issued"]
+EnumFact = Literal["payment_status"]
+NumberFact = Literal["outstanding_minor", "sends_so_far", "days_past_due"]
+PaymentStatusValue = Literal["unpaid", "partially_paid", "paid", "overpaid"]
+
+
+class IsTrue(StrictModel):
+    fact: BoolFact
+    equals: bool = True
+
+
+class StatusIs(StrictModel):
+    fact: EnumFact
+    any_of: Annotated[list[PaymentStatusValue], Field(min_length=1, max_length=4)]
+
+
+class Compare(StrictModel):
+    fact: NumberFact
+    op: Literal["gt", "gte", "lt", "lte", "eq"]
+    value: Annotated[int, Field(ge=0, le=10**15)]
+
+
+class All(StrictModel):
+    all: Annotated[list[Condition], Field(min_length=1, max_length=8)]
+
+
+class AnyOf(StrictModel):
+    any: Annotated[list[Condition], Field(min_length=1, max_length=8)]
+
+
+class Not(StrictModel):
+    not_: Annotated[Condition, Field(alias="not")]
+
+
+Condition = IsTrue | StatusIs | Compare | All | AnyOf | Not
+All.model_rebuild()
+AnyOf.model_rebuild()
+Not.model_rebuild()
+
+Facts = dict[str, bool | int | str]
+
+
+def evaluate(cond: Condition, facts: Facts) -> bool:
+    if isinstance(cond, IsTrue):
+        return bool(facts[cond.fact]) is cond.equals
+    if isinstance(cond, StatusIs):
+        return facts[cond.fact] in cond.any_of
+    if isinstance(cond, Compare):
+        left = facts[cond.fact]
+        assert isinstance(left, int)
+        return {"gt": left > cond.value, "gte": left >= cond.value, "lt": left < cond.value,
+                "lte": left <= cond.value, "eq": left == cond.value}[cond.op]
+    if isinstance(cond, All):
+        return all(evaluate(c, facts) for c in cond.all)
+    if isinstance(cond, AnyOf):
+        return any(evaluate(c, facts) for c in cond.any)
+    return not evaluate(cond.not_, facts)
+
+
+def _measure(cond: Condition, depth: int = 1) -> tuple[int, int]:
+    if isinstance(cond, (All, AnyOf)):
+        kids = [_measure(c, depth + 1) for c in (cond.all if isinstance(cond, All) else cond.any)]
+        return sum(k[0] for k in kids), max(k[1] for k in kids)
+    if isinstance(cond, Not):
+        return _measure(cond.not_, depth + 1)
+    return 1, depth
+
+
+# ---- Actions and steps ------------------------------------------------------------------------
+
+Action = Literal["send_invoice", "send_reminder", "send_due_notice", "send_final_notice",
+                 "notify_owner", "request_review", "record_activity", "stop"]
+SEND_ACTIONS = frozenset({"send_invoice", "send_reminder", "send_due_notice", "send_final_notice"})
+
+
+class Clause(StrictModel):
+    when: Condition
+    then: Action
+
+
+class Schedule(StrictModel):
+    anchor: Literal["due_date", "issue_date", "approval"]
+    offset_days: Annotated[int, Field(ge=-60, le=120)]
+    local_time: LocalTime
+
+
+class Step(StrictModel):
+    name: Name
+    schedule: Schedule
+    clauses: list[Clause] = Field(default_factory=list, max_length=MAX_CLAUSES)
+    otherwise: Action = "record_activity"
+
+
+class QuietHours(StrictModel):
+    start: LocalTime
+    end: LocalTime
+
+
+class Policy(StrictModel):
+    max_sends: Annotated[int, Field(ge=1, le=HARD_SEND_CAP)] = 5
+    min_spacing_hours: Annotated[int, Field(ge=1, le=24 * 14)] = 20
+    quiet_hours: QuietHours | None = None
+    business_days_only: bool = False
+    missed_run_grace_hours: Annotated[int, Field(ge=0, le=72)] = 6
+    acknowledge_payment: bool = False
+    include_owner_email: bool = True
+    include_owner_phone: bool = False
+    include_payment_link: bool = True
+
+
+class RuleDefinition(StrictModel):
+    name: Name
+    timezone: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+    steps: Annotated[list[Step], Field(min_length=1, max_length=MAX_STEPS)]
+    policy: Policy = Policy()
+
+    @field_validator("timezone")
+    @classmethod
+    def iana(cls, value: str) -> str:
+        if value not in _ZONES:
+            raise ValueError("Unknown IANA time zone")
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError("Unknown IANA time zone") from exc
+        return value
+
+    @model_validator(mode="after")
+    def bounded(self) -> RuleDefinition:
+        leaves = 0
+        for step in self.steps:
+            for clause in step.clauses:
+                n, depth = _measure(clause.when)
+                leaves += n
+                if depth > MAX_DEPTH:
+                    raise ValueError("Conditions are nested too deeply")
+        if leaves > MAX_LEAVES:
+            raise ValueError("Workflow has too many conditions")
+        keys = [(s.schedule.anchor, s.schedule.offset_days, s.schedule.local_time)
+                for s in self.steps]
+        if len(set(keys)) != len(keys):
+            raise ValueError("Two steps cannot share the same schedule")
+        return self
+
+    def digest(self) -> str:
+        canonical = json.dumps(self.model_dump(mode="json", by_alias=True), sort_keys=True,
+                               separators=(",", ":"))
+        return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+_ZONES = frozenset(available_timezones())
+
+
+def choose(step: Step, facts: Facts) -> tuple[Action, str]:
+    """IF / ELSE IF / ELSE: first matching clause wins; returns action and branch label."""
+    for i, clause in enumerate(step.clauses):
+        if evaluate(clause.when, facts):
+            return clause.then, "if" if i == 0 else f"else-if-{i}"
+    return step.otherwise, "else"
+
+
+# ---- Scheduling -------------------------------------------------------------------------------
+
+def resolve_local(day: date, wall: str, zone: ZoneInfo) -> tuple[datetime, str]:
+    """Local wall time -> aware instant. DST gap: move forward to the first valid minute.
+    DST fold (repeated hour): use the first occurrence (fold=0). Returns note for preview."""
+    hh, mm = map(int, wall.split(":"))
+    naive = datetime.combine(day, time(hh, mm))
+    first = naive.replace(tzinfo=zone, fold=0)
+    second = naive.replace(tzinfo=zone, fold=1)
+    roundtrip = first.astimezone(UTC).astimezone(zone).replace(tzinfo=None)
+    if roundtrip != naive:  # nonexistent local time (spring-forward gap)
+        probe = naive
+        for _ in range(180):
+            probe += timedelta(minutes=1)
+            candidate = probe.replace(tzinfo=zone)
+            if candidate.astimezone(UTC).astimezone(zone).replace(tzinfo=None) == probe:
+                return candidate, "shifted past DST gap"
+        raise ValueError("Unresolvable local time")
+    if first.utcoffset() != second.utcoffset():
+        return first, "ambiguous DST hour; first occurrence used"
+    return first, ""
+
+
+def _apply_policy(at: datetime, policy: Policy, zone: ZoneInfo) -> tuple[datetime, str]:
+    notes: list[str] = []
+    local = at.astimezone(zone)
+    for _ in range(14):
+        moved = False
+        if policy.business_days_only and local.weekday() >= 5:
+            local = datetime.combine(local.date() + timedelta(days=7 - local.weekday()),
+                                     local.time()).replace(tzinfo=zone)
+            notes.append("moved to next business day")
+            moved = True
+        if policy.quiet_hours:
+            qs, qe = policy.quiet_hours.start, policy.quiet_hours.end
+            hm = local.strftime("%H:%M")
+            inside = (qs <= hm < qe) if qs < qe else (hm >= qs or hm < qe)
+            if inside:
+                day = local.date() if (qs < qe or hm < qe) else local.date() + timedelta(days=1)
+                local, _ = resolve_local(day, qe, zone)
+                notes.append("moved after quiet hours")
+                moved = True
+        if not moved:
+            break
+    return local, "; ".join(notes)
+
+
+class Occurrence(StrictModel):
+    step_index: int
+    step_name: str
+    local: str
+    utc: str
+    note: str
+
+
+def schedule(rule: RuleDefinition, *, issue_date: date, due_date: date,
+             approved_at: datetime) -> list[Occurrence]:
+    zone = ZoneInfo(rule.timezone)
+    out: list[Occurrence] = []
+    for i, step in enumerate(rule.steps):
+        sch = step.schedule
+        base = {"due_date": due_date, "issue_date": issue_date,
+                "approval": approved_at.astimezone(zone).date()}[sch.anchor]
+        at, note = resolve_local(base + timedelta(days=sch.offset_days), sch.local_time, zone)
+        at, policy_note = _apply_policy(at, rule.policy, zone)
+        out.append(Occurrence(step_index=i, step_name=step.name, local=at.isoformat(),
+                              utc=at.astimezone(UTC).isoformat(),
+                              note="; ".join(x for x in (note, policy_note) if x)))
+    ordered = sorted(out, key=lambda o: o.utc)
+    for a, b in pairwise(ordered):
+        gap = datetime.fromisoformat(b.utc) - datetime.fromisoformat(a.utc)
+        if gap < timedelta(hours=rule.policy.min_spacing_hours):
+            raise ValueError(f"Steps '{a.step_name}' and '{b.step_name}' are closer than the "
+                             f"minimum spacing of {rule.policy.min_spacing_hours} hours")
+    return ordered
+
+
+# ---- Default template (owner edits before approval; nothing is preapproved) -----------------
+
+def unpaid() -> StatusIs:
+    return StatusIs(fact="payment_status", any_of=["unpaid", "partially_paid"])
+
+
+def example_rule(timezone: str = "Asia/Manila") -> RuleDefinition:
+    """Example from the brief: due 2027-01-20 -> sends on 17, 19, 20, 23, 27 Jan at 09:00."""
+    def step(name: str, offset: int, action: Action, *, final: bool = False) -> Step:
+        clauses = [Clause(when=IsTrue(fact="disputed"), then="request_review"),
+                   Clause(when=All(all=[unpaid(), IsTrue(fact="recipient_valid")]), then=action)]
+        return Step(name=name, schedule=Schedule(anchor="due_date", offset_days=offset,
+                                                 local_time="09:00"),
+                    clauses=clauses, otherwise="request_review" if final else "record_activity")
+    return RuleDefinition(name="Reminder before due date", timezone=timezone, steps=[
+        step("Send invoice", -3, "send_invoice"),
+        step("Friendly reminder", -1, "send_reminder"),
+        step("Due-date notice", 0, "send_due_notice"),
+        step("Overdue follow-up", 3, "send_reminder"),
+        step("Final scheduled reminder", 7, "send_final_notice", final=True),
+    ])

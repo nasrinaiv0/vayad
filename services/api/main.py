@@ -1,16 +1,24 @@
-"""Local draft calculator. No storage, customer data, tax or issuance."""
+"""Vayad API: stateless draft calculations, automation previews and verified identity.
+
+No invoice storage, issuance, sending or payment collection is exposed over HTTP yet;
+those require the durable database wiring and owner approval (see docs/vayad).
+"""
 import os
 import re
 from typing import Literal
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from .domain import DraftQuote, QuoteResult, StrictModel, calculate
+from . import auth
+from .automation import Action, Occurrence, RuleDefinition, choose, example_rule, schedule
+from .demo import DemoWorkspace, demo_workspace
+from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
+from .invoicing import InvoiceDraftInput, InvoiceTotals, TotalsError, compute_totals
 from .templates import router
 
 
@@ -87,6 +95,19 @@ if os.getenv("VERCEL") == "1":
         if re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", host):
             allowed_hosts.append(host)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
+app.state.jwt_config = auth.VerifierConfig.from_env()
+app.state.membership_resolver = None  # durable membership store not wired: fail closed
+
+
+@app.middleware("http")
+async def verified_identity(request: Request, call_next):  # type: ignore[no-untyped-def]
+    request.state.verified_principal = None
+    header = request.headers.get("authorization", "")
+    if header.startswith("Bearer ") and len(header) < 8192:
+        request.state.verified_principal = auth.verify(
+            header[7:], request.headers.get("x-vayad-workspace", ""),
+            request.app.state.jwt_config, request.app.state.membership_resolver)
+    return await call_next(request)
 
 
 @app.exception_handler(RequestValidationError)
@@ -102,6 +123,125 @@ def health() -> Health:
 @app.post("/api/v1/draft/quote", operation_id="quoteDraft")
 def quote(draft: DraftQuote) -> QuoteResult:
     return calculate(draft)
+
+
+@app.post("/api/v1/draft/invoice-totals", operation_id="invoiceTotals")
+def invoice_totals(draft: InvoiceDraftInput) -> InvoiceTotals:
+    try:
+        return compute_totals(draft)
+    except TotalsError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class Capabilities(StrictModel):
+    mode: Literal["draft-only"]
+    issuance: Literal[False]
+    email_live: Literal[False]
+    payments_live: Literal[False]
+    ai_assistant: Literal[False]
+    voice_input: Literal[False]
+    document_scan: Literal[False]
+    verified_identity: bool
+    demo_fixtures: bool
+
+
+def demo_enabled() -> bool:
+    return os.getenv("VAYAD_DEMO_FIXTURES") == "1" and os.getenv("VERCEL_ENV") != "production"
+
+
+@app.get("/api/v1/capabilities", operation_id="getCapabilities")
+def capabilities(request: Request) -> Capabilities:
+    return Capabilities(mode="draft-only", issuance=False, email_live=False, payments_live=False,
+                        ai_assistant=False, voice_input=False, document_scan=False,
+                        verified_identity=request.app.state.jwt_config is not None and
+                        request.app.state.membership_resolver is not None,
+                        demo_fixtures=demo_enabled())
+
+
+class SchedulePreviewRequest(StrictModel):
+    rule: RuleDefinition
+    issue_date: IsoDate
+    due_date: IsoDate
+    approved_at: IsoDateTime
+
+
+class SchedulePreview(StrictModel):
+    digest: str
+    occurrences: list[Occurrence]
+
+
+@app.post("/api/v1/automation/preview", operation_id="previewSchedule")
+def preview_schedule(body: SchedulePreviewRequest) -> SchedulePreview:
+    if body.approved_at.tzinfo is None or body.due_date < body.issue_date:
+        raise HTTPException(422, "Invalid schedule dates")
+    try:
+        occ = schedule(body.rule, issue_date=body.issue_date, due_date=body.due_date,
+                       approved_at=body.approved_at)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return SchedulePreview(digest=body.rule.digest(), occurrences=occ)
+
+
+class ScenarioFacts(StrictModel):
+    payment_status: Literal["unpaid", "partially_paid", "paid", "overpaid"]
+    outstanding_minor: int
+    overdue: bool
+    days_past_due: int
+    disputed: bool = False
+    extension_requested: bool = False
+    payment_pending: bool = False
+    proof_pending: bool = False
+    recipient_valid: bool = True
+    connection_healthy: bool = True
+    reply_observed: bool = False
+    invoice_issued: bool = True
+    sends_so_far: int = 0
+
+
+class SimulationRequest(StrictModel):
+    rule: RuleDefinition
+    facts: ScenarioFacts
+
+
+class SimulatedStep(StrictModel):
+    step: str
+    branch: str
+    action: Action
+    blocked_by_safety: str | None
+
+
+@app.post("/api/v1/automation/simulate", operation_id="simulateRule")
+def simulate(body: SimulationRequest) -> list[SimulatedStep]:
+    """Dry run with synthetic facts. Sends nothing and stores nothing."""
+    facts = body.facts.model_dump()
+    out = []
+    for step in body.rule.steps:
+        action, branch = choose(step, facts)
+        block = None
+        if action.startswith("send_"):
+            if facts["payment_status"] in ("paid", "overpaid"):
+                block = "invoice paid"
+            elif facts["disputed"]:
+                block = "invoice disputed"
+            elif not facts["connection_healthy"]:
+                block = "email connection unavailable"
+            elif not facts["recipient_valid"]:
+                block = "recipient invalid or opted out"
+        out.append(SimulatedStep(step=step.name, branch=branch, action=action,
+                                 blocked_by_safety=block))
+    return out
+
+
+@app.get("/api/v1/automation/example-rule", operation_id="exampleRule")
+def get_example_rule() -> RuleDefinition:
+    return example_rule()
+
+
+@app.get("/api/v1/demo/workspace", operation_id="demoWorkspace")
+def get_demo_workspace() -> DemoWorkspace:
+    if not demo_enabled():
+        raise HTTPException(404, "Not found")
+    return demo_workspace()
 
 
 app.include_router(router)

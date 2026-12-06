@@ -4,6 +4,111 @@
  */
 
 export interface paths {
+    "/api/v1/automation/example-rule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Example Rule */
+        get: operations["exampleRule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/automation/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Schedule */
+        post: operations["previewSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/automation/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate
+         * @description Dry run with synthetic facts. Sends nothing and stores nothing.
+         */
+        post: operations["simulateRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capabilities */
+        get: operations["getCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demo/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Demo Workspace */
+        get: operations["demoWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/draft/invoice-totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Invoice Totals */
+        post: operations["invoiceTotals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/draft/quote": {
         parameters: {
             query?: never;
@@ -127,6 +232,68 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** All */
+        "All-Input": {
+            /** All */
+            all: (components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Input"] | components["schemas"]["AnyOf-Input"] | components["schemas"]["Not-Input"])[];
+        };
+        /** All */
+        "All-Output": {
+            /** All */
+            all: (components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Output"] | components["schemas"]["AnyOf-Output"] | components["schemas"]["Not-Output"])[];
+        };
+        /** AnyOf */
+        "AnyOf-Input": {
+            /** Any */
+            any: (components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Input"] | components["schemas"]["AnyOf-Input"] | components["schemas"]["Not-Input"])[];
+        };
+        /** AnyOf */
+        "AnyOf-Output": {
+            /** Any */
+            any: (components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Output"] | components["schemas"]["AnyOf-Output"] | components["schemas"]["Not-Output"])[];
+        };
+        /** Capabilities */
+        Capabilities: {
+            /**
+             * Ai Assistant
+             * @constant
+             */
+            ai_assistant: false;
+            /** Demo Fixtures */
+            demo_fixtures: boolean;
+            /**
+             * Document Scan
+             * @constant
+             */
+            document_scan: false;
+            /**
+             * Email Live
+             * @constant
+             */
+            email_live: false;
+            /**
+             * Issuance
+             * @constant
+             */
+            issuance: false;
+            /**
+             * Mode
+             * @constant
+             */
+            mode: "draft-only";
+            /**
+             * Payments Live
+             * @constant
+             */
+            payments_live: false;
+            /** Verified Identity */
+            verified_identity: boolean;
+            /**
+             * Voice Input
+             * @constant
+             */
+            voice_input: false;
+        };
         /** Catalog */
         Catalog: {
             /**
@@ -143,6 +310,165 @@ export interface components {
             mode: "draft-only";
             /** Templates */
             templates: components["schemas"]["Selection"][];
+        };
+        /** Clause */
+        "Clause-Input": {
+            /**
+             * Then
+             * @enum {string}
+             */
+            then: "send_invoice" | "send_reminder" | "send_due_notice" | "send_final_notice" | "notify_owner" | "request_review" | "record_activity" | "stop";
+            /** When */
+            when: components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Input"] | components["schemas"]["AnyOf-Input"] | components["schemas"]["Not-Input"];
+        };
+        /** Clause */
+        "Clause-Output": {
+            /**
+             * Then
+             * @enum {string}
+             */
+            then: "send_invoice" | "send_reminder" | "send_due_notice" | "send_final_notice" | "notify_owner" | "request_review" | "record_activity" | "stop";
+            /** When */
+            when: components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Output"] | components["schemas"]["AnyOf-Output"] | components["schemas"]["Not-Output"];
+        };
+        /** Compare */
+        Compare: {
+            /**
+             * Fact
+             * @enum {string}
+             */
+            fact: "outstanding_minor" | "sends_so_far" | "days_past_due";
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "gt" | "gte" | "lt" | "lte" | "eq";
+            /** Value */
+            value: number;
+        };
+        /** CurrencyTotals */
+        CurrencyTotals: {
+            /** Collected Minor */
+            collected_minor: number;
+            /** Collection Rate Bp */
+            collection_rate_bp: number;
+            /** Currency */
+            currency: string;
+            /** Due Soon Minor */
+            due_soon_minor: number;
+            /** Invoiced Minor */
+            invoiced_minor: number;
+            /** Outstanding Minor */
+            outstanding_minor: number;
+            /** Overdue Minor */
+            overdue_minor: number;
+        };
+        /** DemoActivity */
+        DemoActivity: {
+            /** At */
+            at: string;
+            /** Certainty */
+            certainty: string;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Kind */
+            kind: string;
+            /** Source */
+            source: string;
+            /** Summary */
+            summary: string;
+        };
+        /** DemoClient */
+        DemoClient: {
+            /** Activity */
+            activity: components["schemas"]["DemoActivity"][];
+            /** Collected Minor */
+            collected_minor: number;
+            /** Email */
+            email: string;
+            /** Id */
+            id: string;
+            /** Invoice Count */
+            invoice_count: number;
+            /** Invoiced Minor */
+            invoiced_minor: number;
+            /** Name */
+            name: string;
+            /** Outstanding Minor */
+            outstanding_minor: number;
+            /** Overdue Minor */
+            overdue_minor: number;
+        };
+        /** DemoInvoice */
+        DemoInvoice: {
+            /**
+             * Automation
+             * @enum {string}
+             */
+            automation: "none" | "active" | "paused" | "stopped" | "completed";
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Delivery
+             * @enum {string}
+             */
+            delivery: "none" | "provider_accepted" | "bounced" | "unknown";
+            /** Due Date */
+            due_date: string;
+            /** Id */
+            id: string;
+            /** Issue Date */
+            issue_date: string;
+            /**
+             * Lifecycle
+             * @enum {string}
+             */
+            lifecycle: "draft" | "issued" | "void";
+            /** Next Send Local */
+            next_send_local: string | null;
+            /** Number */
+            number: string;
+            /** Outstanding Minor */
+            outstanding_minor: number;
+            /** Overdue */
+            overdue: boolean;
+            /** Paid Minor */
+            paid_minor: number;
+            /** Payment Status */
+            payment_status: string;
+            /** Total Minor */
+            total_minor: number;
+        };
+        /** DemoWorkspace */
+        DemoWorkspace: {
+            /** Active Clients */
+            active_clients: number;
+            /** As Of */
+            as_of: string;
+            /** Clients */
+            clients: components["schemas"]["DemoClient"][];
+            /** Exceptions */
+            exceptions: components["schemas"]["DemoActivity"][];
+            /** Invoices */
+            invoices: components["schemas"]["DemoInvoice"][];
+            /**
+             * Label
+             * @default Fictional sample data
+             * @constant
+             */
+            label: "Fictional sample data";
+            /** Timezone */
+            timezone: string;
+            /** Totals */
+            totals: components["schemas"]["CurrencyTotals"][];
+            /** Upcoming */
+            upcoming: components["schemas"]["Upcoming"][];
+            /** Workspace Name */
+            workspace_name: string;
         };
         /** Design */
         Design: {
@@ -208,6 +534,30 @@ export interface components {
              */
             tax_basis_points: number;
         };
+        /** InvoiceDraftInput */
+        InvoiceDraftInput: {
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "PHP" | "USD" | "EUR" | "JPY";
+            /** Due Date */
+            due_date?: string | null;
+            /** Issue Date */
+            issue_date?: string | null;
+            /** Items */
+            items: components["schemas"]["InvoiceLineInput"][];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Terms
+             * @default
+             */
+            terms: string;
+        };
         /** InvoiceLine */
         InvoiceLine: {
             /** Description */
@@ -217,12 +567,155 @@ export interface components {
             /** Unit Price */
             unit_price: string;
         };
+        /** InvoiceLineInput */
+        InvoiceLineInput: {
+            /** Description */
+            description: string;
+            /**
+             * Discount Percent
+             * @default 0
+             */
+            discount_percent: string;
+            /** Quantity */
+            quantity: string;
+            /**
+             * Tax Percent
+             * @default 0
+             */
+            tax_percent: string;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /** Unit Price */
+            unit_price: string;
+        };
+        /** InvoiceTotals */
+        InvoiceTotals: {
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "PHP" | "USD" | "EUR" | "JPY";
+            /** Discount Total */
+            discount_total: string;
+            /**
+             * Kind
+             * @default provisional
+             * @constant
+             */
+            kind: "provisional";
+            /** Lines */
+            lines: components["schemas"]["LineTotal"][];
+            /** Subtotal */
+            subtotal: string;
+            /** Tax Total */
+            tax_total: string;
+            /** Taxable Total */
+            taxable_total: string;
+            /** Total */
+            total: string;
+        };
+        /** IsTrue */
+        IsTrue: {
+            /**
+             * Equals
+             * @default true
+             */
+            equals: boolean;
+            /**
+             * Fact
+             * @enum {string}
+             */
+            fact: "overdue" | "disputed" | "extension_requested" | "payment_pending" | "proof_pending" | "recipient_valid" | "connection_healthy" | "reply_observed" | "invoice_issued";
+        };
         /** Line */
         Line: {
             /** Quantity */
             quantity: string;
             /** Unit Price */
             unit_price: string;
+        };
+        /** LineTotal */
+        LineTotal: {
+            /** Discount */
+            discount: string;
+            /** Gross */
+            gross: string;
+            /** Net */
+            net: string;
+            /** Tax */
+            tax: string;
+            /** Total */
+            total: string;
+        };
+        /** Not */
+        "Not-Input": {
+            /** Not */
+            not: components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Input"] | components["schemas"]["AnyOf-Input"] | components["schemas"]["Not-Input"];
+        };
+        /** Not */
+        "Not-Output": {
+            /** Not */
+            not: components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Output"] | components["schemas"]["AnyOf-Output"] | components["schemas"]["Not-Output"];
+        };
+        /** Occurrence */
+        Occurrence: {
+            /** Local */
+            local: string;
+            /** Note */
+            note: string;
+            /** Step Index */
+            step_index: number;
+            /** Step Name */
+            step_name: string;
+            /** Utc */
+            utc: string;
+        };
+        /** Policy */
+        Policy: {
+            /**
+             * Acknowledge Payment
+             * @default false
+             */
+            acknowledge_payment: boolean;
+            /**
+             * Business Days Only
+             * @default false
+             */
+            business_days_only: boolean;
+            /**
+             * Include Owner Email
+             * @default true
+             */
+            include_owner_email: boolean;
+            /**
+             * Include Owner Phone
+             * @default false
+             */
+            include_owner_phone: boolean;
+            /**
+             * Include Payment Link
+             * @default true
+             */
+            include_payment_link: boolean;
+            /**
+             * Max Sends
+             * @default 5
+             */
+            max_sends: number;
+            /**
+             * Min Spacing Hours
+             * @default 20
+             */
+            min_spacing_hours: number;
+            /**
+             * Missed Run Grace Hours
+             * @default 6
+             */
+            missed_run_grace_hours: number;
+            quiet_hours?: components["schemas"]["QuietHours"] | null;
         };
         /** Preview */
         Preview: {
@@ -242,6 +735,13 @@ export interface components {
             /** Total */
             total: string;
         };
+        /** QuietHours */
+        QuietHours: {
+            /** End */
+            end: string;
+            /** Start */
+            start: string;
+        };
         /** QuoteResult */
         QuoteResult: {
             /**
@@ -259,6 +759,147 @@ export interface components {
             /** Subtotal */
             subtotal: string;
         };
+        /** RuleDefinition */
+        "RuleDefinition-Input": {
+            /** Name */
+            name: string;
+            /**
+             * @default {
+             *       "acknowledge_payment": false,
+             *       "business_days_only": false,
+             *       "include_owner_email": true,
+             *       "include_owner_phone": false,
+             *       "include_payment_link": true,
+             *       "max_sends": 5,
+             *       "min_spacing_hours": 20,
+             *       "missed_run_grace_hours": 6
+             *     }
+             */
+            policy: components["schemas"]["Policy"];
+            /** Steps */
+            steps: components["schemas"]["Step-Input"][];
+            /** Timezone */
+            timezone: string;
+        };
+        /** RuleDefinition */
+        "RuleDefinition-Output": {
+            /** Name */
+            name: string;
+            /**
+             * @default {
+             *       "acknowledge_payment": false,
+             *       "business_days_only": false,
+             *       "include_owner_email": true,
+             *       "include_owner_phone": false,
+             *       "include_payment_link": true,
+             *       "max_sends": 5,
+             *       "min_spacing_hours": 20,
+             *       "missed_run_grace_hours": 6
+             *     }
+             */
+            policy: components["schemas"]["Policy"];
+            /** Steps */
+            steps: components["schemas"]["Step-Output"][];
+            /** Timezone */
+            timezone: string;
+        };
+        /** ScenarioFacts */
+        ScenarioFacts: {
+            /**
+             * Connection Healthy
+             * @default true
+             */
+            connection_healthy: boolean;
+            /** Days Past Due */
+            days_past_due: number;
+            /**
+             * Disputed
+             * @default false
+             */
+            disputed: boolean;
+            /**
+             * Extension Requested
+             * @default false
+             */
+            extension_requested: boolean;
+            /**
+             * Invoice Issued
+             * @default true
+             */
+            invoice_issued: boolean;
+            /** Outstanding Minor */
+            outstanding_minor: number;
+            /** Overdue */
+            overdue: boolean;
+            /**
+             * Payment Pending
+             * @default false
+             */
+            payment_pending: boolean;
+            /**
+             * Payment Status
+             * @enum {string}
+             */
+            payment_status: "unpaid" | "partially_paid" | "paid" | "overpaid";
+            /**
+             * Proof Pending
+             * @default false
+             */
+            proof_pending: boolean;
+            /**
+             * Recipient Valid
+             * @default true
+             */
+            recipient_valid: boolean;
+            /**
+             * Reply Observed
+             * @default false
+             */
+            reply_observed: boolean;
+            /**
+             * Sends So Far
+             * @default 0
+             */
+            sends_so_far: number;
+        };
+        /** Schedule */
+        Schedule: {
+            /**
+             * Anchor
+             * @enum {string}
+             */
+            anchor: "due_date" | "issue_date" | "approval";
+            /** Local Time */
+            local_time: string;
+            /** Offset Days */
+            offset_days: number;
+        };
+        /** SchedulePreview */
+        SchedulePreview: {
+            /** Digest */
+            digest: string;
+            /** Occurrences */
+            occurrences: components["schemas"]["Occurrence"][];
+        };
+        /** SchedulePreviewRequest */
+        SchedulePreviewRequest: {
+            /**
+             * Approved At
+             * Format: date-time
+             */
+            approved_at: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Issue Date
+             * Format: date
+             */
+            issue_date: string;
+            rule: components["schemas"]["RuleDefinition-Input"];
+        };
         /** Selection */
         Selection: {
             /** Can Apply */
@@ -273,6 +914,74 @@ export interface components {
              * @enum {string}
              */
             tier: "free" | "premium";
+        };
+        /** SimulatedStep */
+        SimulatedStep: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "send_invoice" | "send_reminder" | "send_due_notice" | "send_final_notice" | "notify_owner" | "request_review" | "record_activity" | "stop";
+            /** Blocked By Safety */
+            blocked_by_safety: string | null;
+            /** Branch */
+            branch: string;
+            /** Step */
+            step: string;
+        };
+        /** SimulationRequest */
+        SimulationRequest: {
+            facts: components["schemas"]["ScenarioFacts"];
+            rule: components["schemas"]["RuleDefinition-Input"];
+        };
+        /** StatusIs */
+        StatusIs: {
+            /** Any Of */
+            any_of: ("unpaid" | "partially_paid" | "paid" | "overpaid")[];
+            /**
+             * Fact
+             * @constant
+             */
+            fact: "payment_status";
+        };
+        /** Step */
+        "Step-Input": {
+            /** Clauses */
+            clauses?: components["schemas"]["Clause-Input"][];
+            /** Name */
+            name: string;
+            /**
+             * Otherwise
+             * @default record_activity
+             * @enum {string}
+             */
+            otherwise: "send_invoice" | "send_reminder" | "send_due_notice" | "send_final_notice" | "notify_owner" | "request_review" | "record_activity" | "stop";
+            schedule: components["schemas"]["Schedule"];
+        };
+        /** Step */
+        "Step-Output": {
+            /** Clauses */
+            clauses?: components["schemas"]["Clause-Output"][];
+            /** Name */
+            name: string;
+            /**
+             * Otherwise
+             * @default record_activity
+             * @enum {string}
+             */
+            otherwise: "send_invoice" | "send_reminder" | "send_due_notice" | "send_final_notice" | "notify_owner" | "request_review" | "record_activity" | "stop";
+            schedule: components["schemas"]["Schedule"];
+        };
+        /** Upcoming */
+        Upcoming: {
+            /** Client Name */
+            client_name: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Local */
+            local: string;
+            /** Step */
+            step: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -296,6 +1005,165 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    exampleRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDefinition-Output"];
+                };
+            };
+        };
+    };
+    previewSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchedulePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    simulateRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulatedStep"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capabilities"];
+                };
+            };
+        };
+    };
+    demoWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoWorkspace"];
+                };
+            };
+        };
+    };
+    invoiceTotals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceDraftInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceTotals"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     quoteDraft: {
         parameters: {
             query?: never;

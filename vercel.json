@@ -18,7 +18,8 @@
     "deploymentEnabled": {
       "feat/invoice-draft-foundation": false,
       "feat/invoice-template-library": false,
-      "feat/production-integration": false
+      "feat/production-integration": false,
+      "claude/ecstatic-maxwell-bxz9xv": false
     }
   },
   "headers": [

@@ -1,0 +1,501 @@
+"""Durable collection worker: claim/lease, guards, branch evaluation, outbox and retries.
+
+Execution semantics (mirrored by the SQL schema):
+* Jobs are created transactionally per (workspace, invoice, rule version, step, occurrence,
+  action) idempotency key; re-enrolment never duplicates a job.
+* Workers claim due jobs under a lease. An expired lease is reclaimable; a job that already
+  reached ``dispatch_pending`` is never blindly re-sent: the provider is asked first and, if
+  it cannot answer, the job is held as ``unknown`` for owner review.
+* Guards run at claim time and again immediately before dispatch. A payment verified before
+  the second guard prevents the send. A send already handed to the provider cannot be
+  recalled; that race is recorded honestly. Exactly-once external delivery is not claimed.
+* Technical transport retries (bounded, exponential backoff with jitter, Retry-After) are
+  separate from the owner's business follow-up schedule.
+"""
+from __future__ import annotations
+
+import hashlib
+import random
+import secrets
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from typing import Literal
+from zoneinfo import ZoneInfo
+
+from .automation import Action, Facts, RuleDefinition, choose, schedule
+from .invoicing import is_overdue, payment_status
+from .mail import (
+    Accepted,
+    Ambiguous,
+    EmailProvider,
+    Message,
+    Permanent,
+    SendResult,
+    Transient,
+    compose,
+    valid_email,
+)
+from .payments import paid_minor
+from .store import TERMINAL_JOB_STATES, Assignment, Job, State, Store
+
+LEASE = timedelta(minutes=5)
+MAX_TRANSPORT_ATTEMPTS = 5
+BACKOFF_BASE = timedelta(seconds=30)
+BACKOFF_CAP = timedelta(hours=2)
+
+
+def job_key(workspace: str, invoice: str, version: str, step: int, occurrence: int,
+            action: str) -> str:
+    raw = "|".join((workspace, invoice, version, str(step), str(occurrence), action))
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def money_text(minor: int, currency: str) -> str:
+    digits = 0 if currency == "JPY" else 2
+    symbol = {"PHP": "₱", "USD": "$", "EUR": "€", "JPY": "¥"}.get(currency, currency + " ")
+    value = minor / (10 ** digits) if digits else minor
+    return f"{symbol}{value:,.{digits}f}"
+
+
+@dataclass
+class Engine:
+    store: Store
+    providers: dict[str, EmailProvider]
+    portal_base: str = "https://pay.example.invalid"
+    live_providers: frozenset[str] = frozenset({"fake"})
+    rng: random.Random = field(default_factory=lambda: random.Random(7))
+    portal_tokens: dict[str, str] = field(default_factory=dict)  # invoice -> token (server only)
+
+    # ---- Owner actions ----------------------------------------------------------------------
+
+    def approve(self, workspace_id: str, rule: RuleDefinition, *, actor: str,
+                now: datetime) -> str:
+        with self.store.transaction() as s:
+            self._require_role(s, workspace_id, actor, {"owner", "admin"})
+            version_id = "rv_" + rule.digest()[:24]
+            if version_id not in s.rule_versions:
+                s.rule_versions[version_id] = {"workspace_id": workspace_id, "rule": rule,
+                                               "approved_by": actor, "approved_at": now,
+                                               "status": "active"}
+            self.store.audit(s, workspace_id=workspace_id, actor=actor, action="rule.approve",
+                             at=now, detail={"version": version_id, "digest": rule.digest()})
+            return version_id
+
+    def assign(self, workspace_id: str, invoice_id: str, version_id: str, connection_id: str,
+               *, actor: str, now: datetime) -> str:
+        with self.store.transaction() as s:
+            self._require_role(s, workspace_id, actor, {"owner", "admin"})
+            inv = s.invoices[invoice_id]
+            version = s.rule_versions[version_id]
+            conn = s.connections[connection_id]
+            if inv.workspace_id != workspace_id or version["workspace_id"] != workspace_id or \
+                    conn.workspace_id != workspace_id:
+                raise PermissionError("Cross-workspace reference")
+            if inv.lifecycle != "issued":
+                raise ValueError("Only issued invoices can be automated")
+            if any(a.invoice_id == invoice_id and a.status in ("active", "paused")
+                   for a in s.assignments.values()):
+                raise ValueError("Invoice already has an active workflow")
+            assignment = Assignment("as_" + secrets.token_hex(8), workspace_id, invoice_id,
+                                    version_id, connection_id)
+            s.assignments[assignment.id] = assignment
+            self._enqueue_steps(s, assignment, version["rule"], now, occurrence=0,
+                                only_steps=None)
+            self.store.audit(s, workspace_id=workspace_id, actor=actor, action="workflow.assign",
+                             at=now, detail={"invoice_id": invoice_id, "version": version_id})
+            self.store.record(s, workspace_id=workspace_id, client_id=inv.client_id,
+                              invoice_id=inv.id, at=now, kind="automation.enabled",
+                              summary=f"Workflow '{version['rule'].name}' enabled",
+                              source="owner", certainty="verified", actor=actor)
+            return assignment.id
+
+    def _enqueue_steps(self, s: State, a: Assignment, rule: RuleDefinition, now: datetime, *,
+                       occurrence: int, only_steps: set[int] | None) -> None:
+        inv = s.invoices[a.invoice_id]
+        approved_at = s.rule_versions[a.rule_version_id]["approved_at"]
+        grace = timedelta(hours=rule.policy.missed_run_grace_hours)
+        for occ in schedule(rule, issue_date=inv.issue_date, due_date=inv.due_date,
+                            approved_at=approved_at):
+            if only_steps is not None and occ.step_index not in only_steps:
+                continue
+            run_at = datetime.fromisoformat(occ.utc)
+            step = rule.steps[occ.step_index]
+            job = Job("job_" + secrets.token_hex(8), a.workspace_id, a.invoice_id, a.id,
+                      a.rule_version_id, occ.step_index, occurrence, run_at, occ.local,
+                      job_key(a.workspace_id, a.invoice_id, a.rule_version_id, occ.step_index,
+                              occurrence, "step"), action=step.name)
+            if run_at < now - grace:
+                job.state, job.reason = "skipped", "missed: scheduled time already passed"
+            elif run_at < now:
+                job.run_at = now
+            self.store.add_job(s, job)
+
+    def change_due_date(self, invoice_id: str, new_due: date, *, actor: str, now: datetime) -> None:
+        """Owner-granted extension: pending steps move; executed steps are never re-run."""
+        with self.store.transaction() as s:
+            inv = s.invoices[invoice_id]
+            self._require_role(s, inv.workspace_id, actor, {"owner", "admin"})
+            if new_due < inv.issue_date:
+                raise ValueError("Due date cannot precede the issue date")
+            old = inv.due_date
+            inv.due_date, inv.extension_requested = new_due, False
+            for a in s.assignments.values():
+                if a.invoice_id != invoice_id or a.status not in ("active", "paused"):
+                    continue
+                pending = [j for j in s.jobs.values() if j.assignment_id == a.id and
+                           j.state in ("scheduled", "retry_scheduled", "leased")]
+                steps = {j.step_index for j in pending}
+                occurrence = max((j.occurrence for j in s.jobs.values()
+                                  if j.assignment_id == a.id), default=0) + 1
+                for j in pending:
+                    j.state, j.reason, j.lease_owner = "cancelled", "due date changed", None
+                rule = s.rule_versions[a.rule_version_id]["rule"]
+                self._enqueue_steps(s, a, rule, now, occurrence=occurrence, only_steps=steps)
+            self.store.audit(s, workspace_id=inv.workspace_id, actor=actor,
+                             action="invoice.due_date_changed", at=now,
+                             detail={"from": old.isoformat(), "to": new_due.isoformat()})
+            self.store.record(s, workspace_id=inv.workspace_id, client_id=inv.client_id,
+                              invoice_id=inv.id, at=now, kind="invoice.extension",
+                              summary=f"Due date moved from {old} to {new_due}",
+                              source="owner", certainty="owner_recorded", actor=actor)
+
+    def set_paused(self, assignment_id: str, paused: bool, *, actor: str, now: datetime) -> None:
+        with self.store.transaction() as s:
+            a = s.assignments[assignment_id]
+            self._require_role(s, a.workspace_id, actor, {"owner", "admin"})
+            if a.status not in ("active", "paused"):
+                raise ValueError("Workflow has finished")
+            a.status, a.stop_reason = ("paused", "owner") if paused else ("active", "")
+            if not paused:
+                rule = s.rule_versions[a.rule_version_id]["rule"]
+                grace = timedelta(hours=rule.policy.missed_run_grace_hours)
+                for j in s.jobs.values():
+                    if j.assignment_id == a.id and j.state == "scheduled" and \
+                            j.run_at < now - grace:
+                        j.state, j.reason = "skipped", "missed while paused"
+            inv = s.invoices[a.invoice_id]
+            self.store.record(s, workspace_id=a.workspace_id, client_id=inv.client_id,
+                              invoice_id=inv.id, at=now,
+                              kind="automation.paused" if paused else "automation.resumed",
+                              summary="Workflow paused by owner" if paused else
+                              "Workflow resumed by owner", source="owner",
+                              certainty="verified", actor=actor)
+
+    def revoke_connection(self, connection_id: str, *, actor: str, now: datetime) -> None:
+        with self.store.transaction() as s:
+            conn = s.connections[connection_id]
+            self._require_role(s, conn.workspace_id, actor, {"owner", "admin"})
+            conn.status = "revoked"
+            for a in s.assignments.values():
+                if a.connection_id == connection_id and a.status == "active":
+                    a.status, a.stop_reason = "paused", "connection revoked"
+            self.store.audit(s, workspace_id=conn.workspace_id, actor=actor,
+                             action="connection.revoke", at=now, detail={"id": connection_id})
+
+    # ---- Worker -----------------------------------------------------------------------------
+
+    def claim(self, worker: str, now: datetime, limit: int = 20) -> list[str]:
+        """Equivalent of ``SELECT ... FOR UPDATE SKIP LOCKED`` then lease update."""
+        with self.store.transaction() as s:
+            due = sorted((j for j in s.jobs.values() if self._claimable(j, now)),
+                         key=lambda j: (j.run_at, j.id))[:limit]
+            for j in due:
+                if j.state == "leased" or (j.state == "dispatch_pending"):
+                    j.reason = "lease recovered"
+                if j.state != "dispatch_pending":
+                    j.state = "leased"
+                j.lease_owner, j.lease_until = worker, now + LEASE
+            return [j.id for j in due]
+
+    @staticmethod
+    def _claimable(j: Job, now: datetime) -> bool:
+        if j.state == "scheduled":
+            return j.run_at <= now
+        if j.state == "retry_scheduled":
+            return j.next_attempt_at is not None and j.next_attempt_at <= now
+        if j.state in ("leased", "dispatch_pending"):
+            return j.lease_until is not None and j.lease_until < now
+        return False
+
+    def run(self, job_id: str, worker: str, now: datetime) -> str:
+        with self.store.transaction() as s:
+            job = s.jobs[job_id]
+            if job.lease_owner != worker or job.state in TERMINAL_JOB_STATES:
+                return "not-owner"
+            if job.state == "dispatch_pending":
+                return self._recover_dispatch(s, job, now)
+            decision = self._decide(s, job, now)
+            if decision is None:
+                return job.state
+            message, provider_name, token_ref = decision
+            job.state, job.message_digest = "dispatch_pending", message.digest
+            s.outbox[job.idempotency_key] = {"job_id": job.id, "digest": message.digest,
+                                             "state": "dispatch_pending", "at": now}
+        # Fresh guard immediately before the external call.
+        with self.store.transaction() as s:
+            job = s.jobs[job_id]
+            block = self._hard_block(s, job, now, send=job.action != "send_acknowledgment")
+            if block or job.lease_owner != worker:
+                job.state, job.reason = "cancelled", block or "lease lost before dispatch"
+                s.outbox[job.idempotency_key]["state"] = "cancelled"
+                self._note(s, job, now, "automation.skipped", f"Send cancelled: {job.reason}")
+                return job.state
+        result = self.providers[provider_name].send(message, token_ref)
+        with self.store.transaction() as s:
+            return self._apply_result(s, s.jobs[job_id], result, now, provider_name)
+
+    def run_due(self, worker: str, now: datetime) -> list[str]:
+        self.sweep_acknowledgments(now)
+        return [self.run(j, worker, now) for j in self.claim(worker, now)]
+
+    # ---- Decision -----------------------------------------------------------------------------
+
+    def facts(self, s: State, job: Job, now: datetime) -> Facts:
+        inv = s.invoices[job.invoice_id]
+        a = s.assignments[job.assignment_id]
+        client = s.clients[inv.client_id]
+        conn = s.connections[a.connection_id]
+        zone = ZoneInfo(s.rule_versions[a.rule_version_id]["rule"].timezone)
+        today = now.astimezone(zone).date()
+        paid = paid_minor(s, inv.id)
+        outstanding = max(inv.total_minor - paid, 0)
+        return {
+            "payment_status": payment_status(inv.total_minor, paid),
+            "outstanding_minor": outstanding,
+            "overdue": is_overdue(lifecycle=inv.lifecycle, due_date=inv.due_date,
+                                  outstanding_minor=outstanding, today=today),
+            "days_past_due": max((today - inv.due_date).days, 0),
+            "disputed": inv.disputed,
+            "extension_requested": inv.extension_requested,
+            "payment_pending": any(p["invoice_id"] == inv.id and p["status"] == "pending"
+                                   for p in s.payments.values()),
+            "proof_pending": any(p["invoice_id"] == inv.id and p["status"] == "pending_review"
+                                 for p in s.proofs.values()),
+            "recipient_valid": valid_email(client.email) and not client.opted_out and
+            (inv.workspace_id, client.email.lower()) not in s.suppressed,
+            "connection_healthy": conn.status == "connected" and conn.workspace_id == inv.workspace_id,
+            "reply_observed": any(e.invoice_id == inv.id and e.kind == "reply.observed"
+                                  for e in s.activity),
+            "invoice_issued": inv.lifecycle == "issued",
+            "sends_so_far": a.sends,
+        }
+
+    def _hard_block(self, s: State, job: Job, now: datetime, *, send: bool) -> str:
+        """Non-negotiable safety checks, independent of owner branches."""
+        a = s.assignments[job.assignment_id]
+        inv = s.invoices[job.invoice_id]
+        ws = s.workspaces[job.workspace_id]
+        version = s.rule_versions.get(job.rule_version_id)
+        if ws.paused:
+            return "workspace automation paused"
+        if a.status != "active" or job.rule_version_id != a.rule_version_id:
+            return f"workflow {a.status}" + (f" ({a.stop_reason})" if a.stop_reason else "")
+        if version is None or version["status"] != "active" or \
+                version["workspace_id"] != job.workspace_id:
+            return "rule version not active"
+        if inv.lifecycle != "issued":
+            return "invoice is " + inv.lifecycle
+        if not send:
+            return ""
+        f = self.facts(s, job, now)
+        rule: RuleDefinition = version["rule"]
+        conn = s.connections[a.connection_id]
+        if f["payment_status"] in ("paid", "overpaid"):
+            return "invoice paid"
+        if f["disputed"]:
+            return "invoice disputed"
+        if f["proof_pending"]:
+            return "payment proof pending review"
+        if not f["connection_healthy"]:
+            return f"email connection {conn.status}"
+        if conn.provider not in self.live_providers:
+            return f"{conn.provider} sending not enabled"
+        if not f["recipient_valid"]:
+            return "recipient invalid, opted out or suppressed"
+        if a.sends >= rule.policy.max_sends:
+            return "send limit reached"
+        if a.last_sent_at and now - a.last_sent_at < timedelta(hours=rule.policy.min_spacing_hours):
+            return "minimum spacing not reached"
+        return ""
+
+    def _decide(self, s: State, job: Job, now: datetime) -> tuple[Message, str, str] | None:
+        block = self._hard_block(s, job, now, send=False)
+        if block:
+            job.state, job.reason = "cancelled" if "paid" in block else "skipped", block
+            self._note(s, job, now, "automation.skipped", f"Step skipped: {block}")
+            return None
+        a = s.assignments[job.assignment_id]
+        rule: RuleDefinition = s.rule_versions[a.rule_version_id]["rule"]
+        if job.action == "send_acknowledgment":
+            action: Action | Literal["send_acknowledgment"] = "send_acknowledgment"
+            branch = "ack"
+        else:
+            step = rule.steps[job.step_index]
+            action, branch = choose(step, self.facts(s, job, now))
+        job.reason = f"{branch} -> {action}"
+        if action == "stop":
+            a.status, a.stop_reason = "stopped", "workflow stop branch"
+            job.state = "completed"
+            self._note(s, job, now, "automation.stopped", "Workflow stopped by its own branch")
+            return None
+        if action in ("record_activity", "notify_owner", "request_review"):
+            job.state = "completed"
+            f = self.facts(s, job, now)
+            text = {"record_activity": "No verified payment recorded" if f["outstanding_minor"]
+                    else "Checked: nothing to send",
+                    "notify_owner": "Owner notified", "request_review":
+                    "Owner review requested"}[action]
+            if action == "record_activity" and f["outstanding_minor"] and not f["reply_observed"]:
+                text += "; no client response observed (not proof the email was unread)"
+            self._note(s, job, now, f"automation.{action}", text)
+            self._maybe_finish(s, a, now)
+            return None
+        is_ack = action == "send_acknowledgment"
+        block = "" if is_ack else self._hard_block(s, job, now, send=True)
+        if is_ack:
+            conn = s.connections[a.connection_id]
+            if conn.status != "connected" or conn.provider not in self.live_providers:
+                block = "email connection unavailable for acknowledgment"
+        if block:
+            job.state, job.reason = "cancelled" if "paid" in block else "skipped", block
+            self._note(s, job, now, "automation.skipped", f"Send skipped: {block}")
+            if "connection" in block and not is_ack:
+                a.status, a.stop_reason = "paused", block
+            return None
+        inv = s.invoices[job.invoice_id]
+        client = s.clients[inv.client_id]
+        ws = s.workspaces[inv.workspace_id]
+        conn = s.connections[a.connection_id]
+        outstanding = max(inv.total_minor - paid_minor(s, inv.id), 0)
+        token = self.portal_tokens.get(inv.id, "")
+        values = {"client_name": client.name, "invoice_number": inv.number,
+                  "amount_due": money_text(outstanding if not is_ack else inv.total_minor,
+                                           inv.currency),
+                  "due_date": inv.due_date.strftime("%d %B %Y"), "business_name": ws.name,
+                  "business_email": ws.owner_email, "business_phone": ws.owner_phone,
+                  "payment_link": f"{self.portal_base}/pay/{token}" if token and not is_ack else ""}
+        message: Message = compose(action=action, sender=conn.sender, recipient=client.email,
+                                   values=values,
+                                   include_email=rule.policy.include_owner_email,
+                                   include_phone=rule.policy.include_owner_phone,
+                                   include_link=rule.policy.include_payment_link and not is_ack,
+                                   idempotency_key=job.idempotency_key)
+        job.action = action
+        return message, conn.provider, conn.token_ref
+
+    # ---- Outcomes ------------------------------------------------------------------------------
+
+    def _apply_result(self, s: State, job: Job, result: SendResult, now: datetime,
+                      provider: str) -> str:
+        a = s.assignments[job.assignment_id]
+        out = s.outbox[job.idempotency_key]
+        if out["state"] == "provider_accepted":
+            return job.state  # another worker already recorded acceptance
+        if isinstance(result, Accepted):
+            job.state, job.provider_message_id = "provider_accepted", result.provider_message_id
+            out["state"] = "provider_accepted"
+            if job.action != "send_acknowledgment":
+                a.sends += 1
+                a.last_sent_at = now
+            self._note(s, job, now, "email.accepted",
+                       f"{job.action.replace('_', ' ').capitalize()} accepted by {provider} "
+                       "(acceptance is not proof of delivery)", source="provider",
+                       certainty="provider_reported")
+            self._maybe_finish(s, a, now)
+        elif isinstance(result, Transient):
+            job.transport_attempts += 1
+            if job.transport_attempts >= MAX_TRANSPORT_ATTEMPTS:
+                job.state, job.reason = "dead_letter", f"transport failed: {result.reason}"
+                out["state"] = "failed"
+                self._note(s, job, now, "email.failed",
+                           "Sending failed repeatedly; owner review required")
+            else:
+                delay = min(BACKOFF_BASE * (2 ** (job.transport_attempts - 1)), BACKOFF_CAP)
+                delay = delay * (0.5 + self.rng.random() / 2)
+                if result.retry_after_seconds:
+                    delay = max(delay, timedelta(seconds=min(result.retry_after_seconds, 86400)))
+                job.state, job.next_attempt_at = "retry_scheduled", now + delay
+                job.reason = f"transient: {result.reason}"
+                out["state"] = "retry_scheduled"
+        elif isinstance(result, Permanent):
+            job.state, job.reason = "bounced" if result.bounce else "failed", result.reason
+            out["state"] = job.state
+            inv = s.invoices[job.invoice_id]
+            if result.bounce:
+                s.suppressed.add((inv.workspace_id, s.clients[inv.client_id].email.lower()))
+            if "authorization" in result.reason or "disabled" in result.reason:
+                s.connections[a.connection_id].status = "error"
+                a.status, a.stop_reason = "paused", "email connection needs attention"
+            self._note(s, job, now, "email.bounced" if result.bounce else "email.failed",
+                       f"Email not sent: {result.reason}", source="provider",
+                       certainty="provider_reported")
+        else:
+            assert isinstance(result, Ambiguous)
+            return self._recover_dispatch(s, job, now, reason=result.reason)
+        job.lease_owner = job.lease_until = None
+        return job.state
+
+    def _recover_dispatch(self, s: State, job: Job, now: datetime, reason: str = "") -> str:
+        a = s.assignments[job.assignment_id]
+        conn = s.connections[a.connection_id]
+        status, pid = self.providers[conn.provider].lookup(job.idempotency_key, conn.token_ref)
+        if status == "accepted":
+            return self._apply_result(s, job, Accepted(pid or "recovered"), now, conn.provider)
+        if status == "not_found":
+            job.state, job.next_attempt_at = "retry_scheduled", now + BACKOFF_BASE
+            job.transport_attempts += 1
+            s.outbox[job.idempotency_key]["state"] = "retry_scheduled"
+            job.lease_owner = job.lease_until = None
+            return job.state
+        job.state, job.reason = "unknown", f"outcome unknown ({reason or 'lease expired'})"
+        s.outbox[job.idempotency_key]["state"] = "unknown"
+        job.lease_owner = job.lease_until = None
+        self._note(s, job, now, "email.unknown",
+                   "Send outcome unknown; held for owner review instead of re-sending")
+        return job.state
+
+    def _maybe_finish(self, s: State, a: Assignment, now: datetime) -> None:
+        open_jobs = [j for j in s.jobs.values() if j.assignment_id == a.id and
+                     j.state not in TERMINAL_JOB_STATES and j.state != "unknown"]
+        if open_jobs or a.status != "active":
+            return
+        inv = s.invoices[a.invoice_id]
+        if max(inv.total_minor - paid_minor(s, inv.id), 0) > 0:
+            a.status, a.stop_reason = "stopped", "schedule complete; unpaid"
+            self.store.record(s, workspace_id=a.workspace_id, client_id=inv.client_id,
+                              invoice_id=inv.id, at=now, kind="automation.review",
+                              summary="All scheduled steps finished while unpaid; manual review",
+                              source="system", certainty="verified")
+        else:
+            a.status = "completed"
+
+    def sweep_acknowledgments(self, now: datetime) -> None:
+        with self.store.transaction() as s:
+            for a in list(s.assignments.values()):
+                rule: RuleDefinition = s.rule_versions[a.rule_version_id]["rule"]
+                if a.stop_reason != "paid" or not rule.policy.acknowledge_payment:
+                    continue
+                job = Job("job_" + secrets.token_hex(8), a.workspace_id, a.invoice_id, a.id,
+                          a.rule_version_id, -1, 0, now, now.isoformat(),
+                          job_key(a.workspace_id, a.invoice_id, a.rule_version_id, -1, 0, "ack"),
+                          action="send_acknowledgment")
+                if self.store.add_job(s, job):
+                    a.status = "active"  # temporarily, so the ack passes the guard
+                    a.stop_reason = "paid"
+
+    # ---- Helpers ---------------------------------------------------------------------------------
+
+    def _note(self, s: State, job: Job, now: datetime, kind: str, summary: str, *,
+              source: Literal["system", "provider"] = "system",
+              certainty: Literal["verified", "provider_reported"] = "verified") -> None:
+        inv = s.invoices[job.invoice_id]
+        self.store.record(s, workspace_id=inv.workspace_id, client_id=inv.client_id,
+                          invoice_id=inv.id, at=now, kind=kind, summary=summary, source=source,
+                          certainty=certainty, data={"job": job.id, "step": job.step_index,
+                                                     "scheduled_local": job.local_intent})
+
+    @staticmethod
+    def _require_role(s: State, workspace_id: str, actor: str, roles: set[str]) -> None:
+        if not any(m.workspace_id == workspace_id and m.user_id == actor and m.role in roles
+                   for m in s.memberships):
+            raise PermissionError("Not authorized for this workspace")

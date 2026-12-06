@@ -1,13 +1,17 @@
 """Authoritative draft calculations."""
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, Strict, StringConstraints, field_validator
 
 Currency = Literal["PHP", "USD", "EUR"]
 Quantity = Annotated[str, StringConstraints(pattern=r"^(0|[1-9][0-9]{0,5})(\.[0-9]{1,3})?$")]
 Money = Annotated[str, StringConstraints(pattern=r"^(0|[1-9][0-9]{0,6})(\.[0-9]{1,2})?$")]
 CENT = Decimal("0.01")
+# JSON carries ISO-8601 strings; accept them for dates while every other field stays strict.
+IsoDate = Annotated[date, Strict(False)]
+IsoDateTime = Annotated[datetime, Strict(False)]
 
 
 class StrictModel(BaseModel):

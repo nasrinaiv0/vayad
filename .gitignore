@@ -15,3 +15,6 @@ public/branding/
 public/mascots/
 node_modules
 .venv
+
+# Original design references are private: recover locally with tools/recover-design-references.py
+docs/vayad/design-references/**/*.png

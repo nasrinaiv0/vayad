@@ -1,0 +1,379 @@
+"""Payment portal links, QR, signed provider events and ledger reconciliation.
+
+Invariants:
+* A portal link is an opaque 256-bit capability; only its SHA-256 is stored.
+* GET on the portal never creates or mutates payments.
+* Only signature-verified provider events (or owner-recorded payments with an audit actor)
+  change the ledger. Redirects, QR scans, screenshots and emails are never evidence.
+* Each provider event id and provider payment id is processed at most once.
+* Amounts are integer minor units; currencies are never mixed.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import secrets
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any, Literal, Protocol
+from urllib.parse import urlsplit
+
+import segno
+
+from .invoicing import payment_status
+from .store import State, Store
+
+PORTAL_TTL = timedelta(days=60)
+SIGNATURE_TOLERANCE = timedelta(minutes=5)
+MAX_EVENT_BYTES = 65536
+
+
+# ---- Portal capability links --------------------------------------------------------------
+
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def portal_url(base: str, token: str) -> str:
+    parts = urlsplit(base)
+    if parts.scheme != "https" or not parts.hostname or parts.path not in ("", "/") or parts.query:
+        raise ValueError("Portal base must be a bare https origin")
+    return f"https://{parts.hostname}/pay/{token}"
+
+
+def create_portal_link(store: Store, *, workspace_id: str, invoice_id: str, now: datetime,
+                       actor: str) -> str:
+    token = secrets.token_urlsafe(32)
+    with store.transaction() as s:
+        invoice = s.invoices[invoice_id]
+        if invoice.workspace_id != workspace_id or invoice.lifecycle != "issued":
+            raise PermissionError("Invoice is not issued in this workspace")
+        s.portal_links[token_hash(token)] = {
+            "workspace_id": workspace_id, "invoice_id": invoice_id, "created_at": now,
+            "expires_at": now + PORTAL_TTL, "revoked_at": None}
+        store.audit(s, workspace_id=workspace_id, actor=actor, action="portal_link.create",
+                    at=now, detail={"invoice_id": invoice_id})
+    return token
+
+
+def revoke_portal_links(s: State, invoice_id: str, now: datetime) -> None:
+    for link in s.portal_links.values():
+        if link["invoice_id"] == invoice_id and link["revoked_at"] is None:
+            link["revoked_at"] = now
+
+
+@dataclass(frozen=True)
+class PortalView:
+    """Minimal client-facing data: no notes, no other invoices, no internal ids."""
+    business_name: str
+    business_email: str
+    business_phone: str
+    invoice_number: str
+    currency: str
+    total_minor: int
+    paid_minor: int
+    outstanding_minor: int
+    due_date: str
+    status: str
+    pending_verification: bool
+
+
+def resolve_portal(store: Store, token: str, now: datetime) -> PortalView | None:
+    if not 40 <= len(token) <= 64:
+        return None
+    s = store.read()
+    link = s.portal_links.get(token_hash(token))
+    if not link or link["revoked_at"] is not None or now >= link["expires_at"]:
+        return None
+    inv = s.invoices[link["invoice_id"]]
+    ws = s.workspaces[inv.workspace_id]
+    paid = paid_minor(s, inv.id)
+    pending = any(p["invoice_id"] == inv.id and p["status"] == "pending_review"
+                  for p in s.proofs.values())
+    return PortalView(ws.name, ws.owner_email, ws.owner_phone, inv.number, inv.currency,
+                      inv.total_minor, paid, max(inv.total_minor - paid, 0),
+                      inv.due_date.isoformat(),
+                      "void" if inv.lifecycle == "void" else payment_status(inv.total_minor, paid),
+                      pending)
+
+
+def qr_matrix(url: str) -> list[list[bool]]:
+    """Module matrix for client-side SVG rendering (no data: URLs needed under CSP)."""
+    if not url.startswith("https://") or len(url) > 300:
+        raise ValueError("QR payload must be a bounded https URL")
+    code = segno.make_qr(url, error="m")
+    return [[bool(cell) for cell in row] for row in code.matrix]
+
+
+# ---- Provider events -----------------------------------------------------------------------
+
+EventType = Literal["payment.pending", "payment.paid", "payment.failed", "payment.refunded",
+                    "payment.disputed", "payment.dispute_closed"]
+
+
+@dataclass(frozen=True)
+class ProviderEvent:
+    provider: str
+    event_id: str
+    type: EventType
+    payment_id: str
+    portal_reference: str  # token hash of the portal link the checkout was created from
+    amount_minor: int
+    currency: str
+    occurred_at: datetime
+    merchant_id: str
+
+
+class SignatureError(Exception):
+    pass
+
+
+class PaymentProvider(Protocol):
+    name: str
+
+    def verify(self, headers: dict[str, str], body: bytes, now: datetime) -> ProviderEvent: ...
+
+
+def _parse_event(provider: str, body: bytes) -> ProviderEvent:
+    data = json.loads(body)
+    if not isinstance(data, dict):
+        raise SignatureError("Malformed event")
+    allowed = {"payment.pending", "payment.paid", "payment.failed", "payment.refunded",
+               "payment.disputed", "payment.dispute_closed"}
+    kind = data.get("type")
+    amount = data.get("amount_minor")
+    if kind not in allowed or not isinstance(amount, int) or isinstance(amount, bool) or amount < 0:
+        raise SignatureError("Unsupported event")
+    fields = ("id", "payment_id", "reference", "currency", "occurred_at", "merchant_id")
+    if not all(isinstance(data.get(k), str) and 0 < len(data[k]) <= 128 for k in fields):
+        raise SignatureError("Malformed event")
+    occurred = datetime.fromisoformat(data["occurred_at"])
+    if occurred.tzinfo is None:
+        raise SignatureError("Event time must include an offset")
+    return ProviderEvent(provider, data["id"], kind, data["payment_id"], data["reference"],
+                         amount, data["currency"], occurred, data["merchant_id"])
+
+
+class HmacSignedProvider:
+    """Sandbox/fake provider: ``Vayad-Signature: t=<unix>,v1=<hex hmac_sha256(t.body)>``.
+
+    Accepts multiple secrets so a secret can be rotated without dropping events.
+    """
+
+    def __init__(self, name: str, secrets_: list[bytes], header: str = "vayad-signature") -> None:
+        if not secrets_ or any(len(x) < 32 for x in secrets_):
+            raise ValueError("Webhook secrets must be at least 32 bytes")
+        self.name, self._secrets, self._header = name, secrets_, header
+
+    def sign(self, body: bytes, at: datetime, secret: bytes | None = None) -> str:
+        t = str(int(at.timestamp()))
+        mac = hmac.new(secret or self._secrets[0], t.encode() + b"." + body, hashlib.sha256)
+        return f"t={t},v1={mac.hexdigest()}"
+
+    def verify(self, headers: dict[str, str], body: bytes, now: datetime) -> ProviderEvent:
+        if len(body) > MAX_EVENT_BYTES:
+            raise SignatureError("Event too large")
+        raw = {k.lower(): v for k, v in headers.items()}.get(self._header, "")
+        parts = dict(p.split("=", 1) for p in raw.split(",") if "=" in p)
+        t, sig = parts.get("t", ""), parts.get("v1", "")
+        if not t.isdigit() or len(sig) != 64:
+            raise SignatureError("Missing signature")
+        signed_at = datetime.fromtimestamp(int(t), tz=now.tzinfo)
+        if abs(now - signed_at) > SIGNATURE_TOLERANCE:
+            raise SignatureError("Stale signature")
+        payload = t.encode() + b"." + body
+        if not any(hmac.compare_digest(hmac.new(k, payload, hashlib.sha256).hexdigest(), sig)
+                   for k in self._secrets):
+            raise SignatureError("Invalid signature")
+        return _parse_event(self.name, body)
+
+
+# ---- Ledger and reconciliation ---------------------------------------------------------------
+
+Outcome = Literal["applied", "duplicate", "rejected", "review", "recorded"]
+
+
+def paid_minor(s: State, invoice_id: str) -> int:
+    return sum(a["amount_minor"] for a in s.allocations if a["invoice_id"] == invoice_id)
+
+
+def _cancel_collection(s: State, invoice_id: str, reason: str) -> int:
+    """Cancel not-yet-dispatched jobs. In-flight dispatches cannot be recalled."""
+    count = 0
+    for job in s.jobs.values():
+        if job.invoice_id == invoice_id and job.state in ("scheduled", "retry_scheduled", "leased"):
+            if job.action == "send_acknowledgment":
+                continue
+            job.state, job.reason, job.lease_owner, job.lease_until = "cancelled", reason, None, None
+            count += 1
+    for a in s.assignments.values():
+        if a.invoice_id == invoice_id and a.status in ("active", "paused"):
+            a.status, a.stop_reason = "completed" if reason == "paid" else "stopped", reason
+    return count
+
+
+def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
+              now: datetime) -> Outcome:
+    """Apply one verified event atomically. ``merchants`` maps workspace -> merchant id."""
+    with store.transaction() as s:
+        key = (event.provider, event.event_id)
+        if key in s.payment_events:
+            return "duplicate"
+        link = s.portal_links.get(event.portal_reference)
+        inv = s.invoices.get(link["invoice_id"]) if link else None
+        entry: dict[str, Any] = {"type": event.type, "received_at": now, "outcome": "rejected"}
+        s.payment_events[key] = entry
+        if link is None or inv is None:
+            return "rejected"
+        ws_id = inv.workspace_id
+        client = s.clients[inv.client_id]
+        if merchants.get(ws_id) != event.merchant_id:
+            entry["outcome"] = "rejected"
+            store.audit(s, workspace_id=ws_id, actor="provider", action="payment.wrong_merchant",
+                        at=now, detail={"event_id": event.event_id})
+            return "rejected"
+
+        def note(kind: str, summary: str, certainty: Literal["verified", "provider_reported"]
+                 = "verified") -> None:
+            store.record(s, workspace_id=ws_id, client_id=client.id, invoice_id=inv.id, at=now,
+                         kind=kind, summary=summary, source="provider", certainty=certainty,
+                         data={"payment_id": event.payment_id, "amount_minor": event.amount_minor,
+                               "currency": event.currency})
+
+        if event.currency != inv.currency:
+            entry["outcome"] = "review"
+            note("payment.review", f"Payment in {event.currency} needs review", "provider_reported")
+            return "review"
+
+        payment = s.payments.get(event.payment_id)
+        if event.type == "payment.pending":
+            if payment is None:
+                s.payments[event.payment_id] = {"invoice_id": inv.id, "status": "pending",
+                                                "amount_minor": event.amount_minor}
+            entry["outcome"] = "recorded"
+            note("payment.pending", "Payment pending provider confirmation", "provider_reported")
+            return "recorded"
+        if event.type == "payment.failed":
+            if payment and payment["status"] == "pending":
+                payment["status"] = "failed"
+            entry["outcome"] = "recorded"
+            note("payment.failed", "Payment attempt failed", "provider_reported")
+            return "recorded"
+        if event.type == "payment.paid":
+            if payment and payment["status"] in ("paid", "refunded"):
+                entry["outcome"] = "duplicate"  # same payment, different event id
+                return "duplicate"
+            if event.amount_minor <= 0:
+                entry["outcome"] = "review"
+                return "review"
+            outstanding = inv.total_minor - paid_minor(s, inv.id)
+            applied = min(event.amount_minor, max(outstanding, 0))
+            excess = event.amount_minor - applied
+            s.payments[event.payment_id] = {"invoice_id": inv.id, "status": "paid",
+                                            "amount_minor": event.amount_minor}
+            if applied:
+                s.allocations.append({"invoice_id": inv.id, "payment_id": event.payment_id,
+                                      "amount_minor": applied, "kind": "payment", "at": now})
+            new_paid = paid_minor(s, inv.id)
+            status = payment_status(inv.total_minor, new_paid)
+            note("payment.verified", f"Verified payment applied ({status.replace('_', ' ')})")
+            if excess:
+                s.allocations.append({"invoice_id": inv.id, "payment_id": event.payment_id,
+                                      "amount_minor": 0, "kind": "credit", "excess_minor": excess,
+                                      "at": now})
+                note("payment.overpaid", "Overpayment held as credit for owner review")
+            if new_paid >= inv.total_minor:
+                cancelled = _cancel_collection(s, inv.id, "paid")
+                revoke_portal_links(s, inv.id, now)
+                note("automation.stopped", f"Collection stopped: paid in full; {cancelled} "
+                     "pending reminders cancelled")
+            entry["outcome"] = "review" if excess else "applied"
+            return "review" if excess else "applied"
+        if event.type == "payment.refunded":
+            if not payment or payment["status"] != "paid":
+                entry["outcome"] = "review"
+                note("payment.review", "Refund for an unknown payment needs review",
+                     "provider_reported")
+                return "review"
+            prior = sum(a["amount_minor"] for a in s.allocations
+                        if a["payment_id"] == event.payment_id)
+            reverse = min(event.amount_minor, prior)
+            s.allocations.append({"invoice_id": inv.id, "payment_id": event.payment_id,
+                                  "amount_minor": -reverse, "kind": "refund", "at": now})
+            payment["status"] = "refunded" if reverse >= prior else "paid"
+            # Policy: never restart dunning automatically after a reversal.
+            note("payment.refunded", "Refund recorded; collection not restarted automatically")
+            entry["outcome"] = "review"
+            return "review"
+        if event.type == "payment.disputed":
+            inv.disputed = True
+            _pause_for_review(s, inv.id, "dispute")
+            note("payment.disputed", "Payment disputed; reminders paused for review")
+            entry["outcome"] = "review"
+            return "review"
+        # dispute_closed: keep paused; owner decides to resume.
+        note("payment.dispute_closed", "Dispute closed; owner review required to resume")
+        entry["outcome"] = "review"
+        return "review"
+
+
+def _pause_for_review(s: State, invoice_id: str, reason: str) -> None:
+    for a in s.assignments.values():
+        if a.invoice_id == invoice_id and a.status == "active":
+            a.status, a.stop_reason = "paused", reason
+
+
+def submit_proof(store: Store, token: str, *, note_text: str, now: datetime) -> str:
+    """Client-submitted proof is untrusted: recorded as pending owner review only."""
+    if len(note_text) > 500 or any(ord(c) < 32 and c not in "\n\t" for c in note_text):
+        raise ValueError("Invalid proof note")
+    with store.transaction() as s:
+        link = s.portal_links.get(token_hash(token))
+        if not link or link["revoked_at"] is not None or now >= link["expires_at"]:
+            raise PermissionError("Link unavailable")
+        inv = s.invoices[link["invoice_id"]]
+        proof_id = secrets.token_hex(8)
+        s.proofs[proof_id] = {"invoice_id": inv.id, "status": "pending_review", "note": note_text,
+                              "at": now}
+        _pause_for_review(s, inv.id, "proof_pending")
+        store.record(s, workspace_id=inv.workspace_id, client_id=inv.client_id,
+                     invoice_id=inv.id, at=now, kind="payment.proof_submitted",
+                     summary="Client submitted payment proof (unverified, pending review)",
+                     source="client_portal", certainty="unverified")
+    return proof_id
+
+
+def record_owner_payment(store: Store, *, workspace_id: str, invoice_id: str, amount_minor: int,
+                         reference: str, actor: str, now: datetime) -> None:
+    """Owner-verified offline payment (e.g. bank transfer they confirmed). Audited."""
+    if amount_minor <= 0 or not 1 <= len(reference) <= 64:
+        raise ValueError("Invalid payment record")
+    with store.transaction() as s:
+        inv = s.invoices[invoice_id]
+        if inv.workspace_id != workspace_id or inv.lifecycle != "issued":
+            raise PermissionError("Invoice not in workspace")
+        pid = f"owner:{workspace_id}:{reference}"
+        if pid in s.payments:
+            raise ValueError("Payment reference already recorded")
+        outstanding = max(inv.total_minor - paid_minor(s, inv.id), 0)
+        applied = min(amount_minor, outstanding)
+        s.payments[pid] = {"invoice_id": inv.id, "status": "paid", "amount_minor": amount_minor}
+        s.allocations.append({"invoice_id": inv.id, "payment_id": pid, "amount_minor": applied,
+                              "kind": "payment", "at": now})
+        for proof in s.proofs.values():
+            if proof["invoice_id"] == inv.id and proof["status"] == "pending_review":
+                proof["status"] = "accepted"
+        store.audit(s, workspace_id=workspace_id, actor=actor, action="payment.owner_recorded",
+                    at=now, detail={"invoice_id": inv.id, "amount_minor": amount_minor})
+        store.record(s, workspace_id=workspace_id, client_id=inv.client_id, invoice_id=inv.id,
+                     at=now, kind="payment.owner_recorded",
+                     summary="Payment recorded by owner", source="owner",
+                     certainty="owner_recorded", actor=actor)
+        if paid_minor(s, inv.id) >= inv.total_minor:
+            _cancel_collection(s, inv.id, "paid")
+            revoke_portal_links(s, inv.id, now)
+        else:
+            for a in s.assignments.values():
+                if a.invoice_id == inv.id and a.status == "paused" and a.stop_reason == "proof_pending":
+                    a.status, a.stop_reason = "active", ""

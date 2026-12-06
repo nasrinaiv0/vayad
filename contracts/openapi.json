@@ -1,6 +1,219 @@
 {
   "components": {
     "schemas": {
+      "All-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/IsTrue"
+                },
+                {
+                  "$ref": "#/components/schemas/StatusIs"
+                },
+                {
+                  "$ref": "#/components/schemas/Compare"
+                },
+                {
+                  "$ref": "#/components/schemas/All-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/AnyOf-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/Not-Input"
+                }
+              ]
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "All",
+            "type": "array"
+          }
+        },
+        "required": [
+          "all"
+        ],
+        "title": "All",
+        "type": "object"
+      },
+      "All-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/IsTrue"
+                },
+                {
+                  "$ref": "#/components/schemas/StatusIs"
+                },
+                {
+                  "$ref": "#/components/schemas/Compare"
+                },
+                {
+                  "$ref": "#/components/schemas/All-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/AnyOf-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/Not-Output"
+                }
+              ]
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "All",
+            "type": "array"
+          }
+        },
+        "required": [
+          "all"
+        ],
+        "title": "All",
+        "type": "object"
+      },
+      "AnyOf-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "any": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/IsTrue"
+                },
+                {
+                  "$ref": "#/components/schemas/StatusIs"
+                },
+                {
+                  "$ref": "#/components/schemas/Compare"
+                },
+                {
+                  "$ref": "#/components/schemas/All-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/AnyOf-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/Not-Input"
+                }
+              ]
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Any",
+            "type": "array"
+          }
+        },
+        "required": [
+          "any"
+        ],
+        "title": "AnyOf",
+        "type": "object"
+      },
+      "AnyOf-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "any": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/IsTrue"
+                },
+                {
+                  "$ref": "#/components/schemas/StatusIs"
+                },
+                {
+                  "$ref": "#/components/schemas/Compare"
+                },
+                {
+                  "$ref": "#/components/schemas/All-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/AnyOf-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/Not-Output"
+                }
+              ]
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Any",
+            "type": "array"
+          }
+        },
+        "required": [
+          "any"
+        ],
+        "title": "AnyOf",
+        "type": "object"
+      },
+      "Capabilities": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_assistant": {
+            "const": false,
+            "title": "Ai Assistant",
+            "type": "boolean"
+          },
+          "demo_fixtures": {
+            "title": "Demo Fixtures",
+            "type": "boolean"
+          },
+          "document_scan": {
+            "const": false,
+            "title": "Document Scan",
+            "type": "boolean"
+          },
+          "email_live": {
+            "const": false,
+            "title": "Email Live",
+            "type": "boolean"
+          },
+          "issuance": {
+            "const": false,
+            "title": "Issuance",
+            "type": "boolean"
+          },
+          "mode": {
+            "const": "draft-only",
+            "title": "Mode",
+            "type": "string"
+          },
+          "payments_live": {
+            "const": false,
+            "title": "Payments Live",
+            "type": "boolean"
+          },
+          "verified_identity": {
+            "title": "Verified Identity",
+            "type": "boolean"
+          },
+          "voice_input": {
+            "const": false,
+            "title": "Voice Input",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "issuance",
+          "email_live",
+          "payments_live",
+          "ai_assistant",
+          "voice_input",
+          "document_scan",
+          "verified_identity",
+          "demo_fixtures"
+        ],
+        "title": "Capabilities",
+        "type": "object"
+      },
       "Catalog": {
         "additionalProperties": false,
         "properties": {
@@ -28,6 +241,476 @@
           "templates"
         ],
         "title": "Catalog",
+        "type": "object"
+      },
+      "Clause-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "then": {
+            "enum": [
+              "send_invoice",
+              "send_reminder",
+              "send_due_notice",
+              "send_final_notice",
+              "notify_owner",
+              "request_review",
+              "record_activity",
+              "stop"
+            ],
+            "title": "Then",
+            "type": "string"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IsTrue"
+              },
+              {
+                "$ref": "#/components/schemas/StatusIs"
+              },
+              {
+                "$ref": "#/components/schemas/Compare"
+              },
+              {
+                "$ref": "#/components/schemas/All-Input"
+              },
+              {
+                "$ref": "#/components/schemas/AnyOf-Input"
+              },
+              {
+                "$ref": "#/components/schemas/Not-Input"
+              }
+            ],
+            "title": "When"
+          }
+        },
+        "required": [
+          "when",
+          "then"
+        ],
+        "title": "Clause",
+        "type": "object"
+      },
+      "Clause-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "then": {
+            "enum": [
+              "send_invoice",
+              "send_reminder",
+              "send_due_notice",
+              "send_final_notice",
+              "notify_owner",
+              "request_review",
+              "record_activity",
+              "stop"
+            ],
+            "title": "Then",
+            "type": "string"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IsTrue"
+              },
+              {
+                "$ref": "#/components/schemas/StatusIs"
+              },
+              {
+                "$ref": "#/components/schemas/Compare"
+              },
+              {
+                "$ref": "#/components/schemas/All-Output"
+              },
+              {
+                "$ref": "#/components/schemas/AnyOf-Output"
+              },
+              {
+                "$ref": "#/components/schemas/Not-Output"
+              }
+            ],
+            "title": "When"
+          }
+        },
+        "required": [
+          "when",
+          "then"
+        ],
+        "title": "Clause",
+        "type": "object"
+      },
+      "Compare": {
+        "additionalProperties": false,
+        "properties": {
+          "fact": {
+            "enum": [
+              "outstanding_minor",
+              "sends_so_far",
+              "days_past_due"
+            ],
+            "title": "Fact",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "gt",
+              "gte",
+              "lt",
+              "lte",
+              "eq"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fact",
+          "op",
+          "value"
+        ],
+        "title": "Compare",
+        "type": "object"
+      },
+      "CurrencyTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "collected_minor": {
+            "title": "Collected Minor",
+            "type": "integer"
+          },
+          "collection_rate_bp": {
+            "title": "Collection Rate Bp",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_soon_minor": {
+            "title": "Due Soon Minor",
+            "type": "integer"
+          },
+          "invoiced_minor": {
+            "title": "Invoiced Minor",
+            "type": "integer"
+          },
+          "outstanding_minor": {
+            "title": "Outstanding Minor",
+            "type": "integer"
+          },
+          "overdue_minor": {
+            "title": "Overdue Minor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "currency",
+          "invoiced_minor",
+          "collected_minor",
+          "outstanding_minor",
+          "overdue_minor",
+          "due_soon_minor",
+          "collection_rate_bp"
+        ],
+        "title": "CurrencyTotals",
+        "type": "object"
+      },
+      "DemoActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "certainty": {
+            "title": "Certainty",
+            "type": "string"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "summary",
+          "source",
+          "certainty",
+          "invoice_number"
+        ],
+        "title": "DemoActivity",
+        "type": "object"
+      },
+      "DemoClient": {
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/DemoActivity"
+            },
+            "title": "Activity",
+            "type": "array"
+          },
+          "collected_minor": {
+            "title": "Collected Minor",
+            "type": "integer"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_count": {
+            "title": "Invoice Count",
+            "type": "integer"
+          },
+          "invoiced_minor": {
+            "title": "Invoiced Minor",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outstanding_minor": {
+            "title": "Outstanding Minor",
+            "type": "integer"
+          },
+          "overdue_minor": {
+            "title": "Overdue Minor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "invoice_count",
+          "invoiced_minor",
+          "collected_minor",
+          "outstanding_minor",
+          "overdue_minor",
+          "activity"
+        ],
+        "title": "DemoClient",
+        "type": "object"
+      },
+      "DemoInvoice": {
+        "additionalProperties": false,
+        "properties": {
+          "automation": {
+            "enum": [
+              "none",
+              "active",
+              "paused",
+              "stopped",
+              "completed"
+            ],
+            "title": "Automation",
+            "type": "string"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "delivery": {
+            "enum": [
+              "none",
+              "provider_accepted",
+              "bounced",
+              "unknown"
+            ],
+            "title": "Delivery",
+            "type": "string"
+          },
+          "due_date": {
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "issue_date": {
+            "title": "Issue Date",
+            "type": "string"
+          },
+          "lifecycle": {
+            "enum": [
+              "draft",
+              "issued",
+              "void"
+            ],
+            "title": "Lifecycle",
+            "type": "string"
+          },
+          "next_send_local": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Send Local"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "outstanding_minor": {
+            "title": "Outstanding Minor",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "paid_minor": {
+            "title": "Paid Minor",
+            "type": "integer"
+          },
+          "payment_status": {
+            "title": "Payment Status",
+            "type": "string"
+          },
+          "total_minor": {
+            "title": "Total Minor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "client_id",
+          "client_name",
+          "currency",
+          "total_minor",
+          "paid_minor",
+          "outstanding_minor",
+          "issue_date",
+          "due_date",
+          "lifecycle",
+          "payment_status",
+          "overdue",
+          "delivery",
+          "automation",
+          "next_send_local"
+        ],
+        "title": "DemoInvoice",
+        "type": "object"
+      },
+      "DemoWorkspace": {
+        "additionalProperties": false,
+        "properties": {
+          "active_clients": {
+            "title": "Active Clients",
+            "type": "integer"
+          },
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/DemoClient"
+            },
+            "title": "Clients",
+            "type": "array"
+          },
+          "exceptions": {
+            "items": {
+              "$ref": "#/components/schemas/DemoActivity"
+            },
+            "title": "Exceptions",
+            "type": "array"
+          },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/DemoInvoice"
+            },
+            "title": "Invoices",
+            "type": "array"
+          },
+          "label": {
+            "const": "Fictional sample data",
+            "default": "Fictional sample data",
+            "title": "Label",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyTotals"
+            },
+            "title": "Totals",
+            "type": "array"
+          },
+          "upcoming": {
+            "items": {
+              "$ref": "#/components/schemas/Upcoming"
+            },
+            "title": "Upcoming",
+            "type": "array"
+          },
+          "workspace_name": {
+            "title": "Workspace Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "workspace_name",
+          "timezone",
+          "totals",
+          "active_clients",
+          "invoices",
+          "clients",
+          "upcoming",
+          "exceptions"
+        ],
+        "title": "DemoWorkspace",
         "type": "object"
       },
       "Design": {
@@ -187,6 +870,74 @@
         "title": "InvoiceDraft",
         "type": "object"
       },
+      "InvoiceDraftInput": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "enum": [
+              "PHP",
+              "USD",
+              "EUR",
+              "JPY"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "issue_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Date"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLineInput"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 1000,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Notes",
+            "type": "string"
+          },
+          "terms": {
+            "default": "",
+            "maxLength": 1000,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Terms",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "items"
+        ],
+        "title": "InvoiceDraftInput",
+        "type": "object"
+      },
       "InvoiceLine": {
         "additionalProperties": false,
         "properties": {
@@ -216,6 +967,143 @@
         "title": "InvoiceLine",
         "type": "object"
       },
+      "InvoiceLineInput": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Description",
+            "type": "string"
+          },
+          "discount_percent": {
+            "default": "0",
+            "pattern": "^(100(\\.0{1,2})?|[0-9]{1,2}(\\.[0-9]{1,2})?)$",
+            "title": "Discount Percent",
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,3})?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "tax_percent": {
+            "default": "0",
+            "pattern": "^(100(\\.0{1,2})?|[0-9]{1,2}(\\.[0-9]{1,2})?)$",
+            "title": "Tax Percent",
+            "type": "string"
+          },
+          "unit": {
+            "default": "",
+            "maxLength": 16,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Unit",
+            "type": "string"
+          },
+          "unit_price": {
+            "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$",
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "unit_price"
+        ],
+        "title": "InvoiceLineInput",
+        "type": "object"
+      },
+      "InvoiceTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "enum": [
+              "PHP",
+              "USD",
+              "EUR",
+              "JPY"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "discount_total": {
+            "title": "Discount Total",
+            "type": "string"
+          },
+          "kind": {
+            "const": "provisional",
+            "default": "provisional",
+            "title": "Kind",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineTotal"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "subtotal": {
+            "title": "Subtotal",
+            "type": "string"
+          },
+          "tax_total": {
+            "title": "Tax Total",
+            "type": "string"
+          },
+          "taxable_total": {
+            "title": "Taxable Total",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "lines",
+          "subtotal",
+          "discount_total",
+          "taxable_total",
+          "tax_total",
+          "total"
+        ],
+        "title": "InvoiceTotals",
+        "type": "object"
+      },
+      "IsTrue": {
+        "additionalProperties": false,
+        "properties": {
+          "equals": {
+            "default": true,
+            "title": "Equals",
+            "type": "boolean"
+          },
+          "fact": {
+            "enum": [
+              "overdue",
+              "disputed",
+              "extension_requested",
+              "payment_pending",
+              "proof_pending",
+              "recipient_valid",
+              "connection_healthy",
+              "reply_observed",
+              "invoice_issued"
+            ],
+            "title": "Fact",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact"
+        ],
+        "title": "IsTrue",
+        "type": "object"
+      },
       "Line": {
         "additionalProperties": false,
         "properties": {
@@ -235,6 +1123,203 @@
           "unit_price"
         ],
         "title": "Line",
+        "type": "object"
+      },
+      "LineTotal": {
+        "additionalProperties": false,
+        "properties": {
+          "discount": {
+            "title": "Discount",
+            "type": "string"
+          },
+          "gross": {
+            "title": "Gross",
+            "type": "string"
+          },
+          "net": {
+            "title": "Net",
+            "type": "string"
+          },
+          "tax": {
+            "title": "Tax",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gross",
+          "discount",
+          "net",
+          "tax",
+          "total"
+        ],
+        "title": "LineTotal",
+        "type": "object"
+      },
+      "Not-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "not": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IsTrue"
+              },
+              {
+                "$ref": "#/components/schemas/StatusIs"
+              },
+              {
+                "$ref": "#/components/schemas/Compare"
+              },
+              {
+                "$ref": "#/components/schemas/All-Input"
+              },
+              {
+                "$ref": "#/components/schemas/AnyOf-Input"
+              },
+              {
+                "$ref": "#/components/schemas/Not-Input"
+              }
+            ],
+            "title": "Not"
+          }
+        },
+        "required": [
+          "not"
+        ],
+        "title": "Not",
+        "type": "object"
+      },
+      "Not-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "not": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IsTrue"
+              },
+              {
+                "$ref": "#/components/schemas/StatusIs"
+              },
+              {
+                "$ref": "#/components/schemas/Compare"
+              },
+              {
+                "$ref": "#/components/schemas/All-Output"
+              },
+              {
+                "$ref": "#/components/schemas/AnyOf-Output"
+              },
+              {
+                "$ref": "#/components/schemas/Not-Output"
+              }
+            ],
+            "title": "Not"
+          }
+        },
+        "required": [
+          "not"
+        ],
+        "title": "Not",
+        "type": "object"
+      },
+      "Occurrence": {
+        "additionalProperties": false,
+        "properties": {
+          "local": {
+            "title": "Local",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "step_index": {
+            "title": "Step Index",
+            "type": "integer"
+          },
+          "step_name": {
+            "title": "Step Name",
+            "type": "string"
+          },
+          "utc": {
+            "title": "Utc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step_index",
+          "step_name",
+          "local",
+          "utc",
+          "note"
+        ],
+        "title": "Occurrence",
+        "type": "object"
+      },
+      "Policy": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledge_payment": {
+            "default": false,
+            "title": "Acknowledge Payment",
+            "type": "boolean"
+          },
+          "business_days_only": {
+            "default": false,
+            "title": "Business Days Only",
+            "type": "boolean"
+          },
+          "include_owner_email": {
+            "default": true,
+            "title": "Include Owner Email",
+            "type": "boolean"
+          },
+          "include_owner_phone": {
+            "default": false,
+            "title": "Include Owner Phone",
+            "type": "boolean"
+          },
+          "include_payment_link": {
+            "default": true,
+            "title": "Include Payment Link",
+            "type": "boolean"
+          },
+          "max_sends": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Max Sends",
+            "type": "integer"
+          },
+          "min_spacing_hours": {
+            "default": 20,
+            "maximum": 336.0,
+            "minimum": 1.0,
+            "title": "Min Spacing Hours",
+            "type": "integer"
+          },
+          "missed_run_grace_hours": {
+            "default": 6,
+            "maximum": 72.0,
+            "minimum": 0.0,
+            "title": "Missed Run Grace Hours",
+            "type": "integer"
+          },
+          "quiet_hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuietHours"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "Policy",
         "type": "object"
       },
       "Preview": {
@@ -286,6 +1371,27 @@
         "title": "Preview",
         "type": "object"
       },
+      "QuietHours": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "QuietHours",
+        "type": "object"
+      },
       "QuoteResult": {
         "additionalProperties": false,
         "properties": {
@@ -324,6 +1430,265 @@
         "title": "QuoteResult",
         "type": "object"
       },
+      "RuleDefinition-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/Policy",
+            "default": {
+              "acknowledge_payment": false,
+              "business_days_only": false,
+              "include_owner_email": true,
+              "include_owner_phone": false,
+              "include_payment_link": true,
+              "max_sends": 5,
+              "min_spacing_hours": 20,
+              "missed_run_grace_hours": 6
+            }
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step-Input"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "timezone",
+          "steps"
+        ],
+        "title": "RuleDefinition",
+        "type": "object"
+      },
+      "RuleDefinition-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/Policy",
+            "default": {
+              "acknowledge_payment": false,
+              "business_days_only": false,
+              "include_owner_email": true,
+              "include_owner_phone": false,
+              "include_payment_link": true,
+              "max_sends": 5,
+              "min_spacing_hours": 20,
+              "missed_run_grace_hours": 6
+            }
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step-Output"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "timezone",
+          "steps"
+        ],
+        "title": "RuleDefinition",
+        "type": "object"
+      },
+      "ScenarioFacts": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_healthy": {
+            "default": true,
+            "title": "Connection Healthy",
+            "type": "boolean"
+          },
+          "days_past_due": {
+            "title": "Days Past Due",
+            "type": "integer"
+          },
+          "disputed": {
+            "default": false,
+            "title": "Disputed",
+            "type": "boolean"
+          },
+          "extension_requested": {
+            "default": false,
+            "title": "Extension Requested",
+            "type": "boolean"
+          },
+          "invoice_issued": {
+            "default": true,
+            "title": "Invoice Issued",
+            "type": "boolean"
+          },
+          "outstanding_minor": {
+            "title": "Outstanding Minor",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "payment_pending": {
+            "default": false,
+            "title": "Payment Pending",
+            "type": "boolean"
+          },
+          "payment_status": {
+            "enum": [
+              "unpaid",
+              "partially_paid",
+              "paid",
+              "overpaid"
+            ],
+            "title": "Payment Status",
+            "type": "string"
+          },
+          "proof_pending": {
+            "default": false,
+            "title": "Proof Pending",
+            "type": "boolean"
+          },
+          "recipient_valid": {
+            "default": true,
+            "title": "Recipient Valid",
+            "type": "boolean"
+          },
+          "reply_observed": {
+            "default": false,
+            "title": "Reply Observed",
+            "type": "boolean"
+          },
+          "sends_so_far": {
+            "default": 0,
+            "title": "Sends So Far",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payment_status",
+          "outstanding_minor",
+          "overdue",
+          "days_past_due"
+        ],
+        "title": "ScenarioFacts",
+        "type": "object"
+      },
+      "Schedule": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor": {
+            "enum": [
+              "due_date",
+              "issue_date",
+              "approval"
+            ],
+            "title": "Anchor",
+            "type": "string"
+          },
+          "local_time": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Local Time",
+            "type": "string"
+          },
+          "offset_days": {
+            "maximum": 120.0,
+            "minimum": -60.0,
+            "title": "Offset Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "anchor",
+          "offset_days",
+          "local_time"
+        ],
+        "title": "Schedule",
+        "type": "object"
+      },
+      "SchedulePreview": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "occurrences": {
+            "items": {
+              "$ref": "#/components/schemas/Occurrence"
+            },
+            "title": "Occurrences",
+            "type": "array"
+          }
+        },
+        "required": [
+          "digest",
+          "occurrences"
+        ],
+        "title": "SchedulePreview",
+        "type": "object"
+      },
+      "SchedulePreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "issue_date": {
+            "format": "date",
+            "title": "Issue Date",
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/RuleDefinition-Input"
+          }
+        },
+        "required": [
+          "rule",
+          "issue_date",
+          "due_date",
+          "approved_at"
+        ],
+        "title": "SchedulePreviewRequest",
+        "type": "object"
+      },
       "Selection": {
         "additionalProperties": false,
         "properties": {
@@ -359,6 +1724,217 @@
           "can_apply"
         ],
         "title": "Selection",
+        "type": "object"
+      },
+      "SimulatedStep": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "send_invoice",
+              "send_reminder",
+              "send_due_notice",
+              "send_final_notice",
+              "notify_owner",
+              "request_review",
+              "record_activity",
+              "stop"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "blocked_by_safety": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked By Safety"
+          },
+          "branch": {
+            "title": "Branch",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "branch",
+          "action",
+          "blocked_by_safety"
+        ],
+        "title": "SimulatedStep",
+        "type": "object"
+      },
+      "SimulationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "facts": {
+            "$ref": "#/components/schemas/ScenarioFacts"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/RuleDefinition-Input"
+          }
+        },
+        "required": [
+          "rule",
+          "facts"
+        ],
+        "title": "SimulationRequest",
+        "type": "object"
+      },
+      "StatusIs": {
+        "additionalProperties": false,
+        "properties": {
+          "any_of": {
+            "items": {
+              "enum": [
+                "unpaid",
+                "partially_paid",
+                "paid",
+                "overpaid"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Any Of",
+            "type": "array"
+          },
+          "fact": {
+            "const": "payment_status",
+            "title": "Fact",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact",
+          "any_of"
+        ],
+        "title": "StatusIs",
+        "type": "object"
+      },
+      "Step-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "clauses": {
+            "items": {
+              "$ref": "#/components/schemas/Clause-Input"
+            },
+            "maxItems": 6,
+            "title": "Clauses",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "otherwise": {
+            "default": "record_activity",
+            "enum": [
+              "send_invoice",
+              "send_reminder",
+              "send_due_notice",
+              "send_final_notice",
+              "notify_owner",
+              "request_review",
+              "record_activity",
+              "stop"
+            ],
+            "title": "Otherwise",
+            "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
+          }
+        },
+        "required": [
+          "name",
+          "schedule"
+        ],
+        "title": "Step",
+        "type": "object"
+      },
+      "Step-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "clauses": {
+            "items": {
+              "$ref": "#/components/schemas/Clause-Output"
+            },
+            "maxItems": 6,
+            "title": "Clauses",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "otherwise": {
+            "default": "record_activity",
+            "enum": [
+              "send_invoice",
+              "send_reminder",
+              "send_due_notice",
+              "send_final_notice",
+              "notify_owner",
+              "request_review",
+              "record_activity",
+              "stop"
+            ],
+            "title": "Otherwise",
+            "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
+          }
+        },
+        "required": [
+          "name",
+          "schedule"
+        ],
+        "title": "Step",
+        "type": "object"
+      },
+      "Upcoming": {
+        "additionalProperties": false,
+        "properties": {
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "local": {
+            "title": "Local",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_number",
+          "client_name",
+          "step",
+          "local"
+        ],
+        "title": "Upcoming",
         "type": "object"
       },
       "ValidationError": {
@@ -409,6 +1985,179 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/automation/example-rule": {
+      "get": {
+        "operationId": "exampleRule",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDefinition-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Example Rule"
+      }
+    },
+    "/api/v1/automation/preview": {
+      "post": {
+        "operationId": "previewSchedule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Schedule"
+      }
+    },
+    "/api/v1/automation/simulate": {
+      "post": {
+        "description": "Dry run with synthetic facts. Sends nothing and stores nothing.",
+        "operationId": "simulateRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SimulatedStep"
+                  },
+                  "title": "Response Simulaterule",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulate"
+      }
+    },
+    "/api/v1/capabilities": {
+      "get": {
+        "operationId": "getCapabilities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Capabilities"
+      }
+    },
+    "/api/v1/demo/workspace": {
+      "get": {
+        "operationId": "demoWorkspace",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Demo Workspace"
+      }
+    },
+    "/api/v1/draft/invoice-totals": {
+      "post": {
+        "operationId": "invoiceTotals",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceDraftInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTotals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invoice Totals"
+      }
+    },
     "/api/v1/draft/quote": {
       "post": {
         "operationId": "quoteDraft",

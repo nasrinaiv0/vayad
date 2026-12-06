@@ -2,7 +2,7 @@ name: Invoice foundation
 on:
   pull_request:
   push:
-    branches: [main, feat/invoice-draft-foundation, feat/invoice-template-library, feat/production-integration]
+    branches: [main, feat/invoice-draft-foundation, feat/invoice-template-library, feat/production-integration, claude/ecstatic-maxwell-bxz9xv]
 permissions:
   contents: read
 jobs:

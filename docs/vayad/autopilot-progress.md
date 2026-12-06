@@ -1,0 +1,69 @@
+# Vayad Autopilot — progress record and architecture decisions
+
+Implementation lead: Claude Code (cloud session). Branch `claude/ecstatic-maxwell-bxz9xv`.
+Inputs: [`master-handoff.md`](master-handoff.md) and [`autopilot-handover.md`](autopilot-handover.md).
+This file is updated **before** each commit. Nothing here is a production approval.
+
+## 0. Discovery (read-only, 2026-12-06 UTC)
+
+| Item | Finding |
+|---|---|
+| Base | Audited PR #10 head `f7e684e7b1b18a53c307cb01ccddfd8bfa8cc9a5` (draft, base `feat/invoice-draft-foundation`). |
+| Ancestry | #10's tree is a content superset of #6 (`783a6df`), #7 (`e64e865`) and #9 (`dc590fb`); those branches differ from #10 only by deletions plus merge commits. `docs/vayad-foundation-acceptance` holds one unique docs commit (`16cf17a`) not in #10. No branch was modified, closed or merged. |
+| `main` | `ca32719` contains only docs + standalone branding studio, already integrated by #8. Recorded as an ancestor with `git merge -s ours` (tree identical to `f7e684e`) so this branch fast-forwards without force-push. |
+| GOV-01 production discrepancy | **Confirmed.** Vercel `dpl_4H32Ui6SSJ96zRLv6uYAVLrkSXHH` (project `vayad`, team `nasrinai-inc`) is READY, `target: production`, built from `feat/production-integration` @ `f7e684e` (draft PR #10), aliased to `vayad.nasrinai.com` and `vayad.vercel.app`. `vercel.json` disables Git deployments for that branch, so this was most likely a manual/CLI deployment. No approval record was found in the repo. **No action taken**; owner decision required (keep, roll back, or record approval). |
+| Push safety | This branch adds itself to `git.deploymentEnabled: false` in `vercel.json` before its first push, so Vercel will not build it. GitHub Actions on this public repository is free; workflow triggers were added for this branch to obtain exact-head CI without opening a PR. |
+| Design references | All **94/94** original images recovered byte-exact from Git blobs listed in [`design-references/manifest.json`](design-references/manifest.json) (90/90 approved + 4 exploratory), each verified by SHA-256, Git blob SHA and byte length (`python3 tools/recover-design-references.py --verify-only --require-all` → exit 0). PNGs are **git-ignored** (public repo; owner has not authorised publishing them). |
+| Provider docs | PayMongo, Google and Microsoft documentation hosts are blocked by this environment's network policy. Provider-specific endpoints/scopes in `services/api/mail.py` are marked **UNVERIFIED** and live adapters are hard-disabled (`LIVE_PROVIDERS_VERIFIED = False`). |
+
+## 1. Architecture decision record
+
+1. **Modular monolith, Python authoritative.** New modules under `services/api/`: `invoicing` (Decimal totals, issuance snapshot, derived statuses), `automation` (workflow grammar + schedule), `engine` (worker), `payments` (portal links, QR, webhooks, ledger), `mail` (rendering, adapters, OAuth), `auth` (JWT + membership), `demo` (fictional read model). No Node API, no microservice, no new paid infrastructure.
+2. **PostgreSQL is the durable store** (`supabase/migrations/202612070001_automation.sql`): jobs, outbox, ledger, inbox, activity. Worker claims with `FOR UPDATE SKIP LOCKED` + lease. `services/api/store.py` is an in-memory transactional mirror with the same unique keys, used by the fake-clock acceptance tests. The worker runtime (where `run_due` executes on a schedule) is an **owner decision**: Vercel functions are not a durable worker.
+3. **Workflow grammar is data.** Typed facts, fixed operators, IF / ELSE IF / ELSE per step, ≤12 steps, ≤6 clauses, ≤24 leaves, depth ≤4, hard cap 10 sends. No eval.
+4. **Scheduling** stores IANA zone + local intent + UTC instant. DST gap → first valid minute after; fold → first occurrence. Quiet hours, business days, min spacing, missed-run grace are policy.
+5. **Money** is integer minor units / `Decimal` with ROUND_HALF_UP per line step (gross, discount, tax). Currencies never summed together; aggregates group by currency.
+6. **Evidence hierarchy.** Only signature-verified provider events or audited owner-recorded payments change the ledger. Client proof = `unverified`, pauses reminders, needs review. Email acceptance ≠ delivery ≠ read.
+7. **Fail-closed flags.** `/api/v1/capabilities` reports issuance, live email, live payments, AI, voice and scan as `false`. The demo fixture endpoint is off unless `VAYAD_DEMO_FIXTURES=1` and never in Vercel production.
+
+## 2. State machines
+
+- Rule version: `draft → approved(active)`; immutable, id = digest. Material change ⇒ new version + new approval.
+- Assignment: `active ⇄ paused` → `stopped | completed`. Auto-pause on dispute, proof pending, connection revoked/error.
+- Job: `scheduled → leased → dispatch_pending → provider_accepted` | `retry_scheduled` (transport, ≤5, backoff+jitter, Retry-After) | `dead_letter` | `bounced` | `failed` | `unknown` (held for review) | `skipped` | `cancelled` | `completed` (non-send action).
+- Payment: `pending → paid → refunded`; `failed`. Dispute flags invoice and pauses. Overpayment ⇒ credit allocation + review. Refund never restarts dunning.
+- Invoice lifecycle (`draft/issued/void`), delivery and payment status are independent; overdue is derived.
+
+## 3. Tenant permission matrix
+
+| Action | owner | admin | member | viewer | client (portal link) | provider |
+|---|---|---|---|---|---|---|
+| Approve rule / assign / pause / change due date / revoke connection | ✔ | ✔ | ✘ | ✘ | ✘ | ✘ |
+| Record owner-verified payment | ✔ | ✔ | ✘ | ✘ | ✘ | ✘ |
+| View invoice in portal (minimal fields) | — | — | — | — | ✔ (unexpired, unrevoked) | — |
+| Submit payment proof | — | — | — | — | ✔ (unverified) | — |
+| Ledger-changing payment event | — | — | — | — | ✘ | ✔ signed, matching merchant/currency |
+
+Enforced in `engine._require_role`, `payments.reconcile` (merchant + currency + reference) and SQL RLS via `vayad_private.is_member()`.
+
+## 4. Slice status (updated per commit)
+
+| Slice | Status | Evidence |
+|---|---|---|
+| 0 Reconciliation + references | DONE (read-only) | §0 |
+| A Contracts/foundations | IMPLEMENTED, Python isolated-tested; migration applies cleanly on disposable PostgreSQL 16 together with the existing migrations and the existing isolation test; automation-specific SQL assertions (RLS, claim race) PENDING | `services/api/{invoicing,store,engine}.py`, `supabase/migrations/202612070001_automation.sql`, OpenAPI regenerated |
+| B Connected accounts | PARTIAL: OAuth PKCE/state, adapters (fail-closed), fake provider | live OAuth blocked: provider apps, client ids, verified docs |
+| C Rule builder + scheduler | IMPLEMENTED backend; frontend in progress | `test_automation.py` |
+| D Payments + reconciliation | IMPLEMENTED with sandbox HMAC provider | PayMongo/Maya adapters blocked: merchant onboarding, docs |
+| E CRM + dashboards | Backend read model DONE; frontend NOT STARTED (current UI is still the PR #10 baseline; see side-by-side evidence generated locally) | `services/api/demo.py` |
+| F Hardening + review | PENDING | |
+
+## 5. Test evidence (local, this session)
+
+- `uv run --locked pytest -q` → 46 passed (15 pre-existing + 31 new). Includes the non-negotiable scenario: due 2027-01-20, send 2027-01-17 09:00 Asia/Manila, follow-ups 19/20/23/27 Jan, stop + review when unpaid; plus payment-before-dispatch, payment-between-intent-and-dispatch, partial, overpaid, refund, dispute, proof, duplicate/forged/stale/wrong-merchant/wrong-currency webhooks, 4 concurrent workers, lease expiry after crash, ambiguous outcome, bounded transport retry, bounce suppression, revoked connection, due-date extension, pause/resume missed-run, cross-workspace denial, IF/ELSE + acknowledgment, business days, DST gap/fold, JWT `none`/HS256/wrong key/aud/iss/exp/revoked session, OAuth state CSRF/expiry/single-use, header injection.
+- Mutation check: disabling the paid send-guard or dispatch recovery makes tests fail.
+- `mypy --strict`, `ruff`, `pip-audit --strict` (after upgrading `pyjwt` to 2.15.1), `npm audit`: clean.
+
+## 6. Known limits (not claimed as done)
+
+No live email, OAuth app, payment provider, worker host, production DB migration, issuance, or AI provider. HTTP endpoints that need durable storage (webhook ingress, rule CRUD, portal) exist as domain functions + SQL schema, not yet as deployed routes, because the API has no server-side DB connection and must not use a service-role key in the browser. Legal/tax (BIR, Data Privacy Act) review outstanding.
