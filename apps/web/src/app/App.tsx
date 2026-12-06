@@ -1,6 +1,6 @@
-import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {WifiOff} from 'lucide-react';
-import {Icon} from '../components/ui/primitives';
+import {Icon, Skeleton} from '../components/ui/primitives';
 import {haptic} from '../lib/motion';
 import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../components/ui/Dialog';
@@ -15,14 +15,16 @@ import {AssistantDialog} from '../features/assistant/AssistantDialog';
 import type {DraftProposal} from '../features/assistant/proposal';
 import {ClientDetail} from '../features/clients/ClientDetail';
 import {Clients} from '../features/clients/Clients';
-import {Help} from '../features/help/Help';
 import {Home} from '../features/home/Home';
 import {InvoiceDetail} from '../features/invoices/InvoiceDetail';
 import {InvoiceEditor} from '../features/invoices/InvoiceEditor';
 import {InvoiceList} from '../features/invoices/InvoiceList';
 import {SearchDialog} from '../features/search/SearchDialog';
-import {Settings} from '../features/settings/Settings';
-import {TemplateLibrary} from '../TemplateLibrary';
+
+// Less-visited, heavier views load on demand to keep the first paint small.
+const Settings = lazy(() => import('../features/settings/Settings').then(m => ({default: m.Settings})));
+const Help = lazy(() => import('../features/help/Help').then(m => ({default: m.Help})));
+const TemplateLibrary = lazy(() => import('../TemplateLibrary').then(m => ({default: m.TemplateLibrary})));
 
 const TAB_ROUTE: Record<Tab, Route> = {Home: {view: 'home'}, Invoices: {view: 'invoices'}, Templates: {view: 'templates'}, Clients: {view: 'clients'}};
 
@@ -139,7 +141,7 @@ export function App({user}: {user: User | null}) {
     {state.status === 'loading' && <div className="progress" aria-hidden="true"/>}
     {!online && <div className="offline" role="status"><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
     <main id="content" tabIndex={-1} className="content" data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
-      <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}>{view}</div>
+      <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}><Suspense fallback={<div className="card" aria-busy="true"><Skeleton lines={6}/></div>}>{view}</Suspense></div>
     </main>
     <div className="bottom">
       <Composer onSubmit={setPrompt} onQuick={quick}/>
