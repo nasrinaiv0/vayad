@@ -385,6 +385,18 @@
       "CompleteDraft": {
         "additionalProperties": false,
         "properties": {
+          "next_draft_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Draft Id"
+          },
           "snapshot": {
             "$ref": "#/components/schemas/DraftSnapshot"
           },
@@ -1064,8 +1076,67 @@
             "title": "Client Name",
             "type": "string"
           },
+          "custom_fields": {
+            "anyOf": [
+              {
+                "maxProperties": 16,
+                "patternProperties": {
+                  "^[^\\x00-\\x1f\\x7f]+$": {
+                    "maxLength": 1000,
+                    "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+                    "type": "string"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 64,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Fields"
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftParty"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draft_number": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Number"
+          },
           "invoice": {
             "$ref": "#/components/schemas/InvoiceDraftInput"
+          },
+          "payment_instructions": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Instructions"
           },
           "payment_terms_days": {
             "enum": [
@@ -1077,6 +1148,52 @@
             ],
             "title": "Payment Terms Days",
             "type": "integer"
+          },
+          "presentation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftPresentation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous_draft_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Expected previous complete revision. Omit when creating an independent draft.",
+            "title": "Previous Draft Id"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "sender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftParty"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1085,6 +1202,100 @@
           "invoice"
         ],
         "title": "DraftContent",
+        "type": "object"
+      },
+      "DraftParty": {
+        "additionalProperties": false,
+        "description": "Printable details captured with the draft, without account or permission claims.",
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 1000,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Address",
+            "type": "string"
+          },
+          "email": {
+            "default": "",
+            "maxLength": 254,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Phone",
+            "type": "string"
+          },
+          "tax_id": {
+            "default": "",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Tax Id",
+            "type": "string"
+          },
+          "website": {
+            "default": "",
+            "maxLength": 254,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Website",
+            "type": "string"
+          }
+        },
+        "title": "DraftParty",
+        "type": "object"
+      },
+      "DraftPresentation": {
+        "additionalProperties": false,
+        "properties": {
+          "design": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "logo_png": {
+            "anyOf": [
+              {
+                "maxLength": 400000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Prepared PNG data URL. Private and embedded in this snapshot.",
+            "title": "Logo Png"
+          },
+          "sender_label": {
+            "default": "",
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Sender Label",
+            "type": "string"
+          },
+          "tagline": {
+            "default": "",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Tagline",
+            "type": "string"
+          }
+        },
+        "title": "DraftPresentation",
         "type": "object"
       },
       "DraftQuote": {
@@ -1347,6 +1558,19 @@
             "title": "Description",
             "type": "string"
           },
+          "discount_amount": {
+            "anyOf": [
+              {
+                "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fixed discount for the entire line in invoice currency.",
+            "title": "Discount Amount"
+          },
           "discount_percent": {
             "default": "0",
             "pattern": "^(100(\\.0{1,2})?|[0-9]{1,2}(\\.[0-9]{1,2})?)$",
@@ -1357,6 +1581,12 @@
             "pattern": "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,3})?$",
             "title": "Quantity",
             "type": "string"
+          },
+          "tax_inclusive": {
+            "default": false,
+            "description": "The unit price includes tax. Defaults to tax-exclusive pricing.",
+            "title": "Tax Inclusive",
+            "type": "boolean"
           },
           "tax_percent": {
             "default": "0",
@@ -3146,7 +3376,7 @@
         "summary": "Load"
       },
       "post": {
-        "description": "Save a snapshot or replay identical content for the same client-generated UUID.\n\nSend a bearer access token and set X-Vayad-Workspace to personal.",
+        "description": "Save a snapshot, append to an expected revision, or replay the same UUID and content.\n\nSend a bearer access token and set X-Vayad-Workspace to personal.",
         "operationId": "saveCompletePersonalDraft",
         "parameters": [
           {
@@ -3187,8 +3417,11 @@
           "403": {
             "description": "An active personal owner session with required MFA is required"
           },
+          "404": {
+            "description": "Previous complete draft is unavailable in the active account"
+          },
           "409": {
-            "description": "Draft identifier conflicts with existing content"
+            "description": "Draft identifier conflicts or the prior revision changed"
           },
           "422": {
             "content": {

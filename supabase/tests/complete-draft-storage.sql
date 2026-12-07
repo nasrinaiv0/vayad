@@ -10,6 +10,20 @@ do $$ begin
 end $$;
 
 do $$ begin
+  if exists (
+    select from pg_constraint fk where fk.conname in (
+      'automation_rule_versions_approved_by_fkey',
+      'payment_allocations_payment_invoice_fkey', 'workspaces_created_by_fkey'
+    ) and not exists (
+      select from pg_index idx where idx.indrelid = fk.conrelid and idx.indisvalid
+        and idx.indpred is null and idx.indkey[0:cardinality(fk.conkey)-1] = fk.conkey
+    )
+  ) then
+    raise exception 'Advisor hardening left a foreign key without a covering index';
+  end if;
+end $$;
+
+do $$ begin
   if (select count(*) from public.invoice_drafts where id='93000000-0000-4000-8000-000000000001') <> 1
      or (select count(*) from public.invoice_draft_snapshots where draft_id='93000000-0000-4000-8000-000000000001') <> 1
      or (select items from public.invoice_drafts where id='93000000-0000-4000-8000-000000000001')
@@ -21,8 +35,11 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"aal":"aal1","session_id":"92000000-0000-4000-8000-000000000001"}',true);
 do $$ begin
-  if (select count(*) from public.invoice_draft_snapshots) <> 1
-    or public.export_personal_records() #>> '{drafts,0,snapshot,totals,total}' is distinct from '1008.00' then
+  if (select count(*) from public.invoice_draft_snapshots) <> 2
+    or (select count(*) from public.invoice_draft_snapshots
+        where previous_draft_id = '93000000-0000-4000-8000-000000000001') <> 1
+    or public.export_personal_records() #>> '{drafts,0,snapshot,totals,total}' is distinct from '1008.00'
+    or public.export_personal_records() #>> '{drafts,0,snapshot,content,reference}' is distinct from 'PO-SYNTHETIC' then
     raise exception 'Owner snapshot or complete export missing';
   end if;
   begin
@@ -81,7 +98,9 @@ do $$ begin
   end if;
 end $$;
 reset role;
-do $$ declare generated jsonb; expected_issue date; begin
+do $$ declare generated jsonb; expected_issue date; source_logo text; begin
+  select snapshot #>> '{content,presentation,logo_png}' into source_logo
+    from public.invoice_draft_snapshots where draft_id = '93000000-0000-4000-8000-000000000001';
   select s.snapshot, (r.scheduled_at at time zone r.timezone)::date into generated, expected_issue
     from public.recurring_draft_runs r join public.invoice_draft_snapshots s on s.draft_id=r.draft_id
     where r.owner_id='91000000-0000-4000-8000-000000000001';
@@ -89,6 +108,12 @@ do $$ declare generated jsonb; expected_issue date; begin
     or generated #>> '{content,invoice,due_date}' is distinct from to_char(expected_issue+30,'YYYY-MM-DD')
     or generated #>> '{content,invoice,notes}' is distinct from 'Retain notes'
     or generated #>> '{content,client_name}' is distinct from 'Synthetic customer'
+    or generated #>> '{content,sender,tax_id}' is distinct from 'TEST-001'
+    or generated #>> '{content,reference}' is distinct from 'PO-SYNTHETIC'
+    or generated #> '{content,draft_number}' is not null
+    or generated #>> '{content,presentation,sender_label}' is distinct from 'Synthetic billing'
+    or source_logo is null or generated #>> '{content,presentation,logo_png}' is distinct from source_logo
+    or generated #>> '{content,custom_fields,Project}' is distinct from 'Synthetic project'
     or generated #>> '{content,invoice,items,0,tax_percent}' is distinct from '12'
     or generated #>> '{content,invoice,items,0,discount_percent}' is distinct from '10'
     or generated #>> '{totals,total}' is distinct from '1008.00' then

@@ -1,13 +1,35 @@
 -- ISOLATED PROPOSAL ONLY. No hosted history change until CLI-generated
 -- forward migration, backup restoration and independent review are complete.
 begin;
-create role vayad_draft_api nologin;
+do $$
+begin
+  begin
+    create role vayad_draft_api nologin;
+  exception when duplicate_object then
+    if exists (
+      select from pg_catalog.pg_roles r where r.rolname = 'vayad_draft_api'
+        and (r.rolcanlogin or r.rolsuper or r.rolcreatedb or r.rolcreaterole
+          or r.rolreplication or r.rolbypassrls
+          or exists (select from pg_catalog.pg_auth_members m where m.member = r.oid))
+    ) then
+      raise exception 'Existing draft API role has unexpected privileges';
+    end if;
+  end;
+end $$;
 grant usage on schema vayad_private to vayad_draft_api;
 alter table public.invoice_drafts add constraint invoice_drafts_id_owner_unique unique(id, owner_id);
 create table public.invoice_draft_snapshots (
   draft_id uuid primary key,
   owner_id uuid not null,
+  previous_draft_id uuid unique,
   snapshot jsonb not null,
+  constraint complete_draft_id_owner_unique unique(draft_id, owner_id),
+  constraint complete_draft_previous_owner_fk foreign key(previous_draft_id, owner_id)
+    references public.invoice_draft_snapshots(draft_id, owner_id),
+  constraint complete_draft_previous_matches check (
+    previous_draft_id is distinct from draft_id
+    and previous_draft_id::text is not distinct from snapshot #>> '{content,previous_draft_id}'
+  ),
   constraint complete_draft_owner_fk foreign key(draft_id, owner_id)
     references public.invoice_drafts(id, owner_id) on delete cascade,
   constraint complete_draft_shape check ((
@@ -18,7 +40,7 @@ create table public.invoice_draft_snapshots (
     and jsonb_typeof(snapshot #> '{content,invoice,items}') = 'array'
     and jsonb_typeof(snapshot->'totals') = 'object'
     and snapshot #> '{content,payment_terms_days}' in ('0','7','14','30','60')
-    and octet_length(snapshot::text) <= 131072
+    and octet_length(snapshot::text) <= 524288
   ) is true)
 );
 create index complete_drafts_owner on public.invoice_draft_snapshots(owner_id, draft_id);
@@ -62,16 +84,23 @@ declare
   cur text;
   inserted_id uuid;
   previous jsonb;
+  predecessor uuid;
 begin
   perform vayad_private.require_draft_session(p_actor, p_session, p_aal);
   if p_draft is null or not coalesce(
     jsonb_typeof(p_snapshot) = 'object' and p_snapshot->'version' = '1'::jsonb
     and jsonb_typeof(p_snapshot #> '{content,invoice,items}') = 'array'
-    and octet_length(p_snapshot::text) <= 131072, false
+    and octet_length(p_snapshot::text) <= 524288, false
   ) then
     raise exception 'Invalid complete draft' using errcode = '22023';
   end if;
   cur := p_snapshot #>> '{content,invoice,currency}';
+  predecessor := (p_snapshot #>> '{content,previous_draft_id}')::uuid;
+  if predecessor is not null and not exists (
+    select from public.invoice_draft_snapshots s where s.draft_id = predecessor and s.owner_id = p_actor
+  ) then
+    raise exception 'Previous complete draft not found' using errcode = '23503';
+  end if;
   select jsonb_agg(jsonb_build_object('quantity', line->'quantity', 'unit_price', line->'unit_price')
                    order by ord)
     into projected
@@ -85,8 +114,8 @@ begin
     -- a concurrent insert. Handle either, then compare the exact owner/payload.
     on conflict do nothing returning id into inserted_id;
   if inserted_id is not null then
-    insert into public.invoice_draft_snapshots(draft_id, owner_id, snapshot)
-      values (p_draft, p_actor, p_snapshot);
+    insert into public.invoice_draft_snapshots(draft_id, owner_id, previous_draft_id, snapshot)
+      values (p_draft, p_actor, predecessor, p_snapshot);
     return p_draft;
   end if;
   -- READ COMMITTED retry observes the committed winner; other owners and
@@ -105,12 +134,15 @@ grant execute on function vayad_private.persist_complete_draft(uuid, uuid, text,
 
 create function vayad_private.read_complete_draft(
   p_actor uuid, p_session uuid, p_aal text, p_draft uuid
-) returns table(snapshot jsonb) language plpgsql security definer set search_path = '' as $$
+) returns table(snapshot jsonb, next_draft_id uuid)
+language plpgsql security definer set search_path = '' as $$
 begin
   perform vayad_private.require_draft_session(p_actor, p_session, p_aal);
   return query
-    select s.snapshot from public.invoice_drafts d
+    select s.snapshot, next.draft_id from public.invoice_drafts d
     left join public.invoice_draft_snapshots s on s.draft_id = d.id and s.owner_id = d.owner_id
+    left join public.invoice_draft_snapshots next
+      on next.previous_draft_id = d.id and next.owner_id = d.owner_id
     where d.id = p_draft and d.owner_id = p_actor;
 end $$;
 revoke all on function vayad_private.read_complete_draft(uuid, uuid, text, uuid)
@@ -174,6 +206,8 @@ begin
     copied := jsonb_set(copied, '{content,invoice,due_date}',
       to_jsonb(to_char(occurrence_date + (copied #>> '{content,payment_terms_days}')::integer,
                        'YYYY-MM-DD')), false);
+    -- A new recurring draft keeps the customer reference, but has its own identity.
+    copied := copied #- '{content,draft_number}' #- '{content,previous_draft_id}';
     insert into public.invoice_draft_snapshots(draft_id, owner_id, snapshot)
       values (generated_draft_id, rule.owner_id, copied);
     insert into public.recurring_draft_runs(draft_id, owner_id, timezone, scheduled_at)

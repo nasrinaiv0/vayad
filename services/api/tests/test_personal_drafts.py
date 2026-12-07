@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from psycopg.errors import InsufficientPrivilege, UniqueViolation
+from psycopg.errors import ForeignKeyViolation, InsufficientPrivilege, UniqueViolation
 from starlette.datastructures import State
 
 from services.api import auth, draft_persistence, personal_drafts
@@ -98,3 +98,9 @@ def test_authoritative_save_and_non_disclosing_lookup(
     conflict = client.post(PATH, json=payload(), headers=headers)
     assert conflict.status_code == 409
     assert "private database detail" not in conflict.text
+    save.side_effect = ForeignKeyViolation("private database detail")
+    missing_predecessor = client.post(PATH, json=payload() | {
+        "previous_draft_id": "93000000-0000-4000-8000-000000000002",
+    }, headers=headers)
+    assert missing_predecessor.status_code == 404
+    assert missing_predecessor.json() == {"detail": "Previous complete draft not found"}

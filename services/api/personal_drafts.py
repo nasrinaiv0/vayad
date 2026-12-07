@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg import Connection, Error
-from psycopg.errors import InsufficientPrivilege, UniqueViolation
+from psycopg.errors import ForeignKeyViolation, InsufficientPrivilege, UniqueViolation
 from pydantic import Field
 
 from .auth import Identity, VerifiedPrincipal
@@ -59,7 +59,9 @@ def storage() -> Iterator[Connection[tuple[object, ...]]]:
     except (InsufficientPrivilege, PermissionError):
         raise HTTPException(403, "Active personal session required") from None
     except UniqueViolation:
-        raise HTTPException(409, "Draft identifier conflict") from None
+        raise HTTPException(409, "Draft identifier or revision conflict") from None
+    except ForeignKeyViolation:
+        raise HTTPException(404, "Previous complete draft not found") from None
     except DraftInputError:
         raise HTTPException(422, "Invalid complete draft content") from None
     except (Error, ValueError) as exc:
@@ -68,9 +70,12 @@ def storage() -> Iterator[Connection[tuple[object, ...]]]:
 
 
 @router.post("/{draft_id}", operation_id="saveCompletePersonalDraft",
-             responses={409: {"description": "Draft identifier conflicts with existing content"}})
+             responses={
+                 404: {"description": "Previous complete draft is unavailable in the active account"},
+                 409: {"description": "Draft identifier conflicts or the prior revision changed"},
+             })
 def save(draft_id: UUID, content: DraftContent, actor: PersonalOwner) -> CompleteDraft:
-    """Save a snapshot or replay identical content for the same client-generated UUID.
+    """Save a snapshot, append to an expected revision, or replay the same UUID and content.
 
     Send a bearer access token and set X-Vayad-Workspace to personal.
     """

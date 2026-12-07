@@ -1,6 +1,8 @@
+import base64
 import hashlib
 import json
 from copy import deepcopy
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -36,6 +38,50 @@ def test_complete_snapshot_round_trip_and_exact_total() -> None:
     assert restored.totals.discount_total == "100.00"
     assert restored.totals.tax_total == "108.00"
     assert encode_snapshot(restored) == (text, digest)
+    assert set(json.loads(text)["content"]) == {"client_name", "invoice", "payment_terms_days"}
+
+
+def test_party_reference_and_presentation_fields_round_trip() -> None:
+    data = payload()
+    data.update({
+        "sender": {"name": "Example Studio", "address": "Makati\nPhilippines", "tax_id": "TEST-123"},
+        "customer": {"name": "Example client", "email": "client@example.test"},
+        "draft_number": "DRAFT-42",
+        "reference": "PO-42",
+        "payment_instructions": "Contact the sender for payment options.",
+        "presentation": {"sender_label": "Studio billing", "tagline": "Example"},
+        "custom_fields": {"Project": "Training"},
+    })
+    content = DraftContent.model_validate(data)
+    text, digest = encode_snapshot(create_snapshot(content))
+    restored = restore_snapshot(text, digest)
+    assert restored.content == content
+    assert restored.totals.total == "1008.00"
+    for field in ("draft_number", "reference", "payment_instructions", "custom_fields"):
+        assert json.loads(text)["content"][field] == data[field]
+
+
+def test_prepared_logo_round_trips_byte_for_byte() -> None:
+    logo = Path("apps/web/tests/fixtures/fictional-logo.png").read_bytes()
+    logo_url = "data:image/png;base64," + base64.b64encode(logo).decode("ascii")
+    content = DraftContent.model_validate(payload() | {"presentation": {"logo_png": logo_url}})
+    restored = restore_snapshot(*encode_snapshot(create_snapshot(content)))
+    assert restored.content.presentation is not None
+    assert restored.content.presentation.logo_png == logo_url
+
+
+@pytest.mark.parametrize("extra", [
+    {"sender": {"workspace_id": "foreign"}},
+    {"customer": {"owner_id": "foreign"}},
+    {"reference": "A\r\nB"},
+    {"presentation": {"design": {"markup": "<img>"}}},
+    {"presentation": {"logo_png": "https://example.test/logo.png"}},
+    {"presentation": {"logo_png": "data:image/png;base64,ZmFrZQ=="}},
+    {"custom_fields": {str(i): "value" for i in range(17)}},
+])
+def test_draft_metadata_rejects_unsupported_fields(extra: dict[str, object]) -> None:
+    with pytest.raises(ValueError):
+        DraftContent.model_validate(payload() | extra)
 
 
 def test_changed_content_has_new_retry_identity() -> None:

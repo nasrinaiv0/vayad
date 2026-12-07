@@ -177,7 +177,7 @@ export interface paths {
         put?: never;
         /**
          * Save
-         * @description Save a snapshot or replay identical content for the same client-generated UUID.
+         * @description Save a snapshot, append to an expected revision, or replay the same UUID and content.
          *
          *     Send a bearer access token and set X-Vayad-Workspace to personal.
          */
@@ -449,6 +449,8 @@ export interface components {
         };
         /** CompleteDraft */
         CompleteDraft: {
+            /** Next Draft Id */
+            next_draft_id?: string | null;
             snapshot: components["schemas"]["DraftSnapshot"];
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -691,12 +693,85 @@ export interface components {
         DraftContent: {
             /** Client Name */
             client_name: string;
+            /** Custom Fields */
+            custom_fields?: {
+                [key: string]: string;
+            } | null;
+            customer?: components["schemas"]["DraftParty"] | null;
+            /** Draft Number */
+            draft_number?: string | null;
             invoice: components["schemas"]["InvoiceDraftInput"];
+            /** Payment Instructions */
+            payment_instructions?: string | null;
             /**
              * Payment Terms Days
              * @enum {integer}
              */
             payment_terms_days: 0 | 7 | 14 | 30 | 60;
+            presentation?: components["schemas"]["DraftPresentation"] | null;
+            /**
+             * Previous Draft Id
+             * @description Expected previous complete revision. Omit when creating an independent draft.
+             */
+            previous_draft_id?: string | null;
+            /** Reference */
+            reference?: string | null;
+            sender?: components["schemas"]["DraftParty"] | null;
+        };
+        /**
+         * DraftParty
+         * @description Printable details captured with the draft, without account or permission claims.
+         */
+        DraftParty: {
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Email
+             * @default
+             */
+            email: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
+            /**
+             * Tax Id
+             * @default
+             */
+            tax_id: string;
+            /**
+             * Website
+             * @default
+             */
+            website: string;
+        };
+        /** DraftPresentation */
+        DraftPresentation: {
+            design?: components["schemas"]["TemplateSpec"] | null;
+            /**
+             * Logo Png
+             * @description Prepared PNG data URL. Private and embedded in this snapshot.
+             */
+            logo_png?: string | null;
+            /**
+             * Sender Label
+             * @default
+             */
+            sender_label: string;
+            /**
+             * Tagline
+             * @default
+             */
+            tagline: string;
         };
         /** DraftQuote */
         DraftQuote: {
@@ -801,12 +876,23 @@ export interface components {
             /** Description */
             description: string;
             /**
+             * Discount Amount
+             * @description Fixed discount for the entire line in invoice currency.
+             */
+            discount_amount?: string | null;
+            /**
              * Discount Percent
              * @default 0
              */
             discount_percent: string;
             /** Quantity */
             quantity: string;
+            /**
+             * Tax Inclusive
+             * @description The unit price includes tax. Defaults to tax-exclusive pricing.
+             * @default false
+             */
+            tax_inclusive: boolean;
             /**
              * Tax Percent
              * @default 0
@@ -1800,7 +1886,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Draft identifier conflicts with existing content */
+            /** @description Previous complete draft is unavailable in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Draft identifier conflicts or the prior revision changed */
             409: {
                 headers: {
                     [name: string]: unknown;

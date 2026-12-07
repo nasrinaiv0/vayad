@@ -19,6 +19,7 @@ from .draft_snapshots import DraftContent, DraftSnapshot, create_snapshot, encod
 class CompleteDraft(StrictModel):
     status: Literal["complete"] = "complete"
     snapshot: DraftSnapshot
+    next_draft_id: UUID | None = None
 
 
 class LegacyDraft(StrictModel):
@@ -66,6 +67,8 @@ def save_personal_draft(
 ) -> DraftSnapshot:
     """Atomically write a complete draft, or replay the exact immutable snapshot."""
     actor = _actor(principal)
+    if content.previous_draft_id == draft_id:
+        raise DraftInputError("A revision needs a new identifier")
     try:
         snapshot = create_snapshot(content)
         canonical, _ = encode_snapshot(snapshot)
@@ -90,7 +93,8 @@ def read_personal_draft(
     with db.transaction():
         db.execute("set local lock_timeout = '3s'")
         row = db.execute(
-            "select snapshot::text from vayad_private.read_complete_draft(%s, %s, %s, %s)",
+            "select snapshot::text, next_draft_id "
+            "from vayad_private.read_complete_draft(%s, %s, %s, %s)",
             (*actor, draft_id),
         ).fetchone()
     if row is None:
@@ -103,4 +107,7 @@ def read_personal_draft(
     # PostgreSQL jsonb does not preserve canonical text ordering; re-encode
     # the validated model and enforce the original canonical size limit.
     encode_snapshot(snapshot)
-    return CompleteDraft(snapshot=snapshot)
+    next_draft_id = row[1]
+    if next_draft_id is not None and not isinstance(next_draft_id, UUID):
+        raise DatabaseError("Invalid stored draft successor")
+    return CompleteDraft(snapshot=snapshot, next_draft_id=next_draft_id)

@@ -1,17 +1,21 @@
 """Exercise the actual adapter only against the disposable local restored CI database."""
 from __future__ import annotations
 
+import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from pathlib import Path
 from uuid import UUID
 
 import psycopg
 import pytest
-from psycopg.errors import InsufficientPrivilege, UniqueViolation
+from psycopg.errors import ForeignKeyViolation, InsufficientPrivilege, UniqueViolation
 
 from services.api.auth import VerifiedPrincipal
 from services.api.draft_persistence import (
     CompleteDraft,
+    DraftInputError,
     LegacyDraft,
     read_personal_draft,
     save_personal_draft,
@@ -24,7 +28,8 @@ SESSION = "92000000-0000-4000-8000-000000000001"
 OTHER_SESSION = "92000000-0000-4000-8000-000000000002"
 DRAFT = UUID("93000000-0000-4000-8000-000000000001")
 LEGACY_DRAFT = UUID("93000000-0000-4000-8000-000000000002")
-DSN = "dbname=vayad_snapshot_rehearsal host=/var/run/postgresql connect_timeout=3"
+REVISIONS = (UUID("93000000-0000-4000-8000-000000000004"),
+             UUID("93000000-0000-4000-8000-000000000005"))
 
 
 def principal(subject: str, session: str) -> VerifiedPrincipal:
@@ -33,9 +38,18 @@ def principal(subject: str, session: str) -> VerifiedPrincipal:
 
 
 def content(notes: str = "Retain notes") -> DraftContent:
+    logo = Path("apps/web/tests/fixtures/fictional-logo.png").read_bytes()
     return DraftContent.model_validate({
         "client_name": "Synthetic customer",
         "payment_terms_days": 30,
+        "sender": {"name": "Synthetic sender", "tax_id": "TEST-001"},
+        "reference": "PO-SYNTHETIC",
+        "draft_number": "DRAFT-SYNTHETIC",
+        "presentation": {
+            "sender_label": "Synthetic billing",
+            "logo_png": "data:image/png;base64," + base64.b64encode(logo).decode("ascii"),
+        },
+        "custom_fields": {"Project": "Synthetic project"},
         "invoice": {
             "currency": "PHP", "issue_date": "2026-12-07", "due_date": "2027-01-06",
             "notes": notes, "terms": "Net 30",
@@ -45,24 +59,68 @@ def content(notes: str = "Retain notes") -> DraftContent:
     })
 
 
-def save_once() -> str:
-    with psycopg.connect(DSN) as db:
+def save_once(socket_dir: Path, port: int) -> str:
+    with psycopg.connect(dbname="vayad_snapshot_rehearsal", host=str(socket_dir),
+                         port=port, connect_timeout=3) as db:
         with db.transaction():
             db.execute("set local role vayad_draft_api")
             return save_personal_draft(db, principal=principal(OWNER, SESSION),
                                        draft_id=DRAFT, content=content()).totals.total
 
 
+def append_once(socket_dir: Path, port: int, draft_id: UUID) -> UUID | None:
+    with psycopg.connect(dbname="vayad_snapshot_rehearsal", host=str(socket_dir),
+                         port=port, connect_timeout=3) as db:
+        with db.transaction():
+            db.execute("set local role vayad_draft_api")
+            revised = content("Updated notes").model_copy(update={"previous_draft_id": DRAFT})
+            try:
+                save_personal_draft(db, principal=principal(OWNER, SESSION),
+                                    draft_id=draft_id, content=revised)
+            except UniqueViolation:
+                return None
+            return draft_id
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--socket-dir", type=Path, default=Path("/var/run/postgresql"))
+    parser.add_argument("--port", type=int, default=5432)
+    args = parser.parse_args()
+    if not args.socket_dir.is_absolute() or not 1 <= args.port <= 65535:
+        parser.error("Use an absolute local socket directory and a valid port")
     own, other = principal(OWNER, SESSION), principal(OTHER, OTHER_SESSION)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        assert list(pool.map(lambda _: save_once(), range(2))) == ["1008.00", "1008.00"]
-    with psycopg.connect(DSN) as db:
+        assert list(pool.map(lambda _: save_once(args.socket_dir, args.port), range(2))) == [
+            "1008.00", "1008.00",
+        ]
+        winners = [winner for winner in pool.map(
+            lambda draft_id: append_once(args.socket_dir, args.port, draft_id), REVISIONS,
+        ) if winner is not None]
+        assert len(winners) == 1
+    with psycopg.connect(dbname="vayad_snapshot_rehearsal", host=str(args.socket_dir),
+                         port=args.port, connect_timeout=3) as db:
         with db.transaction():
             db.execute("set local role vayad_draft_api")
             restored = read_personal_draft(db, principal=own, draft_id=DRAFT)
             assert isinstance(restored, CompleteDraft)
             assert restored.snapshot.content == content() and restored.snapshot.totals.total == "1008.00"
+            assert restored.next_draft_id == winners[0]
+            selected = read_personal_draft(db, principal=own, draft_id=winners[0])
+            assert isinstance(selected, CompleteDraft) and selected.next_draft_id is None
+            assert selected.snapshot.content.previous_draft_id == DRAFT
+            assert read_personal_draft(db, principal=other, draft_id=winners[0]) is None
+            rejected = next(revision for revision in REVISIONS if revision != winners[0])
+            assert read_personal_draft(db, principal=own, draft_id=rejected) is None
+            retry = save_personal_draft(db, principal=own, draft_id=winners[0],
+                                        content=selected.snapshot.content)
+            assert retry == selected.snapshot
+            with pytest.raises(ForeignKeyViolation):
+                save_personal_draft(db, principal=other, draft_id=rejected,
+                                    content=selected.snapshot.content)
+            with pytest.raises(DraftInputError):
+                save_personal_draft(db, principal=own, draft_id=DRAFT,
+                                    content=selected.snapshot.content)
             assert read_personal_draft(db, principal=other, draft_id=DRAFT) is None
             assert read_personal_draft(db, principal=own, draft_id=LEGACY_DRAFT) is None
             assert read_personal_draft(db, principal=other, draft_id=LEGACY_DRAFT) == LegacyDraft()

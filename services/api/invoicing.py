@@ -56,6 +56,14 @@ class InvoiceLineInput(StrictModel):
     unit_price: Price
     discount_percent: Percent = "0"
     tax_percent: Percent = "0"
+    discount_amount: Price | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="Fixed discount for the entire line in invoice currency.",
+    )
+    tax_inclusive: bool = Field(
+        default=False, exclude_if=lambda value: not value,
+        description="The unit price includes tax. Defaults to tax-exclusive pricing.",
+    )
 
     @field_validator("quantity")
     @classmethod
@@ -72,12 +80,6 @@ class InvoiceDraftInput(StrictModel):
     due_date: IsoDate | None = None
     terms: OptionalText = ""
     notes: OptionalText = ""
-
-    @field_validator("items")
-    @classmethod
-    def currency_precision(cls, items: list[InvoiceLineInput]) -> list[InvoiceLineInput]:
-        return items
-
 
 class LineTotal(StrictModel):
     gross: str
@@ -113,9 +115,21 @@ def compute_totals(draft: InvoiceDraftInput) -> InvoiceTotals:
         if price != money(price, cur):
             raise TotalsError(f"{cur} prices allow {MINOR_UNITS[cur]} decimal places")
         gross = money(Decimal(item.quantity) * price, cur)
-        discount = money(gross * Decimal(item.discount_percent) / HUNDRED, cur)
-        net = gross - discount
-        tax = money(net * Decimal(item.tax_percent) / HUNDRED, cur)
+        percent_discount = Decimal(item.discount_percent)
+        discount = money(gross * percent_discount / HUNDRED, cur)
+        if item.discount_amount is not None:
+            fixed = Decimal(item.discount_amount)
+            if percent_discount or fixed > gross or fixed != money(fixed, cur):
+                raise TotalsError("Invalid fixed line discount")
+            discount = money(fixed, cur)
+        discounted = gross - discount
+        tax_rate = Decimal(item.tax_percent)
+        if item.tax_inclusive:
+            tax = money(discounted * tax_rate / (HUNDRED + tax_rate), cur)
+            net = discounted - tax
+        else:
+            net = discounted
+            tax = money(net * tax_rate / HUNDRED, cur)
         lines.append(LineTotal(gross=str(gross), discount=str(discount), net=str(net),
                                tax=str(tax), total=str(net + tax)))
         subtotal += gross

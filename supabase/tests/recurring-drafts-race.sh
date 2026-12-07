@@ -24,6 +24,11 @@ insert into public.invoice_drafts(id, owner_id, currency, items) values
 SQL
 fi
 
+initial_drafts=$("${PSQL[@]}" -v owner="$owner" <<'SQL'
+select count(*) from public.invoice_drafts where owner_id = :'owner';
+SQL
+)
+
 "${PSQL[@]}" -v owner="$owner" -v source="$source" <<'SQL'
 insert into public.recurring_draft_rules(owner_id, source_draft_id, cadence, timezone, start_date)
   values (:'owner', :'source', 'weekly', 'UTC', (now() at time zone 'UTC')::date);
@@ -57,7 +62,7 @@ wait "$worker"
 [ "$("${PSQL[@]}" -v owner="$owner" <<'SQL'
 select count(*) from public.invoice_drafts where owner_id = :'owner';
 SQL
-)" = 2 ]
+)" = "$((initial_drafts + 1))" ]
 [ "$("${PSQL[@]}" -v owner="$owner" <<'SQL'
 select count(*) from public.recurring_draft_runs where owner_id = :'owner';
 SQL
