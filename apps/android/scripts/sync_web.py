@@ -1,0 +1,42 @@
+"""Package the existing Vite build with the Vayad brand and browser content policy."""
+from __future__ import annotations
+
+import json
+import shutil
+from html import escape
+from pathlib import Path
+
+ANDROID = Path(__file__).resolve().parents[1]
+REPO = ANDROID.parents[1]
+
+
+def main() -> None:
+    package = ANDROID / "www"
+    if package.exists():
+        shutil.rmtree(package)
+    shutil.copytree(REPO / "dist", package)
+    vercel = json.loads((REPO / "vercel.json").read_text())
+    candidates = [
+        header["value"] for entry in vercel["headers"] if entry["source"] == "/(.*)"
+        for header in entry["headers"] if header["key"].lower() == "content-security-policy"
+    ]
+    if len(candidates) != 1:
+        raise SystemExit("The Vayad web release must declare one base content security policy.")
+    policy = "; ".join(
+        directive.strip() for directive in candidates[0].split(";")
+        if directive.strip() and not directive.strip().startswith("frame-ancestors ")
+    )
+    index = package / "index.html"
+    html = index.read_text()
+    if html.count("<head>") != 1:
+        raise SystemExit("The packaged Vayad application requires one HTML head.")
+    index.write_text(html.replace(
+        "<head>", f'<head><meta http-equiv="Content-Security-Policy" content="{escape(policy, quote=True)}">', 1,
+    ))
+    icon = ANDROID / "android/app/src/main/res/drawable-nodpi/vayad_launcher.png"
+    icon.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(REPO / "public/branding/original/stores/google-play-512.png", icon)
+
+
+if __name__ == "__main__":
+    main()

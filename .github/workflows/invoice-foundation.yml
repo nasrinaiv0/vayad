@@ -28,6 +28,9 @@ jobs:
       - run: npm audit --audit-level=low
       - run: uv run --locked pip-audit --strict --format cyclonedx-json --output artifacts/python-sbom.json
       - run: npm sbom --package-lock-only --sbom-format cyclonedx > artifacts/npm-sbom.json
+      - run: npm --prefix apps/android ci --ignore-scripts --no-audit --no-fund
+      - run: npm --prefix apps/android audit --audit-level=low
+      - run: npm --prefix apps/android sbom --package-lock-only --sbom-format cyclonedx > artifacts/android-npm-sbom.json
       - run: |
           uv run --locked python -m services.api.export_openapi
           npm run generate:types

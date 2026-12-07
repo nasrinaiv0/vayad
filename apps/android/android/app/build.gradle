@@ -1,0 +1,32 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace = 'com.nasrinai.vayad'
+    compileSdk = rootProject.ext.compileSdkVersion
+    buildToolsVersion = '37.0.0'
+    defaultConfig {
+        applicationId 'com.nasrinai.vayad'
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName '0.1.0'
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+        }
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation project(':capacitor-android')
+    implementation "androidx.appcompat:appcompat:${rootProject.ext.androidxAppCompatVersion}"
+    implementation "androidx.core:core-splashscreen:${rootProject.ext.coreSplashScreenVersion}"
+    testImplementation "junit:junit:${rootProject.ext.junitVersion}"
+}
+
+apply from: 'capacitor.build.gradle'

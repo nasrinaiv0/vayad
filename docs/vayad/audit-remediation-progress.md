@@ -366,3 +366,17 @@ credential when the provider does not rotate it. Transport ambiguity returns
 a sanitized error without retrying the exchange. Eight synthetic tests passed
 through a fake transport. Durable credential provisioning and mailbox
 acceptance remain separate from these protocol checks.
+
+## Checkpoint 18 — Android package foundation and release evidence
+
+Codex implemented the approved shared React/Capacitor direction as a pinned
+Android shell on API 37. It packages the original assets and content policy,
+restricts API transport to the approved HTTPS origin, disables app backup
+and includes a Keystore-backed session bridge. The Android npm audit found a
+vulnerable CLI-only archive dependency. The pinned tar 8.1.5 override passes
+the scoped audit with zero findings and Capacitor sync. Standalone JUnit
+verified the production API-origin rules. Gradle reached SDK resolution but
+could not build the checkout using the unregistered Android platform
+archives. The workspace requires a licensed SDK Manager installation before
+an APK or AAB can be recorded. Device auth, app links, signed artifacts and
+store acceptance remain open.
