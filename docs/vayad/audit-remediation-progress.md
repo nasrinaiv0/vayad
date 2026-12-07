@@ -224,3 +224,31 @@ The runtime now returns an unavailable response or unsuccessful worker exit
 for a misconfigured login. The hosted environment still requires separately
 approved migration and sandbox acceptance. Record the published SHA and its
 exact-head CI in PR #20.
+
+## Checkpoint 10 — private draft lifecycle and account rights
+
+Codex begins from draft PR #20 at `6dd031de5b0c34917ae8010ece0c17624a16de1a`,
+against `a81c4ce3594f73f44ec7c3979f909ba897531b20`. The prior head passed
+Invoice foundation and Branding review. First implement verified-session draft
+removal and a bounded, paginated personal export, then add an operator check
+for verified account-deletion completion. Keep the existing direct export and
+market controls compatible. Use the existing private draft adapter and scoped
+PostgreSQL role. Deletion targets the current revision, removes its revision
+chain, cancels associated future recurring runs and preserves independent copies.
+Use disposable PostgreSQL and two synthetic accounts for authorization, retries,
+concurrency and cancellation tests. Claude owns subsequent UI integration.
+The database work remains an isolated proposal pending qualified review and
+approved rollout. Git-triggered Vercel deployment remains disabled.
+
+Local acceptance passed 169 Python tests, strict TypeScript and Python checks,
+Ruff, the locked web build and a restored synthetic PostgreSQL 17.12 baseline.
+The rehearsal verified a real delete/edit race and private export, non-disclosing
+deletion, recurring source cancellation with independent copies preserved, and
+operator completion after synthetic Auth identity removal. Review copy is now
+`2026-12-07-review.4`. Enable draft deletion and paged export with the separate
+`VAYAD_DRAFT_PRIVACY_ENABLED` flag only after the staged rollout checks.
+
+- Complete draft proposal SHA-256
+  `0de84e0e075770f0ad6ca22ff5ff32930f27c005326e20c7fdd2079b53b69e5f`
+- Personal records privacy proposal SHA-256
+  `6114f02f91c51a4c5876043376ed0c4f768b16034cff1f70ade91f5b7fdfab50`

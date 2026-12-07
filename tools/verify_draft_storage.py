@@ -6,6 +6,7 @@ import base64
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from threading import Barrier
 from uuid import UUID
 
 import psycopg
@@ -17,6 +18,8 @@ from services.api.draft_persistence import (
     CompleteDraft,
     DraftInputError,
     LegacyDraft,
+    delete_personal_draft,
+    export_personal_page,
     read_personal_draft,
     save_personal_draft,
 )
@@ -105,6 +108,48 @@ def verify_market_drafts(db: psycopg.Connection[tuple[object, ...]]) -> None:
             assert isinstance(restored, CompleteDraft) and restored.snapshot == stored
 
 
+def verify_delete_vs_edit(socket_dir: Path, port: int) -> None:
+    owner = principal(OWNER, SESSION)
+    root, child = (
+        UUID("93000000-0000-4000-8000-000000000030"),
+        UUID("93000000-0000-4000-8000-000000000031"),
+    )
+    conninfo = {"dbname": "vayad_snapshot_rehearsal", "host": str(socket_dir), "port": port,
+                "connect_timeout": 3}
+    with psycopg.connect(**conninfo) as db:
+        db.execute("set local role vayad_draft_api")
+        save_personal_draft(db, principal=owner, draft_id=root, content=content())
+    start = Barrier(2, timeout=5)
+
+    def edit() -> bool:
+        with psycopg.connect(**conninfo) as db:
+            db.execute("set local role vayad_draft_api")
+            start.wait()
+            try:
+                save_personal_draft(db, principal=owner, draft_id=child,
+                                    content=content().model_copy(update={"previous_draft_id": root}))
+            except ForeignKeyViolation:
+                return False
+            return True
+
+    def delete() -> str:
+        with psycopg.connect(**conninfo) as db:
+            db.execute("set local role vayad_draft_api")
+            start.wait()
+            return delete_personal_draft(db, principal=owner, draft_id=root)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        edited, deleted = pool.submit(edit), pool.submit(delete)
+        result = (edited.result(), deleted.result())
+    assert result in ((True, "stale"), (False, "deleted"))
+    with psycopg.connect(**conninfo) as db:
+        db.execute("set local role vayad_draft_api")
+        if result == (True, "stale"):
+            assert delete_personal_draft(db, principal=owner, draft_id=child) == "deleted"
+        assert read_personal_draft(db, principal=owner, draft_id=root) is None
+        assert read_personal_draft(db, principal=owner, draft_id=child) is None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--socket-dir", type=Path, default=Path("/var/run/postgresql"))
@@ -150,6 +195,15 @@ def main() -> None:
             assert read_personal_draft(db, principal=other, draft_id=DRAFT) is None
             assert read_personal_draft(db, principal=own, draft_id=LEGACY_DRAFT) is None
             assert read_personal_draft(db, principal=other, draft_id=LEGACY_DRAFT) == LegacyDraft()
+            own_export = export_personal_page(db, principal=own, section="drafts", after=None)
+            assert own_export.next_after is None
+            assert {entry.id for entry in own_export.records if entry.section == "drafts"} == {
+                DRAFT, winners[0],
+            }
+            other_export = export_personal_page(db, principal=other, section="drafts", after=None)
+            assert len(other_export.records) == 2 and all(
+                entry.section == "drafts" and entry.snapshot is None for entry in other_export.records
+            )
             with pytest.raises(UniqueViolation):
                 save_personal_draft(db, principal=other, draft_id=LEGACY_DRAFT, content=content())
             with pytest.raises(UniqueViolation):
@@ -165,7 +219,8 @@ def main() -> None:
             with pytest.raises(InsufficientPrivilege):
                 read_personal_draft(db, principal=replace(own, assurance="aal2"),
                                     draft_id=DRAFT)
-    print("Concurrent immutable retry, full round trip and tenant/session checks passed.")
+    verify_delete_vs_edit(args.socket_dir, args.port)
+    print("Concurrent saves and delete/edit race, private export and tenant/session checks passed.")
 
 
 if __name__ == "__main__":

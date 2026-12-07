@@ -120,3 +120,42 @@ def test_authoritative_save_and_non_disclosing_lookup(
     }, headers=headers)
     assert missing_predecessor.status_code == 404
     assert missing_predecessor.json() == {"detail": "Previous complete draft not found"}
+
+
+def test_delete_current_snapshot_requires_verified_personal_session(
+    api: tuple[TestClient, dict[str, str], Mock], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, headers, connect = api
+    assert client.delete(PATH).status_code == 401
+    assert client.delete(PATH, headers=headers | {"X-Vayad-Workspace": WORKSPACE_ID}).status_code == 403
+    assert client.delete(PATH, headers=headers).status_code == 503
+    connect.assert_not_called()
+    monkeypatch.setenv("VAYAD_DRAFT_PRIVACY_ENABLED", "1")
+    delete = Mock(side_effect=["deleted", "deleted", "missing", "stale", InsufficientPrivilege()])
+    monkeypatch.setattr(personal_drafts, "delete_personal_draft", delete)
+    for status in (204, 204, 404, 409, 403):
+        response = client.delete(PATH, headers=headers)
+        assert response.status_code == status
+        assert response.headers["cache-control"] == "no-store"
+        if status == 204:
+            assert response.content == b""
+
+
+def test_paged_records_require_verified_identity_and_validate_the_cursor(
+    api: tuple[TestClient, dict[str, str], Mock], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, headers, connect = api
+    path = "/api/v1/personal/records/drafts"
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=headers).status_code == 503
+    monkeypatch.setenv("VAYAD_DRAFT_PRIVACY_ENABLED", "1")
+    assert client.get(path + "?after=not-a-uuid", headers=headers).status_code == 422
+    assert client.get(path.replace("drafts", "workspace"), headers=headers).status_code == 422
+    connect.assert_not_called()
+    database = Mock()
+    connect.return_value = nullcontext(database)
+    database.execute.return_value.fetchall.return_value = []
+    response = client.get(path, headers=headers)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"version": 2, "section": "drafts", "records": [], "next_after": None}

@@ -64,6 +64,25 @@ Before the proposed snapshot cutover, count enabled schedules with partial sourc
 
 For staged acceptance, call `POST /api/v1/personal/drafts/{draft_id}` with `DraftContent`, `Authorization: Bearer <access-token>`, and `X-Vayad-Workspace: personal`. Generate a random UUID per new snapshot and reuse it only for retries of the same content. The response includes the server's provisional totals. A changed snapshot needs a new UUID. Verify that `GET` returns an owned complete snapshot, an explicit `legacy` status for an owned partial row, and the same 404 for missing and other accounts' drafts. Verify revocation, required MFA, retry conflicts, recurring copies, and export with two staged accounts. Keep the flag off until the app is ready to consume the contract. To disable the HTTP feature during recovery, set `VAYAD_COMPLETE_DRAFTS_ENABLED=0` without removing stored records.
 
+Keep `VAYAD_DRAFT_PRIVACY_ENABLED=0` through the approved rollout of
+`personal-records-privacy.sql`. Test both private routes and the new display in
+Settings with two synthetic accounts. Verify stale edit rejection, scheduled
+source cancellation, paged export completion and cross-account denial.
+Set the flag back to zero to stop new API deletions and paged exports during
+recovery. Retain deleted-identifier records with the account to prevent stale
+replays. An authorized backup restoration must preserve subsequent deletions
+by reconciling deleted identifiers against the restoration snapshot before use.
+
+With the approved privacy reviewer role, move an account deletion request to
+`in_review` and call `vayad_private.account_deletion_preflight(request_id)`.
+Verify the requester, retention and legal holds with the assigned operator.
+Resolve workspaces that would lose their owner and route retained financial
+approvals to qualified review. After authorizing the individual request,
+revoke sessions and verify the preflight reports zero active sessions.
+Perform the reviewed Auth operation separately. The request can become
+`completed` only after its Auth identity has been removed. Confirm retained
+records, Auth, provider revocations and the approved communication channel.
+
 ## 5. Release sequence ★
 
 1. Resolve superseded branch dependencies without replaying previously deployed SQL. Obtain independent review and exact-head green CI for each candidate before marking it ready and merging.

@@ -16,7 +16,7 @@ class PolicySection(StrictModel):
 
 class PolicyDraft(StrictModel):
     title: str
-    version: Literal["2026-12-07-review.3"] = "2026-12-07-review.3"
+    version: Literal["2026-12-07-review.4"] = "2026-12-07-review.4"
     status: Literal["review-draft"] = "review-draft"
     sections: list[PolicySection]
 
@@ -110,7 +110,9 @@ DOCUMENTS: dict[DocumentId, PolicyDraft] = {
         PolicySection(heading="Download and privacy requests", body=(
             "Where available, a personal records download includes saved personal drafts, "
             "client contacts, recurring rules and history, submitted privacy requests and "
-            "the saved profile. The direct download has size limits. Device-only data and "
+            "the saved profile. The direct download has size limits. Where paged downloads "
+            "are available, you can download larger sets of personal records in sections. "
+            "Each page reflects the saved data when it was retrieved. Device-only data and "
             "organization records are handled separately. Keep downloaded files secure, "
             "because they may contain client information. Depending on applicable law, you "
             "may request access, correction, erasure or blocking, or complain to the "
@@ -130,6 +132,12 @@ DOCUMENTS: dict[DocumentId, PolicyDraft] = {
             "drafts and run history remain in the account. Where privacy intake is available, "
             "an account deletion request starts a review. Submitting the request does not "
             "delete the account immediately.")),
+        PolicySection(heading="Deleting a complete cloud draft", body=(
+            "Where draft deletion is available, deleting the latest saved revision removes "
+            "that draft and its earlier revisions from active storage and cancels schedules "
+            "that use them. Independently saved copies remain. Vayad retains record identifiers "
+            "while the account exists to prevent a delayed save from restoring deleted draft "
+            "content. Copies in backups and files you download follow their own retention.")),
         PolicySection(heading="Retention and deletion decisions", body=(
             "Some records may need to remain for legal obligations, disputes or another "
             "applicable exception. Before launch, Vayad must approve record-specific "

@@ -153,6 +153,35 @@
         "title": "AnyOf",
         "type": "object"
       },
+      "BusinessProfileExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Profile",
+            "type": "object"
+          },
+          "section": {
+            "const": "business_profile",
+            "title": "Section",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "profile",
+          "updated_at"
+        ],
+        "title": "BusinessProfileExportRecord",
+        "type": "object"
+      },
       "Capabilities": {
         "additionalProperties": false,
         "properties": {
@@ -172,6 +201,10 @@
           "document_scan": {
             "const": false,
             "title": "Document Scan",
+            "type": "boolean"
+          },
+          "draft_privacy_configured": {
+            "title": "Draft Privacy Configured",
             "type": "boolean"
           },
           "email_live": {
@@ -214,7 +247,8 @@
           "document_scan",
           "verified_identity",
           "demo_fixtures",
-          "complete_drafts_configured"
+          "complete_drafts_configured",
+          "draft_privacy_configured"
         ],
         "title": "Capabilities",
         "type": "object"
@@ -342,6 +376,44 @@
           "then"
         ],
         "title": "Clause",
+        "type": "object"
+      },
+      "ClientExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "section": {
+            "const": "clients",
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "id",
+          "name",
+          "email"
+        ],
+        "title": "ClientExportRecord",
         "type": "object"
       },
       "Compare": {
@@ -1252,6 +1324,57 @@
         "title": "DraftContent",
         "type": "object"
       },
+      "DraftExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "section": {
+            "const": "drafts",
+            "title": "Section",
+            "type": "string"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "section",
+          "id",
+          "created_at",
+          "currency",
+          "items",
+          "snapshot"
+        ],
+        "title": "DraftExportRecord",
+        "type": "object"
+      },
       "DraftParty": {
         "additionalProperties": false,
         "description": "Printable details captured with the draft, without account or permission claims.",
@@ -1734,6 +1857,7 @@
         "title": "IsTrue",
         "type": "object"
       },
+      "JsonValue": {},
       "LegacyDraft": {
         "additionalProperties": false,
         "properties": {
@@ -2022,6 +2146,86 @@
         "title": "Palette",
         "type": "object"
       },
+      "PersonalRecordsPage": {
+        "additionalProperties": false,
+        "properties": {
+          "next_after": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          },
+          "records": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "business_profile": "#/components/schemas/BusinessProfileExportRecord",
+                  "clients": "#/components/schemas/ClientExportRecord",
+                  "drafts": "#/components/schemas/DraftExportRecord",
+                  "privacy_requests": "#/components/schemas/PrivacyRequestExportRecord",
+                  "recurring_drafts": "#/components/schemas/RecurringDraftExportRecord",
+                  "recurring_runs": "#/components/schemas/RecurringRunExportRecord"
+                },
+                "propertyName": "section"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/DraftExportRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/ClientExportRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/RecurringDraftExportRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/RecurringRunExportRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/PrivacyRequestExportRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/BusinessProfileExportRecord"
+                }
+              ]
+            },
+            "maxItems": 5,
+            "title": "Records",
+            "type": "array"
+          },
+          "section": {
+            "enum": [
+              "drafts",
+              "clients",
+              "recurring_drafts",
+              "recurring_runs",
+              "privacy_requests",
+              "business_profile"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "version": {
+            "const": 2,
+            "default": 2,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "section",
+          "records",
+          "next_after"
+        ],
+        "title": "PersonalRecordsPage",
+        "type": "object"
+      },
       "Policy": {
         "additionalProperties": false,
         "properties": {
@@ -2106,8 +2310,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-07-review.3",
-            "default": "2026-12-07-review.3",
+            "const": "2026-12-07-review.4",
+            "default": "2026-12-07-review.4",
             "title": "Version",
             "type": "string"
           }
@@ -2187,6 +2391,62 @@
         "title": "Preview",
         "type": "object"
       },
+      "PrivacyRequestExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "access",
+              "rectification",
+              "erasure",
+              "account_deletion"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "section": {
+            "const": "privacy_requests",
+            "title": "Section",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "received",
+              "in_review",
+              "completed",
+              "closed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "id",
+          "kind",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PrivacyRequestExportRecord",
+        "type": "object"
+      },
       "QuietHours": {
         "additionalProperties": false,
         "properties": {
@@ -2240,6 +2500,116 @@
           "kind"
         ],
         "title": "QuoteResult",
+        "type": "object"
+      },
+      "RecurringDraftExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "cadence": {
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly"
+            ],
+            "title": "Cadence",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_generated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Generated At"
+          },
+          "next_run_at": {
+            "format": "date-time",
+            "title": "Next Run At",
+            "type": "string"
+          },
+          "section": {
+            "const": "recurring_drafts",
+            "title": "Section",
+            "type": "string"
+          },
+          "source_draft_id": {
+            "format": "uuid",
+            "title": "Source Draft Id",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "id",
+          "source_draft_id",
+          "cadence",
+          "timezone",
+          "start_date",
+          "next_run_at",
+          "enabled",
+          "last_generated_at"
+        ],
+        "title": "RecurringDraftExportRecord",
+        "type": "object"
+      },
+      "RecurringRunExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "draft_id": {
+            "format": "uuid",
+            "title": "Draft Id",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "format": "date-time",
+            "title": "Scheduled At",
+            "type": "string"
+          },
+          "section": {
+            "const": "recurring_runs",
+            "title": "Section",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "draft_id",
+          "timezone",
+          "scheduled_at",
+          "generated_at"
+        ],
+        "title": "RecurringRunExportRecord",
         "type": "object"
       },
       "RuleDefinition-Input": {
@@ -3402,6 +3772,53 @@
       }
     },
     "/api/v1/personal/drafts/{draft_id}": {
+      "delete": {
+        "description": "Remove an owned complete draft using its latest revision identifier.",
+        "operationId": "deleteCompletePersonalDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "404": {
+            "description": "Complete draft is unavailable in this account"
+          },
+          "409": {
+            "description": "A newer revision must be reviewed before deletion"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Delete"
+      },
       "get": {
         "description": "Read an owned draft. Legacy drafts report status without fabricated inputs.\n\nSend a bearer access token and set X-Vayad-Workspace to personal.",
         "operationId": "getCompletePersonalDraft",
@@ -3531,6 +3948,80 @@
           }
         },
         "summary": "Save"
+      }
+    },
+    "/api/v1/personal/records/{section}": {
+      "get": {
+        "description": "Return one bounded, account-private records page in UUID order.",
+        "operationId": "exportPersonalRecordsPage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "section",
+            "required": true,
+            "schema": {
+              "enum": [
+                "drafts",
+                "clients",
+                "recurring_drafts",
+                "recurring_runs",
+                "privacy_requests",
+                "business_profile"
+              ],
+              "title": "Section",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalRecordsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Export Records"
       }
     },
     "/api/v1/settings/catalog": {

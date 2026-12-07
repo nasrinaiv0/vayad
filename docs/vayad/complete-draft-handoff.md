@@ -12,7 +12,27 @@ The design, issuance and payment routes have separate capability gates.
 | `GET /api/v1/capabilities` (`getCapabilities`) | No request body | `complete_drafts_configured` indicates whether to offer complete personal draft storage. The write can still fail if the server or database is unavailable. |
 | `POST /api/v1/personal/drafts/{draft_id}` (`saveCompletePersonalDraft`) | `DraftContent`, bearer access token, `X-Vayad-Workspace: personal` | `CompleteDraft` with authoritative provisional totals. The ID is the UUID supplied in the path. |
 | `GET /api/v1/personal/drafts/{draft_id}` (`getCompletePersonalDraft`) | Same session and workspace headers | A `CompleteDraft` including its optional next revision UUID, or `{"status":"legacy"}`. |
-| Supabase RPC `export_personal_records` | Current Supabase session with required MFA | Each owned draft has `snapshot` when complete and `null` when legacy. Includes the account's own business profile. Large accounts use the approved data-access request workflow if the RPC reports its export limit. |
+| Supabase RPC `export_personal_records` | Current Supabase session with required MFA | Each owned draft has `snapshot` when complete and `null` when legacy. Includes the account's own business profile. Keep this shortcut for downloads within its limit. |
+| `DELETE /api/v1/personal/drafts/{draft_id}` (`deleteCompletePersonalDraft`) | Latest complete revision UUID and the same personal session headers as save | Empty 204 for removal or replay, 409 for a newer revision, 404 for an unavailable complete draft, 503 when disabled. |
+| `GET /api/v1/personal/records/{section}` (`exportPersonalRecordsPage`) | Same personal session headers and optional UUID `after` query | Version 2 page with up to five typed records and `next_after`. Null ends the section. |
+
+### Draft deletion and larger exports
+
+Read `draft_privacy_configured` from the capabilities response before exposing
+the new controls. Show the latest snapshot and confirm that deleting it also
+removes prior revisions and cancels their schedules. Keep independently saved
+copies visible. On 409, load the latest revision and request confirmation again.
+Clear cached revisions only after the 204. Keep the current editor intact after
+a failed deletion and send the same UUID for a retry.
+
+For a larger export, traverse the six `ExportSection` values defined in the
+generated contract. Apply each page's `next_after` to the same section, starting
+without a cursor. Use no-store fetches and retain results only for the requested
+download. Discard partial results on account switch. An example terminal result
+is `{"version":2,"section":"drafts","records":[],"next_after":null}`.
+Pages read current records independently. Freeze edits during collection when
+practical, and retain verified privacy-intake support for account snapshots and
+records outside the personal workspace.
 
 Example revision save body with fictional records.
 

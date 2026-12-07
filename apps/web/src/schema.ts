@@ -182,6 +182,30 @@ export interface paths {
          *     Send a bearer access token and set X-Vayad-Workspace to personal.
          */
         post: operations["saveCompletePersonalDraft"];
+        /**
+         * Delete
+         * @description Remove an owned complete draft using its latest revision identifier.
+         */
+        delete: operations["deleteCompletePersonalDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/records/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Records
+         * @description Return one bounded, account-private records page in UUID order.
+         */
+        get: operations["exportPersonalRecordsPage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -371,6 +395,23 @@ export interface components {
             /** Any */
             any: (components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Output"] | components["schemas"]["AnyOf-Output"] | components["schemas"]["Not-Output"])[];
         };
+        /** BusinessProfileExportRecord */
+        BusinessProfileExportRecord: {
+            /** Profile */
+            profile: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            section: "business_profile";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** Capabilities */
         Capabilities: {
             /**
@@ -387,6 +428,8 @@ export interface components {
              * @constant
              */
             document_scan: false;
+            /** Draft Privacy Configured */
+            draft_privacy_configured: boolean;
             /**
              * Email Live
              * @constant
@@ -451,6 +494,23 @@ export interface components {
             then: "send_invoice" | "send_reminder" | "send_due_notice" | "send_final_notice" | "notify_owner" | "request_review" | "record_activity" | "stop";
             /** When */
             when: components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Output"] | components["schemas"]["AnyOf-Output"] | components["schemas"]["Not-Output"];
+        };
+        /** ClientExportRecord */
+        ClientExportRecord: {
+            /** Email */
+            email: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            section: "clients";
         };
         /** Compare */
         Compare: {
@@ -751,6 +811,29 @@ export interface components {
             reference?: string | null;
             sender?: components["schemas"]["DraftParty"] | null;
         };
+        /** DraftExportRecord */
+        DraftExportRecord: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: components["schemas"]["Line"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            section: "drafts";
+            snapshot: components["schemas"]["DraftSnapshot"] | null;
+        };
         /**
          * DraftParty
          * @description Printable details captured with the draft, without account or permission claims.
@@ -966,6 +1049,7 @@ export interface components {
              */
             fact: "overdue" | "disputed" | "extension_requested" | "payment_pending" | "proof_pending" | "recipient_valid" | "connection_healthy" | "reply_observed" | "invoice_issued";
         };
+        JsonValue: unknown;
         /** LegacyDraft */
         LegacyDraft: {
             /**
@@ -1079,6 +1163,24 @@ export interface components {
             /** Secondary */
             secondary: string;
         };
+        /** PersonalRecordsPage */
+        PersonalRecordsPage: {
+            /** Next After */
+            next_after: string | null;
+            /** Records */
+            records: (components["schemas"]["DraftExportRecord"] | components["schemas"]["ClientExportRecord"] | components["schemas"]["RecurringDraftExportRecord"] | components["schemas"]["RecurringRunExportRecord"] | components["schemas"]["PrivacyRequestExportRecord"] | components["schemas"]["BusinessProfileExportRecord"])[];
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile";
+            /**
+             * Version
+             * @default 2
+             * @constant
+             */
+            version: 2;
+        };
         /** Policy */
         Policy: {
             /**
@@ -1137,10 +1239,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-07-review.3
+             * @default 2026-12-07-review.4
              * @constant
              */
-            version: "2026-12-07-review.3";
+            version: "2026-12-07-review.4";
         };
         /** PolicySection */
         PolicySection: {
@@ -1167,6 +1269,39 @@ export interface components {
             /** Total */
             total: string;
         };
+        /** PrivacyRequestExportRecord */
+        PrivacyRequestExportRecord: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "access" | "rectification" | "erasure" | "account_deletion";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            section: "privacy_requests";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "received" | "in_review" | "completed" | "closed" | "cancelled";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** QuietHours */
         QuietHours: {
             /** End */
@@ -1187,6 +1322,70 @@ export interface components {
             line_totals: string[];
             /** Subtotal */
             subtotal: string;
+        };
+        /** RecurringDraftExportRecord */
+        RecurringDraftExportRecord: {
+            /**
+             * Cadence
+             * @enum {string}
+             */
+            cadence: "daily" | "weekly" | "monthly";
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Generated At */
+            last_generated_at: string | null;
+            /**
+             * Next Run At
+             * Format: date-time
+             */
+            next_run_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            section: "recurring_drafts";
+            /**
+             * Source Draft Id
+             * Format: uuid
+             */
+            source_draft_id: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Timezone */
+            timezone: string;
+        };
+        /** RecurringRunExportRecord */
+        RecurringRunExportRecord: {
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Scheduled At
+             * Format: date-time
+             */
+            scheduled_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            section: "recurring_runs";
+            /** Timezone */
+            timezone: string;
         };
         /** RuleDefinition */
         "RuleDefinition-Input": {
@@ -1936,6 +2135,124 @@ export interface operations {
             };
             /** @description Draft identifier conflicts or the prior revision changed */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteCompletePersonalDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An active personal owner session with required MFA is required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Complete draft is unavailable in this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A newer revision must be reviewed before deletion */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportPersonalRecordsPage: {
+        parameters: {
+            query?: {
+                after?: string | null;
+            };
+            header?: never;
+            path: {
+                section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalRecordsPage"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An active personal owner session with required MFA is required */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

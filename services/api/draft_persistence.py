@@ -8,11 +8,15 @@ from uuid import UUID
 
 import psycopg
 from psycopg import Connection, DatabaseError
+from pydantic import TypeAdapter
 
 from .auth import VerifiedPrincipal
 from .database import validate_database_url
 from .domain import StrictModel
 from .draft_snapshots import DraftContent, DraftSnapshot, create_snapshot, encode_snapshot
+from .personal_export import EXPORT_PAGE_SIZE, ExportRecord, ExportSection, PersonalRecordsPage
+
+export_record = TypeAdapter(ExportRecord)
 
 
 class CompleteDraft(StrictModel):
@@ -107,3 +111,46 @@ def read_personal_draft(
     if next_draft_id is not None and not isinstance(next_draft_id, UUID):
         raise DatabaseError("Invalid stored draft successor")
     return CompleteDraft(snapshot=snapshot, next_draft_id=next_draft_id)
+
+
+def delete_personal_draft(
+    db: Connection[tuple[object, ...]], *, principal: VerifiedPrincipal, draft_id: UUID,
+) -> Literal["deleted", "missing", "stale"]:
+    actor = _actor(principal)
+    db.execute("set local lock_timeout = '3s'")
+    row = db.execute(
+        "select vayad_private.delete_complete_draft(%s, %s, %s, %s)", (*actor, draft_id),
+    ).fetchone()
+    if row == ("deleted",):
+        return "deleted"
+    if row == ("missing",):
+        return "missing"
+    if row == ("stale",):
+        return "stale"
+    raise DatabaseError("Invalid draft deletion result")
+
+
+def export_personal_page(
+    db: Connection[tuple[object, ...]], *, principal: VerifiedPrincipal, section: ExportSection,
+    after: UUID | None,
+) -> PersonalRecordsPage:
+    actor = _actor(principal)
+    rows = db.execute(
+        "select record_id, payload::text from vayad_private.export_personal_page(%s, %s, %s, %s, %s) "
+        "order by record_id",
+        (*actor, section, after),
+    ).fetchall()
+    if len(rows) > EXPORT_PAGE_SIZE + 1:
+        raise DatabaseError("Invalid personal records page size")
+    records: list[ExportRecord] = []
+    for record_id, payload in rows[:EXPORT_PAGE_SIZE]:
+        if not isinstance(record_id, UUID) or not isinstance(payload, str):
+            raise DatabaseError("Invalid personal export record")
+        record = export_record.validate_json(payload)
+        if record.section != section:
+            raise DatabaseError("Invalid personal records section")
+        records.append(record)
+    next_after = rows[EXPORT_PAGE_SIZE - 1][0] if len(rows) > EXPORT_PAGE_SIZE else None
+    if next_after is not None and not isinstance(next_after, UUID):
+        raise DatabaseError("Invalid personal records cursor")
+    return PersonalRecordsPage(section=section, records=records, next_after=next_after)

@@ -53,6 +53,15 @@ create policy owner_reads_complete_drafts on public.invoice_draft_snapshots
     owner_id = (select auth.uid()) and (select vayad_private.active_workspace_session())
   );
 
+-- Keep only identifiers to reject stale save retries after privacy deletion.
+create table vayad_private.deleted_draft_revisions (
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  draft_id uuid not null,
+  primary key(owner_id, draft_id)
+);
+alter table vayad_private.deleted_draft_revisions enable row level security;
+revoke all on vayad_private.deleted_draft_revisions from public, anon, authenticated, vayad_draft_api;
+
 -- Actor/session/AAL come only from the trusted signed-JWT server verifier.
 -- Recheck live session, account and MFA before each server-side operation.
 create function vayad_private.require_draft_session(p_actor uuid, p_session uuid, p_aal text)
@@ -88,6 +97,11 @@ declare
   predecessor uuid;
 begin
   perform vayad_private.require_draft_session(p_actor, p_session, p_aal);
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_actor::text, 670124));
+  if exists (select from vayad_private.deleted_draft_revisions
+             where owner_id = p_actor and draft_id = p_draft) then
+    raise exception 'Draft identifier conflict' using errcode = '23505';
+  end if;
   if p_draft is null or not coalesce(
     jsonb_typeof(p_snapshot) = 'object' and p_snapshot->'version' = '1'::jsonb
     and jsonb_typeof(p_snapshot #> '{content,invoice,items}') = 'array'
@@ -150,6 +164,45 @@ end $$;
 revoke all on function vayad_private.read_complete_draft(uuid, uuid, text, uuid)
   from public, anon, authenticated;
 grant execute on function vayad_private.read_complete_draft(uuid, uuid, text, uuid)
+  to vayad_draft_api;
+
+create function vayad_private.delete_complete_draft(
+  p_actor uuid, p_session uuid, p_aal text, p_draft uuid
+) returns text language plpgsql security definer set search_path = '' as $$
+begin
+  perform vayad_private.require_draft_session(p_actor, p_session, p_aal);
+  -- Use the same lock as saves so a stale revision cannot delete a newer edit.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_actor::text, 670124));
+  if exists (select from vayad_private.deleted_draft_revisions
+             where owner_id = p_actor and draft_id = p_draft) then
+    return 'deleted';
+  end if;
+  if not exists (select from public.invoice_draft_snapshots
+                 where owner_id = p_actor and draft_id = p_draft) then
+    return 'missing';
+  end if;
+  if exists (select from public.invoice_draft_snapshots
+             where owner_id = p_actor and previous_draft_id = p_draft) then
+    return 'stale';
+  end if;
+
+  with recursive revisions as (
+    select draft_id, previous_draft_id from public.invoice_draft_snapshots
+    where owner_id = p_actor and draft_id = p_draft
+    union all
+    select s.draft_id, s.previous_draft_id from public.invoice_draft_snapshots s
+    join revisions r on s.draft_id = r.previous_draft_id where s.owner_id = p_actor
+  ), deleted_ids as (
+    insert into vayad_private.deleted_draft_revisions(owner_id, draft_id)
+    select p_actor, draft_id from revisions returning draft_id
+  )
+  delete from public.invoice_drafts d using deleted_ids
+    where d.owner_id = p_actor and d.id = deleted_ids.draft_id;
+  return 'deleted';
+end $$;
+revoke all on function vayad_private.delete_complete_draft(uuid, uuid, text, uuid)
+  from public, anon, authenticated;
+grant execute on function vayad_private.delete_complete_draft(uuid, uuid, text, uuid)
   to vayad_draft_api;
 
 -- Existing partial drafts remain accessible, along with their run history.
