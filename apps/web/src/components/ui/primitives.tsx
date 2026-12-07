@@ -40,12 +40,19 @@ export function Skeleton({lines = 3, block = false}: {lines?: number; block?: bo
   </div>;
 }
 
-export function EmptyState({icon, title, children, action}: {icon?: IconType; title: string; children?: ReactNode; action?: ReactNode}) {
-  return <div className="empty">
-    {icon && <span className="empty-icon"><Icon as={icon} size={22}/></span>}
+/** Approved Aries expressions used as empty-state art (static, decorative). */
+export type AriesMood = 'happy' | 'curious' | 'cheerful' | 'calm' | 'proud' | 'relieved';
+
+export function EmptyState({icon, art, title, children, action, tips}: {
+  icon?: IconType; art?: AriesMood; title: string; children?: ReactNode; action?: ReactNode; tips?: readonly string[];
+}) {
+  return <div className={'empty' + (art ? ' empty-hero' : '')}>
+    {art ? <span className="empty-art" aria-hidden="true"><img src={`./mascots/aries/assets/expressions/${art}.webp`} alt="" width={120} height={120} decoding="async"/></span>
+      : icon && <span className="empty-icon"><Icon as={icon} size={22}/></span>}
     <h3>{title}</h3>
     {children && <p>{children}</p>}
     {action}
+    {tips && tips.length > 0 && <ul className="empty-tips">{tips.map(t => <li key={t}>{t}</li>)}</ul>}
   </div>;
 }
 

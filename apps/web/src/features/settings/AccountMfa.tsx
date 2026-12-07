@@ -4,6 +4,7 @@ import {Dialog} from '../../components/ui/Dialog';
 import {ErrorState} from '../../components/ui/primitives';
 import {AuthenticatorCode} from '../account/AuthenticatorChallenge';
 import {workspace} from '../../utils/supabase/client';
+import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 type Setup = {factorId: string; key: string};
 
@@ -33,7 +34,7 @@ export function AccountMfa({user, onSignIn}: {user: User | null; onSignIn: () =>
   if (!user || !workspace) return <div className="card panel-card"><p>Sign in to manage two-factor authentication.</p>
     {workspace && <div><button type="button" className="button secondary" onClick={onSignIn}>Sign in</button></div>}</div>;
   if (failed) return <ErrorState message="Your authenticators could not be loaded." onRetry={() => setAttempt(n => n + 1)}/>;
-  if (!data) return <p role="status">Checking your authenticators…</p>;
+  if (!data) return <PanelSkeleton label="Checking your authenticators" rows={2}/>;
 
   async function enroll() {
     if (!workspace || busy || !data?.ready) return;

@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ChevronLeft, X} from 'lucide-react';
-import {Icon, Skeleton} from '../../components/ui/primitives';
+import {Icon} from '../../components/ui/primitives';
 import {useToast} from '../../components/ui/Toast';
 import {postJson} from '../../lib/api';
 import {draftLogoBlob, prepareDraftLogo, useDraftLogoUrl} from '../../lib/draftLogo';
@@ -13,6 +13,7 @@ import {DesignStep, DoneStep, type Designs} from './DesignStep';
 import {MascotHero, type Mood} from './MascotHero';
 import {ClientsStep, ContactStep, DetailsStep, FORM_ID, IdentityStep, MAX_CLIENT_ROWS, PaymentStep, UseStep, type ClientRow} from './steps';
 import './onboarding.css';
+import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 export {previewContent} from './preview';
 
@@ -30,7 +31,7 @@ interface FlowProps { user: User | null; onDone: () => void }
 /** Waits for the saved profile so a reload never starts blank and overwrites it. */
 export function Onboarding(props: FlowProps) {
   const {state} = useProfile();
-  if (state.status === 'loading') return <section className="onboarding" aria-busy="true" aria-label="Loading your details"><div className="ob-stage"><Skeleton lines={6}/></div></section>;
+  if (state.status === 'loading') return <section className="onboarding" aria-label="Loading your details"><div className="ob-stage"><PanelSkeleton label="Loading your details" rows={4}/></div></section>;
   return <OnboardingFlow {...props} existing={state.profile}/>;
 }
 

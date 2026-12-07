@@ -1,9 +1,10 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {CalendarClock, FlaskConical, GitBranch, Lock, Plus, Trash} from 'lucide-react';
 import type {components} from '../../schema';
-import {Badge, Icon, Segmented, Skeleton, Toggle} from '../../components/ui/primitives';
+import {Badge, Icon, Segmented, Toggle} from '../../components/ui/primitives';
 import {ApiError, getJson, isAbort, isArrayOf, isObject, postJson} from '../../lib/api';
 import {formatInstant} from '../../lib/format';
+import {LoadingRegion, PanelSkeleton, RowsSkeleton} from '../../components/ui/Skeletons';
 
 type RuleInput = components['schemas']['RuleDefinition-Input'];
 type Condition = NonNullable<RuleInput['steps'][number]['clauses']>[number]['when'];
@@ -90,7 +91,7 @@ export function AutomationStudio() {
   }, [rule]);
 
   if (loadError) return <p role="alert">Automation templates are unavailable: {loadError}</p>;
-  if (!rule || !payload) return <Skeleton lines={6}/>;
+  if (!rule || !payload) return <PanelSkeleton label="Loading automation" rows={5}/>;
 
   const setStep = (k: number, patch: Partial<StepModel>) => setRule(r => r && {...r, steps: r.steps.map(s => s.key === k ? {...s, ...patch} : s)});
   const setPolicy = (patch: Partial<Policy>) => setRule(r => r && {...r, policy: {...r.policy, ...patch}});
@@ -194,7 +195,7 @@ function SchedulePreview({rule}: {rule: RuleInput}) {
       <label className="field"><span className="field-label">Sample due date</span><input type="date" value={due} onChange={e => e.target.value && setDue(e.target.value)}/></label>
     </div>
     {state.status === 'error' && <p role="alert" className="inline-error">{state.message}</p>}
-    {state.status === 'loading' && <Skeleton lines={3}/>}
+    {state.status === 'loading' && <LoadingRegion label="Preparing preview"><RowsSkeleton rows={2} shape="tile" end={false}/></LoadingRegion>}
     {state.status === 'ready' && <ol className="timeline">{state.preview.occurrences.map(o => <li key={o.step_index} className="tone-accent">
       <span className="timeline-dot"><Icon as={CalendarClock} size={16}/></span>
       <span className="timeline-body"><strong>{o.step_name}</strong><small>{formatInstant(o.local, rule.timezone)} local · {o.utc.slice(0, 16).replace('T', ' ')} UTC{o.note ? ' · ' + o.note : ''}</small></span>
@@ -222,7 +223,7 @@ function Simulation({rule}: {rule: RuleInput}) {
     <div className="section-header"><h3 id="sim-title"><Icon as={FlaskConical} size={18}/>Dry run</h3><span className="muted-note">Sends nothing</span></div>
     <Segmented label="Test scenario" value={scenario} onChange={setScenario} options={SCENARIOS.map(s => ({value: s.value, label: s.label}))}/>
     {error && <p role="alert" className="inline-error">{error}</p>}
-    {!result && !error && <Skeleton lines={3}/>}
+    {!result && !error && <LoadingRegion label="Running test"><RowsSkeleton rows={2} shape="tile" end={false}/></LoadingRegion>}
     {result && <ul className="sim-list" aria-live="polite">{result.map((r, i) => <li key={i}>
       <span className="row-main"><strong>{r.step}</strong><small>{r.branch.toUpperCase().replace(/-/g, ' ')} → {ACTIONS.find(a => a.value === r.action)?.label ?? r.action}</small></span>
       {r.blocked_by_safety ? <Badge tone="warning">Blocked: {r.blocked_by_safety}</Badge> : r.action.startsWith('send') ? <Badge tone="positive">Would send</Badge> : <Badge>No email</Badge>}

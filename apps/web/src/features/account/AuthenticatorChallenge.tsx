@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react';
 import type {Factor} from '@supabase/supabase-js';
 import {workspace} from '../../utils/supabase/client';
 import {signOut} from './privateWorkspace';
+import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 export function AuthenticatorCode({busy, onVerify}: {busy: boolean; onVerify: (code: string) => Promise<void>}) {
   const [code, setCode] = useState('');
@@ -55,7 +56,7 @@ export function AuthenticatorChallenge() {
       <h1 id="challenge-title">Verify your sign-in</h1>
       {failed ? <><p role="alert">Your authenticators could not be loaded.</p>
         <div><button type="button" className="button secondary" onClick={() => setRetry(n => n + 1)}>Try again</button></div></>
-        : !factors ? <p role="status">Loading your authenticators…</p> : factors.length ? <>
+        : !factors ? <PanelSkeleton label="Loading your authenticators" rows={2}/> : factors.length ? <>
           <p>Enter a current code from your authenticator app.</p>
           {factors.length > 1 && <label className="field"><span className="field-label">Authenticator</span>
             <select value={selected} disabled={busy} onChange={event => setSelected(event.target.value)}>
