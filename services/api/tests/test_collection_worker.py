@@ -1,5 +1,9 @@
 from datetime import UTC, date, datetime, timedelta
+from unittest.mock import MagicMock
 
+import pytest
+
+from services.api import collection_worker
 from services.api.automation import Clause, IsTrue, Policy, RuleDefinition, Schedule, Step
 from services.api.collection_worker import DecisionInput, decide
 
@@ -61,3 +65,26 @@ def test_late_claim_skips_an_unchanged_occurrence() -> None:
     rule = rule.model_copy(update={"policy": Policy(missed_run_grace_hours=0)})
     assert decide(input_for(rule, at=NOW + timedelta(seconds=30))) == ("stop", "else")
     assert decide(input_for(rule, at=NOW + timedelta(minutes=1))) == ("missed_run", "")
+
+
+@pytest.mark.parametrize("heartbeat_available", [True, None])
+def test_worker_checks_heartbeat_before_processing_and_reports_idle_batches(
+    monkeypatch: pytest.MonkeyPatch, heartbeat_available: bool | None,
+) -> None:
+    monkeypatch.setenv(
+        "VAYAD_COLLECTION_DATABASE_URL", "postgresql://worker@database.example.test/vayad",
+    )
+    connect = MagicMock()
+    db = connect.return_value.__enter__.return_value
+    db.execute.return_value.fetchone.return_value = (heartbeat_available,)
+    run = MagicMock(return_value={})
+    monkeypatch.setattr(collection_worker.psycopg, "connect", connect)
+    monkeypatch.setattr(collection_worker, "run_batch", run)
+    result = collection_worker.main()
+    if heartbeat_available:
+        assert result == 0
+        run.assert_called_once_with(db)
+        db.execute.assert_any_call("select vayad_private.record_collection_heartbeat(%s)", (0,))
+    else:
+        assert result == 1
+        run.assert_not_called()

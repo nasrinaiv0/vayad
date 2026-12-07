@@ -8,7 +8,7 @@ The worker checks the workspace, invoice, assignment, active rule version, curre
 
 ## Staging rehearsal
 
-Start from the reviewed migration history, take a backup and rehearse the restore in an isolated database. Apply `202612070012_collection_worker.sql` in order. The migration adds role and function grants and narrows legacy worker access to business-scoped clients.
+Start from the reviewed migration history, take a backup and rehearse the restore in an isolated database. Apply `202612070012_collection_worker.sql` in order, followed by the [reviewed heartbeat proposal](../../supabase/proposals/collection-worker-heartbeat.sql). The migration adds role and function grants and narrows legacy worker access to business-scoped clients.
 
 Provision a dedicated login that inherits only `vayad_collection_runner` among Vayad's application roles. Set the server-side `VAYAD_COLLECTION_DATABASE_URL` to the login's PostgreSQL URI. The CLI requires a single database hostname and forces TLS certificate and hostname verification. Run a single scheduler for this collection queue, using the approved isolated worker host. The existing recurring draft scheduler has a separate queue and role.
 
@@ -16,7 +16,7 @@ Provision a dedicated login that inherits only `vayad_collection_runner` among V
 python -m services.api.collection_worker
 ```
 
-Use fictional queued jobs to confirm that an internal activity appears once after two invocations, outbound work is skipped, an expired dispatch goes to review, and the login cannot read application tables. The process reports counts by final job state. To stop the worker, suspend its scheduler and revoke the dedicated role grant. Keep the recorded history and any unresolved dispatch evidence.
+Use fictional queued jobs to confirm that an internal activity appears once after two invocations, outbound work is skipped, an expired dispatch goes to review, and the login cannot read application tables. The process reports counts by final job state. The operator can read `last_completed_at` and `jobs_completed` from `vayad_private.collection_worker_state`. A successful idle poll records zero jobs. Alert when the heartbeat is absent beyond the accepted schedule interval and runtime allowance. To stop the worker, suspend its scheduler and revoke the dedicated role grant. Keep the recorded history and any unresolved dispatch evidence.
 
 ## Release dependencies
 

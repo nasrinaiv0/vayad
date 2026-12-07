@@ -138,7 +138,18 @@ def main() -> int:
         with psycopg.connect(url, autocommit=True, sslmode="verify-full", sslrootcert="system",
                              gssencmode="disable", connect_timeout=5,
                              application_name="vayad-collection-worker") as db:
+            available = db.execute(
+                "select has_function_privilege("
+                "to_regprocedure('vayad_private.record_collection_heartbeat(integer)'), 'EXECUTE')",
+            ).fetchone()
+            if available != (True,):
+                raise ValueError("Collection worker heartbeat is unavailable")
             outcomes = run_batch(db)
+            with db.transaction():
+                db.execute("set local statement_timeout = '8s'")
+                db.execute("set local lock_timeout = '3s'")
+                db.execute("select vayad_private.record_collection_heartbeat(%s)",
+                           (sum(outcomes.values()),))
     except (psycopg.Error, ValueError) as exc:
         log.error("Collection worker failed (%s)", type(exc).__name__)
         return 1
