@@ -15,7 +15,7 @@ class PolicySection(StrictModel):
 
 class PolicyDraft(StrictModel):
     title: str
-    version: Literal["2026-12-07-review.1"] = "2026-12-07-review.1"
+    version: Literal["2026-12-07-review.2"] = "2026-12-07-review.2"
     status: Literal["review-draft"] = "review-draft"
     sections: list[PolicySection]
 
@@ -34,6 +34,10 @@ DOCUMENTS: dict[DocumentId, PolicyDraft] = {
             "Vayad lets you prepare invoice drafts, review calculations, and organize clients. "
             "Drafts and sample PDFs are for review and are not valid tax invoices. Review "
             "customers, amounts and rates before sharing a draft.")),
+        PolicySection(heading="Recurring drafts", body=(
+            "A recurring schedule copies the saved draft's currency, quantities and prices "
+            "when the draft runner is available. Pausing or cancelling stops future copies. "
+            "Existing copies remain in your account for review.")),
         PolicySection(heading="Workspace access", body=(
             "Use an account you are authorized to use. Enter client information only when you "
             "have a lawful reason to process it. Workspace permissions determine who can "
@@ -50,7 +54,13 @@ DOCUMENTS: dict[DocumentId, PolicyDraft] = {
         PolicySection(heading="Service processing", body=(
             "The service receives draft line descriptions, quantities, prices, discounts and "
             "tax inputs to calculate totals. Signed-in customers can save draft line quantities "
-            "and prices and store private client records. Cloud AI sharing is off.")),
+            "and prices and store private client records, recurring draft schedules and run history. On Apple "
+            "devices, App Lock uses system authentication. Vayad does not receive biometric data. "
+            "Cloud AI sharing is off.")),
+        PolicySection(heading="Personal records download", body=(
+            "You can download a copy of saved personal drafts, client contacts, draft schedules, "
+            "run history and privacy requests within the service's direct download limits. Organization "
+            "records and device-only information are handled separately.")),
         PolicySection(heading="Rights and contact", body=(
             "Rights may include access, correction, erasure or blocking, and a complaint with "
             "the Philippine National Privacy Commission where applicable. Confirm the controller, "
@@ -60,7 +70,9 @@ DOCUMENTS: dict[DocumentId, PolicyDraft] = {
     "retention": PolicyDraft(title="Data retention policy", sections=[
         PolicySection(heading="Device records", body=(
             "Clear records removes the open draft for the current account and resets browser "
-            "preferences. Downloaded backups stay on the device or service where you saved them.")),
+            "preferences. Downloaded exports and backups stay on the device or service where "
+            "you saved them. If you cancel a recurring schedule, previously created drafts "
+            "and their run history stay in your account.")),
         PolicySection(heading="Account and statutory records", body=(
             "A deletion request starts a review. Some records may need to be retained for a "
             "legal obligation or another applicable exception. Vayad must confirm record-specific "

@@ -38,9 +38,9 @@ struct RootView: View {
                 .tag(item)
             }
         }
-        .sheet(isPresented: $showSettings) { NavigationStack { SettingsView() } }
-        .sheet(isPresented: $showAccount) { AccountSheet() }
-        .sheet(isPresented: $showEditor) { NavigationStack { EditorView() } }
+        .sheet(isPresented: $showSettings) { NavigationStack { SettingsView() }.modifier(AppLockPrivacyCover()) }
+        .sheet(isPresented: $showAccount) { AccountSheet().modifier(AppLockPrivacyCover()) }
+        .sheet(isPresented: $showEditor) { NavigationStack { EditorView() }.modifier(AppLockPrivacyCover()) }
         .sensoryFeedback(.selection, trigger: tab)
     }
 

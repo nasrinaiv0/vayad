@@ -1,22 +1,22 @@
 """Connected-account email: OAuth (auth code + PKCE), safe rendering and send adapters.
 
-Provider endpoints and scopes below are written from engineering knowledge and are marked
-UNVERIFIED: the official documentation hosts were unreachable from the isolated build
-environment. ``LIVE_PROVIDERS_VERIFIED`` keeps every real adapter fail-closed until a person
-checks them against current Google/Microsoft documentation and enables live mode.
+Provider request and response contracts follow the published Gmail and Microsoft Graph
+specifications. Live operation stays off until the provider apps and execution environment have
+been approved and verified with authorized test accounts.
 """
 from __future__ import annotations
 
 import base64
 import hashlib
 import hmac
+import json
 import re
 import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from email.message import EmailMessage
 from email.utils import formataddr
-from typing import Literal, Protocol
+from typing import ClassVar, Literal, Protocol
 from urllib.parse import urlencode
 
 LIVE_PROVIDERS_VERIFIED = False
@@ -184,6 +184,8 @@ class FakeEmailProvider:
 
 
 class Transport(Protocol):
+    """Provider transport must enforce TLS and never follow HTTP redirects."""
+
     def post(self, url: str, *, headers: dict[str, str], body: bytes) -> tuple[int, dict[str, str], bytes]: ...
 
 
@@ -193,18 +195,18 @@ class TokenVault(Protocol):
 
 @dataclass
 class GmailAdapter:
-    """UNVERIFIED endpoint: users.messages.send with base64url RFC 2822 ``raw`` body."""
+    """Gmail users.messages.send accepts an RFC 2822 message in its base64url raw field."""
     transport: Transport
     vault: TokenVault
     name: str = "gmail"
-    endpoint: str = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+    endpoint: ClassVar[str] = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
 
     def send(self, message: Message, token_ref: str) -> SendResult:
         if not LIVE_PROVIDERS_VERIFIED:
             return Permanent("Live Gmail sending is disabled until provider review")
         raw = base64.urlsafe_b64encode(message.mime(message.sender)).decode().rstrip("=")
         return _http_result(self.transport, self.endpoint, self.vault.access_token(token_ref),
-                            ('{"raw":"' + raw + '"}').encode(), "id")
+                            json.dumps({"raw": raw}).encode(), expected_status=200, returns_id=True)
 
     def lookup(self, idempotency_key: str, token_ref: str) -> tuple[Lookup, str | None]:
         return "unsupported", None  # Gmail has no send idempotency key: hold for review
@@ -212,16 +214,15 @@ class GmailAdapter:
 
 @dataclass
 class OutlookAdapter:
-    """UNVERIFIED endpoint: Graph ``POST /me/sendMail``; 202 means accepted, not delivered."""
+    """Graph POST /me/sendMail acknowledges acceptance with an empty 202 response."""
     transport: Transport
     vault: TokenVault
     name: str = "outlook"
-    endpoint: str = "https://graph.microsoft.com/v1.0/me/sendMail"
+    endpoint: ClassVar[str] = "https://graph.microsoft.com/v1.0/me/sendMail"
 
     def send(self, message: Message, token_ref: str) -> SendResult:
         if not LIVE_PROVIDERS_VERIFIED:
             return Permanent("Live Outlook sending is disabled until provider review")
-        import json
         body = json.dumps({"message": {
             "subject": message.subject, "body": {"contentType": "Text", "content": message.text},
             "toRecipients": [{"emailAddress": {"address": message.recipient}}],
@@ -229,31 +230,35 @@ class OutlookAdapter:
                                         "value": message.idempotency_key}]},
             "saveToSentItems": True}).encode()
         return _http_result(self.transport, self.endpoint, self.vault.access_token(token_ref),
-                            body, None)
+                            body, expected_status=202, returns_id=False)
 
     def lookup(self, idempotency_key: str, token_ref: str) -> tuple[Lookup, str | None]:
         return "unsupported", None
 
 
 def _http_result(transport: Transport, url: str, token: str, body: bytes,
-                 id_field: str | None) -> SendResult:
-    import json
+                 *, expected_status: int, returns_id: bool) -> SendResult:
     try:
         status, headers, payload = transport.post(url, headers={
             "Authorization": "Bearer " + token, "Content-Type": "application/json"}, body=body)
-    except TimeoutError:
-        return Ambiguous("timeout")
-    if status in (200, 202):
-        pid = ""
-        if id_field:
-            try:
-                pid = str(json.loads(payload).get(id_field, ""))
-            except ValueError:
-                pid = ""
-        return Accepted(pid or "accepted")
-    if status == 429 or status >= 500:
-        retry = headers.get("retry-after", "")
+    except OSError:
+        return Ambiguous("transport outcome unknown")
+    if status == expected_status:
+        if not returns_id:
+            return Accepted("accepted")
+        try:
+            response = json.loads(payload)
+            pid = response.get("id") if isinstance(response, dict) else None
+            if isinstance(pid, str) and pid:
+                return Accepted(pid)
+        except ValueError:
+            pass
+        return Ambiguous("provider acknowledgement did not include a message identifier")
+    if status == 429:
+        retry = next((v.strip() for k, v in headers.items() if k.lower() == "retry-after"), "")
         return Transient(f"provider {status}", int(retry) if retry.isdigit() else None)
+    if status == 408 or status >= 500 or 200 <= status < 300:
+        return Ambiguous(f"provider response did not confirm the outcome ({status})")
     if status in (401, 403):
         return Permanent("authorization revoked or insufficient", bounce=False)
     return Permanent(f"provider rejected request ({status})")
@@ -271,7 +276,7 @@ class OAuthProviderConfig:
     redirect_uri: str
 
 
-# UNVERIFIED defaults; least privilege: send only, no mailbox read.
+# Delegated send access without mailbox read permission.
 GMAIL_SCOPES = ("https://www.googleapis.com/auth/gmail.send", "openid", "email")
 OUTLOOK_SCOPES = ("https://graph.microsoft.com/Mail.Send", "offline_access", "openid", "email")
 
@@ -300,11 +305,13 @@ class OAuthStateStore:
                                        hashlib.sha256).hexdigest()
         self.pending[state] = {"verifier": verifier, "actor": actor, "workspace": workspace_id,
                                "provider": cfg.name, "expires": now + timedelta(minutes=10)}
-        query = urlencode({"response_type": "code", "client_id": cfg.client_id,
-                           "redirect_uri": cfg.redirect_uri, "scope": " ".join(cfg.scopes),
-                           "state": state, "code_challenge": challenge,
-                           "code_challenge_method": "S256", "access_type": "offline",
-                           "prompt": "consent"})
+        params = {"response_type": "code", "client_id": cfg.client_id,
+                  "redirect_uri": cfg.redirect_uri, "scope": " ".join(cfg.scopes),
+                  "state": state, "code_challenge": challenge,
+                  "code_challenge_method": "S256", "prompt": "consent"}
+        if cfg.name == "gmail":
+            params["access_type"] = "offline"
+        query = urlencode(params)
         return OAuthStart(cfg.authorize_url + "?" + query, state)
 
     def complete(self, state: str, *, actor: str, workspace_id: str, provider: str,

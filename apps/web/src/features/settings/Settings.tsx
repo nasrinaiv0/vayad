@@ -18,6 +18,7 @@ import {AccountSessions} from './AccountSessions';
 import {AccountMfa} from './AccountMfa';
 import {PrivacyRequests} from './PrivacyRequests';
 import {Markets, Policy} from './Policies';
+import {RecurringDraftHistory, RecurringDrafts} from './RecurringDrafts';
 import {PANEL_TITLE, SETTINGS, isPanel, type PanelId, type SettingRow} from './settingsCatalog';
 
 const SETTING_ROWS = SETTINGS.flatMap(group => group.rows);
@@ -99,7 +100,7 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
     case 'terms': return <Choice<string> label="Default payment terms" value={String(prefs.paymentTermsDays)} onChange={v => setPref('paymentTermsDays', parseTerms(v))}
       options={[{value: '7', label: '7 days'}, {value: '14', label: '14 days'}, {value: '30', label: '30 days'}, {value: '60', label: '60 days'}]} note="Applied to new drafts."/>;
     case 'automation': return <AutomationStudio/>;
-    case 'automation-history': return <AutomationHistory demoActive={demoActive}/>;
+    case 'automation-history': return demoActive ? <DemoAutomationHistory/> : <RecurringDraftHistory key={user?.id} user={user} onSignIn={onSignIn}/>;
     case 'connected': return <Connected/>;
     case 'methods': return <Connected paymentsOnly/>;
     case 'status': return <ServiceStatus/>;
@@ -113,7 +114,8 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
     case 'numbering': return <Info rows={[['Format', 'INV-0001, assigned in order'], ['When', 'At issuance, atomically on the server'], ['Status', 'Issuance is not enabled yet']]} note="Numbers are never reused or edited after issuance; corrections use credit notes."/>;
     case 'tax': return <Info rows={[['Discounts', 'Per line, as a percentage'], ['Tax', 'Per line, as a percentage'], ['Rounding', 'Half-up at each line, per currency']]} note="Philippine VAT and BIR requirements need qualified review before issuing real invoices."/>;
     case 'sync': return <Info rows={[['Status', user ? 'Saved drafts and clients sync to your private workspace' : 'Sign in to sync drafts and clients'], ['On this device', 'The draft you are editing']]}/>;
-    case 'export': return <><DraftBackup onOpen={onOpen}/><DeviceExport owner={user?.id ?? 'guest'}/></>;
+    case 'export': return <><DraftBackup onOpen={onOpen}/><DeviceExport owner={user?.id ?? 'guest'}/>
+      <PersonalExport key={user?.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/></>;
     case 'backup': return <DraftBackup onOpen={onOpen}/>;
     case 'range': return <Choice<InvoiceRange> label="Invoice date range" value={prefs.invoiceRange} onChange={v => setPref('invoiceRange', v)}
       options={[{value: 'all', label: 'All time'}, {value: '30', label: 'Last 30 days'}, {value: '90', label: 'Last 90 days'}]} note="Applied when you open Invoices."/>;
@@ -134,8 +136,7 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
     case 'contact': return <ContactSupport onOpen={onOpen}/>;
     case 'template': return <div className="card panel-card"><p>Browse draft previews and download free samples. Applying a saved default to new invoices requires template entitlement support.</p>
       <div><button type="button" className="button secondary" onClick={() => onOpen({view: 'templates'})}>Browse templates</button></div></div>;
-    case 'recurring': return <div className="card panel-card"><p>Recurring invoice issuance is unavailable. You can preview a reminder schedule against fictional data.</p>
-      <div><button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'automation'})}>Preview a schedule</button></div></div>;
+    case 'recurring': return <RecurringDrafts key={user?.id} user={user} onSignIn={onSignIn}/>;
   }
 }
 
@@ -194,9 +195,8 @@ function Connected({paymentsOnly = false}: {paymentsOnly?: boolean}) {
   </div>;
 }
 
-function AutomationHistory({demoActive}: {demoActive: boolean}) {
+function DemoAutomationHistory() {
   const {state} = useWorkspaceData();
-  if (!demoActive) return <p className="card panel-card">Live automation is unavailable in this build.</p>;
   if (state.status !== 'ready') return <p className="muted-note">No automation activity in this workspace.</p>;
   const items = state.data.clients.flatMap(c => c.activity.filter(a => a.kind.startsWith('automation') || a.kind.startsWith('email')).map(a => ({...a, client: c.name})))
     .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30);
@@ -415,6 +415,49 @@ function DeviceExport({owner}: {owner: string}) {
       }
     }}>Export device data</button></div>
     {error && <p role="alert">Device data could not be read.</p>}</div>;
+}
+
+function PersonalExport({user, onSignIn, onOpen}: {user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+
+  async function download() {
+    if (!workspace || !user || busy) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setMessage('');
+    try {
+      const {data, error} = await workspace.rpc('export_personal_records').abortSignal(controller.signal);
+      if (controller.signal.aborted) return;
+      if (error?.code === '54000') {
+        setMessage('Your records exceed the direct download limit. Use the privacy request form to ask for an export.');
+      } else if (error || !isObject(data) || data.version !== 1 || typeof data.exported_at !== 'string' ||
+          !Array.isArray(data.drafts) || !Array.isArray(data.clients) || !Array.isArray(data.recurring_drafts) ||
+          !Array.isArray(data.recurring_runs) || !Array.isArray(data.privacy_requests)) {
+        setMessage('Could not download your personal records. Try again.');
+      } else {
+        downloadJson('vayad-personal-records.json', {
+          version: data.version, exported_at: data.exported_at, drafts: data.drafts, clients: data.clients,
+          recurring_drafts: data.recurring_drafts, recurring_runs: data.recurring_runs, privacy_requests: data.privacy_requests,
+        });
+        setMessage('Download started.');
+      }
+    } catch { if (!controller.signal.aborted) setMessage('Could not download your personal records. Try again.'); }
+    finally { if (!controller.signal.aborted) setBusy(false); }
+  }
+
+  return <section className="card panel-card" aria-labelledby="personal-export-title">
+    <h2 id="personal-export-title">Personal records</h2>
+    <p>Download your saved personal drafts, client contacts, draft schedules and history, and privacy requests. Your file may contain private client information.</p>
+    <div className="button-row">{user ? <button type="button" className="button secondary" disabled={!workspace || busy} onClick={() => void download()}>
+      {busy ? 'Preparing download…' : 'Download personal records'}</button> : workspace &&
+      <button type="button" className="button secondary" onClick={onSignIn}>Sign in to download</button>}
+      <button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'privacy'})}>Request additional data</button></div>
+    <p role="status" className="field-hint">{message}</p>
+  </section>;
 }
 
 function Licenses() {

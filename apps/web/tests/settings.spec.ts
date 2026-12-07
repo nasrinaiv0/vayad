@@ -8,7 +8,7 @@ test('Philippines and policy panels distinguish review from approved availabilit
   for (const id of ['terms-of-service', 'privacy-policy', 'retention']) {
     await page.goto('/#settings/' + id);
     await expect(page.getByText('Draft for review', {exact: true})).toBeVisible();
-    await expect(page.getByText('Version 2026-12-07-review.1. Pending approval.')).toBeVisible();
+    await expect(page.getByText('Version 2026-12-07-review.2. Pending approval.')).toBeVisible();
   }
 });
 

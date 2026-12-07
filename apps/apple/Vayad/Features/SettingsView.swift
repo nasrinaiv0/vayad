@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var status: LoadState<SettingsStatus> = .loading
     @State private var statusAttempt = 0
     @Environment(\.dismiss) private var dismiss
+    @Environment(DeviceAppLock.self) private var appLock
 
     private struct SettingsStatus: Decodable {
         struct Provider: Decodable, Identifiable {
@@ -74,8 +75,8 @@ struct SettingsView: View {
             Row("Payment reminders", "clock")
         ]),
         Group("Security & Privacy", [
-            Row("App Lock", "lock", "App Lock is unavailable in this build."),
-            Row("Face ID / Fingerprint", "faceid", "Biometric unlock is unavailable in this build."),
+            Row("App Lock", "lock"),
+            Row("Face ID / Fingerprint", "faceid"),
             Row("Security & Privacy", "checkmark.shield", "AI data sharing is off. The service calculates draft totals."),
             Row("Two-factor authentication", "key", "Two-factor enrollment is unavailable in this build."),
             Row("Active sessions", "iphone", "Session management is unavailable in this build."),
@@ -106,9 +107,9 @@ struct SettingsView: View {
             Row("Service status", "waveform.path")
         ]),
         Group("Legal", [
-            Row("Terms of Service", "doc.text", "Pending legal review."),
-            Row("Privacy Policy", "checkmark.shield", "Pending legal review."),
-            Row("Data retention policy", "doc.badge.clock", "Pending legal review."),
+            Row("Terms of Service", "doc.text"),
+            Row("Privacy Policy", "checkmark.shield"),
+            Row("Data retention policy", "doc.badge.clock"),
             Row("Licenses & acknowledgments", "scale.3d", "The web workspace lists the current service and web dependencies.")
         ])
     ]
@@ -193,6 +194,18 @@ struct SettingsView: View {
             statusDetail(for: row.title)
         case "Clear records":
             LocalRecordsView()
+        case "App Lock", "Face ID / Fingerprint":
+            Form {
+                LabeledContent("App Lock", value: appLock.enabled ? "On" : "Off")
+                Text("Require your device’s authentication before opening Vayad after it moves to the background. The system may use biometrics or a device credential.")
+                Button(appLock.enabled ? "Turn off App Lock" : "Turn on App Lock") {
+                    Task { await appLock.changeEnabled(to: !appLock.enabled) }
+                }.disabled(appLock.authenticating)
+                if let message = appLock.message { Text(message).foregroundStyle(.secondary) }
+            }.formStyle(.grouped)
+        case "Terms of Service": PolicyDraftView(document: .terms)
+        case "Privacy Policy": PolicyDraftView(document: .privacy)
+        case "Data retention policy": PolicyDraftView(document: .retention)
         default:
             Form { Text(row.detail) }.formStyle(.grouped)
         }

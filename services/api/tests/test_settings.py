@@ -34,6 +34,6 @@ def test_market_review_and_policy_drafts_do_not_enable_regulated_actions() -> No
         response = client.get(f"/api/v1/settings/policies/{key}")
         assert response.status_code == 200
         policy = response.json()
-        assert policy["status"] == "review-draft" and policy["version"] == "2026-12-07-review.1"
+        assert policy["status"] == "review-draft" and policy["version"] == "2026-12-07-review.2"
         assert all(section["body"] for section in policy["sections"])
     assert client.get("/api/v1/settings/policies/unsupported").status_code == 422

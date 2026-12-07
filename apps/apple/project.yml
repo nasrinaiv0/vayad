@@ -31,6 +31,7 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true   # loopback API during development only
+        NSFaceIDUsageDescription: Use Face ID to unlock Vayad when App Lock is on.
         ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: Vayad/Vayad.entitlements
