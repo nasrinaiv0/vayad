@@ -282,9 +282,13 @@ def test_endpoints_preview_simulate_capabilities_and_demo_gate(
 
 def test_portal_url_and_qr_are_safe() -> None:
     assert portal_url("https://pay.vayad.example", "tok") == "https://pay.vayad.example/pay/tok"
-    for bad in ("http://pay.example", "https://pay.example/x", "javascript:alert(1)"):
+    assert portal_url("https://pay.vayad.example:9443/", "tok") == "https://pay.vayad.example:9443/pay/tok"
+    for bad in ("http://pay.example", "https://pay.example/x", "javascript:alert(1)",
+                "https://user@pay.example", "https://pay.example#fragment", "https://pay.example:70000"):
         with pytest.raises(ValueError):
             portal_url(bad, "tok")
+    with pytest.raises(ValueError):
+        portal_url("https://pay.vayad.example", "other/path")
     m = qr_matrix("https://pay.vayad.example/pay/" + "a" * 43)
     assert len(m) == len(m[0]) >= 21
     with pytest.raises(ValueError):

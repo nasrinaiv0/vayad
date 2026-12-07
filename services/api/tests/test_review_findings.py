@@ -147,6 +147,27 @@ def test_only_workspace_owners_record_offline_payments() -> None:
     assert paid_minor(w.store.state, "inv_48") == 2_500_000
 
 
+def test_payment_portal_creation_requires_membership() -> None:
+    w = build()
+    with pytest.raises(PermissionError):
+        create_portal_link(w.store, workspace_id="ws_horizon", invoice_id="inv_48",
+                           now=manila(2027, 1, 16), actor="user_other")
+    assert len(w.store.state.portal_links) == 1
+
+
+def test_offline_overpayment_preserves_credit_and_rejects_duplicates() -> None:
+    w = build()
+    now = manila(2027, 1, 16)
+    record_owner_payment(w.store, workspace_id="ws_horizon", invoice_id="inv_48",
+                         amount_minor=2_500_001, reference="bank-1", actor=OWNER, now=now)
+    with pytest.raises(ValueError, match="already recorded"):
+        record_owner_payment(w.store, workspace_id="ws_horizon", invoice_id="inv_48",
+                             amount_minor=2_500_001, reference="bank-1", actor=OWNER, now=now)
+    assert paid_minor(w.store.state, "inv_48") == 2_500_000
+    credits = [row["excess_minor"] for row in w.store.state.allocations if row["kind"] == "credit"]
+    assert credits == [1]
+
+
 # 5. The acknowledgment honours opt-out and suppression and never reopens the workflow.
 def test_acknowledgment_respects_recipient_checks_and_keeps_workflow_closed() -> None:
     w = ack_world()
@@ -219,3 +240,17 @@ def test_malformed_signature_headers_raise_signature_error(stamp: str, sig: str)
     t = str(int(at.timestamp())) if stamp == "now" else stamp
     with pytest.raises(SignatureError):
         w.payments.verify({"Vayad-Signature": f"t={t},v1={sig}"}, body, at)
+
+
+@pytest.mark.parametrize("body", [
+    b"{",
+    b'{"type":[]}',
+    b'{"type":"payment.paid","amount_minor":9223372036854775808}',
+    (b'{"type":"payment.paid","amount_minor":1,"id":"evt","payment_id":"pay",'
+     b'"reference":"fixture","currency":"PHP","occurred_at":"yesterday","merchant_id":"merch"}'),
+])
+def test_signed_sandbox_events_require_valid_payloads(body: bytes) -> None:
+    w = build()
+    at = manila(2027, 1, 18)
+    with pytest.raises(SignatureError):
+        w.payments.verify({"Vayad-Signature": w.payments.sign(body, at)}, body, at)

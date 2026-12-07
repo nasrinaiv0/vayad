@@ -17,7 +17,7 @@ import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, cast
 from urllib.parse import urlsplit
 
 import segno
@@ -30,6 +30,9 @@ SIGNATURE_TOLERANCE = timedelta(minutes=5)
 MAX_EVENT_BYTES = 65536
 SIGNATURE = re.compile(r"[0-9a-f]{64}")
 TIMESTAMP = re.compile(r"[0-9]{1,12}")  # ASCII digits only; ~year 33658 at most
+PORTAL_ORIGIN = re.compile(r"https://[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*(?::[0-9]{1,5})?/?")
+PORTAL_PATH_TOKEN = re.compile(r"[A-Za-z0-9_-]{1,64}")
+MAX_LEDGER_MINOR = 2**63 - 1
 
 
 # ---- Portal capability links --------------------------------------------------------------
@@ -39,16 +42,19 @@ def token_hash(token: str) -> str:
 
 
 def portal_url(base: str, token: str) -> str:
+    if not PORTAL_ORIGIN.fullmatch(base) or not PORTAL_PATH_TOKEN.fullmatch(token):
+        raise ValueError("Portal requires an HTTPS origin and a path-safe token")
     parts = urlsplit(base)
-    if parts.scheme != "https" or not parts.hostname or parts.path not in ("", "/") or parts.query:
-        raise ValueError("Portal base must be a bare https origin")
-    return f"https://{parts.hostname}/pay/{token}"
+    if parts.port == 0:
+        raise ValueError("Invalid portal port")
+    return f"https://{parts.netloc}/pay/{token}"
 
 
 def create_portal_link(store: Store, *, workspace_id: str, invoice_id: str, now: datetime,
                        actor: str) -> str:
     token = secrets.token_urlsafe(32)
     with store.transaction() as s:
+        _require_owner(s, workspace_id, actor)
         invoice = s.invoices[invoice_id]
         if invoice.workspace_id != workspace_id or invoice.lifecycle != "issued":
             raise PermissionError("Invoice is not issued in this workspace")
@@ -139,22 +145,30 @@ class PaymentProvider(Protocol):
 
 
 def _parse_event(provider: str, body: bytes) -> ProviderEvent:
-    data = json.loads(body)
+    try:
+        data = json.loads(body)
+    except (ValueError, RecursionError) as exc:
+        raise SignatureError("Malformed event") from exc
     if not isinstance(data, dict):
         raise SignatureError("Malformed event")
     allowed = {"payment.pending", "payment.paid", "payment.failed", "payment.refunded",
                "payment.disputed", "payment.dispute_closed"}
     kind = data.get("type")
     amount = data.get("amount_minor")
-    if kind not in allowed or not isinstance(amount, int) or isinstance(amount, bool) or amount < 0:
+    if not isinstance(kind, str) or kind not in allowed or type(amount) is not int or not (
+        0 <= amount <= MAX_LEDGER_MINOR
+    ):
         raise SignatureError("Unsupported event")
     fields = ("id", "payment_id", "reference", "currency", "occurred_at", "merchant_id")
     if not all(isinstance(data.get(k), str) and 0 < len(data[k]) <= 128 for k in fields):
         raise SignatureError("Malformed event")
-    occurred = datetime.fromisoformat(data["occurred_at"])
+    try:
+        occurred = datetime.fromisoformat(data["occurred_at"])
+    except ValueError as exc:
+        raise SignatureError("Invalid event time") from exc
     if occurred.tzinfo is None:
         raise SignatureError("Event time must include an offset")
-    return ProviderEvent(provider, data["id"], kind, data["payment_id"], data["reference"],
+    return ProviderEvent(provider, data["id"], cast(EventType, kind), data["payment_id"], data["reference"],
                          amount, data["currency"], occurred, data["merchant_id"])
 
 
@@ -432,7 +446,9 @@ def submit_proof(store: Store, token: str, *, note_text: str, now: datetime) -> 
 def record_owner_payment(store: Store, *, workspace_id: str, invoice_id: str, amount_minor: int,
                          reference: str, actor: str, now: datetime) -> None:
     """Owner-verified offline payment (e.g. bank transfer they confirmed). Audited."""
-    if amount_minor <= 0 or not 1 <= len(reference) <= 64:
+    if type(amount_minor) is not int or not 0 < amount_minor <= MAX_LEDGER_MINOR or not (
+        1 <= len(reference) <= 64
+    ):
         raise ValueError("Invalid payment record")
     with store.transaction() as s:
         _require_owner(s, workspace_id, actor)
@@ -445,13 +461,19 @@ def record_owner_payment(store: Store, *, workspace_id: str, invoice_id: str, am
         outstanding = max(inv.total_minor - paid_minor(s, inv.id), 0)
         applied = min(amount_minor, outstanding)
         s.payments[pid] = {"invoice_id": inv.id, "status": "paid", "amount_minor": amount_minor}
-        s.allocations.append({"invoice_id": inv.id, "payment_id": pid, "amount_minor": applied,
-                              "kind": "payment", "at": now})
+        if applied:
+            s.allocations.append({"invoice_id": inv.id, "payment_id": pid, "amount_minor": applied,
+                                  "kind": "payment", "at": now})
+        excess = amount_minor - applied
+        if excess:
+            s.allocations.append({"invoice_id": inv.id, "payment_id": pid, "amount_minor": 0,
+                                  "kind": "credit", "excess_minor": excess, "at": now})
         for proof in s.proofs.values():
             if proof["invoice_id"] == inv.id and proof["status"] == "pending_review":
                 proof["status"] = "accepted"
         store.audit(s, workspace_id=workspace_id, actor=actor, action="payment.owner_recorded",
-                    at=now, detail={"invoice_id": inv.id, "amount_minor": amount_minor})
+                    at=now, detail={"invoice_id": inv.id, "amount_minor": amount_minor,
+                                    "held_credit_minor": excess})
         store.record(s, workspace_id=workspace_id, client_id=inv.client_id, invoice_id=inv.id,
                      at=now, kind="payment.owner_recorded",
                      summary="Payment recorded by owner", source="owner",
