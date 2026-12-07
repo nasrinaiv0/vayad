@@ -182,6 +182,38 @@ test('an expired code says so and offers a new one', async ({page}) => {
   await page.getByLabel('Email address').fill('owner@example.test');
   await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
   await page.getByLabel('Sign-in code').fill('123456');
-  await page.getByRole('button', {name: 'Sign in', exact: true}).click();
   await expect(page.getByText('That code has expired or was already used. Send a new one.')).toBeVisible();
+  // The wrong code shakes, then clears for another try.
+  await expect(page.getByLabel('Sign-in code')).toHaveValue('');
+});
+
+test('the code step auto-submits, accepts a pasted code, and celebrates before closing', async ({page}) => {
+  let verified = 0;
+  await page.route(`${SUPABASE}/**`, async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/v1/otp') return route.fulfill({json: {}});
+    if (path === '/auth/v1/verify') { verified++; await new Promise(r => setTimeout(r, 300)); return route.fulfill({json: session}); }
+    if (path === '/auth/v1/token') return route.fulfill({json: session});
+    if (path === '/auth/v1/user') return route.fulfill({json: user});
+    return route.fulfill({json: []});
+  });
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/#home');
+  await page.getByRole('banner').getByRole('button', {name: /Switch account/}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
+  await page.getByLabel('Email address').fill('owner@example.test');
+  await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
+  const code = page.getByLabel('Sign-in code');
+  await expect(code).toBeFocused();
+  await expect(page.getByRole('button', {name: /Resend code in 0:\d\d/})).toBeDisabled();
+  // Pasted with spaces, as some mail apps copy it: digits only, six cells filled, submitted once.
+  await code.fill('12 34 56');
+  await expect(page.locator('.otp-cell.filled')).toHaveCount(6);
+  await expect(page.getByRole('button', {name: 'Signing in…'})).toBeDisabled();
+  // The session starts and the app remounts for the account; the success moment plays at the root.
+  const celebration = page.locator('.signin-celebration');
+  await expect(celebration).toContainText("You're signed in");
+  await expect(page.getByRole('dialog')).toHaveCount(0, {timeout: 3000});
+  await expect(celebration).toHaveClass(/leaving/, {timeout: 3000});
+  expect(verified).toBe(1);
 });
