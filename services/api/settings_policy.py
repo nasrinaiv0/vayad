@@ -56,11 +56,16 @@ DOCUMENTS: dict[DocumentId, PolicyDraft] = {
             "tax inputs to calculate totals. Signed-in customers can save draft line quantities "
             "and prices and store private client records, recurring draft schedules and run history. On Apple "
             "devices, App Lock uses system authentication. Vayad does not receive biometric data. "
-            "Cloud AI sharing is off.")),
+            "Onboarding may include a business or personal name, contact details, address, logo, "
+            "tax identifier, optional bank/account information and chosen design. A profile may be "
+            "stored in the private account and in browser storage. The optional design provider must "
+            "remain disabled until approved; only a category, style and palette may be sent after "
+            "identity and quota checks, never invoice contents, contacts or bank details.")),
         PolicySection(heading="Personal records download", body=(
             "You can download a copy of saved personal drafts, client contacts, draft schedules, "
             "run history and privacy requests within the service's direct download limits. Organization "
-            "records and device-only information are handled separately.")),
+            "records and device-only information are handled separately. The backend candidate includes "
+            "the owner profile in its records response; complete frontend download verification is pending.")),
         PolicySection(heading="Rights and contact", body=(
             "Rights may include access, correction, erasure or blocking, and a complaint with "
             "the Philippine National Privacy Commission where applicable. Confirm the controller, "

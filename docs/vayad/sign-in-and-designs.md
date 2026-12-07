@@ -14,11 +14,12 @@ Status: built and tested on branch `claude/onboarding-premium-templates` (stacke
 
 ## ★ Owner setup
 ### Supabase Auth (project dashboard → Authentication)
+- **Rate limits**: use the [provider-level sign-in limits](auth-rate-limits.md); read-only by default. Hosted application remains an explicit operator action.
 - **URL configuration**: Site URL `https://vayad.nasrinai.com`; add redirect URLs `https://vayad.nasrinai.com/` and any preview origin you use.
 - **Email**: enable the Email provider with "Confirm email" on. In *Email templates → Magic Link*, include both `{{ .Token }}` (the 6-digit code) and `{{ .ConfirmationURL }}` (the link). Set a custom SMTP sender before launch; the default sender is rate-limited.
 - **Google**: create an OAuth client (Web application) in Google Cloud; authorised redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`; paste client ID and secret into the Google provider.
 - **Apple**: requires an Apple Developer account. Create a Services ID (Sign in with Apple, return URL `https://<project-ref>.supabase.co/auth/v1/callback`) and a Sign in with Apple key; enter Services ID, Team ID, Key ID and the key in the Apple provider. Apple secrets expire every 6 months; calendar a renewal.
-- **Database**: apply `supabase/migrations/202612070009_business_profiles.sql` after a backup (production migration requires your explicit go-ahead).
+- **Database**: migration 009 is already represented in the hosted history; do not replay it. The remaining 010–016 rollout requires fresh backup/restore and isolated acceptance. See the [audit checkpoint](audit-remediation-progress.md).
 
 ### OpenRouter (Vercel project → Environment Variables, Production and Preview, server-side only)
 - `VAYAD_OPENROUTER_API_KEY`: a key created for Vayad with a monthly credit limit set in OpenRouter.
