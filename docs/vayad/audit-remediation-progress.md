@@ -334,3 +334,16 @@ storing the verifier or callback state in the database. Provider app approval,
 token exchange and refresh storage, real mailbox disconnect and delivery
 acceptance remain external gates and implementation work. Gmail and Outlook
 delivery remains disabled.
+
+## Checkpoint 16 — reproducible unsigned Apple build evidence
+
+Codex pins the Apple verification image and project generator to published
+versions, verifies the generator release checksum, and sets the workflow to
+test on both device families. Record the commit, exact SDK toolchain and
+artifact hashes. Validate scripts and downloaded archive locally. Actual
+Apple simulator and macOS results require the approved macOS runner.
+
+Verified the official XcodeGen 2.49.0 archive SHA-256 and layout, the Codemagic
+Xcode 27.2 image, and shell/YAML syntax for three native test destinations.
+Both workflows still require a manual start. Apple build evidence and signing
+remain separate approval gates.

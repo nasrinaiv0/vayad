@@ -5,12 +5,15 @@ definitions:
       name: Verify branding and generate the Xcode project
       script: |
         set -euo pipefail
-        xcodebuild -version
+        mkdir -p apps/apple/build
+        {
+          git rev-parse HEAD
+          xcodebuild -version
+          xcodebuild -showsdks
+        } | tee apps/apple/build/toolchain.txt
         python3 tools/prepare-branding.py
         python3 apps/apple/scripts/import_app_icon.py
-        command -v xcodegen >/dev/null || brew install xcodegen
-        cd apps/apple
-        xcodegen generate
+        bash apps/apple/scripts/generate_project.sh | tee -a apps/apple/build/toolchain.txt
 
 workflows:
   apple-verify:
@@ -18,10 +21,10 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
-      xcode: latest
+      xcode: '27.2'
     scripts:
       - *prepare_apple
-      - name: Verify iPhone, iPad and Mac and package the iPhone simulator app
+      - name: Test iPhone, iPad and Mac, then record unsigned simulator artifacts
         script: |
           set -euo pipefail
           cd apps/apple
@@ -56,16 +59,23 @@ workflows:
           ditto -c -k --keepParent build/iphone/Build/Products/Debug-iphonesimulator/Vayad.app \
             build/Vayad-iphonesimulator.zip
 
-          xcodebuild build -project Vayad.xcodeproj -scheme Vayad \
+          xcodebuild test -project Vayad.xcodeproj -scheme Vayad \
             -destination "platform=iOS Simulator,id=$ipad_id" \
-            -derivedDataPath build/ipad CODE_SIGNING_ALLOWED=NO
+            -derivedDataPath build/ipad -resultBundlePath build/ipad.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+          ditto -c -k --keepParent build/ipad/Build/Products/Debug-iphonesimulator/Vayad.app \
+            build/Vayad-ipadsimulator.zip
 
           xcodebuild test -project Vayad.xcodeproj -scheme Vayad \
             -destination 'platform=macOS' -derivedDataPath build/mac \
             -resultBundlePath build/macos.xcresult CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
+          shasum -a 256 build/Vayad-iphonesimulator.zip build/Vayad-ipadsimulator.zip > build/artifact-sha256.txt
     artifacts:
       - apps/apple/build/Vayad-iphonesimulator.zip
+      - apps/apple/build/Vayad-ipadsimulator.zip
       - apps/apple/build/*.xcresult
+      - apps/apple/build/toolchain.txt
+      - apps/apple/build/artifact-sha256.txt
 
   apple-ios-archive:
     name: Vayad Apple · signed IPA artifact
@@ -76,7 +86,7 @@ workflows:
         description: Approved HTTPS API origin for the signed build
         type: string
     environment:
-      xcode: latest
+      xcode: '27.2'
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.nasrinai.vayad
@@ -109,5 +119,8 @@ workflows:
             echo "Expected one signed IPA in build/ios/ipa." >&2
             exit 1
           fi
+          shasum -a 256 "${packages[0]}" > build/ios/ipa/artifact-sha256.txt
     artifacts:
       - build/ios/ipa/*.ipa
+      - build/ios/ipa/artifact-sha256.txt
+      - apps/apple/build/toolchain.txt
