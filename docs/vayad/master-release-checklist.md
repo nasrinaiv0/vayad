@@ -24,7 +24,9 @@ approval boundaries.
   integration recovers its two added sign-in commits, authored by Claude.
   The comparison against deployed web source and browser tests differs only
   in the generated TypeScript schema. The combined Vercel configuration
-  disables Git-triggered deployment globally. [Production deployment](https://vercel.com/nasrinai-inc/vayad/CrTvEt3bQjdTW5gvzAGGrkBtTeQ9)
+  disables Git-triggered deployment globally. The project reports Vercel
+  SSO for deployments except custom domains. The customer alias returned
+  HTTP 200. [Production deployment](https://vercel.com/nasrinai-inc/vayad/CrTvEt3bQjdTW5gvzAGGrkBtTeQ9)
 - Hosted Supabase reports PostgreSQL 17.12 and four history versions mapping
   to local migrations through 009. Business-profile assurance and complete
   snapshots are pending. Advisors confirmed effective browser EXECUTE grants
@@ -109,7 +111,8 @@ approval boundaries.
 
 ## Verification and performance
 
-- Python 3.14.4, strict mypy, Ruff, the importer/configuration checks, strict
+- Python 3.14.4 passed 151 tests and the importer/configuration suite passed
+  11. Strict mypy, Ruff, strict
   TypeScript, the Vite production build, generated OpenAPI/TypeScript drift
   checks, and the original mascot motion assertions ran locally. Vite reported
   a 625 kB entry chunk and warnings from Lucide module directives.
@@ -133,9 +136,10 @@ approval boundaries.
   at the time of the local check. CycloneDX output was generated for both.
   License metadata was present for 103 npm components and 61 Python
   distributions. This is an inventory for review. The tracked-file
-  secret scanner hits resolved to test fixtures, digests, template
-  identifiers and a documentation placeholder. Git history scanning
-  remains pending.
+  and reachable Git history scans with detect-secrets returned the same
+  213 candidates across 95 commits. They resolved to test fixtures,
+  digests, template identifiers and a documentation placeholder. The scan
+  covered text diffs and skipped binary archive contents.
 - Synthetic pricing load used one loopback Uvicorn worker with a 25-line
   fractional-quantity invoice. All 720 responses matched the expected
   totals. For 1, 12 and 32 concurrent clients, p95 was 8.3 ms, 49.9 ms and
