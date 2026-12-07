@@ -74,6 +74,7 @@ test('private schedules can be created, paused and cancelled, and personal recor
 
   await page.goto('/#settings/automation-history');
   await expect(page.getByText('Recurring draft created')).toBeVisible();
+  await expect(page.getByText('Scheduled for 1 Jan 2027, 00:00')).toBeVisible();
   await page.screenshot({path: test.info().outputPath('automation-history.png')});
 
   await page.goto('/#settings/export');

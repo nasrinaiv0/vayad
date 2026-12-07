@@ -3,7 +3,6 @@ import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../../components/ui/Dialog';
 import {ErrorState} from '../../components/ui/primitives';
 import {isObject} from '../../lib/api';
-import {formatInstant} from '../../lib/format';
 import {workspace} from '../../utils/supabase/client';
 import {useSavedDrafts, type SavedDraft} from '../account/privateWorkspace';
 
@@ -32,6 +31,16 @@ function describeDraft(draft?: SavedDraft) {
   return `${draft.currency} · ${new Date(draft.created_at).toLocaleString()} · ${draft.items.length} line(s)`;
 }
 
+function formatRunDate(instant: string, timeZone: string) {
+  const date = new Date(instant);
+  try {
+    return new Intl.DateTimeFormat('en-GB', {dateStyle: 'medium', timeStyle: 'short', timeZone}).format(date);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return date.toISOString();
+  }
+}
+
 export function RecurringDraftHistory({user, onSignIn}: {user: User | null; onSignIn: () => void}) {
   const owner = user?.id;
   const [runs, setRuns] = useState<DraftRun[] | 'error' | null>(null);
@@ -57,8 +66,8 @@ export function RecurringDraftHistory({user, onSignIn}: {user: User | null; onSi
   return <section className="card panel-card" aria-label="Recurring draft history">
     {runs.length ? <><p className="fine-print">Your 30 most recent recurring drafts are listed here. Review them in Invoices.</p>
       <ol className="timeline">{runs.map(run => <li key={run.draft_id}><span className="timeline-dot" aria-hidden="true"/>
-        <span className="timeline-body"><strong>Recurring draft created</strong><small>{formatInstant(run.generated_at, run.timezone)} · {run.timezone}</small>
-          <small>Scheduled for {formatInstant(run.scheduled_at, run.timezone)}</small></span></li>)}</ol></> : <p>No recurring drafts have been created yet.</p>}
+        <span className="timeline-body"><strong>Recurring draft created</strong><small>{formatRunDate(run.generated_at, run.timezone)} · {run.timezone}</small>
+          <small>Scheduled for {formatRunDate(run.scheduled_at, run.timezone)}</small></span></li>)}</ol></> : <p>No recurring drafts have been created yet.</p>}
   </section>;
 }
 
@@ -155,8 +164,8 @@ export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: 
       <h2>Saved schedules</h2>
       {state.rules.length ? <ul className="panel-stack">{state.rules.map(rule => <li key={rule.id} className="panel-card">
         <p><strong>{CADENCES[rule.cadence]}</strong> · {describeDraft(saved.find(draft => draft.id === rule.source_draft_id))}<br/>
-          <small>{!rule.enabled ? 'Paused' : `${state.active ? 'Next run' : 'Due'} ${formatInstant(rule.next_run_at, rule.timezone)} · ${rule.timezone}`}</small></p>
-        {rule.last_generated_at && <p className="fine-print">Last draft created {formatInstant(rule.last_generated_at, rule.timezone)}.</p>}
+          <small>{!rule.enabled ? 'Paused' : `${state.active ? 'Next run' : 'Due'} ${formatRunDate(rule.next_run_at, rule.timezone)} · ${rule.timezone}`}</small></p>
+        {rule.last_generated_at && <p className="fine-print">Last draft created {formatRunDate(rule.last_generated_at, rule.timezone)}.</p>}
         <div className="button-row"><button type="button" className="button secondary" disabled={busy} onClick={() => void mutate(rule)}>{rule.enabled ? 'Pause' : 'Resume'}</button>
           <button type="button" className="button secondary" disabled={busy} onClick={() => setCancelRule(rule)}>Cancel schedule</button></div>
       </li>)}</ul> : <p className="fine-print">No saved schedules yet.</p>}
