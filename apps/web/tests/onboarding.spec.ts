@@ -168,6 +168,8 @@ test('every design keeps the invoice title clear of its header band', async ({pa
   for (let round = 0; round < 4; round++) {
     const cards = page.locator('.design-card article.pi');
     await expect(cards).toHaveCount(3);
+    // Measure settled cards: their 3D deal-in (rotateX) foreshortens vertical distances while it runs.
+    await page.getByRole('radiogroup', {name: 'Invoice designs'}).evaluate(el => Promise.all(el.getAnimations({subtree: true}).filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished)));
     for (const card of await cards.all()) {
       const name = await card.getAttribute('aria-label');
       const clearance = await card.evaluate(article => {
