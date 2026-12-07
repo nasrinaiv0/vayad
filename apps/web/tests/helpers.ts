@@ -34,3 +34,8 @@ export async function completeEmailSignIn(page: Page, {onboarding = true}: {onbo
   await page.getByRole('heading', {name: 'How will you use Vayad?'}).waitFor();
   await page.getByRole('button', {name: 'Skip for now'}).click();
 }
+
+/** Onboarding: one screen per step, advanced by the floating Continue button. */
+export async function continueSteps(page: Page, steps = 1) {
+  for (let i = 0; i < steps; i++) await page.getByRole('button', {name: 'Continue', exact: true}).click();
+}

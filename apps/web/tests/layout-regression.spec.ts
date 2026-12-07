@@ -29,13 +29,17 @@ test('the overlay uses progressive frost and respects reduced transparency', asy
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'no-preference'}]});
   await page.goto('/#settings');
   const overlay = page.locator('.bottom');
-  const frost = () => overlay.evaluate(el => {
-    const style = getComputedStyle(el, '::before');
+  // Two stacked frost layers (transparent bar, owner direction): a light blur, then a stronger one lower down.
+  const frost = () => overlay.evaluate(el => (['::before', '::after'] as const).map(part => {
+    const style = getComputedStyle(el, part);
     return {filter: style.backdropFilter, mask: style.maskImage};
-  });
-  expect(await frost()).toEqual({filter: 'blur(22px) saturate(1.24)', mask: expect.stringContaining('linear-gradient')});
+  }));
+  expect(await frost()).toEqual([
+    {filter: 'blur(6px) saturate(1.6)', mask: expect.stringContaining('linear-gradient')},
+    {filter: 'blur(12px) saturate(1.4) brightness(1.04)', mask: expect.stringContaining('linear-gradient')},
+  ]);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
-  expect(await frost()).toEqual({filter: 'none', mask: 'none'});
+  expect(await frost()).toEqual([{filter: 'none', mask: 'none'}, {filter: 'none', mask: 'none'}]);
 });
 
 test('skip link is hidden after pointer navigation and usable by keyboard', async ({page}) => {
@@ -78,4 +82,22 @@ test('short landscape allows all fields and navigation to be reached', async ({p
   await page.getByRole('button', {name: 'Home', exact: true}).click();
   await expect(page.getByText('Total collected').first()).toBeVisible();
   expect(await noHorizontalOverflow(page)).toBeTruthy();
+});
+
+test('the active dock pill refracts lightly and turns solid without transparency', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'no-preference'}]});
+  await page.goto('/#invoices');
+  const pill = () => page.locator('.dock-thumb').evaluate(el => {
+    const style = getComputedStyle(el, '::before');
+    return {filter: style.backdropFilter, colour: style.backgroundColor};
+  });
+  // Chromium bends the backdrop through the SVG lens; about a fifth of the pill is see-through.
+  await expect(page.locator('.dock')).toHaveClass(/refracts/);
+  const glass = await pill();
+  expect(glass.filter).toBe('url("#dock-refraction") blur(3px) saturate(1.3)');
+  expect(glass.colour).toMatch(/0\.8\)$/);
+  await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
+  expect(await pill()).toEqual({filter: 'none', colour: expect.not.stringMatching(/0\.8\)$/)});
 });

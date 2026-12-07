@@ -2,7 +2,7 @@ import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {
   Activity, Bell, BellRing, Building, CalendarDays, ChartLine, Cloud, CloudDownload, Coins, Database, Download, Droplet, FileText, Grid2X2,
   Globe, HardDrive, Hash, Image, KeyRound, LayoutDashboard, LifeBuoy, List, Lock, Mail, MapPin, MessageCircle, Palette, Percent,
-  Repeat, Scale, ScanFace, Square, ScrollText, Shield, ShieldCheck, Smartphone, Trash, Type, User, UserX, Wallet, Bug, Workflow, Gauge,
+  Repeat, Scale, ScanFace, Sparkles, Square, ScrollText, Shield, ShieldCheck, Smartphone, Trash, Type, User, UserX, Wallet, Bug, Workflow, Gauge,
 } from 'lucide-react';
 import type {IconType} from '../../components/ui/primitives';
 
@@ -13,7 +13,7 @@ export type RowKind =
   | {type: 'soon'; note: string}
   | {type: 'link'; to: 'help' | 'templates' | 'welcome'};
 
-export type PanelId = 'profile' | 'plan' | 'connected' | 'export' | 'theme' | 'glass' | 'text' | 'currency' | 'numbering' |
+export type PanelId = 'profile' | 'plan' | 'connected' | 'export' | 'theme' | 'glass' | 'motion' | 'text' | 'currency' | 'numbering' |
   'tax' | 'terms' | 'corners' | 'automation' | 'automation-history' | 'status' | 'report' | 'storage' | 'clear' | 'licenses' | 'sync' |
   'business' | 'range' | 'offline' | 'privacy' | 'backup' | 'ai' | 'region' | 'language' | 'layout' | 'branding' | 'sessions' |
   'delete' | 'terms-of-service' | 'privacy-policy' | 'retention' | 'contact' | 'methods' | 'template' | 'recurring' | 'mfa';
@@ -35,6 +35,7 @@ export const SETTINGS: readonly SettingSection[] = [
   {title: 'Appearance', rows: [
     {id: 'theme', label: 'Theme', icon: Palette, kind: {type: 'panel', panel: 'theme'}, keywords: 'dark light mode corners squircle rounded'},
     {id: 'glass', label: 'Liquid Glass', icon: Droplet, kind: {type: 'panel', panel: 'glass'}, keywords: 'transparency blur'},
+    {id: 'motion', label: 'Motion & sound', icon: Sparkles, kind: {type: 'panel', panel: 'motion'}, keywords: 'animation startup intro splash sound effects audio'},
     {id: 'text', label: 'Text size & font', icon: Type, kind: {type: 'panel', panel: 'text'}, keywords: 'accessibility large'},
     {id: 'region', label: 'Country or region', icon: MapPin, kind: {type: 'panel', panel: 'region'}},
     {id: 'language', label: 'Language', icon: Globe, kind: {type: 'panel', panel: 'language'}},
@@ -97,7 +98,7 @@ export const SETTINGS: readonly SettingSection[] = [
 ];
 
 export const PANEL_TITLE: Record<PanelId, string> = {
-  profile: 'Profile', plan: 'Plan & Usage', connected: 'Connected Accounts', export: 'Import & Export', theme: 'Theme', glass: 'Liquid Glass',
+  profile: 'Profile', plan: 'Plan & Usage', connected: 'Connected Accounts', export: 'Import & Export', theme: 'Theme', glass: 'Liquid Glass', motion: 'Motion & sound',
   text: 'Text size & font', corners: 'Corner style', currency: 'Home currency', numbering: 'Invoice numbering', tax: 'Tax & discounts', terms: 'Payment terms',
   automation: 'Automated reminders', 'automation-history': 'Automation history', status: 'Service status', report: 'Report a problem',
   storage: 'Storage management', clear: 'Clear records', licenses: 'Licenses & acknowledgments', sync: 'Cloud sync',

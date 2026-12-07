@@ -10,6 +10,8 @@ import {blankDraft, useDraft, type Draft} from '../lib/draft';
 import {usePreferences} from '../lib/preferences';
 import {navigate, parseRoute, routeHash, tabFor, TABS, useHash, type Route, type Tab} from '../lib/router';
 import {useWorkspaceData} from '../lib/workspace';
+import {Intro} from '../features/intro/Intro';
+import {useKeyboardInset} from '../lib/useKeyboardInset';
 import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
@@ -52,19 +54,23 @@ function useSignInRedirectNotice() {
   const toast = useToast();
   useEffect(() => {
     void signInRedirect.then(result => {
-      if (result !== 'failed' || redirectReported) return;
+      if ((result !== 'failed' && result !== 'expired') || redirectReported) return;
       redirectReported = true;
-      toast('Sign-in did not complete. Please try again.', 'error');
+      toast(result === 'expired' ? 'That sign-in link has expired. Request a new code.' : 'Sign-in did not complete. Please try again.', 'error');
     });
   }, [toast]);
 }
 
+/** Accounts already offered onboarding in this page load (sessionStorage may be unavailable). */
+const offeredOnboarding = new Set<string>();
 /** After a first sign-in with no business profile, open onboarding once per browser session. */
 function useFirstRunOnboarding(user: User | null, onWelcome: boolean, start: () => void) {
   const {state} = useProfile();
   const missing = state.status === 'ready' && state.profile === null;
   useEffect(() => {
     if (!user || !missing || onWelcome) return;
+    if (offeredOnboarding.has(user.id)) return;
+    offeredOnboarding.add(user.id);
     const key = 'vayad.onboarding.offered.' + user.id;
     try {
       if (sessionStorage.getItem(key)) return;
@@ -96,6 +102,7 @@ export function App({user}: {user: User | null}) {
   const content = useRef<HTMLElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
+  useKeyboardInset();
   useLayoutEffect(() => {
     const main = content.current;
     const controls = bottom.current;
@@ -192,6 +199,7 @@ export function App({user}: {user: User | null}) {
   }
 
   return <>
+    <Intro/>
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
     {!fullScreen && <Header identity={identity} onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
     {state.status === 'loading' && <div className="progress" aria-hidden="true"/>}

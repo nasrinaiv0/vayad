@@ -82,7 +82,8 @@
 .pi-items :is(th, td):nth-child(n + 4) { text-align: end; white-space: nowrap; }
 .pi-items td:nth-child(2) { overflow-wrap: anywhere; }
 .pi-items td:nth-child(2) span { display: block; font-weight: 700; }
-.pi-items td:nth-child(2) small { display: block; font-size: 1.18cqi; font-style: italic; opacity: .75; }
+/* A solid mixed colour, not opacity: it stays above 4.5:1 on the tinted zebra rows too. */
+.pi-items td:nth-child(2) small { display: block; font-size: 1.18cqi; font-style: italic; color: color-mix(in srgb, var(--pi-ink) 80%, var(--pi-paper)); }
 .pi-table-solid th { background: var(--pi-primary); color: var(--pi-on-primary); }
 .pi-table-metal th { background: linear-gradient(90deg, var(--pi-primary), var(--pi-secondary)); color: var(--pi-on-primary); box-shadow: inset 0 -.32cqi 0 var(--pi-metal); }
 .pi-table-outline th { color: var(--pi-primary); border-block: .3cqi solid var(--pi-metal); }

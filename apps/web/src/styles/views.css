@@ -17,12 +17,20 @@
 .receivables dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: var(--line) solid var(--hairline); }
 .receivables dt { color: var(--muted); font-size: 0.8125rem; }
 .receivables dd { font-weight: 600; font-size: 1.0625rem; }
-.welcome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(88px, 30%); align-items: center; gap: 16px; padding: 20px; }
+.welcome { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 16px; padding: 20px; }
 .welcome-copy { display: grid; gap: 10px; }
 .welcome-copy h2 { font-size: 1.375rem; letter-spacing: -0.025em; }
 .welcome-copy p { color: var(--muted); max-width: 52ch; }
-.welcome .aries { justify-self: center; width: min(100%, 220px); }
-@media (max-width: 380px) { .welcome { grid-template-columns: 1fr; } .welcome .aries { width: 110px; grid-row: 1; } }
+/* Phones: Aries sits in the card's top-right corner beside the heading at every width. */
+.welcome .aries { position: absolute; top: 10px; right: 10px; width: 88px; }
+.welcome-copy h2 { padding-inline-end: 92px; min-height: 76px; display: flex; align-items: center; }
+/* Wider: copy and Aries side by side as one centred group, never stranded at opposite edges. */
+@media (min-width: 600px) {
+  .welcome { grid-template-columns: minmax(0, 56ch) 180px; justify-content: center; column-gap: 40px; padding: 28px; }
+  .welcome .aries { position: relative; inset: auto; width: 180px; }
+  .welcome-copy h2 { padding-inline-end: 0; min-height: 0; }
+}
+@media (min-width: 1024px) { .welcome { grid-template-columns: minmax(0, 56ch) 220px; column-gap: 64px; } .welcome .aries { width: 220px; } }
 
 @media (min-width: 600px) {
   .home-grid { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 12px; }

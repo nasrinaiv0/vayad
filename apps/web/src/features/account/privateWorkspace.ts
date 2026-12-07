@@ -100,8 +100,15 @@ export async function verifyEmailCode(email: string, token: string): Promise<boo
 
 /** Apple, Google and email-link sign-ins come back with ?code= (PKCE). The client does not read URLs
  * itself, so the code is exchanged here exactly once, and removed from the address bar first. */
-async function completeSignInRedirect(): Promise<'none' | 'signed-in' | 'failed'> {
+async function completeSignInRedirect(): Promise<SignInReturn> {
   const url = new URL(window.location.href);
+  // Email links that fail at the auth server return the error in the fragment: #error=…&error_code=…
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  if (fragment.has('error') || fragment.has('error_code')) {
+    const expired = fragment.get('error_code') === 'otp_expired';
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + '#home');
+    return expired ? 'expired' : 'failed';
+  }
   const code = url.searchParams.get('code');
   const failed = url.searchParams.has('error') || url.searchParams.has('error_description');
   if (!code && !failed) return 'none';
@@ -112,7 +119,8 @@ async function completeSignInRedirect(): Promise<'none' | 'signed-in' | 'failed'
   return error ? 'failed' : 'signed-in';
 }
 
-export const signInRedirect: Promise<'none' | 'signed-in' | 'failed'> =
+export type SignInReturn = 'none' | 'signed-in' | 'failed' | 'expired';
+export const signInRedirect: Promise<SignInReturn> =
   typeof window === 'undefined' ? Promise.resolve('none') : completeSignInRedirect().catch(() => 'failed' as const);
 
 export async function signOut(): Promise<boolean> {

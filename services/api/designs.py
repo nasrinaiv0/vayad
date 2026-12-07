@@ -11,6 +11,7 @@ images to an invoice.
 """
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import os
@@ -238,6 +239,10 @@ def _default_post(url: str, body: bytes, headers: dict[str, str], timeout: float
         return data
 
 
+# Below the API function's maxDuration (vercel.json) so a slow provider falls back instead of a 504.
+GENERATION_TIMEOUT_S = 25.0
+
+
 def openrouter_designs(brief: DesignBrief, *, key: str, model: str, post: Post = _default_post) -> list[TemplateSpec]:
     """Ask OpenRouter for designs; return only those that pass validation (raises if none do)."""
     payload = {
@@ -253,7 +258,7 @@ def openrouter_designs(brief: DesignBrief, *, key: str, model: str, post: Post =
         ],
     }
     raw = post(OPENROUTER_URL, json.dumps(payload).encode(), {
-        "Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "Vayad"}, 45.0)
+        "Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "Vayad"}, GENERATION_TIMEOUT_S)
     content = json.loads(raw)["choices"][0]["message"]["content"]
     if not isinstance(content, str):
         raise TypeError("Unexpected response shape")
@@ -311,7 +316,8 @@ def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default
     try:
         return DesignSet(source="openrouter", designs=openrouter_designs(brief, key=key, model=model, post=post),
                          note="Generated for your business category and brand colours")
-    except (urllib.error.URLError, TimeoutError, ValueError, TypeError, KeyError, IndexError) as exc:
+    # OSError covers URLError, timeouts and connection resets; HTTPException covers truncated replies.
+    except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, IndexError) as exc:
         log.warning("design generation fell back to the built-in collection", extra={"error_type": type(exc).__name__})
         return DesignSet(source="built_in", designs=built_in(brief),
                          note="The design service is unavailable; showing the Vayad premium collection")

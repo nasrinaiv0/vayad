@@ -1,6 +1,6 @@
 import {test, expect, type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import {noHorizontalOverflow} from './helpers';
+import {continueSteps, noHorizontalOverflow} from './helpers';
 
 // Fictional identity and business; Supabase is mocked at the fixture URL used by the test server.
 const SUPABASE = 'https://vayad-fixture.supabase.co';
@@ -33,6 +33,8 @@ test('sign-in offers Apple, Google and an emailed code, with no password', async
   await expect(dialog.getByRole('button', {name: 'Continue with Google'})).toBeVisible();
   await expect(dialog.getByLabel('Email address')).toBeVisible();
   await expect(dialog.getByLabel('Password')).toHaveCount(0);
+  // Contrast is measured on settled colours, not mid-fade (the panel animates in).
+  await dialog.evaluate(el => Promise.all(el.getAnimations({subtree: true}).map(a => a.finished)));
   expect((await axe(page)).violations).toEqual([]);
   await dialog.getByRole('button', {name: 'Continue with Google'}).click();
   await expect.poll(() => authorize.length).toBe(1);
@@ -75,7 +77,8 @@ test('email sign-in leads into business onboarding; only category and colours re
   // First sign-in without a profile: onboarding opens full screen.
   await expect(page.getByRole('heading', {name: 'How will you use Vayad?'})).toBeVisible();
   await expect(page.getByRole('banner')).toHaveCount(0);
-  await page.getByRole('button', {name: /For a business/}).click();
+  await page.getByRole('radio', {name: /For a business/}).click();
+  await continueSteps(page);
 
   await page.locator('input[type="file"]').setInputFiles(LOGO);
   await expect(page.getByRole('img', {name: 'Business logo'})).toBeVisible();
@@ -83,11 +86,12 @@ test('email sign-in leads into business onboarding; only category and colours re
   await page.getByLabel('Business name').fill('Altavera Consulting Group');
   await page.getByLabel('Business type').selectOption('Corporation');
   await page.getByLabel('Category').selectOption('consulting');
+  expect((await axe(page)).violations).toEqual([]);
+  await continueSteps(page);
   await page.getByLabel('Email').fill('billing@altavera.example');
   await page.getByLabel('Contact number').fill('+63 917 555 1234');
   await page.getByLabel('Business address').fill('1200 Meridian Tower, Makati City');
-  expect((await axe(page)).violations).toEqual([]);
-  await page.getByRole('button', {name: 'Continue'}).click();
+  await continueSteps(page, 3); // contact, finishing touches, payment
 
   await page.getByLabel('Client 1 name').fill('Rivermere Holdings');
   await page.getByRole('button', {name: 'Save clients'}).click();
@@ -109,6 +113,8 @@ test('email sign-in leads into business onboarding; only category and colours re
   await second.click();
   await expect(second).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('button', {name: 'Use this design'}).click();
+  await expect(page.getByRole('heading', {name: "You're all set!"})).toBeVisible();
+  await page.getByRole('button', {name: 'Start invoicing'}).click();
 
   // Back where the user was, with the chrome restored; the profile was saved with the chosen design.
   await expect(page).toHaveURL(/#invoices$/);
@@ -135,13 +141,15 @@ test('guests can set up a personal profile and design from Settings', async ({pa
   await page.goto('/#settings');
   await page.getByRole('button', {name: /Business details & invoice design/}).click();
   await expect(page).toHaveURL(/#welcome$/);
-  await page.getByRole('button', {name: /For personal use/}).click();
+  await page.getByRole('radio', {name: /For personal use/}).click();
+  await continueSteps(page);
   await page.getByLabel('Your name').fill('Mara Santos');
-  await page.getByRole('button', {name: 'Continue'}).click();
+  await continueSteps(page, 3); // your details, contact, payment (personal skips finishing touches)
   await expect(page.getByText('Sign in to keep clients across devices.')).toBeVisible();
   await page.getByRole('button', {name: 'Choose later'}).click();
   await expect(page.getByRole('radiogroup', {name: 'Invoice designs'}).getByRole('radio')).toHaveCount(3);
   await page.getByRole('button', {name: 'Use this design'}).click();
+  await page.getByRole('button', {name: 'Start invoicing'}).click();
   await expect(page).toHaveURL(/#settings$/);
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('vayad.profile.guest') ?? 'null') as {use: string; name: string; design: {name: string} | null});
   expect(stored).toMatchObject({use: 'personal', name: 'Mara Santos'});
@@ -151,9 +159,10 @@ test('guests can set up a personal profile and design from Settings', async ({pa
 test('every design keeps the invoice title clear of its header band', async ({page}) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await page.goto('/#welcome');
-  await page.getByRole('button', {name: /For a business/}).click();
+  await page.getByRole('radio', {name: /For a business/}).click();
+  await continueSteps(page);
   await page.getByLabel('Business name').fill('Altavera Consulting Group');
-  await page.getByRole('button', {name: 'Continue'}).click();
+  await continueSteps(page, 4); // identity, contact, finishing touches, payment
   await page.getByRole('button', {name: 'Choose later'}).click();
   const seen = new Set<string>();
   for (let round = 0; round < 4; round++) {

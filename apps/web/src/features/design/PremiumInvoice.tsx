@@ -117,6 +117,10 @@ function Field({label, children}: {label: string; children: ReactNode}) {
   return <div className="pi-field"><dt>{label}</dt><dd>{children}</dd></div>;
 }
 
+/** "Net 30 days" reads as a period from the invoice date; anything else ("Due on receipt") stands alone. */
+const termsNote = (terms: string) => !terms ? 'Thank you.'
+  : /^net /i.test(terms) ? `Payment is due ${terms.toLowerCase()} from the invoice date.` : `Payment is ${terms.toLowerCase()}.`;
+
 export function PremiumInvoice({design, content, label}: {design: TemplateSpec; content: PremiumContent; label?: string}) {
   const ids = useId().replace(/:/g, '');
   const p = design.palette;
@@ -203,7 +207,7 @@ export function PremiumInvoice({design, content, label}: {design: TemplateSpec; 
           {s.bankName && <Field label="Bank">{s.bankName}</Field>}
           {s.accountName && <Field label="Account name">{s.accountName}</Field>}
           {s.accountNumber && <Field label="Account no.">{s.accountNumber}</Field>}</dl></div>}
-        <div><h3>Notes &amp; terms</h3><p>{content.notes || (content.terms ? `Payment is due ${content.terms.toLowerCase()} from the invoice date.` : 'Thank you.')}</p>
+        <div><h3>Notes &amp; terms</h3><p>{content.notes || termsNote(content.terms)}</p>
           {content.draft && <p className="pi-draft">Draft · not a tax invoice</p>}</div>
       </section>
     </div>

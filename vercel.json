@@ -11,6 +11,7 @@
   ],
   "functions": {
     "api/index.py": {
+      "maxDuration": 30,
       "excludeFiles": "{.env*,.venv/**,node_modules/**,public/**,dist/**,apps/**,artifacts/**,test-results/**,Vayad-*.zip*,supabase/**,docs/**,tests/**,services/api/tests/**}"
     }
   },

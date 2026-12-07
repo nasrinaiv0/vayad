@@ -3,7 +3,7 @@ import type {User} from '@supabase/supabase-js';
 import {ChevronRight, CloudUpload, FileText, Plus, Printer, Share2, Trash} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, PageHeader} from '../../components/ui/primitives';
-import {addDays, CURRENCIES, useDraft, useDraftTotals, type Draft, type DraftLine, type TotalsState} from '../../lib/draft';
+import {addDays, CURRENCIES, termsLabel, useDraft, useDraftTotals, type Draft, type DraftLine, type TotalsState} from '../../lib/draft';
 import {formatDate, formatDecimal, symbolFor} from '../../lib/format';
 import {privateStorageConfigured, saveDraft} from '../account/privateWorkspace';
 import {ShareDialog} from '../share/ShareDialog';
@@ -13,7 +13,6 @@ import {useDraftLogoUrl} from '../../lib/draftLogo';
 import {DesignedPaper} from '../design/DesignedPaper';
 
 const TERMS = [0, 7, 14, 30, 60] as const;
-const termsLabel = (days: number) => days === 0 ? 'Due on receipt' : 'Net ' + days + ' days';
 
 export function lineDetail(line: DraftLine, currency: string): string {
   const price = /^\d+(\.\d{1,2})?$/.test(line.unit_price) ? formatDecimal(currency, line.unit_price) : symbolFor(currency) + (line.unit_price || '0');
