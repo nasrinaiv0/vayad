@@ -222,3 +222,5 @@ Remaining release gates:
 - Codex review of the backend and database parts when Codex resumes.
 - Legal and BIR review.
 - Native app sign-in.
+
+**Update (2026-12-07):** the owner reports `202612070009_business_profiles.sql` applied to production (`zeuvupohuhhmlwhcomnb`). Claude could not verify it independently (no access to that project from this session); the owner was given a check query expecting RLS on, 4 policies and no anon read.
