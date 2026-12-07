@@ -272,3 +272,21 @@ proposal has SHA-256
 `251683282d08988e050f70e476042513924ada608a3cfa93d5d84e5adc5c0f3f`.
 Statutory credit-note output, downstream adjusted-amount display and
 provider acceptance require follow-up before activation.
+
+## Checkpoint 12 — sandbox payment provider verification
+
+Implement PayMongo test-mode checkout notification verification in the existing
+payment boundary. Bind accepted notifications to trusted merchant and checkout
+registration and compare exact minor units, currency and payment intent.
+Exercise provider-formatted fixtures and in-memory reconciliation only.
+Production checkout, provider onboarding and live settlement are separate gates.
+
+The PayMongo test-mode adapter validates the raw signed notification, rejects
+live mode, and checks the checkout and exact amount against server-owned
+registration. Synthetic tests exercise duplicate events, a second event for a
+committed payment, and malformed or mismatched notifications through the
+existing reconciliation engine. Hosted checkout creation, durable provider
+bindings, refunds/disputes, Maya verification and provider sandbox acceptance
+remain open. No provider request was sent.
+[PayMongo webhook verification](https://docs.paymongo.com/docs/developer-tools-webhook-setup-management#securing-a-webhook)
+[PayMongo checkout paid event](https://docs.paymongo.com/docs/developer-tools-webhooks-events#payment-channels)
