@@ -1,7 +1,6 @@
 """Verified catalog; private operations fail closed without trusted identity."""
 import json
 from collections import Counter
-from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from hashlib import sha256
 from html import escape
@@ -9,7 +8,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from pydantic import Field, StringConstraints
 from reportlab.lib import colors  # type: ignore[import-untyped]
@@ -24,6 +23,7 @@ from reportlab.platypus import (  # type: ignore[import-untyped]
     TableStyle,
 )
 
+from .auth import Identity, VerifiedPrincipal
 from .domain import CENT, Currency, DraftQuote, Line, StrictModel, calculate
 
 ROOT = Path(__file__).resolve().parents[2] / "contracts" / "templates"
@@ -75,25 +75,6 @@ if (
 AVAILABLE = {x.id: x for x in source if x.id in registry.designs}
 
 
-@dataclass(frozen=True)
-class VerifiedPrincipal:
-    """Server adapter only. Must verify identity, workspace, revocation and billing."""
-    subject: str
-    workspace: str
-    premium: bool
-    role: Literal["owner", "admin", "member", "viewer"] | None = None
-    session_id: str | None = None
-    assurance: Literal["aal1", "aal2"] | None = None
-
-
-def principal(request: Request) -> VerifiedPrincipal | None:
-    value = getattr(request.state, "verified_principal", None)
-    if isinstance(value, VerifiedPrincipal) and value.subject and value.workspace:
-        return value
-    return None
-
-
-Identity = Annotated[VerifiedPrincipal | None, Depends(principal)]
 Orientation = Literal["portrait", "landscape"]
 Text = Annotated[str, StringConstraints(min_length=1, max_length=120, pattern=r"^[ -~]+$")]
 Notes = Annotated[str, StringConstraints(max_length=500, pattern=r"^[ -~]*$")]

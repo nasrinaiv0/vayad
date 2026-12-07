@@ -105,13 +105,13 @@ grant execute on function vayad_private.persist_complete_draft(uuid, uuid, text,
 
 create function vayad_private.read_complete_draft(
   p_actor uuid, p_session uuid, p_aal text, p_draft uuid
-) returns jsonb language plpgsql security definer set search_path = '' as $$
-declare result jsonb;
+) returns table(snapshot jsonb) language plpgsql security definer set search_path = '' as $$
 begin
   perform vayad_private.require_draft_session(p_actor, p_session, p_aal);
-  select snapshot into result from public.invoice_draft_snapshots
-    where draft_id = p_draft and owner_id = p_actor;
-  return result;
+  return query
+    select s.snapshot from public.invoice_drafts d
+    left join public.invoice_draft_snapshots s on s.draft_id = d.id and s.owner_id = d.owner_id
+    where d.id = p_draft and d.owner_id = p_actor;
 end $$;
 revoke all on function vayad_private.read_complete_draft(uuid, uuid, text, uuid)
   from public, anon, authenticated;

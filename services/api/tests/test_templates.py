@@ -6,15 +6,14 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from services.api.auth import VerifiedPrincipal, principal
 from services.api.main import app
 from services.api.templates import (
     AVAILABLE,
     InvoiceDraft,
     Orientation,
-    VerifiedPrincipal,
     fictional_draft,
     make_preview,
-    principal,
     render_pdf,
 )
 

@@ -16,7 +16,10 @@ from .automation import Action, Occurrence, RuleDefinition, choose, example_rule
 from .demo import DemoWorkspace, demo_workspace
 from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
+from .draft_snapshots import MAX_SNAPSHOT_BYTES
 from .invoicing import InvoiceDraftInput, InvoiceTotals, TotalsError, compute_totals
+from .personal_drafts import DRAFTS_PATH, configured_database_url
+from .personal_drafts import router as personal_drafts_router
 from .recurring_runtime import router as recurring_runtime_router
 from .settings_policy import router as settings_policy_router
 from .templates import router
@@ -27,8 +30,18 @@ class Health(StrictModel):
     mode: Literal["draft-only"]
 
 
-class BoundedRequests:
-    """Enforce byte limit on streaming input and security headers."""
+API_RESPONSE_HEADERS = {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+}
+
+
+class SecurityHeaders:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
@@ -39,32 +52,37 @@ class BoundedRequests:
 
         async def secured_send(message: Message) -> None:
             if message["type"] == "http.response.start":
-                headers = MutableHeaders(scope=message)
-                headers.update({
-                    "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
-                    "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
-                    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
-                })
+                MutableHeaders(scope=message).update(API_RESPONSE_HEADERS)
             await send(message)
 
-        if scope["method"] != "POST":
-            await self.app(scope, receive, secured_send)
+        await self.app(scope, receive, secured_send)
+
+
+class BoundedRequests:
+    """Bound streaming JSON without trusting the advertised content length."""
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] != "POST":
+            await self.app(scope, receive, send)
             return
 
-        content_type = Headers(scope=scope).get("content-type", "")
-        if content_type.split(";")[0].strip().lower() != "application/json":
-            await JSONResponse({"detail": "JSON required"}, 415)(scope, receive, secured_send)
+        content_types = Headers(scope=scope).getlist("content-type")
+        if len(content_types) != 1 or content_types[0].split(";")[0].strip().lower() != (
+            "application/json"
+        ):
+            await JSONResponse({"detail": "JSON required"}, 415)(scope, receive, send)
             return
+        limit = MAX_SNAPSHOT_BYTES if scope["path"].startswith(f"{DRAFTS_PATH}/") else 16_384
         body = bytearray()
         while True:
             message = await receive()
             if message["type"] == "http.disconnect":
                 return
             chunk = message.get("body", b"")
-            if len(body) + len(chunk) > 16384:
-                await JSONResponse({"detail": "Request too large"}, 413)(
-                    scope, receive, secured_send
-                )
+            if len(body) + len(chunk) > limit:
+                await JSONResponse({"detail": "Request too large"}, 413)(scope, receive, send)
                 return
             body.extend(chunk)
             if not message.get("more_body", False):
@@ -78,7 +96,7 @@ class BoundedRequests:
             sent = True
             return {"type": "http.request", "body": bytes(body), "more_body": False}
 
-        await self.app(scope, replay, secured_send)
+        await self.app(scope, replay, send)
 
 
 app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
@@ -114,11 +132,17 @@ async def verified_identity(request: Request, call_next):  # type: ignore[no-unt
 
 app.add_middleware(BoundedRequests)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
+app.add_middleware(SecurityHeaders)
 
 
 @app.exception_handler(RequestValidationError)
 async def invalid(_request: Request, _exc: RequestValidationError) -> JSONResponse:
     return JSONResponse({"detail": "Invalid draft input"}, 422)
+
+
+@app.exception_handler(500)
+async def server_error(_request: Request, _exc: Exception) -> JSONResponse:
+    return JSONResponse({"detail": "Internal server error"}, 500, headers=API_RESPONSE_HEADERS)
 
 
 @app.get("/api/v1/health", operation_id="getHealth")
@@ -149,6 +173,7 @@ class Capabilities(StrictModel):
     document_scan: Literal[False]
     verified_identity: bool
     demo_fixtures: bool
+    complete_drafts_configured: bool
 
 
 class SettingsProvider(StrictModel):
@@ -169,11 +194,12 @@ def demo_enabled() -> bool:
 
 @app.get("/api/v1/capabilities", operation_id="getCapabilities")
 def capabilities(request: Request) -> Capabilities:
+    verified_identity = (request.app.state.jwt_config is not None
+                         and request.app.state.membership_resolver is not None)
     return Capabilities(mode="draft-only", issuance=False, email_live=False, payments_live=False,
                         ai_assistant=False, voice_input=False, document_scan=False,
-                        verified_identity=request.app.state.jwt_config is not None and
-                        request.app.state.membership_resolver is not None,
-                        demo_fixtures=demo_enabled())
+                        verified_identity=verified_identity, demo_fixtures=demo_enabled(),
+                        complete_drafts_configured=verified_identity and bool(configured_database_url()))
 
 
 @app.get("/api/v1/settings/status", operation_id="getSettingsStatus")
@@ -280,3 +306,4 @@ def get_demo_workspace() -> DemoWorkspace:
 app.include_router(router)
 app.include_router(designs_router)
 app.include_router(settings_policy_router)
+app.include_router(personal_drafts_router)

@@ -4,6 +4,29 @@ import subprocess
 import sys
 from pathlib import Path
 
+from fastapi.testclient import TestClient
+
+from services.api.main import app
+
+
+def test_api_security_headers_on_success_and_rejected_requests() -> None:
+    client = TestClient(app, base_url="https://localhost")
+    invalid_host = TestClient(app, base_url="https://invalid.example")
+    responses = (
+        client.get("/api/v1/health"),
+        client.get("/api/v1/nonexistent"),
+        invalid_host.get("/api/v1/health"),
+        client.post("/api/v1/draft/quote", content="text"),
+        client.post("/api/v1/draft/quote", json={"unsupported": True}),
+    )
+    assert [response.status_code for response in responses] == [200, 404, 400, 415, 422]
+    for response in responses:
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["x-frame-options"] == "DENY"
+        assert response.headers["cross-origin-resource-policy"] == "same-origin"
+        assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+
 
 def test_deployed_api_paths_and_hosts() -> None:
     # Import the app in a fresh process, as a function cold start does.

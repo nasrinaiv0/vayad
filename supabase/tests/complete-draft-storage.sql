@@ -66,8 +66,11 @@ do $$ begin
       '92000000-0000-4000-8000-000000000001','aal1','93000000-0000-4000-8000-000000000001');
     raise exception 'MFA bypass';
   exception when insufficient_privilege then null; end;
-  if vayad_private.read_complete_draft('91000000-0000-4000-8000-000000000001',
-     '92000000-0000-4000-8000-000000000003','aal2','93000000-0000-4000-8000-000000000001') is null then
+  if not exists (
+    select from vayad_private.read_complete_draft('91000000-0000-4000-8000-000000000001',
+      '92000000-0000-4000-8000-000000000003','aal2','93000000-0000-4000-8000-000000000001')
+    where snapshot is not null
+  ) then
     raise exception 'Verified MFA session denied';
   end if;
 end $$;

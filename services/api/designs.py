@@ -27,8 +27,8 @@ from fastapi import APIRouter, Request
 from psycopg.conninfo import conninfo_to_dict
 from pydantic import Field, StringConstraints, ValidationError, field_validator
 
+from .auth import principal
 from .domain import StrictModel
-from .templates import principal
 
 log = logging.getLogger("vayad.designs")
 

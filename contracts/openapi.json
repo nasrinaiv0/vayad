@@ -161,6 +161,10 @@
             "title": "Ai Assistant",
             "type": "boolean"
           },
+          "complete_drafts_configured": {
+            "title": "Complete Drafts Configured",
+            "type": "boolean"
+          },
           "demo_fixtures": {
             "title": "Demo Fixtures",
             "type": "boolean"
@@ -209,7 +213,8 @@
           "voice_input",
           "document_scan",
           "verified_identity",
-          "demo_fixtures"
+          "demo_fixtures",
+          "complete_drafts_configured"
         ],
         "title": "Capabilities",
         "type": "object"
@@ -375,6 +380,25 @@
           "value"
         ],
         "title": "Compare",
+        "type": "object"
+      },
+      "CompleteDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "snapshot": {
+            "$ref": "#/components/schemas/DraftSnapshot"
+          },
+          "status": {
+            "const": "complete",
+            "default": "complete",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot"
+        ],
+        "title": "CompleteDraft",
         "type": "object"
       },
       "CurrencyTotals": {
@@ -1031,6 +1055,38 @@
         "title": "DesignSet",
         "type": "object"
       },
+      "DraftContent": {
+        "additionalProperties": false,
+        "properties": {
+          "client_name": {
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Client Name",
+            "type": "string"
+          },
+          "invoice": {
+            "$ref": "#/components/schemas/InvoiceDraftInput"
+          },
+          "payment_terms_days": {
+            "enum": [
+              0,
+              7,
+              14,
+              30,
+              60
+            ],
+            "title": "Payment Terms Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "client_name",
+          "payment_terms_days",
+          "invoice"
+        ],
+        "title": "DraftContent",
+        "type": "object"
+      },
       "DraftQuote": {
         "additionalProperties": false,
         "properties": {
@@ -1058,6 +1114,29 @@
           "items"
         ],
         "title": "DraftQuote",
+        "type": "object"
+      },
+      "DraftSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/DraftContent"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/InvoiceTotals"
+          },
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "content",
+          "totals"
+        ],
+        "title": "DraftSnapshot",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1393,6 +1472,19 @@
           "fact"
         ],
         "title": "IsTrue",
+        "type": "object"
+      },
+      "LegacyDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "const": "legacy",
+            "default": "legacy",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "LegacyDraft",
         "type": "object"
       },
       "Line": {
@@ -2984,6 +3076,135 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/v1/personal/drafts/{draft_id}": {
+      "get": {
+        "description": "Read an owned draft. Legacy drafts report status without fabricated inputs.\n\nSend a bearer access token and set X-Vayad-Workspace to personal.",
+        "operationId": "getCompletePersonalDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "complete": "#/components/schemas/CompleteDraft",
+                      "legacy": "#/components/schemas/LegacyDraft"
+                    },
+                    "propertyName": "status"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CompleteDraft"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LegacyDraft"
+                    }
+                  ],
+                  "title": "Response Getcompletepersonaldraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "404": {
+            "description": "Draft does not exist in the active account"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Load"
+      },
+      "post": {
+        "description": "Save a snapshot or replay identical content for the same client-generated UUID.\n\nSend a bearer access token and set X-Vayad-Workspace to personal.",
+        "operationId": "saveCompletePersonalDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompleteDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "409": {
+            "description": "Draft identifier conflicts with existing content"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Save"
       }
     },
     "/api/v1/settings/markets": {

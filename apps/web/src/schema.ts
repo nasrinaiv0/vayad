@@ -160,6 +160,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/personal/drafts/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Load
+         * @description Read an owned draft. Legacy drafts report status without fabricated inputs.
+         *
+         *     Send a bearer access token and set X-Vayad-Workspace to personal.
+         */
+        get: operations["getCompletePersonalDraft"];
+        put?: never;
+        /**
+         * Save
+         * @description Save a snapshot or replay identical content for the same client-generated UUID.
+         *
+         *     Send a bearer access token and set X-Vayad-Workspace to personal.
+         */
+        post: operations["saveCompletePersonalDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/markets": {
         parameters: {
             query?: never;
@@ -330,6 +358,8 @@ export interface components {
              * @constant
              */
             ai_assistant: false;
+            /** Complete Drafts Configured */
+            complete_drafts_configured: boolean;
             /** Demo Fixtures */
             demo_fixtures: boolean;
             /**
@@ -416,6 +446,15 @@ export interface components {
             op: "gt" | "gte" | "lt" | "lte" | "eq";
             /** Value */
             value: number;
+        };
+        /** CompleteDraft */
+        CompleteDraft: {
+            snapshot: components["schemas"]["DraftSnapshot"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "complete";
         };
         /** CurrencyTotals */
         CurrencyTotals: {
@@ -648,6 +687,17 @@ export interface components {
              */
             source: "openrouter" | "built_in";
         };
+        /** DraftContent */
+        DraftContent: {
+            /** Client Name */
+            client_name: string;
+            invoice: components["schemas"]["InvoiceDraftInput"];
+            /**
+             * Payment Terms Days
+             * @enum {integer}
+             */
+            payment_terms_days: 0 | 7 | 14 | 30 | 60;
+        };
         /** DraftQuote */
         DraftQuote: {
             /**
@@ -657,6 +707,17 @@ export interface components {
             currency: "PHP" | "USD" | "EUR";
             /** Items */
             items: components["schemas"]["Line"][];
+        };
+        /** DraftSnapshot */
+        DraftSnapshot: {
+            content: components["schemas"]["DraftContent"];
+            totals: components["schemas"]["InvoiceTotals"];
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -797,6 +858,14 @@ export interface components {
              * @enum {string}
              */
             fact: "overdue" | "disputed" | "extension_requested" | "payment_pending" | "proof_pending" | "recipient_valid" | "connection_healthy" | "reply_observed" | "invoice_issued";
+        };
+        /** LegacyDraft */
+        LegacyDraft: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "legacy";
         };
         /** Line */
         Line: {
@@ -1631,6 +1700,128 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Health"];
                 };
+            };
+        };
+    };
+    getCompletePersonalDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompleteDraft"] | components["schemas"]["LegacyDraft"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An active personal owner session with required MFA is required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Draft does not exist in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveCompletePersonalDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftContent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompleteDraft"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An active personal owner session with required MFA is required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Draft identifier conflicts with existing content */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

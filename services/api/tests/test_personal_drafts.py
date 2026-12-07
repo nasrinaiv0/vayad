@@ -1,0 +1,100 @@
+from contextlib import nullcontext
+from unittest.mock import Mock
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from psycopg.errors import InsufficientPrivilege, UniqueViolation
+from starlette.datastructures import State
+
+from services.api import auth, draft_persistence, personal_drafts
+from services.api.draft_persistence import LegacyDraft
+from services.api.draft_snapshots import MAX_SNAPSHOT_BYTES, create_snapshot
+from services.api.main import app
+from services.api.tests.test_domain_security import WORKSPACE_ID, _keys, token
+from services.api.tests.test_draft_snapshots import payload
+
+PATH = "/api/v1/personal/drafts/93000000-0000-4000-8000-000000000001"
+DSN = "postgresql://vayad_draft_login@db.example/vayad"
+
+
+@pytest.fixture
+def api(monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, dict[str, str], Mock]:
+    private, config = _keys()
+    resolver = Mock(spec=auth.MembershipResolver)
+    resolver.resolve.return_value = "owner"
+    monkeypatch.setattr(app, "state", State({"jwt_config": config, "membership_resolver": resolver}))
+    monkeypatch.setenv("VAYAD_COMPLETE_DRAFTS_ENABLED", "1")
+    monkeypatch.setenv("VAYAD_DRAFT_DATABASE_URL", DSN)
+    connect = Mock(return_value=nullcontext(Mock()))
+    monkeypatch.setattr(personal_drafts, "draft_database", connect)
+    return TestClient(app, base_url="https://localhost"), {
+        "Authorization": "Bearer " + token(private), "X-Vayad-Workspace": "personal",
+    }, connect
+
+
+def test_personal_drafts_fail_closed(
+    api: tuple[TestClient, dict[str, str], Mock], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, headers, connect = api
+    assert client.get(PATH).status_code == 401
+    assert client.get(PATH, headers=headers | {"X-Vayad-Workspace": WORKSPACE_ID}).status_code == 403
+    assert client.post(PATH, json=payload() | {"totals": {}}, headers=headers).status_code == 422
+    monkeypatch.delenv("VAYAD_COMPLETE_DRAFTS_ENABLED")
+    assert client.get(PATH, headers=headers).status_code == 503
+    connect.assert_not_called()
+
+
+def test_snapshot_body_limit_is_scoped_to_the_draft_boundary() -> None:
+    client = TestClient(app, base_url="https://localhost")
+    headers = {"content-type": "application/json"}
+    body = b" " * 20_000 + b"{}"
+    assert client.post(PATH, content=body, headers=headers).status_code == 401
+    assert client.post("/api/v1/draft/quote", content=body, headers=headers).status_code == 413
+    oversize = client.post(PATH, content=b" " * (MAX_SNAPSHOT_BYTES + 1), headers=headers)
+    assert oversize.status_code == 413
+    assert oversize.headers["cache-control"] == "no-store"
+
+
+def test_draft_database_requires_verified_tls_and_uses_scoped_role(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    connection = Mock()
+    connect = Mock(return_value=nullcontext(connection))
+    monkeypatch.setattr(psycopg, "connect", connect)
+    for url in (DSN.replace("vayad_draft_login", "postgres"), DSN + "?hostaddr=127.0.0.1"):
+        with (
+            pytest.raises(ValueError, match="Dedicated draft database URI required"),
+            draft_persistence.draft_database(url),
+        ):
+            pytest.fail("Invalid database URI connected")
+    connect.assert_not_called()
+
+    url = DSN + "?sslmode=disable"
+    with draft_persistence.draft_database(url) as database:
+        assert database is connection
+    assert connect.call_args.kwargs["sslmode"] == "verify-full"
+    assert connect.call_args.kwargs["sslrootcert"] == "system"
+    connection.execute.assert_any_call("set local role vayad_draft_api")
+
+
+def test_authoritative_save_and_non_disclosing_lookup(
+    api: tuple[TestClient, dict[str, str], Mock], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, headers, _ = api
+    save = Mock(side_effect=lambda _db, *, principal, draft_id, content: create_snapshot(content))
+    monkeypatch.setattr(personal_drafts, "save_personal_draft", save)
+    response = client.post(PATH, json=payload(), headers=headers)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json()["snapshot"]["totals"]["total"] == "1008.00"
+    assert save.call_args.kwargs["principal"].workspace.startswith("personal:")
+    load = Mock(side_effect=[None, LegacyDraft(), InsufficientPrivilege()])
+    monkeypatch.setattr(personal_drafts, "read_personal_draft", load)
+    assert client.get(PATH, headers=headers).status_code == 404
+    assert client.get(PATH, headers=headers).json() == {"status": "legacy"}
+    assert client.get(PATH, headers=headers).status_code == 403
+    save.side_effect = UniqueViolation("private database detail")
+    conflict = client.post(PATH, json=payload(), headers=headers)
+    assert conflict.status_code == 409
+    assert "private database detail" not in conflict.text

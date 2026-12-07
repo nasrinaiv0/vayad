@@ -81,6 +81,10 @@ jobs:
           sha256sum "$RUNNER_TEMP/vayad-synthetic.dump"
           sudo -u postgres createdb vayad_snapshot_rehearsal
           sudo -u postgres pg_restore --exit-on-error -d vayad_snapshot_rehearsal < "$RUNNER_TEMP/vayad-synthetic.dump"
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/advisor-hardening.sql
+          for file in supabase/tests/personal-drafts.sql supabase/tests/automation-tenancy.sql supabase/tests/account-assurance.sql; do
+            sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < "$file"
+          done
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/complete-draft-storage.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/complete-draft-fixture.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -v runner="$(id -un)" <<'SQL'

@@ -34,11 +34,18 @@ The web app serves the approved draft-only build. Consult the current [Codex rel
 |---|---|---|
 | `VAYAD_JWKS_JSON`, `VAYAD_JWT_ISSUER`, `VAYAD_JWT_AUDIENCE`, `VAYAD_SUPABASE_PUBLISHABLE_KEY` | API (Vercel env) | Public JWKS and publishable key for the same Supabase project |
 | `VAYAD_COLLECTION_DATABASE_URL`, `VAYAD_DESIGN_QUOTA_DATABASE_URL` | Worker or API server | Separate scoped logins and verified TLS |
+| `VAYAD_COMPLETE_DRAFTS_ENABLED`, `VAYAD_DRAFT_DATABASE_URL` | API server | Default off. Enable after schema and staged identity checks. The dedicated `vayad_draft_login` assumes only the `vayad_draft_api` role over verified TLS. |
 | Webhook signing secrets (2 for rotation) | Worker/API env | ≥ 32 bytes; rotate by adding the new one first |
 | OAuth client IDs/secrets | Worker env (secret manager) | Refresh tokens stored as `vault://` references only |
 | iOS signing assets | Codemagic signing | The manual `apple-ios-archive` workflow exports a signed IPA |
 
 `VAYAD_DEMO_FIXTURES` must be unset in production (the API also refuses it when `VERCEL_ENV=production`).
+
+### Complete personal drafts ★
+
+After the migration and backup gates, verify that `vayad_draft_login` has no application table access and can assume only `vayad_draft_api`. Avoid granting the API role to browser or provider roles. Confirm the database endpoint supports certificate and hostname verification with the API runtime's trust store.
+
+For staged acceptance, call `POST /api/v1/personal/drafts/{draft_id}` with `DraftContent`, `Authorization: Bearer <access-token>`, and `X-Vayad-Workspace: personal`. Generate a random UUID per new snapshot and reuse it only for retries of the same content. The response includes the server's provisional totals. A changed snapshot needs a new UUID. Verify that `GET` returns an owned complete snapshot, an explicit `legacy` status for an owned partial row, and the same 404 for missing and other accounts' drafts. Verify revocation, required MFA, retry conflicts, recurring copies, and export with two staged accounts. Keep the flag off until the app is ready to consume the contract. To disable the HTTP feature during recovery, set `VAYAD_COMPLETE_DRAFTS_ENABLED=0` without removing stored records.
 
 ## 5. Release sequence ★
 

@@ -9,12 +9,11 @@ import time
 from contextlib import closing
 from dataclasses import dataclass, field
 from http.client import HTTPException, HTTPSConnection
-from typing import Literal, Protocol, cast
+from typing import Annotated, Literal, Protocol, cast
 
 import jwt
+from fastapi import Depends, Request
 from jwt import PyJWK
-
-from .templates import VerifiedPrincipal
 
 ALLOWED_ALGORITHMS = ("ES256", "RS256", "EdDSA")
 UUID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
@@ -25,6 +24,28 @@ RPC_PATH = "/rest/v1/rpc/verify_workspace_identity"
 MAX_RPC_RESPONSE = 128
 Role = Literal["owner", "admin", "member", "viewer"]
 log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class VerifiedPrincipal:
+    """Server-verified identity, workspace role, and active session claims."""
+
+    subject: str
+    workspace: str
+    premium: bool
+    role: Role | None = None
+    session_id: str | None = None
+    assurance: Literal["aal1", "aal2"] | None = None
+
+
+def principal(request: Request) -> VerifiedPrincipal | None:
+    value = getattr(request.state, "verified_principal", None)
+    if isinstance(value, VerifiedPrincipal) and value.subject and value.workspace:
+        return value
+    return None
+
+
+Identity = Annotated[VerifiedPrincipal | None, Depends(principal)]
 
 
 class MembershipResolver(Protocol):

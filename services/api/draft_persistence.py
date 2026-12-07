@@ -1,12 +1,54 @@
 """Server-only persistence of complete personal drafts; never issues invoices."""
 from __future__ import annotations
 
+import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Literal
 from uuid import UUID
 
+import psycopg
 from psycopg import Connection, DatabaseError
+from psycopg.conninfo import conninfo_to_dict
 
+from .auth import VerifiedPrincipal
+from .domain import StrictModel
 from .draft_snapshots import DraftContent, DraftSnapshot, create_snapshot, encode_snapshot
-from .templates import VerifiedPrincipal
+
+
+class CompleteDraft(StrictModel):
+    status: Literal["complete"] = "complete"
+    snapshot: DraftSnapshot
+
+
+class LegacyDraft(StrictModel):
+    status: Literal["legacy"] = "legacy"
+
+
+class DraftInputError(ValueError):
+    """The requested content violates the snapshot contract."""
+
+
+@contextmanager
+def draft_database(database_url: str) -> Iterator[Connection[tuple[object, ...]]]:
+    params = conninfo_to_dict(database_url)
+    host = params.get("host")
+    if (
+        not database_url.startswith(("postgresql://", "postgres://"))
+        or not isinstance(host, str)
+        or not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*", host)
+        or params.get("user") != "vayad_draft_login"
+        or not params.get("dbname")
+        or params.keys() - {"host", "port", "user", "password", "dbname", "sslmode"}
+    ):
+        raise ValueError("Dedicated draft database URI required")
+    with psycopg.connect(database_url, sslmode="verify-full", sslrootcert="system",
+                         gssencmode="disable", connect_timeout=5, prepare_threshold=None,
+                         application_name="vayad-draft-api") as db:
+        db.execute("set transaction isolation level read committed")
+        db.execute("set local statement_timeout = '8s'")
+        db.execute("set local role vayad_draft_api")
+        yield db
 
 
 def _actor(principal: VerifiedPrincipal) -> tuple[UUID, UUID, str]:
@@ -24,8 +66,11 @@ def save_personal_draft(
 ) -> DraftSnapshot:
     """Atomically write a complete draft, or replay the exact immutable snapshot."""
     actor = _actor(principal)
-    snapshot = create_snapshot(content)
-    canonical, _ = encode_snapshot(snapshot)
+    try:
+        snapshot = create_snapshot(content)
+        canonical, _ = encode_snapshot(snapshot)
+    except ValueError as exc:
+        raise DraftInputError("Invalid complete draft content") from exc
     with db.transaction():
         db.execute("set local lock_timeout = '3s'")
         result = db.execute(
@@ -39,23 +84,23 @@ def save_personal_draft(
 
 def read_personal_draft(
     db: Connection[tuple[object, ...]], *, principal: VerifiedPrincipal, draft_id: UUID,
-) -> DraftSnapshot | None:
-    """Return only the verified owner's complete snapshot, never a synthetic legacy record."""
+) -> CompleteDraft | LegacyDraft | None:
+    """Distinguish an owned legacy record from a missing or foreign record."""
     actor = _actor(principal)
     with db.transaction():
         db.execute("set local lock_timeout = '3s'")
         row = db.execute(
-            "select vayad_private.read_complete_draft(%s, %s, %s, %s)::text",
+            "select snapshot::text from vayad_private.read_complete_draft(%s, %s, %s, %s)",
             (*actor, draft_id),
         ).fetchone()
     if row is None:
-        raise DatabaseError("Complete draft read failed")
-    if row[0] is None:
         return None
+    if row[0] is None:
+        return LegacyDraft()
     if not isinstance(row[0], str):
         raise DatabaseError("Invalid stored snapshot")
     snapshot = DraftSnapshot.model_validate_json(row[0])
     # PostgreSQL jsonb does not preserve canonical text ordering; re-encode
     # the validated model and enforce the original canonical size limit.
     encode_snapshot(snapshot)
-    return snapshot
+    return CompleteDraft(snapshot=snapshot)
