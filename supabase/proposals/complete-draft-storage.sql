@@ -81,7 +81,9 @@ begin
   end if;
   insert into public.invoice_drafts(id, owner_id, currency, items)
     values (p_draft, p_actor, cur, projected)
-    on conflict (id) do nothing returning id into inserted_id;
+    -- Both the primary and owner-binding unique constraints can arbitrate
+    -- a concurrent insert. Handle either, then compare the exact owner/payload.
+    on conflict do nothing returning id into inserted_id;
   if inserted_id is not null then
     insert into public.invoice_draft_snapshots(draft_id, owner_id, snapshot)
       values (p_draft, p_actor, p_snapshot);
