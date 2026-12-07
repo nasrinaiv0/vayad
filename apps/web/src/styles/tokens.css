@@ -1,6 +1,8 @@
 /* Vayad design tokens: adaptive minimalism, ivory/obsidian surfaces, one lemon accent. */
 :root {
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Nunito (owner choice): rounded terminals for soft, friendly text; equal-width digits keep
+     amounts aligned. Geist Mono stays for codes and metadata. */
+  --font-sans: 'Nunito Variable', ui-rounded, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;

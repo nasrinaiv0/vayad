@@ -168,3 +168,27 @@ Routing under the charter:
 | 78 original-vs-runtime comparisons, accessibility, motion and frontend performance | Claude | Next |
 
 Production check (read-only): merging PR #12 created no Vercel deployment; production remains `dpl_4H32Ui6SSJ96zRLv6uYAVLrkSXHH` on draft #10's `f7e684e`.
+
+## 13. Original-vs-runtime visual audit, tablet splits and Nunito (2026-12-07, Claude lane)
+
+**Pre-commit record.** Actor: Claude Code (`claude-opus-5-5`). Base `175ef08cac160695ea37a9ec8e76a38ea186f45f` (CI green). Owner direction this session: "use nunito as default font for vayad", then "continue". Scope is frontend only: `apps/web/src/{styles/*.css,components/ui/primitives.tsx,lib/media.ts,main.tsx}`, `package.json`/`package-lock.json` (font package), new `apps/web/tests/responsive-fidelity.spec.ts`, and two local review tools: `tools/capture-runtime-screens.mjs` and `tools/compose-design-comparison.py`.
+
+**Coordination with Codex.** PR #14 (`56b28f1`) and PR #15 (`5adca78`) are stacked on this branch and change some of the same frontend files. To avoid overlapping edits, this change keeps `WIDE` and `.desk-only-block` by name (#15's print rule uses the class), adds tests in a new spec file rather than `layout-regression.spec.ts`, and leaves `Settings.tsx` untouched. A trial merge of this change with `origin/codex/workspace-settings` applied with **no conflicts**. Follow-ups for Codex in #15:
+- #15's display-font option reads "Geist"; the default is now Nunito, so the label (and optionally the stored value `geist`) should change.
+- The licences row "Geist & Geist Mono" should read "Nunito, Geist Mono (SIL OFL 1.1)".
+
+**Audit method.** All 78 per-screen originals (13 screens × phone 390×844, tablet 834×1194, desktop 1440×1024 × light/dark) were paired with runtime captures. Captures use the same viewport, theme and reference state: the assistant dialog over Home, the share sheet, the account switcher, a selected template and a seeded fictional draft. Outputs (`artifacts/compare/`) stay local and git-ignored, because the originals are private.
+
+| Found in the comparison | Fix | Guard |
+|---|---|---|
+| Tablet Home KPI amounts truncated ("₱284,…", "₱32,5…"); also at 320 px Clients and 1024 px Home | KPI sizing follows the KPI grid's own width (container queries). The amount's size is solved from column width and character count; labels may ellipsize, amounts never | `KPI amounts are never truncated` at 320/360/390/430/600/834/1024/1440 |
+| Tablet Invoices, Clients and editor were single-column; the 834 px originals pair list + preview and form + live preview | Split layouts from 768 px (`WIDE`); detail screens stay single-column as in the originals | `tablet shows list-and-preview splits`; `phones keep one column` |
+| Narrow paper previews broke amounts across lines ("₱12,000.0 / 0") | The amount column sizes to its content and never breaks; descriptions wrap | `invoice paper amounts never wrap` at 5 widths |
+| Help showed 2 columns on tablet and 4 on desktop; the originals show 3 | 3 columns from 600 px | Visual |
+| Scrollable filter chips gave no sign of more off-screen | Scroll-linked edge fade (CSS scroll timeline; no timed motion) | Visual |
+
+**Nunito.** `@fontsource-variable/nunito@5.3.1` (OFL 1.1) replaces Geist as `--font-sans`; Geist Mono stays for codes and metadata, and the unused Geist sans dependency is removed. Checked with fontTools: Latin digits all have one advance width (600/1000), so amounts align without `tnum`; ₱ is in the Latin-ext subset. A test asserts the computed family and that the face is loaded. The Latin font file is 39 KB, loaded with `font-display: swap`.
+
+**Intended differences left for owner visual approval:** the icon-only dock, the Claude-style composer and the Aries assistant icon (owner direction); the Home title "Home" vs "Overview"; Templates using the entitlement-safe library and preview rather than the original "Template preview" page with "Use template"/"Customize design"; and branded share targets.
+
+Commands: `npx tsc --noEmit` clean; `npx playwright test` → **62 passed** (46 + 16 new); `npm run build` OK (main JS 171.3 KB gzip); trial merge with #15 clean. No backend, SQL or native files changed.
