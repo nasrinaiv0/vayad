@@ -97,7 +97,9 @@ jobs:
           done
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/complete-draft-storage.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/collection-worker-heartbeat.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/settings-session-assurance.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/collection-worker-heartbeat.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/settings-session-assurance.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -v runner="$(id -un)" <<'SQL'
           select format('create role %I login', :'runner')
           where not exists (select from pg_roles where rolname=:'runner') \gexec

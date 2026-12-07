@@ -235,9 +235,25 @@ declare
   runs jsonb;
   requests jsonb;
   business_profile jsonb;
+  records jsonb;
+  draft_count integer;
+  snapshot_bytes bigint;
 begin
   if not coalesce(vayad_private.active_workspace_session(), false) then
     raise exception 'Verified account session required' using errcode = '42501';
+  end if;
+
+  -- Check the costly portion before aggregating a caller's snapshots. A long
+  -- revision history can meet the row limit while exceeding the byte budget.
+  select count(*), coalesce(sum(octet_length(rows.snapshot::text)), 0)
+    into draft_count, snapshot_bytes
+  from (
+    select s.snapshot from public.invoice_drafts d
+    left join public.invoice_draft_snapshots s on s.draft_id = d.id and s.owner_id = d.owner_id
+    where d.owner_id = (select auth.uid()) order by d.created_at, d.id limit 251
+  ) rows;
+  if draft_count > 250 or snapshot_bytes > 8388608 then
+    raise exception 'Personal records exceed the direct download limit' using errcode = '54000';
   end if;
 
   select coalesce(jsonb_agg(to_jsonb(rows) order by rows.created_at, rows.id), '[]') into drafts from (
@@ -265,14 +281,18 @@ begin
     select profile, updated_at from public.business_profiles where owner_id = (select auth.uid())
   ) row;
 
-  if jsonb_array_length(drafts) > 250 or jsonb_array_length(clients) > 1000
+  if jsonb_array_length(clients) > 1000
      or jsonb_array_length(rules) > 250 or jsonb_array_length(runs) > 250 or jsonb_array_length(requests) > 250
-     or octet_length(drafts::text) > 8388608 then
+  then
     raise exception 'Personal records exceed the direct download limit' using errcode = '54000';
   end if;
-  return jsonb_build_object('version', 1, 'exported_at', statement_timestamp(), 'drafts', drafts,
+  records := jsonb_build_object('version', 1, 'exported_at', statement_timestamp(), 'drafts', drafts,
     'clients', clients, 'recurring_drafts', rules, 'recurring_runs', runs, 'privacy_requests', requests,
     'business_profile', business_profile);
+  if octet_length(records::text) > 8388608 then
+    raise exception 'Personal records exceed the direct download limit' using errcode = '54000';
+  end if;
+  return records;
 end $$;
 
 commit;

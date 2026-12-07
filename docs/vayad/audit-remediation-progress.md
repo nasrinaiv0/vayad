@@ -122,3 +122,42 @@ is workload evidence.
 
 See the [release checklist](master-release-checklist.md) and the
 [Claude Opus integration handoff](complete-draft-handoff.md).
+
+## Checkpoint 8 — Settings and draft PR merge preparation
+
+PR #20 is the integration target. Starting head
+`e296498446dca14e7e30758c977968caca2ee4b7` targets `main` at
+`a81c4ce3594f73f44ec7c3979f909ba897531b20` and passed [Invoice
+foundation](https://github.com/nasrinaiv0/vayad/actions/runs/47906912793)
+and [Branding review](https://github.com/nasrinaiv0/vayad/actions/runs/47906912819).
+Settings PR #15 is already in its ancestry. Keep the stack open while the
+consolidated review proceeds, and compare the residual draft changes by
+file and commit before any separate branch edits.
+
+Codex will tighten the Settings database session checks and bound the complete
+personal export with synthetic upgrade and two-account checks. The existing
+Settings flows call Supabase directly, so FastAPI verification alone does not
+cover these reads and writes. Keep this SQL in the reviewed upgrade proposals
+and preserve hosted behavior until separately authorized. Claude Opus owns
+the web and native UI. No production or merge approval was requested here.
+
+- The Settings proposal preserves the existing RPC and table interfaces.
+  It checks a current session for personal and Settings data, including
+  profile, privacy requests, recurring rules, owner drafts, contacts and
+  workspace defaults. Profile timestamps now come from PostgreSQL. The
+  direct export rejects a response larger than 8 MiB, including the profile.
+  The API advertises complete-draft configuration only for a valid dedicated
+  database URI and verified identity configuration.
+- Verified 154 Python tests, 11 importer and configuration tests, strict
+  mypy and Ruff. A local PostgreSQL 17.12 restore passed the Settings cases,
+  snapshot adapter, independent tenant and MFA checks and recurrence race.
+  Current feature, UI and production boundaries are in the [Claude handoff](complete-draft-handoff.md).
+- Draft stack review found PRs #10, #11, #14, #15, #17 and #19 already in
+  the consolidated ancestry. PR #16's deployed application source and tests
+  are present, with the current generated schema used in #20. PR #13's
+  manual Codemagic workflow is identical. PR #18's Auth operator tool,
+  tests and guide are identical, while current settings examples and
+  Vercel restrictions are expressed by the consolidated configuration.
+  PRs #6 and #7 are earlier conflicting entry points to the already
+  integrated feature lines. Review and prepare #20 as the merge target.
+  Existing branch and PR state remains available for audit.

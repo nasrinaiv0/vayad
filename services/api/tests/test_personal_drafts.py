@@ -56,6 +56,22 @@ def test_snapshot_body_limit_is_scoped_to_the_draft_boundary() -> None:
     assert oversize.headers["cache-control"] == "no-store"
 
 
+@pytest.mark.parametrize("url", ["fictional invalid string", "postgresql://postgres@db.example/vayad",
+                                 DSN + "?hostaddr=127.0.0.1"])
+def test_settings_reports_only_valid_draft_configuration(
+    api: tuple[TestClient, dict[str, str], Mock], monkeypatch: pytest.MonkeyPatch, url: str,
+) -> None:
+    client, headers, connect = api
+    assert client.get("/api/v1/settings/status").json()["capabilities"]["complete_drafts_configured"]
+    monkeypatch.setenv("VAYAD_DRAFT_DATABASE_URL", url)
+    status = client.get("/api/v1/settings/status")
+    assert status.status_code == 200
+    assert status.json()["capabilities"]["complete_drafts_configured"] is False
+    assert url not in status.text
+    assert client.get(PATH, headers=headers).status_code == 503
+    connect.assert_not_called()
+
+
 def test_draft_database_requires_verified_tls_and_uses_scoped_role(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

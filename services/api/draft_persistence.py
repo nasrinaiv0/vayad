@@ -30,9 +30,11 @@ class DraftInputError(ValueError):
     """The requested content violates the snapshot contract."""
 
 
-@contextmanager
-def draft_database(database_url: str) -> Iterator[Connection[tuple[object, ...]]]:
-    params = conninfo_to_dict(database_url)
+def validate_draft_database_url(database_url: str) -> None:
+    try:
+        params = conninfo_to_dict(database_url)
+    except psycopg.ProgrammingError:
+        raise ValueError("Dedicated draft database URI required") from None
     host = params.get("host")
     if (
         not database_url.startswith(("postgresql://", "postgres://"))
@@ -43,6 +45,11 @@ def draft_database(database_url: str) -> Iterator[Connection[tuple[object, ...]]
         or params.keys() - {"host", "port", "user", "password", "dbname", "sslmode"}
     ):
         raise ValueError("Dedicated draft database URI required")
+
+
+@contextmanager
+def draft_database(database_url: str) -> Iterator[Connection[tuple[object, ...]]]:
+    validate_draft_database_url(database_url)
     with psycopg.connect(database_url, sslmode="verify-full", sslrootcert="system",
                          gssencmode="disable", connect_timeout=5, prepare_threshold=None,
                          application_name="vayad-draft-api") as db:

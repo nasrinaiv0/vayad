@@ -107,3 +107,26 @@ generation requests.
 6. Confirm void/issued/paid wording and QR behavior only after their signed
    backend contracts and provider acceptance exist. A browser or QR action
    alone never changes financial status.
+
+## Settings integration
+
+- In `Settings.tsx`, `PersonalExport` currently reconstructs the version-one
+  export and omits `business_profile`. Preserve that optional object and all
+  draft snapshots in the file. Validate the known envelope and treat
+  `business_profile: null` or a missing property as normal for older schemas.
+  Keep the privacy request fallback for SQLSTATE `54000`. Add a browser
+  download assertion for the complete profile and snapshot fields, then
+  cover an account switch while a download is pending.
+- In `BusinessProfiles.tsx` and `lib/profile.tsx`, surface cloud and local
+  save outcomes separately. Supabase assigns the authoritative profile
+  `updated_at` on the proposed schema. Its legacy upsert still accepts the
+  old payload. Keep profile and workspace-default errors scoped to the
+  active account. Verify an active session, an expired or revoked session
+  and an account with a verified second factor.
+- In `PrivacyRequests.tsx` and `RecurringDrafts.tsx`, an unavailable intake
+  or runner can also indicate a stale session after the Settings SQL
+  upgrade. Preserve active records in the account, clear stale UI state on
+  identity change, and prompt for auth or MFA when the auth provider
+  indicates either is needed. Test both accounts, permitted edits and
+  the stale-session path. Keep provider connection actions gated until
+  their respective operational acceptance.

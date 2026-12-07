@@ -57,7 +57,7 @@ approval boundaries.
 
 | Severity / area | Root cause and affected paths | Owner and dependencies | Acceptance |
 | --- | --- | --- | --- |
-| P0 GitHub | Branch publication requires Git write access and PR metadata authorization. Source and checks are local. [Workflows](../../.github/workflows/) | Repository admin and Codex | Fast-forward PR #20 head, retarget to `main`, confirm resolved comparison, passing exact-head checks and independent approvals. No merge until authorized. |
+| P0 GitHub | PR #20 is published and targets `main`. Prior exact-head checks are recorded in the PR. Branch-protection inspection is outside the integration's permission. [Workflows](../../.github/workflows/) | Repository admin and Codex | Confirm the exact head and successful checks for every new update. Record independent approvals and verify the branch rule configuration before merge authorization. |
 | P0 Database | Hosted history ends at 009. Complete storage and advisor SQL are proposals. Production backup handling requires an approved private destination. [Migrations](../../supabase/migrations/) · [Proposals](../../supabase/proposals/) | Database owner and Codex | Produce fresh encrypted backup and isolate restore, record checksum and counts, compare platform history and grants, rehearse pending SQL, validate advisory results and approve forward recovery before rollout. |
 | P0 Identity | Existing provider integration and synthetic session tests still need hosted acceptance and settings evidence. [Auth verifier](../../services/api/auth.py) · [Account UI](../../apps/web/src/features/account/) | Codex, Claude and owner-managed Supabase provider configuration | Two approved accounts demonstrate passwordless OTP/magic link, Google/Apple PKCE, session revocation and MFA, membership changes and access denial. Verify password grant settings and leaked-password protection or approved plan limitations. |
 | P0 Drafts | Existing browser save/reopen still uses the partial table. Private persistence and revisions are gated. Direct export has a documented size limit and no individual deletion workflow is exposed. [Draft API](../../services/api/personal_drafts.py) · [Claude handoff](complete-draft-handoff.md) | Codex, Claude and database owner | Two devices round-trip every supported field and reconcile edit races, restore legacy without inferred data, validate new recurring sources, finish authorized deletion/retention and exercise privacy-request fallback above export limits. |
@@ -111,7 +111,7 @@ approval boundaries.
 
 ## Verification and performance
 
-- Python 3.14.4 passed 151 tests and the importer/configuration suite passed
+- Python 3.14.4 passed 154 tests and the importer/configuration suite passed
   11. Strict mypy, Ruff, strict
   TypeScript, the Vite production build, generated OpenAPI/TypeScript drift
   checks, and the original mascot motion assertions ran locally. Vite reported
@@ -128,10 +128,15 @@ approval boundaries.
   SQL proposal SHA-256 values are
   `898744dfa275e66f20a70a7c38db231433c1bae00cf145af0adb26be95e6ea3a`
   for advisor hardening,
-  `950d06d1d5c228dc2415db0c34b0dbe66406e0ca5c7b5782662eef3db33abde0`
+  `5ed983ab3376d9586075702349f0b5ebb7ffc942e156b388c9d0e735d2131fd6`
   for complete draft storage, and
   `17fcec8a08e85ac1cde3daf1e4dc3c7f80c21f181fc7431d46816b8b305ab9b0`
   for the worker heartbeat.
+- The Settings assurance proposal has SHA-256
+  `ef91460fe33a1f77fba9300a54417090154232ffeb0a728b985185323f033c42`.
+  Synthetic acceptance covers active, revoked and MFA sessions,
+  cross-account Settings access, the database-assigned profile timestamp,
+  and an export whose profile pushes the response over the limit.
 - npm and Python dependency advisories returned zero known vulnerabilities
   at the time of the local check. CycloneDX output was generated for both.
   License metadata was present for 103 npm components and 61 Python

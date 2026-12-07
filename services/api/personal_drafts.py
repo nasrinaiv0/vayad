@@ -19,6 +19,7 @@ from .draft_persistence import (
     draft_database,
     read_personal_draft,
     save_personal_draft,
+    validate_draft_database_url,
 )
 from .draft_snapshots import DraftContent
 
@@ -34,7 +35,14 @@ log = logging.getLogger(__name__)
 def configured_database_url() -> str:
     if os.getenv("VAYAD_COMPLETE_DRAFTS_ENABLED") != "1":
         return ""
-    return os.getenv("VAYAD_DRAFT_DATABASE_URL", "").strip()
+    url = os.getenv("VAYAD_DRAFT_DATABASE_URL", "").strip()
+    if not url:
+        return ""
+    try:
+        validate_draft_database_url(url)
+    except ValueError:
+        return ""
+    return url
 
 
 def require_owner(identity: Identity) -> VerifiedPrincipal:

@@ -22,6 +22,15 @@ The web app serves the approved draft-only build. Consult the current [Codex rel
 4. With the release feature gates off, apply the exact reviewed forward SQL during the approved window. Monitor locks, before and after row counts, sequences and policies.
 5. For recovery, stop worker schedules, disable affected paths and preserve recorded data. Use a reviewed forward fix or an authorized restore after assessing writes made after the backup. Keep an MFA-capable web build available.
 
+Rehearse `settings-session-assurance.sql` after migrations 011 and 014 and
+the complete-draft proposal. The proposal checks the active Supabase session
+for browser Settings data access and gives profile writes a server timestamp.
+With two approved test accounts, check profile editing, business defaults,
+personal export, request intake and cancellation, draft history, and recurring
+schedules. Repeat after session revocation and with a verified MFA factor.
+Require a working sign-in recovery path on the accepted web candidate before
+applying these gates. The direct export limit covers the whole 8 MiB response.
+
 ## 3. Worker ★
 
 - Rehearse the bounded PostgreSQL worker with fictional jobs and a dedicated `vayad_collection_runner` login on an approved staging host. Use the [collection worker runbook](collection-worker.md).
