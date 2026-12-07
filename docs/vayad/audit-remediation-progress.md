@@ -356,3 +356,13 @@ logged operation and correlating ID without request parameters, supplied
 tokens or caller-supplied IDs. Local verification passed 179 tests, strict
 mypy and Ruff. Hosted alert thresholds and destinations remain operational
 acceptance.
+
+### Mail token exchange and refresh
+
+Codex added the provider-protocol exchange and refresh methods to the private
+mail adapter. Server checks pin endpoints and OAuth scopes, validate response
+shape and expiry, reject scope escalation and retain a still-valid refresh
+credential when the provider does not rotate it. Transport ambiguity returns
+a sanitized error without retrying the exchange. Eight synthetic tests passed
+through a fake transport. Durable credential provisioning and mailbox
+acceptance remain separate from these protocol checks.
