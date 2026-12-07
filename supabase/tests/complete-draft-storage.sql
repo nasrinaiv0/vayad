@@ -1,5 +1,14 @@
 -- Synthetic acceptance after the Python adapter stores a complete draft.
 begin;
+create table public.draft_proposal_trigger_probe (id integer);
+do $$ begin
+  if has_function_privilege('anon', 'public.rls_auto_enable()', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.rls_auto_enable()', 'EXECUTE')
+     or not (select relrowsecurity from pg_class where oid = 'public.draft_proposal_trigger_probe'::regclass) then
+    raise exception 'Advisor hardening left direct access or broke automatic RLS';
+  end if;
+end $$;
+
 do $$ begin
   if (select count(*) from public.invoice_drafts where id='93000000-0000-4000-8000-000000000001') <> 1
      or (select count(*) from public.invoice_draft_snapshots where draft_id='93000000-0000-4000-8000-000000000001') <> 1
