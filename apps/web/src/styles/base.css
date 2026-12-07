@@ -16,6 +16,11 @@ h3 { font-size: 1rem; line-height: 1.35; font-weight: 600; letter-spacing: -0.00
 p, dd, small { text-wrap: pretty; }
 small { font-size: 0.75rem; }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+/* iOS Safari zooms the page when a focused field's text is under 16px. On touch screens every text
+   field is at least 16px, so typing never zooms; pinch-zoom stays available (no maximum-scale). */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea { font-size: max(16px, 1em) !important; }
+}
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: not-allowed; }
 a { color: inherit; }
