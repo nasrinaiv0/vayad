@@ -1,0 +1,109 @@
+# Complete personal draft integration for Claude Opus
+
+Backend owner is Codex. React, native UI, accessibility and visual acceptance
+belong to a separate Claude Opus session. Use the generated interfaces in
+[OpenAPI](../../contracts/openapi.json) and [TypeScript](../../apps/web/src/schema.ts).
+The design, issuance and payment routes have separate capability gates.
+
+## HTTP contract
+
+| Operation | Request | Success |
+| --- | --- | --- |
+| `GET /api/v1/capabilities` (`getCapabilities`) | No request body | `complete_drafts_configured` indicates whether to offer complete personal draft storage. The write can still fail if the server or database is unavailable. |
+| `POST /api/v1/personal/drafts/{draft_id}` (`saveCompletePersonalDraft`) | `DraftContent`, bearer access token, `X-Vayad-Workspace: personal` | `CompleteDraft` with authoritative provisional totals. The ID is the UUID supplied in the path. |
+| `GET /api/v1/personal/drafts/{draft_id}` (`getCompletePersonalDraft`) | Same session and workspace headers | A `CompleteDraft` including its optional next revision UUID, or `{"status":"legacy"}`. |
+| Supabase RPC `export_personal_records` | Current Supabase session with required MFA | Each owned draft has `snapshot` when complete and `null` when legacy. Includes the account's own business profile. Large accounts use the approved data-access request workflow if the RPC reports its export limit. |
+
+Example revision save body with fictional records.
+
+```json
+{
+  "client_name": "Example Client",
+  "payment_terms_days": 30,
+  "previous_draft_id": "93000000-0000-4000-8000-000000000001",
+  "sender": {"name": "Example Studio"},
+  "customer": {"name": "Example Client", "email": "client@example.test"},
+  "draft_number": "DRAFT-41",
+  "reference": "PO-42",
+  "payment_instructions": "Contact the seller for payment options.",
+  "presentation": {"sender_label": "Example Studio"},
+  "custom_fields": {"Project": "Training"},
+  "invoice": {
+    "currency": "PHP",
+    "issue_date": "2026-12-07",
+    "due_date": "2027-01-06",
+    "terms": "Net 30",
+    "notes": "Example note",
+    "items": [{"description":"Service","quantity":"2","unit":"hour","unit_price":"56.00",
+               "discount_amount":"11.20","tax_percent":"12","tax_inclusive":true}]
+  }
+}
+```
+
+The response contains `status: "complete"`, `snapshot.version: 1`,
+`snapshot.content`, `snapshot.totals.kind: "provisional"` and
+`snapshot.totals.total: "100.80"`. The example line's net is `90.00`
+and tax is `10.80`. The server rejects simultaneous nonzero percentage and
+fixed discounts, fixed discounts greater than the line gross, unsupported
+currency precision, and due dates inconsistent with the supplied term.
+`next_draft_id` is null at the tip. Other values identify a successor the
+client may read under the same session. New recurring drafts retain the
+customer reference and presentation, use occurrence-local dates and receive
+a separate draft identity without the source draft number or revision link.
+
+All financial values use decimal strings. `gross` is the quoted quantity times
+unit price before discount, so inclusive lines include tax in that amount.
+`net` and `taxable_total` exclude tax. Show the server's `total` directly.
+Draft identification fields and payment text are printable user input.
+Issue numbering, verified recipients, ledger state and capability flags remain
+server decisions. `presentation.design` uses the existing `TemplateSpec`.
+`presentation.logo_png` is an existing prepared PNG data URL, limited to
+400,000 characters and 256 × 256. Convert it to a blob URL with
+`lib/draftLogo.ts` and revoke it when the rendering is released.
+Keep logos, contact data and payment instructions out of telemetry and design
+generation requests.
+
+## Affected frontend surfaces
+
+- `features/account/privateWorkspace.ts` and `lib/api.ts` handle authenticated saves,
+  the existing draft list and secure requests. Confirm the bearer still
+  belongs to the active account before applying asynchronous results.
+- `lib/draft.tsx`, `features/invoices/InvoiceEditor.tsx`, `InvoiceList.tsx`,
+  `InvoiceDetail.tsx` and the account dialog restore fields and track the
+  current cloud revision. A missing optional field stays absent.
+- `lib/profile.tsx`, `features/design/DesignedPaper.tsx`, `PremiumInvoice.tsx`
+  and `features/share/ShareDialog.tsx` bind print/export to the private
+  snapshot and server totals. Opening an old snapshot keeps its captured
+  branding even if the current profile changed.
+- `features/settings/Settings.tsx`, `RecurringDrafts.tsx`, `AccountMfa.tsx`,
+  `AccountSessions.tsx` and `PrivacyRequests.tsx` consume the existing export,
+  session and privacy paths. Distinguish a submitted privacy request from
+  completed deletion. Hide scheduling offers for legacy drafts.
+- `features/automation/AutomationStudio.tsx`, `features/home/Home.tsx` and native
+  screens use the current preview and feature availability contracts. Production
+  issuance, hosted QR/payment and live collection controls require separate
+  backend contracts and acceptance.
+
+## Acceptance cases
+
+1. Two isolated accounts save, reload and restore every supported field.
+   Cover PHP, USD, EUR, long text, a prepared logo, native font scaling,
+   multi-page output and the current premium design.
+2. A lost response is retried with the same UUID and request. Edited content
+   gets a new UUID and the current complete predecessor. Two concurrent edits
+   of that predecessor produce one successor and one 409. Follow the latest
+   revision on explicit user action. Preserve unsent edits during recovery.
+3. An owned legacy record opens with an incomplete-history label and only the
+   legacy financial inputs. Saving a consciously completed draft starts a
+   separate complete record.
+4. Handle 401 by reacquiring an active session, 403 by reassessing account
+   assurance, 404 identically for missing and foreign records, 409 as a
+   retry or edit conflict, 413/422 as repairable validation, and 503 with
+   offline recovery. Never display a cloud saved label before success.
+5. Sign-out and account switching clear stored private views, blob URLs,
+   outstanding requests and device queues in the prior account context. Run
+   two-browser offline/reconnect tests, MFA and revocation tests, and verify
+   keyboard, accessible status announcements, reduced motion and print.
+6. Confirm void/issued/paid wording and QR behavior only after their signed
+   backend contracts and provider acceptance exist. A browser or QR action
+   alone never changes financial status.

@@ -99,3 +99,26 @@ is workload evidence.
 - [ ] Verify complete snapshot fields and hand off generated contracts.
 - [ ] Obtain exact-head CI, hosted acceptance and independent review.
 - [ ] Record separate release decisions for draft web, financial web and native.
+
+### Local implementation and verification
+
+- [x] Merged the verified base from main and recovered the two deployed,
+  Claude-authored sign-in commits. Preserved the global Vercel Git
+  deployment restriction and recovered the original mascot test.
+- [x] Added private draft revision arbitration, party and reference
+  fields, prepared PNG branding, and fixed-discount and inclusive-tax
+  calculation. Regenerated the API and TypeScript contracts.
+- [x] Rehearsed database advisor, complete-draft and collection heartbeat
+  proposals on synthetic PostgreSQL 17.12. Verified active sessions,
+  MFA, tenant isolation, duplicate retry, competing revisions, recurrence
+  and the existing queue, issuance and AI quota races.
+- [x] Restricted paid model selection to the approved ordered set and
+  tightened isolated payment link scope and overpayment records.
+- [x] Added the Claude contract handoff and separate NO-GO decisions.
+- [ ] Publish and retarget PR #20 when GitHub write authentication is
+  restored. Verify remote CI and obtain independent review.
+- [ ] Complete production backup rehearsal, subsequent gated rollout,
+  live-provider sandbox acceptance and native build and distribution checks.
+
+See the [release checklist](master-release-checklist.md) and the
+[Claude Opus integration handoff](complete-draft-handoff.md).

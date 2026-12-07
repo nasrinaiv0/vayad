@@ -61,3 +61,40 @@ For staged acceptance, call `POST /api/v1/personal/drafts/{draft_id}` with `Draf
 - Watch: API 5xx rate, worker heartbeat (jobs claimed per minute), dead-letter count, `unknown` delivery outcomes, payment events in `review`.
 - Incident: pause all automation with `workspaces.automation_paused = true` (per workspace) or set `email_live` off globally; jobs then skip with a recorded reason and nothing is sent.
 - Payment disputes and unknown sends always route to owner review; never auto-refund or auto-resend.
+
+## 7. Backup and recovery evidence ★
+
+Use the PostgreSQL client major version matching Supabase. The database owner
+supplies the read-only backup scope and a protected, encrypted destination
+that the release operator can access. Use reviewed credential-file or secret
+manager injection and verify TLS hostname. Keep dumps and private SQL output
+out of GitHub, CI artifacts and the general Cloud workspace. Confirm backup
+coverage for Auth, Storage object bytes, extensions, roles/grants, schedules
+and any managed configuration before selecting a backup method. A PostgreSQL
+dump does not contain external object bytes or provider settings. Keep an
+independent restore path for assets used by the live app.
+
+For the isolated restore, use a local PostgreSQL 17 instance that only accepts
+a private Unix socket. Use a reviewed role/extension bootstrap matching the
+dump, then restore by explicit isolated connection:
+
+```sh
+umask 077
+sha256sum --check "$VAYAD_PRIVATE_BACKUP_CHECKSUM"
+pg_restore --exit-on-error --single-transaction \
+  --host "$VAYAD_ISOLATED_SOCKET_DIR" --dbname "$VAYAD_ISOLATED_RESTORE_DB" \
+  "$VAYAD_PRIVATE_BACKUP_FILE"
+```
+
+Reconcile hosted catalog and migration history against migrations 001–009
+before applying the reviewed forward migrations and proposals. Calculate
+and record checksums from the exact release tree. Capture counts and sequence
+positions without querying customer columns in any shared log. Confirm no
+data egress, role privilege, active MFA/session access, stage-safe capability
+flags and index/foreign-key coverage. Record actual durability and elapsed
+restore time before the owner sets the recovery point and recovery time
+objectives. Freeze affected writes for the rollout and define when to
+abort on lock, row-count or advisor regressions. A stale backup cannot safely
+replace post-backup financial or privacy events. Restore side-by-side,
+reconcile post-backup writes and obtain approval before assigning any
+production alias or connection to the recovered database.
