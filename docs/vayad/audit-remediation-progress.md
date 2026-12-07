@@ -70,3 +70,32 @@ Starting head `c79bfe7817349c96edd4b4fbba2941f4c75e03c4` passed both CI jobs. Th
 Vercel currently lists production commit `6eb3abb84162f23bd220ce21c9b31cee58794726`. Carry its design privacy routing and email template into PR #20 while preserving the verified identity, database-backed quota, single-request transport and disabled deployment safeguards. Test the routed request, fallback behavior against the pre-quota schema and compatibility with the existing draft-only deployment. A hosted staging project is optional for an isolated restore; the production database is the source of the backup and the eventual rollout target.
 
 The candidate now sends the same ordered model defaults and fixed zero-retention routing. Malformed overrides fall back to the defaults. The missing quota function on the production baseline is modeled by a regression test that verifies the built-in design fallback and confirms there is no provider call. Python 3.14.4 passed 126 pytest cases, 11 importer/config tests, Ruff and strict typing. The sign-in template is included as source. Hosted email configuration remained outside this change.
+
+## Checkpoint 7 — master release remediation
+
+Codex owns this engineering checkpoint. Starting candidate is PR #20 at
+`2b630e60935108d00d0cc81f4dc4807a5825fa55`, stacked on PR #19.
+Current `main` is `a81c4ce3594f73f44ec7c3979f909ba897531b20`.
+The production alias points to deployment `dpl_CrTvEt3bQjdTW5gvzAGGrkBtTeQ9`
+at `4f57285b66261f6e2bfea4505ef71cf8e2d3b725` on PR #16.
+Carry forward the two deployed Claude-authored sign-in commits with original
+attribution. Keep the consolidated Python backend, generated contract and global
+Vercel Git deployment exclusion. Resolve the main merge by retaining the newer
+owner charter and running the recovered mascot assertions against current source.
+
+Supabase read-only discovery confirms PostgreSQL 17.12 and four platform
+history entries representing repository migrations through 009. The advisors
+identify browser-role execute grants on the RLS event-trigger function,
+overlapping client SELECT policies, three missing foreign-key covering indexes
+and disabled leaked-password protection. Keep prior SQL files intact. Validate
+proposal changes against fresh and restored synthetic PostgreSQL before any
+separately approved production rehearsal. Preserve existing indexes until there
+is workload evidence.
+
+- [x] Resolve GitHub candidate refs and production alias.
+- [x] Read hosted migration history, policies and advisors.
+- [ ] Reconcile main, deployed sign-in, and stacked source.
+- [ ] Run synthetic migration, policy and finance tests and record exact SHA.
+- [ ] Verify complete snapshot fields and hand off generated contracts.
+- [ ] Obtain exact-head CI, hosted acceptance and independent review.
+- [ ] Record separate release decisions for draft web, financial web and native.
