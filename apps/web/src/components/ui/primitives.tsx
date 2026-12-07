@@ -24,7 +24,7 @@ export function Kpi({label, value, tone = 'default', hint, icon}: {label: string
     {icon && <span className={'kpi-icon tone-' + tone}><Icon as={icon} size={19}/></span>}
     <span className="kpi-text">
       <span className="kpi-label">{label}</span>
-      <strong className={'kpi-value tone-' + tone}>{value}</strong>
+      <strong className={'kpi-value tone-' + tone} style={{'--chars': value.length} as CSSProperties}>{value}</strong>
       {hint && <span className="kpi-hint">{hint}</span>}
     </span>
   </div>;

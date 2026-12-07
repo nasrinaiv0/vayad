@@ -48,7 +48,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
   .wide-only-row { display: list-item; }
   .narrow-only { display: none !important; }
 }
-@media (min-width: 1024px) { .desk-only-block { display: block; } }
+/* Split previews (invoice list, editor) appear from tablet width; see WIDE in lib/media.ts. */
+@media (min-width: 768px) { .desk-only-block { display: block; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

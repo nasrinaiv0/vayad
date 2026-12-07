@@ -13,4 +13,6 @@ export function useMediaQuery(query: string): boolean {
   );
 }
 
-export const WIDE = '(min-width: 1024px)';
+/** Wide enough for list-and-preview layouts: from tablet width, as in the original 834 px tablet
+ * references. Keep in step with the `.split`, `.editor-grid` and `.desk-only-block` rules in CSS. */
+export const WIDE = '(min-width: 768px)';

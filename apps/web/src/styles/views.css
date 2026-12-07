@@ -10,7 +10,6 @@
 @media (max-width: 599px) {
   .recent { background: transparent; border: 0; padding: 4px 0 0; }
   .recent .section-header p { display: none; }
-  .kpis .kpi { padding: 10px 14px; }
   .home .page-header { margin-bottom: 10px; }
 }
 .receivables h2 { font-size: 1rem; margin-bottom: 8px; }
@@ -29,8 +28,7 @@
   .home-grid { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 12px; }
   .total { padding: 20px 22px 16px; }
   .total .trend { height: 96px; margin-top: auto; }
-  .kpis .kpi { padding: 14px 16px; min-height: 92px; }
-  .kpi-value { font-size: 1.5rem; }
+  .home .kpis .kpi { min-height: 92px; }
   .receivables { grid-column: 1 / -1; }
   .receivables dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .receivables dl div { border: 0; display: grid; gap: 2px; justify-content: start; }
@@ -57,8 +55,8 @@
 .resume .chevron::after { content: '›'; font-size: 1.5rem; line-height: 1; }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; }
 .invoices > .card.list-card + .card, .invoices > .card + .empty { margin-top: 12px; }
+@media (min-width: 768px) { .split { grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr); } }
 @media (min-width: 1024px) {
-  .split { grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr); }
   .toolbar { grid-template-columns: minmax(280px, 1fr) auto; align-items: center; }
 }
 
@@ -77,7 +75,7 @@
 .summary .summary-total { border-top: var(--line) solid var(--hairline); margin-top: 6px; padding-top: 12px; font-size: 1.125rem; font-weight: 600; }
 .summary .summary-total dt { color: var(--text); }
 .summary .summary-total dd { font-size: 1.375rem; letter-spacing: -0.02em; }
-@media (min-width: 1024px) { .editor-grid { grid-template-columns: minmax(0, 1fr) minmax(340px, 0.82fr); } }
+@media (min-width: 768px) { .editor-grid { grid-template-columns: minmax(0, 1fr) minmax(300px, 0.82fr); } }
 
 /* ---- Details ------------------------------------------------------------------------------------ */
 .detail-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
@@ -95,7 +93,7 @@
 .client-summary .kpi { background: var(--surface-2); border-color: transparent; }
 .history .section-header h3 { font-size: 0.9375rem; }
 .tab-panel { display: grid; gap: 8px; }
-@media (min-width: 600px) and (max-width: 1023px) { .client-detail .client-summary .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 600px) and (max-width: 1023px) { .client-detail .client-summary .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); --kpi-cols: 4; } }
 
 /* ---- Settings ------------------------------------------------------------------------------------ */
 .settings { display: grid; gap: 14px; }
@@ -168,7 +166,7 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 .articles small { color: var(--muted); }
 .contact-row { display: flex; align-items: center; gap: 14px; }
 .contact-row .row-main { flex: 1; }
-@media (min-width: 1024px) { .topic-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 600px) { .topic-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* ---- Share ------------------------------------------------------------------------------------------ */
 .share-file { display: flex; align-items: center; gap: 12px; padding-bottom: 4px; }

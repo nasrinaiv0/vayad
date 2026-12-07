@@ -56,8 +56,7 @@
 .kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; }
 .kpi { background: var(--surface); border: var(--line) solid var(--hairline); border-radius: var(--radius-lg); padding: 12px 14px; min-width: 0; display: grid; gap: 2px; align-content: start; }
 .kpi-label { color: var(--muted); font-size: 0.8125rem; }
-.kpi-value { font-size: 1.3125rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
-.kpis-3 .kpi-value { font-size: 1.0625rem; }
+.kpi-value { font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
 .kpi-hint { color: var(--muted); font-size: 0.75rem; }
 
 /* ---- Fields ---------------------------------------------------------------------------------- */
@@ -257,15 +256,18 @@
 .paper .paper-parties small { color: #5b6473; font-size: 0.62rem; letter-spacing: .06em; }
 .paper .paper-parties strong { font-weight: 600; overflow-wrap: anywhere; }
 .paper .paper-dates { display: flex; gap: 14px; flex-wrap: wrap; color: #5b6473; font-size: 0.7rem; }
-.paper table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+/* Amounts size the last column and never break; descriptions take the rest and wrap. */
+.paper table { width: 100%; border-collapse: collapse; }
 .paper th { background: var(--paper-accent); color: #fff; font-size: 0.66rem; font-weight: 600; text-align: start; padding: 6px 10px; }
 .paper th:first-child { border-radius: var(--radius-xs) 0 0 var(--radius-xs); }
 .paper th:last-child { border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
-.paper th:last-child, .paper td:last-child { text-align: end; width: 34%; }
-.paper td { padding: 8px; border-bottom: var(--line) solid #e6e9ef; vertical-align: top; overflow-wrap: anywhere; }
+.paper th:last-child, .paper td:last-child { text-align: end; width: 1%; white-space: nowrap; }
+.paper td { padding: 8px; border-bottom: var(--line) solid #e6e9ef; vertical-align: top; }
+.paper td:first-child { overflow-wrap: anywhere; }
 .paper td small { display: block; color: #6b7280; font-size: 0.66rem; }
 .paper .paper-totals { display: grid; gap: 2px; }
 .paper .paper-totals div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px; }
+.paper .paper-totals dd { white-space: nowrap; }
 .paper .paper-totals dt { color: #5b6473; }
 .paper .paper-grand { margin-top: 8px; padding-top: 10px !important; border-top: var(--line) solid #e6e9ef; color: var(--paper-accent); font-weight: 600; font-size: 0.86rem; }
 .paper .paper-grand dt { color: var(--paper-accent) !important; letter-spacing: .04em; }
@@ -284,23 +286,38 @@
 }
 
 /* ---- KPI with icon tile ------------------------------------------------------------------------ */
-.kpi.with-icon { display: flex; align-items: center; gap: 12px; }
-.kpi-text { display: grid; gap: 2px; min-width: 0; overflow: hidden; }
-.kpi-text .kpi-value, .kpi-text .kpi-label { overflow: hidden; text-overflow: ellipsis; }
+/* KPI sizing follows the KPI grid's own width, not the viewport: the same grid is a full-width row
+   on phones and a narrow side column on tablets. Labels may ellipsize; amounts never do. The
+   amount's size is solved from its column width and character count (--chars, set by <Kpi>),
+   so any figure fits without measuring in script. */
+.kpis { container: kpis / inline-size; --kpi-cols: 2; }
+.kpis-3 { --kpi-cols: 3; }
+.kpi { --kpi-pad-x: 28px; --kpi-side: 0px; --kpi-max: 1.5rem; }
+.kpi.with-icon { display: flex; align-items: center; gap: 12px; --kpi-side: 50px; }
+.kpi-text { display: grid; gap: 2px; min-width: 0; }
+.kpi-text .kpi-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpi-value {
+  white-space: nowrap;
+  font-size: clamp(0.8125rem,
+    calc((100cqi / var(--kpi-cols) - 8px - var(--kpi-pad-x) - var(--kpi-side)) / (var(--chars, 9) * 0.58)),
+    var(--kpi-max));
+}
+.kpis-3 .kpi { --kpi-max: 1.0625rem; }
 .kpi-icon { flex: none; width: 38px; height: 38px; border-radius: var(--radius-sm); display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); }
 .kpi-icon.tone-warning { background: var(--warning-bg); color: var(--warning); }
 .kpi-icon.tone-danger { background: var(--danger-bg); color: var(--danger); }
 .kpi-icon.tone-positive { background: var(--positive-bg); color: var(--positive); }
-.kpi-value { white-space: nowrap; }
-@media (max-width: 599px) {
-  .kpi.with-icon { gap: 8px; padding: 12px 10px 12px 12px; }
-  .kpi.with-icon .kpi-value { font-size: 1rem; letter-spacing: -0.02em; }
+@container kpis (min-width: 461px) { .kpi { padding: 14px 16px; --kpi-pad-x: 32px; } }
+/* Narrow two-column grids (phones, tablet side column): compact tile beside the amount. */
+@container kpis (max-width: 460px) {
+  .kpi { --kpi-max: 1.3125rem; }
+  .kpi.with-icon { gap: 8px; padding: 12px 10px 12px 12px; --kpi-pad-x: 22px; --kpi-side: 38px; }
   .kpi-icon { width: 30px; height: 30px; }
   .kpi-icon svg { width: 17px; height: 17px; }
-  .kpis-3 .kpi.with-icon { display: grid; gap: 8px; }
-  .kpis-3 .kpi-value { font-size: 0.9375rem; }
 }
-@media (max-width: 379px) { .kpi.with-icon { display: grid; gap: 6px; } }
+/* Narrowest grids: the tile moves above the amount so the figure gets the full column. */
+@container kpis (max-width: 340px) { .kpi.with-icon { display: grid; gap: 6px; --kpi-side: 0px; } }
+@container kpis (max-width: 700px) { .kpis-3 .kpi.with-icon { display: grid; gap: 8px; --kpi-side: 0px; } }
 
 /* ---- Workspace switcher and period selector --------------------------------------------------- */
 .workspace-switch {
