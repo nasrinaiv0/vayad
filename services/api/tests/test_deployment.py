@@ -1,9 +1,12 @@
 """Exercise the production ASGI entrypoint with the hostnames Vercel supplies."""
+import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+from uuid import UUID
 
+import pytest
 from fastapi.testclient import TestClient
 
 from services.api.main import app
@@ -26,6 +29,24 @@ def test_api_security_headers_on_success_and_rejected_requests() -> None:
         assert response.headers["x-frame-options"] == "DENY"
         assert response.headers["cross-origin-resource-policy"] == "same-origin"
         assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+
+
+def test_http_telemetry_uses_a_server_id_and_omits_private_request_data(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    client = TestClient(app, base_url="https://localhost")
+    response = client.get("/api/v1/personal/drafts/93000000-0000-4000-8000-000000000001?item=private-name",
+                          headers={"X-Request-ID": "private-header", "Authorization": "Bearer private-token"})
+    assert response.status_code == 401
+    request_id = response.headers["X-Request-ID"]
+    assert UUID(hex=request_id).version == 4
+    messages = [json.loads(record.message) for record in caplog.records if record.name == "vayad.http"]
+    assert len(messages) == 1
+    assert messages == [{"event": "http.response", "request_id": request_id,
+                         "operation": "getCompletePersonalDraft", "status": 401,
+                         "duration_ms": messages[0]["duration_ms"]}]
+    assert messages[0]["duration_ms"] >= 0
+    assert "private-" not in caplog.text and "93000000" not in caplog.text
 
 
 def test_deployed_api_paths_and_hosts() -> None:

@@ -1,7 +1,11 @@
 """Draft calculations, automation previews, verified identity and internal draft scheduling."""
+import json
+import logging
 import os
 import re
+from time import perf_counter
 from typing import Literal
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -44,6 +48,8 @@ API_RESPONSE_HEADERS = {
     "Cross-Origin-Resource-Policy": "same-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
 }
+http_log = logging.getLogger("vayad.http")
+http_log.setLevel(logging.INFO)
 
 
 class SecurityHeaders:
@@ -54,13 +60,36 @@ class SecurityHeaders:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        started = perf_counter()
+        request_id = uuid4().hex
+        scope.setdefault("state", {})["request_id"] = request_id
+        response_started = False
+
+        def record(status: int) -> None:
+            http_log.info(json.dumps({
+                "event": "http.response",
+                "request_id": request_id,
+                "operation": getattr(scope.get("route"), "operation_id", None),
+                "status": status,
+                "duration_ms": round((perf_counter() - started) * 1000, 2),
+            }, separators=(",", ":")))
 
         async def secured_send(message: Message) -> None:
+            nonlocal response_started
             if message["type"] == "http.response.start":
-                MutableHeaders(scope=message).update(API_RESPONSE_HEADERS)
+                response_started = True
+                headers = MutableHeaders(scope=message)
+                headers.update(API_RESPONSE_HEADERS)
+                headers["X-Request-ID"] = request_id
+                record(message["status"])
             await send(message)
 
-        await self.app(scope, receive, secured_send)
+        try:
+            await self.app(scope, receive, secured_send)
+        except Exception:
+            if not response_started:
+                record(500)
+            raise
 
 
 class BoundedRequests:
@@ -147,8 +176,12 @@ async def invalid(_request: Request, _exc: RequestValidationError) -> JSONRespon
 
 
 @app.exception_handler(500)
-async def server_error(_request: Request, _exc: Exception) -> JSONResponse:
-    return JSONResponse({"detail": "Internal server error"}, 500, headers=API_RESPONSE_HEADERS)
+async def server_error(request: Request, _exc: Exception) -> JSONResponse:
+    headers = dict(API_RESPONSE_HEADERS)
+    request_id = getattr(request.state, "request_id", None)
+    if request_id is not None:
+        headers["X-Request-ID"] = request_id
+    return JSONResponse({"detail": "Internal server error"}, 500, headers=headers)
 
 
 @app.get("/api/v1/health", operation_id="getHealth")

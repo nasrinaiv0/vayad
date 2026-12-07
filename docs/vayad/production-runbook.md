@@ -119,6 +119,11 @@ durable attempt budget. A recovery build always has built-in designs available.
 
 ## 6. Monitoring and incidents
 
+- The FastAPI response log emits `http.response` as JSON. Use the
+  server-generated `X-Request-ID` to correlate an individual result and group
+  status and latency by registered operation ID. Request paths, route parameter
+  values, query strings, headers, and bodies are omitted. Use these fields to
+  compute 5xx and latency alerts in the approved Vercel monitoring path.
 - Watch: API 5xx rate, worker heartbeat (jobs claimed per minute), dead-letter count, `unknown` delivery outcomes, payment events in `review`.
 - Incident: pause all automation with `workspaces.automation_paused = true` (per workspace) or set `email_live` off globally; jobs then skip with a recorded reason and nothing is sent.
 - Payment disputes and unknown sends always route to owner review; never auto-refund or auto-resend.

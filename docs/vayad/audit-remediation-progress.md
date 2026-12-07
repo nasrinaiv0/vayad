@@ -347,3 +347,12 @@ Verified the official XcodeGen 2.49.0 archive SHA-256 and layout, the Codemagic
 Xcode 27.2 image, and shell/YAML syntax for three native test destinations.
 Both workflows still require a manual start. Apple build evidence and signing
 remain separate approval gates.
+
+## Checkpoint 17 — redacted API response telemetry
+
+Codex added server-generated request IDs and structured response logs with
+registered operation, status and duration. The API regression checks the
+logged operation and correlating ID without request parameters, supplied
+tokens or caller-supplied IDs. Local verification passed 179 tests, strict
+mypy and Ruff. Hosted alert thresholds and destinations remain operational
+acceptance.
