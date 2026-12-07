@@ -17,7 +17,7 @@ from services.api.designs import (
     openrouter_designs,
 )
 
-ENV = {"VAYAD_OPENROUTER_API_KEY": "sk-or-test", "VAYAD_OPENROUTER_MODEL": "provider/model-test"}
+ENV = {"VAYAD_OPENROUTER_API_KEY": "sk-or-test"}
 BRIEF = DesignBrief(use="business", category="consulting", style="classic", palette_hint=["#0A2540", "#E8C25A"], count=2)
 
 
@@ -49,12 +49,45 @@ def test_brief_sent_to_openrouter_contains_no_business_details() -> None:
                             "palette_hint": ["#0A2540", "#E8C25A"]}
     headers = sent["headers"]
     assert isinstance(headers, dict) and set(headers) == {"Authorization", "Content-Type", "X-Title"}
+    # Owner policy: Claude Sonnet 5.5 first, GPT-4o as fallback, and only providers that neither
+    # retain prompts (zero data retention) nor collect them for training.
+    assert body["models"] == ["anthropic/claude-sonnet-5.5", "openai/gpt-4o"]
+    assert "model" not in body
+    assert body["provider"] == {"data_collection": "deny", "zdr": True}
+
+
+def test_model_list_is_configurable_but_privacy_routing_is_not() -> None:
+    sent: dict[str, object] = {}
+
+    def post(url: str, body: bytes, headers: dict[str, str], timeout: float) -> bytes:
+        sent["body"] = json.loads(body)
+        return reply([good_design(), good_design()])
+
+    env = ENV | {"VAYAD_OPENROUTER_MODELS": " openai/gpt-4o , anthropic/claude-sonnet-5.5 "}
+    assert generate(BRIEF, requester="user-models", post=post, env=env, now=1.0).source == "openrouter"
+    body = sent["body"]
+    assert isinstance(body, dict)
+    assert body["models"] == ["openai/gpt-4o", "anthropic/claude-sonnet-5.5"]
+    assert body["provider"] == {"data_collection": "deny", "zdr": True}
+
+
+@pytest.mark.parametrize("value", ["", "gpt-4o", "openai/gpt-4o?x=1", "a/b,c/d,e/f,g/h"])
+def test_invalid_model_lists_fall_back_to_the_defaults(value: str) -> None:
+    sent: dict[str, object] = {}
+
+    def post(url: str, body: bytes, headers: dict[str, str], timeout: float) -> bytes:
+        sent["body"] = json.loads(body)
+        return reply([good_design(), good_design()])
+
+    generate(BRIEF, requester=f"user-invalid-{len(value)}", post=post, env=ENV | {"VAYAD_OPENROUTER_MODELS": value}, now=1.0)
+    body = sent["body"]
+    assert isinstance(body, dict) and body["models"] == ["anthropic/claude-sonnet-5.5", "openai/gpt-4o"]
 
 
 def test_invalid_generated_designs_are_discarded_and_failures_fall_back() -> None:
     evil = good_design() | {"shapes": [{"zone": "header", "d": "M0 0 L10 10 <script>"}]}
     text = good_design() | {"name": "Call 0917 555 1234"}
-    kept = openrouter_designs(BRIEF.model_copy(update={"count": 3}), key="k", model="m",
+    kept = openrouter_designs(BRIEF.model_copy(update={"count": 3}), key="k", models=("m/one",),
                               post=lambda *_: reply([evil, text, good_design()]))
     assert len(kept) == 1
     not_a_list = json.dumps({"choices": [{"message": {"content": '{"designs": "nope"}'}}]}).encode()

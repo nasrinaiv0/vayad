@@ -15,15 +15,18 @@ Status: built and tested on branch `claude/onboarding-premium-templates` (stacke
 ## ★ Owner setup
 ### Supabase Auth (project dashboard → Authentication)
 - **URL configuration**: Site URL `https://vayad.nasrinai.com`; add redirect URLs `https://vayad.nasrinai.com/` and any preview origin you use.
-- **Email**: enable the Email provider with "Confirm email" on. In *Email templates → Magic Link*, include both `{{ .Token }}` (the 6-digit code) and `{{ .ConfirmationURL }}` (the link). Set a custom SMTP sender before launch; the default sender is rate-limited.
+- **Email**: enable the Email provider with "Confirm email" on. In *Email templates*, paste `docs/vayad/email-templates/sign-in-code.html` into both **Magic Link** and **Confirm signup** (subject: "Your Vayad sign-in code"); it contains `{{ .Token }}` (the 6-digit code) and `{{ .ConfirmationURL }}` (the one-tap link), with light and dark mode. Set a custom SMTP sender before launch; the default sender is rate-limited.
 - **Google**: create an OAuth client (Web application) in Google Cloud; authorised redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`; paste client ID and secret into the Google provider.
 - **Apple**: requires an Apple Developer account. Create a Services ID (Sign in with Apple, return URL `https://<project-ref>.supabase.co/auth/v1/callback`) and a Sign in with Apple key; enter Services ID, Team ID, Key ID and the key in the Apple provider. Apple secrets expire every 6 months; calendar a renewal.
 - **Database**: apply `supabase/migrations/202612070009_business_profiles.sql` after a backup (production migration requires your explicit go-ahead).
 
 ### OpenRouter (Vercel project → Environment Variables, Production and Preview, server-side only)
 - `VAYAD_OPENROUTER_API_KEY`: a key created for Vayad with a monthly credit limit set in OpenRouter.
-- `VAYAD_OPENROUTER_MODEL`: the model slug to use (pick a current model on openrouter.ai that supports JSON output).
-- Without both, Vayad uses its built-in premium collection (8 designs). Signed-in users are limited to 6 generations per hour per server instance; guests always get the built-in collection. Any failure falls back to the collection with a clear note.
+- Models (owner decision): **Claude Sonnet 5.5** (`anthropic/claude-sonnet-5.5`) first, **GPT-4o** (`openai/gpt-4o`) if it is unavailable, sent as OpenRouter's `models` fallback list.
+- Privacy routing (fixed in code): every request carries `provider: {"data_collection": "deny", "zdr": true}`, so OpenRouter routes only to endpoints with zero data retention that do not store or train on prompts. If no such endpoint is available for either model, OpenRouter refuses the request and Vayad shows its built-in collection; it never routes elsewhere. The request itself holds no business details (category, style, colour hints and count only).
+- Also in OpenRouter → Settings → Privacy: turn off "Enable training and logging" (prompt logging) for the account, so the account-level setting matches the per-request one.
+- Optional `VAYAD_OPENROUTER_MODELS`: up to 3 comma-separated slugs to replace the defaults (for example if OpenRouter publishes Sonnet 5.5 under a different slug; check its model page). Malformed values are ignored. The privacy routing cannot be changed by configuration.
+- Without the key, Vayad uses its built-in premium collection (8 designs). Signed-in users are limited to 6 generations per hour per server instance; guests always get the built-in collection. Any failure falls back to the collection with a clear note.
 
 ## Verification (this branch)
 `uv run --locked pytest -q` (design generator: privacy of the request, validation of generated output, fallbacks, rate limit); SQL suites on fresh PostgreSQL 16 including `supabase/tests/business-profiles.sql`; Playwright `onboarding.spec.ts`, `settings-fullscreen.spec.ts` and the full suite. Native iPhone/iPad/Mac sign-in is not part of this change (the SwiftUI app still needs Sign in with Apple wired natively).

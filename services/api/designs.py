@@ -243,10 +243,34 @@ def _default_post(url: str, body: bytes, headers: dict[str, str], timeout: float
 GENERATION_TIMEOUT_S = 25.0
 
 
-def openrouter_designs(brief: DesignBrief, *, key: str, model: str, post: Post = _default_post) -> list[TemplateSpec]:
+# Owner policy: Claude Sonnet 5.5 first, GPT-4o if it is unavailable. VAYAD_OPENROUTER_MODELS may
+# reorder or replace them (e.g. if a slug changes) but never the privacy routing below.
+DEFAULT_MODELS: tuple[str, ...] = ("anthropic/claude-sonnet-5.5", "openai/gpt-4o")
+_MODEL_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9.:-]*$")
+MAX_MODELS = 3
+# Only providers that neither retain prompts (zero data retention) nor collect them for training.
+# Fixed in code: when no such endpoint is available OpenRouter refuses the request, and Vayad falls
+# back to its built-in collection rather than routing anywhere else.
+PRIVACY_ROUTING: dict[str, object] = {"data_collection": "deny", "zdr": True}
+
+
+def configured_models(value: str | None) -> tuple[str, ...]:
+    """Comma-separated OpenRouter slugs from the environment; anything malformed means the defaults."""
+    if not value:
+        return DEFAULT_MODELS
+    models = tuple(m.strip() for m in value.split(",") if m.strip())
+    if not models or len(models) > MAX_MODELS or not all(_MODEL_SLUG.fullmatch(m) for m in models):
+        log.warning("ignoring an invalid VAYAD_OPENROUTER_MODELS value")
+        return DEFAULT_MODELS
+    return models
+
+
+def openrouter_designs(brief: DesignBrief, *, key: str, models: tuple[str, ...] = DEFAULT_MODELS,
+                       post: Post = _default_post) -> list[TemplateSpec]:
     """Ask OpenRouter for designs; return only those that pass validation (raises if none do)."""
     payload = {
-        "model": model,
+        "models": list(models),
+        "provider": dict(PRIVACY_ROUTING),
         "temperature": 0.9,
         "max_tokens": 6000,
         "response_format": {"type": "json_object"},
@@ -304,8 +328,8 @@ router = APIRouter()
 def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default_post,
              env: dict[str, str] | None = None, now: float | None = None) -> DesignSet:
     settings = os.environ if env is None else env
-    key, model = settings.get("VAYAD_OPENROUTER_API_KEY", ""), settings.get("VAYAD_OPENROUTER_MODEL", "")
-    if not key or not model:
+    key = settings.get("VAYAD_OPENROUTER_API_KEY", "")
+    if not key:
         return DesignSet(source="built_in", designs=built_in(brief), note="Vayad premium collection")
     if requester is None:
         return DesignSet(source="built_in", designs=built_in(brief),
@@ -314,7 +338,8 @@ def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default
         return DesignSet(source="built_in", designs=built_in(brief),
                          note="Generation limit reached for this hour; showing the Vayad premium collection")
     try:
-        return DesignSet(source="openrouter", designs=openrouter_designs(brief, key=key, model=model, post=post),
+        return DesignSet(source="openrouter", designs=openrouter_designs(
+            brief, key=key, models=configured_models(settings.get("VAYAD_OPENROUTER_MODELS")), post=post),
                          note="Generated for your business category and brand colours")
     # OSError covers URLError, timeouts and connection resets; HTTPException covers truncated replies.
     except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, IndexError) as exc:
