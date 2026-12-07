@@ -97,6 +97,14 @@ must specify statutory document sequencing and when and how collection can
 resume. To suspend new corrections, disable their workspace approval flag
 and retain the journal of committed events and corresponding financial holds.
 
+For workspace balances, call `read_workspace_invoice_balance` with
+`p_workspace` and `p_invoice` using the active member session. The RPC
+returns zero rows when that invoice is absent in an authorized workspace.
+Its single-row result contains `currency`, `lifecycle`, `disputed`,
+`issued_minor`, `credits_minor`, `applied_minor`, and `outstanding_minor`.
+Keep the minor-unit fields as integer strings and present amounts from the
+RPC. Use the immutable original snapshot for the issued invoice.
+
 ### Design provider recovery ★
 
 Rehearse `design-recovery-circuit.sql` after migration 013. The candidate falls

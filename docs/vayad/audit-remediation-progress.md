@@ -380,3 +380,8 @@ could not build the checkout using the unregistered Android platform
 archives. The workspace requires a licensed SDK Manager installation before
 an APK or AAB can be recorded. Device auth, app links, signed artifacts and
 store acceptance remain open.
+
+The amended correction proposal adds a member-scoped current balance RPC.
+The disposable rehearsal verified exact integer-string amounts, missing
+records and denial across workspace boundaries. Current proposal SHA-256
+`1031d2111e61e56ce7280039e3c998fd4cb328f646aee5997e45b8ef702d27f9`.

@@ -97,6 +97,30 @@ begin
 end $$;
 reset role;
 
+set local role authenticated;
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"aal":"aal1","session_id":"92000000-0000-4000-8000-000000000002"}',true);
+do $$
+declare
+  ws constant uuid := '98000000-0000-4000-8000-000000000001';
+  invoice constant uuid := '98000000-0000-4000-8000-000000000003';
+  balance record;
+begin
+  select * into strict balance from public.read_workspace_invoice_balance(ws,invoice);
+  if (balance.currency,balance.issued_minor,balance.credits_minor,balance.applied_minor,balance.outstanding_minor)
+    is distinct from ('PHP'::text,'10000'::text,'2000'::text,'1000'::text,'7000'::text) then
+    raise exception 'Workspace balance did not reflect the immutable invoice and credit';
+  end if;
+  if exists (select from public.read_workspace_invoice_balance(ws, gen_random_uuid())) then
+    raise exception 'Unknown invoice returned a balance';
+  end if;
+  begin
+    perform public.read_workspace_invoice_balance(gen_random_uuid(),invoice);
+    raise exception 'A workspace outside membership returned invoice data';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
 do $$ begin
   if (select count(*) from public.audit_events where action = 'invoice.corrected') <> 2
      or not exists (select from public.invoices where id = '98000000-0000-4000-8000-000000000003'

@@ -34,6 +34,45 @@ language sql stable security invoker set search_path = '' as $$
 $$;
 revoke all on function vayad_private.invoice_receivable(uuid, uuid) from public, anon, authenticated;
 
+create function vayad_private.read_workspace_invoice_balance(p_workspace uuid, p_invoice uuid)
+returns table (
+  currency text, lifecycle text, disputed boolean, issued_minor text, credits_minor text,
+  applied_minor text, outstanding_minor text
+)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  invoice public.invoices;
+  receivable record;
+begin
+  if not coalesce(vayad_private.active_workspace_session(), false)
+     or not vayad_private.is_member(p_workspace) then
+    raise exception 'Invoice balance unavailable' using errcode = '42501';
+  end if;
+  select i.* into invoice from public.invoices i where (i.workspace_id,i.id) = (p_workspace,p_invoice);
+  if not found then return; end if;
+  select * into strict receivable from vayad_private.invoice_receivable(p_workspace,p_invoice);
+  if receivable.net_minor < 0 or receivable.paid_minor < 0 then
+    raise exception 'Invoice balance requires reconciliation' using errcode = '23514';
+  end if;
+  return query select invoice.currency, invoice.lifecycle, invoice.disputed, invoice.total_minor::text,
+    (invoice.total_minor-receivable.net_minor)::text, receivable.paid_minor::text,
+    case when invoice.lifecycle = 'void' then '0'::text
+         else greatest(receivable.net_minor-receivable.paid_minor,0)::text end;
+end $$;
+
+create function public.read_workspace_invoice_balance(p_workspace uuid, p_invoice uuid)
+returns table (
+  currency text, lifecycle text, disputed boolean, issued_minor text, credits_minor text,
+  applied_minor text, outstanding_minor text
+)
+language sql stable security invoker set search_path = '' as $$
+  select * from vayad_private.read_workspace_invoice_balance(p_workspace,p_invoice)
+$$;
+revoke all on function vayad_private.read_workspace_invoice_balance(uuid,uuid),
+  public.read_workspace_invoice_balance(uuid,uuid) from public, anon, authenticated;
+grant execute on function vayad_private.read_workspace_invoice_balance(uuid,uuid),
+  public.read_workspace_invoice_balance(uuid,uuid) to authenticated;
+
 -- This is a server-only correction. An adapter must supply the actor's verified session.
 create function vayad_private.record_invoice_correction(
   p_workspace uuid, p_invoice uuid, p_actor uuid, p_session uuid, p_aal text,
