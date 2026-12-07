@@ -9,6 +9,13 @@ const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: uid, exp
 const session = {access_token: token, token_type: 'bearer', expires_in: 3600, refresh_token: 'fixture',
   user: {id: uid, aud: 'authenticated', role: 'authenticated', email: 'owner@example.test', created_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: {}}};
 const LOGO = 'apps/web/tests/fixtures/fictional-logo.png';
+// Production CSP is img-src 'self' blob: — data: images would silently fail there.
+async function imagesAllowedByCsp(page: Page) {
+  expect(await page.locator('img[src^="data:"]').count(), 'no data: images (blocked by img-src in production)').toBe(0);
+  for (const img of await page.locator('img[src^="blob:"]').all()) {
+    await expect.poll(() => img.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+}
 const axe = (page: Page) => new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
 
 async function openSignIn(page: Page) {
@@ -72,6 +79,7 @@ test('email sign-in leads into business onboarding; only category and colours re
 
   await page.locator('input[type="file"]').setInputFiles(LOGO);
   await expect(page.getByRole('img', {name: 'Business logo'})).toBeVisible();
+  await imagesAllowedByCsp(page);
   await page.getByLabel('Business name').fill('Altavera Consulting Group');
   await page.getByLabel('Business type').selectOption('Corporation');
   await page.getByLabel('Category').selectOption('consulting');
@@ -93,6 +101,8 @@ test('email sign-in leads into business onboarding; only category and colours re
   expect(sent.brief).not.toMatch(/Altavera|altavera|555|Meridian|Rivermere|owner@/);
   expect((await axe(page)).violations).toEqual([]);
   expect(await noHorizontalOverflow(page)).toBeTruthy();
+  await imagesAllowedByCsp(page);
+  await expect(page.locator('.design-card img.pi-logo').first()).toBeVisible();
 
   const second = designs.nth(1);
   const chosen = (await second.locator('.design-name').textContent())?.trim();
@@ -116,6 +126,8 @@ test('email sign-in leads into business onboarding; only category and colours re
   await expect(paper).toBeVisible();
   await expect(paper).toContainText('Altavera Consulting Group');
   await expect(paper).toContainText('+63 917 555 1234');
+  await expect(paper.locator('img.pi-logo')).toBeVisible();
+  await imagesAllowedByCsp(page);
 });
 
 test('guests can set up a personal profile and design from Settings', async ({page}) => {

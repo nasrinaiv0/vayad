@@ -4,7 +4,7 @@ import {Building, ChevronLeft, ImagePlus, Plus, Trash, UserRound, X} from 'lucid
 import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {Icon} from '../../components/ui/primitives';
 import {postJson} from '../../lib/api';
-import {prepareDraftLogo} from '../../lib/draftLogo';
+import {prepareDraftLogo, useDraftLogoUrl} from '../../lib/draftLogo';
 import {BUSINESS_TYPES, CATEGORIES, categorySubtitle, emptyProfile, useProfile, type BusinessProfile, type UseType} from '../../lib/profile';
 import {workspace} from '../../utils/supabase/client';
 import {PremiumInvoice, type PremiumContent} from '../design/PremiumInvoice';
@@ -18,11 +18,11 @@ const STYLES: ReadonlyArray<DesignBrief['style']> = ['classic', 'modern', 'bold'
 interface ClientRow { key: number; name: string; email: string }
 
 /** Sample content for design previews: the user's own details, illustrative items. */
-export function previewContent(profile: BusinessProfile): PremiumContent {
+export function previewContent(profile: BusinessProfile, logoUrl: string | null): PremiumContent {
   return {
     seller: {
       name: profile.name, tagline: profile.tagline, category: categorySubtitle(profile.category), email: profile.email,
-      phone: profile.phone, address: profile.address, website: profile.website, taxId: profile.taxId, logo: profile.logo || null,
+      phone: profile.phone, address: profile.address, website: profile.website, taxId: profile.taxId, logo: logoUrl,
       bankName: profile.bankName, accountName: profile.accountName, accountNumber: profile.accountNumber,
     },
     client: 'Your client', number: 'INV-0001', issueDate: 'Today', dueDate: 'In 30 days', terms: 'Net 30 days', currency: 'PHP',
@@ -47,6 +47,8 @@ export function Onboarding({user, onDone}: {user: User | null; onDone: () => voi
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof BusinessProfile>(key: K, value: BusinessProfile[K]) => setProfile(p => ({...p, [key]: value}));
   const business = profile.use === 'business';
+  // The production CSP allows blob: images only, so the stored PNG is shown through an object URL.
+  const logoUrl = useDraftLogoUrl(profile.logo);
 
   useEffect(() => {
     if (step !== 'design') return undefined;
@@ -117,7 +119,7 @@ export function Onboarding({user, onDone}: {user: User | null; onDone: () => voi
       <h1 id="onboarding-title">{business ? 'Tell us about your business' : 'Your details'}</h1>
       <p className="onboarding-lead">These appear on your invoices. Vayad prints them itself; they are never sent to the design service.</p>
       {business && <div className="logo-field">
-        {profile.logo ? <img src={profile.logo} alt="Business logo"/> : <span className="logo-empty" aria-hidden="true"><Icon as={ImagePlus} size={26}/></span>}
+        {logoUrl ? <img src={logoUrl} alt="Business logo"/> : <span className="logo-empty" aria-hidden="true"><Icon as={ImagePlus} size={26}/></span>}
         <label className="button secondary">{profile.logo ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/png,image/jpeg,image/webp" className="visually-hidden" onChange={e => void addLogo(e.target.files?.[0])}/></label>
         {profile.logo && <button type="button" className="icon-button" aria-label="Remove logo" onClick={() => setProfile(p => ({...p, logo: '', brandColours: []}))}><Icon as={Trash} size={18}/></button>}
       </div>}
@@ -168,7 +170,7 @@ export function Onboarding({user, onDone}: {user: User | null; onDone: () => voi
       {designs.status === 'ready' && <>
         <div className="design-gallery" role="radiogroup" aria-label="Invoice designs">{designs.set.designs.map(d => <button type="button" role="radio" key={d.name}
           aria-checked={chosen?.name === d.name} className="design-card" onClick={() => setChosen(d)}>
-          <PremiumInvoice design={d} content={previewContent(profile)} label={`${d.name} design preview`}/>
+          <PremiumInvoice design={d} content={previewContent(profile, logoUrl)} label={`${d.name} design preview`}/>
           <span className="design-name">{d.name}</span></button>)}</div>
         <p className="design-source"><AriesGlyph size={16}/>{designs.set.note}</p>
       </>}

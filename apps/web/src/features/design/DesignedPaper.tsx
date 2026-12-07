@@ -1,6 +1,7 @@
 import {lazy, Suspense} from 'react';
 import type {Draft} from '../../lib/draft';
 import {formatDecimal} from '../../lib/format';
+import {useDraftLogoUrl} from '../../lib/draftLogo';
 import {categorySubtitle, useProfile} from '../../lib/profile';
 import {InvoicePaper, type PaperProps} from '../invoices/InvoicePaper';
 import type {PremiumContent} from './PremiumInvoice';
@@ -16,12 +17,14 @@ const nonZero = (currency: string, value: string | null) => value && Number(valu
 export function DesignedPaper({source: draft, branded, ...paper}: PaperProps & {source: Draft; branded: boolean}) {
   const {state} = useProfile();
   const profile = state.status === 'ready' ? state.profile : null;
+  // blob: URL for the stored logo: the production CSP does not allow data: images.
+  const profileLogo = useDraftLogoUrl(profile?.logo ?? '');
   if (!branded || !profile?.design) return <InvoicePaper {...paper}/>;
   const content: PremiumContent = {
     seller: {
       name: profile.name || paper.seller, tagline: profile.tagline, category: categorySubtitle(profile.category), email: profile.email,
       phone: profile.phone, address: profile.address, website: profile.website, taxId: profile.taxId,
-      logo: profile.logo || paper.logo || null, bankName: profile.bankName, accountName: profile.accountName, accountNumber: profile.accountNumber,
+      logo: profileLogo ?? paper.logo ?? null, bankName: profile.bankName, accountName: profile.accountName, accountNumber: profile.accountNumber,
     },
     client: paper.client, number: paper.number,
     issueDate: paper.issueDate && invoiceDate(paper.issueDate), dueDate: paper.dueDate && invoiceDate(paper.dueDate),
