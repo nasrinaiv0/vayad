@@ -20,4 +20,13 @@ Use fictional queued jobs to confirm that an internal activity appears once afte
 
 ## Release dependencies
 
+The proposed `control_collection_assignment` RPC takes five arguments.
+`p_workspace` and `p_assignment` are scoped IDs, `p_command` is a UUID reused
+only for the same request, `p_action` is `pause`, `resume` or `stop`, and
+`p_expected_status` is `active` or `paused`. It returns the committed status
+for that command. Claude can call it with the active Supabase session after
+schema acceptance. Refresh on SQLSTATE `23514` and show owner review when
+resumption is blocked. SQLSTATE `42501` rejects an unauthorized or revoked
+session. Stop cancels undispatched jobs and preserves delivery evidence.
+
 The worker needs an approved host and a durable enrollment and queue-writing path before it can operate on customer workflows. Verified payment ingestion and follow-up cancellation, recipient and consent policy, provider credentials and idempotency, and reconciliation for unknown delivery outcomes require separate end-to-end verification and release approval. The current implementation keeps external delivery disabled.

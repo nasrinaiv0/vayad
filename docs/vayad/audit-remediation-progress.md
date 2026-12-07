@@ -305,3 +305,16 @@ three consecutive failures or abandoned receipts. A generation fence prevents
 old attempts from closing a newer circuit or completing the recovery probe.
 The local design suite and synthetic PostgreSQL rehearsal passed failure,
 timeout, duplicate outcome, single-probe and recovered admission checks.
+
+## Checkpoint 14 — verified collection controls
+
+Use the existing assignment and job records for explicit pause, resume and
+stop. Replace browser column writes with a scoped RPC that checks the live
+Supabase session, current membership and expected workflow state. Serialize
+with the current worker, audit each operation, and preserve unresolved
+dispatch evidence. Exercise tenant denial, replay and settlement blocks on
+disposable PostgreSQL. Keep provider delivery disabled.
+
+The synthetic rehearsal passed viewer denial, direct column-write denial,
+exact command replay, conflicting replay denial, unknown dispatch holds,
+resumption after recorded resolution and stopping scheduled work.
