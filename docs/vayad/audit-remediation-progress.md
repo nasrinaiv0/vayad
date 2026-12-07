@@ -199,3 +199,28 @@ existing runner roles and scoped DB functions, normalize invalid configuration
 errors, preserve TLS verification and prevent use of elevated logins for worker
 operations. Use synthetic PostgreSQL credentials and configuration tests.
 No production data, provider calls, permissions or credential changes are needed.
+
+The integration cherry-picked Claude's published `4931286` and `938c5d8`
+as `248324e` and `914dd87`. The public API and generated frontend types
+are unchanged. The existing complete-draft and market Settings handoff
+continues to apply.
+
+Draft persistence, design quota and worker adapters now validate explicit,
+single-host PostgreSQL URIs. The workers verify the authenticated login and
+assume their existing restricted roles within each transaction. The recurring
+endpoint rejects ambiguous authorization headers. A disposable PostgreSQL
+17.12 check verified that a dedicated worker could assume its role, could
+not select business profiles as that role and that unrelated or RLS-bypass
+logins were rejected. The role fixtures were rolled back. Local verification
+also passed 167 Python tests, 11 importer/configuration tests, strict mypy,
+Ruff, TypeScript, production compilation and contract regeneration without
+drift. No SQL migration accompanies these changes.
+
+Before any hosted worker rollout, verify both dedicated logins against the
+approved environment and check that the expected roles can be assumed and
+have only their documented routine permissions. Exercise a synthetic idle and
+claimed-job batch there and confirm heartbeat, bounded retry and recovery.
+The runtime now returns an unavailable response or unsuccessful worker exit
+for a misconfigured login. The hosted environment still requires separately
+approved migration and sandbox acceptance. Record the published SHA and its
+exact-head CI in PR #20.

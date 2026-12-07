@@ -1,7 +1,6 @@
 """Server-only persistence of complete personal drafts; never issues invoices."""
 from __future__ import annotations
 
-import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Literal
@@ -9,9 +8,9 @@ from uuid import UUID
 
 import psycopg
 from psycopg import Connection, DatabaseError
-from psycopg.conninfo import conninfo_to_dict
 
 from .auth import VerifiedPrincipal
+from .database import validate_database_url
 from .domain import StrictModel
 from .draft_snapshots import DraftContent, DraftSnapshot, create_snapshot, encode_snapshot
 
@@ -32,19 +31,9 @@ class DraftInputError(ValueError):
 
 def validate_draft_database_url(database_url: str) -> None:
     try:
-        params = conninfo_to_dict(database_url)
-    except psycopg.ProgrammingError:
+        validate_database_url(database_url, expected_user="vayad_draft_login")
+    except ValueError:
         raise ValueError("Dedicated draft database URI required") from None
-    host = params.get("host")
-    if (
-        not database_url.startswith(("postgresql://", "postgres://"))
-        or not isinstance(host, str)
-        or not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*", host)
-        or params.get("user") != "vayad_draft_login"
-        or not params.get("dbname")
-        or params.keys() - {"host", "port", "user", "password", "dbname", "sslmode"}
-    ):
-        raise ValueError("Dedicated draft database URI required")
 
 
 @contextmanager

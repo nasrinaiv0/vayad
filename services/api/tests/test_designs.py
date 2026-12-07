@@ -57,6 +57,17 @@ def test_provider_configuration_alone_cannot_run_a_paid_attempt() -> None:
     assert result.source == "built_in" and result.designs == built_in(BRIEF)
 
 
+def test_invalid_quota_connection_never_contacts_database_or_provider(quota_db: MagicMock) -> None:
+    post = MagicMock()
+    result = generate(
+        BRIEF, requester=REQUESTER, post=post,
+        env=QUOTA_ENV | {"VAYAD_DESIGN_QUOTA_DATABASE_URL": DB + "?application_name=fixture"},
+    )
+    assert result.source == "built_in"
+    quota_db.__enter__.assert_not_called()
+    post.assert_not_called()
+
+
 def test_brief_sent_to_openrouter_contains_no_business_details(quota_db: MagicMock) -> None:
     sent: dict[str, object] = {}
 

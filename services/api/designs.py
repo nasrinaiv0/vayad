@@ -24,10 +24,10 @@ from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, Request
-from psycopg.conninfo import conninfo_to_dict
 from pydantic import Field, StringConstraints, ValidationError, field_validator
 
 from .auth import principal
+from .database import validate_database_url
 from .domain import StrictModel
 
 log = logging.getLogger("vayad.designs")
@@ -310,11 +310,7 @@ router = APIRouter()
 
 def reserve_design_attempt(database_url: str, requester: str) -> str:
     subject = UUID(requester)
-    if not database_url.startswith(("postgresql://", "postgres://")):
-        raise ValueError("A design quota database URI is required")
-    host = conninfo_to_dict(database_url).get("host")
-    if not isinstance(host, str) or not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*", host):
-        raise ValueError("A single PostgreSQL hostname is required")
+    validate_database_url(database_url)
     with psycopg.connect(database_url, sslmode="verify-full", sslrootcert="system",
                          gssencmode="disable", connect_timeout=4, prepare_threshold=None,
                          application_name="vayad-design-quota") as db:

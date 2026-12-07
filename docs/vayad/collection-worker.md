@@ -10,7 +10,7 @@ The worker checks the workspace, invoice, assignment, active rule version, curre
 
 Start from the reviewed migration history, take a backup and rehearse the restore in an isolated database. Apply `202612070012_collection_worker.sql` in order, followed by the [reviewed heartbeat proposal](../../supabase/proposals/collection-worker-heartbeat.sql). The migration adds role and function grants and narrows legacy worker access to business-scoped clients.
 
-Provision a dedicated login that inherits only `vayad_collection_runner` among Vayad's application roles. Set the server-side `VAYAD_COLLECTION_DATABASE_URL` to the login's PostgreSQL URI. The CLI requires a single database hostname and forces TLS certificate and hostname verification. Run a single scheduler for this collection queue, using the approved isolated worker host. The existing recurring draft scheduler has a separate queue and role.
+Provision a dedicated login able to `SET ROLE vayad_collection_runner` as its only application role, without superuser, database creation, role creation, replication or RLS bypass privileges. Set the server-side `VAYAD_COLLECTION_DATABASE_URL` to its PostgreSQL URI with one hostname and an explicit database. The worker verifies the session login, forces TLS certificate and hostname verification, and assumes the runner role for each queue and heartbeat transaction. Run a single scheduler for this collection queue, using the approved isolated worker host. The recurring draft scheduler uses its existing separate queue and role.
 
 ```sh
 python -m services.api.collection_worker

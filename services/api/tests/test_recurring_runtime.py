@@ -25,9 +25,15 @@ def test_blank_credentials_and_untrusted_requests_never_open_database(
         assert client.get(PATH).status_code == 401
         assert client.get(PATH, headers={"Authorization": "Bearer mistaken"}).status_code == 401
         assert client.get(PATH, headers=[(b"authorization", b"Bearer \xff")]).status_code == 401
+        assert client.get(
+            PATH, headers=[("Authorization", HEADERS["Authorization"]),
+                           ("Authorization", HEADERS["Authorization"])],
+        ).status_code == 401
         monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", "")
         assert client.get(PATH, headers=HEADERS).status_code == 503
         monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", "postgresql:///local")
+        assert client.get(PATH, headers=HEADERS).status_code == 503
+        monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", DB + "&application_name=fixture")
         assert client.get(PATH, headers=HEADERS).status_code == 503
     connect.assert_not_called()
 
@@ -37,7 +43,7 @@ def test_authorized_run_uses_only_the_fixed_database_operation(monkeypatch: pyte
     monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", DB)
     connect = MagicMock()
     db = connect.return_value.__enter__.return_value
-    db.execute.return_value.fetchone.return_value = (2,)
+    db.execute.return_value.fetchone.side_effect = [(True,), (2,)]
     monkeypatch.setattr(psycopg, "connect", connect)
     with TestClient(app, base_url="http://localhost") as client:
         response = client.get(PATH + "?at=9999-01-01", headers=HEADERS)
@@ -45,12 +51,28 @@ def test_authorized_run_uses_only_the_fixed_database_operation(monkeypatch: pyte
     assert response.headers["cache-control"] == "no-store"
     assert response.json() == {"drafts_created": 2}
     connect.assert_called_once_with(DB, sslmode="verify-full", sslrootcert="system",
-                                    gssencmode="disable", connect_timeout=5,
+                                    gssencmode="disable", connect_timeout=5, prepare_threshold=None,
                                     application_name="vayad-recurring-scheduler")
-    assert [item.args for item in db.execute.call_args_list] == [
-        ("set local statement_timeout = '8s'",), ("set local lock_timeout = '3s'",),
-        ("select vayad_private.run_recurring_drafts_now()",),
-    ]
+    calls = db.execute.call_args_list
+    assert calls[0].args == ("set local statement_timeout = '8s'",)
+    assert calls[1].args == ("set local lock_timeout = '3s'",)
+    assert calls[2].args[1] == ("vayad_recurring_runner",)
+    assert calls[3].args[0].as_string() == 'set local role "vayad_recurring_runner"'
+    assert calls[4].args == ("select vayad_private.run_recurring_drafts_now()",)
+
+
+def test_scheduler_rejects_a_session_without_the_dedicated_role(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CRON_SECRET", SECRET)
+    monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", DB)
+    connect = MagicMock()
+    db = connect.return_value.__enter__.return_value
+    db.execute.return_value.fetchone.return_value = (False,)
+    monkeypatch.setattr(psycopg, "connect", connect)
+    with TestClient(app, base_url="http://localhost") as client:
+        assert client.get(PATH, headers=HEADERS).status_code == 503
+    assert db.execute.call_count == 3
 
 
 def test_database_failure_does_not_disclose_credentials(

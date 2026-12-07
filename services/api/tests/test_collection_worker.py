@@ -77,7 +77,7 @@ def test_worker_checks_heartbeat_before_processing_and_reports_idle_batches(
     )
     connect = MagicMock()
     db = connect.return_value.__enter__.return_value
-    db.execute.return_value.fetchone.return_value = (heartbeat_available,)
+    db.execute.return_value.fetchone.side_effect = [(True,), (heartbeat_available,)]
     run = MagicMock(return_value={})
     monkeypatch.setattr(psycopg, "connect", connect)
     monkeypatch.setattr(collection_worker, "run_batch", run)
@@ -89,3 +89,19 @@ def test_worker_checks_heartbeat_before_processing_and_reports_idle_batches(
     else:
         assert result == 1
         run.assert_not_called()
+
+
+def test_collection_worker_never_claims_work_under_an_unapproved_login(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(
+        "VAYAD_COLLECTION_DATABASE_URL", "postgresql://worker@database.example.test/vayad",
+    )
+    connect = MagicMock()
+    db = connect.return_value.__enter__.return_value
+    db.execute.return_value.fetchone.return_value = (False,)
+    run = MagicMock()
+    monkeypatch.setattr(psycopg, "connect", connect)
+    monkeypatch.setattr(collection_worker, "run_batch", run)
+    assert collection_worker.main() == 1
+    run.assert_not_called()

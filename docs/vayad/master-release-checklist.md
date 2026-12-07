@@ -19,14 +19,13 @@ approval boundaries.
   match the candidate files. Preserve the published branches and use PR #20
   to review the combined result. [Pull requests](https://github.com/nasrinaiv0/vayad/pulls)
 - Vercel production alias `vayad.nasrinai.com` serves deployment
-  `dpl_CrTvEt3bQjdTW5gvzAGGrkBtTeQ9`, commit
-  `4f57285b66261f6e2bfea4505ef71cf8e2d3b725` on PR #16. The local
-  integration recovers its two added sign-in commits, authored by Claude.
-  The comparison against deployed web source and browser tests differs only
-  in the generated TypeScript schema. The combined Vercel configuration
-  disables Git-triggered deployment globally. The project reports Vercel
-  SSO for deployments except custom domains. The customer alias returned
-  HTTP 200. [Production deployment](https://vercel.com/nasrinai-inc/vayad/CrTvEt3bQjdTW5gvzAGGrkBtTeQ9)
+  `dpl_5Spy8RPxvPDX1N9mybVLCbtkPd5G`, commit
+  `938c5d87f57ac862ed4bb5f7375e580043ff170f` on PR #16. The integration
+  preserves Claude’s published sign-in, iOS focus and loading-state work.
+  The deployed source comparison differs in the generated TypeScript schema
+  and Settings-specific tests. The candidate Vercel configuration disables
+  Git-triggered deployment globally. A separate staging database still
+  requires verification. [Production deployment](https://vercel.com/nasrinai-inc/vayad/5Spy8RPxvPDX1N9mybVLCbtkPd5G)
 - Hosted Supabase reports PostgreSQL 17.12 and four history versions mapping
   to local migrations through 009. Business-profile assurance and complete
   snapshots are pending. Advisors confirmed effective browser EXECUTE grants
@@ -92,6 +91,9 @@ approval boundaries.
   Catalog membership does not establish that an eligible ZDR provider accepts
   the request. No paid inference was invoked. [OpenRouter public catalog](https://openrouter.ai/api/v1/models)
 - Keep collection and recurring-draft workers on their existing queues.
+  Require a dedicated PostgreSQL login and assume the existing scoped worker
+  role for each transaction. Validate the worker credentials in approved
+  isolated staging before scheduling.
   The private collection heartbeat records completed batches, including idle
   ones, and the worker stops before claiming jobs when the heartbeat permission
   is missing. Operations owns stale-heartbeat thresholds and alert routing.

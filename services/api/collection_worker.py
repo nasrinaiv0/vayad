@@ -2,7 +2,6 @@
 
 import logging
 import os
-import re
 from datetime import UTC, datetime, timedelta
 from itertools import product
 from typing import Annotated
@@ -10,10 +9,10 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import psycopg
-from psycopg.conninfo import conninfo_to_dict
 from pydantic import AwareDatetime, Strict
 
 from .automation import Facts, RuleDefinition, choose, schedule
+from .database import set_worker_role, validate_database_url, verify_worker_login
 from .domain import IsoDate, StrictModel
 from .invoicing import is_overdue, payment_status
 
@@ -100,6 +99,7 @@ def run_batch(db: psycopg.Connection[tuple[object, ...]]) -> dict[str, int]:
             db.execute("set local statement_timeout = '8s'")
             db.execute("set local lock_timeout = '3s'")
             db.execute("set local idle_in_transaction_session_timeout = '10s'")
+            set_worker_role(db, "vayad_collection_runner")
             claimed = db.execute(
                 "select * from vayad_private.claim_collection_job(%s)", (worker,),
             ).fetchone()
@@ -132,22 +132,25 @@ def main() -> int:
         log.warning("Collection worker database is unavailable")
         return 1
     try:
-        host = conninfo_to_dict(url).get("host")
-        if not isinstance(host, str) or not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*", host):
-            raise ValueError("A single PostgreSQL hostname is required")
+        validate_database_url(url)
         with psycopg.connect(url, autocommit=True, sslmode="verify-full", sslrootcert="system",
-                             gssencmode="disable", connect_timeout=5,
+                             gssencmode="disable", connect_timeout=5, prepare_threshold=None,
                              application_name="vayad-collection-worker") as db:
-            available = db.execute(
-                "select has_function_privilege("
-                "to_regprocedure('vayad_private.record_collection_heartbeat(integer)'), 'EXECUTE')",
-            ).fetchone()
-            if available != (True,):
-                raise ValueError("Collection worker heartbeat is unavailable")
+            with db.transaction():
+                db.execute("set local statement_timeout = '8s'")
+                verify_worker_login(db, "vayad_collection_runner")
+                set_worker_role(db, "vayad_collection_runner")
+                available = db.execute(
+                    "select has_function_privilege("
+                    "to_regprocedure('vayad_private.record_collection_heartbeat(integer)'), 'EXECUTE')",
+                ).fetchone()
+                if available != (True,):
+                    raise ValueError("Collection worker heartbeat is unavailable")
             outcomes = run_batch(db)
             with db.transaction():
                 db.execute("set local statement_timeout = '8s'")
                 db.execute("set local lock_timeout = '3s'")
+                set_worker_role(db, "vayad_collection_runner")
                 db.execute("select vayad_private.record_collection_heartbeat(%s)",
                            (sum(outcomes.values()),))
     except (psycopg.Error, ValueError) as exc:
