@@ -385,3 +385,20 @@ The amended correction proposal adds a member-scoped current balance RPC.
 The disposable rehearsal verified exact integer-string amounts, missing
 records and denial across workspace boundaries. Current proposal SHA-256
 `1031d2111e61e56ce7280039e3c998fd4cb328f646aee5997e45b8ef702d27f9`.
+
+## Checkpoint 19 — independent Maya sandbox payment inquiry
+
+Treat the callback as an inquiry hint. Bind it to the server-registered
+checkout and retrieve the verified payment status from the documented Maya
+sandbox origin. Validate merchant-specific amount, currency and reference,
+and emit one stable event ID for terminal paid evidence. Test through a
+synthetic inquiry transport and the existing isolated reconciliation ledger.
+
+The Maya adapter's eight synthetic tests passed inquiry binding, duplicate
+reconciliation and exact money checks. Callback fields cannot set the
+settlement amount or status. The trusted provider result must match the
+registered payment, currency and reference. Both provider adapters use only
+sandbox contracts. Hosted checkout, durable provider ingestion and live
+refund, dispute and settlement acceptance remain open.
+[Maya Checkout webhooks](https://developers.maya.ph/reference/configuring-your-webhook-for-maya-checkout)
+[Maya payment inquiry](https://developers.maya.ph/reference/getpaymentviapaymentid-1)
