@@ -1,17 +1,30 @@
 import {useEffect, useState} from 'react';
-import type {User} from '@supabase/supabase-js';
+import type {Session, User} from '@supabase/supabase-js';
 import {workspace} from '../../utils/supabase/client';
 import type {Draft} from '../../lib/draft';
 
 /* Private, owner-scoped storage. Row-level security limits every query to the signed-in user. */
 
-export function useWorkspaceUser(): User | null {
-  const [user, setUser] = useState<User | null>(null);
+function hasSecondFactor(session: Session): boolean {
+  const encoded = session.access_token.split('.')[1];
+  if (!encoded) return false;
+  try {
+    const claims: unknown = JSON.parse(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')));
+    return !!claims && typeof claims === 'object' && 'aal' in claims && claims.aal === 'aal2';
+  } catch { return false; }
+}
+
+export function useWorkspaceIdentity() {
+  const [session, setSession] = useState<Session | null>(null);
   useEffect(() => {
-    const subscription = workspace?.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
+    const subscription = workspace?.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => subscription?.data.subscription.unsubscribe();
   }, []);
-  return user;
+  const user = session?.user ?? null;
+  if (session && user?.factors?.some(factor => factor.status === 'verified') && !hasSecondFactor(session)) {
+    return {user: null, challengeFor: user.id};
+  }
+  return {user, challengeFor: null};
 }
 
 export const privateStorageConfigured = workspace !== null;

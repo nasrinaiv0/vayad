@@ -16,7 +16,7 @@ export type RowKind =
 export type PanelId = 'profile' | 'plan' | 'connected' | 'export' | 'theme' | 'glass' | 'text' | 'currency' | 'numbering' |
   'tax' | 'terms' | 'corners' | 'automation' | 'automation-history' | 'status' | 'report' | 'storage' | 'clear' | 'licenses' | 'sync' |
   'business' | 'range' | 'offline' | 'privacy' | 'backup' | 'ai' | 'region' | 'language' | 'layout' | 'branding' | 'sessions' |
-  'delete' | 'terms-of-service' | 'privacy-policy' | 'retention' | 'contact' | 'methods' | 'template' | 'recurring';
+  'delete' | 'terms-of-service' | 'privacy-policy' | 'retention' | 'contact' | 'methods' | 'template' | 'recurring' | 'mfa';
 
 export interface SettingRow { id: string; label: string; icon: IconType; kind: RowKind; danger?: boolean; keywords?: string }
 export interface SettingSection { title: string; rows: SettingRow[] }
@@ -59,7 +59,7 @@ export const SETTINGS: readonly SettingSection[] = [
     {id: 'lock', label: 'App lock', icon: Lock, kind: soon('Requires the mobile app')},
     {id: 'biometric', label: 'Face ID / Fingerprint', icon: ScanFace, kind: {type: 'locked', note: 'Requires the mobile app'}},
     {id: 'privacy', label: 'Security & privacy', icon: ShieldCheck, kind: {type: 'panel', panel: 'privacy'}},
-    {id: 'mfa', label: 'Two-factor authentication', icon: KeyRound, kind: soon('Enrollment will open after second-factor enforcement and recovery have been verified.')},
+    {id: 'mfa', label: 'Two-factor authentication', icon: KeyRound, kind: {type: 'panel', panel: 'mfa'}},
     {id: 'sessions', label: 'Active sessions', icon: Smartphone, kind: {type: 'panel', panel: 'sessions'}},
     {id: 'ai-share', label: 'AI data sharing', icon: AriesGlyph, kind: {type: 'locked', note: 'Off: no AI provider is connected and no data is shared'}},
     {id: 'clear', label: 'Clear records', icon: Trash, kind: {type: 'panel', panel: 'clear'}, danger: true, keywords: 'delete clear data on this device'},
@@ -105,6 +105,7 @@ export const PANEL_TITLE: Record<PanelId, string> = {
   region: 'Country or region', language: 'Language', layout: 'Display & layout', branding: 'Branding & logo', sessions: 'Active sessions',
   delete: 'Delete Account', 'terms-of-service': 'Terms of Service', 'privacy-policy': 'Privacy Policy', retention: 'Data retention policy',
   contact: 'Contact support', methods: 'Payment methods', template: 'Default invoice template', recurring: 'Recurring invoices',
+  mfa: 'Two-factor authentication',
 };
 
 export function isPanel(value: string | null): value is PanelId {

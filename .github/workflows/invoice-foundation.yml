@@ -65,7 +65,7 @@ jobs:
         run: |
           sudo systemctl start postgresql
           sudo -u postgres createdb vayad_isolation
-          for file in supabase/tests/bootstrap.sql supabase/migrations/*.sql supabase/tests/personal-drafts.sql supabase/tests/automation.sql supabase/tests/automation-tenancy.sql supabase/tests/workspace-settings.sql supabase/tests/privacy-requests.sql; do
+          for file in supabase/tests/bootstrap.sql supabase/migrations/*.sql supabase/tests/personal-drafts.sql supabase/tests/automation.sql supabase/tests/automation-tenancy.sql supabase/tests/workspace-settings.sql supabase/tests/privacy-requests.sql supabase/tests/account-assurance.sql; do
             sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_isolation < "$file"
           done
       - name: Two workers race for the same job queue (SKIP LOCKED)

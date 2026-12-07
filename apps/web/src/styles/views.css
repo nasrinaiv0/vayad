@@ -100,6 +100,9 @@
 /* ---- Settings ------------------------------------------------------------------------------------ */
 .settings { display: grid; gap: var(--space-4); max-width: 38rem; margin-inline: auto; padding: var(--space-4); border-radius: var(--radius-lg); border: var(--line) solid var(--hairline-strong); background: var(--surface-2); }
 .settings-wide { max-width: 61rem; }
+.auth-challenge { width: 100%; }
+.authenticator-key { overflow-wrap: anywhere; user-select: all; }
+.draft-brand-logo { inline-size: auto; max-inline-size: min(100%, 120px); max-block-size: 64px; object-fit: contain; }
 .settings-header, .settings-columns { display: grid; gap: var(--space-4); }
 .settings-header .search-field { background: var(--surface-3); column-gap: 0; padding-inline-start: var(--space-4); }
 .settings-header .search-field > svg { display: none; }

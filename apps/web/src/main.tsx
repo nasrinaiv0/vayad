@@ -10,7 +10,8 @@ import './styles/views.css';
 import './styles/motion.css';
 import {App} from './app/App';
 import {ToastProvider} from './components/ui/Toast';
-import {useWorkspaceUser} from './features/account/privateWorkspace';
+import {useWorkspaceIdentity} from './features/account/privateWorkspace';
+import {AuthenticatorChallenge} from './features/account/AuthenticatorChallenge';
 import {DraftProvider} from './lib/draft';
 import {useApplyPreferences} from './lib/preferences';
 import {WorkspaceDataProvider} from './lib/workspace';
@@ -18,7 +19,8 @@ import {WorkspaceDataProvider} from './lib/workspace';
 /** Remounts all private state when the signed-in account changes, so nothing leaks across accounts. */
 function Root() {
   useApplyPreferences();
-  const user = useWorkspaceUser();
+  const {user, challengeFor} = useWorkspaceIdentity();
+  if (challengeFor) return <AuthenticatorChallenge key={challengeFor}/>;
   const owner = user?.id ?? 'guest';
   return <ToastProvider>
     <WorkspaceDataProvider>

@@ -2,6 +2,7 @@ import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useS
 import type {components} from '../schema';
 import {ApiError, isAbort, isObject, postJson} from './api';
 import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
+import {isDraftLogo} from './draftLogo';
 
 export type Totals = components['schemas']['InvoiceTotals'];
 export type DraftCurrency = HomeCurrency;
@@ -58,6 +59,7 @@ export function isDraftDirty(draft: Draft, currency: DraftCurrency): boolean {
 
 const storageKey = (owner: string) => 'vayad.draft.' + owner;
 const senderKey = (owner: string) => 'vayad.draft-sender.' + owner;
+const logoKey = (owner: string) => 'vayad.draft-logo.' + owner;
 const cleanSender = (value: string) => value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80);
 
 function restore(owner: string): Draft | null {
@@ -94,7 +96,7 @@ export function parseDraft(value: unknown): Draft | null {
  * account's draft left on a shared browser. */
 export function deviceKeysFor(owner: string): string[] {
   try {
-    return ['vayad.appearance', 'vayad.preferences', storageKey(owner), senderKey(owner)].filter(key => localStorage.getItem(key) !== null);
+    return ['vayad.appearance', 'vayad.preferences', storageKey(owner), senderKey(owner), logoKey(owner)].filter(key => localStorage.getItem(key) !== null);
   } catch {
     return [];
   }
@@ -105,6 +107,7 @@ export function clearDraft(owner: string): void {
   try {
     localStorage.removeItem(storageKey(owner));
     localStorage.removeItem(senderKey(owner));
+    localStorage.removeItem(logoKey(owner));
   } catch { /* storage unavailable */ }
 }
 
@@ -126,6 +129,8 @@ interface DraftContextValue {
   clearDeviceDraft: (defaults: DraftDefaults) => boolean;
   draftSender: string;
   saveDraftSender: (value: string) => boolean;
+  draftLogo: string;
+  saveDraftLogo: (value: string) => boolean;
 }
 
 const DraftContext = createContext<DraftContextValue | null>(null);
@@ -135,6 +140,12 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   const [draft, setDraft] = useState<Draft>(() => restore(owner) ?? blankDraft(prefs.homeCurrency, prefs.paymentTermsDays));
   const [draftSender, setDraftSender] = useState(() => {
     try { return cleanSender(localStorage.getItem(senderKey(owner)) ?? ''); } catch { return ''; }
+  });
+  const [draftLogo, setDraftLogo] = useState(() => {
+    try {
+      const stored = localStorage.getItem(logoKey(owner)) ?? '';
+      return isDraftLogo(stored) ? stored : '';
+    } catch { return ''; }
   });
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const nextId = useRef(draft.lines.reduce((max, line) => Math.max(max, line.id), 0) + 1);
@@ -186,7 +197,9 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     try {
       localStorage.removeItem(storageKey(owner));
       localStorage.removeItem(senderKey(owner));
+      localStorage.removeItem(logoKey(owner));
       setDraftSender('');
+      setDraftLogo('');
       setSaveState('idle');
       return true;
     } catch {
@@ -194,10 +207,20 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       return false;
     }
   }, [owner]);
+  const saveDraftLogo = useCallback((value: string) => {
+    if (value && !isDraftLogo(value)) return false;
+    try {
+      if (value) localStorage.setItem(logoKey(owner), value);
+      else localStorage.removeItem(logoKey(owner));
+      setDraftLogo(value);
+      return true;
+    } catch { return false; }
+  }, [owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
-    draft, dirty: isDraftDirty(draft, prefs.homeCurrency), saveState, update, updateLine, addLine, removeLine, replace, reset, clearDeviceDraft, draftSender, saveDraftSender,
-  }), [draft, prefs.homeCurrency, saveState, update, updateLine, addLine, removeLine, replace, reset, clearDeviceDraft, draftSender, saveDraftSender]);
+    draft, dirty: isDraftDirty(draft, prefs.homeCurrency), saveState, update, updateLine, addLine, removeLine, replace, reset,
+    clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo,
+  }), [draft, prefs.homeCurrency, saveState, update, updateLine, addLine, removeLine, replace, reset, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 

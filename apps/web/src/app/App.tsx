@@ -140,7 +140,7 @@ export function App({user}: {user: User | null}) {
   switch (route.view) {
     case 'home': view = <Home demoActive={demoActive} workspaceLabel={workspaceLabel} onSwitchWorkspace={() => setAccount('switch')} onNewInvoice={() => startDraft('blank')} onOpen={open} onAsk={() => document.getElementById('composer-input')?.focus()}/>; break;
     case 'invoices': view = <InvoiceList demoActive={demoActive} user={user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
-    case 'invoice-editor': view = <InvoiceEditor user={user} clientNames={clientNames} sellerName={sellerName}/>; break;
+    case 'invoice-editor': view = <InvoiceEditor user={user} clientNames={clientNames} sellerName={sellerName} personalBranding={!demoActive}/>; break;
     case 'invoice': view = <InvoiceDetail id={route.id} onOpen={open}/>; break;
     case 'templates': view = <TemplateLibrary/>; break;
     case 'clients': view = <Clients demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;

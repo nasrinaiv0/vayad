@@ -1,5 +1,7 @@
 # Vayad Settings and Philippines release review
 
+For later MFA and web branding work and the current production baseline, see [the production-readiness continuation](settings-production-readiness.md).
+
 Codex continues the owner-authorized Settings implementation on `codex/workspace-settings` from `a1b403f`. The owner selected the Philippines first. The reference layout and existing draft workflows are the baseline. Keep all release operations isolated from production.
 
 ## Implementation and acceptance

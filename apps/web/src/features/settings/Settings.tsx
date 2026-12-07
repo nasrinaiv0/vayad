@@ -1,10 +1,11 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, Icon, SearchField, Segmented, Toggle} from '../../components/ui/primitives';
 import {getJson, isArrayOf, isObject} from '../../lib/api';
 import {deviceKeysFor, parseDraft, useDraft, type Draft} from '../../lib/draft';
+import {prepareDraftLogo, useDraftLogoUrl} from '../../lib/draftLogo';
 import {resetPreferences, usePreferences, type Corners, type DisplayFont, type HomeCurrency, type InvoiceRange, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
 import {formatInstant} from '../../lib/format';
@@ -14,6 +15,7 @@ import {workspace} from '../../utils/supabase/client';
 import {AutomationStudio} from '../automation/AutomationStudio';
 import {BusinessProfiles} from './BusinessProfiles';
 import {AccountSessions} from './AccountSessions';
+import {AccountMfa} from './AccountMfa';
 import {PrivacyRequests} from './PrivacyRequests';
 import {Markets, Policy} from './Policies';
 import {PANEL_TITLE, SETTINGS, isPanel, type PanelId, type SettingRow} from './settingsCatalog';
@@ -126,6 +128,7 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
         <button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'corners'})}>Corner style</button></div></div>;
     case 'branding': return <DraftBranding/>;
     case 'sessions': return <AccountSessions user={user} onSignIn={onSignIn}/>;
+    case 'mfa': return <AccountMfa user={user} onSignIn={onSignIn}/>;
     case 'delete': return <PrivacyRequests user={user} onSignIn={onSignIn} deletionOnly/>;
     case 'terms-of-service': case 'privacy-policy': case 'retention': return <Policy id={id}/>;
     case 'contact': return <ContactSupport onOpen={onOpen}/>;
@@ -185,7 +188,7 @@ function Connected({paymentsOnly = false}: {paymentsOnly?: boolean}) {
   return <div className="panel-stack">
     <ul className="card grouped">{state.data.providers.filter(provider => !paymentsOnly || provider.kind === 'payment').map(provider => <li key={provider.id} className="grouped-row">
       <span className="grouped-label"><strong>{PROVIDERS[provider.id]}</strong><small>{provider.kind === 'email' ? 'Email' : 'Payments'}</small></span>
-      <Badge>Unavailable</Badge>
+      <Badge>{provider.kind === 'payment' ? 'Pending' : 'Unavailable'}</Badge>
     </li>)}</ul>
     <p className="fine-print">Live connections require provider setup and approval.</p>
   </div>;
@@ -231,19 +234,56 @@ function ContactSupport({onOpen}: {onOpen: (route: Route) => void}) {
 }
 
 function DraftBranding() {
-  const {draftSender, saveDraftSender} = useDraft();
+  const {draftSender, saveDraftSender, draftLogo, saveDraftLogo} = useDraft();
   const [value, setValue] = useState(draftSender);
   const [message, setMessage] = useState('');
-  return <form className="card panel-card" onSubmit={event => {
-    event.preventDefault();
-    setMessage(saveDraftSender(value) ? 'Draft sender name saved.' : 'This browser could not save the sender name.');
-  }}>
-    <label className="field"><span className="field-label">Draft sender name</span>
-      <input value={value} maxLength={80} onChange={event => setValue(event.target.value)} placeholder="Your business"/></label>
-    <p className="fine-print">Used in personal draft previews on this browser. Leave it blank to use “Your business”. Logo uploads require private media storage.</p>
-    <div><button type="submit" className="button primary">Save sender name</button></div>
-    <p className="field-hint" role="status">{message}</p>
-  </form>;
+  const [busy, setBusy] = useState(false);
+  const [logoMessage, setLogoMessage] = useState('');
+  const logo = useDraftLogoUrl(draftLogo);
+  const upload = useRef<AbortController | null>(null);
+  useEffect(() => () => upload.current?.abort(), []);
+
+  async function replaceLogo(file: File) {
+    upload.current?.abort();
+    const controller = new AbortController();
+    upload.current = controller;
+    setBusy(true);
+    setLogoMessage('');
+    try {
+      const image = await prepareDraftLogo(file);
+      if (controller.signal.aborted) return;
+      setLogoMessage(saveDraftLogo(image) ? 'Draft logo saved.' : 'This browser could not save the logo.');
+    } catch {
+      if (!controller.signal.aborted) setLogoMessage('Choose a valid PNG up to 2 MB and 2048 × 2048 pixels.');
+    } finally { if (!controller.signal.aborted) setBusy(false); }
+  }
+
+  return <>
+    <form className="card panel-card" onSubmit={event => {
+      event.preventDefault();
+      setMessage(saveDraftSender(value) ? 'Draft sender name saved.' : 'This browser could not save the sender name.');
+    }}>
+      <label className="field"><span className="field-label">Draft sender name</span>
+        <input value={value} maxLength={80} onChange={event => setValue(event.target.value)} placeholder="Your business"/></label>
+      <p className="fine-print">Leave the name blank to use “Your business”.</p>
+      <div><button type="submit" className="button primary">Save sender name</button></div>
+      <p className="field-hint" role="status">{message}</p>
+    </form>
+    <section className="card panel-card" aria-labelledby="draft-logo-title">
+      <h2 id="draft-logo-title">Draft logo</h2>
+      <p>Show a logo on personal draft estimates. It stays in this browser for your current account.</p>
+      {logo && <img className="draft-brand-logo" src={logo} alt="Draft logo preview"/>}
+      <label className="field"><span className="field-label">Choose a PNG logo</span><input type="file" accept="image/png" disabled={busy} onChange={event => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (file) void replaceLogo(file);
+      }}/></label>
+      {draftLogo && <div><button type="button" className="button secondary" disabled={busy} onClick={() => {
+        setLogoMessage(saveDraftLogo('') ? 'Draft logo removed.' : 'This browser could not remove the logo.');
+      }}>Remove logo</button></div>}
+      <p className="field-hint" role="status">{logoMessage}</p>
+    </section>
+  </>;
 }
 
 function Profile({user, onSignIn}: {user: User | null; onSignIn: () => void}) {

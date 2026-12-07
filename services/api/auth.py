@@ -29,11 +29,12 @@ Role = Literal["owner", "admin", "member", "viewer"]
 class Membership:
     role: Role
     premium: bool
+    mfa_required: bool
 
 
 class MembershipResolver(Protocol):
     def resolve(self, subject: str, session_id: str, workspace: str) -> Membership | None:
-        """Return membership only for an active, unrevoked session in that workspace."""
+        """Resolve membership and the current account's verified-factor requirement."""
 
 
 @dataclass(frozen=True)
@@ -87,6 +88,6 @@ def verify(token: str, workspace: str, config: VerifierConfig | None,
     if not isinstance(subject, str) or not subject or not isinstance(session, str) or not session:
         return None
     membership = resolver.resolve(subject, session, workspace)
-    if membership is None:
+    if membership is None or (membership.mfa_required and claims.get("aal") != "aal2"):
         return None
     return VerifiedPrincipal(subject=subject, workspace=workspace, premium=membership.premium)

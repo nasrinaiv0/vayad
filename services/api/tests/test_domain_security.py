@@ -163,7 +163,7 @@ def test_oauth_state_is_bound_single_use_and_expiring() -> None:
 class Resolver:
     def resolve(self, subject: str, session_id: str, workspace: str) -> auth.Membership | None:
         if (subject, workspace) == ("user-1", "ws_a") and session_id != "revoked":
-            return auth.Membership(role="owner", premium=False)
+            return auth.Membership(role="owner", premium=False, mfa_required=session_id == "has-mfa")
         return None
 
 
@@ -194,6 +194,8 @@ def test_jwt_verifier_rejects_every_unsafe_case() -> None:
     assert auth.verify(token(private), "ws_a", cfg, None) is None
     assert auth.verify(token(private), "ws_b", cfg, r) is None
     assert auth.verify(token(private, session_id="revoked"), "ws_a", cfg, r) is None
+    assert auth.verify(token(private, session_id="has-mfa", aal="aal1"), "ws_a", cfg, r) is None
+    assert auth.verify(token(private, session_id="has-mfa", aal="aal2"), "ws_a", cfg, r) is not None
     assert auth.verify(token(private, exp=int(time.time()) - 120), "ws_a", cfg, r) is None
     assert auth.verify(token(private, aud="anon"), "ws_a", cfg, r) is None
     assert auth.verify(token(private, iss="https://evil.example"), "ws_a", cfg, r) is None

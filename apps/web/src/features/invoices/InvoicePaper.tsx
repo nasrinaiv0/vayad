@@ -10,6 +10,7 @@ export interface PaperProps {
   number: string;
   status: string;
   seller: string;
+  logo?: string | null;
   client: string;
   currency: string;
   issueDate: string | null;
@@ -31,7 +32,8 @@ export function InvoicePaper(props: PaperProps) {
       <span className="paper-number">{props.number}</span>
     </div>
     <div className="paper-parties">
-      <div><small>FROM</small><strong>{props.seller}</strong></div>
+      <div>{props.draft && props.logo && <img className="draft-brand-logo" src={props.logo} alt=""/>}
+        <small>FROM</small><strong>{props.seller}</strong></div>
       <div><small>BILL TO</small><strong>{props.client || 'Client not set'}</strong></div>
     </div>
     {(props.issueDate || props.dueDate) && <div className="paper-dates">

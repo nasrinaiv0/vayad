@@ -12,6 +12,44 @@ test('Philippines and policy panels distinguish review from approved availabilit
   }
 });
 
+test('personal draft branding validates, prints and clears the browser-local logo', async ({page}) => {
+  await page.route('**/api/v1/capabilities', async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...await response.json(), demo_fixtures: false}});
+  });
+  await page.goto('/#settings/branding');
+  const input = page.getByLabel('Choose a PNG logo');
+  await input.setInputFiles({name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('not PNG')});
+  await expect(page.getByText('Choose a valid PNG up to 2 MB', {exact: false})).toBeVisible();
+
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 32; canvas.height = 32;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#315c7d';
+    context.fillRect(0, 0, 32, 32);
+    return canvas.toDataURL().split(',')[1]!;
+  });
+  await input.setInputFiles({name: 'example.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64')});
+  await expect(page.getByText('Draft logo saved.', {exact: true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('img', {name: 'Draft logo preview'})).toBeVisible();
+  await page.goto('/#invoices/new');
+  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  const logo = page.getByRole('dialog').locator('.paper .draft-brand-logo');
+  await expect(logo).toBeVisible();
+  await expect.poll(() => logo.evaluate(image => image instanceof HTMLImageElement && image.naturalWidth)).toBe(32);
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({media: 'print'});
+  await expect(page.locator('.editor-preview .draft-brand-logo')).toBeVisible();
+  await page.emulateMedia({media: 'screen'});
+  await page.goto('/#settings/clear');
+  await page.getByRole('button', {name: 'Clear data on this device'}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Clear', exact: true}).click();
+  await page.goto('/#settings/branding');
+  await expect(page.getByRole('img', {name: 'Draft logo preview'})).toHaveCount(0);
+});
+
 test('account deletion queues a review, with cancellation and no automatic deletion', async ({page}) => {
   const uid = '11111111-1111-4111-8111-111111111111';
   const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: uid, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
