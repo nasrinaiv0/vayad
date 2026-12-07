@@ -31,6 +31,25 @@ schedules. Repeat after session revocation and with a verified MFA factor.
 Require a working sign-in recovery path on the accepted web candidate before
 applying these gates. The direct export limit covers the whole 8 MiB response.
 
+The disposable CI restore applies the proposed SQL in this order after
+migrations 010–016. Record the reviewed SHA-256 of each file and verify
+the same bytes before the rehearsal. The table specifies test order
+for the proposals pending decision on their forward migration versions.
+
+| Step | SQL proposal |
+| --- | --- |
+| 1 | [Advisor hardening](../../supabase/proposals/advisor-hardening.sql) |
+| 2 | [Draft market currencies](../../supabase/proposals/draft-market-currencies.sql) |
+| 3 | [Complete draft storage](../../supabase/proposals/complete-draft-storage.sql) |
+| 4 | [Collection worker heartbeat](../../supabase/proposals/collection-worker-heartbeat.sql) |
+| 5 | [Settings session assurance](../../supabase/proposals/settings-session-assurance.sql) |
+| 6 | [Personal records privacy](../../supabase/proposals/personal-records-privacy.sql) |
+| 7 | [Invoice corrections and balances](../../supabase/proposals/invoice-corrections.sql) |
+| 8 | [AI design recovery circuit](../../supabase/proposals/design-recovery-circuit.sql) |
+| 9 | [Collection controls](../../supabase/proposals/collection-controls.sql) |
+| 10 | [Mail OAuth state](../../supabase/proposals/mail-oauth-state.sql) |
+| 11 | [Collection enrollment](../../supabase/proposals/collection-enrollment.sql) |
+
 ## 3. Worker ★
 
 - Rehearse the bounded PostgreSQL worker with fictional jobs and a dedicated `vayad_collection_runner` login on an approved staging host. Use the [collection worker runbook](collection-worker.md).
