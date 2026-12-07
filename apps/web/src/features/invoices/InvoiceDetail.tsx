@@ -1,11 +1,12 @@
 import {useState} from 'react';
 import {Ban, CalendarClock, CircleCheck, CircleDot, Hourglass, Printer, Share2} from 'lucide-react';
-import {EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, Skeleton, StatusChip, type IconType} from '../../components/ui/primitives';
+import {EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, StatusChip, type IconType} from '../../components/ui/primitives';
 import {formatDate, formatDecimal, formatInstant, formatMinor, minorToDecimal} from '../../lib/format';
 import type {Route} from '../../lib/router';
 import {STATUS_LABEL, useWorkspaceData, type DemoInvoice} from '../../lib/workspace';
 import {ShareDialog} from '../share/ShareDialog';
 import {InvoicePaper, type PaperProps} from './InvoicePaper';
+import {DetailSkeleton} from '../../components/ui/Skeletons';
 
 export function paperFor(invoice: DemoInvoice, seller: string): PaperProps {
   return {
@@ -40,7 +41,7 @@ const STEP: Record<string, {label: string; icon: IconType; tone: string}> = {
 export function InvoiceDetail({id, onOpen}: {id: string; onOpen: (route: Route) => void}) {
   const {state, retry} = useWorkspaceData();
   const [share, setShare] = useState(false);
-  if (state.status === 'loading') return <div className="card"><Skeleton lines={8}/></div>;
+  if (state.status === 'loading') return <DetailSkeleton label="Loading invoice"/>;
   if (state.status === 'error') return <ErrorState message={state.message} onRetry={retry}/>;
   const invoice = state.status === 'ready' ? state.data.invoices.find(i => i.id === id) : undefined;
   if (state.status !== 'ready' || !invoice) {

@@ -292,7 +292,8 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .explore-banner > div { display: grid; gap: 2px; position: relative; z-index: 1; max-width: 62%; }
 .explore-banner small { color: var(--text-2); font-size: 0.6875rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
 .explore-banner strong { font-size: 1.375rem; letter-spacing: -0.02em; font-weight: 600; }
-.explore-banner span { color: var(--text-2); font-size: 0.8125rem; }
+.explore-banner span { color: var(--text-2); font-size: 0.8125rem; line-height: 1.45; }
+.explore-banner .banner-cta { justify-self: start; margin-top: 10px; text-decoration: none; }
 .banner-art { position: absolute; right: 14px; top: 50%; width: 140px; height: 110px; transform: translateY(-50%); }
 .banner-sheet {
   position: absolute; width: 64px; height: 84px; padding: 8px; border-radius: 10px; background: #fff; box-shadow: 0 8px 22px rgba(16, 24, 40, .18);
@@ -341,3 +342,21 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 /* ---- Settings density ---------------------------------------------------------------------------- */
 .grouped-row { min-height: 50px; padding: 6px 16px; }
 @media (max-width: 599px) { .grouped-note { display: none; } .grouped-row { min-height: 48px; } }
+
+/* Home "Get started": three next steps below the welcome card, entering in sequence. */
+.quick-start { display: grid; gap: 10px; margin-top: 16px; }
+.quick-start-list { margin: 0; padding: 4px; list-style: none; }
+.quick-start-list li { animation: rise-in 420ms var(--ease-out) calc(120ms + var(--i, 0) * 60ms) both; }
+.quick-start-list li + li { border-top: var(--line) solid var(--hairline); }
+.quick-start-row {
+  width: 100%; min-height: 64px; display: flex; align-items: center; gap: 14px; padding: 10px 12px; border: 0; border-radius: calc(var(--radius-lg) - 4px);
+  background: transparent; color: var(--text); text-align: start; cursor: pointer; transition: background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
+}
+.quick-start-row:hover { background: var(--surface-2); }
+.quick-start-row:active { transform: scale(.985); }
+.quick-start-row > svg:last-child { color: var(--muted); flex: none; }
+.quick-start-icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent-text); }
+.quick-start-row .row-main { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.quick-start-row .row-main strong { font-size: 0.9375rem; }
+.quick-start-row .row-main small { color: var(--muted); font-size: 0.8125rem; }
+@media (prefers-reduced-motion: reduce) { .quick-start-list li { animation: none; } }

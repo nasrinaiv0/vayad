@@ -1,11 +1,12 @@
 import {useState} from 'react';
 import {BadgeCheck, CircleDot, FileText, Mail, ShieldQuestionMark, Wallet} from 'lucide-react';
-import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, Segmented, Skeleton, StatusChip, type IconType} from '../../components/ui/primitives';
+import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, Segmented, StatusChip, type IconType} from '../../components/ui/primitives';
 import {formatDate, formatInstant, formatMinor} from '../../lib/format';
 import type {Route} from '../../lib/router';
 import {useWorkspaceData, type DemoClient, type DemoWorkspace} from '../../lib/workspace';
 import {MonthAxis, TrendChart} from '../home/TrendChart';
 import {InvoiceRow} from '../invoices/InvoiceRow';
+import {DetailSkeleton} from '../../components/ui/Skeletons';
 
 const CERTAINTY: Record<string, string> = {
   verified: 'Verified', provider_reported: 'Provider reported', owner_recorded: 'Recorded by owner', observed: 'Observed', unverified: 'Unverified',
@@ -48,7 +49,7 @@ type Tab = 'overview' | 'invoices' | 'payments' | 'activity';
 export function ClientDetail({id, onOpen}: {id: string; onOpen: (route: Route) => void}) {
   const {state, retry} = useWorkspaceData();
   const [tab, setTab] = useState<Tab>('overview');
-  if (state.status === 'loading') return <div className="card"><Skeleton lines={8}/></div>;
+  if (state.status === 'loading') return <DetailSkeleton label="Loading client"/>;
   if (state.status === 'error') return <ErrorState message={state.message} onRetry={retry}/>;
   const client = state.status === 'ready' ? state.data.clients.find(c => c.id === id) : undefined;
   if (state.status !== 'ready' || !client) {

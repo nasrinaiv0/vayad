@@ -1,7 +1,7 @@
 import {useMemo, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ArrowDownUp, Copy, EllipsisVertical, Eye, FilePen, FileText, Plus, Share2} from 'lucide-react';
-import {Chips, EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, SearchField, Skeleton} from '../../components/ui/primitives';
+import {Chips, EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, SearchField} from '../../components/ui/primitives';
 import {addDays, useDraft} from '../../lib/draft';
 import {formatDate, formatMinor, minorToDecimal} from '../../lib/format';
 import {useMediaQuery, WIDE} from '../../lib/media';
@@ -14,12 +14,20 @@ import {useToast} from '../../components/ui/Toast';
 import {invoiceShareText, paperFor} from './InvoiceDetail';
 import {InvoicePaper} from './InvoicePaper';
 import {InvoiceRow} from './InvoiceRow';
+import {ListSkeleton, RowsSkeleton} from '../../components/ui/Skeletons';
 
 type Filter = 'all' | InvoiceStatus;
 const FILTERS: ReadonlyArray<{value: Filter; label: string}> = [
   {value: 'all', label: 'All'}, {value: 'draft', label: 'Drafts'}, {value: 'ready', label: 'Ready'}, {value: 'sent', label: 'Sent'},
   {value: 'partially_paid', label: 'Partial'}, {value: 'overdue', label: 'Overdue'}, {value: 'paid', label: 'Paid'},
 ];
+
+/** What works today, stated plainly (no promise of features that are not enabled). */
+const INVOICE_TIPS = [
+  'Drafts save on this device as you type.',
+  'Totals, discounts and tax are calculated on the server.',
+  'Numbered invoices and payments arrive once issuance is enabled.',
+] as const;
 
 export function InvoiceList({demoActive, user, onNewInvoice, onOpen, onOpenSaved}: {
   demoActive: boolean; user: User | null; onNewInvoice: () => void; onOpen: (route: Route) => void; onOpenSaved: (draft: SavedDraft) => void;
@@ -32,8 +40,8 @@ export function InvoiceList({demoActive, user, onNewInvoice, onOpen, onOpenSaved
     <DraftInProgress onOpen={() => onOpen({view: 'invoice-editor'})}/>
     {user && <SavedDrafts user={user} onOpenSaved={onOpenSaved}/>}
     {!demoActive || state.status === 'empty'
-      ? <EmptyState icon={FileText} title="No issued invoices yet">Issued invoices appear here once issuance is enabled for your workspace. Start a draft estimate any time.</EmptyState>
-      : state.status === 'loading' ? <div className="card"><Skeleton lines={6}/></div>
+      ? <EmptyState art="curious" title="No issued invoices yet" tips={INVOICE_TIPS}>Start a draft with New invoice. Issued invoices will appear here once issuance is enabled for your workspace.</EmptyState>
+      : state.status === 'loading' ? <ListSkeleton label="Loading invoices" rows={6} shape="tile"/>
       : state.status === 'error' ? <ErrorState message={state.message} onRetry={retry}/>
       : <DemoInvoices invoices={state.data.invoices} asOf={state.data.as_of} seller={state.data.workspace_name} onOpen={onOpen}/>}
   </section>;
@@ -54,7 +62,7 @@ function SavedDrafts({user, onOpenSaved}: {user: User; onOpenSaved: (draft: Save
   if (saved.status === 'idle') return null;
   return <section className="card list-card" aria-labelledby="saved-title" aria-busy={saved.status === 'loading'}>
     <h2 id="saved-title" className="block-title">Saved private drafts</h2>
-    {saved.status === 'loading' && <Skeleton lines={2}/>}
+    {saved.status === 'loading' && <RowsSkeleton rows={2} shape="tile"/>}
     {saved.status === 'error' && <p role="alert">Your saved drafts could not be loaded.</p>}
     {saved.status === 'ready' && (saved.rows.length === 0 ? <p className="muted-note">No saved drafts yet.</p> :
       <ul className="rows">{saved.rows.slice(0, 10).map(row => <li key={row.id} className="row-item"><button type="button" className="row" onClick={() => onOpenSaved(row)}>

@@ -2,7 +2,7 @@ import {useEffect, useRef, useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ChevronRight, Clock, Layers, Plus, Users} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
-import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, PageHeader, SearchField, Skeleton} from '../../components/ui/primitives';
+import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, PageHeader, SearchField} from '../../components/ui/primitives';
 import {formatDate, formatMinor} from '../../lib/format';
 import {useMediaQuery, WIDE} from '../../lib/media';
 import {usePreferences} from '../../lib/preferences';
@@ -10,19 +10,32 @@ import type {Route} from '../../lib/router';
 import {useWorkspaceData, type DemoClient} from '../../lib/workspace';
 import {workspace} from '../../utils/supabase/client';
 import {ClientSummary} from './ClientDetail';
+import {KpisSkeleton, ListSkeleton, LoadingRegion, RowsSkeleton} from '../../components/ui/Skeletons';
+
+const CLIENT_TIPS = [
+  'Add a client once and reuse them on every invoice.',
+  'See what each client has paid and still owes.',
+  'Your client list is private to your account.',
+] as const;
 
 export function Clients({demoActive, user, onSignIn, onOpen}: {demoActive: boolean; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
   const {state, retry} = useWorkspaceData();
   if (user && workspace) return <PrivateDirectory key={user.id}/>;
   const signIn = workspace ? <button type="button" className="button secondary small" onClick={onSignIn}>Sign in to view clients</button> : null;
+  const showsSample = demoActive && state.status !== 'empty';
   return <section className="clients" aria-labelledby="clients-heading">
+    {/* Signed out with nothing to show: the sign-in screen below carries the only action. */}
     <PageHeader title="Clients" subtitle="Your customers and business contacts" meta={demoActive && state.status === 'ready' ? <FictionalLabel/> : undefined}
-      action={<button type="button" className="button primary" disabled={!workspace} onClick={onSignIn} aria-describedby="add-client-note"><Icon as={Plus} size={18}/>Add client</button>}/>
+      action={showsSample || !workspace ? <button type="button" className="button primary" disabled={!workspace} onClick={onSignIn} aria-describedby="add-client-note"><Icon as={Plus} size={18}/>Add client</button> : undefined}/>
     <h2 id="clients-heading" className="visually-hidden">Client list</h2>
     <p id="add-client-note" className="visually-hidden">Sign in to add clients to your private workspace.</p>
-    {signIn && <div className="card notice-card slim"><p>Sign in to manage your private clients.{demoActive ? ' Below is fictional sample data.' : ''}</p>{signIn}</div>}
-    {!demoActive || state.status === 'empty' ? (!signIn && <EmptyState icon={Users} title="Client storage isn't connected">Client storage requires a connected workspace.</EmptyState>)
-      : state.status === 'loading' ? <div className="card"><Skeleton lines={6}/></div>
+    {signIn && showsSample && <div className="card notice-card slim"><p>Sign in to manage your private clients. Below is fictional sample data.</p>{signIn}</div>}
+    {!showsSample ? (workspace
+      ? <EmptyState art="happy" title="All your clients in one place" tips={CLIENT_TIPS}
+          action={<button type="button" className="button primary" onClick={onSignIn}>Sign in to view clients</button>}>
+          Sign in to keep client details, history and balances private and synced across your devices.</EmptyState>
+      : <EmptyState icon={Users} title="Client storage isn't connected">Client storage requires a connected workspace.</EmptyState>)
+      : state.status === 'loading' ? <><KpisSkeleton/><ListSkeleton label="Loading clients" rows={6}/></>
       : state.status === 'error' ? <ErrorState message={state.message} onRetry={retry}/>
       : <DemoClients clients={state.data.clients} currency={state.data.totals[0]?.currency ?? 'PHP'} activeCount={state.data.active_clients} onOpen={onOpen}/>}
   </section>;
@@ -114,7 +127,7 @@ function PrivateDirectory() {
     <h2 id="private-clients" className="visually-hidden">Private clients</h2>
     <div className="toolbar"><SearchField label="Find a client" value={search} onChange={value => { setSearch(value); setPage(0); }} placeholder="Search clients by name"/></div>
     <section className="card list-card" aria-label="Client directory" aria-busy={state === 'loading'}>
-      {state === 'loading' ? <><Skeleton lines={4}/><p className="visually-hidden" role="status">Loading clients…</p></>
+      {state === 'loading' ? <LoadingRegion label="Loading clients…"><RowsSkeleton rows={4} end={false}/></LoadingRegion>
         : state === 'error' ? <ErrorState message="Your client directory could not be loaded." onRetry={() => setRefresh(n => n + 1)}/>
         : contacts.length === 0 ? <EmptyState icon={Users} title={search ? 'No clients match your search' : 'No clients yet'}>{search ? 'Try a different name.' : 'Add your first client to get started.'}</EmptyState>
         : <ul className="rows">{contacts.map(contact => <li key={contact.id} className="row-item">

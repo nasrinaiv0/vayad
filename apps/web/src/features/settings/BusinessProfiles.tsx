@@ -4,6 +4,7 @@ import {isObject} from '../../lib/api';
 import {CURRENCIES} from '../../lib/draft';
 import {PAYMENT_TERMS, type Preferences} from '../../lib/preferences';
 import {workspace} from '../../utils/supabase/client';
+import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 interface Defaults {
   home_currency: Preferences['homeCurrency'];
@@ -53,7 +54,7 @@ export function BusinessProfiles({userId, onSignIn}: {userId: string | null; onS
   if (!userId) return <div className="card panel-card"><p>Sign in to manage the business profiles you belong to.</p>
     <button type="button" className="button secondary" onClick={onSignIn}>Sign in</button></div>;
   if (failed) return <ErrorState message="Business profiles could not be loaded." onRetry={() => setAttempt(n => n + 1)}/>;
-  if (!rows) return <p role="status">Loading business profiles…</p>;
+  if (!rows) return <PanelSkeleton label="Loading business profiles" rows={3}/>;
   if (rows.length === 0) return <p className="card panel-card">You don’t belong to a business workspace yet.</p>;
   return <div className="panel-stack">{rows.map(row => <BusinessDefaults key={row.id} row={row}/>)}</div>;
 }

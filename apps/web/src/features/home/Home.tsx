@@ -1,9 +1,9 @@
 import {AriesGlyph} from '../../components/ui/AriesBotIcon';
-import type {ReactNode} from 'react';
+import type {CSSProperties, ReactNode} from 'react';
 import {useState} from 'react';
-import {CalendarClock, ChevronDown, Clock, FileText, Layers, Plus, ScanLine, TrendingDown, TrendingUp, Users} from 'lucide-react';
+import {CalendarClock, ChevronDown, ChevronRight, Clock, FileText, LayoutGrid, Layers, Palette, Plus, ScanLine, TrendingDown, TrendingUp, Users} from 'lucide-react';
 import {Aries} from '../../Aries';
-import {EmptyState, ErrorState, FictionalLabel, Icon, Kpi, PageHeader, SectionHeader, Skeleton} from '../../components/ui/primitives';
+import {EmptyState, ErrorState, FictionalLabel, Icon, Kpi, PageHeader, SectionHeader} from '../../components/ui/primitives';
 import {formatBasisPoints, formatInstant, formatMinor, formatToday} from '../../lib/format';
 import type {Route} from '../../lib/router';
 import {primaryTotals, useWorkspaceData, type DemoWorkspace} from '../../lib/workspace';
@@ -11,6 +11,7 @@ import {useCountUp} from '../../lib/motion';
 import {usePreferences} from '../../lib/preferences';
 import {InvoiceRow} from '../invoices/InvoiceRow';
 import {TrendChart} from './TrendChart';
+import {HomeSkeleton} from '../../components/ui/Skeletons';
 
 interface HomeProps {
   demoActive: boolean;
@@ -36,12 +37,13 @@ export function Home({demoActive, workspaceLabel, onSwitchWorkspace, onNewInvoic
         </div>
         <Aries/>
       </div>
+      <QuickStart onOpen={onOpen}/>
     </section>;
   }
   if (state.status === 'loading') {
-    return <section aria-busy="true" aria-label="Overview loading" className="home">
+    return <section aria-label="Overview loading" className="home">
       <PageHeader title="Home" subtitle={switcher}/>
-      <div className="home-grid"><div className="card total"><Skeleton lines={3}/></div><div className="kpis">{[0, 1, 2, 3].map(i => <div className="kpi" key={i}><Skeleton lines={2}/></div>)}</div></div>
+      <HomeSkeleton/>
     </section>;
   }
   if (state.status === 'error') return <section className="home"><PageHeader title="Home" subtitle={switcher}/><ErrorState message={state.message} onRetry={retry}/></section>;
@@ -119,5 +121,25 @@ function Overview({data, switcher, newButton, onNewInvoice, onOpen}: {data: Demo
         </dl>
       </section>
     </div>
+  </section>;
+}
+
+/** Next steps for a new workspace, each leading somewhere the welcome card does not. */
+const QUICK_START: ReadonlyArray<{icon: typeof Palette; title: string; detail: string; route: Route}> = [
+  {icon: Palette, title: 'Choose your invoice design', detail: 'A premium design made for your brand', route: {view: 'welcome'}},
+  {icon: Users, title: 'Add your clients', detail: 'Reuse their details on every invoice', route: {view: 'clients'}},
+  {icon: LayoutGrid, title: 'Explore templates', detail: 'Layouts for every kind of business', route: {view: 'templates'}},
+];
+
+function QuickStart({onOpen}: {onOpen: (route: Route) => void}) {
+  return <section className="quick-start" aria-labelledby="quick-start-title">
+    <h2 id="quick-start-title" className="block-title">Get started</h2>
+    <ul className="card grouped quick-start-list">{QUICK_START.map((item, i) => <li key={item.title} style={{'--i': i} as CSSProperties}>
+      <button type="button" className="quick-start-row" onClick={() => onOpen(item.route)}>
+        <span className="quick-start-icon"><Icon as={item.icon} size={20}/></span>
+        <span className="row-main"><strong>{item.title}</strong><small>{item.detail}</small></span>
+        <Icon as={ChevronRight} size={18}/>
+      </button>
+    </li>)}</ul>
   </section>;
 }
