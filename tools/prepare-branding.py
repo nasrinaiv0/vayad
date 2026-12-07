@@ -8,6 +8,7 @@ source scripts, proof screenshots or native resource trees to the web root.
 import hashlib
 import io
 import stat
+from struct import pack
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
@@ -22,7 +23,7 @@ PARTS = (
     (MASCOT + ".part01", 16777216, "5c3be369549be0533a202cd26d49634bb583a2687d46a3d10dbd072b6db4643a"),
     (MASCOT + ".part02", 15037352, "4ce755d7cf168409801341b160b30aa180e77b2b6a7b20007f364fdfdc375100"),
 )
-EXPECTED = {"icons": 1, "expressions": 16, "rig": 23, "hero": 4, "manifest": 1}
+EXPECTED = {"icons": 1, "favicon": 1, "expressions": 16, "rig": 23, "hero": 4, "manifest": 1}
 
 def read_exact(root, name, size, digest):
     path = root / name
@@ -68,6 +69,10 @@ def runtime_assets(entries):
     for kind, name, data in entries:
         if kind == "icons" and name == "stores/google-play-512.png":
             path, key = "branding/original/" + name, "icons"
+        elif kind == "icons" and name == "android/res/mipmap-mdpi/ic_launcher.png":
+            path, key = "favicon.ico", "favicon"
+            # An ICO directory with one 48 px image embeds the approved PNG unchanged.
+            data = pack("<HHHBBBBHHII", 0, 1, 1, 48, 48, 0, 0, 1, 32, len(data), 22) + data
         elif kind == "aries" and name.startswith("assets/expressions/") and name.endswith(".webp"):
             path, key = "mascots/aries/" + name, "expressions"
         elif kind == "aries" and name.startswith("assets/rig/") and name.endswith(".webp"):
