@@ -25,7 +25,8 @@
       "codex/autopilot-ledger-integrity": false,
       "codex/workspace-settings": false,
       "claude/onboarding-premium-templates": false,
-      "claude/settings-fullscreen": false
+      "claude/settings-fullscreen": false,
+      "codex/private-invoice-issuance": false
     }
   },
   "headers": [

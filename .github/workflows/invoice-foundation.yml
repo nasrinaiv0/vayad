@@ -65,10 +65,12 @@ jobs:
         run: |
           sudo systemctl start postgresql
           sudo -u postgres createdb vayad_isolation
-          for file in supabase/tests/bootstrap.sql supabase/migrations/*.sql supabase/tests/personal-drafts.sql supabase/tests/automation.sql supabase/tests/automation-tenancy.sql supabase/tests/workspace-settings.sql supabase/tests/privacy-requests.sql supabase/tests/account-assurance.sql supabase/tests/recurring-drafts.sql supabase/tests/personal-records-export.sql supabase/tests/recurring-draft-runner-access.sql supabase/tests/business-profiles.sql; do
+          for file in supabase/tests/bootstrap.sql supabase/migrations/*.sql supabase/tests/personal-drafts.sql supabase/tests/automation.sql supabase/tests/automation-tenancy.sql supabase/tests/workspace-settings.sql supabase/tests/privacy-requests.sql supabase/tests/account-assurance.sql supabase/tests/recurring-drafts.sql supabase/tests/personal-records-export.sql supabase/tests/recurring-draft-runner-access.sql supabase/tests/business-profiles.sql supabase/tests/invoice-issuance.sql; do
             sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_isolation < "$file"
           done
       - name: Two workers race for the same job queue (SKIP LOCKED)
         run: sudo -u postgres bash supabase/tests/automation-race.sh -d vayad_isolation
       - name: Verify concurrent recurring draft workers cannot duplicate an occurrence
         run: sudo -u postgres bash supabase/tests/recurring-drafts-race.sh -d vayad_isolation
+      - name: Verify concurrent issuance reuses the committed invoice
+        run: sudo -u postgres bash supabase/tests/invoice-issuance-race.sh -d vayad_isolation
