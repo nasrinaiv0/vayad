@@ -251,16 +251,14 @@ def _default_post(url: str, body: bytes, headers: dict[str, str], timeout: float
 # Leave time for identity, quota reservation and the local fallback inside the function limit.
 GENERATION_TIMEOUT_S = 18.0
 DEFAULT_MODELS = ("anthropic/claude-sonnet-5.5", "openai/gpt-4o")
-MODEL_SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,47}/[a-z0-9][a-z0-9.:-]{0,79}")
 
 
 def configured_models(value: str) -> tuple[str, ...]:
     if not value:
         return DEFAULT_MODELS
     models = tuple(model.strip() for model in value.split(","))
-    if len(models) > 3 or not all(MODEL_SLUG.fullmatch(model) for model in models):
-        log.warning("ignoring an invalid VAYAD_OPENROUTER_MODELS value")
-        return DEFAULT_MODELS
+    if models != tuple(model for model in DEFAULT_MODELS if model in models):
+        raise ValueError("Design model configuration is outside the approved routing")
     return models
 
 
@@ -269,6 +267,8 @@ def openrouter_designs(
     post: Post = _default_post,
 ) -> list[TemplateSpec]:
     """Ask OpenRouter for designs; return only those that pass validation (raises if none do)."""
+    if not models or models != configured_models(",".join(models)):
+        raise ValueError("Design model configuration is outside the approved routing")
     payload = {
         "models": list(models),
         "provider": {"data_collection": "deny", "zdr": True},
@@ -289,7 +289,7 @@ def openrouter_designs(
         raise TypeError("Unexpected response shape")
     start, end = content.find("{"), content.rfind("}")
     parsed = json.loads(content[start:end + 1])
-    items = parsed.get("designs") if isinstance(parsed, dict) else None
+    items = parsed["designs"] if isinstance(parsed, dict) and parsed.keys() == {"designs"} else None
     if not isinstance(items, list):
         raise TypeError("Unexpected response shape")
     designs: list[TemplateSpec] = []
@@ -346,12 +346,12 @@ def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default
     if not database_url:
         return DesignSet(source="built_in", designs=built_in(brief), note=unavailable)
     try:
+        models = configured_models(settings.get("VAYAD_OPENROUTER_MODELS", ""))
         reservation = reserve_design_attempt(database_url, requester)
         if reservation != "allowed":
             note = ("Generation limit reached for this hour; showing the Vayad premium collection"
                     if reservation == "account_limit" else unavailable)
             return DesignSet(source="built_in", designs=built_in(brief), note=note)
-        models = configured_models(settings.get("VAYAD_OPENROUTER_MODELS", ""))
         return DesignSet(source="openrouter",
                          designs=openrouter_designs(brief, key=key, models=models, post=post),
                          note="Generated for your business category and brand colours")

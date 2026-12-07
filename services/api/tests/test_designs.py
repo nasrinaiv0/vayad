@@ -135,10 +135,8 @@ def test_baseline_without_quota_schema_cannot_call_provider(quota_db: MagicMock)
 
 
 @pytest.mark.parametrize(("setting", "expected"), [
-    (" openai/gpt-4o , anthropic/claude-sonnet-5.5 ", ["openai/gpt-4o", "anthropic/claude-sonnet-5.5"]),
-    ("a/b,,c/d", ["anthropic/claude-sonnet-5.5", "openai/gpt-4o"]),
-    ("a/b?query=x", ["anthropic/claude-sonnet-5.5", "openai/gpt-4o"]),
-    ("a/b,c/d,e/f,g/h", ["anthropic/claude-sonnet-5.5", "openai/gpt-4o"]),
+    (" anthropic/claude-sonnet-5.5 , openai/gpt-4o ", ["anthropic/claude-sonnet-5.5", "openai/gpt-4o"]),
+    ("anthropic/claude-sonnet-5.5", ["anthropic/claude-sonnet-5.5"]),
 ])
 def test_model_settings_cannot_override_privacy_policy(
     quota_db: MagicMock, setting: str, expected: list[str],
@@ -150,6 +148,21 @@ def test_model_settings_cannot_override_privacy_policy(
     body = json.loads(provider.call_args.args[1])
     assert body["models"] == expected
     assert body["provider"] == {"data_collection": "deny", "zdr": True}
+
+
+@pytest.mark.parametrize("setting", [
+    "a/b",
+    "a/b,,c/d",
+    "a/b?query=x",
+    "openai/gpt-4o,anthropic/claude-sonnet-5.5",
+    "openai/gpt-4o,openai/gpt-4o",
+])
+def test_unapproved_model_config_spends_no_quota(quota_db: MagicMock, setting: str) -> None:
+    provider = MagicMock()
+    config = QUOTA_ENV | {"VAYAD_OPENROUTER_MODELS": setting}
+    assert generate(BRIEF, requester=REQUESTER, post=provider, env=config).source == "built_in"
+    quota_db.__enter__.assert_not_called()
+    provider.assert_not_called()
 
 
 def test_provider_transport_does_not_follow_redirects(monkeypatch: pytest.MonkeyPatch) -> None:
