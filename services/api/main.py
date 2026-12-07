@@ -1,8 +1,4 @@
-"""Vayad API: stateless draft calculations, automation previews and verified identity.
-
-No invoice storage, issuance, sending or payment collection is exposed over HTTP yet;
-those require the durable database wiring and owner approval (see docs/vayad).
-"""
+"""Draft calculations, automation previews, verified identity and internal draft scheduling."""
 import os
 import re
 from typing import Literal
@@ -19,6 +15,7 @@ from .automation import Action, Occurrence, RuleDefinition, choose, example_rule
 from .demo import DemoWorkspace, demo_workspace
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
 from .invoicing import InvoiceDraftInput, InvoiceTotals, TotalsError, compute_totals
+from .recurring_runtime import router as recurring_runtime_router
 from .settings_policy import router as settings_policy_router
 from .templates import router
 
@@ -84,6 +81,7 @@ class BoundedRequests:
 
 app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
               redoc_url=None, openapi_url=None, redirect_slashes=False)
+app.include_router(recurring_runtime_router)
 app.add_middleware(BoundedRequests)
 allowed_hosts = ["localhost", "127.0.0.1"]
 if os.getenv("VERCEL") == "1":

@@ -81,13 +81,15 @@ class Engine:
                 now: datetime) -> str:
         with self.store.transaction() as s:
             self._require_role(s, workspace_id, actor, {"owner", "admin"})
-            version_id = "rv_" + rule.digest()[:24]
+            digest = rule.digest()
+            version_id = "rv_" + hashlib.sha256(f"{workspace_id}:{digest}".encode()).hexdigest()[:24]
             if version_id not in s.rule_versions:
-                s.rule_versions[version_id] = {"workspace_id": workspace_id, "rule": rule,
+                s.rule_versions[version_id] = {"workspace_id": workspace_id,
+                                               "rule": rule.model_copy(deep=True),
                                                "approved_by": actor, "approved_at": now,
                                                "status": "active"}
             self.store.audit(s, workspace_id=workspace_id, actor=actor, action="rule.approve",
-                             at=now, detail={"version": version_id, "digest": rule.digest()})
+                             at=now, detail={"version": version_id, "digest": digest})
             return version_id
 
     def assign(self, workspace_id: str, invoice_id: str, version_id: str, connection_id: str,

@@ -1,0 +1,67 @@
+from unittest.mock import MagicMock
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from services.api.main import app
+
+PATH = "/api/v1/automation/internal/recurring-drafts"
+SECRET = "fixture" * 6
+DB = "postgresql://runner:fictional-password@postgres.example.test/vayad?sslmode=disable"
+HEADERS = {"Authorization": f"Bearer {SECRET}"}
+
+
+def test_blank_credentials_and_untrusted_requests_never_open_database(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    connect = MagicMock()
+    monkeypatch.setattr(psycopg, "connect", connect)
+    monkeypatch.setenv("CRON_SECRET", "")
+    monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", DB)
+    with TestClient(app, base_url="http://localhost") as client:
+        assert client.get(PATH, headers=HEADERS).status_code == 503
+        monkeypatch.setenv("CRON_SECRET", SECRET)
+        assert client.get(PATH).status_code == 401
+        assert client.get(PATH, headers={"Authorization": "Bearer mistaken"}).status_code == 401
+        assert client.get(PATH, headers=[(b"authorization", b"Bearer \xff")]).status_code == 401
+        monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", "")
+        assert client.get(PATH, headers=HEADERS).status_code == 503
+        monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", "postgresql:///local")
+        assert client.get(PATH, headers=HEADERS).status_code == 503
+    connect.assert_not_called()
+
+
+def test_authorized_run_uses_only_the_fixed_database_operation(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CRON_SECRET", SECRET)
+    monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", DB)
+    connect = MagicMock()
+    db = connect.return_value.__enter__.return_value
+    db.execute.return_value.fetchone.return_value = (2,)
+    monkeypatch.setattr(psycopg, "connect", connect)
+    with TestClient(app, base_url="http://localhost") as client:
+        response = client.get(PATH + "?at=9999-01-01", headers=HEADERS)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"drafts_created": 2}
+    connect.assert_called_once_with(DB, sslmode="verify-full", sslrootcert="system",
+                                    gssencmode="disable", connect_timeout=5,
+                                    application_name="vayad-recurring-scheduler")
+    assert [item.args for item in db.execute.call_args_list] == [
+        ("set local statement_timeout = '8s'",), ("set local lock_timeout = '3s'",),
+        ("select vayad_private.run_recurring_drafts_now()",),
+    ]
+
+
+def test_database_failure_does_not_disclose_credentials(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv("CRON_SECRET", SECRET)
+    monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", DB)
+    monkeypatch.setattr(psycopg, "connect", MagicMock(
+        side_effect=psycopg.OperationalError(DB)))
+    with TestClient(app, base_url="http://localhost") as client:
+        response = client.get(PATH, headers=HEADERS)
+    assert response.status_code == 503
+    assert "fictional-password" not in response.text + caplog.text
+    assert "postgres.example.test" not in response.text + caplog.text

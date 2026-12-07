@@ -4,6 +4,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -299,6 +300,36 @@ def test_cross_workspace_and_unauthorized_actions_denied() -> None:
     with pytest.raises((PermissionError, ValueError)):
         w.engine.assign("ws_horizon", "inv_48", w.version, "conn_other", actor=OWNER,
                         now=manila(2027, 1, 1))
+
+
+def test_same_rule_is_approved_independently_in_each_workspace() -> None:
+    rule = example_rule()
+    w = build(rule)
+    other = "user_other"
+    with w.store.transaction() as state:
+        state.clients["cl_other"] = replace(
+            state.clients["cl_atlas"], id="cl_other", workspace_id="ws_other")
+        state.invoices["inv_other"] = replace(
+            state.invoices["inv_48"], id="inv_other", workspace_id="ws_other", client_id="cl_other")
+        state.connections["conn_other"] = replace(
+            state.connections["conn_1"], id="conn_other", workspace_id="ws_other")
+    approved_at = manila(2027, 1, 11)
+    version = w.engine.approve("ws_other", rule, actor=other, now=approved_at)
+    assert version != w.version
+    assert w.engine.approve("ws_other", rule, actor=other, now=manila(2027, 1, 12)) == version
+    with pytest.raises(PermissionError):
+        w.engine.assign("ws_other", "inv_other", w.version, "conn_other", actor=other,
+                        now=approved_at)
+    assignment = w.engine.assign("ws_other", "inv_other", version, "conn_other", actor=other,
+                                 now=approved_at)
+    assert w.store.state.assignments[assignment].rule_version_id == version
+    rule.steps[0] = rule.steps[0].model_copy(update={"name": "Unsaved change"})
+    saved = w.store.state.rule_versions
+    assert saved[version]["workspace_id"] == "ws_other"
+    assert saved[version]["approved_by"] == other
+    assert saved[version]["approved_at"] == approved_at
+    assert saved[version]["rule"].steps[0].name != rule.steps[0].name
+    assert saved[w.version]["rule"].steps[0].name != rule.steps[0].name
 
 
 def test_if_else_branch_and_acknowledgment() -> None:
