@@ -31,10 +31,21 @@ do $$ begin
     raise exception 'Atomic storage projection or retry failed';
   end if;
 end $$;
+-- Exercise scope independently of existing column-level protection.
+insert into public.workspaces(id, name, created_by)
+  values ('95000000-0000-4000-8000-000000000001', 'Synthetic workspace',
+          '91000000-0000-4000-8000-000000000002');
+grant insert(workspace_id) on public.workspace_clients to authenticated;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"aal":"aal1","session_id":"92000000-0000-4000-8000-000000000001"}',true);
 do $$ begin
+  begin
+    insert into public.workspace_clients(name, workspace_id)
+      values ('Synthetic workspace contact', '95000000-0000-4000-8000-000000000001');
+    raise exception 'Personal contact writer can create a workspace contact';
+  exception when insufficient_privilege then null; end;
   if (select count(*) from public.invoice_draft_snapshots) <> 2
     or (select count(*) from public.invoice_draft_snapshots
         where previous_draft_id = '93000000-0000-4000-8000-000000000001') <> 1

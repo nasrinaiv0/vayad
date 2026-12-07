@@ -1,6 +1,7 @@
 from datetime import UTC, date, datetime, timedelta
 from unittest.mock import MagicMock
 
+import psycopg
 import pytest
 
 from services.api import collection_worker
@@ -78,7 +79,7 @@ def test_worker_checks_heartbeat_before_processing_and_reports_idle_batches(
     db = connect.return_value.__enter__.return_value
     db.execute.return_value.fetchone.return_value = (heartbeat_available,)
     run = MagicMock(return_value={})
-    monkeypatch.setattr(collection_worker.psycopg, "connect", connect)
+    monkeypatch.setattr(psycopg, "connect", connect)
     monkeypatch.setattr(collection_worker, "run_batch", run)
     result = collection_worker.main()
     if heartbeat_available:
