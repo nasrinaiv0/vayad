@@ -160,10 +160,23 @@ def test_oauth_state_is_bound_single_use_and_expiring() -> None:
         store.begin(cfg, actor="u1", workspace_id="w1", now=NOW, redirect_allowlist=frozenset())
 
 
+USER_ID = "a0000000-0000-4000-8000-000000000001"
+SESSION_ID = "a0000000-0000-4000-8000-000000000002"
+REVOKED_SESSION_ID = "a0000000-0000-4000-8000-000000000003"
+MFA_SESSION_ID = "a0000000-0000-4000-8000-000000000004"
+WORKSPACE_ID = "a0000000-0000-4000-8000-000000000005"
+OTHER_WORKSPACE_ID = "a0000000-0000-4000-8000-000000000006"
+
+
 class Resolver:
-    def resolve(self, subject: str, session_id: str, workspace: str) -> auth.Membership | None:
-        if (subject, workspace) == ("user-1", "ws_a") and session_id != "revoked":
-            return auth.Membership(role="owner", premium=False, mfa_required=session_id == "has-mfa")
+    def resolve(self, token: str, workspace: str) -> auth.Role | None:
+        claims = jwt.decode(token, options={"verify_signature": False})
+        if claims["sub"] != USER_ID or workspace != WORKSPACE_ID:
+            return None
+        if claims["session_id"] == SESSION_ID or (
+            claims["session_id"] == MFA_SESSION_ID and claims["aal"] == "aal2"
+        ):
+            return "owner"
         return None
 
 
@@ -177,10 +190,11 @@ def _keys() -> tuple[ec.EllipticCurvePrivateKey, auth.VerifierConfig]:
 
 
 def token(private: ec.EllipticCurvePrivateKey, **over: object) -> str:
-    claims: dict[str, object] = {"sub": "user-1", "aud": "authenticated",
+    claims: dict[str, object] = {"sub": USER_ID, "aud": "authenticated",
                                  "iss": "https://fixture.supabase.co/auth/v1",
                                  "iat": int(time.time()), "exp": int(time.time()) + 300,
-                                 "session_id": "sess-1"}
+                                 "session_id": SESSION_ID, "role": "authenticated", "aal": "aal1",
+                                 "is_anonymous": False}
     claims.update(over)
     return jwt.encode(claims, private, algorithm="ES256", headers={"kid": "k1"})
 
@@ -188,23 +202,24 @@ def token(private: ec.EllipticCurvePrivateKey, **over: object) -> str:
 def test_jwt_verifier_rejects_every_unsafe_case() -> None:
     private, cfg = _keys()
     r = Resolver()
-    ok = auth.verify(token(private), "ws_a", cfg, r)
-    assert ok is not None and ok.subject == "user-1" and ok.workspace == "ws_a"
-    assert auth.verify(token(private), "ws_a", None, r) is None
-    assert auth.verify(token(private), "ws_a", cfg, None) is None
-    assert auth.verify(token(private), "ws_b", cfg, r) is None
-    assert auth.verify(token(private, session_id="revoked"), "ws_a", cfg, r) is None
-    assert auth.verify(token(private, session_id="has-mfa", aal="aal1"), "ws_a", cfg, r) is None
-    assert auth.verify(token(private, session_id="has-mfa", aal="aal2"), "ws_a", cfg, r) is not None
-    assert auth.verify(token(private, exp=int(time.time()) - 120), "ws_a", cfg, r) is None
-    assert auth.verify(token(private, aud="anon"), "ws_a", cfg, r) is None
-    assert auth.verify(token(private, iss="https://evil.example"), "ws_a", cfg, r) is None
+    ok = auth.verify(token(private), WORKSPACE_ID, cfg, r)
+    assert ok is not None and (ok.subject, ok.workspace, ok.role) == (USER_ID, WORKSPACE_ID, "owner")
+    assert auth.verify(token(private), WORKSPACE_ID, None, r) is None
+    assert auth.verify(token(private), WORKSPACE_ID, cfg, None) is None
+    assert auth.verify(token(private), OTHER_WORKSPACE_ID, cfg, r) is None
+    assert auth.verify(token(private, session_id=REVOKED_SESSION_ID), WORKSPACE_ID, cfg, r) is None
+    assert auth.verify(token(private, session_id=MFA_SESSION_ID), WORKSPACE_ID, cfg, r) is None
+    mfa_token = token(private, session_id=MFA_SESSION_ID, aal="aal2")
+    assert auth.verify(mfa_token, WORKSPACE_ID, cfg, r) is not None
+    assert auth.verify(token(private, exp=int(time.time()) - 1), WORKSPACE_ID, cfg, r) is None
+    assert auth.verify(token(private, aud="anon"), WORKSPACE_ID, cfg, r) is None
+    assert auth.verify(token(private, iss="https://evil.example"), WORKSPACE_ID, cfg, r) is None
     other = ec.generate_private_key(ec.SECP256R1())
-    assert auth.verify(token(other), "ws_a", cfg, r) is None
+    assert auth.verify(token(other), WORKSPACE_ID, cfg, r) is None
     hs = jwt.encode({"sub": "user-1"}, "secret", algorithm="HS256", headers={"kid": "k1"})
-    assert auth.verify(hs, "ws_a", cfg, r) is None
+    assert auth.verify(hs, WORKSPACE_ID, cfg, r) is None
     unsigned = jwt.encode({"sub": "user-1"}, None, algorithm="none", headers={"kid": "k1"})  # type: ignore[arg-type]
-    assert auth.verify(unsigned, "ws_a", cfg, r) is None
+    assert auth.verify(unsigned, WORKSPACE_ID, cfg, r) is None
     with pytest.raises(ValueError):
         auth.load_jwks(json.dumps({"keys": [{"kty": "oct", "k": "abc", "kid": "x"}]}))
 
@@ -212,7 +227,7 @@ def test_jwt_verifier_rejects_every_unsafe_case() -> None:
 def test_http_identity_populates_principal_only_when_verified() -> None:
     private, cfg = _keys()
     client = TestClient(app, base_url="http://localhost")
-    headers = {"Authorization": "Bearer " + token(private), "X-Vayad-Workspace": "ws_a"}
+    headers = {"Authorization": "Bearer " + token(private), "X-Vayad-Workspace": WORKSPACE_ID}
     assert not any(t["can_apply"] for t in client.get("/api/v1/templates",
                                                       headers=headers).json()["templates"])
     app.state.jwt_config, app.state.membership_resolver = cfg, Resolver()
@@ -220,7 +235,7 @@ def test_http_identity_populates_principal_only_when_verified() -> None:
         catalog = client.get("/api/v1/templates", headers=headers).json()["templates"]
         free = next(t for t in catalog if t["tier"] == "free")
         assert free["can_apply"] is True
-        bad = {**headers, "X-Vayad-Workspace": "ws_b"}
+        bad = {**headers, "X-Vayad-Workspace": OTHER_WORKSPACE_ID}
         assert not any(t["can_apply"] for t in client.get("/api/v1/templates",
                                                           headers=bad).json()["templates"])
     finally:

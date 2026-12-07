@@ -2,7 +2,18 @@
 create role anon;
 create role authenticated;
 create schema auth;
-create table auth.users(id uuid primary key);
+create table auth.users (
+  id uuid primary key,
+  banned_until timestamptz,
+  deleted_at timestamptz,
+  is_anonymous boolean not null default false
+);
+create table auth.sessions (
+  id uuid primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  aal text,
+  not_after timestamptz
+);
 create table auth.mfa_factors (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id),

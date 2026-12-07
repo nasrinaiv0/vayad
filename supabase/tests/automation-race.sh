@@ -82,9 +82,9 @@ echo "  leased|dispatch_pending|recovered = $summary"
 [ "$summary" = "12|8|20" ] || fail "lease recovery changed states or missed jobs ($summary)"
 sql "delete from public.automation_jobs where workspace_id = '$WS'" >/dev/null
 
-echo "3. Concurrent invoice numbering (two issuers x 25, then a rolled-back allocation)"
+echo "3. Legacy sequence lock under migration-owner access (2 x 25, then rollback)"
 allocate() { # issuer label -> allocated numbers, one short transaction each
-  { echo "set role authenticated; select set_config('request.jwt.claim.sub', '$OWNER', false);"
+  { echo "select set_config('request.jwt.claim.sub', '$OWNER', false);"
     for _ in $(seq 25); do
       echo "begin; select vayad_private.allocate_invoice_number('$WS'); select pg_sleep(0.01); commit;"
     done; } | "${PSQL[@]}" -At | grep '^INV-' || true
@@ -99,13 +99,13 @@ grep -q . "$OUT/n1" && grep -q . "$OUT/n2" || fail "one issuer allocated nothing
 cmp -s "$OUT/all" "$OUT/expected" || fail "numbers are not exactly INV-0001..INV-0050: $(diff "$OUT/all" "$OUT/expected" | head -5 | tr '\n' ' ')"
 # Issuer 1 allocates and aborts while holding the counter; issuer 2 waits and gets that number.
 PGAPPNAME=vayad-abort "${PSQL[@]}" -At > "$OUT/aborted" <<SQL &
-set role authenticated; select set_config('request.jwt.claim.sub', '$OWNER', false);
+select set_config('request.jwt.claim.sub', '$OWNER', false);
 begin; select vayad_private.allocate_invoice_number('$WS'); select pg_sleep(2); rollback;
 SQL
 a=$!
 wait_for "$(sleeping vayad-abort)" "issuer 1 to hold the counter"
 PGAPPNAME=vayad-next "${PSQL[@]}" -At > "$OUT/after" <<SQL &
-set role authenticated; select set_config('request.jwt.claim.sub', '$OWNER', false);
+select set_config('request.jwt.claim.sub', '$OWNER', false);
 select vayad_private.allocate_invoice_number('$WS');
 SQL
 b=$!

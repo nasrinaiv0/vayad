@@ -23,7 +23,7 @@ Status: built and tested on branch `claude/onboarding-premium-templates` (stacke
 ### OpenRouter (Vercel project → Environment Variables, Production and Preview, server-side only)
 - `VAYAD_OPENROUTER_API_KEY`: a key created for Vayad with a monthly credit limit set in OpenRouter.
 - `VAYAD_OPENROUTER_MODEL`: the model slug to use (pick a current model on openrouter.ai that supports JSON output).
-- Without both, Vayad uses its built-in premium collection (8 designs). Signed-in users are limited to 6 generations per hour per server instance; guests always get the built-in collection. Any failure falls back to the collection with a clear note.
+- This backend candidate also requires verified account identity, a scoped quota database login and a reviewed shared daily cap. Each account can reserve six attempts per rolling hour across all API instances. Guests and requests without an approved reservation receive the built-in collection. See [the release record](codex-readiness.md) for activation and the remaining UI integration.
 
 ## Verification (this branch)
 `uv run --locked pytest -q` (design generator: privacy of the request, validation of generated output, fallbacks, rate limit); SQL suites on fresh PostgreSQL 16 including `supabase/tests/business-profiles.sql`; Playwright `onboarding.spec.ts`, `settings-fullscreen.spec.ts` and the full suite. Native iPhone/iPad/Mac sign-in is not part of this change (the SwiftUI app still needs Sign in with Apple wired natively).

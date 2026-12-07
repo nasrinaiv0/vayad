@@ -1,32 +1,30 @@
 # Vayad for iPhone, iPad and Mac (SwiftUI)
 
-Native multiplatform app: one SwiftUI target for iOS 17+, iPadOS 17+ and macOS 14+. It uses the
-platform's own UI (tab bar, navigation stacks with large titles, search, lists, forms, pickers,
-sheets, share sheet, Swift Charts, SF Symbols, Dynamic Type, and Liquid Glass automatically when
-built with the iOS 26 / macOS 26 SDK). It talks to the same Python API as the web app; every
-financial total is computed by the service, never on device.
+The SwiftUI workspace supports iOS and iPadOS 17+ and macOS 14+. It uses the same Python API as the web app for financial calculations.
 
-## Build
+## Local build
 
-```bash
+From the repository root:
+
+```sh
 brew install xcodegen
-python3 tools/prepare-branding.py            # verifies the original branding archives
-python3 apps/apple/scripts/import_app_icon.py # copies the approved app icon into the catalog
-cd apps/apple && xcodegen generate && open Vayad.xcodeproj
+python3 tools/prepare-branding.py
+python3 apps/apple/scripts/import_app_icon.py
+cd apps/apple
+xcodegen generate
+open Vayad.xcodeproj
 ```
 
-Debug builds call `http://127.0.0.1:8765` (run `VAYAD_DEMO_FIXTURES=1 uv run uvicorn services.api.main:app --port 8765`).
-Release builds call `https://vayad.nasrinai.com`.
+Debug builds use the local API at `http://127.0.0.1:8765`. For fictional test data, run `VAYAD_DEMO_FIXTURES=1 uv run uvicorn services.api.main:app --port 8765` from the repository root.
 
-## CI (Codemagic)
+## Connect the repository to Codemagic
 
-`codemagic.yaml` at the repository root has two manual-only workflows (no triggers):
+1. In the intended Codemagic account/team, add the GitHub application for `nasrinaiv0/vayad`. When GitHub requests repository selection, limit access to Vayad. Select `codemagic.yaml` and the exact approved candidate revision for the first build.
+2. Manually run **Vayad Apple · unsigned builds and tests** (`apple-verify`). It requires no Apple signing credentials. Save the build link, commit SHA, iPhone simulator app ZIP and test result bundles. The iPad compile and Mac tests run on the same job.
+3. For a signed artifact, import an Apple Distribution certificate and matching App Store provisioning profile for `com.nasrinai.vayad` into the team's iOS code-signing settings. Keep signing material in Codemagic. Run **Vayad Apple · signed IPA artifact** (`apple-ios-archive`) after owner approval and supply the approved HTTPS API origin. The workflow exports an IPA for review. TestFlight and App Store uploads are separate release actions.
 
-- `apple-verify`: unsigned iPhone simulator build and tests, iPad simulator build, Mac build and tests.
-- `apple-testflight`: signed upload. Needs the owner's App Store Connect integration first.
+Both workflows are manual. The first macOS run is the native compile gate. Review the simulator result before spending build minutes on signing. Record Xcode version, test results and artifact names in the PR.
 
-## Status
+The app's privacy manifest declares the required reason for reading and writing its own UserDefaults preferences. Confirm the bundled manifest and the app's current data practices before completing App Store privacy answers. [Apple privacy manifest guidance](https://developer.apple.com/documentation/technotes/tn3183-adding-required-reason-api-entries-to-your-privacy-manifest)
 
-Written in a Linux session without Xcode, so it **has not been compiled yet**. The first
-`apple-verify` run is the compile gate. Expect small fixes on that first run. Sign-in, issuance,
-live email and payments stay off, matching the web app.
+[Codemagic repository connection](https://docs.codemagic.io/getting-started/adding-apps/) · [Native iOS signing](https://docs.codemagic.io/yaml-quick-start/building-a-native-ios-app/)

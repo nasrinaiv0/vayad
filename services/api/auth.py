@@ -1,19 +1,15 @@
-"""Server-side principal verification. Fails closed unless fully configured.
-
-A request carries ``Authorization: Bearer <Supabase access token>`` and
-``X-Vayad-Workspace: <workspace id>``. The token must verify against a configured public
-JWKS (asymmetric algorithms only: no ``none``/HS* key confusion), with exact issuer and
-audience, unexpired, with ``sub`` and ``session_id``. The workspace claim from the client is
-only a *request*: membership, role and premium entitlement come from the server-side
-resolver. Without JWKS/issuer configuration or a resolver, no principal is ever produced.
-"""
+"""Verify Supabase access tokens and resolve a workspace through the user's own RLS context."""
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
-from dataclasses import dataclass
-from typing import Literal, Protocol
+import time
+from contextlib import closing
+from dataclasses import dataclass, field
+from http.client import HTTPException, HTTPSConnection
+from typing import Literal, Protocol, cast
 
 import jwt
 from jwt import PyJWK
@@ -21,20 +17,19 @@ from jwt import PyJWK
 from .templates import VerifiedPrincipal
 
 ALLOWED_ALGORITHMS = ("ES256", "RS256", "EdDSA")
-WORKSPACE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+UUID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+SIGNED_TOKEN = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
+SUPABASE_ISSUER = re.compile(r"https://([a-z0-9-]+(?:\.[a-z0-9-]+)+)/auth/v1")
+PUBLISHABLE_KEY = re.compile(r"sb_publishable_[A-Za-z0-9_-]{16,128}")
+RPC_PATH = "/rest/v1/rpc/verify_workspace_identity"
+MAX_RPC_RESPONSE = 128
 Role = Literal["owner", "admin", "member", "viewer"]
-
-
-@dataclass(frozen=True)
-class Membership:
-    role: Role
-    premium: bool
-    mfa_required: bool
+log = logging.getLogger(__name__)
 
 
 class MembershipResolver(Protocol):
-    def resolve(self, subject: str, session_id: str, workspace: str) -> Membership | None:
-        """Resolve membership and the current account's verified-factor requirement."""
+    def resolve(self, token: str, workspace: str) -> Role | None:
+        """Return the current role only after checking session, MFA and workspace membership."""
 
 
 @dataclass(frozen=True)
@@ -48,22 +43,79 @@ class VerifierConfig:
     def from_env() -> VerifierConfig | None:
         issuer = os.getenv("VAYAD_JWT_ISSUER", "")
         jwks = os.getenv("VAYAD_JWKS_JSON", "")
-        if not issuer.startswith("https://") or not jwks:
+        audience = os.getenv("VAYAD_JWT_AUDIENCE", "authenticated")
+        if not issuer and not jwks:
             return None
-        return VerifierConfig(issuer, os.getenv("VAYAD_JWT_AUDIENCE", "authenticated"),
-                              load_jwks(jwks))
+        if not SUPABASE_ISSUER.fullmatch(issuer) or not jwks or not audience.strip():
+            log.warning("Invalid workspace identity JWT configuration")
+            return None
+        try:
+            return VerifierConfig(issuer, audience, load_jwks(jwks))
+        except (jwt.PyJWTError, ValueError, TypeError):
+            log.warning("Invalid workspace identity signing keys")
+            return None
+
+
+@dataclass(frozen=True)
+class SupabaseMembershipResolver:
+    host: str
+    publishable_key: str = field(repr=False)
+
+    @staticmethod
+    def from_env(config: VerifierConfig | None) -> SupabaseMembershipResolver | None:
+        key = os.getenv("VAYAD_SUPABASE_PUBLISHABLE_KEY", "")
+        if config is None or not key:
+            return None
+        origin = SUPABASE_ISSUER.fullmatch(config.issuer)
+        if origin is None or not PUBLISHABLE_KEY.fullmatch(key):
+            log.warning("Invalid workspace identity Data API configuration")
+            return None
+        return SupabaseMembershipResolver(origin[1], key)
+
+    def resolve(self, token: str, workspace: str) -> Role | None:
+        # Use TLS directly to the configured project. HTTPConnection does not follow redirects.
+        try:
+            with closing(HTTPSConnection(self.host, timeout=3)) as conn:
+                conn.request("POST", RPC_PATH, body=json.dumps({"requested_workspace": workspace}),
+                             headers={"Authorization": f"Bearer {token}",
+                                      "apikey": self.publishable_key, "Accept": "application/json",
+                                      "Content-Type": "application/json"})
+                with conn.getresponse() as response:
+                    if response.status != 200:
+                        log.warning("Workspace identity lookup returned HTTP %d", response.status)
+                        return None
+                    if response.headers.get_content_type() != "application/json":
+                        return None
+                    data = response.read(MAX_RPC_RESPONSE + 1)
+        except (HTTPException, OSError) as exc:
+            log.warning("Workspace identity lookup failed (%s)", type(exc).__name__)
+            return None
+        if len(data) > MAX_RPC_RESPONSE:
+            return None
+        try:
+            role = json.loads(data)
+        except ValueError:
+            return None
+        if role in ("owner", "admin", "member", "viewer"):
+            return cast(Role, role)
+        return None
 
 
 def load_jwks(raw: str) -> dict[str, PyJWK]:
     data = json.loads(raw)
+    if not isinstance(data, dict) or not isinstance(data.get("keys"), list):
+        raise TypeError("Invalid JWKS")
     keys: dict[str, PyJWK] = {}
-    for item in data.get("keys", []):
-        if item.get("kty") == "oct" or "d" in item:
+    for item in data["keys"]:
+        if not isinstance(item, dict) or item.get("kty") not in ("EC", "RSA", "OKP") or "d" in item:
             raise ValueError("JWKS must contain public asymmetric keys only")
+        kid = item.get("kid")
+        if not isinstance(kid, str) or not kid or kid in keys or item.get("use", "sig") != "sig":
+            raise ValueError("Invalid JWKS key ID or use")
         key = PyJWK(item)
-        if key.algorithm_name not in ALLOWED_ALGORITHMS or not item.get("kid"):
+        if key.algorithm_name not in ALLOWED_ALGORITHMS:
             raise ValueError("Unsupported JWKS key")
-        keys[item["kid"]] = key
+        keys[kid] = key
     if not keys:
         raise ValueError("Empty JWKS")
     return keys
@@ -71,23 +123,34 @@ def load_jwks(raw: str) -> dict[str, PyJWK]:
 
 def verify(token: str, workspace: str, config: VerifierConfig | None,
            resolver: MembershipResolver | None) -> VerifiedPrincipal | None:
-    if config is None or resolver is None or not WORKSPACE_ID.fullmatch(workspace):
+    if config is None or resolver is None or not (
+        workspace == "personal" or UUID.fullmatch(workspace)
+    ) or len(token) >= 8192 or not SIGNED_TOKEN.fullmatch(token):
         return None
     try:
         header = jwt.get_unverified_header(token)
-        key = config.keys.get(str(header.get("kid", "")))
+        kid = header.get("kid")
+        key = config.keys.get(kid) if isinstance(kid, str) else None
         if key is None or header.get("alg") != key.algorithm_name:
             return None
         claims = jwt.decode(token, key.key, algorithms=[key.algorithm_name],
                             audience=config.audience, issuer=config.issuer,
                             leeway=config.leeway_seconds,
-                            options={"require": ["exp", "iat", "sub", "iss", "aud"]})
-    except (jwt.PyJWTError, ValueError, TypeError):
+                            options={"require": ["exp", "iat", "sub", "iss", "aud", "session_id"],
+                                     "strict_aud": True})
+    except (jwt.PyJWTError, ValueError, TypeError, OverflowError):
         return None
-    subject, session = claims.get("sub"), claims.get("session_id")
-    if not isinstance(subject, str) or not subject or not isinstance(session, str) or not session:
+    subject, session = claims["sub"], claims["session_id"]
+    if (not isinstance(subject, str) or not UUID.fullmatch(subject)
+            or not isinstance(session, str) or not UUID.fullmatch(session)
+            or type(claims["exp"]) is not int or claims["exp"] <= time.time()
+            or type(claims["iat"]) is not int
+            or claims.get("role") != "authenticated" or claims.get("is_anonymous") is not False
+            or claims.get("aal") not in ("aal1", "aal2")):
         return None
-    membership = resolver.resolve(subject, session, workspace)
-    if membership is None or (membership.mfa_required and claims.get("aal") != "aal2"):
+    subject, workspace = subject.lower(), workspace.lower()
+    role = resolver.resolve(token, workspace)
+    if role is None:
         return None
-    return VerifiedPrincipal(subject=subject, workspace=workspace, premium=membership.premium)
+    scope = f"personal:{subject}" if workspace == "personal" else workspace
+    return VerifiedPrincipal(subject=subject, workspace=scope, premium=False, role=role)

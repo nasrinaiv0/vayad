@@ -17,6 +17,8 @@ insert into public.workspace_members values ('$workspace', '$actor', 'admin');
 insert into public.workspace_clients(id, owner_id, workspace_id, name, email)
   values ('$client', '$actor', '$workspace', 'Fixture client', 'race@example.test');
 insert into public.invoice_sequences(workspace_id) values ('$workspace');
+insert into vayad_private.workspace_issuance_releases(workspace_id, market, review_reference, expires_at)
+  values ('$workspace', 'PH', 'Fictional test clearance', clock_timestamp() + interval '1 hour');
 SQL
 
 (

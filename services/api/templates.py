@@ -81,6 +81,7 @@ class VerifiedPrincipal:
     subject: str
     workspace: str
     premium: bool
+    role: Literal["owner", "admin", "member", "viewer"] | None = None
 
 
 def principal(request: Request) -> VerifiedPrincipal | None:

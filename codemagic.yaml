@@ -1,78 +1,113 @@
-# Codemagic workflows for the native Apple app (apps/apple).
-# There is deliberately NO `triggering` section: pushes and pull requests never start a build.
-# Every run is started manually from the Codemagic dashboard, so no build minutes are spent
-# without the owner's decision.
+# Workflows start manually from Codemagic. Keep webhooks and automatic triggers disabled.
+definitions:
+  scripts:
+    - &prepare_apple
+      name: Verify branding and generate the Xcode project
+      script: |
+        set -euo pipefail
+        xcodebuild -version
+        python3 tools/prepare-branding.py
+        python3 apps/apple/scripts/import_app_icon.py
+        command -v xcodegen >/dev/null || brew install xcodegen
+        cd apps/apple
+        xcodegen generate
+
 workflows:
   apple-verify:
-    name: Vayad Apple · verify (unsigned build and tests)
+    name: Vayad Apple · unsigned builds and tests
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
       xcode: latest
     scripts:
-      - name: Verify original branding archives and import the approved app icon
+      - *prepare_apple
+      - name: Verify iPhone, iPad and Mac and package the iPhone simulator app
         script: |
-          python3 tools/prepare-branding.py
-          python3 apps/apple/scripts/import_app_icon.py
-      - name: Generate the Xcode project (XcodeGen)
-        script: |
-          brew install xcodegen
-          cd apps/apple && xcodegen generate
-      - name: iPhone simulator · build and unit tests
-        script: |
-          set -o pipefail
+          set -euo pipefail
           cd apps/apple
-          SIM=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [0-9A-Za-z ]+' | sed 's/ *$//')
+          mkdir -p build
+
+          simulator_id() {
+            xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          family = sys.argv[1] + " "
+          devices = json.load(sys.stdin)["devices"]
+          ios = ".iOS-"
+          runtimes = sorted(
+              (key for key in devices if ios in key),
+              key=lambda key: tuple(map(int, key.split(ios)[1].split("-"))),
+              reverse=True,
+          )
+          for runtime in runtimes:
+              for device in devices[runtime]:
+                  if device["name"].startswith(family) and device["isAvailable"]:
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit(f"No available {family.strip()} simulator")
+          ' "$1"
+          }
+
+          iphone_id=$(simulator_id iPhone)
+          ipad_id=$(simulator_id iPad)
           xcodebuild test -project Vayad.xcodeproj -scheme Vayad \
-            -destination "platform=iOS Simulator,name=$SIM" \
-            -resultBundlePath build/iphone.xcresult CODE_SIGNING_ALLOWED=NO | xcpretty
-      - name: iPad simulator · build
-        script: |
-          set -o pipefail
-          cd apps/apple
-          IPAD=$(xcrun simctl list devices available | grep -m1 -oE 'iPad [0-9A-Za-z ()-]+' | sed 's/ *(.*$//; s/ *$//')
+            -destination "platform=iOS Simulator,id=$iphone_id" \
+            -derivedDataPath build/iphone -resultBundlePath build/iphone.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+          ditto -c -k --keepParent build/iphone/Build/Products/Debug-iphonesimulator/Vayad.app \
+            build/Vayad-iphonesimulator.zip
+
           xcodebuild build -project Vayad.xcodeproj -scheme Vayad \
-            -destination "platform=iOS Simulator,name=$IPAD" CODE_SIGNING_ALLOWED=NO | xcpretty
-      - name: Mac · build and unit tests
-        script: |
-          set -o pipefail
-          cd apps/apple
-          xcodebuild test -project Vayad.xcodeproj -scheme Vayad -destination 'platform=macOS' \
-            -resultBundlePath build/macos.xcresult CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO | xcpretty
+            -destination "platform=iOS Simulator,id=$ipad_id" \
+            -derivedDataPath build/ipad CODE_SIGNING_ALLOWED=NO
+
+          xcodebuild test -project Vayad.xcodeproj -scheme Vayad \
+            -destination 'platform=macOS' -derivedDataPath build/mac \
+            -resultBundlePath build/macos.xcresult CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
     artifacts:
+      - apps/apple/build/Vayad-iphonesimulator.zip
       - apps/apple/build/*.xcresult
 
-  apple-testflight:
-    name: Vayad Apple · TestFlight upload (owner approval required)
-    # Requires the owner to add an App Store Connect API key integration in Codemagic and to
-    # replace the integration name below. Never run before legal, privacy and store review.
+  apple-ios-archive:
+    name: Vayad Apple · signed IPA artifact
     instance_type: mac_mini_m2
     max_build_duration: 60
-    integrations:
-      app_store_connect: OWNER_APP_STORE_CONNECT_INTEGRATION
+    inputs:
+      api_base_url:
+        description: Approved HTTPS API origin for the signed build
+        type: string
     environment:
       xcode: latest
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.nasrinai.vayad
       vars:
-        VAYAD_API_BASE_URL: https://vayad.nasrinai.com
+        VAYAD_API_BASE_URL: ${{ inputs.api_base_url }}
     scripts:
-      - name: Verify branding and import the app icon
+      - name: Validate the selected API origin and build number
         script: |
-          python3 tools/prepare-branding.py
-          python3 apps/apple/scripts/import_app_icon.py
-      - name: Generate the Xcode project
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re
+
+          origin = os.environ.get("VAYAD_API_BASE_URL", "")
+          if not re.fullmatch(r"https://(?:[A-Za-z0-9-]+\.)+[A-Za-z0-9-]+", origin):
+              raise SystemExit("Enter an HTTPS origin with no path, query, or credentials.")
+          if not re.fullmatch(r"[1-9][0-9]*", os.environ.get("BUILD_NUMBER", "")):
+              raise SystemExit("Codemagic must supply a positive BUILD_NUMBER.")
+          PY
+      - *prepare_apple
+      - name: Sign and export the iOS IPA
         script: |
-          brew install xcodegen
-          cd apps/apple && xcodegen generate
-      - name: Apply signing profiles
-        script: xcode-project use-profiles --project apps/apple/Vayad.xcodeproj
-      - name: Build the iOS archive
-        script: xcode-project build-ipa --project apps/apple/Vayad.xcodeproj --scheme Vayad
+          set -euo pipefail
+          xcode-project use-profiles --project apps/apple/Vayad.xcodeproj
+          xcode-project build-ipa --project apps/apple/Vayad.xcodeproj --scheme Vayad \
+            --archive-xcargs "VAYAD_API_BASE_URL=$VAYAD_API_BASE_URL CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
+
+          shopt -s nullglob
+          packages=(build/ios/ipa/*.ipa)
+          if [[ ${#packages[@]} -ne 1 ]]; then
+            echo "Expected one signed IPA in build/ios/ipa." >&2
+            exit 1
+          fi
     artifacts:
       - build/ios/ipa/*.ipa
-    publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_testflight: false

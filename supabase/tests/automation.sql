@@ -84,8 +84,10 @@ do $$ begin
     update public.automation_assignments set status = 'completed' where id = 'a5000000-0000-4000-8000-000000000001';
     raise exception 'Owner could mark a workflow completed directly';
   exception when insufficient_privilege or check_violation then null; end;
-  if vayad_private.allocate_invoice_number('aaaaaaaa-0000-4000-8000-000000000001') <> 'INV-0001' then raise exception 'First number wrong'; end if;
-  if vayad_private.allocate_invoice_number('aaaaaaaa-0000-4000-8000-000000000001') <> 'INV-0002' then raise exception 'Numbering not sequential'; end if;
+  begin
+    perform vayad_private.allocate_invoice_number('aaaaaaaa-0000-4000-8000-000000000001');
+    raise exception 'Owner A allocated a number without issuing an invoice';
+  exception when insufficient_privilege then null; end;
   begin
     perform vayad_private.allocate_invoice_number('bbbbbbbb-0000-4000-8000-000000000002');
     raise exception 'Owner A allocated a number in workspace B';

@@ -15,14 +15,16 @@ import json
 import logging
 import os
 import re
-import threading
-import time
-import urllib.error
-import urllib.request
 from collections.abc import Callable
+from contextlib import closing
+from http.client import HTTPException, HTTPSConnection
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
+from uuid import UUID
 
+import psycopg
 from fastapi import APIRouter, Request
+from psycopg.conninfo import conninfo_to_dict
 from pydantic import Field, StringConstraints, ValidationError, field_validator
 
 from .domain import StrictModel
@@ -204,6 +206,7 @@ def built_in(brief: DesignBrief) -> list[TemplateSpec]:
 # ---- OpenRouter -----------------------------------------------------------------------------------
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+MAX_RESPONSE_BYTES = 512_000
 Post = Callable[[str, bytes, dict[str, str], float], bytes]
 
 SYSTEM_PROMPT = """You design premium, print-quality invoice templates for Vayad.
@@ -232,10 +235,17 @@ Never include words, letters, numbers meant to be read, names, URLs, images or e
 
 
 def _default_post(url: str, body: bytes, headers: dict[str, str], timeout: float) -> bytes:
-    request = urllib.request.Request(url, data=body, headers=headers, method="POST")
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        data: bytes = response.read(512_000)
-        return data
+    target = urlsplit(url)
+    # Send one request to the provider and never forward its credentials on redirects.
+    with closing(HTTPSConnection(target.netloc, timeout=timeout)) as connection:
+        connection.request("POST", target.path, body=body, headers=headers)
+        with connection.getresponse() as response:
+            if response.status != 200:
+                raise ValueError("Unexpected design provider status")
+            data = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(data) > MAX_RESPONSE_BYTES:
+                raise ValueError("Design provider response exceeds the size limit")
+            return data
 
 
 def openrouter_designs(brief: DesignBrief, *, key: str, model: str, post: Post = _default_post) -> list[TemplateSpec]:
@@ -258,7 +268,8 @@ def openrouter_designs(brief: DesignBrief, *, key: str, model: str, post: Post =
     if not isinstance(content, str):
         raise TypeError("Unexpected response shape")
     start, end = content.find("{"), content.rfind("}")
-    items = json.loads(content[start:end + 1]).get("designs", [])
+    parsed = json.loads(content[start:end + 1])
+    items = parsed.get("designs") if isinstance(parsed, dict) else None
     if not isinstance(items, list):
         raise TypeError("Unexpected response shape")
     designs: list[TemplateSpec] = []
@@ -274,30 +285,35 @@ def openrouter_designs(brief: DesignBrief, *, key: str, model: str, post: Post =
 
 # ---- Endpoint -------------------------------------------------------------------------------------
 
-class _Limiter:
-    """Best-effort per-requester cap on paid generations (per process)."""
-
-    def __init__(self, limit: int, window: float) -> None:
-        self.limit, self.window = limit, window
-        self._lock = threading.Lock()
-        self._hits: dict[str, list[float]] = {}
-
-    def allow(self, key: str, now: float) -> bool:
-        with self._lock:
-            recent = [t for t in self._hits.get(key, []) if now - t < self.window]
-            if len(recent) >= self.limit:
-                self._hits[key] = recent
-                return False
-            self._hits[key] = recent + [now]
-            return True
-
-
-limiter = _Limiter(limit=6, window=3600.0)
 router = APIRouter()
 
 
+def reserve_design_attempt(database_url: str, requester: str) -> str:
+    subject = UUID(requester)
+    if not database_url.startswith(("postgresql://", "postgres://")):
+        raise ValueError("A design quota database URI is required")
+    host = conninfo_to_dict(database_url).get("host")
+    if not isinstance(host, str) or not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*", host):
+        raise ValueError("A single PostgreSQL hostname is required")
+    with psycopg.connect(database_url, sslmode="verify-full", sslrootcert="system",
+                         gssencmode="disable", connect_timeout=4, prepare_threshold=None,
+                         application_name="vayad-design-quota") as db:
+        db.execute("set transaction isolation level read committed")
+        db.execute("set local statement_timeout = '2s'")
+        db.execute("set local lock_timeout = '1s'")
+        row = db.execute(
+            "select case when session_user = 'vayad_design_api' then "
+            "vayad_private.reserve_design_attempt(%s) end", (subject,),
+        ).fetchone()
+        if row is None or row[0] not in ("allowed", "account_limit", "service_limit", "disabled"):
+            raise psycopg.DatabaseError("Invalid design quota result")
+        result: str = row[0]
+    # The context manager has committed the reservation before the provider can be called.
+    return result
+
+
 def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default_post,
-             env: dict[str, str] | None = None, now: float | None = None) -> DesignSet:
+             env: dict[str, str] | None = None) -> DesignSet:
     settings = os.environ if env is None else env
     key, model = settings.get("VAYAD_OPENROUTER_API_KEY", ""), settings.get("VAYAD_OPENROUTER_MODEL", "")
     if not key or not model:
@@ -305,16 +321,21 @@ def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default
     if requester is None:
         return DesignSet(source="built_in", designs=built_in(brief),
                          note="Sign in to generate new designs; showing the Vayad premium collection")
-    if not limiter.allow(requester, time.monotonic() if now is None else now):
-        return DesignSet(source="built_in", designs=built_in(brief),
-                         note="Generation limit reached for this hour; showing the Vayad premium collection")
+    database_url = settings.get("VAYAD_DESIGN_QUOTA_DATABASE_URL", "").strip()
+    unavailable = "The design service is unavailable; showing the Vayad premium collection"
+    if not database_url:
+        return DesignSet(source="built_in", designs=built_in(brief), note=unavailable)
     try:
+        reservation = reserve_design_attempt(database_url, requester)
+        if reservation != "allowed":
+            note = ("Generation limit reached for this hour; showing the Vayad premium collection"
+                    if reservation == "account_limit" else unavailable)
+            return DesignSet(source="built_in", designs=built_in(brief), note=note)
         return DesignSet(source="openrouter", designs=openrouter_designs(brief, key=key, model=model, post=post),
                          note="Generated for your business category and brand colours")
-    except (urllib.error.URLError, TimeoutError, ValueError, TypeError, KeyError, IndexError) as exc:
+    except (psycopg.Error, OSError, HTTPException, ValueError, TypeError, KeyError, IndexError, RecursionError) as exc:
         log.warning("design generation fell back to the built-in collection", extra={"error_type": type(exc).__name__})
-        return DesignSet(source="built_in", designs=built_in(brief),
-                         note="The design service is unavailable; showing the Vayad premium collection")
+        return DesignSet(source="built_in", designs=built_in(brief), note=unavailable)
 
 
 @router.post("/api/v1/designs/generate", operation_id="generateDesigns")

@@ -6,6 +6,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -83,7 +84,6 @@ class BoundedRequests:
 app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
               redoc_url=None, openapi_url=None, redirect_slashes=False)
 app.include_router(recurring_runtime_router)
-app.add_middleware(BoundedRequests)
 allowed_hosts = ["localhost", "127.0.0.1"]
 if os.getenv("VERCEL") == "1":
     host_keys = ["VERCEL_URL", "VERCEL_BRANCH_URL"]
@@ -94,20 +94,26 @@ if os.getenv("VERCEL") == "1":
         host = os.getenv(key, "")
         if re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", host):
             allowed_hosts.append(host)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 app.state.jwt_config = auth.VerifierConfig.from_env()
-app.state.membership_resolver = None  # durable membership store not wired: fail closed
+app.state.membership_resolver = auth.SupabaseMembershipResolver.from_env(app.state.jwt_config)
 
 
 @app.middleware("http")
 async def verified_identity(request: Request, call_next):  # type: ignore[no-untyped-def]
     request.state.verified_principal = None
-    header = request.headers.get("authorization", "")
-    if header.startswith("Bearer ") and len(header) < 8192:
-        request.state.verified_principal = auth.verify(
-            header[7:], request.headers.get("x-vayad-workspace", ""),
-            request.app.state.jwt_config, request.app.state.membership_resolver)
+    credentials = request.headers.getlist("authorization")
+    workspaces = request.headers.getlist("x-vayad-workspace")
+    if len(credentials) == len(workspaces) == 1 and len(credentials[0]) < 8192:
+        scheme, _, token = credentials[0].partition(" ")
+        if scheme.lower() == "bearer" and token:
+            request.state.verified_principal = await run_in_threadpool(
+                auth.verify, token, workspaces[0], request.app.state.jwt_config,
+                request.app.state.membership_resolver)
     return await call_next(request)
+
+
+app.add_middleware(BoundedRequests)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
 
 @app.exception_handler(RequestValidationError)
