@@ -174,3 +174,28 @@ the existing partial-save and issuance currency boundaries. Claude Opus owns bin
 adding any approved application translations. Expand the API's three legal
 review drafts to describe the current behavior, data handling, export, and
 retention and identify approval prerequisites.
+
+## Checkpoint 9 — deployed frontend reconciliation and scoped database connections
+
+Codex starts from draft PR #20 at `161be57fdef77b9d7862668aa099999d9fe22d70`
+against `main` at `a81c4ce3594f73f44ec7c3979f909ba897531b20`.
+The baseline passed [Invoice foundation](https://github.com/nasrinaiv0/vayad/actions/runs/47914393910)
+and [Branding review](https://github.com/nasrinaiv0/vayad/actions/runs/47914393888).
+GitHub shows no submitted reviews on PRs #16 and #20. The production alias
+now serves `938c5d87f57ac862ed4bb5f7375e580043ff170f` from PR #16.
+Bring the two Claude-authored changes since `4f57285` into the integration
+candidate as published and verify the resulting frontend with the current
+backend. Preserve their original authorship and the global deployment restriction.
+
+Read-only configuration checks still show the four Supabase migration records
+corresponding to repository migrations through 009. Vercel variable inventory
+was read by key and target without decrypting values. Production declares JWT,
+design and worker variables. Preview declares browser Supabase and recurring
+worker variables. A separately verified staging database remains outstanding.
+The hosted presence of a variable establishes neither its value nor readiness.
+
+The backend scope is URI admission and PostgreSQL worker roles. Reuse the
+existing runner roles and scoped DB functions, normalize invalid configuration
+errors, preserve TLS verification and prevent use of elevated logins for worker
+operations. Use synthetic PostgreSQL credentials and configuration tests.
+No production data, provider calls, permissions or credential changes are needed.
