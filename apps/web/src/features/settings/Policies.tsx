@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react';
 import {Badge, ErrorState} from '../../components/ui/primitives';
 import {getJson, isArrayOf, isObject} from '../../lib/api';
 import type {components} from '../../schema';
+import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 export type PolicyId = 'terms-of-service' | 'privacy-policy' | 'retention';
 type PolicyDraft = components['schemas']['PolicyDraft'];
@@ -37,7 +38,7 @@ const isMarkets = (value: unknown): value is Market[] => isArrayOf(value, isMark
 export function Markets() {
   const {state, retry} = useContent('/api/v1/settings/markets', isMarkets);
   if (state.failed) return <ErrorState message="Regional availability could not be verified." onRetry={retry}/>;
-  if (!state.data) return <p role="status">Checking regional availability…</p>;
+  if (!state.data) return <PanelSkeleton label="Checking regional availability" rows={3}/>;
   return <div className="panel-stack">{state.data.map(market => <section key={market.region} className="card panel-card">
     <h2>{market.name}</h2><div><Badge>Under review</Badge></div>
     <dl className="facts"><div><dt>Tax invoice issuance</dt><dd>Unavailable</dd></div>
@@ -48,7 +49,7 @@ export function Markets() {
 export function Policy({id}: {id: PolicyId}) {
   const {state, retry} = useContent('/api/v1/settings/policies/' + id, isPolicy);
   if (state.failed) return <ErrorState message="This policy draft could not be loaded." onRetry={retry}/>;
-  if (!state.data) return <p role="status">Loading policy draft…</p>;
+  if (!state.data) return <PanelSkeleton label="Loading policy draft" rows={5}/>;
   return <article className="card panel-card" aria-label={state.data.title}>
     <div><Badge>Draft for review</Badge></div><p className="fine-print">Version {state.data.version}. Pending approval.</p>
     {state.data.sections.map(section => <section key={section.heading} className="panel-card"><h2>{section.heading}</h2><p>{section.body}</p></section>)}

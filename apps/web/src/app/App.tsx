@@ -1,6 +1,6 @@
 import {lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {WifiOff} from 'lucide-react';
-import {Icon, Skeleton} from '../components/ui/primitives';
+import {Icon} from '../components/ui/primitives';
 import {haptic} from '../lib/motion';
 import {useProfile} from '../lib/profile';
 import {useToast} from '../components/ui/Toast';
@@ -24,6 +24,7 @@ import {InvoiceDetail} from '../features/invoices/InvoiceDetail';
 import {InvoiceEditor} from '../features/invoices/InvoiceEditor';
 import {InvoiceList} from '../features/invoices/InvoiceList';
 import {SearchDialog} from '../features/search/SearchDialog';
+import {RouteSkeleton} from '../components/ui/Skeletons';
 
 // Less-visited, heavier views load on demand to keep the first paint small.
 const Settings = lazy(() => import('../features/settings/Settings').then(m => ({default: m.Settings})));
@@ -205,7 +206,7 @@ export function App({user}: {user: User | null}) {
     {state.status === 'loading' && <div className="progress" aria-hidden="true"/>}
     {!online && <div className="offline" role="status"><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
     <main ref={content} id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
-      <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}><Suspense fallback={<div className="card" aria-busy="true"><Skeleton lines={6}/></div>}>{view}</Suspense></div>
+      <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}><Suspense fallback={<RouteSkeleton/>}>{view}</Suspense></div>
     </main>
     {/* Kept mounted while hidden so text typed in the composer survives a visit to Settings. */}
     <div ref={bottom} className="bottom" hidden={fullScreen} inert={fullScreen}>

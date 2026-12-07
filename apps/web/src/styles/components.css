@@ -32,6 +32,12 @@
 /* ---- Cards, page and section headers -------------------------------------------------------- */
 .card { background: var(--surface); border: var(--line) solid var(--hairline); border-radius: var(--radius-lg); padding: 16px; min-width: 0; }
 .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; }
+/* Phones: the title keeps the row; the action is a compact pill beside it, not a second headline. */
+@media (max-width: 599px) {
+  .page-header { flex-wrap: nowrap; align-items: center; }
+  .page-header .page-title { flex: 1; }
+  .page-action .button { min-height: 44px; padding: 0 16px; font-size: 0.9375rem; gap: 6px; }
+}
 .page-title { min-width: 0; display: grid; gap: 4px; }
 .page-title p { color: var(--muted); font-size: 0.875rem; }
 .page-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
@@ -183,6 +189,45 @@
 
 /* ---- Skeleton and empty states ------------------------------------------------------------------ */
 .skeleton-group { display: grid; gap: 10px; padding: 4px 0; }
+/* Layout-matched skeletons (components/ui/Skeletons). Each bone shimmers with a moving highlight
+   (transform only), rows a beat apart so lists read as one wave rather than a flashing block. */
+.bone {
+  position: relative; display: block; flex: none; overflow: hidden; width: var(--w, 100%); height: var(--h, 12px);
+  border-radius: var(--r, 999px); background: var(--surface-2);
+}
+.bone::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 75%, transparent), transparent);
+  animation: shimmer 1.4s ease-in-out calc(var(--i, 0) * 90ms) infinite;
+}
+.skel { display: grid; animation: skel-in 280ms var(--ease-out) both; }
+.skel-body { display: grid; gap: 12px; }
+.skel.card.list-card .skel-body, .skel-panel .skel-body { gap: 14px; }
+.skel-stack .skel-body { gap: 12px; }
+@keyframes skel-in { from { opacity: 0; } }
+.skel-lines { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.skel-rows { display: grid; }
+.skel-row { --i: 0; display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: var(--line) solid var(--hairline); }
+.skel-row:last-child { border-bottom: 0; }
+.skel-row .bone { --i: inherit; }
+.skel-end { display: grid; justify-items: end; gap: 8px; }
+.skel-kpi { display: flex; align-items: center; gap: 12px; }
+.skel-total { display: grid; gap: 12px; }
+.skel-detail-head { display: flex; align-items: center; gap: 14px; }
+.skel-panel { padding: 6px 16px; }
+.skel-panel-row { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: var(--line) solid var(--hairline); }
+.skel-panel-row:last-child { border-bottom: 0; }
+.skel-chips { display: flex; gap: 8px; }
+.skel-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 834px) { .skel-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.skel-tile { display: grid; gap: 8px; padding: 10px; }
+.skel-sheet { display: grid; gap: 8px; align-content: start; aspect-ratio: 1.24; padding: 14% 18%; border-radius: 10px; background: var(--surface-2); }
+.skel-sheet .bone { background: var(--surface-3); }
+.skel-paper { display: grid; gap: 10px; align-content: start; aspect-ratio: 210 / 297; padding: 9%; border-radius: 6px; background: var(--surface); border: var(--line) solid var(--hairline-strong); }
+.skel-paper .skel-body { gap: 10px; }
+.skel-gap { height: 8px; }
+.skel-page-head { padding: 4px 0 6px; }
+@media (prefers-reduced-motion: reduce) { .bone::after { animation: none; } .skel { animation: none; } }
 .skeleton { display: block; height: 12px; border-radius: var(--radius-pill); background: var(--surface-2); animation: pulse 1.4s ease-in-out infinite; }
 .skeleton:nth-child(3n + 1) { width: 72%; } .skeleton:nth-child(3n + 2) { width: 90%; } .skeleton:nth-child(3n) { width: 54%; }
 @keyframes pulse { 50% { opacity: .55; } }
@@ -190,6 +235,22 @@
 .empty h3 { font-size: 1rem; }
 .empty p { color: var(--muted); max-width: 46ch; font-size: 0.875rem; }
 .empty-icon { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); }
+/* Hero empty state: Aries on a soft accent disc, a clear title, one action, short tips. Centred in
+   the free space below the header so a quiet screen never reads as broken. */
+.empty-hero { gap: 10px; padding: clamp(28px, 7dvh, 64px) 16px 24px; animation: rise-in 420ms var(--ease-out) both; }
+.empty-hero h3 { font-size: 1.25rem; letter-spacing: -0.02em; }
+.empty-hero p { font-size: 0.9375rem; line-height: 1.55; }
+.empty-art { position: relative; width: 120px; height: 120px; display: grid; place-items: center; margin-bottom: 4px; }
+.empty-art::before { content: ''; position: absolute; inset: 10%; border-radius: 50%; background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.empty-art img { position: relative; width: 100%; height: 100%; object-fit: contain; animation: empty-float 3.4s ease-in-out infinite alternate; }
+@keyframes empty-float { to { transform: translateY(-5px); } }
+.empty-hero .button { margin-top: 6px; }
+.empty-tips { display: grid; gap: 8px; margin: 14px 0 0; padding: 14px 16px; list-style: none; text-align: start; width: min(100%, 420px);
+  border: var(--line) solid var(--hairline-strong); border-radius: var(--radius-lg); background: var(--surface); }
+.empty-tips li { position: relative; padding-inline-start: 26px; color: var(--text-2); font-size: 0.875rem; line-height: 1.45; }
+.empty-tips li::before { content: ''; position: absolute; left: 0; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: color-mix(in srgb, var(--positive) 18%, transparent); }
+.empty-tips li::after { content: ''; position: absolute; left: 5px; top: 6px; width: 6px; height: 4px; border: solid var(--positive); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+@media (prefers-reduced-motion: reduce) { .empty-hero, .empty-art img { animation: none; } }
 
 /* ---- Dialog (centered, native <dialog>) ----------------------------------------------------------- */
 .sheet {

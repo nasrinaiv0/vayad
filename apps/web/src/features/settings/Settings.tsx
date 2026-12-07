@@ -21,6 +21,7 @@ import {PrivacyRequests} from './PrivacyRequests';
 import {Markets, Policy} from './Policies';
 import {RecurringDraftHistory, RecurringDrafts} from './RecurringDrafts';
 import {PANEL_TITLE, SETTINGS, isPanel, type PanelId, type SettingRow} from './settingsCatalog';
+import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 const SETTING_ROWS = SETTINGS.flatMap(group => group.rows);
 const groupId = (title: string) => 'settings-' + title.toLowerCase().replace(/[^a-z]+/g, '-');
@@ -190,7 +191,7 @@ function useSettingsStatus() {
 function Connected({paymentsOnly = false}: {paymentsOnly?: boolean}) {
   const {state, retry} = useSettingsStatus();
   if (state.failed) return <StatusUnavailable retry={retry}/>;
-  if (!state.data) return <p role="status">Checking provider availability…</p>;
+  if (!state.data) return <PanelSkeleton label="Checking provider availability"/>;
   return <div className="panel-stack">
     <ul className="card grouped">{state.data.providers.filter(provider => !paymentsOnly || provider.kind === 'payment').map(provider => <li key={provider.id} className="grouped-row">
       <span className="grouped-label"><strong>{PROVIDERS[provider.id]}</strong><small>{provider.kind === 'email' ? 'Email' : 'Payments'}</small></span>
@@ -213,7 +214,7 @@ function DemoAutomationHistory() {
 function ServiceStatus() {
   const {state, retry} = useSettingsStatus();
   if (state.failed) return <StatusUnavailable retry={retry}/>;
-  if (!state.data) return <p role="status">Checking service status…</p>;
+  if (!state.data) return <PanelSkeleton label="Checking service status" rows={3}/>;
   const {capabilities, automation_mode: automation} = state.data;
   return <div className="panel-stack"><Info rows={[
     ['Vayad service', capabilities.mode === 'draft-only' ? 'Operational · draft-only' : 'Operational'],

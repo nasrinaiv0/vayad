@@ -2,6 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import type {components} from './schema';
 import './templates.css';
 import './template-tokens.css';
+import {PaperSkeleton, TemplatesSkeleton} from './components/ui/Skeletons';
 
 type Catalog=components['schemas']['Catalog'];
 type Preview=components['schemas']['Preview'];
@@ -80,10 +81,11 @@ export function TemplateLibrary(){
         </button>)}
       </div>
     </div>}
-    {catalog&&<div className="explore-banner" role="note"><div><small>Catalog target</small><strong>240+ Categories</strong><span>2,400+ invoice templates planned · {catalog.templates.length} previews today, {catalog.future_count} in review</span></div>
+    {catalog&&<div className="explore-banner"><div><small>Made for you</small><strong>Your own premium design</strong><span>Answer a few questions and Vayad creates an invoice design for your brand.</span>
+      <a className="button primary small banner-cta" href="#welcome">Create my design</a></div>
       <span className="banner-art" aria-hidden="true">{[0,1,2].map(i=><span key={i} className="banner-sheet"><i/><b/><i/><i/><i/></span>)}</span></div>}
     {failure&&<div role="alert" className="library-notice">{failure} <button type="button" onClick={()=>setRetry(n=>n+1)}>Retry</button></div>}
-    {!catalog&&!failure&&<p role="status">Loading template collection…</p>}
+    {!catalog&&!failure&&<TemplatesSkeleton/>}
     {catalog&&<p className="library-count" role="status">{visible.length===0?'No matching templates':visible.length+' '+(visible.length===1?'template':'templates')}</p>}
     {catalog&&!visible.length&&query&&<button type="button" className="secondary" onClick={()=>{setQuery('');searchInput.current?.focus()}}>Clear search</button>}
     {catalog&&selected&&<div className="library-layout">
@@ -111,7 +113,7 @@ export function TemplateLibrary(){
             </>
           )}
         </div>
-        {previewFailed?<p role="alert">Preview unavailable. <button type="button" className="secondary" onClick={()=>setPreviewRetry(n=>n+1)}>Retry preview</button></p>:preview&&preview.template.id===selected?.id&&preview.orientation===orientation?<DocumentPreview preview={preview}/>:<p role="status">Loading preview…</p>}
+        {previewFailed?<p role="alert">Preview unavailable. <button type="button" className="secondary" onClick={()=>setPreviewRetry(n=>n+1)}>Retry preview</button></p>:preview&&preview.template.id===selected?.id&&preview.orientation===orientation?<DocumentPreview preview={preview}/>:<PaperSkeleton label="Loading preview"/>}
         <button type="button" className="secondary back-to-templates" onClick={()=>{
           selectedTile.current?.focus({preventScroll:true});
           selectedTile.current?.scrollIntoView({block:'center'});

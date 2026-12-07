@@ -5,6 +5,7 @@ import {ErrorState} from '../../components/ui/primitives';
 import {isObject} from '../../lib/api';
 import {workspace} from '../../utils/supabase/client';
 import {useSavedDrafts, type SavedDraft} from '../account/privateWorkspace';
+import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 const CADENCES = {daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly'};
 type Cadence = keyof typeof CADENCES;
@@ -62,7 +63,7 @@ export function RecurringDraftHistory({user, onSignIn}: {user: User | null; onSi
   if (!user || !workspace) return <section className="card panel-card"><p>Sign in to see your recurring draft history.</p>
     {workspace && <div><button type="button" className="button secondary" onClick={onSignIn}>Sign in</button></div>}</section>;
   if (runs === 'error') return <ErrorState message="Recurring draft history could not be loaded." onRetry={() => { setRuns(null); setAttempt(n => n + 1); }}/>;
-  if (!runs) return <p role="status">Loading recurring draft history…</p>;
+  if (!runs) return <PanelSkeleton label="Loading recurring draft history"/>;
   return <section className="card panel-card" aria-label="Recurring draft history">
     {runs.length ? <><p className="fine-print">Your 30 most recent recurring drafts are listed here. Review them in Invoices.</p>
       <ol className="timeline">{runs.map(run => <li key={run.draft_id}><span className="timeline-dot" aria-hidden="true"/>
@@ -137,7 +138,7 @@ export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: 
   if (!user || !workspace) return <section className="card panel-card"><p>Sign in to schedule copies of your saved personal drafts.</p>
     {workspace && <div><button type="button" className="button secondary" onClick={onSignIn}>Sign in</button></div>}</section>;
   if (state === 'error') return <ErrorState message="Recurring draft schedules could not be loaded." onRetry={() => { setState(null); setAttempt(n => n + 1); }}/>;
-  if (!state) return <p role="status">Loading schedules…</p>;
+  if (!state) return <PanelSkeleton label="Loading schedules" rows={3}/>;
   const saved = drafts.status === 'ready' ? drafts.rows : [];
   const eligible = saved.filter(draft => !state.rules.some(rule => rule.source_draft_id === draft.id));
 

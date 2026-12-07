@@ -5,6 +5,7 @@ import {ErrorState} from '../../components/ui/primitives';
 import {isObject} from '../../lib/api';
 import {formatDate} from '../../lib/format';
 import {workspace} from '../../utils/supabase/client';
+import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 const KINDS = {access: 'Access my data', rectification: 'Correct my data', erasure: 'Erase or block my data', account_deletion: 'Delete my account'};
 const STATUSES = {received: 'Received', in_review: 'In review', completed: 'Completed', closed: 'Closed', cancelled: 'Cancelled'};
@@ -76,7 +77,7 @@ export function PrivacyRequests({user, deletionOnly = false, onSignIn}: {
     {workspace && <div><button type="button" className="button secondary" onClick={onSignIn}>Sign in</button></div>}</section>;
   if (!workspace) return <p className="card panel-card">Account services are unavailable in this build.</p>;
   if (failed) return <ErrorState message="Privacy request status could not be checked." onRetry={() => setAttempt(n => n + 1)}/>;
-  if (!data) return <p role="status">Checking privacy requests…</p>;
+  if (!data) return <PanelSkeleton label="Checking privacy requests" rows={3}/>;
   return <section className="card panel-card" aria-label="Privacy requests">
     <p>{deletionOnly ? 'A deletion request starts a review. Your account stays active until the review is complete.' : 'Use this form to request access, correction, or erasure. An authorized privacy reviewer can see your request.'}</p>
     {data.available ? <form className="panel-card" onSubmit={event => { event.preventDefault(); setConfirm(true); }}>
