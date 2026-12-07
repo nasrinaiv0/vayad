@@ -136,6 +136,10 @@ export function App({user}: {user: User | null}) {
     else setAccount('signin');
   }
 
+  // Settings is a full-screen page (owner direction): no app header, composer or dock; its own
+  // pinned title row carries the way back.
+  const fullScreen = route.view === 'settings';
+
   let view;
   switch (route.view) {
     case 'home': view = <Home demoActive={demoActive} workspaceLabel={workspaceLabel} onSwitchWorkspace={() => setAccount('switch')} onNewInvoice={() => startDraft('blank')} onOpen={open} onAsk={() => document.getElementById('composer-input')?.focus()}/>; break;
@@ -152,13 +156,14 @@ export function App({user}: {user: User | null}) {
 
   return <>
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
-    <Header identity={identity} onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>
+    {!fullScreen && <Header identity={identity} onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
     {state.status === 'loading' && <div className="progress" aria-hidden="true"/>}
     {!online && <div className="offline" role="status"><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
-    <main ref={content} id="content" tabIndex={-1} className="content" data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
+    <main ref={content} id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}><Suspense fallback={<div className="card" aria-busy="true"><Skeleton lines={6}/></div>}>{view}</Suspense></div>
     </main>
-    <div ref={bottom} className="bottom">
+    {/* Kept mounted while hidden so text typed in the composer survives a visit to Settings. */}
+    <div ref={bottom} className="bottom" hidden={fullScreen} inert={fullScreen}>
       <Composer onSubmit={setPrompt} onQuick={quick}/>
       <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
     </div>

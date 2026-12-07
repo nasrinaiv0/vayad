@@ -130,6 +130,39 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 .back-header { display: flex; align-items: center; gap: 2px; margin-inline-start: -10px; }
 .back-header h1 { font-size: 1.4rem; }
 .settings-back { color: var(--accent-text); }
+
+/* ---- Full-screen Settings ------------------------------------------------------------------------ */
+/* The app header, composer and dock are hidden (App) and the title row with its back button stays
+   pinned while the page scrolls. The row is opaque and bleeds to the edges of the Settings surface,
+   so content never shows through it; a hairline fades in once the page has scrolled. */
+.bottom[hidden] { display: none; }
+.content.full-screen { grid-row: 1 / -1; padding-block-end: env(safe-area-inset-bottom); }
+.full-screen .settings-header { display: contents; }
+.full-screen .settings .back-header {
+  --bar-bleed: var(--space-4);
+  position: sticky; top: 0; z-index: 4;
+  margin: calc(-1 * var(--bar-bleed)) calc(-1 * var(--bar-bleed)) 0;
+  padding: max(var(--space-3), env(safe-area-inset-top)) var(--bar-bleed) var(--space-3) calc(var(--bar-bleed) - 10px);
+  background: var(--surface-2);
+  border-start-start-radius: var(--radius-lg); border-start-end-radius: var(--radius-lg);
+}
+.full-screen .settings .back-header::after {
+  content: ''; position: absolute; inset: auto 0 0; height: var(--line); background: var(--hairline-strong); opacity: 0;
+}
+@supports (animation-timeline: scroll()) {
+  .full-screen .settings .back-header::after { animation: hairline-in linear both; animation-timeline: --content; animation-range: 0 24px; }
+}
+@supports not (animation-timeline: scroll()) {
+  .full-screen .settings .back-header::after { opacity: 1; }
+}
+/* Phones: a full-bleed page rather than a card inside a page. */
+@media (max-width: 599px) {
+  .full-screen .settings { padding: 0; border: 0; border-radius: 0; background: transparent; }
+  .full-screen .settings .back-header {
+    --bar-bleed: max(var(--gutter), env(safe-area-inset-left));
+    margin-block-start: -2px; background: var(--canvas); border-radius: 0;
+  }
+}
 .panel-body { max-width: 720px; display: grid; gap: 12px; }
 .settings-wide .panel-body { max-width: none; }
 .panel-card { display: grid; gap: 12px; }
