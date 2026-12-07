@@ -5,6 +5,8 @@ import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, Badge, Icon, Segmented} from '../../components/ui/primitives';
 import {privateStorageConfigured, sendEmailCode, signInWithProvider, signOut, verifyEmailCode, type EmailAuthFailure, type EmailAuthResult, type OAuthProvider} from './privateWorkspace';
 import {AppleMark, GoogleMark} from './ProviderMarks';
+import {useSound} from '../../lib/sound';
+import {EmailCode} from './EmailCode';
 import {clearDraft} from '../../lib/draft';
 import {clearProfile} from '../../lib/profile';
 
@@ -38,6 +40,9 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   const [message, setMessage] = useState('');
 
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [lastEmail, setLastEmail] = useState('');
+  const [stepBack, setStepBack] = useState(false);
+  const sound = useSound();
 
   async function attempt(action: () => Promise<boolean | EmailAuthResult>, failure: string, onSuccess: () => void) {
     if (busy) return;
@@ -58,14 +63,8 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   function sendCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
-    void attempt(() => sendEmailCode(email), 'We could not send a code right now. Try again.', () => setCodeSentTo(email));
-  }
-  function verifyCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const code = String(new FormData(event.currentTarget).get('code') ?? '').replace(/\s/g, '');
-    if (!codeSentTo) return;
-    void attempt(() => verifyEmailCode(codeSentTo, code), EMAIL_FAILURE['code-wrong'],
-      () => { onSwitch('personal'); setSigningIn(false); setCodeSentTo(null); onClose(); });
+    setLastEmail(email);
+    void attempt(() => sendEmailCode(email), 'We could not send a code right now. Try again.', () => { sound('advance'); setStepBack(false); setCodeSentTo(email); });
   }
   async function logout() {
     setBusy(true);
@@ -79,20 +78,20 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
 
   return <Dialog open={open} onClose={() => { setMessage(''); setSigningIn(startWithSignIn); onClose(); }} title={signingIn ? 'Sign in to Vayad' : 'Switch account'} busy={busy} size="sm">
     {signingIn ? <div className="signin form-stack">
-      {codeSentTo === null ? <>
+      {codeSentTo === null ? <div className="signin-step" key="email" data-direction={stepBack ? 'back' : 'forward'}>
         <button type="button" className="button provider provider-apple block" disabled={busy} onClick={() => provider('apple')}><AppleMark/>Continue with Apple</button>
         <button type="button" className="button provider provider-google block" disabled={busy} onClick={() => provider('google')}><GoogleMark/>Continue with Google</button>
         <p className="signin-divider"><span>or use your email</span></p>
         <form onSubmit={sendCode} className="form-stack">
-          <label className="field"><span className="field-label">Email address</span><input required name="email" type="email" autoComplete="email" inputMode="email"/></label>
-          <button className="button primary block" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in code'}</button>
+          <label className="field"><span className="field-label">Email address</span><input required name="email" type="email" autoComplete="email" inputMode="email" defaultValue={lastEmail}/></label>
+          <button className={'button primary block' + (busy ? ' is-sending' : '')} disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in code'}</button>
         </form>
-      </> : <form onSubmit={verifyCode} className="form-stack">
-        <p className="signin-sent">We sent a 6-digit code and a sign-in link to <strong>{codeSentTo}</strong>. Use either one.</p>
-        <label className="field"><span className="field-label">Sign-in code</span><input required name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} data-autofocus/></label>
-        <button className="button primary block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <button type="button" className="button ghost block" onClick={() => { setCodeSentTo(null); setMessage(''); }}>Use a different email</button>
-      </form>}
+      </div> : <div className="signin-step" key="code" data-direction="forward">
+        <EmailCode email={codeSentTo} verify={code => verifyEmailCode(codeSentTo, code)} resend={() => sendEmailCode(codeSentTo)}
+          messageFor={result => result.ok ? '' : EMAIL_FAILURE[result.reason]}
+          onDifferentEmail={() => { setStepBack(true); setCodeSentTo(null); setMessage(''); }}
+          onSignedIn={() => { onSwitch('personal'); setSigningIn(false); setCodeSentTo(null); onClose(); }}/>
+      </div>}
       <p className="field-hint signin-fine">No password needed. New to Vayad? The same steps create your account.</p>
       {!startWithSignIn && codeSentTo === null && <button type="button" className="button ghost block" onClick={() => setSigningIn(false)}>Back</button>}
     </div> : <>

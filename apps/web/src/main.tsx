@@ -12,6 +12,7 @@ import {App} from './app/App';
 import {ToastProvider} from './components/ui/Toast';
 import {useWorkspaceIdentity} from './features/account/privateWorkspace';
 import {AuthenticatorChallenge} from './features/account/AuthenticatorChallenge';
+import {SignInCelebration} from './features/account/SignInCelebration';
 import {DraftProvider} from './lib/draft';
 import {ProfileProvider} from './lib/profile';
 import {useApplyPreferences} from './lib/preferences';
@@ -31,6 +32,8 @@ function Root() {
         </ProfileProvider>
       </DraftProvider>
     </WorkspaceDataProvider>
+    {/* Outside the per-account remount, so the sign-in success moment survives it. */}
+    <SignInCelebration/>
   </ToastProvider>;
 }
 

@@ -77,8 +77,7 @@ test('email sign-in leads into business onboarding; only category and colours re
   await dialog.getByRole('button', {name: 'Email me a sign-in code'}).click();
   await expect(dialog.getByText('We sent a 6-digit code and a sign-in link to')).toBeVisible();
   expect(sent.otp).toMatchObject({email: 'owner@example.test', create_user: true});
-  await dialog.getByLabel('Sign-in code').fill('123456');
-  await dialog.getByRole('button', {name: 'Sign in', exact: true}).click();
+  await dialog.getByLabel('Sign-in code').fill('123456'); // a full code submits itself
 
   // First sign-in without a profile: onboarding opens full screen.
   await expect(page.getByRole('heading', {name: 'How will you use Vayad?'})).toBeVisible();

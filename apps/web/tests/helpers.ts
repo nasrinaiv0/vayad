@@ -27,8 +27,8 @@ export const noHorizontalOverflow = (page: Page) => page.evaluate(() => document
 export async function completeEmailSignIn(page: Page, {onboarding = true}: {onboarding?: boolean} = {}) {
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', {name: 'Email me a sign-in code'}).click();
+  // A full code submits itself.
   await dialog.getByLabel('Sign-in code').fill('123456');
-  await dialog.getByRole('button', {name: 'Sign in', exact: true}).click();
   // A first sign-in with no business profile opens onboarding; these tests skip it.
   if (!onboarding) return;
   await page.getByRole('heading', {name: 'How will you use Vayad?'}).waitFor();
