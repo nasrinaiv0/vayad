@@ -97,6 +97,19 @@ must specify statutory document sequencing and when and how collection can
 resume. To suspend new corrections, disable their workspace approval flag
 and retain the journal of committed events and corresponding financial holds.
 
+### Design provider recovery ★
+
+Rehearse `design-recovery-circuit.sql` after migration 013. The candidate falls
+back to built-in designs when the revised quota interface is unavailable.
+Approve the shared attempt limit against worst-case provider cost before
+enabling paid generation. Confirm zero-retention routing uses the approved
+model order. The operator can query aggregate counts of `succeeded`, `failed`,
+`timed_out`, and pending receipts in `vayad_private.design_provider_outcomes`,
+along with the recovery timestamp in `vayad_private.design_provider_circuit`.
+These records retain the past 24 hours on active systems and contain no user or
+prompt data. Disable paid generation by unsetting the API key or closing the
+durable attempt budget. A recovery build always has built-in designs available.
+
 ## 5. Release sequence ★
 
 1. Resolve superseded branch dependencies without replaying previously deployed SQL. Obtain independent review and exact-head green CI for each candidate before marking it ready and merging.

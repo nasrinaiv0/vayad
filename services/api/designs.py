@@ -15,8 +15,8 @@ import json
 import logging
 import os
 import re
-from collections.abc import Callable
-from contextlib import closing
+from collections.abc import Callable, Iterator
+from contextlib import closing, contextmanager
 from http.client import HTTPException, HTTPSConnection
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -235,6 +235,8 @@ Never include words, letters, numbers meant to be read, names, URLs, images or e
 
 
 def _default_post(url: str, body: bytes, headers: dict[str, str], timeout: float) -> bytes:
+    if url != OPENROUTER_URL:
+        raise ValueError("Unexpected design provider destination")
     target = urlsplit(url)
     # Send one request to the provider and never forward its credentials on redirects.
     with closing(HTTPSConnection(target.netloc, timeout=timeout)) as connection:
@@ -249,7 +251,7 @@ def _default_post(url: str, body: bytes, headers: dict[str, str], timeout: float
 
 
 # Leave time for identity, quota reservation and the local fallback inside the function limit.
-GENERATION_TIMEOUT_S = 18.0
+GENERATION_TIMEOUT_S = 14.0
 DEFAULT_MODELS = ("anthropic/claude-sonnet-5.5", "openai/gpt-4o")
 
 
@@ -308,24 +310,43 @@ def openrouter_designs(
 router = APIRouter()
 
 
-def reserve_design_attempt(database_url: str, requester: str) -> str:
-    subject = UUID(requester)
+@contextmanager
+def design_quota_database(database_url: str) -> Iterator[psycopg.Connection[tuple[object, ...]]]:
     validate_database_url(database_url)
     with psycopg.connect(database_url, sslmode="verify-full", sslrootcert="system",
-                         gssencmode="disable", connect_timeout=4, prepare_threshold=None,
+                         gssencmode="disable", connect_timeout=2, prepare_threshold=None,
                          application_name="vayad-design-quota") as db:
         db.execute("set transaction isolation level read committed")
         db.execute("set local statement_timeout = '2s'")
         db.execute("set local lock_timeout = '1s'")
-        row = db.execute(
-            "select case when session_user = 'vayad_design_api' then "
-            "vayad_private.reserve_design_attempt(%s) end", (subject,),
-        ).fetchone()
-        if row is None or row[0] not in ("allowed", "account_limit", "service_limit", "disabled"):
+        if db.execute("select session_user = 'vayad_design_api'").fetchone() != (True,):
+            raise psycopg.DatabaseError("Dedicated design quota role required")
+        yield db
+
+
+def reserve_design_attempt(database_url: str, requester: str) -> tuple[str, UUID | None]:
+    with design_quota_database(database_url) as db:
+        row = db.execute("select * from vayad_private.reserve_design_generation(%s)",
+                         (UUID(requester),)).fetchone()
+        if row is None:
             raise psycopg.DatabaseError("Invalid design quota result")
-        result: str = row[0]
+        status, attempt = row
+        if not isinstance(status, str) or status not in (
+            "allowed", "account_limit", "service_limit", "disabled", "circuit_open",
+        ) or (attempt is not None and not isinstance(attempt, UUID)) or (
+            (status == "allowed") != (attempt is not None)):
+            raise psycopg.DatabaseError("Invalid design quota result")
     # The context manager has committed the reservation before the provider can be called.
-    return result
+    return status, attempt
+
+
+def record_design_attempt(database_url: str, attempt: UUID, *, succeeded: bool) -> None:
+    try:
+        with design_quota_database(database_url) as db:
+            db.execute("select vayad_private.record_design_generation(%s, %s)", (attempt, succeeded))
+    except (psycopg.Error, OSError, ValueError) as exc:
+        # An unreported receipt ages into a timeout in the shared quota database.
+        log.warning("design outcome recording failed (%s)", type(exc).__name__)
 
 
 def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default_post,
@@ -341,19 +362,25 @@ def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default
     unavailable = "The design service is unavailable; showing the Vayad premium collection"
     if not database_url:
         return DesignSet(source="built_in", designs=built_in(brief), note=unavailable)
+    attempt = None
+    succeeded = False
     try:
         models = configured_models(settings.get("VAYAD_OPENROUTER_MODELS", ""))
-        reservation = reserve_design_attempt(database_url, requester)
-        if reservation != "allowed":
+        reservation, attempt = reserve_design_attempt(database_url, requester)
+        if attempt is None:
             note = ("Generation limit reached for this hour; showing the Vayad premium collection"
                     if reservation == "account_limit" else unavailable)
             return DesignSet(source="built_in", designs=built_in(brief), note=note)
-        return DesignSet(source="openrouter",
-                         designs=openrouter_designs(brief, key=key, models=models, post=post),
+        designs = openrouter_designs(brief, key=key, models=models, post=post)
+        succeeded = True
+        return DesignSet(source="openrouter", designs=designs,
                          note="Generated for your business category and brand colours")
     except (psycopg.Error, OSError, HTTPException, ValueError, TypeError, KeyError, IndexError, RecursionError) as exc:
         log.warning("design generation fell back to the built-in collection", extra={"error_type": type(exc).__name__})
         return DesignSet(source="built_in", designs=built_in(brief), note=unavailable)
+    finally:
+        if attempt is not None:
+            record_design_attempt(database_url, attempt, succeeded=succeeded)
 
 
 @router.post("/api/v1/designs/generate", operation_id="generateDesigns")

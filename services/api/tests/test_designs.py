@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import http.client
 import json
-from unittest.mock import MagicMock
+from unittest.mock import DEFAULT, MagicMock
 from uuid import UUID
 
 import psycopg
@@ -27,6 +27,7 @@ DB = "postgresql://vayad_design_api@quota.example.test/postgres"
 QUOTA_ENV = ENV | {"VAYAD_DESIGN_QUOTA_DATABASE_URL": DB}
 BRIEF = DesignBrief(use="business", category="consulting", style="classic", palette_hint=["#0A2540", "#E8C25A"], count=2)
 REQUESTER = "9fac90d0-c0b8-44f5-91e2-647a898b09ac"
+ATTEMPT = UUID("93000000-0000-4000-8000-000000000010")
 
 
 def reply(designs: list[object]) -> bytes:
@@ -44,7 +45,9 @@ def good_design() -> dict[str, object]:
 def quota_db(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     connection = MagicMock()
     session = connection.__enter__.return_value
-    session.execute.return_value.fetchone.return_value = ("allowed",)
+    result = session.execute.return_value.fetchone
+    result.return_value = ("allowed", ATTEMPT)
+    result.side_effect = lambda: (True,) if "session_user" in session.execute.call_args.args[0] else DEFAULT
     monkeypatch.setattr(psycopg, "connect", MagicMock(return_value=connection))
     return connection
 
@@ -89,7 +92,9 @@ def test_brief_sent_to_openrouter_contains_no_business_details(quota_db: MagicMo
     assert body["provider"] == {"data_collection": "deny", "zdr": True}
     headers = sent["headers"]
     assert isinstance(headers, dict) and set(headers) == {"Authorization", "Content-Type", "X-Title"}
-    assert quota_db.__enter__.return_value.execute.call_args.args[1] == (UUID(REQUESTER),)
+    execute = quota_db.__enter__.return_value.execute
+    execute.assert_any_call("select * from vayad_private.reserve_design_generation(%s)", (UUID(REQUESTER),))
+    execute.assert_any_call("select vayad_private.record_design_generation(%s, %s)", (ATTEMPT, True))
 
 
 def test_invalid_generated_designs_are_discarded_and_failures_fall_back(quota_db: MagicMock) -> None:
@@ -102,7 +107,7 @@ def test_invalid_generated_designs_are_discarded_and_failures_fall_back(quota_db
     for broken in (lambda *_: reply([evil]), lambda *_: b"not json", lambda *_: not_a_list):
         result = generate(BRIEF, requester=REQUESTER, post=broken, env=QUOTA_ENV)
         assert result.source == "built_in" and len(result.designs) == 2
-    assert quota_db.__exit__.call_count == 3
+    assert quota_db.__exit__.call_count == 6
 
 
 def test_no_key_or_guest_uses_the_built_in_collection(quota_db: MagicMock) -> None:
@@ -114,7 +119,8 @@ def test_no_key_or_guest_uses_the_built_in_collection(quota_db: MagicMock) -> No
     quota_db.__enter__.assert_not_called()
 
 
-@pytest.mark.parametrize("row", [("account_limit",), ("service_limit",), ("disabled",), (None,), (True,), None])
+@pytest.mark.parametrize("row", [("account_limit", None), ("service_limit", None), ("disabled", None),
+                                 ("circuit_open", None), ("allowed", None), (None, None), (True, None), None])
 def test_quota_must_explicitly_allow_generation(quota_db: MagicMock, row: object) -> None:
     quota_db.__enter__.return_value.execute.return_value.fetchone.return_value = row
 
@@ -123,7 +129,7 @@ def test_quota_must_explicitly_allow_generation(quota_db: MagicMock, row: object
 
     result = generate(BRIEF, requester=REQUESTER, post=post, env=QUOTA_ENV)
     assert result.source == "built_in" and result.designs == built_in(BRIEF)
-    assert ("limit reached for this hour" in result.note) is (row == ("account_limit",))
+    assert ("limit reached for this hour" in result.note) is (row == ("account_limit", None))
 
 
 def test_quota_commit_failure_does_not_call_provider(quota_db: MagicMock, caplog: pytest.LogCaptureFixture) -> None:
@@ -155,7 +161,7 @@ def test_model_settings_cannot_override_privacy_policy(
     provider = MagicMock(return_value=reply([good_design()]))
     config = QUOTA_ENV | {"VAYAD_OPENROUTER_MODELS": setting}
     assert generate(BRIEF, requester=REQUESTER, post=provider, env=config).source == "openrouter"
-    quota_db.__exit__.assert_called_once_with(None, None, None)
+    assert quota_db.__exit__.call_count == 2
     body = json.loads(provider.call_args.args[1])
     assert body["models"] == expected
     assert body["provider"] == {"data_collection": "deny", "zdr": True}
@@ -220,3 +226,6 @@ def test_transport_failures_fall_back_to_the_built_in_collection(
     result = generate(BRIEF, requester=REQUESTER, post=transport, env=QUOTA_ENV)
     transport.assert_called_once()
     assert result.source == "built_in" and len(result.designs) == 2
+    quota_db.__enter__.return_value.execute.assert_any_call(
+        "select vayad_private.record_design_generation(%s, %s)", (ATTEMPT, False),
+    )

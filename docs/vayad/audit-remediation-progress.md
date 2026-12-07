@@ -290,3 +290,18 @@ bindings, refunds/disputes, Maya verification and provider sandbox acceptance
 remain open. No provider request was sent.
 [PayMongo webhook verification](https://docs.paymongo.com/docs/developer-tools-webhook-setup-management#securing-a-webhook)
 [PayMongo checkout paid event](https://docs.paymongo.com/docs/developer-tools-webhooks-events#payment-channels)
+
+## Checkpoint 13 — shared AI provider recovery
+
+Reuse the existing durable quota and approved model/privacy routing. Add a
+private, shared failure circuit and bounded outcome receipts, with a single
+recovery probe after cooldown. Record provider outcomes without business data,
+briefs, model output or customer identifiers. Verify admission, cooldown,
+recovery and stale/out-of-order outcomes on disposable PostgreSQL and inject
+fake provider timeouts. Budget alerts remain an operations integration.
+
+The circuit shares the existing account and daily quotas and falls back after
+three consecutive failures or abandoned receipts. A generation fence prevents
+old attempts from closing a newer circuit or completing the recovery probe.
+The local design suite and synthetic PostgreSQL rehearsal passed failure,
+timeout, duplicate outcome, single-probe and recovered admission checks.
