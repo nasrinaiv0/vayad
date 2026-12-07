@@ -118,6 +118,31 @@ revoke all on function vayad_private.read_complete_draft(uuid, uuid, text, uuid)
 grant execute on function vayad_private.read_complete_draft(uuid, uuid, text, uuid)
   to vayad_draft_api;
 
+-- Existing partial drafts remain accessible, along with their run history.
+-- A partial source cannot stay enabled at cutover or be enabled later.
+update public.recurring_draft_rules schedule set enabled = false
+where schedule.enabled and not exists (
+  select from public.invoice_draft_snapshots source
+  where source.draft_id = schedule.source_draft_id and source.owner_id = schedule.owner_id
+);
+
+create function vayad_private.require_complete_recurring_source()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+  if new.enabled and not exists (
+    select from public.invoice_draft_snapshots source
+    where source.draft_id = new.source_draft_id and source.owner_id = new.owner_id
+  ) then
+    raise exception 'Recurring drafts require a complete saved draft' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+revoke all on function vayad_private.require_complete_recurring_source()
+  from public, anon, authenticated;
+create trigger require_complete_recurring_source
+  before insert or update of enabled, source_draft_id, owner_id on public.recurring_draft_rules
+  for each row execute function vayad_private.require_complete_recurring_source();
+
 create or replace function vayad_private.run_recurring_draft_rules(run_time timestamptz default statement_timestamp())
 returns integer language plpgsql security definer set search_path = '' as $$
 declare
@@ -135,7 +160,7 @@ begin
            draft.currency, draft.items, full_draft.snapshot
     from public.recurring_draft_rules schedule
     join public.invoice_drafts draft on draft.id = schedule.source_draft_id and draft.owner_id = schedule.owner_id
-    left join public.invoice_draft_snapshots full_draft
+    join public.invoice_draft_snapshots full_draft
       on full_draft.draft_id = draft.id and full_draft.owner_id = draft.owner_id
     where schedule.enabled and schedule.next_run_at <= run_time
     order by schedule.next_run_at, schedule.id
@@ -143,17 +168,14 @@ begin
   loop
     insert into public.invoice_drafts(owner_id, currency, items)
       values (rule.owner_id, rule.currency, rule.items) returning id into generated_draft_id;
-    -- Legacy copies stay partial. Complete records preserve financial inputs.
-    if rule.snapshot is not null then
-      occurrence_date := (rule.next_run_at at time zone rule.timezone)::date;
-      copied := jsonb_set(rule.snapshot, '{content,invoice,issue_date}',
-        to_jsonb(to_char(occurrence_date, 'YYYY-MM-DD')), false);
-      copied := jsonb_set(copied, '{content,invoice,due_date}',
-        to_jsonb(to_char(occurrence_date + (copied #>> '{content,payment_terms_days}')::integer,
-                         'YYYY-MM-DD')), false);
-      insert into public.invoice_draft_snapshots(draft_id, owner_id, snapshot)
-        values (generated_draft_id, rule.owner_id, copied);
-    end if;
+    occurrence_date := (rule.next_run_at at time zone rule.timezone)::date;
+    copied := jsonb_set(rule.snapshot, '{content,invoice,issue_date}',
+      to_jsonb(to_char(occurrence_date, 'YYYY-MM-DD')), false);
+    copied := jsonb_set(copied, '{content,invoice,due_date}',
+      to_jsonb(to_char(occurrence_date + (copied #>> '{content,payment_terms_days}')::integer,
+                       'YYYY-MM-DD')), false);
+    insert into public.invoice_draft_snapshots(draft_id, owner_id, snapshot)
+      values (generated_draft_id, rule.owner_id, copied);
     insert into public.recurring_draft_runs(draft_id, owner_id, timezone, scheduled_at)
       values (generated_draft_id, rule.owner_id, rule.timezone, rule.next_run_at);
     update public.recurring_draft_rules

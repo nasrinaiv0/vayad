@@ -26,12 +26,12 @@ Supabase project `zeuvupohuhhmlwhcomnb` records the following versions. The reco
 | `20261206105148` | `202612060001_personal_drafts.sql` |
 | `20261206105154` | `202612060002_personal_clients.sql` |
 | `20261207015618` | `202612070001` through `202612070008`, in order |
+| `20261207083236` | `202612070009_business_profiles.sql` |
 
-The next approved rollout starts at `202612070009`. Verify the migration history and catalog again before rollout. Use a restored backup for staging, record pre/post counts and sequence values, and check Supabase advisors. Schedule a maintenance window for policy, grant and constraint changes. Recovery begins by stopping scheduler invocations and keeping release gates closed. Preserve immutable issued records and unresolved dispatch evidence. See [the production runbook](production-runbook.md).
+The pending rollout starts at `202612070010`. The four historical versions above were reconfirmed through read-only hosted migration history on 2026-12-07. Verify the migration history and catalog again before rollout. Use a restored backup for staging, record pre/post counts and sequence values, and check Supabase advisors. Schedule a maintenance window for policy, grant and constraint changes. Recovery begins by stopping scheduler invocations and keeping release gates closed. Preserve immutable issued records and unresolved dispatch evidence. See [the production runbook](production-runbook.md).
 
 | Pending migration | SHA-256 |
 | --- | --- |
-| `202612070009_business_profiles.sql` | `0588785cf8f1ea2bbbce7c61f85a1c0b5a9ff4fa61cbf71417e7d7e0eca13e37` |
 | `202612070010_private_invoice_issuance.sql` | `d59dc9899c7c8b6b5e6db803c19a2620319d38c816ddc82a989870ff6123bf27` |
 | `202612070011_verified_workspace_identity.sql` | `eddbc7496e7809ab41a1b721a6a3e78c56d2fb36a579dcc617ce371c4f5a189c` |
 | `202612070012_collection_worker.sql` | `86395263bda7ba3f0cee108e9b8baec36bf3a33a712e9120d9da4dc357e389cd` |

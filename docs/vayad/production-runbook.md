@@ -45,6 +45,8 @@ The web app serves the approved draft-only build. Consult the current [Codex rel
 
 After the migration and backup gates, verify that `vayad_draft_login` has no application table access and can assume only `vayad_draft_api`. Avoid granting the API role to browser or provider roles. Confirm the database endpoint supports certificate and hostname verification with the API runtime's trust store.
 
+Before the proposed snapshot cutover, count enabled schedules with partial sources and confirm that the rollout can pause them. The statement updates those schedule rows while retaining saved drafts and run history. Keep scheduler invocations stopped until the application can explain the pause and help the owner save a new complete source and create a replacement schedule. Verify the paused state, intact export and absence of partial copies during staging.
+
 For staged acceptance, call `POST /api/v1/personal/drafts/{draft_id}` with `DraftContent`, `Authorization: Bearer <access-token>`, and `X-Vayad-Workspace: personal`. Generate a random UUID per new snapshot and reuse it only for retries of the same content. The response includes the server's provisional totals. A changed snapshot needs a new UUID. Verify that `GET` returns an owned complete snapshot, an explicit `legacy` status for an owned partial row, and the same 404 for missing and other accounts' drafts. Verify revocation, required MFA, retry conflicts, recurring copies, and export with two staged accounts. Keep the flag off until the app is ready to consume the contract. To disable the HTTP feature during recovery, set `VAYAD_COMPLETE_DRAFTS_ENABLED=0` without removing stored records.
 
 ## 5. Release sequence ★

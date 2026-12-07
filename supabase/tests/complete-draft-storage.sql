@@ -34,6 +34,34 @@ select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000002'
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"aal":"aal1","session_id":"92000000-0000-4000-8000-000000000002"}',true);
 do $$ begin
   if exists(select from public.invoice_draft_snapshots) then raise exception 'Cross-tenant snapshot read'; end if;
+  if not exists (
+    select from public.recurring_draft_rules
+    where id = '94000000-0000-4000-8000-000000000001' and not enabled
+  ) or (select count(*) from public.recurring_draft_runs) <> 1
+     or (select count(*) from public.invoice_drafts) <> 2 then
+    raise exception 'Existing schedule was not paused with its historical drafts and runs preserved';
+  end if;
+  if public.export_personal_records() #>> '{business_profile,profile,name}' is distinct from 'Historical studio'
+     or public.export_personal_records() #> '{drafts,0,snapshot}' is distinct from 'null'::jsonb then
+    raise exception 'Restored legacy records were not exported faithfully';
+  end if;
+  begin
+    update public.recurring_draft_rules set enabled = true
+    where id = '94000000-0000-4000-8000-000000000001';
+    raise exception 'Resumed a schedule using a legacy source';
+  exception when check_violation then null; end;
+  begin
+    insert into public.recurring_draft_rules(source_draft_id,cadence,timezone,start_date)
+      values ('93000000-0000-4000-8000-000000000003','weekly','UTC',
+              (statement_timestamp() at time zone 'UTC')::date);
+    raise exception 'Scheduled an incomplete source';
+  exception when check_violation then null; end;
+  begin
+    insert into public.recurring_draft_rules(source_draft_id,cadence,timezone,start_date)
+      values ('93000000-0000-4000-8000-000000000001','weekly','UTC',
+              (statement_timestamp() at time zone 'UTC')::date);
+    raise exception 'Scheduled another account''s source';
+  exception when check_violation then null; end;
 end $$;
 reset role;
 set local role vayad_worker;
@@ -92,5 +120,13 @@ do $$ begin
   if exists(select from public.invoice_draft_snapshots) then raise exception 'Revoked direct read allowed'; end if;
   begin perform public.export_personal_records(); raise exception 'Revoked export allowed';
   exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+delete from auth.mfa_factors where user_id = '91000000-0000-4000-8000-000000000001';
+delete from auth.users where id = '91000000-0000-4000-8000-000000000001';
+do $$ begin
+  if exists(select from public.invoice_draft_snapshots) then
+    raise exception 'Draft snapshots survived synthetic account deletion';
+  end if;
 end $$;
 rollback;

@@ -74,19 +74,28 @@ jobs:
           enable-cache: false
       - run: uv python install 3.14.4
       - run: uv sync --locked --python 3.14.4
-      - name: Synthetic backup and restore rehearsal (no hosted access)
+      - name: Restore the synthetic 009 baseline and rehearse the pending upgrade
         run: |
           set -euo pipefail
-          sudo -u postgres pg_dump -Fc -d vayad_isolation > "$RUNNER_TEMP/vayad-synthetic.dump"
+          sudo -u postgres createdb vayad_snapshot_baseline
+          for file in supabase/tests/bootstrap.sql supabase/migrations/20261206*.sql supabase/migrations/20261207000[1-9]_*.sql supabase/tests/complete-draft-fixture.sql; do
+            sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_baseline < "$file"
+          done
+          sudo -u postgres pg_dump -Fc -d vayad_snapshot_baseline > "$RUNNER_TEMP/vayad-synthetic.dump"
           sha256sum "$RUNNER_TEMP/vayad-synthetic.dump"
           sudo -u postgres createdb vayad_snapshot_rehearsal
           sudo -u postgres pg_restore --exit-on-error -d vayad_snapshot_rehearsal < "$RUNNER_TEMP/vayad-synthetic.dump"
+          pending=(supabase/migrations/20261207001[0-6]_*.sql)
+          test "${#pending[@]}" -eq 7
+          sha256sum "${pending[@]}"
+          for file in "${pending[@]}"; do
+            sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < "$file"
+          done
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/advisor-hardening.sql
           for file in supabase/tests/personal-drafts.sql supabase/tests/automation-tenancy.sql supabase/tests/account-assurance.sql; do
             sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < "$file"
           done
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/complete-draft-storage.sql
-          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/complete-draft-fixture.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -v runner="$(id -un)" <<'SQL'
           select format('create role %I login', :'runner')
           where not exists (select from pg_roles where rolname=:'runner') \gexec
@@ -94,7 +103,7 @@ jobs:
           SQL
           uv run --locked python -m tools.verify_draft_storage
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/complete-draft-storage.sql
-          sudo -u postgres bash supabase/tests/recurring-drafts-race.sh -d vayad_snapshot_rehearsal
+          sudo -u postgres bash supabase/tests/recurring-drafts-race.sh --complete -d vayad_snapshot_rehearsal
       - name: Two workers race for the same job queue (SKIP LOCKED)
         run: sudo -u postgres bash supabase/tests/automation-race.sh -d vayad_isolation
       - name: Verify concurrent recurring draft workers cannot duplicate an occurrence
