@@ -82,6 +82,8 @@ class VerifiedPrincipal:
     workspace: str
     premium: bool
     role: Literal["owner", "admin", "member", "viewer"] | None = None
+    session_id: str | None = None
+    assurance: Literal["aal1", "aal2"] | None = None
 
 
 def principal(request: Request) -> VerifiedPrincipal | None:

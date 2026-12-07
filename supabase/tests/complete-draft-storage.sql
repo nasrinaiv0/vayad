@@ -1,0 +1,93 @@
+-- Synthetic acceptance after the Python adapter stores a complete draft.
+begin;
+do $$ begin
+  if (select count(*) from public.invoice_drafts where id='93000000-0000-4000-8000-000000000001') <> 1
+     or (select count(*) from public.invoice_draft_snapshots where draft_id='93000000-0000-4000-8000-000000000001') <> 1
+     or (select items from public.invoice_drafts where id='93000000-0000-4000-8000-000000000001')
+       <> '[{"quantity":"1","unit_price":"1000.00"}]'::jsonb then
+    raise exception 'Atomic storage projection or retry failed';
+  end if;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"aal":"aal1","session_id":"92000000-0000-4000-8000-000000000001"}',true);
+do $$ begin
+  if (select count(*) from public.invoice_draft_snapshots) <> 1
+    or public.export_personal_records() #>> '{drafts,0,snapshot,totals,total}' is distinct from '1008.00' then
+    raise exception 'Owner snapshot or complete export missing';
+  end if;
+  begin
+    insert into public.invoice_draft_snapshots(draft_id,owner_id,snapshot)
+      values ('93000000-0000-4000-8000-000000000002','91000000-0000-4000-8000-000000000001','{}');
+    raise exception 'Browser direct write allowed';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform vayad_private.persist_complete_draft('91000000-0000-4000-8000-000000000001',
+      '92000000-0000-4000-8000-000000000001','aal1','93000000-0000-4000-8000-000000000001','{}');
+    raise exception 'Browser can call server writer';
+  exception when insufficient_privilege then null; end;
+  insert into public.recurring_draft_rules(source_draft_id,cadence,timezone,start_date)
+    values ('93000000-0000-4000-8000-000000000001','weekly','Asia/Manila',
+            (statement_timestamp() at time zone 'Asia/Manila')::date);
+end $$;
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"aal":"aal1","session_id":"92000000-0000-4000-8000-000000000002"}',true);
+do $$ begin
+  if exists(select from public.invoice_draft_snapshots) then raise exception 'Cross-tenant snapshot read'; end if;
+end $$;
+reset role;
+set local role vayad_worker;
+do $$ begin
+  if vayad_private.run_recurring_draft_rules(statement_timestamp()) <> 1
+     or vayad_private.run_recurring_draft_rules(statement_timestamp()) <> 0 then
+    raise exception 'Recurring snapshot occurrence duplicated or lost';
+  end if;
+end $$;
+reset role;
+do $$ declare generated jsonb; expected_issue date; begin
+  select s.snapshot, (r.scheduled_at at time zone r.timezone)::date into generated, expected_issue
+    from public.recurring_draft_runs r join public.invoice_draft_snapshots s on s.draft_id=r.draft_id
+    where r.owner_id='91000000-0000-4000-8000-000000000001';
+  if generated is null or generated #>> '{content,invoice,issue_date}' is distinct from to_char(expected_issue,'YYYY-MM-DD')
+    or generated #>> '{content,invoice,due_date}' is distinct from to_char(expected_issue+30,'YYYY-MM-DD')
+    or generated #>> '{content,invoice,notes}' is distinct from 'Retain notes'
+    or generated #>> '{content,client_name}' is distinct from 'Synthetic customer'
+    or generated #>> '{content,invoice,items,0,tax_percent}' is distinct from '12'
+    or generated #>> '{content,invoice,items,0,discount_percent}' is distinct from '10'
+    or generated #>> '{totals,total}' is distinct from '1008.00' then
+    raise exception 'Recurring full snapshot changed financial inputs or dates';
+  end if;
+end $$;
+insert into auth.mfa_factors(user_id,status) values ('91000000-0000-4000-8000-000000000001','verified');
+set local role vayad_draft_api;
+do $$ begin
+  begin
+    perform vayad_private.read_complete_draft('91000000-0000-4000-8000-000000000001',
+      '92000000-0000-4000-8000-000000000001','aal1','93000000-0000-4000-8000-000000000001');
+    raise exception 'MFA bypass';
+  exception when insufficient_privilege then null; end;
+  if vayad_private.read_complete_draft('91000000-0000-4000-8000-000000000001',
+     '92000000-0000-4000-8000-000000000003','aal2','93000000-0000-4000-8000-000000000001') is null then
+    raise exception 'Verified MFA session denied';
+  end if;
+end $$;
+reset role;
+delete from auth.sessions where id='92000000-0000-4000-8000-000000000003';
+set local role vayad_draft_api;
+do $$ begin
+  begin
+    perform vayad_private.read_complete_draft('91000000-0000-4000-8000-000000000001',
+      '92000000-0000-4000-8000-000000000003','aal2','93000000-0000-4000-8000-000000000001');
+    raise exception 'Revoked session allowed';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"aal":"aal2","session_id":"92000000-0000-4000-8000-000000000003"}',true);
+do $$ begin
+  if exists(select from public.invoice_draft_snapshots) then raise exception 'Revoked direct read allowed'; end if;
+  begin perform public.export_personal_records(); raise exception 'Revoked export allowed';
+  exception when insufficient_privilege then null; end;
+end $$;
+rollback;

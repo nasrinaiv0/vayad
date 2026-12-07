@@ -54,7 +54,7 @@ DOCUMENTS: dict[DocumentId, PolicyDraft] = {
         PolicySection(heading="Service processing", body=(
             "The service receives draft line descriptions, quantities, prices, discounts and "
             "tax inputs to calculate totals. Signed-in customers can save draft line quantities "
-            "and prices and store private client records, recurring draft schedules and run history. On Apple "
+            "and prices and store private client records, recurring draft schedules and run history. The proposed full-draft storage path would also retain descriptions, client names, notes, dates, taxes and discounts; it remains disabled pending migration and integration. On Apple "
             "devices, App Lock uses system authentication. Vayad does not receive biometric data. "
             "Onboarding may include a business or personal name, contact details, address, logo, "
             "tax identifier, optional bank/account information and chosen design. A profile may be "

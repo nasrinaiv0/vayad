@@ -153,4 +153,6 @@ def verify(token: str, workspace: str, config: VerifierConfig | None,
     if role is None:
         return None
     scope = f"personal:{subject}" if workspace == "personal" else workspace
-    return VerifiedPrincipal(subject=subject, workspace=scope, premium=False, role=role)
+    return VerifiedPrincipal(subject=subject, workspace=scope, premium=False, role=role,
+                             session_id=session.lower(),
+                             assurance="aal2" if claims["aal"] == "aal2" else "aal1")

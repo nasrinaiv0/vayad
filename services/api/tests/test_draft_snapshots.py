@@ -6,7 +6,10 @@ from typing import Any
 import pytest
 
 from services.api.draft_snapshots import (
-    DraftContent, create_snapshot, encode_snapshot, restore_snapshot,
+    DraftContent,
+    create_snapshot,
+    encode_snapshot,
+    restore_snapshot,
 )
 
 
