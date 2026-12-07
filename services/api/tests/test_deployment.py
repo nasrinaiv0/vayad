@@ -65,13 +65,16 @@ for hostname in ('build.vayad.example', 'branch.vayad.example', 'vayad.example')
 with TestClient(app, base_url='https://unconfigured.example') as client:
     assert client.get('/api/v1/health').status_code == 400
 """
-    subprocess.run(
+    result = subprocess.run(
         [sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[3],
         env={**os.environ, "VERCEL": "1", "VERCEL_ENV": "production",
              "VERCEL_URL": "build.vayad.example",
              "VERCEL_BRANCH_URL": "branch.vayad.example",
-             "VERCEL_PROJECT_PRODUCTION_URL": "vayad.example"}, check=True,
+             "VERCEL_PROJECT_PRODUCTION_URL": "vayad.example"}, check=True, capture_output=True, text=True,
     )
+    events = [json.loads(line) for line in result.stderr.splitlines() if line.startswith("{")]
+    assert sum(event["event"] == "http.response" and event["operation"] == "getHealth"
+               for event in events) == 3
 
 
 def test_public_aliases_are_restricted_to_vercel_production() -> None:
