@@ -83,6 +83,20 @@ Perform the reviewed Auth operation separately. The request can become
 `completed` only after its Auth identity has been removed. Confirm retained
 records, Auth, provider revocations and the approved communication channel.
 
+### Invoice corrections ★
+
+Rehearse `invoice-corrections.sql` after the complete draft storage and
+invoice issuance release SQL. Leave each workspace's `corrections_enabled`
+flag off until the financial workflow and its market clearance are approved.
+The private issuer call records internal credits against the open amount and
+voids with no applied balance. It preserves the issued snapshot, stops future
+collection and revokes payment links. The recorded balance is the balance at
+the correction event. Verify concurrent allocation, refund and correction
+handling and the consumer's display of the correction trail. Qualified review
+must specify statutory document sequencing and when and how collection can
+resume. To suspend new corrections, disable their workspace approval flag
+and retain the journal of committed events and corresponding financial holds.
+
 ## 5. Release sequence ★
 
 1. Resolve superseded branch dependencies without replaying previously deployed SQL. Obtain independent review and exact-head green CI for each candidate before marking it ready and merging.

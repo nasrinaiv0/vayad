@@ -6,15 +6,65 @@ handler must verify the actor and approve the market before calling this boundar
 
 from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from psycopg import Connection, DatabaseError
+from pydantic import Field, model_validator
 
+from .auth import VerifiedPrincipal
+from .domain import StrictModel
 from .invoicing import InvoiceDraftInput, IssuedInvoice, issue
 
 
 class InvoiceIssueConflict(ValueError):
     """The invoice ID already belongs to a different issuance request."""
+
+
+class InvoiceCorrection(StrictModel):
+    id: UUID
+    kind: Literal["credit", "void"]
+    currency: Literal["PHP", "USD", "EUR", "JPY"]
+    reason: Literal["duplicate", "pricing", "cancelled", "other"]
+    credit_minor: Annotated[int, Field(gt=0, le=99999999999999)] | None = None
+
+    @model_validator(mode="after")
+    def credit_amount(self) -> Self:
+        if (self.kind == "credit") != (self.credit_minor is not None):
+            raise ValueError("Only a credit requires an exact positive minor-unit amount")
+        return self
+
+
+class RecordedCorrection(StrictModel):
+    id: UUID
+    reduction_minor: Annotated[int, Field(ge=0)]
+    outstanding_after_minor: Annotated[int, Field(ge=0)]
+    recorded_at: datetime
+
+
+def correct_invoice(
+    db: Connection[tuple[object, ...]], *, invoice_id: UUID, workspace_id: UUID,
+    principal: VerifiedPrincipal, correction: InvoiceCorrection,
+) -> RecordedCorrection:
+    """Apply an approved internal balance correction through the restricted issuer connection."""
+    if (principal.workspace != str(workspace_id) or principal.role != "owner"
+            or principal.session_id is None or principal.assurance not in ("aal1", "aal2")):
+        raise PermissionError("Verified workspace owner session required")
+    with db.transaction():
+        db.execute("set local lock_timeout = '3s'")
+        db.execute("set local statement_timeout = '8s'")
+        row = db.execute(
+            "select * from vayad_private.record_invoice_correction(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (workspace_id, invoice_id, UUID(principal.subject), UUID(principal.session_id),
+             principal.assurance, correction.id, correction.kind, correction.currency,
+             correction.credit_minor, correction.reason),
+        ).fetchone()
+        if row is None or len(row) != 3:
+            raise DatabaseError("Invoice correction result is unavailable")
+        return RecordedCorrection.model_validate({
+            "id": correction.id, "reduction_minor": row[0],
+            "outstanding_after_minor": row[1], "recorded_at": row[2],
+        })
 
 
 def issue_invoice(

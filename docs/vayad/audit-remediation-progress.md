@@ -252,3 +252,23 @@ operator completion after synthetic Auth identity removal. Review copy is now
   `0de84e0e075770f0ad6ca22ff5ff32930f27c005326e20c7fdd2079b53b69e5f`
 - Personal records privacy proposal SHA-256
   `6114f02f91c51a4c5876043376ed0c4f768b16034cff1f70ade91f5b7fdfab50`
+
+## Checkpoint 11 — transactional invoice corrections
+
+Codex continues on PR #20 after the private draft lifecycle commit. Implement
+an immutable correction record against the existing issued snapshot, bounded
+minor-unit credits and unpaid voids, exact retries and balance reads. Use the
+same invoice lock for money admission and the existing collection queue lock
+for workflow changes. Keep corrected invoices out of automated collection
+until the approved consumers are ready. Require separate market clearance
+for corrections. Verify two-account permissions, financial totals, payment
+and collection barriers, and concurrent transactions in disposable PostgreSQL.
+
+The internal correction ledger passed isolated PostgreSQL 17.12 tests for
+authorization, release gating, currency, idempotency, revoked checkout,
+immutable issuance, and rejection of concurrent credits above the receivable.
+Strict checks and 171 Python tests passed locally. The standalone correction
+proposal has SHA-256
+`251683282d08988e050f70e476042513924ada608a3cfa93d5d84e5adc5c0f3f`.
+Statutory credit-note output, downstream adjusted-amount display and
+provider acceptance require follow-up before activation.
