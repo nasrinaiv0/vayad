@@ -16,7 +16,15 @@ async function imagesAllowedByCsp(page: Page) {
     await expect.poll(() => img.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
 }
-const axe = (page: Page) => new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+/** Finite, time-based entrance animations (step turns, cards dealing in) blend colours mid-flight;
+ * wait them out. Infinite loops and scroll-driven animations never finish, so they are skipped. */
+const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations()
+  .filter(a => a.timeline === document.timeline && a.effect?.getComputedTiming().iterations !== Infinity)
+  .map(a => a.finished.catch(() => undefined))));
+const axe = async (page: Page) => {
+  await settled(page);
+  return new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+};
 
 async function openSignIn(page: Page) {
   await page.getByRole('banner').getByRole('button', {name: /Switch account/}).click();
@@ -33,8 +41,6 @@ test('sign-in offers Apple, Google and an emailed code, with no password', async
   await expect(dialog.getByRole('button', {name: 'Continue with Google'})).toBeVisible();
   await expect(dialog.getByLabel('Email address')).toBeVisible();
   await expect(dialog.getByLabel('Password')).toHaveCount(0);
-  // Contrast is measured on settled colours, not mid-fade (the panel animates in).
-  await dialog.evaluate(el => Promise.all(el.getAnimations({subtree: true}).map(a => a.finished)));
   expect((await axe(page)).violations).toEqual([]);
   await dialog.getByRole('button', {name: 'Continue with Google'}).click();
   await expect.poll(() => authorize.length).toBe(1);
@@ -169,7 +175,7 @@ test('every design keeps the invoice title clear of its header band', async ({pa
     const cards = page.locator('.design-card article.pi');
     await expect(cards).toHaveCount(3);
     // Measure settled cards: their 3D deal-in (rotateX) foreshortens vertical distances while it runs.
-    await page.getByRole('radiogroup', {name: 'Invoice designs'}).evaluate(el => Promise.all(el.getAnimations({subtree: true}).filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished)));
+    await settled(page);
     for (const card of await cards.all()) {
       const name = await card.getAttribute('aria-label');
       const clearance = await card.evaluate(article => {
