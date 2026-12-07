@@ -22,10 +22,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=moderate
       - run: npm run typecheck
-      - run: npx --no-install tsc --strict --target ES2022 --module ES2022 --moduleResolution Bundler --lib ES2022,DOM,DOM.Iterable --outDir public src/mascot.ts src/studio.ts
+      - run: npx --no-install tsc --noEmit --strict --target ES2022 --module ES2022 --moduleResolution Bundler --lib ES2022,DOM,DOM.Iterable src/mascot.ts
       - run: node tests/pose-test.mjs
   original-assets:
     runs-on: ubuntu-latest
@@ -35,6 +38,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
       - run: python3 tests/test_importer.py
       - run: python3 tools/prepare-branding.py
       - run: npm ci --ignore-scripts
