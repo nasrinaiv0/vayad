@@ -20,6 +20,7 @@ import random
 import secrets
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -36,6 +37,7 @@ from .mail import (
     compose,
     valid_email,
 )
+from .market_data import MINOR_UNITS
 from .payments import paid_minor, resume_workflow
 from .store import (
     LEASED_JOB_STATES,
@@ -60,9 +62,9 @@ def job_key(workspace: str, invoice: str, version: str, step: int, occurrence: i
 
 
 def money_text(minor: int, currency: str) -> str:
-    digits = 0 if currency == "JPY" else 2
+    digits = MINOR_UNITS.get(currency, 2)
     symbol = {"PHP": "₱", "USD": "$", "EUR": "€", "JPY": "¥"}.get(currency, currency + " ")
-    value = minor / (10 ** digits) if digits else minor
+    value = Decimal(minor).scaleb(-digits)
     return f"{symbol}{value:,.{digits}f}"
 
 

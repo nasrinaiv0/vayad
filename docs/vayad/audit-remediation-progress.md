@@ -402,3 +402,17 @@ sandbox contracts. Hosted checkout, durable provider ingestion and live
 refund, dispute and settlement acceptance remain open.
 [Maya Checkout webhooks](https://developers.maya.ph/reference/configuring-your-webhook-for-maya-checkout)
 [Maya payment inquiry](https://developers.maya.ph/reference/getpaymentviapaymentid-1)
+
+## Checkpoint 20 — durable rule approval and enrollment
+
+Reuse Python's approved RuleDefinition, digest and scheduling engine to enroll
+one verified workspace workflow and its jobs in a single PostgreSQL
+transaction. Keep approval, workspace authorization and collection enablement
+independent of the customer UI. Exercise same-ID retry, tenant denial, stale
+financial state and queue rollback against disposable data.
+
+Local tests verified that the database writes the assignment and every
+approved job together, rolls back duplicate occurrences, and denies
+unapproved enrollment. Python consumes the existing timezone-aware
+schedule and formats ledger amounts with exact currency precision. Proposal
+SHA-256 `ade87317088f0db36eda2e8964d8a29fc7e3fc9980864d5e1673461968be2d91`.

@@ -29,6 +29,14 @@ schema acceptance. Refresh on SQLSTATE `23514` and show owner review when
 resumption is blocked. SQLSTATE `42501` rejects an unauthorized or revoked
 session. Stop cancels undispatched jobs and preserves delivery evidence.
 
+The private enrollment adapter uses the approved Python rule and schedule.
+It records the approval, then enrolls an issued invoice and its initial jobs
+with a verified manager, server-owned rule version and connection. Reuse the
+UUID for retries of the same assignment. Rehearse the proposal with
+`vayad_collection_enroller` and keep the workspace's `collection_enabled`
+off until separate approval. This switch gates new enrollment. To stop existing
+work, pause the workspace or stop the assignment and suspend its scheduler.
+
 The worker needs an approved host and a durable enrollment and queue-writing path before it can operate on customer workflows. Verified payment ingestion and follow-up cancellation, recipient and consent policy, provider credentials and idempotency, and reconciliation for unknown delivery outcomes require separate end-to-end verification and release approval. The current implementation keeps external delivery disabled.
 
 For Gmail and Outlook authorization, provision the narrow `vayad_mail_oauth`
