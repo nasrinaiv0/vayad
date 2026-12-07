@@ -211,3 +211,14 @@ Commands: `npx tsc --noEmit` clean; `npx playwright test` → **62 passed** (46 
 **Tests:** pytest 86 (9 new for designs: request privacy, invalid-output rejection, fallbacks, limiter, path bounds, collection coverage); SQL suites on fresh PostgreSQL 16 incl. new `business-profiles.sql` (mutation-checked); Playwright **83 passed** incl. new `onboarding.spec.ts` (sign-in options and PKCE, failed redirect, full business onboarding asserting the exact design request and saved profile, guest personal flow, title clearance across designs) and `settings-fullscreen.spec.ts`. Five existing tests were adapted to passwordless sign-in and four to full-screen Settings (they now leave Settings by its back button; no assertion removed). `tsc`, mypy, ruff, contract regeneration clean; build: Onboarding 3.9 KB and PremiumInvoice 3.2 KB gzip as lazy chunks, main 178.4 KB gzip.
 
 **Owner steps** (see `docs/vayad/sign-in-and-designs.md`): Supabase redirect URLs, email template with `{{ .Token }}`, Google OAuth client, Apple Services ID and key, OpenRouter key and model in server env, apply the `business_profiles` migration with a backup. Not done: native SwiftUI sign-in, live OpenRouter test (this sandbox cannot reach openrouter.ai), deployment.
+
+## 15. Production deployment (2026-12-07, owner-authorised)
+
+Owner: "deploy them to production now", then "continue until we reach production release". Pre-flight found that production's CSP (`img-src 'self' blob:`) would block the `data:` logo images used by onboarding and premium invoices; fixed in `7d07d4c` (object URLs) with a test guard. Deployed `7d07d4c` with `target: production` via the Vercel API: `dpl_APXRxhHwDWMDS6gFkyxwVJz1oWF7`, READY, aliases `vayad.nasrinai.com` and `vayad.vercel.app`. Smoke: `/api/v1/health` 200 (`draft-only`), HTML serves the new bundle with the production CSP. Exact-head CI on `7d07d4c`: `verify`, `draft-isolation` and Vercel checks green. **Rollback target:** `dpl_8cY2wLEevnuoi9o7oXiJwCPfJQNf` (#15 `5adca78`).
+
+Remaining release gates:
+- Owner: Supabase redirect URLs and OTP email template, Google and Apple providers, OpenRouter key and model in Vercel env, and the `business_profiles` migration. The Supabase management API rejects this session's credential, so Claude cannot apply it.
+- Independent review: separate session `session_01CZKR1TuX2b2fonfWStMLw3` running.
+- Codex review of the backend and database parts when Codex resumes.
+- Legal and BIR review.
+- Native app sign-in.
