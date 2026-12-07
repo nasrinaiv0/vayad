@@ -161,3 +161,16 @@ the web and native UI. No production or merge approval was requested here.
   PRs #6 and #7 are earlier conflicting entry points to the already
   integrated feature lines. Review and prepare #20 as the merge target.
   Existing branch and PR state remains available for audit.
+
+### International Settings and legal documents
+
+Following the scope additions, retain the Philippines as the only reviewed
+market and keep issuance and payment authorization independent of any new
+locale or currency. Add the licensed, reproducible Settings catalog with
+249 country and territory choices, 184 language choices, and 178 current
+ISO 4217 codes. Support authoritative draft previews, complete draft
+storage and draft PDFs for the 165 codes with published precision. Preserve
+the existing partial-save and issuance currency boundaries. Claude Opus owns binding these controls to the UI and
+adding any approved application translations. Expand the API's three legal
+review drafts to describe the current behavior, data handling, export, and
+retention and identify approval prerequisites.

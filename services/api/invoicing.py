@@ -16,10 +16,10 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, field_validator
 
-from .domain import IsoDate, StrictModel
+from .domain import IsoDate, MarketCurrency, StrictModel, quantum
+from .market_data import MINOR_UNITS
 
-InvoiceCurrency = Literal["PHP", "USD", "EUR", "JPY"]
-MINOR_UNITS: dict[str, int] = {"PHP": 2, "USD": 2, "EUR": 2, "JPY": 0}
+ISSUANCE_CURRENCIES = frozenset({"PHP", "USD", "EUR", "JPY"})
 MAX_TOTAL = Decimal(999999999999)  # 10^12 - 1 major units; rejects overflow before storage
 HUNDRED = Decimal(100)
 
@@ -29,12 +29,8 @@ SafeText = Annotated[str, StringConstraints(min_length=1, max_length=200, strip_
 OptionalText = Annotated[str, StringConstraints(max_length=1000, pattern=r"^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]*$")]
 Unit = Annotated[str, StringConstraints(max_length=16, pattern=r"^[^\x00-\x1f\x7f]*$")]
 Quantity = Annotated[str, StringConstraints(pattern=r"^(0|[1-9][0-9]{0,5})(\.[0-9]{1,3})?$")]
-Price = Annotated[str, StringConstraints(pattern=r"^(0|[1-9][0-9]{0,8})(\.[0-9]{1,2})?$")]
+Price = Annotated[str, StringConstraints(pattern=r"^(0|[1-9][0-9]{0,8})(\.[0-9]{1,4})?$")]
 Percent = Annotated[str, StringConstraints(pattern=r"^(100(\.0{1,2})?|[0-9]{1,2}(\.[0-9]{1,2})?)$")]
-
-
-def quantum(currency: str) -> Decimal:
-    return Decimal(1).scaleb(-MINOR_UNITS[currency])
 
 
 def money(value: Decimal, currency: str) -> Decimal:
@@ -74,7 +70,7 @@ class InvoiceLineInput(StrictModel):
 
 
 class InvoiceDraftInput(StrictModel):
-    currency: InvoiceCurrency
+    currency: MarketCurrency
     items: Annotated[list[InvoiceLineInput], Field(min_length=1, max_length=100)]
     issue_date: IsoDate | None = None
     due_date: IsoDate | None = None
@@ -90,7 +86,7 @@ class LineTotal(StrictModel):
 
 
 class InvoiceTotals(StrictModel):
-    currency: InvoiceCurrency
+    currency: MarketCurrency
     lines: list[LineTotal]
     subtotal: str
     discount_total: str
@@ -180,6 +176,8 @@ def issue(*, invoice_id: str, workspace_id: str, client_id: str, prefix: str, se
     """Build the canonical snapshot. The caller allocates ``sequence`` atomically."""
     if issued_at.tzinfo is None:
         raise ValueError("issued_at must be timezone-aware")
+    if draft.currency not in ISSUANCE_CURRENCIES:
+        raise TotalsError("Currency is outside the reviewed issuance scope")
     if draft.issue_date is None or draft.due_date is None:
         raise TotalsError("Issue and due dates are required to issue an invoice")
     totals = compute_totals(draft)

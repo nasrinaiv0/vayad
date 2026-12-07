@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from services.api.invoicing import InvoiceDraftInput, TotalsError, compute_totals
 from services.api.main import app
+from services.api.market_data import MINOR_UNITS
 
 client = TestClient(app, base_url="http://localhost")
 
@@ -33,7 +34,7 @@ def test_exact_rounding_and_no_persistence() -> None:
 def test_strict_payload_and_bounded_values() -> None:
     valid: dict[str, object] = {"currency": "PHP", "items": [{"quantity": "1", "unit_price": "5.00"}]}
     invalid_cases: list[dict[str, object]] = [
-        {"currency": "JPY"},
+        {"currency": "XXX"},
         {"items": []},
         {"items": [{"quantity": 1, "unit_price": "5.00"}]},
         {"items": [{"quantity": "0", "unit_price": "5.00"}]},
@@ -59,6 +60,39 @@ def test_health() -> None:
     assert response.status_code == 200
     assert response.json()["mode"] == "draft-only"
     assert response.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.parametrize(("currency", "unit_price", "total"), [
+    ("JPY", "12", "2"),
+    ("USD", "0.12", "0.02"),
+    ("KWD", "0.012", "0.002"),
+    ("CLF", "0.0012", "0.0002"),
+])
+def test_market_amounts_are_rounded_at_the_official_precision(
+    currency: str, unit_price: str, total: str,
+) -> None:
+    items = [{"quantity": "0.125", "unit_price": unit_price}]
+    quote = client.post("/api/v1/draft/quote", json={"currency": currency, "items": items})
+    invoice = client.post("/api/v1/draft/invoice-totals", json={"currency": currency, "items": [
+        dict(items[0], description="Example line"),
+    ]})
+    assert quote.status_code == 200 and invoice.status_code == 200
+    assert quote.json()["subtotal"] == invoice.json()["total"] == total
+
+
+def test_every_priceable_iso_code_is_supported_in_the_invoice_engine() -> None:
+    for currency, precision in MINOR_UNITS.items():
+        draft = InvoiceDraftInput.model_validate({
+            "currency": currency,
+            "items": [{"description": "Example line", "quantity": "1", "unit_price": "1"}],
+        })
+        assert compute_totals(draft).total == (f"1.{'0' * precision}" if precision else "1")
+
+
+def test_price_and_currency_validation_rejects_unrepresentable_quotes() -> None:
+    items = [{"quantity": "1", "unit_price": "1.01"}]
+    assert client.post("/api/v1/draft/quote", json={"currency": "JPY", "items": items}).status_code == 422
+    assert client.post("/api/v1/draft/quote", json={"currency": "XAU", "items": items}).status_code == 422
 
 
 def test_fixed_discount_and_inclusive_tax_through_invoice_api() -> None:

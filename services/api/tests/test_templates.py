@@ -92,6 +92,28 @@ def test_exact_calculation_and_markup() -> None:
     assert render_pdf(result).startswith(b"%PDF-")
 
 
+@pytest.mark.parametrize(("currency", "price", "tax", "total"), [
+    ("JPY", "1", "0", "1"),
+    ("KWD", "1.234", "0.148", "1.382"),
+    ("CLF", "1.2345", "0.1481", "1.3826"),
+])
+def test_market_currency_pdf_uses_expected_precision(
+    currency: str, price: str, tax: str, total: str,
+) -> None:
+    identity(False)
+    payload = fictional_draft().model_dump() | {
+        "currency": currency,
+        "tax_basis_points": 1200,
+        "items": [{"description": "Example line", "quantity": "1", "unit_price": price}],
+    }
+    preview = make_preview(AVAILABLE["VAY-001"], InvoiceDraft.model_validate(payload), "portrait", None)
+    assert (preview.subtotal, preview.tax, preview.total) == (price, tax, total)
+    response = client.post(BASE + "/VAY-001/draft.pdf", json=payload)
+    assert response.status_code == 200 and response.content.startswith(b"%PDF-")
+    payload["items"][0]["unit_price"] = "1.12345"
+    assert client.post(BASE + "/VAY-001/draft.pdf", json=payload).status_code == 422
+
+
 @pytest.mark.parametrize("orientation", ["portrait", "landscape"])
 def test_all_active_pdf_layouts(orientation: str) -> None:
     for template_id in AVAILABLE:

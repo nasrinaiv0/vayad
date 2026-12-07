@@ -95,6 +95,7 @@ jobs:
           for file in supabase/tests/personal-drafts.sql supabase/tests/automation-tenancy.sql supabase/tests/account-assurance.sql; do
             sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < "$file"
           done
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/draft-market-currencies.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/complete-draft-storage.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/collection-worker-heartbeat.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/settings-session-assurance.sql

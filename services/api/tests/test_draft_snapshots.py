@@ -112,7 +112,7 @@ def test_noncanonical_json_is_rejected() -> None:
 
 
 @pytest.mark.parametrize("field,value", [("due_date", "2027-01-05"), ("issue_date", None),
-                                         ("currency", "JPY")])
+                                         ("currency", "XXX")])
 def test_incompatible_drafts_are_not_silently_coerced(field: str, value: object) -> None:
     data = payload()
     data["invoice"][field] = value

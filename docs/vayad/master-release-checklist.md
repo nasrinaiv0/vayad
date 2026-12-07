@@ -111,7 +111,7 @@ approval boundaries.
 
 ## Verification and performance
 
-- Python 3.14.4 passed 154 tests and the importer/configuration suite passed
+- Python 3.14.4 passed 164 tests and the importer/configuration suite passed
   11. Strict mypy, Ruff, strict
   TypeScript, the Vite production build, generated OpenAPI/TypeScript drift
   checks, and the original mascot motion assertions ran locally. Vite reported
@@ -128,7 +128,7 @@ approval boundaries.
   SQL proposal SHA-256 values are
   `898744dfa275e66f20a70a7c38db231433c1bae00cf145af0adb26be95e6ea3a`
   for advisor hardening,
-  `5ed983ab3376d9586075702349f0b5ebb7ffc942e156b388c9d0e735d2131fd6`
+  `8f0d59d0448ae32aa8d13ff1fb22b5d840e3d7a5215fc2e9d094793a0d6bd2b3`
   for complete draft storage, and
   `17fcec8a08e85ac1cde3daf1e4dc3c7f80c21f181fc7431d46816b8b305ab9b0`
   for the worker heartbeat.
@@ -137,6 +137,12 @@ approval boundaries.
   Synthetic acceptance covers active, revoked and MFA sessions,
   cross-account Settings access, the database-assigned profile timestamp,
   and an export whose profile pushes the response over the limit.
+- The market currency storage proposal has SHA-256
+  `ffcf01d50a5efc043c1e097698edbd36f32ff368505061650e5dcb3b951cd30d`.
+  It runs before the revised complete-draft storage proposal. Verify the
+  complete editor and draft list accept expanded currencies before
+  enabling the feature. Personalized draft PDFs use the same currency
+  precision as the draft calculators. Issuance and payment acceptance remain separate.
 - npm and Python dependency advisories returned zero known vulnerabilities
   at the time of the local check. CycloneDX output was generated for both.
   License metadata was present for 103 npm components and 61 Python

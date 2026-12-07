@@ -34,6 +34,23 @@ def test_market_review_and_policy_drafts_do_not_enable_regulated_actions() -> No
         response = client.get(f"/api/v1/settings/policies/{key}")
         assert response.status_code == 200
         policy = response.json()
-        assert policy["status"] == "review-draft" and policy["version"] == "2026-12-07-review.2"
+        assert policy["status"] == "review-draft" and policy["version"] == "2026-12-07-review.3"
         assert all(section["body"] for section in policy["sections"])
     assert client.get("/api/v1/settings/policies/unsupported").status_code == 422
+
+
+def test_market_catalog_separates_locale_choices_and_available_capabilities() -> None:
+    client = TestClient(app, base_url="http://localhost")
+    response = client.get("/api/v1/settings/catalog")
+    assert response.status_code == 200
+    data = response.json()
+    assert len({row["code"] for row in data["countries"]}) == 249
+    assert len({row["code"] for row in data["languages"]}) == 184
+    assert data["ui_translation_languages"] == ["en"]
+    currencies = {row["code"]: row for row in data["currencies"]}
+    assert len(currencies) == 178
+    assert sum(row["draft_calculation"] for row in currencies.values()) == 165
+    assert sum(row["complete_draft_storage"] for row in currencies.values()) == 165
+    assert [currencies[code]["minor_units"] for code in ("JPY", "PHP", "KWD", "CLF", "XAU")] == [
+        0, 2, 3, 4, None,
+    ]

@@ -17,6 +17,7 @@ begin
   end;
 end $$;
 grant usage on schema vayad_private to vayad_draft_api;
+grant execute on function vayad_private.draft_currency_minor_units(text) to vayad_draft_api;
 alter table public.invoice_drafts add constraint invoice_drafts_id_owner_unique unique(id, owner_id);
 create table public.invoice_draft_snapshots (
   draft_id uuid primary key,
@@ -105,7 +106,8 @@ begin
                    order by ord)
     into projected
     from jsonb_array_elements(p_snapshot #> '{content,invoice,items}') with ordinality as i(line, ord);
-  if not coalesce(vayad_private.valid_items(projected), false) then
+  if not coalesce(vayad_private.valid_items(projected)
+      and vayad_private.valid_draft_currency(cur, projected), false) then
     raise exception 'Invalid draft storage projection' using errcode = '22023';
   end if;
   insert into public.invoice_drafts(id, owner_id, currency, items)

@@ -42,6 +42,11 @@ select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001'
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"aal":"aal1","session_id":"92000000-0000-4000-8000-000000000001"}',true);
 do $$ begin
   begin
+    insert into public.invoice_drafts(currency, items)
+      values ('KWD', '[{"quantity":"1","unit_price":"1.234"}]');
+    raise exception 'The old partial browser save path accepted a new market currency';
+  exception when insufficient_privilege then null; end;
+  begin
     insert into public.workspace_clients(name, workspace_id)
       values ('Synthetic workspace contact', '95000000-0000-4000-8000-000000000001');
     raise exception 'Personal contact writer can create a workspace contact';

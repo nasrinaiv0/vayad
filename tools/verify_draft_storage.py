@@ -21,6 +21,7 @@ from services.api.draft_persistence import (
     save_personal_draft,
 )
 from services.api.draft_snapshots import DraftContent
+from services.api.market_data import MINOR_UNITS
 
 OWNER = "91000000-0000-4000-8000-000000000001"
 OTHER = "91000000-0000-4000-8000-000000000002"
@@ -82,6 +83,28 @@ def append_once(socket_dir: Path, port: int, draft_id: UUID) -> UUID | None:
             return draft_id
 
 
+def verify_market_drafts(db: psycopg.Connection[tuple[object, ...]]) -> None:
+    with db.transaction(force_rollback=True):
+        db.execute("set local role vayad_draft_api")
+        for currency, precision in MINOR_UNITS.items():
+            row = db.execute("select vayad_private.draft_currency_minor_units(%s)", (currency,)).fetchone()
+            assert row == (precision,)
+        for index, (currency, price) in enumerate((("JPY", "1"), ("KWD", "1.234"), ("CLF", "1.2345"))):
+            draft_id = UUID(int=UUID("93000000-0000-4000-8000-000000000020").int + index)
+            request = DraftContent.model_validate({
+                "client_name": "Synthetic customer", "payment_terms_days": 0,
+                "invoice": {
+                    "currency": currency, "issue_date": "2026-12-07", "due_date": "2026-12-07",
+                    "items": [{"description": "Consulting", "quantity": "1", "unit_price": price}],
+                },
+            })
+            actor = principal(OWNER, SESSION)
+            stored = save_personal_draft(db, principal=actor, draft_id=draft_id, content=request)
+            assert stored.totals.total == price
+            restored = read_personal_draft(db, principal=actor, draft_id=draft_id)
+            assert isinstance(restored, CompleteDraft) and restored.snapshot == stored
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--socket-dir", type=Path, default=Path("/var/run/postgresql"))
@@ -90,6 +113,9 @@ def main() -> None:
     if not args.socket_dir.is_absolute() or not 1 <= args.port <= 65535:
         parser.error("Use an absolute local socket directory and a valid port")
     own, other = principal(OWNER, SESSION), principal(OTHER, OTHER_SESSION)
+    with psycopg.connect(dbname="vayad_snapshot_rehearsal", host=str(args.socket_dir),
+                         port=args.port, connect_timeout=3) as db:
+        verify_market_drafts(db)
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert list(pool.map(lambda _: save_once(args.socket_dir, args.port), range(2))) == [
             "1008.00", "1008.00",

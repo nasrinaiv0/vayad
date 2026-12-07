@@ -130,3 +130,34 @@ generation requests.
   indicates either is needed. Test both accounts, permitted edits and
   the stale-session path. Keep provider connection actions gated until
   their respective operational acceptance.
+
+### Countries, languages, currencies and legal documents
+
+Use `GET /api/v1/settings/catalog` (`getSettingsCatalog`) for the country,
+language and currency selectors in Settings. Render the catalog as searchable
+code and label pairs. Keep the saved country as an ISO alpha-2 code and the
+language as a two-letter code. `ui_translation_languages` reports actual app
+text coverage. The current application text is English. A preference may be
+used for formats supported by the client, and other app translations remain
+unavailable until translated and reviewed. Country, language and currency
+preferences never change the `GET /api/v1/settings/markets` release gate.
+
+The backend supports calculation previews for currency entries with
+`draft_calculation: true`. Show the server's amounts using the returned
+precision. Keep precision-free entries searchable and unavailable for
+pricing. The new cloud draft storage proposal supports every priceable
+currency after the migration and UI cutover. Personalized PDF templates use
+the same currency precision. The old partial save path still supports PHP,
+USD and EUR. Use the complete API when configured and keep unavailable storage and export
+actions clear before a user starts a draft.
+The payment and issuance capabilities continue to come from the existing
+service flags. Test zero, two, three and four minor-unit digits and a code
+without precision. Do not use browser arithmetic to convert or round values.
+
+The Terms of Service, Privacy Policy and Data Retention Policy now use
+`2026-12-07-review.3`. The web and Apple renderers read the same API. Display
+the existing review-draft label and the API's version. Use an accessible
+empty/error state if a document is unavailable. Public policy activation
+requires controller identification, contact, retention schedule and qualified
+approval. Verify access to all three documents by deep link, keyboard and
+with larger text.

@@ -188,6 +188,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings Catalog
+         * @description Provide standardized locale and currency choices independently of release eligibility.
+         */
+        get: operations["getSettingsCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/markets": {
         parameters: {
             query?: never;
@@ -457,6 +477,19 @@ export interface components {
              * @enum {string}
              */
             status: "complete";
+        };
+        /** CurrencyChoice */
+        CurrencyChoice: {
+            /** Code */
+            code: string;
+            /** Complete Draft Storage */
+            complete_draft_storage: boolean;
+            /** Draft Calculation */
+            draft_calculation: boolean;
+            /** Minor Units */
+            minor_units: (0 | 1 | 2 | 3 | 4) | null;
+            /** Name */
+            name: string;
         };
         /** CurrencyTotals */
         CurrencyTotals: {
@@ -775,11 +808,8 @@ export interface components {
         };
         /** DraftQuote */
         DraftQuote: {
-            /**
-             * Currency
-             * @enum {string}
-             */
-            currency: "PHP" | "USD" | "EUR";
+            /** Currency */
+            currency: string;
             /** Items */
             items: components["schemas"]["Line"][];
         };
@@ -816,11 +846,8 @@ export interface components {
         InvoiceDraft: {
             /** Client */
             client: string;
-            /**
-             * Currency
-             * @enum {string}
-             */
-            currency: "PHP" | "USD" | "EUR";
+            /** Currency */
+            currency: string;
             /** Items */
             items: components["schemas"]["InvoiceLine"][];
             /**
@@ -840,11 +867,8 @@ export interface components {
         };
         /** InvoiceDraftInput */
         InvoiceDraftInput: {
-            /**
-             * Currency
-             * @enum {string}
-             */
-            currency: "PHP" | "USD" | "EUR" | "JPY";
+            /** Currency */
+            currency: string;
             /** Due Date */
             due_date?: string | null;
             /** Issue Date */
@@ -908,11 +932,8 @@ export interface components {
         };
         /** InvoiceTotals */
         InvoiceTotals: {
-            /**
-             * Currency
-             * @enum {string}
-             */
-            currency: "PHP" | "USD" | "EUR" | "JPY";
+            /** Currency */
+            currency: string;
             /** Discount Total */
             discount_total: string;
             /**
@@ -972,6 +993,13 @@ export interface components {
             tax: string;
             /** Total */
             total: string;
+        };
+        /** LocaleChoice */
+        LocaleChoice: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
         };
         /** MarketReview */
         MarketReview: {
@@ -1109,10 +1137,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-07-review.2
+             * @default 2026-12-07-review.3
              * @constant
              */
-            version: "2026-12-07-review.2";
+            version: "2026-12-07-review.3";
         };
         /** PolicySection */
         PolicySection: {
@@ -1148,11 +1176,8 @@ export interface components {
         };
         /** QuoteResult */
         QuoteResult: {
-            /**
-             * Currency
-             * @enum {string}
-             */
-            currency: "PHP" | "USD" | "EUR";
+            /** Currency */
+            currency: string;
             /**
              * Kind
              * @constant
@@ -1318,6 +1343,22 @@ export interface components {
              * @enum {string}
              */
             tier: "free" | "premium";
+        };
+        /** SettingsCatalog */
+        SettingsCatalog: {
+            /** Countries */
+            countries: components["schemas"]["LocaleChoice"][];
+            /** Currencies */
+            currencies: components["schemas"]["CurrencyChoice"][];
+            /**
+             * Currency List Published
+             * Format: date
+             */
+            currency_list_published: string;
+            /** Languages */
+            languages: components["schemas"]["LocaleChoice"][];
+            /** Ui Translation Languages */
+            ui_translation_languages: "en"[];
         };
         /** SettingsProvider */
         SettingsProvider: {
@@ -1915,6 +1956,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getSettingsCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsCatalog"];
+                };
             };
         };
     };

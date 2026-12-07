@@ -6,11 +6,11 @@ from hashlib import sha256
 from html import escape
 from io import BytesIO
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
-from pydantic import Field, StringConstraints
+from pydantic import Field, StringConstraints, model_validator
 from reportlab.lib import colors  # type: ignore[import-untyped]
 from reportlab.lib.pagesizes import A4, landscape  # type: ignore[import-untyped]
 from reportlab.lib.styles import ParagraphStyle  # type: ignore[import-untyped]
@@ -24,7 +24,7 @@ from reportlab.platypus import (  # type: ignore[import-untyped]
 )
 
 from .auth import Identity, VerifiedPrincipal
-from .domain import CENT, Currency, DraftQuote, Line, StrictModel, calculate
+from .domain import DraftQuote, Line, MarketCurrency, StrictModel, calculate, quantum
 
 ROOT = Path(__file__).resolve().parents[2] / "contracts" / "templates"
 MANIFEST_SHA = "35bf4cc96fe2faced228feeb2e0a385a8458dd268b261a24a5b1f7f175379e4a"
@@ -88,10 +88,18 @@ class InvoiceDraft(StrictModel):
     seller: Text
     client: Text
     reference: Text
-    currency: Currency
+    currency: MarketCurrency
     items: Annotated[list[InvoiceLine], Field(min_length=1, max_length=50)]
     tax_basis_points: Annotated[int, Field(ge=0, le=10000)] = 0
     notes: Notes = ""
+
+    def quote(self) -> DraftQuote:
+        return DraftQuote(currency=self.currency, items=list(self.items))
+
+    @model_validator(mode="after")
+    def validate_quote(self) -> Self:
+        self.quote()
+        return self
 
 
 class Selection(StrictModel):
@@ -140,12 +148,10 @@ def authorize(entry: Source, user: VerifiedPrincipal | None) -> None:
 
 def make_preview(entry: Source, draft: InvoiceDraft, orientation: Orientation,
                  user: VerifiedPrincipal | None) -> Preview:
-    quote = calculate(DraftQuote(currency=draft.currency, items=[
-        Line(quantity=x.quantity, unit_price=x.unit_price) for x in draft.items
-    ]))
+    quote = calculate(draft.quote())
     subtotal = Decimal(quote.subtotal)
     tax = (subtotal * Decimal(draft.tax_basis_points) / Decimal(10000)).quantize(
-        CENT, rounding=ROUND_HALF_UP)
+        quantum(draft.currency), rounding=ROUND_HALF_UP)
     return Preview(template=selection(entry, user), orientation=orientation, draft=draft,
                    line_totals=quote.line_totals, subtotal=quote.subtotal,
                    tax=str(tax), total=str(subtotal + tax))

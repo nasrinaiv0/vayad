@@ -16,6 +16,7 @@ from pydantic import Field, Strict, StringConstraints, field_validator, model_va
 from .designs import TemplateSpec
 from .domain import DraftQuote, StrictModel
 from .invoicing import InvoiceDraftInput, InvoiceTotals, OptionalText, compute_totals
+from .market_data import MINOR_UNITS
 
 MAX_TEXT_BYTES = 65_536
 MAX_LOGO_CHARS = 400_000  # existing prepared browser logo limit, including the prefix
@@ -113,8 +114,11 @@ class DraftContent(StrictModel):
             raise ValueError("A saved draft needs explicit issue and due dates")
         if (invoice.due_date - invoice.issue_date).days != self.payment_terms_days:
             raise ValueError("Due date does not match payment terms")
-        # The existing personal draft storage accepts three currencies, at most 50 lines,
-        # and seven major-unit price digits. Never silently truncate to that projection.
+        # The saved projection accepts at most 50 lines and seven major-unit price digits.
+        # Validate with the same currency precision as the priced draft.
+        precision = MINOR_UNITS[invoice.currency]
+        if any(len(item.unit_price.partition(".")[2]) > precision for item in invoice.items):
+            raise ValueError("Saved draft price exceeds the currency's minor-unit precision")
         DraftQuote.model_validate({
             "currency": invoice.currency,
             "items": [{"quantity": item.quantity, "unit_price": item.unit_price}
