@@ -3,7 +3,7 @@ import type {User} from '@supabase/supabase-js';
 import {Building, LogOut, Plus, UserPlus} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, Badge, Icon, Segmented} from '../../components/ui/primitives';
-import {privateStorageConfigured, sendEmailCode, signInWithProvider, signOut, verifyEmailCode, type OAuthProvider} from './privateWorkspace';
+import {privateStorageConfigured, sendEmailCode, signInWithProvider, signOut, verifyEmailCode, type EmailAuthFailure, type EmailAuthResult, type OAuthProvider} from './privateWorkspace';
 import {AppleMark, GoogleMark} from './ProviderMarks';
 import {clearDraft} from '../../lib/draft';
 import {clearProfile} from '../../lib/profile';
@@ -20,6 +20,17 @@ interface AccountDialogProps {
   startWithSignIn?: boolean;
 }
 
+/** What each email sign-in failure tells the person (the address is blamed only when it is invalid). */
+const EMAIL_FAILURE: Record<EmailAuthFailure, string> = {
+  'rate-limited': 'Too many codes were requested. Wait a minute, then try again.',
+  'invalid-address': "That email address isn't valid. Check it and try again.",
+  'email-unavailable': "We can't send sign-in emails right now. Use Apple or Google, or try again later.",
+  disabled: 'Email sign-in is turned off right now. Use Apple or Google.',
+  'code-expired': 'That code has expired or was already used. Send a new one.',
+  'code-wrong': 'That code did not work. Check it or send a new one.',
+  unknown: 'We could not send a code right now. Try again.',
+};
+
 export function AccountDialog({open, onClose, user, demoAvailable, active, onSwitch, startWithSignIn = false}: AccountDialogProps) {
   const [tab, setTab] = useState<'personal' | 'business'>(active === 'demo' ? 'business' : 'personal');
   const [signingIn, setSigningIn] = useState(startWithSignIn);
@@ -28,12 +39,14 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
 
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
 
-  async function attempt(action: () => Promise<boolean>, failure: string, onSuccess: () => void) {
+  async function attempt(action: () => Promise<boolean | EmailAuthResult>, failure: string, onSuccess: () => void) {
     if (busy) return;
     setBusy(true);
     setMessage('');
     try {
-      if (await action()) onSuccess(); else setMessage(failure);
+      const outcome = await action();
+      if (outcome === true || (typeof outcome === 'object' && outcome.ok)) onSuccess();
+      else setMessage(typeof outcome === 'object' && !outcome.ok ? EMAIL_FAILURE[outcome.reason] ?? failure : failure);
     } catch {
       setMessage('Sign-in is unavailable. Try again.');
     } finally {
@@ -45,13 +58,13 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   function sendCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
-    void attempt(() => sendEmailCode(email), 'We could not send a code to that address. Check it and try again.', () => setCodeSentTo(email));
+    void attempt(() => sendEmailCode(email), 'We could not send a code right now. Try again.', () => setCodeSentTo(email));
   }
   function verifyCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const code = String(new FormData(event.currentTarget).get('code') ?? '').replace(/\s/g, '');
     if (!codeSentTo) return;
-    void attempt(() => verifyEmailCode(codeSentTo, code), 'That code did not work. Check it or send a new one.',
+    void attempt(() => verifyEmailCode(codeSentTo, code), EMAIL_FAILURE['code-wrong'],
       () => { onSwitch('personal'); setSigningIn(false); setCodeSentTo(null); onClose(); });
   }
   async function logout() {
