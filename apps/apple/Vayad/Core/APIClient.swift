@@ -22,13 +22,29 @@ enum APIError: LocalizedError, Equatable {
 /// the app never computes financial values itself.
 struct APIClient: Sendable {
     let baseURL: URL
-    var session: URLSession = .shared
+    var session: URLSession = URLSession(configuration: .ephemeral)
 
     static let live: APIClient = {
         let configured = Bundle.main.object(forInfoDictionaryKey: "VayadAPIBaseURL") as? String
-        let url = configured.flatMap(URL.init(string:)) ?? URL(string: "http://127.0.0.1:8765")!
-        return APIClient(baseURL: url)
+        #if DEBUG
+        let loopbackAllowed = true
+        #else
+        let loopbackAllowed = false
+        #endif
+        return APIClient(baseURL: resolvedOrigin(configured, allowLoopback: loopbackAllowed))
     }()
+
+    static func resolvedOrigin(_ configured: String?, allowLoopback: Bool) -> URL {
+        let fallback = URL(string: allowLoopback ? "http://127.0.0.1:8765" : "https://vayad.nasrinai.com")!
+        guard let configured, let origin = URLComponents(string: configured),
+              let host = origin.host, !host.isEmpty, origin.user == nil, origin.password == nil,
+              origin.query == nil, origin.fragment == nil,
+              origin.path.isEmpty || origin.path == "/",
+              let url = origin.url else { return fallback }
+        if origin.scheme == "https" { return url }
+        if allowLoopback && origin.scheme == "http" && host == "127.0.0.1" { return url }
+        return fallback
+    }
 
     private static let decoder: JSONDecoder = {
         let d = JSONDecoder()

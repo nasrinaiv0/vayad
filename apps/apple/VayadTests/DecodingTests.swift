@@ -31,4 +31,19 @@ final class DecodingTests: XCTestCase {
             XCTAssertEqual(invoice.totalMinor, invoice.paidMinor + invoice.outstandingMinor, invoice.number)
         }
     }
+
+    func testReleaseAPIOriginNeverFallsBackToCleartext() {
+        for configured in [nil, "http://127.0.0.1:8765", "https://user@staging.example",
+                           "https://staging.example/api", "https://staging.example?preview=true"] {
+            XCTAssertEqual(APIClient.resolvedOrigin(configured, allowLoopback: false).absoluteString,
+                           "https://vayad.nasrinai.com")
+        }
+        XCTAssertEqual(APIClient.resolvedOrigin("https://staging.example", allowLoopback: false).host,
+                       "staging.example")
+    }
+
+    func testDebugAPIAcceptsOnlyLocalCleartext() {
+        XCTAssertEqual(APIClient.resolvedOrigin("http://127.0.0.1:9123", allowLoopback: true).port, 9123)
+        XCTAssertEqual(APIClient.resolvedOrigin("http://staging.example", allowLoopback: true).host, "127.0.0.1")
+    }
 }
