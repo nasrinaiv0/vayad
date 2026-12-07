@@ -5,7 +5,7 @@ import {Dialog} from '../../components/ui/Dialog';
 import {Badge, Icon, SearchField, Segmented, Toggle} from '../../components/ui/primitives';
 import {getJson, isArrayOf, isObject} from '../../lib/api';
 import {deviceKeysFor, parseDraft, useDraft, type Draft} from '../../lib/draft';
-import {resetPreferences, usePreferences, type Corners, type HomeCurrency, type InvoiceRange, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
+import {resetPreferences, usePreferences, type Corners, type DisplayFont, type HomeCurrency, type InvoiceRange, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
 import {formatInstant} from '../../lib/format';
 import {isCapabilities, useWorkspaceData} from '../../lib/workspace';
@@ -13,6 +13,9 @@ import type {components} from '../../schema';
 import {workspace} from '../../utils/supabase/client';
 import {AutomationStudio} from '../automation/AutomationStudio';
 import {BusinessProfiles} from './BusinessProfiles';
+import {AccountSessions} from './AccountSessions';
+import {PrivacyRequests} from './PrivacyRequests';
+import {Markets, Policy} from './Policies';
 import {PANEL_TITLE, SETTINGS, isPanel, type PanelId, type SettingRow} from './settingsCatalog';
 
 const SETTING_ROWS = SETTINGS.flatMap(group => group.rows);
@@ -81,8 +84,10 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
   switch (id) {
     case 'theme': return <Choice<Theme> label="Theme" value={prefs.theme} onChange={v => setPref('theme', v)} options={[{value: 'system', label: 'System'}, {value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}]}
       note="System follows your device setting."/>;
-    case 'text': return <Choice<TextSize> label="Text size" value={prefs.textSize} onChange={v => setPref('textSize', v)} options={[{value: 'default', label: 'Default'}, {value: 'large', label: 'Large'}, {value: 'larger', label: 'Larger'}]}
-      note="Scales all text and controls. Browser zoom also works."/>;
+    case 'text': return <><Choice<TextSize> label="Text size" value={prefs.textSize} onChange={v => setPref('textSize', v)} options={[{value: 'default', label: 'Default'}, {value: 'large', label: 'Large'}, {value: 'larger', label: 'Larger'}]}
+      note="Scales the app text. Browser zoom also works."/>
+      <Choice<DisplayFont> label="Display font" value={prefs.font} onChange={v => setPref('font', v)} options={[{value: 'geist', label: 'Geist'}, {value: 'system', label: 'System'}]}
+        note="Changes the app typeface on this browser."/></>;
     case 'corners': return <Choice<Corners> label="Corner style" value={prefs.corners} onChange={v => setPref('corners', v)} options={[{value: 'default', label: 'Default'}, {value: 'squircle', label: 'Squircle'}]}
       note={typeof CSS !== 'undefined' && CSS.supports('corner-shape', 'squircle') ? 'Squircle uses smooth, continuous corners like iOS app icons.' : 'Squircle isn\'t supported by this browser yet, so default corners are shown.'}/>;
     case 'glass': return <div className="card panel-card"><ul className="toggle-list"><li><span>Translucent dock and composer</span><Toggle label="Liquid Glass" checked={prefs.glass} onChange={v => setPref('glass', v)}/></li></ul>
@@ -94,6 +99,7 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
     case 'automation': return <AutomationStudio/>;
     case 'automation-history': return <AutomationHistory demoActive={demoActive}/>;
     case 'connected': return <Connected/>;
+    case 'methods': return <Connected paymentsOnly/>;
     case 'status': return <ServiceStatus/>;
     case 'report': return <Report/>;
     case 'clear': return <ClearData/>;
@@ -101,7 +107,7 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
     case 'licenses': return <Licenses/>;
     case 'profile': return <Profile user={user} onSignIn={onSignIn}/>;
     case 'business': return <BusinessProfiles userId={user?.id ?? null} onSignIn={onSignIn}/>;
-    case 'plan': return <ServiceStatus/>;
+    case 'plan': return <Info rows={[['Workspace mode', 'Draft workspace'], ['Saved drafts', user ? 'Available in Invoices' : 'Sign-in required'], ['Billing', 'No paid plan is offered in this build']]}/>;
     case 'numbering': return <Info rows={[['Format', 'INV-0001, assigned in order'], ['When', 'At issuance, atomically on the server'], ['Status', 'Issuance is not enabled yet']]} note="Numbers are never reused or edited after issuance; corrections use credit notes."/>;
     case 'tax': return <Info rows={[['Discounts', 'Per line, as a percentage'], ['Tax', 'Per line, as a percentage'], ['Rounding', 'Half-up at each line, per currency']]} note="Philippine VAT and BIR requirements need qualified review before issuing real invoices."/>;
     case 'sync': return <Info rows={[['Status', user ? 'Saved drafts and clients sync to your private workspace' : 'Sign in to sync drafts and clients'], ['On this device', 'The draft you are editing']]}/>;
@@ -110,8 +116,23 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
     case 'range': return <Choice<InvoiceRange> label="Invoice date range" value={prefs.invoiceRange} onChange={v => setPref('invoiceRange', v)}
       options={[{value: 'all', label: 'All time'}, {value: '30', label: 'Last 30 days'}, {value: '90', label: 'Last 90 days'}]} note="Applied when you open Invoices."/>;
     case 'offline': return <Info rows={[["On this device", "Your open draft and preferences"], ["Needs a connection", "Totals, saved drafts, clients and templates"]]}/>;
-    case 'privacy': return <Info rows={[["Cloud records", "Restricted to your authorized workspace"], ["Drafts on this device", "Stored in this browser for your current account"], ["AI data sharing", "Off"]]}/>;
+    case 'privacy': return <><Info rows={[["Cloud records", "Restricted to your authorized workspace"], ["Drafts on this device", "Stored in this browser for your current account"], ["AI data sharing", "Off"]]}/>
+      <PrivacyRequests user={user} onSignIn={onSignIn}/></>;
     case 'ai': return <Info rows={[["Assistant", "Uses built-in rules on this device"], ["AI data sharing", "Off"]]}/>;
+    case 'region': return <Markets/>;
+    case 'language': return <Info rows={[['App language', 'English']]}/>;
+    case 'layout': return <div className="card panel-card"><p>Vayad keeps four tabs as the layout adapts to your screen.</p>
+      <div className="button-row"><button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'text'})}>Text size & font</button>
+        <button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'corners'})}>Corner style</button></div></div>;
+    case 'branding': return <DraftBranding/>;
+    case 'sessions': return <AccountSessions user={user} onSignIn={onSignIn}/>;
+    case 'delete': return <PrivacyRequests user={user} onSignIn={onSignIn} deletionOnly/>;
+    case 'terms-of-service': case 'privacy-policy': case 'retention': return <Policy id={id}/>;
+    case 'contact': return <ContactSupport onOpen={onOpen}/>;
+    case 'template': return <div className="card panel-card"><p>Browse draft previews and download free samples. Applying a saved default to new invoices requires template entitlement support.</p>
+      <div><button type="button" className="button secondary" onClick={() => onOpen({view: 'templates'})}>Browse templates</button></div></div>;
+    case 'recurring': return <div className="card panel-card"><p>Recurring invoice issuance is unavailable. You can preview a reminder schedule against fictional data.</p>
+      <div><button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'automation'})}>Preview a schedule</button></div></div>;
   }
 }
 
@@ -157,12 +178,12 @@ function useSettingsStatus() {
   return {state, retry: () => setAttempt(n => n + 1)};
 }
 
-function Connected() {
+function Connected({paymentsOnly = false}: {paymentsOnly?: boolean}) {
   const {state, retry} = useSettingsStatus();
   if (state.failed) return <StatusUnavailable retry={retry}/>;
   if (!state.data) return <p role="status">Checking provider availability…</p>;
   return <div className="panel-stack">
-    <ul className="card grouped">{state.data.providers.map(provider => <li key={provider.id} className="grouped-row">
+    <ul className="card grouped">{state.data.providers.filter(provider => !paymentsOnly || provider.kind === 'payment').map(provider => <li key={provider.id} className="grouped-row">
       <span className="grouped-label"><strong>{PROVIDERS[provider.id]}</strong><small>{provider.kind === 'email' ? 'Email' : 'Payments'}</small></span>
       <Badge>Unavailable</Badge>
     </li>)}</ul>
@@ -198,6 +219,31 @@ function ServiceStatus() {
 function StatusUnavailable({retry}: {retry: () => void}) {
   return <div className="card panel-card"><p role="alert">Vayad could not verify service availability.</p>
     <div><button type="button" className="button secondary" onClick={retry}>Try again</button></div></div>;
+}
+
+function ContactSupport({onOpen}: {onOpen: (route: Route) => void}) {
+  const address: unknown = import.meta.env.VITE_VAYAD_SUPPORT_EMAIL;
+  const configured = typeof address === 'string' && /^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$/.test(address);
+  return <div className="card panel-card"><p>{configured ? 'Open your email app to contact support.' : 'A direct support address is unavailable in this build.'}</p>
+    <div className="button-row">{configured && <a className="button secondary" href={'mailto:' + address}>Email support</a>}
+      <button type="button" className="button secondary" onClick={() => onOpen({view: 'help'})}>Open Help Center</button>
+      <button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'report'})}>Copy diagnostics</button></div></div>;
+}
+
+function DraftBranding() {
+  const {draftSender, saveDraftSender} = useDraft();
+  const [value, setValue] = useState(draftSender);
+  const [message, setMessage] = useState('');
+  return <form className="card panel-card" onSubmit={event => {
+    event.preventDefault();
+    setMessage(saveDraftSender(value) ? 'Draft sender name saved.' : 'This browser could not save the sender name.');
+  }}>
+    <label className="field"><span className="field-label">Draft sender name</span>
+      <input value={value} maxLength={80} onChange={event => setValue(event.target.value)} placeholder="Your business"/></label>
+    <p className="fine-print">Used in personal draft previews on this browser. Leave it blank to use “Your business”. Logo uploads require private media storage.</p>
+    <div><button type="submit" className="button primary">Save sender name</button></div>
+    <p className="field-hint" role="status">{message}</p>
+  </form>;
 }
 
 function Profile({user, onSignIn}: {user: User | null; onSignIn: () => void}) {

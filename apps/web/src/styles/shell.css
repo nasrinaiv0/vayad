@@ -29,7 +29,12 @@
 .icon-button.danger { color: var(--danger); }
 .icon-button.accent { color: var(--accent-text); }
 
-.content { min-height: 0; overflow: auto; outline: none; overscroll-behavior-y: contain; scroll-padding-block: 16px; }
+.content {
+  --bottom-clearance: calc(136px + env(safe-area-inset-bottom));
+  min-height: 0; overflow: auto; outline: none; overscroll-behavior-y: contain;
+  padding-block-end: var(--bottom-clearance);
+  scroll-padding-block: 16px calc(var(--bottom-clearance) + 12px);
+}
 .view {
   max-width: calc(var(--content-max) + 2 * var(--gutter)); margin: 0 auto;
   padding: 2px max(var(--gutter), env(safe-area-inset-right)) 28px max(var(--gutter), env(safe-area-inset-left));
@@ -39,9 +44,15 @@
 
 .bottom {
   --icon-gap: var(--canvas);
+  position: absolute; inset: auto 0 0; z-index: 5; pointer-events: none;
   display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px;
   padding: 6px max(12px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
+.bottom::before {
+  content: ''; position: absolute; z-index: -1; inset: -12px 0 0;
+  background: linear-gradient(transparent, var(--canvas) 12%);
+}
+.bottom > * { pointer-events: auto; }
 
 /* ---- Composer: pill that morphs into a card on focus or typing ------------------------------------ */
 .composer-wrap { position: relative; width: min(100%, 680px); }
@@ -146,9 +157,17 @@
 .soft-icon { display: block; }
 
 @media (prefers-reduced-transparency: no-preference) {
-  :root[data-glass='on'] .composer, :root[data-glass='on'] .quick-menu {
-    background: color-mix(in srgb, var(--surface) 86%, transparent);
-    -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :root[data-glass='on'] .bottom::before {
+      --frost-mask: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 24%) 25%, black 79%);
+      background: linear-gradient(transparent, color-mix(in srgb, var(--canvas) 65%, transparent) 67%, color-mix(in srgb, var(--canvas) 79%, transparent));
+      -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
+      -webkit-backdrop-filter: blur(22px) saturate(1.24); backdrop-filter: blur(22px) saturate(1.24);
+    }
+    :root[data-glass='on'] .composer, :root[data-glass='on'] .quick-menu {
+      background: color-mix(in srgb, var(--surface) 79%, transparent);
+      -webkit-backdrop-filter: blur(15px) saturate(1.4); backdrop-filter: blur(15px) saturate(1.4);
+    }
   }
 }
 
@@ -164,6 +183,7 @@
 }
 @media (max-height: 520px) and (orientation: landscape) {
   #root { height: auto; min-height: 100dvh; }
-  .content { overflow: visible; }
+  .content { overflow: visible; padding-block-end: 0; }
+  .bottom { position: relative; }
   .dock button { min-height: 48px; }
 }

@@ -7,11 +7,13 @@ export type TextSize = 'default' | 'large' | 'larger';
 export type HomeCurrency = 'PHP' | 'USD' | 'EUR';
 export type Corners = 'default' | 'squircle';
 export type InvoiceRange = 'all' | '30' | '90';
+export type DisplayFont = 'geist' | 'system';
 export const PAYMENT_TERMS = [7, 14, 30, 60] as const;
 
 export interface Preferences {
   theme: Theme;
   textSize: TextSize;
+  font: DisplayFont;
   glass: boolean;
   homeCurrency: HomeCurrency;
   paymentTermsDays: typeof PAYMENT_TERMS[number];
@@ -22,7 +24,7 @@ export interface Preferences {
   corners: Corners;
 }
 
-const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', glass: true, homeCurrency: 'PHP', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, corners: 'default'};
+const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', font: 'geist', glass: true, homeCurrency: 'PHP', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, corners: 'default'};
 const THEME_KEY = 'vayad.appearance'; // kept from the previous release so saved themes survive
 const KEY = 'vayad.preferences';
 const listeners = new Set<() => void>();
@@ -38,6 +40,7 @@ function read(): Preferences {
       if (stored && typeof stored === 'object') {
         const s = stored as Partial<Record<keyof Preferences, unknown>>;
         if (s.textSize === 'large' || s.textSize === 'larger' || s.textSize === 'default') result.textSize = s.textSize;
+        if (s.font === 'geist' || s.font === 'system') result.font = s.font;
         if (typeof s.glass === 'boolean') result.glass = s.glass;
         if (s.homeCurrency === 'USD' || s.homeCurrency === 'EUR' || s.homeCurrency === 'PHP') result.homeCurrency = s.homeCurrency;
         if (s.paymentTermsDays === 7 || s.paymentTermsDays === 14 || s.paymentTermsDays === 30 || s.paymentTermsDays === 60) result.paymentTermsDays = s.paymentTermsDays;
@@ -91,7 +94,8 @@ export function useApplyPreferences(): void {
     const root = document.documentElement;
     root.dataset.theme = prefs.theme;
     root.dataset.textSize = prefs.textSize;
+    root.dataset.font = prefs.font;
     root.dataset.glass = prefs.glass ? 'on' : 'off';
     root.dataset.corners = prefs.corners;
-  }, [prefs.theme, prefs.textSize, prefs.glass, prefs.corners]);
+  }, [prefs.theme, prefs.textSize, prefs.font, prefs.glass, prefs.corners]);
 }

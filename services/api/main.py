@@ -19,6 +19,7 @@ from .automation import Action, Occurrence, RuleDefinition, choose, example_rule
 from .demo import DemoWorkspace, demo_workspace
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
 from .invoicing import InvoiceDraftInput, InvoiceTotals, TotalsError, compute_totals
+from .settings_policy import router as settings_policy_router
 from .templates import router
 
 
@@ -272,3 +273,4 @@ def get_demo_workspace() -> DemoWorkspace:
 
 
 app.include_router(router)
+app.include_router(settings_policy_router)

@@ -1351,6 +1351,43 @@
         "title": "LineTotal",
         "type": "object"
       },
+      "MarketReview": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "const": "Philippines",
+            "default": "Philippines",
+            "title": "Name",
+            "type": "string"
+          },
+          "payment_collection": {
+            "const": false,
+            "default": false,
+            "title": "Payment Collection",
+            "type": "boolean"
+          },
+          "region": {
+            "const": "PH",
+            "default": "PH",
+            "title": "Region",
+            "type": "string"
+          },
+          "stage": {
+            "const": "under-review",
+            "default": "under-review",
+            "title": "Stage",
+            "type": "string"
+          },
+          "tax_issuance": {
+            "const": false,
+            "default": false,
+            "title": "Tax Issuance",
+            "type": "boolean"
+          }
+        },
+        "title": "MarketReview",
+        "type": "object"
+      },
       "MonthPoint": {
         "additionalProperties": false,
         "properties": {
@@ -1531,6 +1568,59 @@
           }
         },
         "title": "Policy",
+        "type": "object"
+      },
+      "PolicyDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/PolicySection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "status": {
+            "const": "review-draft",
+            "default": "review-draft",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "const": "2026-12-07-review.1",
+            "default": "2026-12-07-review.1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "sections"
+        ],
+        "title": "PolicyDraft",
+        "type": "object"
+      },
+      "PolicySection": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          }
+        },
+        "required": [
+          "heading",
+          "body"
+        ],
+        "title": "PolicySection",
         "type": "object"
       },
       "Preview": {
@@ -2490,6 +2580,78 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/v1/settings/markets": {
+      "get": {
+        "operationId": "listSettingsMarkets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MarketReview"
+                  },
+                  "title": "Response Listsettingsmarkets",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Markets",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/policies/{document}": {
+      "get": {
+        "operationId": "getSettingsPolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document",
+            "required": true,
+            "schema": {
+              "enum": [
+                "terms-of-service",
+                "privacy-policy",
+                "retention"
+              ],
+              "title": "Document",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Policy",
+        "tags": [
+          "settings"
+        ]
       }
     },
     "/api/v1/settings/status": {

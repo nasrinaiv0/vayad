@@ -83,6 +83,7 @@
 
 :root[data-text-size='large'] { font-size: 112.5%; }
 :root[data-text-size='larger'] { font-size: 125%; }
+:root[data-font='system'] { --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
 
 @media (prefers-contrast: more) {
   :root { --hairline: rgba(16, 24, 40, .3); --hairline-strong: rgba(16, 24, 40, .5); --muted: #3f4652; }

@@ -143,6 +143,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/markets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Markets */
+        get: operations["listSettingsMarkets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/policies/{document}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Policy */
+        get: operations["getSettingsPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/status": {
         parameters: {
             query?: never;
@@ -729,6 +763,39 @@ export interface components {
             /** Total */
             total: string;
         };
+        /** MarketReview */
+        MarketReview: {
+            /**
+             * Name
+             * @default Philippines
+             * @constant
+             */
+            name: "Philippines";
+            /**
+             * Payment Collection
+             * @default false
+             * @constant
+             */
+            payment_collection: false;
+            /**
+             * Region
+             * @default PH
+             * @constant
+             */
+            region: "PH";
+            /**
+             * Stage
+             * @default under-review
+             * @constant
+             */
+            stage: "under-review";
+            /**
+             * Tax Issuance
+             * @default false
+             * @constant
+             */
+            tax_issuance: false;
+        };
         /** MonthPoint */
         MonthPoint: {
             /** Collected Minor */
@@ -802,6 +869,32 @@ export interface components {
              */
             missed_run_grace_hours: number;
             quiet_hours?: components["schemas"]["QuietHours"] | null;
+        };
+        /** PolicyDraft */
+        PolicyDraft: {
+            /** Sections */
+            sections: components["schemas"]["PolicySection"][];
+            /**
+             * Status
+             * @default review-draft
+             * @constant
+             */
+            status: "review-draft";
+            /** Title */
+            title: string;
+            /**
+             * Version
+             * @default 2026-12-07-review.1
+             * @constant
+             */
+            version: "2026-12-07-review.1";
+        };
+        /** PolicySection */
+        PolicySection: {
+            /** Body */
+            body: string;
+            /** Heading */
+            heading: string;
         };
         /** Preview */
         Preview: {
@@ -1331,6 +1424,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    listSettingsMarkets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketReview"][];
+                };
+            };
+        };
+    };
+    getSettingsPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document: "terms-of-service" | "privacy-policy" | "retention";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

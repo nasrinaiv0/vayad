@@ -7,21 +7,36 @@ const geometry = (page: import('@playwright/test').Page) => page.evaluate(() => 
 }));
 
 for (const width of [320, 390]) {
-  test(`dock reserves a separate region at ${width}px`, async ({page}) => {
+  test(`content passes behind the dock and the last action clears it at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 844});
     await page.goto('/');
     const home = await geometry(page);
-    expect(home.mainBottom).toBeLessThanOrEqual(home.dockTop + 1);
+    expect(home.mainBottom).toBeGreaterThan(home.dockTop + 90);
     await page.getByRole('button', {name: 'New invoice'}).first().click();
     const review = page.getByRole('button', {name: 'Review & finalize'});
-    await review.scrollIntoViewIfNeeded();
+    await review.evaluate(el => el.scrollIntoView({block: 'end'}));
     const bounds = await review.boundingBox();
     const editor = await geometry(page);
-    expect(editor.mainBottom).toBeLessThanOrEqual(editor.dockTop + 1);
+    expect(editor.mainBottom).toBeGreaterThan(editor.dockTop + 90);
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(editor.dockTop + 1);
     await expect(page.getByTestId('quote-total')).toHaveText('₱0.00');
   });
 }
+
+test('the overlay uses progressive frost and respects reduced transparency', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'no-preference'}]});
+  await page.goto('/#settings');
+  const overlay = page.locator('.bottom');
+  const frost = () => overlay.evaluate(el => {
+    const style = getComputedStyle(el, '::before');
+    return {filter: style.backdropFilter, mask: style.maskImage};
+  });
+  expect(await frost()).toEqual({filter: 'blur(22px) saturate(1.24)', mask: expect.stringContaining('linear-gradient')});
+  await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
+  expect(await frost()).toEqual({filter: 'none', mask: 'none'});
+});
 
 test('skip link is hidden after pointer navigation and usable by keyboard', async ({page}) => {
   await page.setViewportSize({width: 320, height: 844});

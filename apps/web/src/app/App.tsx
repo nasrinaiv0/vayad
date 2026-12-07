@@ -1,4 +1,4 @@
-import {lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {WifiOff} from 'lucide-react';
 import {Icon, Skeleton} from '../components/ui/primitives';
 import {haptic} from '../lib/motion';
@@ -56,12 +56,25 @@ export function App({user}: {user: User | null}) {
   const demoActive = choice === 'demo' && demoAvailable;
   const data = demoActive && state.status === 'ready' ? state.data : null;
 
-  const {dirty, replace, reset} = useDraft();
+  const {dirty, replace, reset, draftSender} = useDraft();
   const [prefs] = usePreferences();
   const [searchOpen, setSearchOpen] = useState(false);
   const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
   const [prompt, setPrompt] = useState<string | null>(null);
   const [pending, setPending] = useState<Draft | 'blank' | null>(null);
+  const content = useRef<HTMLElement>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const main = content.current;
+    const controls = bottom.current;
+    if (!main || !controls) return;
+    const measure = () => main.style.setProperty('--bottom-clearance', `${controls.offsetHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(controls);
+    return () => observer.disconnect();
+  }, []);
 
   // Move focus to the new view only when the route actually changes (not on mount or StrictMode re-runs).
   const lastHash = useRef(hash);
@@ -87,7 +100,7 @@ export function App({user}: {user: User | null}) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  const sellerName = data?.workspace_name ?? (user?.email?.split('@')[0] ?? 'Your business');
+  const sellerName = data?.workspace_name ?? (draftSender || 'Your business');
   const clientNames = data?.clients.map(c => c.name) ?? [];
 
   function startDraft(next: Draft | 'blank') {
@@ -142,10 +155,10 @@ export function App({user}: {user: User | null}) {
     <Header identity={identity} onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>
     {state.status === 'loading' && <div className="progress" aria-hidden="true"/>}
     {!online && <div className="offline" role="status"><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
-    <main id="content" tabIndex={-1} className="content" data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
+    <main ref={content} id="content" tabIndex={-1} className="content" data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}><Suspense fallback={<div className="card" aria-busy="true"><Skeleton lines={6}/></div>}>{view}</Suspense></div>
     </main>
-    <div className="bottom">
+    <div ref={bottom} className="bottom">
       <Composer onSubmit={setPrompt} onQuick={quick}/>
       <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
     </div>

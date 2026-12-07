@@ -57,6 +57,8 @@ export function isDraftDirty(draft: Draft, currency: DraftCurrency): boolean {
 /* ---- Local persistence (this device only, per account) -------------------------------------- */
 
 const storageKey = (owner: string) => 'vayad.draft.' + owner;
+const senderKey = (owner: string) => 'vayad.draft-sender.' + owner;
+const cleanSender = (value: string) => value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80);
 
 function restore(owner: string): Draft | null {
   try {
@@ -92,7 +94,7 @@ export function parseDraft(value: unknown): Draft | null {
  * account's draft left on a shared browser. */
 export function deviceKeysFor(owner: string): string[] {
   try {
-    return ['vayad.appearance', 'vayad.preferences', storageKey(owner)].filter(key => localStorage.getItem(key) !== null);
+    return ['vayad.appearance', 'vayad.preferences', storageKey(owner), senderKey(owner)].filter(key => localStorage.getItem(key) !== null);
   } catch {
     return [];
   }
@@ -100,7 +102,10 @@ export function deviceKeysFor(owner: string): string[] {
 
 /** Removes one account's draft, e.g. on sign-out on a shared device. */
 export function clearDraft(owner: string): void {
-  try { localStorage.removeItem(storageKey(owner)); } catch { /* storage unavailable */ }
+  try {
+    localStorage.removeItem(storageKey(owner));
+    localStorage.removeItem(senderKey(owner));
+  } catch { /* storage unavailable */ }
 }
 
 /* ---- Context ---------------------------------------------------------------------------------- */
@@ -119,6 +124,8 @@ interface DraftContextValue {
   replace: (next: Draft) => void;
   reset: () => void;
   clearDeviceDraft: (defaults: DraftDefaults) => boolean;
+  draftSender: string;
+  saveDraftSender: (value: string) => boolean;
 }
 
 const DraftContext = createContext<DraftContextValue | null>(null);
@@ -126,6 +133,9 @@ const DraftContext = createContext<DraftContextValue | null>(null);
 export function DraftProvider({owner, children}: {owner: string; children: ReactNode}) {
   const [prefs] = usePreferences();
   const [draft, setDraft] = useState<Draft>(() => restore(owner) ?? blankDraft(prefs.homeCurrency, prefs.paymentTermsDays));
+  const [draftSender, setDraftSender] = useState(() => {
+    try { return cleanSender(localStorage.getItem(senderKey(owner)) ?? ''); } catch { return ''; }
+  });
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const nextId = useRef(draft.lines.reduce((max, line) => Math.max(max, line.id), 0) + 1);
   const first = useRef(true);
@@ -159,6 +169,15 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   const removeLine = useCallback((id: number) => setDraft(old => old.lines.length <= 1 ? old : {...old, lines: old.lines.filter(line => line.id !== id)}), []);
   const replace = useCallback((next: Draft) => setDraft({...next, lines: next.lines.map(line => ({...line, id: nextId.current++}))}), []);
   const reset = useCallback(() => setDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), lines: [blankLine(nextId.current++)]}), [prefs.homeCurrency, prefs.paymentTermsDays]);
+  const saveDraftSender = useCallback((value: string) => {
+    const sender = cleanSender(value);
+    try {
+      if (sender) localStorage.setItem(senderKey(owner), sender);
+      else localStorage.removeItem(senderKey(owner));
+      setDraftSender(sender);
+      return true;
+    } catch { return false; }
+  }, [owner]);
   const clearDeviceDraft = useCallback(({homeCurrency, paymentTermsDays}: DraftDefaults) => {
     window.clearTimeout(timer.current);
     const next = blankDraft(homeCurrency, paymentTermsDays);
@@ -166,6 +185,8 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     setDraft(next);
     try {
       localStorage.removeItem(storageKey(owner));
+      localStorage.removeItem(senderKey(owner));
+      setDraftSender('');
       setSaveState('idle');
       return true;
     } catch {
@@ -175,8 +196,8 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
-    draft, dirty: isDraftDirty(draft, prefs.homeCurrency), saveState, update, updateLine, addLine, removeLine, replace, reset, clearDeviceDraft,
-  }), [draft, prefs.homeCurrency, saveState, update, updateLine, addLine, removeLine, replace, reset, clearDeviceDraft]);
+    draft, dirty: isDraftDirty(draft, prefs.homeCurrency), saveState, update, updateLine, addLine, removeLine, replace, reset, clearDeviceDraft, draftSender, saveDraftSender,
+  }), [draft, prefs.homeCurrency, saveState, update, updateLine, addLine, removeLine, replace, reset, clearDeviceDraft, draftSender, saveDraftSender]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 

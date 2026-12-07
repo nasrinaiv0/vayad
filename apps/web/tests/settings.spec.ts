@@ -1,5 +1,61 @@
 import {test, expect} from '@playwright/test';
 
+test('Philippines and policy panels distinguish review from approved availability', async ({page}) => {
+  await page.goto('/#settings/region');
+  await expect(page.getByRole('heading', {name: 'Philippines'})).toBeVisible();
+  await expect(page.getByText('Under review', {exact: true})).toBeVisible();
+  await expect(page.getByText('Unavailable', {exact: true})).toHaveCount(2);
+  for (const id of ['terms-of-service', 'privacy-policy', 'retention']) {
+    await page.goto('/#settings/' + id);
+    await expect(page.getByText('Draft for review', {exact: true})).toBeVisible();
+    await expect(page.getByText('Version 2026-12-07-review.1. Pending approval.')).toBeVisible();
+  }
+});
+
+test('account deletion queues a review, with cancellation and no automatic deletion', async ({page}) => {
+  const uid = '11111111-1111-4111-8111-111111111111';
+  const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: uid, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
+  const requestRow = {id: 'example-request', kind: 'account_deletion', status: 'received', created_at: '2026-12-07T00:00:00Z'};
+  let opened = false;
+  let available = true;
+  await page.route('https://vayad-fixture.supabase.co/**', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/auth/v1/token') return route.fulfill({json: {access_token: token, token_type: 'bearer',
+      expires_in: 3600, refresh_token: 'fixture', user: {id: uid, aud: 'authenticated', role: 'authenticated',
+        email: 'studio@example.test', created_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: {}}}});
+    if (url.pathname === '/rest/v1/rpc/privacy_intake_available') return route.fulfill({json: available});
+    if (url.pathname === '/rest/v1/privacy_requests') {
+      expect(request.headers().authorization).toBe('Bearer ' + token);
+      if (request.method() === 'POST') {
+        expect(request.postDataJSON()).toEqual({kind: 'account_deletion'});
+        opened = true;
+        return route.fulfill({status: 201, body: ''});
+      }
+      if (request.method() === 'PATCH') {
+        expect(request.postDataJSON()).toEqual({status: 'cancelled'});
+        requestRow.status = 'cancelled';
+        available = false;
+        return route.fulfill({json: [{id: requestRow.id}]});
+      }
+      return route.fulfill({json: opened ? [requestRow] : []});
+    }
+    throw new Error('Unexpected account deletion call: ' + url.pathname);
+  });
+  await page.goto('/#settings/delete');
+  await page.getByRole('button', {name: 'Sign in', exact: true}).click();
+  await page.getByLabel('Email address').fill('studio@example.test');
+  await page.getByLabel('Password', {exact: true}).fill('fixture-password');
+  await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
+  await page.getByRole('button', {name: 'Request account deletion'}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Confirm request'}).click();
+  await expect(page.getByText('Your request was received. Check its progress here.')).toBeVisible();
+  await page.getByRole('button', {name: 'Cancel request'}).click();
+  await expect(page.getByText('Request cancelled.', {exact: true})).toBeVisible();
+  await expect(page.getByText('The privacy request service is currently closed to new requests.')).toBeVisible();
+  await expect(page.getByRole('button', {name: /studio@example\.test.*Switch account/})).toBeVisible();
+});
+
 test('service and connection settings distinguish unavailable providers from a failed check', async ({page}) => {
   let fail = true;
   await page.route('**/api/v1/settings/status', async route => {
