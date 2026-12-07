@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import type {Session, User} from '@supabase/supabase-js';
+import type {AuthError, Session, User} from '@supabase/supabase-js';
 import {workspace} from '../../utils/supabase/client';
 import type {Draft} from '../../lib/draft';
 
@@ -85,17 +85,45 @@ export async function signInWithProvider(provider: OAuthProvider): Promise<boole
   return !error;
 }
 
-/** Sends a 6-digit code and a sign-in link; creates the account on first use. */
-export async function sendEmailCode(email: string): Promise<boolean> {
-  if (!workspace) return false;
-  const {error} = await workspace.auth.signInWithOtp({email, options: {shouldCreateUser: true, emailRedirectTo: returnUrl()}});
-  return !error;
+/** Why an email sign-in step failed, from Supabase Auth's error code (never its raw message). */
+export type EmailAuthFailure = 'rate-limited' | 'invalid-address' | 'email-unavailable' | 'disabled' | 'code-expired' | 'code-wrong' | 'unknown';
+export type EmailAuthResult = {ok: true} | {ok: false; reason: EmailAuthFailure};
+
+function failureFrom(error: AuthError): EmailAuthFailure {
+  switch (error.code) {
+    case 'over_email_send_rate_limit': case 'over_request_rate_limit': return 'rate-limited';
+    case 'email_address_invalid': case 'validation_failed': return 'invalid-address';
+    // Supabase's built-in sender only mails project members; a failing custom SMTP reports unexpected_failure.
+    case 'email_address_not_authorized': case 'unexpected_failure': case 'hook_timeout': case 'hook_timeout_after_retry': return 'email-unavailable';
+    case 'email_provider_disabled': case 'otp_disabled': case 'signup_disabled': return 'disabled';
+    case 'otp_expired': return 'code-expired';
+    default:
+      if (error.status === 429) return 'rate-limited';
+      if (error.status !== undefined && error.status >= 500) return 'email-unavailable';
+      return 'unknown';
+  }
 }
 
-export async function verifyEmailCode(email: string, token: string): Promise<boolean> {
-  if (!workspace) return false;
+function result(error: AuthError | null): EmailAuthResult {
+  if (!error) return {ok: true};
+  const reason = failureFrom(error);
+  // The code and status (no address, no message text) help diagnose delivery setup from the console.
+  if (reason === 'unknown' || reason === 'email-unavailable') console.warn('Email sign-in failed', {code: error.code, status: error.status});
+  return {ok: false, reason};
+}
+
+/** Sends a 6-digit code and a sign-in link; creates the account on first use. */
+export async function sendEmailCode(email: string): Promise<EmailAuthResult> {
+  if (!workspace) return {ok: false, reason: 'disabled'};
+  const {error} = await workspace.auth.signInWithOtp({email, options: {shouldCreateUser: true, emailRedirectTo: returnUrl()}});
+  return result(error);
+}
+
+export async function verifyEmailCode(email: string, token: string): Promise<EmailAuthResult> {
+  if (!workspace) return {ok: false, reason: 'disabled'};
   const {error} = await workspace.auth.verifyOtp({email, token, type: 'email'});
-  return !error;
+  if (error && error.code !== 'otp_expired' && error.status === 403) return {ok: false, reason: 'code-wrong'};
+  return result(error);
 }
 
 /** Apple, Google and email-link sign-ins come back with ?code= (PKCE). The client does not read URLs

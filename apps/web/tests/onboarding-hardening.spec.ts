@@ -152,3 +152,36 @@ test('an expired email link returns with a clear message and a clean address', a
   await expect(page.getByText('That sign-in link has expired. Request a new code.')).toBeVisible();
   await expect(page).toHaveURL(/#home$/);
 });
+
+// Supabase answers with an error code; the dialog must name the real cause, not blame the address.
+for (const [status, code, expected] of [
+  [429, 'over_email_send_rate_limit', 'Too many codes were requested. Wait a minute, then try again.'],
+  [400, 'email_address_not_authorized', "We can't send sign-in emails right now. Use Apple or Google, or try again later."],
+  [500, 'unexpected_failure', "We can't send sign-in emails right now. Use Apple or Google, or try again later."],
+  [400, 'email_address_invalid', "That email address isn't valid. Check it and try again."],
+  [422, 'otp_disabled', 'Email sign-in is turned off right now. Use Apple or Google.'],
+] as const) {
+  test(`a failed code request explains ${code}`, async ({page}) => {
+    await page.route(`${SUPABASE}/auth/v1/otp**`, route => route.fulfill({status, json: {code: status, error_code: code, msg: 'fixture'}}));
+    await page.goto('/#home');
+    await page.getByRole('banner').getByRole('button', {name: /Switch account/}).click();
+    await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
+    await page.getByLabel('Email address').fill('owner@example.test');
+    await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
+    await expect(page.getByText(expected)).toBeVisible();
+    await expect(page.getByText('Check it and try again', {exact: false})).toHaveCount(code === 'email_address_invalid' ? 1 : 0);
+  });
+}
+
+test('an expired code says so and offers a new one', async ({page}) => {
+  await page.route(`${SUPABASE}/auth/v1/otp**`, route => route.fulfill({json: {}}));
+  await page.route(`${SUPABASE}/auth/v1/verify**`, route => route.fulfill({status: 403, json: {code: 403, error_code: 'otp_expired', msg: 'fixture'}}));
+  await page.goto('/#home');
+  await page.getByRole('banner').getByRole('button', {name: /Switch account/}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
+  await page.getByLabel('Email address').fill('owner@example.test');
+  await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
+  await page.getByLabel('Sign-in code').fill('123456');
+  await page.getByRole('button', {name: 'Sign in', exact: true}).click();
+  await expect(page.getByText('That code has expired or was already used. Send a new one.')).toBeVisible();
+});
