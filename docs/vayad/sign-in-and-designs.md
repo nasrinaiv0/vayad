@@ -1,6 +1,6 @@
 # Passwordless sign-in, onboarding and premium invoice designs
 
-Status: built and tested on branch `claude/onboarding-premium-templates` (stacked on draft PR #15). Not deployed. The steps marked ★ are owner actions in external dashboards; nothing here was changed in production.
+The passwordless onboarding build is deployed from `claude/onboarding-premium-templates`. The integration candidate adds verified identity and a durable quota. The steps marked ★ require owner action in the relevant dashboard.
 
 ## What users see
 1. **Sign in** with Apple, Google, or their email (a 6-digit code and a sign-in link are both sent; either works). No passwords. New emails create an account.
@@ -16,14 +16,14 @@ Status: built and tested on branch `claude/onboarding-premium-templates` (stacke
 ### Supabase Auth (project dashboard → Authentication)
 - **Rate limits**: use the [provider-level sign-in limits](auth-rate-limits.md); read-only by default. Hosted application remains an explicit operator action.
 - **URL configuration**: Site URL `https://vayad.nasrinai.com`; add redirect URLs `https://vayad.nasrinai.com/` and any preview origin you use.
-- **Email**: enable the Email provider with "Confirm email" on. In *Email templates → Magic Link*, include both `{{ .Token }}` (the 6-digit code) and `{{ .ConfirmationURL }}` (the link). Set a custom SMTP sender before launch; the default sender is rate-limited.
+- **Email**: enable the Email provider with "Confirm email" on. The [sign-in email template](email-templates/sign-in-code.html) includes `{{ .Token }}` and `{{ .ConfirmationURL }}` for Magic Link and Confirm signup. Set a custom SMTP sender before launch because the default sender is rate-limited.
 - **Google**: create an OAuth client (Web application) in Google Cloud; authorised redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`; paste client ID and secret into the Google provider.
 - **Apple**: requires an Apple Developer account. Create a Services ID (Sign in with Apple, return URL `https://<project-ref>.supabase.co/auth/v1/callback`) and a Sign in with Apple key; enter Services ID, Team ID, Key ID and the key in the Apple provider. Apple secrets expire every 6 months; calendar a renewal.
 - **Database**: migration 009 is already represented in the hosted history; do not replay it. The remaining 010–016 rollout requires fresh backup/restore and isolated acceptance. See the [audit checkpoint](audit-remediation-progress.md).
 
 ### OpenRouter (Vercel project → Environment Variables, Production and Preview, server-side only)
 - `VAYAD_OPENROUTER_API_KEY`: a key created for Vayad with a monthly credit limit set in OpenRouter.
-- `VAYAD_OPENROUTER_MODEL`: the model slug to use (pick a current model on openrouter.ai that supports JSON output).
+- `VAYAD_OPENROUTER_MODELS` optionally sets up to three comma-separated OpenRouter slugs. Defaults are Sonnet 5.5 followed by GPT-4o. Every request requires zero retention and denies provider data collection. If no matching endpoint responds, Vayad uses the built-in collection.
 - This backend candidate also requires verified account identity, a scoped quota database login and a reviewed shared daily cap. Each account can reserve six attempts per rolling hour across all API instances. Guests and requests without an approved reservation receive the built-in collection. See [the release record](codex-readiness.md) for activation and the remaining UI integration.
 
 ## Verification (this branch)

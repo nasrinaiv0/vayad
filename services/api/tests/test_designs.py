@@ -22,7 +22,7 @@ from services.api.designs import (
     openrouter_designs,
 )
 
-ENV = {"VAYAD_OPENROUTER_API_KEY": "sk-or-test", "VAYAD_OPENROUTER_MODEL": "provider/model-test"}
+ENV = {"VAYAD_OPENROUTER_API_KEY": "sk-or-test"}
 DB = "postgresql://vayad_design_api@quota.example.test/postgres"
 QUOTA_ENV = ENV | {"VAYAD_DESIGN_QUOTA_DATABASE_URL": DB}
 BRIEF = DesignBrief(use="business", category="consulting", style="classic", palette_hint=["#0A2540", "#E8C25A"], count=2)
@@ -73,6 +73,9 @@ def test_brief_sent_to_openrouter_contains_no_business_details(quota_db: MagicMo
     user_message = json.loads(body["messages"][1]["content"])
     assert user_message == {"count": 2, "use": "business", "category": "consulting", "style": "classic",
                             "palette_hint": ["#0A2540", "#E8C25A"]}
+    assert body["models"] == ["anthropic/claude-sonnet-5.5", "openai/gpt-4o"]
+    assert "model" not in body
+    assert body["provider"] == {"data_collection": "deny", "zdr": True}
     headers = sent["headers"]
     assert isinstance(headers, dict) and set(headers) == {"Authorization", "Content-Type", "X-Title"}
     assert quota_db.__enter__.return_value.execute.call_args.args[1] == (UUID(REQUESTER),)
@@ -81,7 +84,7 @@ def test_brief_sent_to_openrouter_contains_no_business_details(quota_db: MagicMo
 def test_invalid_generated_designs_are_discarded_and_failures_fall_back(quota_db: MagicMock) -> None:
     evil = good_design() | {"shapes": [{"zone": "header", "d": "M0 0 L10 10 <script>"}]}
     text = good_design() | {"name": "Call 0917 555 1234"}
-    kept = openrouter_designs(BRIEF.model_copy(update={"count": 3}), key="k", model="m",
+    kept = openrouter_designs(BRIEF.model_copy(update={"count": 3}), key="k",
                               post=lambda *_: reply([evil, text, good_design()]))
     assert len(kept) == 1
     not_a_list = json.dumps({"choices": [{"message": {"content": '{"designs": "nope"}'}}]}).encode()
@@ -121,6 +124,32 @@ def test_quota_commit_failure_does_not_call_provider(quota_db: MagicMock, caplog
     result = generate(BRIEF, requester=REQUESTER, post=post, env=QUOTA_ENV)
     assert result.source == "built_in" and result.designs == built_in(BRIEF)
     assert "sensitive database error" not in caplog.text
+
+
+def test_baseline_without_quota_schema_cannot_call_provider(quota_db: MagicMock) -> None:
+    quota_db.__enter__.return_value.execute.side_effect = psycopg.errors.UndefinedFunction()
+    provider = MagicMock()
+    result = generate(BRIEF, requester=REQUESTER, post=provider, env=QUOTA_ENV)
+    assert result.source == "built_in"
+    provider.assert_not_called()
+
+
+@pytest.mark.parametrize(("setting", "expected"), [
+    (" openai/gpt-4o , anthropic/claude-sonnet-5.5 ", ["openai/gpt-4o", "anthropic/claude-sonnet-5.5"]),
+    ("a/b,,c/d", ["anthropic/claude-sonnet-5.5", "openai/gpt-4o"]),
+    ("a/b?query=x", ["anthropic/claude-sonnet-5.5", "openai/gpt-4o"]),
+    ("a/b,c/d,e/f,g/h", ["anthropic/claude-sonnet-5.5", "openai/gpt-4o"]),
+])
+def test_model_settings_cannot_override_privacy_policy(
+    quota_db: MagicMock, setting: str, expected: list[str],
+) -> None:
+    provider = MagicMock(return_value=reply([good_design()]))
+    config = QUOTA_ENV | {"VAYAD_OPENROUTER_MODELS": setting}
+    assert generate(BRIEF, requester=REQUESTER, post=provider, env=config).source == "openrouter"
+    quota_db.__exit__.assert_called_once_with(None, None, None)
+    body = json.loads(provider.call_args.args[1])
+    assert body["models"] == expected
+    assert body["provider"] == {"data_collection": "deny", "zdr": True}
 
 
 def test_provider_transport_does_not_follow_redirects(monkeypatch: pytest.MonkeyPatch) -> None:

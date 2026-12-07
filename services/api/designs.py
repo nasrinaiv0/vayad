@@ -250,12 +250,28 @@ def _default_post(url: str, body: bytes, headers: dict[str, str], timeout: float
 
 # Leave time for identity, quota reservation and the local fallback inside the function limit.
 GENERATION_TIMEOUT_S = 18.0
+DEFAULT_MODELS = ("anthropic/claude-sonnet-5.5", "openai/gpt-4o")
+MODEL_SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,47}/[a-z0-9][a-z0-9.:-]{0,79}")
 
 
-def openrouter_designs(brief: DesignBrief, *, key: str, model: str, post: Post = _default_post) -> list[TemplateSpec]:
+def configured_models(value: str) -> tuple[str, ...]:
+    if not value:
+        return DEFAULT_MODELS
+    models = tuple(model.strip() for model in value.split(","))
+    if len(models) > 3 or not all(MODEL_SLUG.fullmatch(model) for model in models):
+        log.warning("ignoring an invalid VAYAD_OPENROUTER_MODELS value")
+        return DEFAULT_MODELS
+    return models
+
+
+def openrouter_designs(
+    brief: DesignBrief, *, key: str, models: tuple[str, ...] = DEFAULT_MODELS,
+    post: Post = _default_post,
+) -> list[TemplateSpec]:
     """Ask OpenRouter for designs; return only those that pass validation (raises if none do)."""
     payload = {
-        "model": model,
+        "models": list(models),
+        "provider": {"data_collection": "deny", "zdr": True},
         "temperature": 0.9,
         "max_tokens": 6000,
         "response_format": {"type": "json_object"},
@@ -319,8 +335,8 @@ def reserve_design_attempt(database_url: str, requester: str) -> str:
 def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default_post,
              env: dict[str, str] | None = None) -> DesignSet:
     settings = os.environ if env is None else env
-    key, model = settings.get("VAYAD_OPENROUTER_API_KEY", ""), settings.get("VAYAD_OPENROUTER_MODEL", "")
-    if not key or not model:
+    key = settings.get("VAYAD_OPENROUTER_API_KEY", "")
+    if not key:
         return DesignSet(source="built_in", designs=built_in(brief), note="Vayad premium collection")
     if requester is None:
         return DesignSet(source="built_in", designs=built_in(brief),
@@ -335,7 +351,9 @@ def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default
             note = ("Generation limit reached for this hour; showing the Vayad premium collection"
                     if reservation == "account_limit" else unavailable)
             return DesignSet(source="built_in", designs=built_in(brief), note=note)
-        return DesignSet(source="openrouter", designs=openrouter_designs(brief, key=key, model=model, post=post),
+        models = configured_models(settings.get("VAYAD_OPENROUTER_MODELS", ""))
+        return DesignSet(source="openrouter",
+                         designs=openrouter_designs(brief, key=key, models=models, post=post),
                          note="Generated for your business category and brand colours")
     except (psycopg.Error, OSError, HTTPException, ValueError, TypeError, KeyError, IndexError, RecursionError) as exc:
         log.warning("design generation fell back to the built-in collection", extra={"error_type": type(exc).__name__})
