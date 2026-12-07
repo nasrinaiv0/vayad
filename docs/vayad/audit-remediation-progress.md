@@ -318,3 +318,19 @@ disposable PostgreSQL. Keep provider delivery disabled.
 The synthetic rehearsal passed viewer denial, direct column-write denial,
 exact command replay, conflicting replay denial, unknown dispatch holds,
 resumption after recorded resolution and stopping scheduled work.
+
+## Checkpoint 15 — server-side mail authorization state
+
+Codex adds durable single-use Gmail and Outlook OAuth authorization state.
+Bind it to the verified account, session, workspace and approved provider
+configuration. Persist only a state digest and reconstruct the PKCE verifier
+on the server. Verify expiry, concurrent retries, authentication and role
+changes without contacting either provider. Keep connection UI and token
+exchange behind their separate acceptance gates.
+
+Disposable PostgreSQL and nine local mail tests passed bound-session,
+single-use and expiry checks. The PKCE challenge and verifier match without
+storing the verifier or callback state in the database. Provider app approval,
+token exchange and refresh storage, real mailbox disconnect and delivery
+acceptance remain external gates and implementation work. Gmail and Outlook
+delivery remains disabled.

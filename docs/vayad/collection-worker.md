@@ -30,3 +30,12 @@ resumption is blocked. SQLSTATE `42501` rejects an unauthorized or revoked
 session. Stop cancels undispatched jobs and preserves delivery evidence.
 
 The worker needs an approved host and a durable enrollment and queue-writing path before it can operate on customer workflows. Verified payment ingestion and follow-up cancellation, recipient and consent policy, provider credentials and idempotency, and reconciliation for unknown delivery outcomes require separate end-to-end verification and release approval. The current implementation keeps external delivery disabled.
+
+For Gmail and Outlook authorization, provision the narrow `vayad_mail_oauth`
+role only after the proposal is reviewed. The `mail_oauth.py` adapter binds
+each pending operation to one verified workspace manager session, client,
+provider and allowlisted HTTPS callback. Store the dedicated state key in the
+approved server secret store. Commit state before returning the authorization
+URL, and commit consumption before exchanging the provider's code. The tables
+hold state digests and expiry only. Authorize the provider app, reviewed token
+storage and connection callbacks separately before offering live connection.

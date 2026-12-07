@@ -287,6 +287,17 @@ class OAuthStart:
     state: str
 
 
+def oauth_authorization_url(cfg: OAuthProviderConfig, *, state: str, verifier: str) -> str:
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    params = {"response_type": "code", "client_id": cfg.client_id,
+              "redirect_uri": cfg.redirect_uri, "scope": " ".join(cfg.scopes),
+              "state": state, "code_challenge": challenge,
+              "code_challenge_method": "S256", "prompt": "consent"}
+    if cfg.name == "gmail":
+        params["access_type"] = "offline"
+    return cfg.authorize_url + "?" + urlencode(params)
+
+
 @dataclass
 class OAuthStateStore:
     """Server-side pending authorizations; one-time use, 10 minute expiry."""
@@ -298,21 +309,12 @@ class OAuthStateStore:
         if cfg.redirect_uri not in redirect_allowlist or not cfg.redirect_uri.startswith("https://"):
             raise ValueError("Redirect URI is not allowlisted")
         verifier = secrets.token_urlsafe(64)
-        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()
-                                             ).decode().rstrip("=")
         nonce = secrets.token_urlsafe(16)
         state = nonce + "." + hmac.new(self.secret, f"{nonce}|{actor}|{workspace_id}".encode(),
                                        hashlib.sha256).hexdigest()
         self.pending[state] = {"verifier": verifier, "actor": actor, "workspace": workspace_id,
                                "provider": cfg.name, "expires": now + timedelta(minutes=10)}
-        params = {"response_type": "code", "client_id": cfg.client_id,
-                  "redirect_uri": cfg.redirect_uri, "scope": " ".join(cfg.scopes),
-                  "state": state, "code_challenge": challenge,
-                  "code_challenge_method": "S256", "prompt": "consent"}
-        if cfg.name == "gmail":
-            params["access_type"] = "offline"
-        query = urlencode(params)
-        return OAuthStart(cfg.authorize_url + "?" + query, state)
+        return OAuthStart(oauth_authorization_url(cfg, state=state, verifier=verifier), state)
 
     def complete(self, state: str, *, actor: str, workspace_id: str, provider: str,
                  now: datetime) -> str:
