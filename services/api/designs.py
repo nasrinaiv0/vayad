@@ -248,6 +248,10 @@ def _default_post(url: str, body: bytes, headers: dict[str, str], timeout: float
             return data
 
 
+# Leave time for identity, quota reservation and the local fallback inside the function limit.
+GENERATION_TIMEOUT_S = 18.0
+
+
 def openrouter_designs(brief: DesignBrief, *, key: str, model: str, post: Post = _default_post) -> list[TemplateSpec]:
     """Ask OpenRouter for designs; return only those that pass validation (raises if none do)."""
     payload = {
@@ -263,7 +267,7 @@ def openrouter_designs(brief: DesignBrief, *, key: str, model: str, post: Post =
         ],
     }
     raw = post(OPENROUTER_URL, json.dumps(payload).encode(), {
-        "Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "Vayad"}, 45.0)
+        "Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "Vayad"}, GENERATION_TIMEOUT_S)
     content = json.loads(raw)["choices"][0]["message"]["content"]
     if not isinstance(content, str):
         raise TypeError("Unexpected response shape")

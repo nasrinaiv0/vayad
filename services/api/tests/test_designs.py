@@ -1,6 +1,7 @@
 """Premium design generation: privacy of the brief, validation of model output, fallbacks."""
 from __future__ import annotations
 
+import http.client
 import json
 from unittest.mock import MagicMock
 from uuid import UUID
@@ -151,3 +152,18 @@ def test_built_in_collection_follows_category_style_and_brand_colour() -> None:
     light_only = built_in(BRIEF.model_copy(update={"palette_hint": ["#FFFFFF"]}))
     assert light_only[0].palette.primary == BUILT_IN["imperial"].palette.primary
     assert all(isinstance(d, TemplateSpec) for d in built_in(DesignBrief(use="personal", category="personal", palette_hint=[], count=3)))
+
+
+@pytest.mark.parametrize("failure", [ConnectionResetError("reset"), http.client.IncompleteRead(b""), TimeoutError("slow")])
+def test_transport_failures_fall_back_to_the_built_in_collection(
+    failure: Exception, quota_db: MagicMock,
+) -> None:
+    def post(url: str, body: bytes, headers: dict[str, str], timeout: float) -> bytes:
+        quota_db.__exit__.assert_called_once_with(None, None, None)
+        assert timeout < 20
+        raise failure
+
+    transport = MagicMock(side_effect=post)
+    result = generate(BRIEF, requester=REQUESTER, post=transport, env=QUOTA_ENV)
+    transport.assert_called_once()
+    assert result.source == "built_in" and len(result.designs) == 2

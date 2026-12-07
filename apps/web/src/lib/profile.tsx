@@ -82,7 +82,12 @@ function readLocal(owner: string): BusinessProfile | null {
 }
 
 export type ProfileState = {status: 'loading'} | {status: 'ready'; profile: BusinessProfile | null};
-interface ProfileContextValue { state: ProfileState; save: (profile: BusinessProfile) => Promise<'saved' | 'device-only'> }
+interface ProfileContextValue {
+  state: ProfileState;
+  save: (profile: BusinessProfile) => Promise<'saved' | 'device-only'>;
+  /** Removes this account's device copy (Clear data). A signed-in account keeps its saved copy. */
+  forgetOnDevice: () => void;
+}
 const ProfileContext = createContext<ProfileContextValue | null>(null);
 
 /** Device copy per account, mirrored to the owner-only business_profiles table when signed in. */
@@ -108,7 +113,12 @@ export function ProfileProvider({owner, user, children}: {owner: string; user: U
     return error ? 'device-only' as const : 'saved' as const;
   }, [owner, user]);
 
-  const value = useMemo(() => ({state, save}), [state, save]);
+  const forgetOnDevice = useCallback(() => {
+    clearProfile(owner);
+    if (!user) setState({status: 'ready', profile: null});
+  }, [owner, user]);
+
+  const value = useMemo(() => ({state, save, forgetOnDevice}), [state, save, forgetOnDevice]);
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }
 

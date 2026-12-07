@@ -6,6 +6,7 @@ import {Avatar, Badge, Icon, Segmented} from '../../components/ui/primitives';
 import {privateStorageConfigured, sendEmailCode, signInWithProvider, signOut, verifyEmailCode, type OAuthProvider} from './privateWorkspace';
 import {AppleMark, GoogleMark} from './ProviderMarks';
 import {clearDraft} from '../../lib/draft';
+import {clearProfile} from '../../lib/profile';
 
 export type WorkspaceChoice = 'personal' | 'demo';
 
@@ -59,7 +60,7 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
     setBusy(false);
     if (!ok) { setMessage('Sign-out failed. Try again.'); return; }
     // Shared devices: the next person must not find this account's unsaved draft.
-    if (user) clearDraft(user.id);
+    if (user) { clearDraft(user.id); clearProfile(user.id); }
     onClose();
   }
 

@@ -39,6 +39,9 @@
   --focus-ring: #15171a;
   --dock-thumb: var(--accent);
   --dock-active: var(--on-accent);
+  /* Veil under the frosted, transparent bottom bar (Glass on). */
+  --glass-veil: rgba(244, 245, 247, .42);
+  --pill-lens: rgba(255, 255, 255, .22); --pill-rim: rgba(255, 255, 255, .4); --pill-rim-low: rgba(0, 0, 0, .05);
   --shadow-float: 0 1px 2px rgba(16, 24, 40, .05), 0 10px 28px rgba(16, 24, 40, .08);
   --shadow-sheet: 0 24px 64px rgba(16, 24, 40, .22);
   --scrim: rgba(18, 20, 24, .36);
@@ -62,6 +65,8 @@
     --info: #94b6f7; --info-bg: rgba(148, 182, 247, .12);
     --chart: #f2ea4e; --toggle-on: #34c35f; --focus-ring: #f2ea4e;
     --dock-thumb: #2a2d33; --dock-active: #f2ea4e;
+    --glass-veil: rgba(14, 15, 17, .34);
+    --pill-lens: rgba(255, 255, 255, .06); --pill-rim: rgba(255, 255, 255, .1); --pill-rim-low: rgba(0, 0, 0, .2);
     --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 28px 72px rgba(0, 0, 0, .6);
     --scrim: rgba(0, 0, 0, .58);
   }
@@ -79,6 +84,8 @@
   --info: #94b6f7; --info-bg: rgba(148, 182, 247, .12);
   --chart: #f2ea4e; --toggle-on: #34c35f; --focus-ring: #f2ea4e;
   --dock-thumb: #2a2d33; --dock-active: #f2ea4e;
+  --glass-veil: rgba(14, 15, 17, .34);
+  --pill-lens: rgba(255, 255, 255, .06); --pill-rim: rgba(255, 255, 255, .1); --pill-rim-low: rgba(0, 0, 0, .2);
   --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 28px 72px rgba(0, 0, 0, .6);
   --scrim: rgba(0, 0, 0, .58);
 }

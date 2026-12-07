@@ -1,5 +1,5 @@
 import {lazy, Suspense} from 'react';
-import type {Draft} from '../../lib/draft';
+import {termsLabel, type Draft} from '../../lib/draft';
 import {formatDecimal} from '../../lib/format';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
 import {categorySubtitle, useProfile} from '../../lib/profile';
@@ -27,8 +27,8 @@ export function DesignedPaper({source: draft, branded, ...paper}: PaperProps & {
       logo: profileLogo ?? paper.logo ?? null, bankName: profile.bankName, accountName: profile.accountName, accountNumber: profile.accountNumber,
     },
     client: paper.client, number: paper.number,
-    issueDate: paper.issueDate && invoiceDate(paper.issueDate), dueDate: paper.dueDate && invoiceDate(paper.dueDate),
-    terms: `Net ${draft.termsDays} days`, currency: paper.currency,
+    issueDate: paper.issueDate ? invoiceDate(paper.issueDate) : null, dueDate: paper.dueDate ? invoiceDate(paper.dueDate) : null,
+    terms: termsLabel(draft.termsDays), currency: paper.currency,
     lines: paper.lines.map((line, i) => ({
       description: line.description, detail: draft.lines[i]?.unit ? `per ${draft.lines[i]?.unit}` : '',
       quantity: draft.lines[i]?.quantity ?? '', unitPrice: money(paper.currency, draft.lines[i]?.unit_price ?? '') ?? '',

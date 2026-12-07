@@ -104,8 +104,24 @@ const ICONS: Record<Tab, () => ReactNode> = {
   Home: () => <HomeSoft size={26}/>, Invoices: () => <CardsSoft size={26}/>, Templates: () => <StackSoft size={26}/>, Clients: () => <PeopleSoft size={26}/>,
 };
 
+/** Displacement strength for the active pill's lens. Kept to roughly a fifth of a full glass lens
+ * (owner direction: felt, not obvious); scaled again by the browser's own blur. */
+const REFRACTION_SCALE = 5;
+
+/** Chromium alone renders SVG filters inside backdrop-filter; elsewhere the pill keeps its CSS glass. */
+const refractionSupported = typeof navigator !== 'undefined' && 'userAgentData' in navigator
+  && typeof CSS !== 'undefined' && CSS.supports('backdrop-filter', 'url(#a) blur(1px)');
+
 export function Dock({active, onSelect}: {active: Tab; onSelect: (tab: Tab) => void}) {
-  return <nav className="dock" aria-label="Primary" style={{'--index': TABS.indexOf(active)} as CSSProperties}>
+  return <nav className={'dock' + (refractionSupported ? ' refracts' : '')} aria-label="Primary" style={{'--index': TABS.indexOf(active)} as CSSProperties}>
+    {refractionSupported && <svg className="dock-lens" aria-hidden="true" focusable="false" width="0" height="0">
+      {/* Procedural noise only (no image URL, so the production CSP is untouched): a soft, low-frequency
+          field that bends what shows through the pill by a few pixels. */}
+      <filter id="dock-refraction" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.018 0.03" numOctaves="1" seed="4" result="field"/>
+        <feDisplacementMap in="SourceGraphic" in2="field" scale={REFRACTION_SCALE} xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </svg>}
     <span className="dock-thumb" aria-hidden="true"/>
     {TABS.map(tab => <button type="button" key={tab} aria-label={tab} title={tab} aria-current={active === tab ? 'page' : undefined} onClick={() => onSelect(tab)}>
       <span className="dock-icon">{ICONS[tab]()}</span>

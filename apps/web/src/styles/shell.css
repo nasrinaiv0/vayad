@@ -30,16 +30,20 @@
 .icon-button.accent { color: var(--accent-text); }
 
 .content {
-  --bottom-clearance: calc(136px + env(safe-area-inset-bottom));
+  --bottom-clearance: calc(124px + env(safe-area-inset-bottom));
   min-height: 0; overflow: auto; outline: none; overscroll-behavior-y: contain;
-  padding-block-end: var(--bottom-clearance);
-  scroll-padding-block: 16px calc(var(--bottom-clearance) + 12px);
+  padding-block-end: calc(var(--bottom-clearance) + var(--keyboard-inset, 0px));
+  scroll-padding-block: 16px calc(var(--bottom-clearance) + var(--keyboard-inset, 0px) + 12px);
 }
 .view {
   max-width: calc(var(--content-max) + 2 * var(--gutter)); margin: 0 auto;
   padding: 2px max(var(--gutter), env(safe-area-inset-right)) 28px max(var(--gutter), env(safe-area-inset-left));
-  animation: view-in var(--dur-slow) var(--ease-out) both;
+  /* backwards, not both: a transform kept after the entrance would become the containing block for
+     every position: fixed descendant (the onboarding screen and its floating Continue button). */
+  animation: view-in var(--dur-slow) var(--ease-out) backwards;
 }
+/* Onboarding animates its own steps; the view itself must never carry a transform under it. */
+.view:has(> .onboarding) { animation: none; }
 @keyframes view-in { from { opacity: 0; transform: translateY(8px); } }
 
 .bottom {
@@ -53,13 +57,22 @@
   background: linear-gradient(transparent, var(--canvas) 12%);
 }
 .bottom > * { pointer-events: auto; }
+/* --keyboard-inset is the on-screen keyboard's height (useKeyboardInset). The bar rides on top of it
+   from the moment the field is tapped; the dock steps aside so the composer sits on the keyboard. */
+.bottom { transition: transform 240ms var(--ease-out); }
+:root[data-keyboard='open'] .bottom { transform: translate3d(0, calc(-1 * var(--keyboard-inset, 0px)), 0); padding-block-end: 6px; }
+:root[data-keyboard='open'] .dock { display: none; }
+/* With the keyboard up, the strip between composer and keyboard is plain canvas, not frosted content. */
+:root[data-keyboard='open'][data-glass] .bottom::before, :root[data-keyboard='open'] .bottom::before { background: var(--canvas); }
+:root[data-keyboard='open'][data-glass] .bottom::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .bottom { transition: none; } }
 
 /* ---- Composer: pill that morphs into a card on focus or typing ------------------------------------ */
 .composer-wrap { position: relative; width: min(100%, 680px); }
 .composer {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'plus field action';
-  align-items: center; column-gap: 6px; min-height: 60px; padding: 6px;
-  border-radius: 30px; background: var(--surface);
+  box-sizing: border-box; align-items: center; column-gap: 4px; min-height: 48px; padding: 3px 4px;
+  border-radius: 24px; background: var(--surface);
   border: var(--line) solid var(--hairline-strong);
   box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, .05);
   transition: border-color var(--dur) var(--ease-out);
@@ -74,10 +87,12 @@
 .composer-round { grid-area: action; }
 .composer-mode { display: none; }
 .composer-plus, .composer-round {
-  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; border: 0;
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 0;
   background: var(--surface-2); color: var(--text);
   transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
 }
+/* 40px discs in the compact pill; the tap area stays 44px. */
+.composer-plus::after, .composer-round::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; }
 .composer-plus:hover, .composer-round:hover:not(:disabled) { background: var(--surface-3); }
 .composer-plus:active, .composer-round:active:not(:disabled) { transform: scale(.88); }
 .composer-plus .soft-icon { transition: transform var(--dur-slow) var(--ease-spring); }
@@ -138,7 +153,12 @@
   display: grid; place-items: center; pointer-events: none;
   transform: translateX(calc(var(--index) * 100%)); transition: transform 420ms var(--ease-spring);
 }
-.dock-thumb::before { content: ''; width: min(88%, 92px); height: 100%; border-radius: var(--radius-pill); background: var(--dock-thumb); }
+/* Compact capsule hugging the icon (owner reference); the button's hit area stays full height. */
+.dock-thumb::before {
+  content: ''; width: min(76%, var(--dock-pill-w, 64px)); height: var(--dock-pill-h, 40px);
+  border-radius: var(--radius-pill); background: var(--dock-thumb);
+}
+.dock-lens { position: absolute; width: 0; height: 0; overflow: hidden; }
 .dock button {
   min-width: 44px; min-height: 56px; display: grid; place-items: center; font-size: 0.75rem;
   border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted);
@@ -158,12 +178,38 @@
 
 @media (prefers-reduced-transparency: no-preference) {
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    :root[data-glass='on'] .bottom::before {
-      --frost-mask: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 24%) 25%, black 79%);
-      background: linear-gradient(transparent, color-mix(in srgb, var(--canvas) 65%, transparent) 67%, color-mix(in srgb, var(--canvas) 79%, transparent));
-      -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
-      -webkit-backdrop-filter: blur(22px) saturate(1.24); backdrop-filter: blur(22px) saturate(1.24);
+    /* Transparent bar (owner reference): no fill. Content scrolls beneath and is frosted progressively —
+       two moderate blur layers with offset fades (one large radius breaks down at the screen edge in
+       Chromium), with a saturation and brightness lift so colours glow through like refracted light. */
+    :root[data-glass='on'] .bottom::before, :root[data-glass='on'] .bottom::after {
+      content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; pointer-events: none;
     }
+    /* The frost fades in behind the composer, never above it, so no edge shows over the content. */
+    :root[data-glass='on'] .bottom { --frost-top: 8px; }
+    :root[data-glass='on'] .bottom::before {
+      top: var(--frost-top);
+      --frost-mask: linear-gradient(to bottom, transparent, black 36px);
+      background: linear-gradient(to bottom, transparent 30%, var(--glass-veil));
+      -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
+      -webkit-backdrop-filter: blur(6px) saturate(1.6); backdrop-filter: blur(6px) saturate(1.6);
+    }
+    :root[data-glass='on'] .bottom::after {
+      top: calc(var(--frost-top) + 20px);
+      --frost-mask: linear-gradient(to bottom, transparent, black 32px);
+      -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
+      -webkit-backdrop-filter: blur(12px) saturate(1.4) brightness(1.04); backdrop-filter: blur(12px) saturate(1.4) brightness(1.04);
+    }
+    /* Active pill: about 20% glass. Four fifths of its colour stays solid; the rest lets the content
+       through slightly blurred and lifted, with a faint lens highlight and rim. Chromium also bends it
+       through the SVG displacement filter (.refracts); other engines keep this CSS layer. */
+    :root[data-glass='on'] .dock-thumb::before {
+      background:
+        radial-gradient(120% 90% at 50% 0%, var(--pill-lens), transparent 62%),
+        color-mix(in srgb, var(--dock-thumb) 80%, transparent);
+      box-shadow: inset 0 1px 0 var(--pill-rim), inset 0 -1px 0 var(--pill-rim-low);
+      -webkit-backdrop-filter: blur(3px) saturate(1.3); backdrop-filter: blur(3px) saturate(1.3);
+    }
+    :root[data-glass='on'] .dock.refracts .dock-thumb::before { backdrop-filter: url(#dock-refraction) blur(3px) saturate(1.3); }
     :root[data-glass='on'] .composer, :root[data-glass='on'] .quick-menu {
       background: color-mix(in srgb, var(--surface) 79%, transparent);
       -webkit-backdrop-filter: blur(15px) saturate(1.4); backdrop-filter: blur(15px) saturate(1.4);
@@ -177,8 +223,6 @@
 }
 @media (min-width: 1024px) { h1 { font-size: 2.5rem; } }
 @media (max-width: 359px) {
-  .composer:not(.expanded) { min-height: 56px; padding: 5px; column-gap: 4px; }
-  .composer:not(.expanded) .composer-plus, .composer:not(.expanded) .composer-round { width: 44px; height: 44px; }
   .composer-field { font-size: 0.9375rem; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
@@ -187,3 +231,6 @@
   .bottom { position: relative; }
   .dock button { min-height: 48px; }
 }
+
+/* Startup intro placeholder while its lazy scene loads (the scene's own CSS ships with it). */
+.intro-cover { position: fixed; inset: 0; z-index: 100; background: var(--canvas); }

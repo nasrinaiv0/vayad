@@ -3,6 +3,7 @@ import type {components} from '../schema';
 import {ApiError, isAbort, isObject, postJson} from './api';
 import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
 import {isDraftLogo} from './draftLogo';
+import {profileKey} from './profile';
 
 export type Totals = components['schemas']['InvoiceTotals'];
 export type DraftCurrency = HomeCurrency;
@@ -92,11 +93,14 @@ export function parseDraft(value: unknown): Draft | null {
   };
 }
 
+/** Payment terms as printed and shown: 0 days is due on receipt. */
+export const termsLabel = (days: number) => days === 0 ? 'Due on receipt' : 'Net ' + days + ' days';
+
 /** Device keys that belong to this account: preferences plus its own draft, never another
  * account's draft left on a shared browser. */
 export function deviceKeysFor(owner: string): string[] {
   try {
-    return ['vayad.appearance', 'vayad.preferences', storageKey(owner), senderKey(owner), logoKey(owner)].filter(key => localStorage.getItem(key) !== null);
+    return ['vayad.appearance', 'vayad.preferences', storageKey(owner), senderKey(owner), logoKey(owner), profileKey(owner)].filter(key => localStorage.getItem(key) !== null);
   } catch {
     return [];
   }

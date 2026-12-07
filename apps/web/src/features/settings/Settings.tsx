@@ -5,6 +5,7 @@ import {Dialog} from '../../components/ui/Dialog';
 import {Badge, Icon, SearchField, Segmented, Toggle} from '../../components/ui/primitives';
 import {getJson, isArrayOf, isObject} from '../../lib/api';
 import {deviceKeysFor, parseDraft, useDraft, type Draft} from '../../lib/draft';
+import {useProfile} from '../../lib/profile';
 import {prepareDraftLogo, useDraftLogoUrl} from '../../lib/draftLogo';
 import {resetPreferences, usePreferences, type Corners, type DisplayFont, type HomeCurrency, type InvoiceRange, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
@@ -95,6 +96,10 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
       note={typeof CSS !== 'undefined' && CSS.supports('corner-shape', 'squircle') ? 'Squircle uses smooth, continuous corners like iOS app icons.' : 'Squircle isn\'t supported by this browser yet, so default corners are shown.'}/>;
     case 'glass': return <div className="card panel-card"><ul className="toggle-list"><li><span>Translucent dock and composer</span><Toggle label="Liquid Glass" checked={prefs.glass} onChange={v => setPref('glass', v)}/></li></ul>
       <p className="fine-print">Automatically turned off when your device asks to reduce transparency.</p></div>;
+    case 'motion': return <div className="card panel-card"><ul className="toggle-list">
+      <li><span>Startup animation</span><Toggle label="Startup animation" checked={prefs.intro} onChange={v => setPref('intro', v)}/></li>
+      <li><span>Sound effects</span><Toggle label="Sound effects" checked={prefs.sounds} onChange={v => setPref('sounds', v)}/></li></ul>
+      <p className="fine-print">Animations are shortened when your device asks to reduce motion. Sounds are quiet, made on this device and never play until you interact.</p></div>;
     case 'currency': return <Choice<HomeCurrency> label="Home currency" value={prefs.homeCurrency} onChange={v => setPref('homeCurrency', v)} options={[{value: 'PHP', label: 'PHP ₱'}, {value: 'USD', label: 'USD $'}, {value: 'EUR', label: 'EUR €'}]}
       note="Used for new drafts. Amounts in different currencies are never added together."/>;
     case 'terms': return <Choice<string> label="Default payment terms" value={String(prefs.paymentTermsDays)} onChange={v => setPref('paymentTermsDays', parseTerms(v))}
@@ -329,15 +334,16 @@ function Report() {
 function Storage({owner}: {owner: string}) {
   const keys = deviceKeysFor(owner);
   const bytes = keys.reduce((n, k) => n + (localStorage.getItem(k)?.length ?? 0) * 2, 0);
-  return <Info rows={[['Items stored', String(keys.length)], ['Approximate size', (bytes / 1024).toFixed(1) + ' KB'], ['Contents', 'Preferences and your unsaved invoice draft']]} note="The draft can include a client name, notes and line items. It is kept for your account only and removed when you sign out."/>;
+  return <Info rows={[['Items stored', String(keys.length)], ['Approximate size', (bytes / 1024).toFixed(1) + ' KB'], ['Contents', 'Preferences, your unsaved invoice draft and your business details']]} note="The draft can include a client name, notes and line items; business details can include contact and payment details. Both are kept for your account only and removed when you sign out."/>;
 }
 
 function ClearData() {
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState('');
   const {clearDeviceDraft} = useDraft();
+  const {forgetOnDevice} = useProfile();
   return <div className="card panel-card">
-    <p>Erases the draft for your current account and resets this browser’s preferences. Saved workspace records are kept.</p>
+    <p>Erases the draft and business details stored for your current account and resets this browser’s preferences. Saved workspace records are kept.</p>
     <button type="button" className="button danger" onClick={() => setConfirm(true)}>Clear data on this device</button>
     <p role="status" className="field-hint">{message}</p>
     <Dialog open={confirm} onClose={() => setConfirm(false)} title="Clear local data?" size="sm" description="This can't be undone.">
@@ -345,6 +351,7 @@ function ClearData() {
         <button type="button" className="button secondary" onClick={() => setConfirm(false)}>Cancel</button>
         <button type="button" className="button danger" onClick={() => {
           const cleared = clearDeviceDraft(resetPreferences());
+          forgetOnDevice();
           setMessage(cleared ? 'Device draft cleared and preferences reset.' : 'This browser did not allow Vayad to clear the saved draft.');
           setConfirm(false);
         }}>Clear</button>
@@ -461,7 +468,8 @@ function PersonalExport({user, onSignIn, onOpen}: {user: User | null; onSignIn: 
 }
 
 function Licenses() {
-  const items: ReadonlyArray<[string, string]> = [['React', 'MIT'], ['Supabase JS', 'MIT'], ['Lucide icons', 'ISC'], ['Nunito & Geist Mono', 'SIL Open Font License 1.1'],
+  const items: ReadonlyArray<[string, string]> = [['React', 'MIT'], ['Supabase JS', 'MIT'], ['Lucide icons', 'ISC'], ['Nunito & Geist Mono', 'SIL Open Font License 1.1'], ['Cinzel & Playfair Display', 'SIL Open Font License 1.1'],
+    ['Channel logos (simple-icons, gilbarbara/logos)', 'CC0 1.0; trademarks of their owners'], ['Microsoft Outlook icon', 'Trademark of Microsoft'],
     ['FastAPI', 'MIT'], ['Pydantic', 'MIT'], ['ReportLab', 'BSD'], ['Segno', 'BSD'], ['PyJWT', 'MIT'], ['Vite', 'MIT']];
   return <ul className="card grouped">{items.map(([name, license]) => <li key={name} className="grouped-row"><span className="grouped-label">{name}</span><span className="grouped-note">{license}</span></li>)}</ul>;
 }

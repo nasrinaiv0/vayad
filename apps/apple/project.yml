@@ -36,6 +36,9 @@ targets:
           NSAllowsLocalNetworking: true   # loopback API during development only
         NSFaceIDUsageDescription: Use Face ID to unlock Vayad when App Lock is on.
         ITSAppUsesNonExemptEncryption: false
+        # Keep Apple's system glass (Liquid Glass, iOS 26 and later): the native TabView tab bar and its
+        # selected-tab refraction come from iOS itself, never a custom imitation. YES would opt out.
+        UIDesignRequiresCompatibility: false
     entitlements:
       path: Vayad/Vayad.entitlements
       properties:

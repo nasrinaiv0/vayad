@@ -13,6 +13,14 @@ const LAYOUTS = new Set(['crest', 'banner', 'split', 'frame', 'minimal']);
 const ORNAMENTS = new Set(['ribbon', 'deco', 'botanical', 'geometric', 'wave', 'none']);
 const ZONES = new Set(['header', 'footer', 'corner_tl', 'corner_br', 'watermark']);
 const INKS = new Set(['primary', 'secondary', 'metal', 'paper', 'ink', 'none']);
+const DISPLAYS = new Set(['cinzel', 'playfair', 'nunito']);
+const LABELS = new Set(['upper', 'title']);
+const TRACKING = new Set(['wide', 'normal']);
+const HEADERS = new Set(['full', 'angled', 'arched', 'none']);
+const TABLES = new Set(['solid', 'metal', 'outline', 'minimal']);
+const TOTALS = new Set(['bar', 'ribbon', 'boxed']);
+const FOOTERS = new Set(['full', 'angled', 'wave', 'line']);
+const CLOSINGS = new Set(['business', 'trust', 'partnership', 'choosing']);
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const oneOf = (v: unknown, allowed: Set<string>) => typeof v === 'string' && allowed.has(v);
@@ -25,8 +33,11 @@ function isShape(v: unknown): v is Shape {
 /** Server output is validated there too; the browser re-checks before anything reaches the page. */
 export function isTemplateSpec(v: unknown): v is TemplateSpec {
   if (!isRecord(v) || !isRecord(v.palette) || !isRecord(v.typography)) return false;
-  const palette = v.palette;
-  return typeof v.name === 'string' && v.name.length <= 32 && oneOf(v.layout, LAYOUTS) && oneOf(v.ornament, ORNAMENTS)
+  const {palette, typography} = v;
+  return (v.version === undefined || v.version === 1) && typeof v.name === 'string' && v.name.length > 0 && v.name.length <= 32
+    && oneOf(v.layout, LAYOUTS) && oneOf(v.ornament, ORNAMENTS) && oneOf(v.header, HEADERS) && oneOf(v.table, TABLES)
+    && oneOf(v.totals, TOTALS) && oneOf(v.footer, FOOTERS) && oneOf(v.closing, CLOSINGS)
+    && oneOf(typography.display, DISPLAYS) && oneOf(typography.labels, LABELS) && oneOf(typography.tracking, TRACKING)
     && ['ink', 'paper', 'primary', 'secondary', 'metal', 'metal_light'].every(k => typeof palette[k] === 'string' && HEX.test(palette[k] as string))
     && (v.shapes === undefined || (Array.isArray(v.shapes) && v.shapes.length <= 24 && v.shapes.every(isShape)));
 }
@@ -59,17 +70,17 @@ export function contrast(a: string, b: string): number {
 export const onColour = (band: string, palette: Palette) =>
   contrast(band, palette.paper) >= contrast(band, palette.ink) ? palette.paper : palette.ink;
 
-/** Up to three distinctive colours from a prepared logo, for the design brief. Runs locally. */
-export async function logoColours(dataUrl: string): Promise<string[]> {
-  if (!dataUrl) return [];
-  const image = new Image();
-  image.src = dataUrl;
-  await image.decode();
+/** Up to three distinctive colours from a prepared logo, for the design brief. Runs locally.
+ * Decodes the bytes with createImageBitmap: an <img> with a data: URL is blocked by the production CSP. */
+export async function logoColours(logo: Blob | null): Promise<string[]> {
+  if (!logo) return [];
+  const bitmap = await createImageBitmap(logo);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 48;
   const context = canvas.getContext('2d', {willReadFrequently: true});
-  if (!context) return [];
-  context.drawImage(image, 0, 0, 48, 48);
+  if (!context) { bitmap.close(); return []; }
+  context.drawImage(bitmap, 0, 0, 48, 48);
+  bitmap.close();
   const {data} = context.getImageData(0, 0, 48, 48);
   const buckets = new Map<string, {count: number; r: number; g: number; b: number}>();
   for (let i = 0; i < data.length; i += 4) {

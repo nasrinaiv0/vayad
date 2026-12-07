@@ -23,6 +23,12 @@ function storedPng(value: string): Uint8Array<ArrayBuffer> | null {
 
 export function isDraftLogo(value: string): boolean { return storedPng(value) !== null; }
 
+/** The stored logo as a Blob, for decoding without an <img> (the production CSP blocks data: images). */
+export function draftLogoBlob(value: string): Blob | null {
+  const bytes = storedPng(value);
+  return bytes ? new Blob([bytes], {type: 'image/png'}) : null;
+}
+
 export async function prepareDraftLogo(file: File): Promise<string> {
   if (file.size > MAX_INPUT_BYTES || !isBoundedPng(new Uint8Array(await file.slice(0, 24).arrayBuffer()), 2048, 4_194_304)) {
     throw new Error('Choose a PNG up to 2 MB and 2048 × 2048 pixels.');
@@ -47,9 +53,9 @@ export async function prepareDraftLogo(file: File): Promise<string> {
 export function useDraftLogoUrl(value: string): string | null {
   const [result, setResult] = useState<{value: string; url: string} | null>(null);
   useEffect(() => {
-    const bytes = storedPng(value);
-    if (!bytes) return;
-    const url = URL.createObjectURL(new Blob([bytes], {type: 'image/png'}));
+    const blob = draftLogoBlob(value);
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
     setResult({value, url});
     return () => URL.revokeObjectURL(url);
   }, [value]);
