@@ -33,6 +33,14 @@ test('sign-in offers Apple, Google and an emailed code, with no password', async
   await expect(dialog.getByRole('button', {name: 'Continue with Google'})).toBeVisible();
   await expect(dialog.getByLabel('Email address')).toBeVisible();
   await expect(dialog.getByLabel('Password')).toHaveCount(0);
+  // Axe measures the final contrast after the dialog and its content finish fading in.
+  await dialog.evaluate(async element => {
+    const opening = element.getAnimations({subtree: true}).filter(animation => {
+      const end = animation.effect?.getComputedTiming().endTime;
+      return end !== undefined && Number.isFinite(end);
+    });
+    await Promise.allSettled(opening.map(animation => animation.finished));
+  });
   expect((await axe(page)).violations).toEqual([]);
   await dialog.getByRole('button', {name: 'Continue with Google'}).click();
   await expect.poll(() => authorize.length).toBe(1);
