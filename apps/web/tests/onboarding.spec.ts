@@ -1,0 +1,163 @@
+import {test, expect, type Page} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import {noHorizontalOverflow} from './helpers';
+
+// Fictional identity and business; Supabase is mocked at the fixture URL used by the test server.
+const SUPABASE = 'https://vayad-fixture.supabase.co';
+const uid = '22222222-2222-4222-8222-222222222222';
+const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: uid, exp: 2147483647, aal: 'aal1'})).toString('base64url'), 'fixture'].join('.');
+const session = {access_token: token, token_type: 'bearer', expires_in: 3600, refresh_token: 'fixture',
+  user: {id: uid, aud: 'authenticated', role: 'authenticated', email: 'owner@example.test', created_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: {}}};
+const LOGO = 'apps/web/tests/fixtures/fictional-logo.png';
+const axe = (page: Page) => new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+
+async function openSignIn(page: Page) {
+  await page.getByRole('banner').getByRole('button', {name: /Switch account/}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
+  return page.getByRole('dialog', {name: 'Sign in to Vayad'});
+}
+
+test('sign-in offers Apple, Google and an emailed code, with no password', async ({page}) => {
+  const authorize: string[] = [];
+  await page.route(`${SUPABASE}/auth/v1/authorize**`, route => { authorize.push(route.request().url()); return route.fulfill({body: 'ok'}); });
+  await page.goto('/#home');
+  const dialog = await openSignIn(page);
+  await expect(dialog.getByRole('button', {name: 'Continue with Apple'})).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Continue with Google'})).toBeVisible();
+  await expect(dialog.getByLabel('Email address')).toBeVisible();
+  await expect(dialog.getByLabel('Password')).toHaveCount(0);
+  expect((await axe(page)).violations).toEqual([]);
+  await dialog.getByRole('button', {name: 'Continue with Google'}).click();
+  await expect.poll(() => authorize.length).toBe(1);
+  const url = new URL(authorize[0]!);
+  expect(url.searchParams.get('provider')).toBe('google');
+  expect(url.searchParams.get('code_challenge')).toBeTruthy(); // PKCE
+  expect(url.searchParams.get('redirect_to')).toBe('http://127.0.0.1:4173/');
+});
+
+test('a failed sign-in return is reported and the code is removed from the address bar', async ({page}) => {
+  await page.goto('/?code=not-a-real-code#home');
+  await expect(page.getByText('Sign-in did not complete. Please try again.')).toBeVisible();
+  expect(new URL(page.url()).searchParams.has('code')).toBe(false);
+  await expect(page).toHaveURL(/#home$/);
+});
+
+test('email sign-in leads into business onboarding; only category and colours reach the designer', async ({page}) => {
+  const sent: {otp?: unknown; clients?: unknown; profile?: unknown; brief?: string} = {};
+  await page.route(`${SUPABASE}/**`, async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === '/auth/v1/otp') { sent.otp = request.postDataJSON(); return route.fulfill({json: {}}); }
+    if (path === '/auth/v1/verify' || path === '/auth/v1/token') return route.fulfill({json: session});
+    if (path === '/rest/v1/workspace_clients' && request.method() === 'POST') { sent.clients = request.postDataJSON(); return route.fulfill({status: 201, json: []}); }
+    if (path === '/rest/v1/business_profiles' && request.method() === 'POST') { sent.profile = request.postDataJSON(); return route.fulfill({status: 201, json: []}); }
+    return route.fulfill({json: []});
+  });
+  page.on('request', request => { if (request.url().endsWith('/api/v1/designs/generate')) sent.brief = request.postData() ?? ''; });
+
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/#invoices');
+  const dialog = await openSignIn(page);
+  await dialog.getByLabel('Email address').fill('owner@example.test');
+  await dialog.getByRole('button', {name: 'Email me a sign-in code'}).click();
+  await expect(dialog.getByText('We sent a 6-digit code and a sign-in link to')).toBeVisible();
+  expect(sent.otp).toMatchObject({email: 'owner@example.test', create_user: true});
+  await dialog.getByLabel('Sign-in code').fill('123456');
+  await dialog.getByRole('button', {name: 'Sign in', exact: true}).click();
+
+  // First sign-in without a profile: onboarding opens full screen.
+  await expect(page.getByRole('heading', {name: 'How will you use Vayad?'})).toBeVisible();
+  await expect(page.getByRole('banner')).toHaveCount(0);
+  await page.getByRole('button', {name: /For a business/}).click();
+
+  await page.locator('input[type="file"]').setInputFiles(LOGO);
+  await expect(page.getByRole('img', {name: 'Business logo'})).toBeVisible();
+  await page.getByLabel('Business name').fill('Altavera Consulting Group');
+  await page.getByLabel('Business type').selectOption('Corporation');
+  await page.getByLabel('Category').selectOption('consulting');
+  await page.getByLabel('Email').fill('billing@altavera.example');
+  await page.getByLabel('Contact number').fill('+63 917 555 1234');
+  await page.getByLabel('Business address').fill('1200 Meridian Tower, Makati City');
+  expect((await axe(page)).violations).toEqual([]);
+  await page.getByRole('button', {name: 'Continue'}).click();
+
+  await page.getByLabel('Client 1 name').fill('Rivermere Holdings');
+  await page.getByRole('button', {name: 'Save clients'}).click();
+  expect(sent.clients).toEqual([expect.objectContaining({name: 'Rivermere Holdings', email: ''})]);
+
+  const designs = page.getByRole('radiogroup', {name: 'Invoice designs'}).getByRole('radio');
+  await expect(designs).toHaveCount(3);
+  const brief = JSON.parse(sent.brief ?? '{}') as Record<string, unknown>;
+  expect(Object.keys(brief).sort()).toEqual(['category', 'count', 'palette_hint', 'style', 'use']);
+  expect(brief.category).toBe('consulting');
+  expect(sent.brief).not.toMatch(/Altavera|altavera|555|Meridian|Rivermere|owner@/);
+  expect((await axe(page)).violations).toEqual([]);
+  expect(await noHorizontalOverflow(page)).toBeTruthy();
+
+  const second = designs.nth(1);
+  const chosen = (await second.locator('.design-name').textContent())?.trim();
+  await second.click();
+  await expect(second).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', {name: 'Use this design'}).click();
+
+  // Back where the user was, with the chrome restored; the profile was saved with the chosen design.
+  await expect(page).toHaveURL(/#invoices$/);
+  await expect(page.getByRole('navigation', {name: 'Primary'})).toBeVisible();
+  const profile = sent.profile as {owner_id: string; profile: {name: string; logo: string; design: {name: string}; brandColours: string[]}};
+  expect(profile.owner_id).toBe(uid);
+  expect(profile.profile.name).toBe('Altavera Consulting Group');
+  expect(profile.profile.logo).toMatch(/^data:image\/png;base64,/);
+  expect(profile.profile.design.name).toBe(chosen);
+
+  // The editor previews invoices in the chosen design, with Vayad's own data in it.
+  await page.setViewportSize({width: 834, height: 1194});
+  await page.goto('/#invoices/new');
+  const paper = page.getByRole('complementary', {name: 'Live preview'}).locator('article.pi');
+  await expect(paper).toBeVisible();
+  await expect(paper).toContainText('Altavera Consulting Group');
+  await expect(paper).toContainText('+63 917 555 1234');
+});
+
+test('guests can set up a personal profile and design from Settings', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/#settings');
+  await page.getByRole('button', {name: /Business details & invoice design/}).click();
+  await expect(page).toHaveURL(/#welcome$/);
+  await page.getByRole('button', {name: /For personal use/}).click();
+  await page.getByLabel('Your name').fill('Mara Santos');
+  await page.getByRole('button', {name: 'Continue'}).click();
+  await expect(page.getByText('Sign in to keep clients across devices.')).toBeVisible();
+  await page.getByRole('button', {name: 'Choose later'}).click();
+  await expect(page.getByRole('radiogroup', {name: 'Invoice designs'}).getByRole('radio')).toHaveCount(3);
+  await page.getByRole('button', {name: 'Use this design'}).click();
+  await expect(page).toHaveURL(/#settings$/);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('vayad.profile.guest') ?? 'null') as {use: string; name: string; design: {name: string} | null});
+  expect(stored).toMatchObject({use: 'personal', name: 'Mara Santos'});
+  expect(stored.design?.name).toBeTruthy();
+});
+
+test('every design keeps the invoice title clear of its header band', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await page.goto('/#welcome');
+  await page.getByRole('button', {name: /For a business/}).click();
+  await page.getByLabel('Business name').fill('Altavera Consulting Group');
+  await page.getByRole('button', {name: 'Continue'}).click();
+  await page.getByRole('button', {name: 'Choose later'}).click();
+  const seen = new Set<string>();
+  for (let round = 0; round < 4; round++) {
+    const cards = page.locator('.design-card article.pi');
+    await expect(cards).toHaveCount(3);
+    for (const card of await cards.all()) {
+      const name = await card.getAttribute('aria-label');
+      const clearance = await card.evaluate(article => {
+        const box = article.getBoundingClientRect();
+        const title = article.querySelector('.pi-title h2')!.getBoundingClientRect();
+        return {banded: article.classList.contains('pi-banded'), top: (title.top - box.top) / box.width * 210};
+      });
+      if (clearance.banded) expect(clearance.top, `${name} title starts below the band (mm)`).toBeGreaterThanOrEqual(52);
+      seen.add(name ?? '');
+    }
+    await page.getByRole('button', {name: 'More styles'}).click();
+  }
+  expect(seen.size).toBeGreaterThanOrEqual(6);
+});

@@ -13,6 +13,7 @@ import {ToastProvider} from './components/ui/Toast';
 import {useWorkspaceIdentity} from './features/account/privateWorkspace';
 import {AuthenticatorChallenge} from './features/account/AuthenticatorChallenge';
 import {DraftProvider} from './lib/draft';
+import {ProfileProvider} from './lib/profile';
 import {useApplyPreferences} from './lib/preferences';
 import {WorkspaceDataProvider} from './lib/workspace';
 
@@ -25,7 +26,9 @@ function Root() {
   return <ToastProvider>
     <WorkspaceDataProvider>
       <DraftProvider key={owner} owner={owner}>
-        <App key={owner} user={user}/>
+        <ProfileProvider key={owner} owner={owner} user={user}>
+          <App key={owner} user={user}/>
+        </ProfileProvider>
       </DraftProvider>
     </WorkspaceDataProvider>
   </ToastProvider>;

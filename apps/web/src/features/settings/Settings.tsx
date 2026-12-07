@@ -75,7 +75,7 @@ function SettingItem({row, onOpen}: {row: SettingRow; onOpen: (route: Route) => 
     return <li className="grouped-row" title={kind.note}>{content}
       <Toggle label={row.label} description={kind.note} checked={false} disabled onChange={() => undefined}/></li>;
   }
-  const go = () => kind.type === 'link' ? onOpen(kind.to === 'help' ? {view: 'help'} : {view: 'templates'})
+  const go = () => kind.type === 'link' ? onOpen({view: kind.to})
     : onOpen({view: 'settings', section: kind.type === 'panel' ? kind.panel : row.id});
   return <li className="grouped-row-wrap"><button type="button" className={'grouped-row' + (row.danger ? ' danger' : '')} onClick={go}>{content}<Icon as={ChevronRight} size={18}/></button></li>;
 }
@@ -89,7 +89,7 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
       note="System follows your device setting."/>;
     case 'text': return <><Choice<TextSize> label="Text size" value={prefs.textSize} onChange={v => setPref('textSize', v)} options={[{value: 'default', label: 'Default'}, {value: 'large', label: 'Large'}, {value: 'larger', label: 'Larger'}]}
       note="Scales the app text. Browser zoom also works."/>
-      <Choice<DisplayFont> label="Display font" value={prefs.font} onChange={v => setPref('font', v)} options={[{value: 'geist', label: 'Geist'}, {value: 'system', label: 'System'}]}
+      <Choice<DisplayFont> label="Display font" value={prefs.font} onChange={v => setPref('font', v)} options={[{value: 'nunito', label: 'Nunito'}, {value: 'system', label: 'System'}]}
         note="Changes the app typeface on this browser."/></>;
     case 'corners': return <Choice<Corners> label="Corner style" value={prefs.corners} onChange={v => setPref('corners', v)} options={[{value: 'default', label: 'Default'}, {value: 'squircle', label: 'Squircle'}]}
       note={typeof CSS !== 'undefined' && CSS.supports('corner-shape', 'squircle') ? 'Squircle uses smooth, continuous corners like iOS app icons.' : 'Squircle isn\'t supported by this browser yet, so default corners are shown.'}/>;
@@ -461,7 +461,7 @@ function PersonalExport({user, onSignIn, onOpen}: {user: User | null; onSignIn: 
 }
 
 function Licenses() {
-  const items: ReadonlyArray<[string, string]> = [['React', 'MIT'], ['Supabase JS', 'MIT'], ['Lucide icons', 'ISC'], ['Geist & Geist Mono', 'SIL Open Font License 1.1'],
+  const items: ReadonlyArray<[string, string]> = [['React', 'MIT'], ['Supabase JS', 'MIT'], ['Lucide icons', 'ISC'], ['Nunito & Geist Mono', 'SIL Open Font License 1.1'],
     ['FastAPI', 'MIT'], ['Pydantic', 'MIT'], ['ReportLab', 'BSD'], ['Segno', 'BSD'], ['PyJWT', 'MIT'], ['Vite', 'MIT']];
   return <ul className="card grouped">{items.map(([name, license]) => <li key={name} className="grouped-row"><span className="grouped-label">{name}</span><span className="grouped-note">{license}</span></li>)}</ul>;
 }

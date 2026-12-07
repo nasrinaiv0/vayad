@@ -13,6 +13,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from . import auth
 from .automation import Action, Occurrence, RuleDefinition, choose, example_rule, schedule
 from .demo import DemoWorkspace, demo_workspace
+from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
 from .invoicing import InvoiceDraftInput, InvoiceTotals, TotalsError, compute_totals
 from .recurring_runtime import router as recurring_runtime_router
@@ -271,4 +272,5 @@ def get_demo_workspace() -> DemoWorkspace:
 
 
 app.include_router(router)
+app.include_router(designs_router)
 app.include_router(settings_policy_router)

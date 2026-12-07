@@ -1,3 +1,4 @@
+import {completeEmailSignIn} from './helpers';
 import {test, expect} from '@playwright/test';
 
 test('Philippines and policy panels distinguish review from approved availability', async ({page}) => {
@@ -59,7 +60,8 @@ test('account deletion queues a review, with cancellation and no automatic delet
   await page.route('https://vayad-fixture.supabase.co/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
-    if (url.pathname === '/auth/v1/token') return route.fulfill({json: {access_token: token, token_type: 'bearer',
+    if (url.pathname === '/auth/v1/otp') return route.fulfill({json: {}});
+    if (url.pathname === '/auth/v1/token' || url.pathname === '/auth/v1/verify') return route.fulfill({json: {access_token: token, token_type: 'bearer',
       expires_in: 3600, refresh_token: 'fixture', user: {id: uid, aud: 'authenticated', role: 'authenticated',
         email: 'studio@example.test', created_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: {}}}});
     if (url.pathname === '/rest/v1/rpc/privacy_intake_available') return route.fulfill({json: available});
@@ -78,19 +80,21 @@ test('account deletion queues a review, with cancellation and no automatic delet
       }
       return route.fulfill({json: opened ? [requestRow] : []});
     }
+    if (url.pathname === '/rest/v1/business_profiles') return route.fulfill({json: []}); // onboarding profile lookup
     throw new Error('Unexpected account deletion call: ' + url.pathname);
   });
   await page.goto('/#settings/delete');
   await page.getByRole('button', {name: 'Sign in', exact: true}).click();
   await page.getByLabel('Email address').fill('studio@example.test');
-  await page.getByLabel('Password', {exact: true}).fill('fixture-password');
-  await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
+  await completeEmailSignIn(page);
   await page.getByRole('button', {name: 'Request account deletion'}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Confirm request'}).click();
   await expect(page.getByText('Your request was received. Check its progress here.')).toBeVisible();
   await page.getByRole('button', {name: 'Cancel request'}).click();
   await expect(page.getByText('Request cancelled.', {exact: true})).toBeVisible();
   await expect(page.getByText('The privacy request service is currently closed to new requests.')).toBeVisible();
+  await page.getByRole('button', {name: 'Back to settings'}).click(); // Settings is full screen
+  await page.getByRole('button', {name: 'Close settings'}).click();
   await expect(page.getByRole('button', {name: /studio@example\.test.*Switch account/})).toBeVisible();
 });
 
@@ -117,6 +121,7 @@ test('invoice history preferences control the history and survive reload', async
   await page.goto('/#settings');
   await page.getByRole('switch', {name: 'Show outstanding balances'}).click();
   await expect(page.getByRole('switch', {name: 'Show outstanding balances'})).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('button', {name: 'Close settings'}).click(); // Settings is full screen
   await page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Invoices'}).click();
   await expect(page.getByLabel('Invoice date range')).toHaveValue('30');
   await expect(page.locator('.row-end small')).toHaveCount(0);
@@ -156,7 +161,8 @@ test('business settings save only changed fields and keep viewer settings read-o
   await page.route('https://vayad-fixture.supabase.co/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
-    if (url.pathname === '/auth/v1/token') return route.fulfill({json: {access_token: token, token_type: 'bearer',
+    if (url.pathname === '/auth/v1/otp') return route.fulfill({json: {}});
+    if (url.pathname === '/auth/v1/token' || url.pathname === '/auth/v1/verify') return route.fulfill({json: {access_token: token, token_type: 'bearer',
       expires_in: 3600, refresh_token: 'fixture', user: {id: uid, aud: 'authenticated', role: 'authenticated',
         email: 'studio@example.test', created_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: {}}}});
     if (url.pathname === '/rest/v1/workspaces') {
@@ -175,8 +181,7 @@ test('business settings save only changed fields and keep viewer settings read-o
   await page.goto('/#settings/business');
   await page.getByRole('button', {name: 'Sign in', exact: true}).click();
   await page.getByLabel('Email address').fill('studio@example.test');
-  await page.getByLabel('Password', {exact: true}).fill('fixture-password');
-  await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
+  await completeEmailSignIn(page);
   const ownerFields = page.getByRole('group', {name: 'Example Studio defaults'});
   await ownerFields.getByLabel('Home currency').selectOption('USD');
   await expect(page.getByRole('group', {name: 'Viewer workspace defaults'}).getByLabel('Home currency')).toBeDisabled();

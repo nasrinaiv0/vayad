@@ -11,7 +11,7 @@ export type RowKind =
   | {type: 'toggle'; pref: 'inAppAlerts' | 'paymentReminders' | 'showOutstanding'; description?: string}
   | {type: 'locked'; note: string}
   | {type: 'soon'; note: string}
-  | {type: 'link'; to: 'help' | 'templates'};
+  | {type: 'link'; to: 'help' | 'templates' | 'welcome'};
 
 export type PanelId = 'profile' | 'plan' | 'connected' | 'export' | 'theme' | 'glass' | 'text' | 'currency' | 'numbering' |
   'tax' | 'terms' | 'corners' | 'automation' | 'automation-history' | 'status' | 'report' | 'storage' | 'clear' | 'licenses' | 'sync' |
@@ -27,6 +27,7 @@ export const SETTINGS: readonly SettingSection[] = [
   {title: 'Account', rows: [
     {id: 'profile', label: 'Profile', icon: User, kind: {type: 'panel', panel: 'profile'}},
     {id: 'business', label: 'Business profiles', icon: Building, kind: {type: 'panel', panel: 'business'}},
+    {id: 'design', label: 'Business details & invoice design', icon: Palette, kind: {type: 'link', to: 'welcome'}, keywords: 'logo brand onboarding premium template'},
     {id: 'export', label: 'Import & Export', icon: Download, kind: {type: 'panel', panel: 'export'}},
     {id: 'plan', label: 'Plan & Usage', icon: Gauge, kind: {type: 'panel', panel: 'plan'}},
     {id: 'connected', label: 'Connected Accounts', icon: Grid2X2, kind: {type: 'panel', panel: 'connected'}, keywords: 'email gmail outlook payment paymongo maya integrations'},

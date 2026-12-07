@@ -1,3 +1,4 @@
+import {completeEmailSignIn} from './helpers';
 import {test, expect} from '@playwright/test';
 
 test('private workspace sign-in and draft save use the signed-in identity',async({page})=>{
@@ -13,7 +14,8 @@ test('private workspace sign-in and draft save use the signed-in identity',async
       expect(route.request().postDataJSON().refresh_token).toBe('fixture');
       refreshed=true;
     }
-    if(path==='/auth/v1/token')return route.fulfill({json:{access_token:token,token_type:'bearer',expires_in:3600,refresh_token:'fixture',user:{id:uid,aud:'authenticated',role:'authenticated',email:'studio@example.test',created_at:'2026-01-01T00:00:00Z',app_metadata:{},user_metadata:{}}}});
+    if(path==='/auth/v1/otp')return route.fulfill({json:{}});
+    if(path==='/auth/v1/token'||path==='/auth/v1/verify')return route.fulfill({json:{access_token:token,token_type:'bearer',expires_in:3600,refresh_token:'fixture',user:{id:uid,aud:'authenticated',role:'authenticated',email:'studio@example.test',created_at:'2026-01-01T00:00:00Z',app_metadata:{},user_metadata:{}}}});
     if(path==='/rest/v1/workspace_clients'){
       expect(route.request().headers().authorization).toBe('Bearer '+token);
       const method=route.request().method();
@@ -38,8 +40,7 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   await page.getByRole('button',{name:/Switch account/}).click({timeout:2000});
   await page.getByRole('dialog').getByRole('button',{name:'Sign in',exact:true}).click();
   await page.getByLabel('Email address').fill('studio@example.test');
-  await page.getByLabel('Password',{exact:true}).fill('fixture-password');
-  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await completeEmailSignIn(page);
   await expect(page.getByRole('dialog')).toBeHidden();
   await page.clock.setSystemTime(new Date(Date.now()+7200000));
   await page.reload();

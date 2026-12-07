@@ -932,6 +932,105 @@
         "title": "Design",
         "type": "object"
       },
+      "DesignBrief": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "consulting",
+              "creative",
+              "hospitality",
+              "wellness",
+              "legal",
+              "retail",
+              "interiors",
+              "food",
+              "construction",
+              "health",
+              "technology",
+              "education",
+              "events",
+              "logistics",
+              "personal",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "count": {
+            "default": 3,
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "palette_hint": {
+            "items": {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Palette Hint",
+            "type": "array"
+          },
+          "style": {
+            "default": "classic",
+            "enum": [
+              "classic",
+              "modern",
+              "bold",
+              "minimal"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "use": {
+            "enum": [
+              "business",
+              "personal"
+            ],
+            "title": "Use",
+            "type": "string"
+          }
+        },
+        "required": [
+          "use",
+          "category"
+        ],
+        "title": "DesignBrief",
+        "type": "object"
+      },
+      "DesignSet": {
+        "additionalProperties": false,
+        "properties": {
+          "designs": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateSpec"
+            },
+            "title": "Designs",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "openrouter",
+              "built_in"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "designs",
+          "note"
+        ],
+        "title": "DesignSet",
+        "type": "object"
+      },
       "DraftQuote": {
         "additionalProperties": false,
         "properties": {
@@ -1505,6 +1604,51 @@
           "note"
         ],
         "title": "Occurrence",
+        "type": "object"
+      },
+      "Palette": {
+        "additionalProperties": false,
+        "properties": {
+          "ink": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Ink",
+            "type": "string"
+          },
+          "metal": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Metal",
+            "type": "string"
+          },
+          "metal_light": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Metal Light",
+            "type": "string"
+          },
+          "paper": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Paper",
+            "type": "string"
+          },
+          "primary": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Primary",
+            "type": "string"
+          },
+          "secondary": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Secondary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ink",
+          "paper",
+          "primary",
+          "secondary",
+          "metal",
+          "metal_light"
+        ],
+        "title": "Palette",
         "type": "object"
       },
       "Policy": {
@@ -2089,6 +2233,75 @@
         "title": "SettingsStatus",
         "type": "object"
       },
+      "Shape": {
+        "additionalProperties": false,
+        "description": "One vector path inside a fixed page zone, coloured by palette reference only.",
+        "properties": {
+          "d": {
+            "maxLength": 1200,
+            "minLength": 3,
+            "title": "D",
+            "type": "string"
+          },
+          "fill": {
+            "default": "none",
+            "enum": [
+              "primary",
+              "secondary",
+              "metal",
+              "paper",
+              "ink",
+              "none"
+            ],
+            "title": "Fill",
+            "type": "string"
+          },
+          "opacity": {
+            "default": 1,
+            "maximum": 1.0,
+            "minimum": 0.04,
+            "title": "Opacity",
+            "type": "number"
+          },
+          "stroke": {
+            "default": "none",
+            "enum": [
+              "primary",
+              "secondary",
+              "metal",
+              "paper",
+              "ink",
+              "none"
+            ],
+            "title": "Stroke",
+            "type": "string"
+          },
+          "stroke_width": {
+            "default": 0,
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Stroke Width",
+            "type": "number"
+          },
+          "zone": {
+            "enum": [
+              "header",
+              "footer",
+              "corner_tl",
+              "corner_br",
+              "watermark"
+            ],
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone",
+          "d"
+        ],
+        "title": "Shape",
+        "type": "object"
+      },
       "SimulatedStep": {
         "additionalProperties": false,
         "properties": {
@@ -2269,6 +2482,159 @@
           "schedule"
         ],
         "title": "Step",
+        "type": "object"
+      },
+      "TemplateSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "closing": {
+            "enum": [
+              "business",
+              "trust",
+              "partnership",
+              "choosing"
+            ],
+            "title": "Closing",
+            "type": "string"
+          },
+          "footer": {
+            "enum": [
+              "full",
+              "angled",
+              "wave",
+              "line"
+            ],
+            "title": "Footer",
+            "type": "string"
+          },
+          "header": {
+            "enum": [
+              "full",
+              "angled",
+              "arched",
+              "none"
+            ],
+            "title": "Header",
+            "type": "string"
+          },
+          "layout": {
+            "enum": [
+              "crest",
+              "banner",
+              "split",
+              "frame",
+              "minimal"
+            ],
+            "title": "Layout",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[A-Za-z][A-Za-z &'-]{1,31}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "ornament": {
+            "enum": [
+              "ribbon",
+              "deco",
+              "botanical",
+              "geometric",
+              "wave",
+              "none"
+            ],
+            "title": "Ornament",
+            "type": "string"
+          },
+          "palette": {
+            "$ref": "#/components/schemas/Palette"
+          },
+          "shapes": {
+            "items": {
+              "$ref": "#/components/schemas/Shape"
+            },
+            "maxItems": 24,
+            "title": "Shapes",
+            "type": "array"
+          },
+          "table": {
+            "enum": [
+              "solid",
+              "metal",
+              "outline",
+              "minimal"
+            ],
+            "title": "Table",
+            "type": "string"
+          },
+          "totals": {
+            "enum": [
+              "bar",
+              "ribbon",
+              "boxed"
+            ],
+            "title": "Totals",
+            "type": "string"
+          },
+          "typography": {
+            "$ref": "#/components/schemas/Typography"
+          },
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "layout",
+          "ornament",
+          "palette",
+          "typography",
+          "header",
+          "table",
+          "totals",
+          "footer",
+          "closing"
+        ],
+        "title": "TemplateSpec",
+        "type": "object"
+      },
+      "Typography": {
+        "additionalProperties": false,
+        "properties": {
+          "display": {
+            "enum": [
+              "cinzel",
+              "playfair",
+              "nunito"
+            ],
+            "title": "Display",
+            "type": "string"
+          },
+          "labels": {
+            "enum": [
+              "upper",
+              "title"
+            ],
+            "title": "Labels",
+            "type": "string"
+          },
+          "tracking": {
+            "enum": [
+              "wide",
+              "normal"
+            ],
+            "title": "Tracking",
+            "type": "string"
+          }
+        },
+        "required": [
+          "display",
+          "labels",
+          "tracking"
+        ],
+        "title": "Typography",
         "type": "object"
       },
       "Upcoming": {
@@ -2486,6 +2852,44 @@
           }
         },
         "summary": "Get Demo Workspace"
+      }
+    },
+    "/api/v1/designs/generate": {
+      "post": {
+        "operationId": "generateDesigns",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignBrief"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignSet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Designs"
       }
     },
     "/api/v1/draft/invoice-totals": {

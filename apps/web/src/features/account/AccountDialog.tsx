@@ -3,7 +3,8 @@ import type {User} from '@supabase/supabase-js';
 import {Building, LogOut, Plus, UserPlus} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, Badge, Icon, Segmented} from '../../components/ui/primitives';
-import {privateStorageConfigured, signIn, signOut} from './privateWorkspace';
+import {privateStorageConfigured, sendEmailCode, signInWithProvider, signOut, verifyEmailCode, type OAuthProvider} from './privateWorkspace';
+import {AppleMark, GoogleMark} from './ProviderMarks';
 import {clearDraft} from '../../lib/draft';
 
 export type WorkspaceChoice = 'personal' | 'demo';
@@ -24,20 +25,33 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+
+  async function attempt(action: () => Promise<boolean>, failure: string, onSuccess: () => void) {
     if (busy) return;
-    const fields = new FormData(event.currentTarget);
     setBusy(true);
     setMessage('');
     try {
-      const ok = await signIn(String(fields.get('email') ?? ''), String(fields.get('password') ?? ''));
-      if (ok) { onSwitch('personal'); setSigningIn(false); onClose(); } else setMessage('Sign-in failed. Check your details and try again.');
+      if (await action()) onSuccess(); else setMessage(failure);
     } catch {
       setMessage('Sign-in is unavailable. Try again.');
     } finally {
       setBusy(false);
     }
+  }
+  // Apple and Google leave the page and come back signed in (see signInRedirect).
+  const provider = (name: OAuthProvider) => void attempt(() => signInWithProvider(name), `${name === 'apple' ? 'Apple' : 'Google'} sign-in is unavailable. Try email instead.`, () => undefined);
+  function sendCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
+    void attempt(() => sendEmailCode(email), 'We could not send a code to that address. Check it and try again.', () => setCodeSentTo(email));
+  }
+  function verifyCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = String(new FormData(event.currentTarget).get('code') ?? '').replace(/\s/g, '');
+    if (!codeSentTo) return;
+    void attempt(() => verifyEmailCode(codeSentTo, code), 'That code did not work. Check it or send a new one.',
+      () => { onSwitch('personal'); setSigningIn(false); setCodeSentTo(null); onClose(); });
   }
   async function logout() {
     setBusy(true);
@@ -50,12 +64,24 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   }
 
   return <Dialog open={open} onClose={() => { setMessage(''); setSigningIn(startWithSignIn); onClose(); }} title={signingIn ? 'Sign in to Vayad' : 'Switch account'} busy={busy} size="sm">
-    {signingIn ? <form onSubmit={submit} className="form-stack">
-      <label className="field"><span className="field-label">Email address</span><input required name="email" type="email" autoComplete="username"/></label>
-      <label className="field"><span className="field-label">Password</span><input required name="password" type="password" autoComplete="current-password"/></label>
-      <button className="button primary block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-      {!startWithSignIn && <button type="button" className="button ghost block" onClick={() => setSigningIn(false)}>Back</button>}
-    </form> : <>
+    {signingIn ? <div className="signin form-stack">
+      {codeSentTo === null ? <>
+        <button type="button" className="button provider provider-apple block" disabled={busy} onClick={() => provider('apple')}><AppleMark/>Continue with Apple</button>
+        <button type="button" className="button provider provider-google block" disabled={busy} onClick={() => provider('google')}><GoogleMark/>Continue with Google</button>
+        <p className="signin-divider"><span>or use your email</span></p>
+        <form onSubmit={sendCode} className="form-stack">
+          <label className="field"><span className="field-label">Email address</span><input required name="email" type="email" autoComplete="email" inputMode="email"/></label>
+          <button className="button primary block" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in code'}</button>
+        </form>
+      </> : <form onSubmit={verifyCode} className="form-stack">
+        <p className="signin-sent">We sent a 6-digit code and a sign-in link to <strong>{codeSentTo}</strong>. Use either one.</p>
+        <label className="field"><span className="field-label">Sign-in code</span><input required name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} data-autofocus/></label>
+        <button className="button primary block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <button type="button" className="button ghost block" onClick={() => { setCodeSentTo(null); setMessage(''); }}>Use a different email</button>
+      </form>}
+      <p className="field-hint signin-fine">No password needed. New to Vayad? The same steps create your account.</p>
+      {!startWithSignIn && codeSentTo === null && <button type="button" className="button ghost block" onClick={() => setSigningIn(false)}>Back</button>}
+    </div> : <>
       <Segmented label="Account type" value={tab} onChange={setTab} options={[{value: 'personal', label: 'Personal'}, {value: 'business', label: 'Business'}]}/>
       <ul className="account-list">
         {tab === 'personal' ? <li>

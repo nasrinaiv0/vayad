@@ -1,3 +1,4 @@
+import {completeEmailSignIn} from './helpers';
 import {readFile} from 'node:fs/promises';
 import {expect, test} from '@playwright/test';
 
@@ -17,7 +18,8 @@ test('private schedules can be created, paused and cancelled, and personal recor
   await page.route('https://vayad-fixture.supabase.co/**', async route => {
     const request = route.request();
     const path = new URL(request.url());
-    if (path.pathname === '/auth/v1/token') return route.fulfill({json: {
+    if (path.pathname === '/auth/v1/otp') return route.fulfill({json: {}});
+    if (path.pathname === '/auth/v1/token' || path.pathname === '/auth/v1/verify') return route.fulfill({json: {
       access_token: token, token_type: 'bearer', expires_in: 3600, refresh_token: 'fixture',
       user: {id: uid, aud: 'authenticated', role: 'authenticated', email: 'studio@example.test',
         created_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: {}},
@@ -55,8 +57,7 @@ test('private schedules can be created, paused and cancelled, and personal recor
   await page.goto('/#settings/recurring');
   await page.getByRole('button', {name: 'Sign in', exact: true}).click();
   await page.getByLabel('Email address').fill('studio@example.test');
-  await page.getByLabel('Password', {exact: true}).fill('fictional-password');
-  await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
+  await completeEmailSignIn(page);
   await expect(page.getByText('Draft runner is offline', {exact: false})).toBeVisible();
   await page.getByLabel('Source draft').selectOption(source.id);
   await page.getByLabel('First run date').fill('2027-01-01');

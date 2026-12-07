@@ -74,11 +74,46 @@ export async function saveDraft(id: string, draft: Draft): Promise<void> {
   if (error && error.code !== '23505') throw error;
 }
 
-export async function signIn(email: string, password: string): Promise<boolean> {
+/* ---- Passwordless sign-in: Apple, Google, or an emailed code/link ---------------------------------- */
+
+export type OAuthProvider = 'apple' | 'google';
+const returnUrl = () => window.location.origin + '/';
+
+export async function signInWithProvider(provider: OAuthProvider): Promise<boolean> {
   if (!workspace) return false;
-  const {error} = await workspace.auth.signInWithPassword({email, password});
+  const {error} = await workspace.auth.signInWithOAuth({provider, options: {redirectTo: returnUrl()}});
   return !error;
 }
+
+/** Sends a 6-digit code and a sign-in link; creates the account on first use. */
+export async function sendEmailCode(email: string): Promise<boolean> {
+  if (!workspace) return false;
+  const {error} = await workspace.auth.signInWithOtp({email, options: {shouldCreateUser: true, emailRedirectTo: returnUrl()}});
+  return !error;
+}
+
+export async function verifyEmailCode(email: string, token: string): Promise<boolean> {
+  if (!workspace) return false;
+  const {error} = await workspace.auth.verifyOtp({email, token, type: 'email'});
+  return !error;
+}
+
+/** Apple, Google and email-link sign-ins come back with ?code= (PKCE). The client does not read URLs
+ * itself, so the code is exchanged here exactly once, and removed from the address bar first. */
+async function completeSignInRedirect(): Promise<'none' | 'signed-in' | 'failed'> {
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get('code');
+  const failed = url.searchParams.has('error') || url.searchParams.has('error_description');
+  if (!code && !failed) return 'none';
+  for (const key of ['code', 'error', 'error_code', 'error_description', 'state']) url.searchParams.delete(key);
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  if (!code || !workspace) return 'failed';
+  const {error} = await workspace.auth.exchangeCodeForSession(code);
+  return error ? 'failed' : 'signed-in';
+}
+
+export const signInRedirect: Promise<'none' | 'signed-in' | 'failed'> =
+  typeof window === 'undefined' ? Promise.resolve('none') : completeSignInRedirect().catch(() => 'failed' as const);
 
 export async function signOut(): Promise<boolean> {
   if (!workspace) return false;

@@ -1,3 +1,4 @@
+import {completeEmailSignIn} from './helpers';
 import {expect, test} from '@playwright/test';
 
 test('verified authenticators protect sign-in and can be managed in Settings', async ({page}) => {
@@ -15,7 +16,8 @@ test('verified authenticators protect sign-in and can be managed in Settings', a
   await page.route('https://vayad-fixture.supabase.co/**', async route => {
     const request = route.request();
     switch (`${request.method()} ${new URL(request.url()).pathname}`) {
-      case 'POST /auth/v1/token': return route.fulfill({json: session('aal1')});
+      case 'POST /auth/v1/token': case 'POST /auth/v1/verify': return route.fulfill({json: session('aal1')});
+      case 'POST /auth/v1/otp': return route.fulfill({json: {}});
       case 'GET /auth/v1/user': return route.fulfill({json: user()});
       case 'POST /auth/v1/logout': return route.fulfill({status: 204, body: ''});
       case 'POST /rest/v1/rpc/account_assurance_ok': return route.fulfill({json: policyReady});
@@ -38,11 +40,10 @@ test('verified authenticators protect sign-in and can be managed in Settings', a
     }
   });
 
-  async function signIn() {
+  async function signIn(onboarding = true) {
     await page.getByRole('button', {name: 'Sign in', exact: true}).click();
     await page.getByLabel('Email address').fill('studio@example.test');
-    await page.getByLabel('Password', {exact: true}).fill('fictional-password');
-    await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
+    await completeEmailSignIn(page, {onboarding});
   }
 
   await page.goto('/#settings/mfa');
@@ -56,10 +57,14 @@ test('verified authenticators protect sign-in and can be managed in Settings', a
   await page.getByRole('button', {name: 'Verify code'}).click();
   await expect(page.getByText('Authenticator added.', {exact: false})).toBeVisible();
   await expect(page.getByText(fixtureKey, {exact: true})).toHaveCount(0);
+  // Settings is full screen: leave it to reach the profile button.
+  await page.getByRole('button', {name: 'Back to settings'}).click();
+  await page.getByRole('button', {name: 'Close settings'}).click();
   await page.getByRole('button', {name: /studio@example\.test.*Switch account/}).click();
   await page.getByRole('button', {name: 'Log out'}).click();
 
-  await signIn();
+  await page.goto('/#settings/mfa');
+  await signIn(false); // the authenticator challenge comes first; onboarding was already offered
   await expect(page.getByRole('heading', {name: 'Verify your sign-in'})).toBeVisible();
   await expect(page.getByRole('navigation', {name: 'Primary'})).toHaveCount(0);
   await page.getByLabel('Authenticator code').fill('111111');
@@ -67,7 +72,8 @@ test('verified authenticators protect sign-in and can be managed in Settings', a
   await expect(page.getByText('Could not verify that code.', {exact: false})).toBeVisible();
   await page.getByLabel('Authenticator code').fill('876543');
   await page.getByRole('button', {name: 'Verify code'}).click();
-  await expect(page.getByRole('navigation', {name: 'Primary'})).toBeVisible();
+  // Back in the app, on the full-screen Settings panel the sign-in started from.
+  await expect(page.getByRole('button', {name: 'Remove authenticator'})).toBeVisible();
   await page.getByRole('button', {name: 'Remove authenticator'}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Remove', exact: true}).click();
   await expect(page.getByText('Authenticator removed.')).toBeVisible();

@@ -8,8 +8,9 @@ import {formatDate, formatDecimal, symbolFor} from '../../lib/format';
 import {privateStorageConfigured, saveDraft} from '../account/privateWorkspace';
 import {ShareDialog} from '../share/ShareDialog';
 import {useToast} from '../../components/ui/Toast';
-import {InvoicePaper, type PaperLine} from './InvoicePaper';
+import {type PaperLine} from './InvoicePaper';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
+import {DesignedPaper} from '../design/DesignedPaper';
 
 const TERMS = [0, 7, 14, 30, 60] as const;
 const termsLabel = (days: number) => days === 0 ? 'Due on receipt' : 'Net ' + days + ' days';
@@ -101,7 +102,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding}:
       <aside className="editor-preview desk-only-block" aria-label="Live preview">
         <div className="card preview-card">
           <p className="block-title">Live preview</p>
-          <InvoicePaper number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency}
+          <DesignedPaper source={draft} branded={personalBranding} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency}
             issueDate={draft.issueDate} dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null}
             discount={ready?.discount_total ?? null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
         </div>
@@ -110,7 +111,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding}:
 
     <DetailsDialog open={details} onClose={() => setDetails(false)} clientNames={clientNames} due={due}/>
     {editingIndex >= 0 && <LineDialog index={editingIndex} onClose={() => setEditing(null)} total={ready?.lines[editingIndex]?.total} totals={totals}/>}
-    <ReviewDialog open={review} onClose={() => setReview(false)} draft={draft} totals={totals} user={user} sellerName={sellerName} sellerLogo={sellerLogo} due={due}
+    <ReviewDialog open={review} onClose={() => setReview(false)} draft={draft} totals={totals} user={user} sellerName={sellerName} sellerLogo={sellerLogo} branded={personalBranding} due={due}
       onShare={() => { setReview(false); setShare(true); }}/>
     <ShareDialog open={share} onClose={() => setShare(false)} fileName="draft-estimate" subtitle={(draft.clientName || 'No client') + ' · Draft estimate'}
       subject="Draft estimate" text={estimateText(draft, totals)}/>
@@ -173,9 +174,9 @@ function LineDialog({index, onClose, total, totals}: {index: number; onClose: ()
   </Dialog>;
 }
 
-function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLogo, due, onShare}: {
+function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLogo, branded, due, onShare}: {
   open: boolean; onClose: () => void; draft: Draft; totals: TotalsState; user: User | null; sellerName: string;
-  sellerLogo: string | null; due: string; onShare: () => void;
+  sellerLogo: string | null; branded: boolean; due: string; onShare: () => void;
 }) {
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
@@ -198,7 +199,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
   }
   return <Dialog open={open} onClose={() => { setStatus(''); onClose(); }} title="Review draft" busy={saving} size="lg"
     description="Check the details below. Issuing numbered invoices isn't enabled yet, so this stays a draft estimate.">
-    <InvoicePaper number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency} issueDate={draft.issueDate}
+    <DesignedPaper source={draft} branded={branded} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency} issueDate={draft.issueDate}
       dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
       tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
     <div className="button-row stretch">

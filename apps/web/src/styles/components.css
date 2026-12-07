@@ -360,3 +360,15 @@
 .money-pair strong { font-size: 0.875rem; }
 .money-pair small { font-size: 0.6875rem; color: var(--muted); margin-bottom: 3px; }
 .row .avatar { background: hsl(var(--hue) 38% 38%); color: #fff; }
+
+/* ---- Passwordless sign-in ---------------------------------------------------------------------- */
+.button.provider { display: inline-flex; justify-content: center; align-items: center; gap: 10px; min-height: 48px; font-weight: 600; }
+.provider-apple { background: #000; color: #fff; border: var(--line) solid #000; }
+:root[data-theme='dark'] .provider-apple { background: #fff; color: #000; border-color: #fff; }
+@media (prefers-color-scheme: dark) { :root[data-theme='system'] .provider-apple { background: #fff; color: #000; border-color: #fff; } }
+.provider-google { background: #fff; color: #1f1f1f; border: var(--line) solid #747775; }
+.provider-mark { flex: none; }
+.signin-divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.8125rem; }
+.signin-divider::before, .signin-divider::after { content: ''; flex: 1; height: var(--line); background: var(--hairline-strong); }
+.signin-sent { color: var(--text-2); }
+.signin-fine { text-align: center; }

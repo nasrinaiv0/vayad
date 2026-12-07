@@ -22,3 +22,15 @@ export async function setDetails(page: Page, values: {client?: string; currency?
 }
 
 export const noHorizontalOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+/** Passwordless email sign-in against mocked Supabase (/auth/v1/otp then /auth/v1/verify). */
+export async function completeEmailSignIn(page: Page, {onboarding = true}: {onboarding?: boolean} = {}) {
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name: 'Email me a sign-in code'}).click();
+  await dialog.getByLabel('Sign-in code').fill('123456');
+  await dialog.getByRole('button', {name: 'Sign in', exact: true}).click();
+  // A first sign-in with no business profile opens onboarding; these tests skip it.
+  if (!onboarding) return;
+  await page.getByRole('heading', {name: 'How will you use Vayad?'}).waitFor();
+  await page.getByRole('button', {name: 'Skip for now'}).click();
+}

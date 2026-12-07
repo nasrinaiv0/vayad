@@ -192,3 +192,22 @@ Production check (read-only): merging PR #12 created no Vercel deployment; produ
 **Intended differences left for owner visual approval:** the icon-only dock, the Claude-style composer and the Aries assistant icon (owner direction); the Home title "Home" vs "Overview"; Templates using the entitlement-safe library and preview rather than the original "Template preview" page with "Use template"/"Customize design"; and branded share targets.
 
 Commands: `npx tsc --noEmit` clean; `npx playwright test` → **62 passed** (46 + 16 new); `npm run build` OK (main JS 171.3 KB gzip); trial merge with #15 clean. No backend, SQL or native files changed.
+
+## 14. Passwordless sign-in, onboarding and premium invoice designs (2026-12-07)
+
+**Owner direction (this session):** "you build everything today and i grant you to handle everything and forget codex for now only". Claude therefore implemented backend, database and frontend parts that the charter assigns to Codex; Codex review remains advisable when Codex resumes. Earlier owner choices: Google, Apple and email sign-in with no password; onboarding asks business or personal, collects the business profile, offers clients now or later; an OpenRouter model generates an **empty** premium design while Vayad prints all details. Claude's call (unanswered question, owner delegated): the logo is placed by Vayad and never sent; the designer receives only category, use, style and up to three logo colours.
+
+**Base:** `codex/workspace-settings` @ `5adca78` (draft PR #15, currently served by production) + full-screen Settings (`f49e0d8`) + PR #11 `ec5c480` (Nunito and layout fixes, merged cleanly). Branch `claude/onboarding-premium-templates`, excluded from Git deployments.
+
+| Area | Change |
+|---|---|
+| Sign-in | `privateWorkspace.ts`: Apple/Google OAuth (PKCE) and emailed code + link (`signInWithOtp`/`verifyOtp`); the returning `?code=` is exchanged once at start-up and removed from the URL; failures are announced. Password sign-in removed. |
+| Onboarding | `#welcome` full-screen flow (business/personal → details with logo, type, category, contacts, address, TIN, optional bank → clients or "choose later" → design). Opens once per session after a first sign-in without a profile; Settings › Account reopens it; closing returns to the previous screen. |
+| Profiles | `business_profiles` table (owner-only RLS, bounded JSON) + device copy; `parseProfile` validates every field. |
+| Designs | `services/api/designs.py`: strict `TemplateSpec` (palette slots, layout/ornament/typography enums, ≤24 bounded vector paths in fixed zones), built-in 8-design premium collection, OpenRouter adapter (server key, `json_object`, validation, fallback, 6/hour per signed-in user). `POST /api/v1/designs/generate`. |
+| Rendering | `PremiumInvoice` (lazy): A4 page with vector bands, foil gradients and ornaments; Vayad prints every field; contrast-derived band text; Cinzel and Playfair Display (OFL) loaded only with the design. The editor preview, review and print use the chosen design for the owner's own invoices (demo stays standard). |
+| Fonts | Settings font choice relabelled Nunito (stored `geist` values migrate); licences row updated. |
+
+**Tests:** pytest 86 (9 new for designs: request privacy, invalid-output rejection, fallbacks, limiter, path bounds, collection coverage); SQL suites on fresh PostgreSQL 16 incl. new `business-profiles.sql` (mutation-checked); Playwright **83 passed** incl. new `onboarding.spec.ts` (sign-in options and PKCE, failed redirect, full business onboarding asserting the exact design request and saved profile, guest personal flow, title clearance across designs) and `settings-fullscreen.spec.ts`. Five existing tests were adapted to passwordless sign-in and four to full-screen Settings (they now leave Settings by its back button; no assertion removed). `tsc`, mypy, ruff, contract regeneration clean; build: Onboarding 3.9 KB and PremiumInvoice 3.2 KB gzip as lazy chunks, main 178.4 KB gzip.
+
+**Owner steps** (see `docs/vayad/sign-in-and-designs.md`): Supabase redirect URLs, email template with `{{ .Token }}`, Google OAuth client, Apple Services ID and key, OpenRouter key and model in server env, apply the `business_profiles` migration with a backup. Not done: native SwiftUI sign-in, live OpenRouter test (this sandbox cannot reach openrouter.ai), deployment.

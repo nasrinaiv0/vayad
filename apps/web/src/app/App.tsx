@@ -2,6 +2,8 @@ import {lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExt
 import {WifiOff} from 'lucide-react';
 import {Icon, Skeleton} from '../components/ui/primitives';
 import {haptic} from '../lib/motion';
+import {useProfile} from '../lib/profile';
+import {useToast} from '../components/ui/Toast';
 import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../components/ui/Dialog';
 import {blankDraft, useDraft, type Draft} from '../lib/draft';
@@ -10,7 +12,7 @@ import {navigate, parseRoute, routeHash, tabFor, TABS, useHash, type Route, type
 import {useWorkspaceData} from '../lib/workspace';
 import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
-import {privateStorageConfigured, type SavedDraft} from '../features/account/privateWorkspace';
+import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
 import {AssistantDialog} from '../features/assistant/AssistantDialog';
 import type {DraftProposal} from '../features/assistant/proposal';
 import {ClientDetail} from '../features/clients/ClientDetail';
@@ -24,6 +26,7 @@ import {SearchDialog} from '../features/search/SearchDialog';
 // Less-visited, heavier views load on demand to keep the first paint small.
 const Settings = lazy(() => import('../features/settings/Settings').then(m => ({default: m.Settings})));
 const Help = lazy(() => import('../features/help/Help').then(m => ({default: m.Help})));
+const Onboarding = lazy(() => import('../features/onboarding/Onboarding').then(m => ({default: m.Onboarding})));
 const TemplateLibrary = lazy(() => import('../TemplateLibrary').then(m => ({default: m.TemplateLibrary})));
 
 const TAB_ROUTE: Record<Tab, Route> = {Home: {view: 'home'}, Invoices: {view: 'invoices'}, Templates: {view: 'templates'}, Clients: {view: 'clients'}};
@@ -41,6 +44,34 @@ function focusContent() {
     main?.focus({preventScroll: true});
     window.scrollTo(0, 0);
   });
+}
+
+let redirectReported = false;
+/** Tells the user when an Apple, Google or email-link sign-in came back without a session. */
+function useSignInRedirectNotice() {
+  const toast = useToast();
+  useEffect(() => {
+    void signInRedirect.then(result => {
+      if (result !== 'failed' || redirectReported) return;
+      redirectReported = true;
+      toast('Sign-in did not complete. Please try again.', 'error');
+    });
+  }, [toast]);
+}
+
+/** After a first sign-in with no business profile, open onboarding once per browser session. */
+function useFirstRunOnboarding(user: User | null, onWelcome: boolean, start: () => void) {
+  const {state} = useProfile();
+  const missing = state.status === 'ready' && state.profile === null;
+  useEffect(() => {
+    if (!user || !missing || onWelcome) return;
+    const key = 'vayad.onboarding.offered.' + user.id;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch { /* storage unavailable: offer anyway */ }
+    start();
+  }, [user, missing, onWelcome, start]);
 }
 
 export function App({user}: {user: User | null}) {
@@ -86,7 +117,10 @@ export function App({user}: {user: User | null}) {
 
   // Direction of travel along the dock, recorded at navigation time (Back/Forward simply crossfade).
   const travel = useRef<{hash: string; dir: number}>({hash: '', dir: 0});
+  // Where onboarding returns to when it is finished, skipped or closed.
+  const beforeWelcome = useRef<Route>({view: 'home'});
   const open = (next: Route) => {
+    if (next.view === 'welcome' && route.view !== 'welcome') beforeWelcome.current = route;
     travel.current = {hash: routeHash(next), dir: Math.sign(TABS.indexOf(tabFor(next, tab)) - TABS.indexOf(tab))};
     navigate(next);
   };
@@ -136,9 +170,11 @@ export function App({user}: {user: User | null}) {
     else setAccount('signin');
   }
 
-  // Settings is a full-screen page (owner direction): no app header, composer or dock; its own
-  // pinned title row carries the way back.
-  const fullScreen = route.view === 'settings';
+  // Settings and onboarding are full-screen pages (owner direction): no app header, composer or
+  // dock; their own pinned title row carries the way back.
+  useFirstRunOnboarding(user, route.view === 'welcome', () => open({view: 'welcome'}));
+  useSignInRedirectNotice();
+  const fullScreen = route.view === 'settings' || route.view === 'welcome';
 
   let view;
   switch (route.view) {
@@ -152,6 +188,7 @@ export function App({user}: {user: User | null}) {
     case 'settings': view = <Settings section={route.section} user={user} demoActive={demoActive} onOpen={open}
       onExit={() => open(TAB_ROUTE[tab])} onSignIn={() => setAccount('signin')}/>; break;
     case 'help': view = <Help onOpen={open}/>; break;
+    case 'welcome': view = <Onboarding user={user} onDone={() => open(beforeWelcome.current)}/>; break;
   }
 
   return <>

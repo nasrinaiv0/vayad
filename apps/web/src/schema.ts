@@ -92,6 +92,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/designs/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Designs */
+        post: operations["generateDesigns"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/draft/invoice-totals": {
         parameters: {
             query?: never;
@@ -593,6 +610,44 @@ export interface components {
              */
             layout: "classic" | "editorial" | "luxury" | "sidebar" | "geometric";
         };
+        /** DesignBrief */
+        DesignBrief: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "consulting" | "creative" | "hospitality" | "wellness" | "legal" | "retail" | "interiors" | "food" | "construction" | "health" | "technology" | "education" | "events" | "logistics" | "personal" | "other";
+            /**
+             * Count
+             * @default 3
+             */
+            count: number;
+            /** Palette Hint */
+            palette_hint?: string[];
+            /**
+             * Style
+             * @default classic
+             * @enum {string}
+             */
+            style: "classic" | "modern" | "bold" | "minimal";
+            /**
+             * Use
+             * @enum {string}
+             */
+            use: "business" | "personal";
+        };
+        /** DesignSet */
+        DesignSet: {
+            /** Designs */
+            designs: components["schemas"]["TemplateSpec"][];
+            /** Note */
+            note: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "openrouter" | "built_in";
+        };
         /** DraftQuote */
         DraftQuote: {
             /**
@@ -825,6 +880,21 @@ export interface components {
             step_name: string;
             /** Utc */
             utc: string;
+        };
+        /** Palette */
+        Palette: {
+            /** Ink */
+            ink: string;
+            /** Metal */
+            metal: string;
+            /** Metal Light */
+            metal_light: string;
+            /** Paper */
+            paper: string;
+            /** Primary */
+            primary: string;
+            /** Secondary */
+            secondary: string;
         };
         /** Policy */
         Policy: {
@@ -1124,6 +1194,41 @@ export interface components {
             /** Providers */
             providers: components["schemas"]["SettingsProvider"][];
         };
+        /**
+         * Shape
+         * @description One vector path inside a fixed page zone, coloured by palette reference only.
+         */
+        Shape: {
+            /** D */
+            d: string;
+            /**
+             * Fill
+             * @default none
+             * @enum {string}
+             */
+            fill: "primary" | "secondary" | "metal" | "paper" | "ink" | "none";
+            /**
+             * Opacity
+             * @default 1
+             */
+            opacity: number;
+            /**
+             * Stroke
+             * @default none
+             * @enum {string}
+             */
+            stroke: "primary" | "secondary" | "metal" | "paper" | "ink" | "none";
+            /**
+             * Stroke Width
+             * @default 0
+             */
+            stroke_width: number;
+            /**
+             * Zone
+             * @enum {string}
+             */
+            zone: "header" | "footer" | "corner_tl" | "corner_br" | "watermark";
+        };
         /** SimulatedStep */
         SimulatedStep: {
             /**
@@ -1180,6 +1285,74 @@ export interface components {
              */
             otherwise: "send_invoice" | "send_reminder" | "send_due_notice" | "send_final_notice" | "notify_owner" | "request_review" | "record_activity" | "stop";
             schedule: components["schemas"]["Schedule"];
+        };
+        /** TemplateSpec */
+        TemplateSpec: {
+            /**
+             * Closing
+             * @enum {string}
+             */
+            closing: "business" | "trust" | "partnership" | "choosing";
+            /**
+             * Footer
+             * @enum {string}
+             */
+            footer: "full" | "angled" | "wave" | "line";
+            /**
+             * Header
+             * @enum {string}
+             */
+            header: "full" | "angled" | "arched" | "none";
+            /**
+             * Layout
+             * @enum {string}
+             */
+            layout: "crest" | "banner" | "split" | "frame" | "minimal";
+            /** Name */
+            name: string;
+            /**
+             * Ornament
+             * @enum {string}
+             */
+            ornament: "ribbon" | "deco" | "botanical" | "geometric" | "wave" | "none";
+            palette: components["schemas"]["Palette"];
+            /** Shapes */
+            shapes?: components["schemas"]["Shape"][];
+            /**
+             * Table
+             * @enum {string}
+             */
+            table: "solid" | "metal" | "outline" | "minimal";
+            /**
+             * Totals
+             * @enum {string}
+             */
+            totals: "bar" | "ribbon" | "boxed";
+            typography: components["schemas"]["Typography"];
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
+        };
+        /** Typography */
+        Typography: {
+            /**
+             * Display
+             * @enum {string}
+             */
+            display: "cinzel" | "playfair" | "nunito";
+            /**
+             * Labels
+             * @enum {string}
+             */
+            labels: "upper" | "title";
+            /**
+             * Tracking
+             * @enum {string}
+             */
+            tracking: "wide" | "normal";
         };
         /** Upcoming */
         Upcoming: {
@@ -1338,6 +1511,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DemoWorkspace"];
+                };
+            };
+        };
+    };
+    generateDesigns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignBrief"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignSet"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
