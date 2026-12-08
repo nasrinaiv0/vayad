@@ -16,7 +16,16 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import auth
-from .automation import Action, Occurrence, RuleDefinition, choose, example_rule, schedule
+from .automation import (
+    Action,
+    Occurrence,
+    RuleDefinition,
+    choose,
+    example_rule,
+    group_collection_rule,
+    schedule,
+)
+from .collection_api import router as collection_router
 from .demo import DemoWorkspace, demo_workspace
 from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
@@ -137,6 +146,7 @@ app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
               redoc_url=None, openapi_url=None, redirect_slashes=False)
 app.include_router(recurring_runtime_router)
 app.include_router(records_router)
+app.include_router(collection_router)
 allowed_hosts = ["localhost", "127.0.0.1"]
 if os.getenv("VERCEL") == "1":
     host_keys = ["VERCEL_URL", "VERCEL_BRANCH_URL"]
@@ -335,6 +345,11 @@ def simulate(body: SimulationRequest) -> list[SimulatedStep]:
 @app.get("/api/v1/automation/example-rule", operation_id="exampleRule")
 def get_example_rule() -> RuleDefinition:
     return example_rule()
+
+
+@app.get("/api/v1/automation/group-collection/template", operation_id="groupCollectionTemplate")
+def get_group_collection_template() -> RuleDefinition:
+    return group_collection_rule()
 
 
 @app.get("/api/v1/demo/workspace", operation_id="demoWorkspace")

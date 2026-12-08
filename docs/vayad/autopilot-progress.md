@@ -243,3 +243,11 @@ Owner requests this round: smaller dock pill; transparent frosted bar (no line a
 **Tests:** Playwright **101 passed** (full suite, final code). New: `onboarding-hardening.spec.ts` (7), `composer-keyboard.spec.ts` (3), `startup-and-onboarding-layout.spec.ts` (intro centring, ten channels, once per session, tap-to-skip never reaching the app, Settings toggles, one-screen steps with an unmoving Continue at 320×568 / 390×844 / 834×1194 / 1440×900, single Aries), 2 layout-regression tests (frost layers, pill glass). Existing onboarding tests follow the new steps (no assertion removed); two timing fixes in tests (wait for the persisted session cookie before reload; measure dialog contrast after its entrance animation). Suites set the intro preference off by default (`playwright.config.ts` storage state). pytest 89 (+3 transport fallbacks), mypy, ruff (`services/api`), `tsc` clean. Build: main bundle 177.9 KB gzip (intro scene lazy, 6.6 KB, fetched only when it plays). Also fixed: item detail text on premium invoices used opacity and fell to 4.15:1 on zebra rows; now a solid mix above 4.5:1.
 
 **Not verified here:** iOS keyboard behaviour and Liquid Glass on a real device; sounds on hardware; the Apple app build. The intro states channel automations are "rolling out" because live Gmail/Outlook sending is still disabled pending provider approval.
+
+## Group invoice collection (Codex, 2026-12-08 UTC)
+
+Backend implementation starts from PR #20 merge `3675123652dadb5b34629d6a3d227ca5670bdd26`.
+See [Group invoice collection](group-invoice-collection.md) for the baseline,
+database and API changes, Claude Opus handoff, verification and release limits.
+The change adds a new draft template and durable day-7 and day-30 client timeline
+checks without changing previously approved policies.

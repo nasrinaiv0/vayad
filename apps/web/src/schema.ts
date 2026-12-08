@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/automation/clients/{client_id}/collection-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Collection Profile */
+        get: operations["readCollectionProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/automation/example-rule": {
         parameters: {
             query?: never;
@@ -13,6 +30,40 @@ export interface paths {
         };
         /** Get Example Rule */
         get: operations["exampleRule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/automation/group-collection/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Group Collection */
+        post: operations["previewGroupCollection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/automation/group-collection/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Group Collection Template */
+        get: operations["groupCollectionTemplate"];
         put?: never;
         post?: never;
         delete?: never;
@@ -512,6 +563,109 @@ export interface components {
              */
             section: "clients";
         };
+        /** CollectionActivity */
+        CollectionActivity: {
+            data: components["schemas"]["CollectionCheckpoint"];
+            /** Id */
+            id: string;
+            /**
+             * Invoice Id
+             * Format: uuid
+             */
+            invoice_id: string;
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Summary */
+            summary: string;
+        };
+        /** CollectionCheckpoint */
+        CollectionCheckpoint: {
+            /**
+             * Assignment
+             * Format: uuid
+             */
+            assignment: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Days Overdue Checkpoint
+             * @enum {integer}
+             */
+            days_overdue_checkpoint: 7 | 30;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /**
+             * Issue Date
+             * Format: date
+             */
+            issue_date: string;
+            /**
+             * Job
+             * Format: uuid
+             */
+            job: string;
+            /** Original Minor */
+            original_minor: number;
+            /** Outstanding Minor */
+            outstanding_minor: number;
+            /** Prior Delivery Confirmed */
+            prior_delivery_confirmed: boolean;
+            /**
+             * Scheduled Local
+             * Format: date-time
+             */
+            scheduled_local: string;
+        };
+        /** CollectionProfilePage */
+        CollectionProfilePage: {
+            /** Items */
+            items: components["schemas"]["CollectionActivity"][];
+            /** Next Before */
+            next_before: string | null;
+        };
+        /** CollectionScope */
+        CollectionScope: {
+            /** After */
+            after?: string | null;
+            /**
+             * All Clients
+             * @default false
+             */
+            all_clients: boolean;
+            /**
+             * All Folders
+             * @default false
+             */
+            all_folders: boolean;
+            /** As Of */
+            as_of?: string | null;
+            /** Client Group Ids */
+            client_group_ids?: string[];
+            /** Client Ids */
+            client_ids?: string[];
+            /** Folder Ids */
+            folder_ids?: string[];
+            /**
+             * Limit
+             * @default 25
+             */
+            limit: number;
+        };
+        /** CollectionScopePage */
+        CollectionScopePage: {
+            /** Items */
+            items: components["schemas"]["EligibleInvoice"][];
+            /** Next After */
+            next_after: string | null;
+        };
         /** Compare */
         Compare: {
             /**
@@ -906,6 +1060,30 @@ export interface components {
              * @constant
              */
             version: 1;
+        };
+        /** EligibleInvoice */
+        EligibleInvoice: {
+            /**
+             * Client Id
+             * Format: uuid
+             */
+            client_id: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Invoice Id
+             * Format: uuid
+             */
+            invoice_id: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Outstanding Minor */
+            outstanding_minor: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1665,6 +1843,8 @@ export interface components {
              * @enum {string}
              */
             otherwise: "send_invoice" | "send_reminder" | "send_due_notice" | "send_final_notice" | "notify_owner" | "request_review" | "record_activity" | "stop";
+            /** Profile Checkpoint */
+            profile_checkpoint?: (7 | 30) | null;
             schedule: components["schemas"]["Schedule"];
         };
         /** Step */
@@ -1679,6 +1859,8 @@ export interface components {
              * @enum {string}
              */
             otherwise: "send_invoice" | "send_reminder" | "send_due_notice" | "send_final_notice" | "notify_owner" | "request_review" | "record_activity" | "stop";
+            /** Profile Checkpoint */
+            profile_checkpoint?: (7 | 30) | null;
             schedule: components["schemas"]["Schedule"];
         };
         /** TemplateSpec */
@@ -1784,7 +1966,136 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    readCollectionProfile: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionProfilePage"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active business workspace required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Activity storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     exampleRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDefinition-Output"];
+                };
+            };
+        };
+    };
+    previewGroupCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionScope"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionScopePage"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active workspace manager required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Activity storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    groupCollectionTemplate: {
         parameters: {
             query?: never;
             header?: never;

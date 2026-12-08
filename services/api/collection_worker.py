@@ -109,9 +109,18 @@ def run_batch(db: psycopg.Connection[tuple[object, ...]]) -> dict[str, int]:
             action, branch = gate, ""
             if gate == "ready":
                 try:
-                    action, branch = decide(DecisionInput.model_validate(details))
+                    decision = DecisionInput.model_validate(details)
+                    action, branch = decide(decision)
                 except (ValueError, OverflowError):
                     action = "invalid_approval"
+                else:
+                    if (branch or action == "missed_run") and (
+                        decision.rule.steps[decision.step_index].profile_checkpoint is not None
+                    ):
+                        db.execute(
+                            "select vayad_private.record_collection_checkpoint(%s, %s)",
+                            (worker, job_id),
+                        )
             result = db.execute(
                 "select vayad_private.settle_collection_job(%s, %s, %s, %s)",
                 (worker, job_id, action, branch),

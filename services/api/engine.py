@@ -319,8 +319,10 @@ class Engine:
             "recipient_valid": valid_email(client.email) and not client.opted_out and
             (inv.workspace_id, client.email.lower()) not in s.suppressed,
             "connection_healthy": conn.status == "connected" and conn.workspace_id == inv.workspace_id,
-            "reply_observed": any(e.invoice_id == inv.id and e.kind == "reply.observed"
-                                  for e in s.activity),
+            "reply_observed": any(
+                (e.workspace_id, e.client_id, e.invoice_id) == (inv.workspace_id, inv.client_id, inv.id)
+                and e.kind == "reply.observed" and e.at <= now for e in s.activity
+            ),
             "invoice_issued": inv.lifecycle == "issued",
             "sends_so_far": a.sends,
         }
@@ -399,7 +401,10 @@ class Engine:
             branch = "ack"
         else:
             step = rule.steps[job.step_index]
-            action, branch = choose(step, self.facts(s, job, now))
+            facts = self.facts(s, job, now)
+            if step.profile_checkpoint is not None:
+                self._record_profile_checkpoint(s, job, now, facts, step.profile_checkpoint)
+            action, branch = choose(step, facts)
         job.reason = f"{branch} -> {action}"
         if action == "stop":
             a.status, a.stop_reason = "stopped", "workflow stop branch"
@@ -446,6 +451,34 @@ class Engine:
                                    idempotency_key=job.idempotency_key)
         job.action = action
         return message, conn.provider, conn.token_ref
+
+    def _record_profile_checkpoint(self, s: State, job: Job, now: datetime, facts: Facts,
+                                   day: int) -> None:
+        if not facts["outstanding_minor"] or facts["reply_observed"] or any(
+            event.kind == "collection.no_response" and event.data.get("job") == job.id
+            for event in s.activity
+        ):
+            return
+        inv = s.invoices[job.invoice_id]
+        delivered = any(
+            prior.assignment_id == job.assignment_id and prior.run_at < job.run_at
+            and prior.state == "delivered" and prior.action in {
+                "send_invoice", "send_due_notice", "send_reminder", "send_final_notice",
+            } for prior in s.jobs.values()
+        )
+        summary = f"Day {day} overdue: balance outstanding and no client reply recorded."
+        if not delivered:
+            summary += " No prior delivery confirmed."
+        self.store.record(s, workspace_id=inv.workspace_id, client_id=inv.client_id, invoice_id=inv.id,
+                          at=now, kind="collection.no_response", summary=summary,
+                          source="system", certainty="observed", data={
+                              "job": job.id, "assignment": job.assignment_id,
+                              "days_overdue_checkpoint": day, "invoice_number": inv.number,
+                              "issue_date": inv.issue_date.isoformat(), "due_date": inv.due_date.isoformat(),
+                              "currency": inv.currency, "original_minor": inv.total_minor,
+                              "outstanding_minor": facts["outstanding_minor"],
+                              "prior_delivery_confirmed": delivered, "scheduled_local": job.local_intent,
+                          })
 
     # ---- Outcomes ------------------------------------------------------------------------------
 

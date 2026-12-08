@@ -416,6 +416,250 @@
         "title": "ClientExportRecord",
         "type": "object"
       },
+      "CollectionActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CollectionCheckpoint"
+          },
+          "id": {
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_id": {
+            "format": "uuid",
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "invoice_id",
+          "observed_at",
+          "summary",
+          "data"
+        ],
+        "title": "CollectionActivity",
+        "type": "object"
+      },
+      "CollectionCheckpoint": {
+        "additionalProperties": false,
+        "properties": {
+          "assignment": {
+            "format": "uuid",
+            "title": "Assignment",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "days_overdue_checkpoint": {
+            "enum": [
+              7,
+              30
+            ],
+            "title": "Days Overdue Checkpoint",
+            "type": "integer"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "issue_date": {
+            "format": "date",
+            "title": "Issue Date",
+            "type": "string"
+          },
+          "job": {
+            "format": "uuid",
+            "title": "Job",
+            "type": "string"
+          },
+          "original_minor": {
+            "title": "Original Minor",
+            "type": "integer"
+          },
+          "outstanding_minor": {
+            "title": "Outstanding Minor",
+            "type": "integer"
+          },
+          "prior_delivery_confirmed": {
+            "title": "Prior Delivery Confirmed",
+            "type": "boolean"
+          },
+          "scheduled_local": {
+            "format": "date-time",
+            "title": "Scheduled Local",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job",
+          "assignment",
+          "days_overdue_checkpoint",
+          "invoice_number",
+          "issue_date",
+          "due_date",
+          "currency",
+          "original_minor",
+          "outstanding_minor",
+          "prior_delivery_confirmed",
+          "scheduled_local"
+        ],
+        "title": "CollectionCheckpoint",
+        "type": "object"
+      },
+      "CollectionProfilePage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionActivity"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          }
+        },
+        "required": [
+          "items",
+          "next_before"
+        ],
+        "title": "CollectionProfilePage",
+        "type": "object"
+      },
+      "CollectionScope": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "all_clients": {
+            "default": false,
+            "title": "All Clients",
+            "type": "boolean"
+          },
+          "all_folders": {
+            "default": false,
+            "title": "All Folders",
+            "type": "boolean"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "client_group_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Client Group Ids",
+            "type": "array"
+          },
+          "client_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Client Ids",
+            "type": "array"
+          },
+          "folder_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Folder Ids",
+            "type": "array"
+          },
+          "limit": {
+            "default": 25,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "CollectionScope",
+        "type": "object"
+      },
+      "CollectionScopePage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EligibleInvoice"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          }
+        },
+        "required": [
+          "items",
+          "next_after"
+        ],
+        "title": "CollectionScopePage",
+        "type": "object"
+      },
       "Compare": {
         "additionalProperties": false,
         "properties": {
@@ -1515,6 +1759,48 @@
           "totals"
         ],
         "title": "DraftSnapshot",
+        "type": "object"
+      },
+      "EligibleInvoice": {
+        "additionalProperties": false,
+        "properties": {
+          "client_id": {
+            "format": "uuid",
+            "title": "Client Id",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "invoice_id": {
+            "format": "uuid",
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "outstanding_minor": {
+            "title": "Outstanding Minor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "client_id",
+          "invoice_number",
+          "due_date",
+          "currency",
+          "outstanding_minor"
+        ],
+        "title": "EligibleInvoice",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -3214,6 +3500,21 @@
             "title": "Otherwise",
             "type": "string"
           },
+          "profile_checkpoint": {
+            "anyOf": [
+              {
+                "enum": [
+                  7,
+                  30
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Checkpoint"
+          },
           "schedule": {
             "$ref": "#/components/schemas/Schedule"
           }
@@ -3257,6 +3558,21 @@
             ],
             "title": "Otherwise",
             "type": "string"
+          },
+          "profile_checkpoint": {
+            "anyOf": [
+              {
+                "enum": [
+                  7,
+                  30
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Checkpoint"
           },
           "schedule": {
             "$ref": "#/components/schemas/Schedule"
@@ -3504,6 +3820,84 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/automation/clients/{client_id}/collection-profile": {
+      "get": {
+        "operationId": "readCollectionProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[1-9][0-9]{0,18}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionProfilePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "Active business workspace required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Activity storage is unavailable"
+          }
+        },
+        "summary": "Collection Profile"
+      }
+    },
     "/api/v1/automation/example-rule": {
       "get": {
         "operationId": "exampleRule",
@@ -3520,6 +3914,71 @@
           }
         },
         "summary": "Get Example Rule"
+      }
+    },
+    "/api/v1/automation/group-collection/preview": {
+      "post": {
+        "operationId": "previewGroupCollection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionScope"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionScopePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "Active workspace manager required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Activity storage is unavailable"
+          }
+        },
+        "summary": "Preview Group Collection"
+      }
+    },
+    "/api/v1/automation/group-collection/template": {
+      "get": {
+        "operationId": "groupCollectionTemplate",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDefinition-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Group Collection Template"
       }
     },
     "/api/v1/automation/preview": {

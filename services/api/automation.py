@@ -120,6 +120,17 @@ class Step(StrictModel):
     schedule: Schedule
     clauses: list[Clause] = Field(default_factory=list, max_length=MAX_CLAUSES)
     otherwise: Action = "record_activity"
+    profile_checkpoint: Literal[7, 30] | None = Field(
+        default=None, exclude_if=lambda day: day is None,
+    )
+
+    @model_validator(mode="after")
+    def checkpoint_matches_schedule(self) -> Step:
+        if self.profile_checkpoint is not None and (
+            self.schedule.anchor != "due_date" or self.schedule.offset_days != self.profile_checkpoint
+        ):
+            raise ValueError("A profile checkpoint must match its due-date offset")
+        return self
 
 
 class QuietHours(StrictModel):
@@ -171,6 +182,9 @@ class RuleDefinition(StrictModel):
                 for s in self.steps]
         if len(set(keys)) != len(keys):
             raise ValueError("Two steps cannot share the same schedule")
+        checkpoints = [s.profile_checkpoint for s in self.steps if s.profile_checkpoint is not None]
+        if len(set(checkpoints)) != len(checkpoints):
+            raise ValueError("Two steps cannot record the same profile checkpoint")
         return self
 
     def digest(self) -> str:
@@ -271,6 +285,30 @@ def schedule(rule: RuleDefinition, *, issue_date: date, due_date: date,
 
 def unpaid() -> StatusIs:
     return StatusIs(fact="payment_status", any_of=["unpaid", "partially_paid"])
+
+
+def group_collection_rule(timezone: str = "Asia/Manila") -> RuleDefinition:
+    """Built-in draft policy. The courtesy reminder precedes three collection attempts."""
+    def step(name: str, offset: int, action: Action,
+             checkpoint: Literal[7, 30] | None = None) -> Step:
+        return Step(
+            name=name, schedule=Schedule(anchor="due_date", offset_days=offset, local_time="09:00"),
+            profile_checkpoint=checkpoint,
+            clauses=[Clause(when=All(all=[
+                unpaid(), IsTrue(fact="reply_observed", equals=False),
+                IsTrue(fact="disputed", equals=False),
+                IsTrue(fact="payment_pending", equals=False),
+                IsTrue(fact="proof_pending", equals=False),
+            ]), then=action)], otherwise="record_activity",
+        )
+
+    return RuleDefinition(name="Group Invoice Collection", timezone=timezone,
+                          policy=Policy(max_sends=4), steps=[
+        step("Courtesy reminder", -3, "send_invoice"),
+        step("Collection attempt 1", 0, "send_due_notice"),
+        step("Collection attempt 2", 7, "send_reminder", 7),
+        step("Collection attempt 3", 30, "send_final_notice", 30),
+    ])
 
 
 def example_rule(timezone: str = "Asia/Manila") -> RuleDefinition:
