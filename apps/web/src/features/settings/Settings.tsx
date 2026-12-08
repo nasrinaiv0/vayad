@@ -7,9 +7,10 @@ import {getJson, isArrayOf, isObject} from '../../lib/api';
 import {deviceKeysFor, parseDraft, useDraft, type Draft} from '../../lib/draft';
 import {useProfile} from '../../lib/profile';
 import {prepareDraftLogo, useDraftLogoUrl} from '../../lib/draftLogo';
-import {resetPreferences, usePreferences, type Corners, type DisplayFont, type HomeCurrency, type InvoiceRange, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
+import {resetPreferences, usePreferences, type Corners, type DisplayFont, type InvoiceRange, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
 import {formatInstant} from '../../lib/format';
+import {assertPersonalSession, collectPersonalRecords} from '../../lib/personalRecords';
 import {isCapabilities, useWorkspaceData} from '../../lib/workspace';
 import type {components} from '../../schema';
 import {workspace} from '../../utils/supabase/client';
@@ -18,6 +19,7 @@ import {BusinessProfiles} from './BusinessProfiles';
 import {AccountSessions} from './AccountSessions';
 import {AccountMfa} from './AccountMfa';
 import {PrivacyRequests} from './PrivacyRequests';
+import {MarketPreferences} from './MarketPreferences';
 import {Markets, Policy} from './Policies';
 import {RecurringDraftHistory, RecurringDrafts} from './RecurringDrafts';
 import {PANEL_TITLE, SETTINGS, isPanel, type PanelId, type SettingRow} from './settingsCatalog';
@@ -86,6 +88,7 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
   id: PanelId; user: User | null; demoActive: boolean; onOpen: (route: Route) => void; onSignIn: () => void;
 }) {
   const [prefs, setPref] = usePreferences();
+  const {capabilities} = useWorkspaceData();
   switch (id) {
     case 'theme': return <Choice<Theme> label="Theme" value={prefs.theme} onChange={v => setPref('theme', v)} options={[{value: 'system', label: 'System'}, {value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}]}
       note="System follows your device setting."/>;
@@ -101,8 +104,7 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
       <li><span>Startup animation</span><Toggle label="Startup animation" checked={prefs.intro} onChange={v => setPref('intro', v)}/></li>
       <li><span>Sound effects</span><Toggle label="Sound effects" checked={prefs.sounds} onChange={v => setPref('sounds', v)}/></li></ul>
       <p className="fine-print">Animations are shortened when your device asks to reduce motion. Sounds are quiet, made on this device and never play until you interact.</p></div>;
-    case 'currency': return <Choice<HomeCurrency> label="Home currency" value={prefs.homeCurrency} onChange={v => setPref('homeCurrency', v)} options={[{value: 'PHP', label: 'PHP ₱'}, {value: 'USD', label: 'USD $'}, {value: 'EUR', label: 'EUR €'}]}
-      note="Used for new drafts. Amounts in different currencies are never added together."/>;
+    case 'currency': return <MarketPreferences field="homeCurrency"/>;
     case 'terms': return <Choice<string> label="Default payment terms" value={String(prefs.paymentTermsDays)} onChange={v => setPref('paymentTermsDays', parseTerms(v))}
       options={[{value: '7', label: '7 days'}, {value: '14', label: '14 days'}, {value: '30', label: '30 days'}, {value: '60', label: '60 days'}]} note="Applied to new drafts."/>;
     case 'automation': return <AutomationStudio/>;
@@ -118,8 +120,14 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
     case 'business': return <BusinessProfiles userId={user?.id ?? null} onSignIn={onSignIn}/>;
     case 'plan': return <Info rows={[['Workspace mode', 'Draft workspace'], ['Saved drafts', user ? 'Available in Invoices' : 'Sign-in required'], ['Billing', 'No paid plan is offered in this build']]}/>;
     case 'numbering': return <Info rows={[['Format', 'INV-0001, assigned in order'], ['When', 'At issuance, atomically on the server'], ['Status', 'Issuance is not enabled yet']]} note="Numbers are never reused or edited after issuance; corrections use credit notes."/>;
-    case 'tax': return <Info rows={[['Discounts', 'Per line, as a percentage'], ['Tax', 'Per line, as a percentage'], ['Rounding', 'Half-up at each line, per currency']]} note="Philippine VAT and BIR requirements need qualified review before issuing real invoices."/>;
-    case 'sync': return <Info rows={[['Status', user ? 'Saved drafts and clients sync to your private workspace' : 'Sign in to sync drafts and clients'], ['On this device', 'The draft you are editing']]}/>;
+    case 'tax': return <Info rows={[['Discounts', 'Fixed amount or percentage per line'], ['Tax', 'Inclusive or exclusive per line'], ['Rounding', 'Half-up at each line, per currency']]} note="Philippine VAT and BIR requirements need qualified review before issuing real invoices."/>;
+    case 'sync': return <Info rows={[
+      ['Clients', user ? 'Saved to your private workspace' : 'Sign in to sync client records'],
+      ['Drafts', !user ? 'Sign in to save private drafts' : capabilities?.complete_drafts_configured === true
+        ? 'Use Save private draft to make a complete revision available from other devices'
+        : 'Cloud copies currently keep currency, quantities and prices'],
+      ['On this device', 'Your open draft, including unsaved edits'],
+    ]}/>;
     case 'export': return <><DraftBackup onOpen={onOpen}/><DeviceExport owner={user?.id ?? 'guest'}/>
       <PersonalExport key={user?.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/></>;
     case 'backup': return <DraftBackup onOpen={onOpen}/>;
@@ -129,8 +137,8 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
     case 'privacy': return <><Info rows={[["Cloud records", "Restricted to your authorized workspace"], ["Drafts on this device", "Stored in this browser for your current account"], ["AI data sharing", "Off"]]}/>
       <PrivacyRequests user={user} onSignIn={onSignIn}/></>;
     case 'ai': return <Info rows={[["Assistant", "Uses built-in rules on this device"], ["AI data sharing", "Off"]]}/>;
-    case 'region': return <Markets/>;
-    case 'language': return <Info rows={[['App language', 'English']]}/>;
+    case 'region': return <><MarketPreferences field="country"/><Markets/></>;
+    case 'language': return <MarketPreferences field="language"/>;
     case 'layout': return <div className="card panel-card"><p>Vayad keeps four tabs as the layout adapts to your screen.</p>
       <div className="button-row"><button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'text'})}>Text size & font</button>
         <button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'corners'})}>Corner style</button></div></div>;
@@ -366,18 +374,20 @@ function DraftBackup({onOpen}: {onOpen: (route: Route) => void}) {
   const [pending, setPending] = useState<Draft | null>(null);
   const [message, setMessage] = useState('');
   function download() {
-    downloadJson('vayad-draft-backup.json', {format: 'vayad-draft', version: 1, draft});
+    const {cloud: _cloud, draftOrigin: _draftOrigin, ...portable} = draft;
+    downloadJson('vayad-draft-backup.json', {format: 'vayad-draft', version: 1, draft: portable});
   }
   async function load(file: File) {
     try {
-      if (file.size > 131072) throw new Error();
+      if (file.size > 512 * 1024) throw new Error();
       const backup: unknown = JSON.parse(await file.text());
       const restored = isObject(backup) && backup.format === 'vayad-draft' && backup.version === 1 ? parseDraft(backup.draft) : null;
       if (!restored) throw new Error();
       setMessage('');
-      setPending(restored);
+      const {cloud: _cloud, draftOrigin: _draftOrigin, ...portable} = restored;
+      setPending(portable);
     } catch {
-      setMessage('Choose a valid Vayad draft backup under 128 KB.');
+      setMessage('Choose a valid Vayad draft backup under 512 KB.');
     }
   }
   return <div className="card panel-card">
@@ -426,44 +436,62 @@ function DeviceExport({owner}: {owner: string}) {
 }
 
 function PersonalExport({user, onSignIn, onOpen}: {user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
+  const {capabilities} = useWorkspaceData();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
 
   async function download() {
-    if (!workspace || !user || busy) return;
+    if (!workspace || !user || pending.current) return;
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
     setMessage('');
     try {
+      await assertPersonalSession(user.id, controller.signal);
       const {data, error} = await workspace.rpc('export_personal_records').abortSignal(controller.signal);
-      if (controller.signal.aborted) return;
+      await assertPersonalSession(user.id, controller.signal);
       if (error?.code === '54000') {
-        setMessage('Your records exceed the direct download limit. Use the privacy request form to ask for an export.');
+        if (capabilities?.draft_privacy_configured === true) {
+          const records = await collectPersonalRecords(user.id, controller.signal);
+          controller.signal.throwIfAborted();
+          downloadJson('vayad-personal-records.json', records);
+          setMessage('Download started.');
+        } else {
+          setMessage('Your records exceed the direct download limit. Use the privacy request form to ask for an export.');
+        }
       } else if (error || !isObject(data) || data.version !== 1 || typeof data.exported_at !== 'string' ||
           !Array.isArray(data.drafts) || !Array.isArray(data.clients) || !Array.isArray(data.recurring_drafts) ||
-          !Array.isArray(data.recurring_runs) || !Array.isArray(data.privacy_requests)) {
+          !Array.isArray(data.recurring_runs) || !Array.isArray(data.privacy_requests) ||
+          (data.business_profile != null && !isObject(data.business_profile))) {
         setMessage('Could not download your personal records. Try again.');
       } else {
         downloadJson('vayad-personal-records.json', {
           version: data.version, exported_at: data.exported_at, drafts: data.drafts, clients: data.clients,
           recurring_drafts: data.recurring_drafts, recurring_runs: data.recurring_runs, privacy_requests: data.privacy_requests,
+          ...(Object.hasOwn(data, 'business_profile') ? {business_profile: data.business_profile} : {}),
         });
         setMessage('Download started.');
       }
-    } catch { if (!controller.signal.aborted) setMessage('Could not download your personal records. Try again.'); }
-    finally { if (!controller.signal.aborted) setBusy(false); }
+    } catch {
+      if (!controller.signal.aborted) setMessage('Could not complete the download. Try again or request a copy using the privacy form.');
+    } finally {
+      pending.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
   }
 
   return <section className="card panel-card" aria-labelledby="personal-export-title">
     <h2 id="personal-export-title">Personal records</h2>
-    <p>Download your saved personal drafts, client contacts, draft schedules and history, and privacy requests. Your file may contain private client information.</p>
+    <p>Download your saved personal drafts, client contacts, business profile, draft schedules and history, and privacy requests. Your file may contain private client information.</p>
     <div className="button-row">{user ? <button type="button" className="button secondary" disabled={!workspace || busy} onClick={() => void download()}>
       {busy ? 'Preparing download…' : 'Download personal records'}</button> : workspace &&
       <button type="button" className="button secondary" onClick={onSignIn}>Sign in to download</button>}
-      <button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'privacy'})}>Request additional data</button></div>
+      {busy && <button type="button" className="button secondary" onClick={() => {
+        pending.current?.abort(); setBusy(false); setMessage('Download cancelled.');
+      }}>Cancel download</button>}
+      <button type="button" className="button secondary" disabled={busy} onClick={() => onOpen({view: 'settings', section: 'privacy'})}>Request additional data</button></div>
     <p role="status" className="field-hint">{message}</p>
   </section>;
 }

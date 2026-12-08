@@ -1,8 +1,10 @@
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ArrowDownUp, Copy, EllipsisVertical, Eye, FilePen, FileText, Plus, Share2} from 'lucide-react';
 import {Chips, EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, SearchField} from '../../components/ui/primitives';
-import {addDays, useDraft} from '../../lib/draft';
+import {addDays, useDraft, type Draft} from '../../lib/draft';
+import {draftFailure, loadLatestDraft} from '../../lib/cloudDrafts';
+import {displayLocale} from '../../lib/preferences';
 import {formatDate, formatMinor, minorToDecimal} from '../../lib/format';
 import {useMediaQuery, WIDE} from '../../lib/media';
 import {usePreferences, type InvoiceRange} from '../../lib/preferences';
@@ -30,7 +32,7 @@ const INVOICE_TIPS = [
 ] as const;
 
 export function InvoiceList({demoActive, user, onNewInvoice, onOpen, onOpenSaved}: {
-  demoActive: boolean; user: User | null; onNewInvoice: () => void; onOpen: (route: Route) => void; onOpenSaved: (draft: SavedDraft) => void;
+  demoActive: boolean; user: User | null; onNewInvoice: () => void; onOpen: (route: Route) => void; onOpenSaved: (draft: SavedDraft, complete: Draft | null) => void;
 }) {
   const {state, retry} = useWorkspaceData();
   const newButton = <button type="button" className="button primary" onClick={onNewInvoice}><Icon as={Plus} size={18}/>New invoice</button>;
@@ -57,18 +59,44 @@ function DraftInProgress({onOpen}: {onOpen: () => void}) {
   </button>;
 }
 
-function SavedDrafts({user, onOpenSaved}: {user: User; onOpenSaved: (draft: SavedDraft) => void}) {
-  const saved = useSavedDrafts(user);
+function SavedDrafts({user, onOpenSaved}: {user: User; onOpenSaved: (draft: SavedDraft, complete: Draft | null) => void}) {
+  const {capabilities} = useWorkspaceData();
+  const completeEnabled = capabilities?.complete_drafts_configured === true;
+  const [refresh, setRefresh] = useState(0);
+  const saved = useSavedDrafts(user, refresh, completeEnabled);
+  const [opening, setOpening] = useState(false);
+  const [message, setMessage] = useState('');
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), [user.id]);
+  async function open(row: SavedDraft) {
+    if (request.current) return;
+    if (!completeEnabled) { onOpenSaved(row, null); return; }
+    const controller = new AbortController();
+    request.current = controller;
+    setOpening(true);
+    setMessage('');
+    try {
+      const complete = await loadLatestDraft(user.id, row.id, controller.signal);
+      if (!controller.signal.aborted) onOpenSaved(row, complete);
+    } catch (error) {
+      if (!controller.signal.aborted) setMessage(draftFailure(error));
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setOpening(false);
+    }
+  }
   if (saved.status === 'idle') return null;
   return <section className="card list-card" aria-labelledby="saved-title" aria-busy={saved.status === 'loading'}>
     <h2 id="saved-title" className="block-title">Saved private drafts</h2>
     {saved.status === 'loading' && <RowsSkeleton rows={2} shape="tile"/>}
-    {saved.status === 'error' && <p role="alert">Your saved drafts could not be loaded.</p>}
+    {saved.status === 'error' && <ErrorState message="Your saved drafts could not be loaded." onRetry={() => setRefresh(n => n + 1)}/>}
     {saved.status === 'ready' && (saved.rows.length === 0 ? <p className="muted-note">No saved drafts yet.</p> :
-      <ul className="rows">{saved.rows.slice(0, 10).map(row => <li key={row.id} className="row-item"><button type="button" className="row" onClick={() => onOpenSaved(row)}>
+      <ul className="rows">{saved.rows.map(row => <li key={row.id} className="row-item"><button type="button" className="row" disabled={opening} onClick={() => void open(row)}>
         <span className="row-icon"><Icon as={FileText} size={18}/></span>
-        <span className="row-main"><strong>{row.currency} draft · {row.items.length} {row.items.length === 1 ? 'item' : 'items'}</strong><small>{new Date(row.created_at).toLocaleString()}</small></span>
+        <span className="row-main"><strong>{row.currency} draft · {row.items.length} {row.items.length === 1 ? 'item' : 'items'}</strong><small>{new Date(row.created_at).toLocaleString(displayLocale())}{row.complete ? '' : ' · Incomplete legacy record'}</small></span>
       </button></li>)}</ul>)}
+    {opening && <p role="status" className="field-hint">Opening saved draft…</p>}
+    {message && <p role="alert" className="inline-error">{message}</p>}
   </section>;
 }
 

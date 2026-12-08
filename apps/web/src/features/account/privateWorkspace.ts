@@ -2,6 +2,9 @@ import {useEffect, useState} from 'react';
 import type {AuthError, Session, User} from '@supabase/supabase-js';
 import {workspace} from '../../utils/supabase/client';
 import type {Draft} from '../../lib/draft';
+import {currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
+import {isObject} from '../../lib/api';
+import {assertPersonalSession} from '../../lib/personalRecords';
 
 /* Private, owner-scoped storage. Row-level security limits every query to the signed-in user. */
 
@@ -32,7 +35,8 @@ export const privateStorageConfigured = workspace !== null;
 export interface SavedDraft {
   id: string;
   created_at: string;
-  currency: 'PHP' | 'USD' | 'EUR';
+  currency: string;
+  complete?: boolean;
   items: Array<{quantity: string; unit_price: string}>;
 }
 
@@ -40,38 +44,63 @@ function isSavedDraft(row: unknown): row is SavedDraft {
   if (!row || typeof row !== 'object') return false;
   const d = row as Partial<SavedDraft>;
   return typeof d.id === 'string' && typeof d.created_at === 'string' && Number.isFinite(Date.parse(d.created_at)) &&
-    ['PHP', 'EUR', 'USD'].includes(d.currency ?? '') && Array.isArray(d.items) && d.items.length > 0 && d.items.length <= 50 &&
+    isDraftCurrency(d.currency) && Array.isArray(d.items) && d.items.length > 0 && d.items.length <= 50 &&
     d.items.every(x => x && typeof x.quantity === 'string' && typeof x.unit_price === 'string' &&
       /^(0|[1-9]\d{0,5})(\.\d{1,3})?$/.test(x.quantity) && Number(x.quantity) > 0 &&
-      /^(0|[1-9]\d{0,6})(\.\d{1,2})?$/.test(x.unit_price));
+      /^(0|[1-9]\d{0,6})(\.\d{1,4})?$/.test(x.unit_price) &&
+      (x.unit_price.split('.')[1]?.length ?? 0) <= (currencyDigits(d.currency ?? '') ?? 0));
 }
 
 export type DraftsState = {status: 'idle'} | {status: 'loading'} | {status: 'error'} | {status: 'ready'; rows: SavedDraft[]};
 
-export function useSavedDrafts(user: User | null, refresh = 0): DraftsState {
+export function useSavedDrafts(user: User | null, refresh = 0, includeComplete = false): DraftsState {
   const [state, setState] = useState<DraftsState>({status: 'idle'});
   useEffect(() => {
     if (!workspace || !user) { setState({status: 'idle'}); return undefined; }
     const controller = new AbortController();
     setState({status: 'loading'});
-    void workspace.from('invoice_drafts').select('id,created_at,currency,items').order('created_at', {ascending: false}).limit(50)
-      .abortSignal(controller.signal).then(({data, error}) => {
-        if (controller.signal.aborted) return;
-        setState(error ? {status: 'error'} : {status: 'ready', rows: (data ?? []).filter(isSavedDraft)});
-      });
+    const drafts = workspace.from('invoice_drafts').select('id,created_at,currency,items').eq('owner_id', user.id)
+      .order('created_at', {ascending: false}).limit(50).abortSignal(controller.signal);
+    void Promise.resolve(drafts).then(async ({data, error}) => {
+      if (controller.signal.aborted) return;
+      if (error) { setState({status: 'error'}); return; }
+      const rows = (data ?? []).filter(isSavedDraft);
+      if (!includeComplete || !rows.length || !workspace) { setState({status: 'ready', rows}); return; }
+      const ids = rows.map(row => row.id);
+      const [owned, successors] = await Promise.all([
+        workspace.from('invoice_draft_snapshots').select('draft_id').eq('owner_id', user.id)
+          .in('draft_id', ids).abortSignal(controller.signal),
+        workspace.from('invoice_draft_snapshots').select('previous_draft_id').eq('owner_id', user.id)
+          .in('previous_draft_id', ids).abortSignal(controller.signal),
+      ]);
+      if (controller.signal.aborted) return;
+      if (owned.error || successors.error) { setState({status: 'error'}); return; }
+      const complete = new Set((owned.data ?? []).filter(isObject).map(row => row.draft_id));
+      const superseded = new Set((successors.data ?? []).filter(isObject).map(row => row.previous_draft_id));
+      setState({status: 'ready', rows: rows.filter(row => !superseded.has(row.id)).map(row => ({...row, complete: complete.has(row.id)}))});
+    }).catch(() => { if (!controller.signal.aborted) setState({status: 'error'}); });
     return () => controller.abort();
-  }, [user, refresh]);
+  }, [user, refresh, includeComplete]);
   return state;
 }
 
 /** Saved drafts keep currency, quantities and unit prices (the stored schema); text stays on device. */
-export async function saveDraft(id: string, draft: Draft): Promise<void> {
-  if (!workspace) throw new Error('Private storage is not configured');
-  const {error} = await workspace.from('invoice_drafts').insert({
-    id, currency: draft.currency,
-    items: draft.lines.map(line => ({quantity: line.quantity.trim(), unit_price: line.unit_price.trim()})),
-  });
-  if (error && error.code !== '23505') throw error;
+export async function saveDraft(owner: string, id: string, draft: Draft, signal: AbortSignal): Promise<void> {
+  if (!workspace || !isLegacyCurrency(draft.currency)) throw new Error('Legacy draft storage is unavailable for this currency');
+  const token = await assertPersonalSession(owner, signal);
+  const items = draft.lines.map(line => ({quantity: line.quantity.trim(), unit_price: line.unit_price.trim()}));
+  const {error} = await workspace.from('invoice_drafts').insert({id, currency: draft.currency, items})
+    .setHeader('Authorization', 'Bearer ' + token).abortSignal(signal);
+  if (error?.code === '23505') {
+    const retry = await workspace.from('invoice_drafts').select('id,created_at,currency,items').eq('id', id)
+      .eq('owner_id', owner).setHeader('Authorization', 'Bearer ' + token).abortSignal(signal).maybeSingle();
+    if (retry.error || !isSavedDraft(retry.data) || retry.data.currency !== draft.currency ||
+      retry.data.items.length !== items.length || !retry.data.items.every((item, index) =>
+        item.quantity === items[index]?.quantity && item.unit_price === items[index]?.unit_price)) throw error;
+  } else if (error) {
+    throw error;
+  }
+  await assertPersonalSession(owner, signal);
 }
 
 /* ---- Passwordless sign-in: Apple, Google, or an emailed code/link ---------------------------------- */

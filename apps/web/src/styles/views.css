@@ -360,3 +360,10 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .quick-start-row .row-main strong { font-size: 0.9375rem; }
 .quick-start-row .row-main small { color: var(--muted); font-size: 0.8125rem; }
 @media (prefers-reduced-motion: reduce) { .quick-start-list li { animation: none; } }
+
+.draft-extra > summary { cursor: pointer; color: var(--text); font-weight: 700; }
+.draft-extra > .form-stack { margin-block-start: 0.85rem; }
+.draft-extra fieldset { min-inline-size: 0; border: 0; margin: 0; padding: 0; }
+.draft-extra legend { font-weight: 700; margin-block-end: 0.5rem; }
+.paper-extra { margin-block-start: 1rem; overflow-wrap: anywhere; }
+.paper-extra p, .pi-panels p, .paper-contact { white-space: pre-line; }

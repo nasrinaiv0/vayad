@@ -11,12 +11,13 @@ export class ApiError extends Error {
 
 const TIMEOUT_MS = 8000;
 
-interface Init { method: 'GET' | 'POST'; headers?: Record<string, string>; body?: string }
+interface Init { method: 'GET' | 'POST' | 'DELETE'; headers?: Record<string, string>; body?: string }
 
 async function request<T>(url: string, guard: Guard<T>, init: Init, signal?: AbortSignal): Promise<T> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
   const forward = () => controller.abort();
+  if (signal?.aborted) controller.abort();
   signal?.addEventListener('abort', forward, {once: true});
   try {
     const response = await fetch(url, {...init, signal: controller.signal, cache: 'no-store', credentials: 'same-origin'});
@@ -28,7 +29,7 @@ async function request<T>(url: string, guard: Guard<T>, init: Init, signal?: Abo
       } catch { /* Non-JSON error body: fall back to the status text below. */ }
       throw new ApiError(detail || (response.status === 404 ? 'Not found' : 'Request failed'), response.status);
     }
-    const value: unknown = await response.json();
+    const value: unknown = response.status === 204 ? undefined : await response.json();
     if (!guard(value)) throw new ApiError('Unexpected response from the server', 502);
     return value;
   } catch (error) {
@@ -47,6 +48,13 @@ export function getJson<T>(url: string, guard: Guard<T>, signal?: AbortSignal): 
 
 export function postJson<T>(url: string, body: unknown, guard: Guard<T>, signal?: AbortSignal): Promise<T> {
   return request(url, guard, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}, signal);
+}
+
+export function privateJson<T>(url: string, token: string, method: Init['method'], guard: Guard<T>, signal: AbortSignal, body?: unknown): Promise<T> {
+  const headers = {Authorization: 'Bearer ' + token, 'X-Vayad-Workspace': 'personal'};
+  return request(url, guard, body === undefined ? {method, headers} : {
+    method, headers: {...headers, 'Content-Type': 'application/json'}, body: JSON.stringify(body),
+  }, signal);
 }
 
 export function isAbort(error: unknown): boolean {

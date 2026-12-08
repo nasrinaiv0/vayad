@@ -4,6 +4,8 @@ import {ApiError, isAbort, isObject, postJson} from './api';
 import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
 import {isDraftLogo} from './draftLogo';
 import {profileKey} from './profile';
+import {currencyDigits, isDraftCurrency, LEGACY_DRAFT_CURRENCIES} from './markets';
+import {isSnapshotFields, snapshotFields, type SnapshotFields} from './snapshotFields';
 
 export type Totals = components['schemas']['InvoiceTotals'];
 export type DraftCurrency = HomeCurrency;
@@ -16,6 +18,8 @@ export interface DraftLine {
   unit_price: string;
   discount_percent: string;
   tax_percent: string;
+  discount_amount?: string;
+  tax_inclusive?: boolean;
 }
 
 export interface Draft {
@@ -25,9 +29,14 @@ export interface Draft {
   termsDays: number;
   notes: string;
   lines: DraftLine[];
+  snapshot?: SnapshotFields;
+  cloud?: {id: string; savedContent: string};
+  draftOrigin?: string;
+  legacy?: true;
+  printedTerms?: string;
 }
 
-export const CURRENCIES: readonly DraftCurrency[] = ['PHP', 'USD', 'EUR'];
+export const CURRENCIES = LEGACY_DRAFT_CURRENCIES;
 const MAX_LINES = 50;
 
 function today(): string {
@@ -41,18 +50,20 @@ export function addDays(iso: string, days: number): string {
   return value.toISOString().slice(0, 10);
 }
 
-function blankLine(id: number): DraftLine {
-  return {id, description: '', quantity: '1', unit: '', unit_price: '0.00', discount_percent: '0', tax_percent: '0'};
+function blankLine(id: number, currency: DraftCurrency): DraftLine {
+  const digits = currencyDigits(currency) ?? 2;
+  const unit_price = digits ? '0.' + '0'.repeat(digits) : '0';
+  return {id, description: '', quantity: '1', unit: '', unit_price, discount_percent: '0', tax_percent: '0'};
 }
 
 export function blankDraft(currency: DraftCurrency, termsDays: number): Draft {
-  return {currency, clientName: '', issueDate: today(), termsDays, notes: '', lines: [blankLine(0)]};
+  return {currency, clientName: '', issueDate: today(), termsDays, notes: '', lines: [blankLine(0, currency)]};
 }
 
 export function isDraftDirty(draft: Draft, currency: DraftCurrency): boolean {
   const [first] = draft.lines;
-  return draft.currency !== currency || draft.clientName !== '' || draft.notes !== '' || draft.lines.length !== 1 ||
-    !first || first.description !== '' || first.quantity !== '1' || first.unit_price !== '0.00' ||
+  return Boolean(draft.snapshot || draft.cloud || draft.legacy) || draft.currency !== currency || draft.clientName !== '' || draft.notes !== '' || draft.lines.length !== 1 ||
+    !first || first.description !== '' || first.quantity !== '1' || !/^0(?:\.0+)?$/.test(first.unit_price) || first.unit !== '' || Boolean(first.discount_amount || first.tax_inclusive) ||
     first.discount_percent !== '0' || first.tax_percent !== '0';
 }
 
@@ -73,12 +84,14 @@ function restore(owner: string): Draft | null {
 }
 
 export function parseDraft(value: unknown): Draft | null {
-  if (!isObject(value) || !Array.isArray(value.lines) || !CURRENCIES.includes(value.currency as DraftCurrency)) return null;
+  if (!isObject(value) || !Array.isArray(value.lines) || !isDraftCurrency(value.currency)) return null;
   const lines = value.lines.slice(0, MAX_LINES).flatMap((line, index): DraftLine[] => {
     if (!isObject(line)) return [];
     const text = (key: string, fallback: string) => typeof line[key] === 'string' ? (line[key] as string).slice(0, 200) : fallback;
     return [{id: index, description: text('description', ''), quantity: text('quantity', '1'), unit: text('unit', ''),
-      unit_price: text('unit_price', '0.00'), discount_percent: text('discount_percent', '0'), tax_percent: text('tax_percent', '0')}];
+      unit_price: text('unit_price', '0.00'), discount_percent: text('discount_percent', '0'), tax_percent: text('tax_percent', '0'),
+      ...(typeof line.discount_amount === 'string' ? {discount_amount: text('discount_amount', '')} : {}),
+      ...(line.tax_inclusive === true ? {tax_inclusive: true} : {})}];
   });
   if (!lines.length) return null;
   const date = typeof value.issueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.issueDate)
@@ -90,6 +103,13 @@ export function parseDraft(value: unknown): Draft | null {
     termsDays: typeof value.termsDays === 'number' && [0, ...PAYMENT_TERMS].includes(value.termsDays) ? value.termsDays : 30,
     notes: typeof value.notes === 'string' ? value.notes.slice(0, 1000) : '',
     lines,
+    ...(isSnapshotFields(value.snapshot) ? {snapshot: snapshotFields(value.snapshot)} : {}),
+    ...(value.legacy === true ? {legacy: true} : {}),
+    ...(typeof value.printedTerms === 'string' ? {printedTerms: value.printedTerms.slice(0, 1000)} : {}),
+    ...(typeof value.draftOrigin === 'string' && /^[\da-f-]{36}$/i.test(value.draftOrigin) ? {draftOrigin: value.draftOrigin} : {}),
+    ...(isObject(value.cloud) && typeof value.cloud.id === 'string' && /^[\da-f-]{36}$/i.test(value.cloud.id) &&
+      typeof value.cloud.savedContent === 'string' && /^[\da-f]{64}$/.test(value.cloud.savedContent)
+      ? {cloud: {id: value.cloud.id, savedContent: value.cloud.savedContent}} : {}),
   };
 }
 
@@ -129,6 +149,7 @@ interface DraftContextValue {
   addLine: () => number;
   removeLine: (id: number) => void;
   replace: (next: Draft) => void;
+  remember: (next: Draft) => void;
   reset: () => void;
   clearDeviceDraft: (defaults: DraftDefaults) => boolean;
   draftSender: string;
@@ -153,14 +174,13 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   });
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const nextId = useRef(draft.lines.reduce((max, line) => Math.max(max, line.id), 0) + 1);
-  const first = useRef(true);
+  const initial = useRef(draft);
   const timer = useRef<number>(0);
   const cleared = useRef<Draft | null>(null);
 
   // Persisting to device storage is a side effect on an external system, debounced.
   useEffect(() => {
-    if (first.current) { first.current = false; return undefined; }
-    if (draft === cleared.current) return undefined;
+    if (draft === initial.current || draft === cleared.current) return undefined;
     setSaveState('saving');
     timer.current = window.setTimeout(() => {
       try {
@@ -178,12 +198,20 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     setDraft(old => ({...old, lines: old.lines.map(line => line.id === id ? {...line, ...patch} : line)})), []);
   const addLine = useCallback((): number => {
     const id = nextId.current++;
-    setDraft(old => old.lines.length >= MAX_LINES ? old : {...old, lines: [...old.lines, blankLine(id)]});
+    setDraft(old => old.lines.length >= MAX_LINES ? old : {...old, lines: [...old.lines, blankLine(id, old.currency)]});
     return id;
   }, []);
   const removeLine = useCallback((id: number) => setDraft(old => old.lines.length <= 1 ? old : {...old, lines: old.lines.filter(line => line.id !== id)}), []);
   const replace = useCallback((next: Draft) => setDraft({...next, lines: next.lines.map(line => ({...line, id: nextId.current++}))}), []);
-  const reset = useCallback(() => setDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), lines: [blankLine(nextId.current++)]}), [prefs.homeCurrency, prefs.paymentTermsDays]);
+  const reset = useCallback(() => setDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), lines: [blankLine(nextId.current++, prefs.homeCurrency)]}), [prefs.homeCurrency, prefs.paymentTermsDays]);
+  const remember = useCallback((next: Draft) => {
+    window.clearTimeout(timer.current);
+    setDraft(next);
+    try {
+      localStorage.setItem(storageKey(owner), JSON.stringify(next));
+      setSaveState('saved');
+    } catch { setSaveState('unavailable'); }
+  }, [owner]);
   const saveDraftSender = useCallback((value: string) => {
     const sender = cleanSender(value);
     try {
@@ -222,9 +250,9 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
-    draft, dirty: isDraftDirty(draft, prefs.homeCurrency), saveState, update, updateLine, addLine, removeLine, replace, reset,
+    draft, dirty: isDraftDirty(draft, prefs.homeCurrency), saveState, update, updateLine, addLine, removeLine, replace, remember, reset,
     clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo,
-  }), [draft, prefs.homeCurrency, saveState, update, updateLine, addLine, removeLine, replace, reset, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
+  }), [draft, prefs.homeCurrency, saveState, update, updateLine, addLine, removeLine, replace, remember, reset, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 
@@ -242,8 +270,8 @@ export type TotalsState =
   | {status: 'error'; message: string}
   | {status: 'ready'; totals: Totals};
 
-function isTotals(value: unknown, currency: string, count: number): value is Totals {
-  const money = (v: unknown) => typeof v === 'string' && /^-?\d{1,16}(\.\d{1,2})?$/.test(v);
+export function isTotals(value: unknown, currency: string, count: number): value is Totals {
+  const money = (v: unknown) => typeof v === 'string' && /^-?\d{1,16}(\.\d{1,4})?$/.test(v);
   return isObject(value) && value.kind === 'provisional' && value.currency === currency &&
     ['subtotal', 'discount_total', 'tax_total', 'total', 'taxable_total'].every(key => money(value[key])) &&
     Array.isArray(value.lines) && value.lines.length === count &&
@@ -257,6 +285,8 @@ export function draftPayload(draft: Draft) {
       description: line.description.trim() || 'Item ' + (index + 1),
       quantity: line.quantity.trim(), unit: line.unit.trim(), unit_price: line.unit_price.trim(),
       discount_percent: line.discount_percent.trim() || '0', tax_percent: line.tax_percent.trim() || '0',
+      tax_inclusive: line.tax_inclusive === true,
+      ...(line.discount_amount?.trim() ? {discount_amount: line.discount_amount.trim()} : {}),
     })),
   };
 }
@@ -274,7 +304,7 @@ export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => 
     const count = draft.lines.length;
     const timer = window.setTimeout(() => {
       postJson('/api/v1/draft/invoice-totals', body, (v): v is Totals => isTotals(v, draft.currency, count), controller.signal)
-        .then(totals => setState({status: 'ready', totals}))
+        .then(totals => { if (!controller.signal.aborted) setState({status: 'ready', totals}); })
         .catch((error: unknown) => {
           if (isAbort(error) || controller.signal.aborted) return;
           if (error instanceof ApiError && error.status === 422) {

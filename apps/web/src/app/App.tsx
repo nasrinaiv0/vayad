@@ -159,9 +159,10 @@ export function App({user}: {user: User | null}) {
     const base = blankDraft(prefs.homeCurrency, prefs.paymentTermsDays);
     startDraft({...base, clientName: p.client, lines: [{id: 0, description: p.description, quantity: p.quantity, unit: p.unit, unit_price: p.unitPrice, discount_percent: '0', tax_percent: '0'}]});
   }
-  function fromSaved(saved: SavedDraft) {
+  function fromSaved(saved: SavedDraft, complete: Draft | null) {
+    if (complete) { startDraft(complete); return; }
     const base = blankDraft(saved.currency, prefs.paymentTermsDays);
-    startDraft({...base, lines: saved.items.map((item, id) => ({id, description: '', quantity: item.quantity, unit: '', unit_price: item.unit_price, discount_percent: '0', tax_percent: '0'}))});
+    startDraft({...base, legacy: true, lines: saved.items.map((item, id) => ({id, description: '', quantity: item.quantity, unit: '', unit_price: item.unit_price, discount_percent: '0', tax_percent: '0'}))});
   }
 
   const profileName = typeof user?.user_metadata.display_name === 'string' ? user.user_metadata.display_name.trim() : '';
@@ -219,10 +220,11 @@ export function App({user}: {user: User | null}) {
       user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={setChoice}/>
     <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}
       onNavigate={target => { setPrompt(null); open(target === 'automation' ? {view: 'settings', section: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates']); }}/>
-    <Dialog open={pending !== null} onClose={() => setPending(null)} title="Start a new invoice?" size="sm" description="Starting fresh replaces the line items, client and currency in your editor.">
+    <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"
+      description="This replaces the current editor contents. Your saved workspace drafts stay available.">
       <div className="button-row stretch">
         <button type="button" className="button secondary" data-autofocus onClick={() => setPending(null)}>Keep current draft</button>
-        <button type="button" className="button primary" onClick={() => pending && applyDraft(pending)}>Start new invoice</button>
+        <button type="button" className="button primary" onClick={() => pending && applyDraft(pending)}>{pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open saved draft' : 'Start new invoice'}</button>
       </div>
     </Dialog>
   </>;

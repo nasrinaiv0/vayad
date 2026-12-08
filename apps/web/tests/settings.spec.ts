@@ -139,7 +139,7 @@ test('draft backup restore is confirmed and clearing leaves other accounts alone
   await page.goto('/#settings/backup');
   const input = page.getByLabel('Choose a backup to restore');
   await input.setInputFiles({name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"format":"another-format"}')});
-  await expect(page.getByText('Choose a valid Vayad draft backup under 128 KB.')).toBeVisible();
+  await expect(page.getByText('Choose a valid Vayad draft backup under 512 KB.')).toBeVisible();
   const draft = {currency: 'USD', clientName: 'Backup client', issueDate: '2026-12-03', termsDays: 14, notes: '',
     lines: [{description: 'Backup line', quantity: '1', unit: '', unit_price: '20.00', discount_percent: '0', tax_percent: '0'}]};
   await input.setInputFiles({name: 'vayad-draft-backup.json', mimeType: 'application/json',
@@ -193,4 +193,33 @@ test('business settings save only changed fields and keep viewer settings read-o
   await page.getByRole('button', {name: 'Save defaults'}).click();
   await expect(page.getByText('Workspace defaults saved.')).toBeVisible();
   expect(patches).toEqual([{home_currency: 'USD'}]);
+});
+
+test('catalog preferences persist and format drafts at their ISO currency precision', async ({page}) => {
+  await page.goto('/#settings/region');
+  const country = page.getByRole('combobox', {name: 'Country or territory', exact: true});
+  await expect(country).toBeVisible();
+  expect(await country.locator('option').count()).toBeGreaterThan(170);
+  await page.getByLabel('Search country or territory').fill('Japan');
+  await country.selectOption('JP');
+  await page.goto('/#settings/language');
+  const language = page.getByRole('combobox', {name: 'Formatting language', exact: true});
+  await expect(language).toBeVisible();
+  expect(await language.locator('option').count()).toBeGreaterThan(170);
+  await page.getByLabel('Search formatting language').fill('Japanese');
+  await language.selectOption('ja');
+  await expect(page.getByText('Vayad’s interface is currently in English.', {exact: false})).toBeVisible();
+  await page.goto('/#settings/currency');
+  const currency = page.getByRole('combobox', {name: 'Home currency', exact: true});
+  await expect(currency.locator('option[value=XAU]')).toBeDisabled();
+  await page.getByLabel('Search home currency').fill('Kuwaiti');
+  await currency.selectOption('KWD');
+  await page.reload();
+  await expect(currency).toHaveValue('KWD');
+  await page.goto('/#invoices/new');
+  await page.getByRole('button', {name: /^Edit line 1:/}).click();
+  await page.getByLabel('Unit price 1').fill('1234.567');
+  await page.getByRole('button', {name: 'Done', exact: true}).click();
+  await expect(page.getByTestId('quote-total')).toHaveText('KWD 1,234.567');
+  await expect(page.getByRole('button', {name: /^Invoice details/})).toContainText('月');
 });

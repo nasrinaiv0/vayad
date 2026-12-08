@@ -1,3 +1,4 @@
+import type {Party, SnapshotFields} from '../../lib/snapshotFields';
 import {formatDate, formatDecimal, groupDecimal} from '../../lib/format';
 
 export interface PaperLine {
@@ -21,6 +22,26 @@ export interface PaperProps {
   tax: string | null;
   total: string | null;
   draft: boolean;
+  notes?: string;
+  terms?: string;
+  fields?: SnapshotFields;
+}
+
+export function PaperContact({party}: {party: Party | null | undefined}) {
+  if (!party) return null;
+  return <>{[party.address, party.email, party.phone, party.website, party.tax_id ? 'Tax ID ' + party.tax_id : '']
+    .map((text, index) => text && <small className="paper-contact" key={index}>{text}</small>)}</>;
+}
+
+export function PaperFields({fields, notes, terms}: {fields: SnapshotFields | undefined; notes?: string; terms?: string}) {
+  const extras = Object.entries(fields?.custom_fields ?? {});
+  return <>
+    {fields?.reference && <p>Reference {fields.reference}</p>}
+    {extras.map(([label, text]) => <p key={label}><strong>{label}</strong> {text}</p>)}
+    {notes && <p>{notes}</p>}
+    {terms && <p>{terms}</p>}
+    {fields?.payment_instructions && <div><h3>Payment instructions</h3><p>{fields.payment_instructions}</p></div>}
+  </>;
 }
 
 /** Invoice document preview. Paper stays light in both themes, like a printed page. */
@@ -33,8 +54,8 @@ export function InvoicePaper(props: PaperProps) {
     </div>
     <div className="paper-parties">
       <div>{props.draft && props.logo && <img className="draft-brand-logo" src={props.logo} alt=""/>}
-        <small>FROM</small><strong>{props.seller}</strong></div>
-      <div><small>BILL TO</small><strong>{props.client || 'Client not set'}</strong></div>
+        <small>FROM</small><strong>{props.seller}</strong><PaperContact party={props.fields?.sender}/></div>
+      <div><small>BILL TO</small><strong>{props.client || 'Client not set'}</strong><PaperContact party={props.fields?.customer}/></div>
     </div>
     {(props.issueDate || props.dueDate) && <div className="paper-dates">
       {props.issueDate && <span>Issued {formatDate(props.issueDate)}</span>}
@@ -49,10 +70,12 @@ export function InvoicePaper(props: PaperProps) {
     </table>
     <dl className="paper-totals">
       <div><dt>Subtotal</dt><dd>{money(props.subtotal)}</dd></div>
-      {props.discount !== null && props.discount !== '0.00' && props.discount !== '0' && <div><dt>Discount</dt><dd>−{money(props.discount)}</dd></div>}
-      {props.tax !== null && props.tax !== '0.00' && props.tax !== '0' && <div><dt>Tax</dt><dd>{money(props.tax)}</dd></div>}
+      {props.discount !== null && !/^0(?:\.0+)?$/.test(props.discount) && <div><dt>Discount</dt><dd>−{money(props.discount)}</dd></div>}
+      {props.tax !== null && !/^0(?:\.0+)?$/.test(props.tax) && <div><dt>Tax</dt><dd>{money(props.tax)}</dd></div>}
       <div className="paper-grand"><dt>TOTAL</dt><dd>{props.total === null ? '—' : props.currency + ' ' + groupDecimal(props.total)}</dd></div>
     </dl>
+    {(props.fields?.reference || props.fields?.payment_instructions || Object.keys(props.fields?.custom_fields ?? {}).length > 0 || props.notes) &&
+      <section className="paper-extra"><PaperFields fields={props.fields} {...(props.notes ? {notes: props.notes} : {})} {...(props.terms ? {terms: props.terms} : {})}/></section>}
     <p className="paper-foot">{props.draft ? 'Draft estimate · not a tax invoice · no payment obligation' : props.status}</p>
   </article>;
 }

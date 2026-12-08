@@ -1,3 +1,5 @@
+import type {SnapshotFields} from '../../lib/snapshotFields';
+import {PaperContact, PaperFields} from '../invoices/InvoicePaper';
 import {useId, type CSSProperties, type ReactNode} from 'react';
 import '@fontsource-variable/cinzel';
 import '@fontsource-variable/playfair-display';
@@ -13,7 +15,7 @@ export interface PremiumSeller {
 export interface PremiumContent {
   seller: PremiumSeller; client: string; number: string; issueDate: string | null; dueDate: string | null; terms: string;
   currency: string; lines: readonly PremiumLine[]; subtotal: string | null; discount: string | null; tax: string | null;
-  total: string | null; notes: string; draft: boolean;
+  total: string | null; notes: string; draft: boolean; fields?: SnapshotFields | null;
 }
 
 const CLOSING: Record<TemplateSpec['closing'], string> = {
@@ -182,7 +184,7 @@ export function PremiumInvoice({design, content, label}: {design: TemplateSpec; 
           {s.address && <p className="pi-address">{s.address}</p>}
           {s.phone && <p>{s.phone}</p>}{s.email && <p>{s.email}</p>}{s.website && <p>{s.website}</p>}
           {s.taxId && <p>TIN {s.taxId}</p>}</div>
-        <div><h3>Bill to</h3><strong>{content.client || 'Client name'}</strong></div>
+        <div><h3>Bill to</h3><strong>{content.client || 'Client name'}</strong><PaperContact party={content.fields?.customer}/></div>
       </section>
 
       <table className="pi-items">
@@ -208,6 +210,7 @@ export function PremiumInvoice({design, content, label}: {design: TemplateSpec; 
           {s.accountName && <Field label="Account name">{s.accountName}</Field>}
           {s.accountNumber && <Field label="Account no.">{s.accountNumber}</Field>}</dl></div>}
         <div><h3>Notes &amp; terms</h3><p>{content.notes || termsNote(content.terms)}</p>
+          {content.fields && <PaperFields fields={content.fields}/>}
           {content.draft && <p className="pi-draft">Draft · not a tax invoice</p>}</div>
       </section>
     </div>

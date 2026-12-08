@@ -3,6 +3,7 @@ import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../../components/ui/Dialog';
 import {ErrorState} from '../../components/ui/primitives';
 import {isObject} from '../../lib/api';
+import {useWorkspaceData} from '../../lib/workspace';
 import {workspace} from '../../utils/supabase/client';
 import {useSavedDrafts, type SavedDraft} from '../account/privateWorkspace';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
@@ -73,7 +74,9 @@ export function RecurringDraftHistory({user, onSignIn}: {user: User | null; onSi
 }
 
 export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: () => void}) {
-  const drafts = useSavedDrafts(user);
+  const {capabilities} = useWorkspaceData();
+  const completeEnabled = capabilities?.complete_drafts_configured === true;
+  const drafts = useSavedDrafts(user, 0, completeEnabled);
   const [state, setState] = useState<{rules: Rule[]; active: boolean} | 'error' | null>(null);
   const [selected, setSelected] = useState('');
   const [cadence, setCadence] = useState<Cadence>('monthly');
@@ -102,7 +105,7 @@ export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: 
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!workspace || !selected || busy) return;
+    if (!workspace || !eligible.some(draft => draft.id === selected) || busy) return;
     setBusy(true);
     setMessage('');
     try {
@@ -121,7 +124,7 @@ export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: 
   }
 
   async function mutate(rule: Rule, cancel = false) {
-    if (!workspace || busy) return;
+    if (!workspace || busy || (!cancel && !rule.enabled && !completeEnabled)) return;
     setBusy(true);
     setMessage('');
     try {
@@ -140,13 +143,14 @@ export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: 
   if (state === 'error') return <ErrorState message="Recurring draft schedules could not be loaded." onRetry={() => { setState(null); setAttempt(n => n + 1); }}/>;
   if (!state) return <PanelSkeleton label="Loading schedules" rows={3}/>;
   const saved = drafts.status === 'ready' ? drafts.rows : [];
-  const eligible = saved.filter(draft => !state.rules.some(rule => rule.source_draft_id === draft.id));
+  const eligible = saved.filter(draft => completeEnabled && draft.complete && !state.rules.some(rule => rule.source_draft_id === draft.id));
 
   return <>
     <section className="card panel-card" aria-label="Schedule copies of a draft">
-      <p>Copy a saved personal draft on a schedule. Vayad saves the currency, quantities, and prices for your review.</p>
+      <p>Schedule a copy of a complete saved draft. Vayad prepares it for your review with new dates.</p>
       <p className="fine-print">{state.active ? 'Draft runner is available.' : 'Draft runner is offline. Saved schedules will wait until it returns.'}</p>
-      {eligible.length ? <form className="panel-card" onSubmit={event => void create(event)}>
+      {!completeEnabled ? <p>New schedules require complete cloud draft storage. Existing schedules can be paused or cancelled.</p>
+        : eligible.length ? <form className="panel-card" onSubmit={event => void create(event)}>
         <label className="field"><span className="field-label">Source draft</span><select required value={selected} onChange={event => setSelected(event.target.value)}>
           <option value="">Choose a saved draft</option>
           {eligible.map(draft => <option key={draft.id} value={draft.id}>{describeDraft(draft)}</option>)}
@@ -159,7 +163,7 @@ export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: 
         <p className="fine-print">Runs after midnight in the selected time zone. After an outage, Vayad creates one catch-up draft per schedule.</p>
         <div><button type="submit" className="button primary" disabled={busy}>Save schedule</button></div>
       </form> : <p>{drafts.status === 'loading' ? 'Loading saved drafts…' : drafts.status === 'error'
-        ? 'Saved drafts could not be loaded.' : 'Save an unscheduled personal draft in Invoices to create a new schedule.'}</p>}
+        ? 'Saved drafts could not be loaded.' : 'Save a complete unscheduled personal draft in Invoices to create a new schedule.'}</p>}
     </section>
     <section className="card panel-card" aria-label="Saved schedules">
       <h2>Saved schedules</h2>
@@ -167,7 +171,7 @@ export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: 
         <p><strong>{CADENCES[rule.cadence]}</strong> · {describeDraft(saved.find(draft => draft.id === rule.source_draft_id))}<br/>
           <small>{!rule.enabled ? 'Paused' : `${state.active ? 'Next run' : 'Due'} ${formatRunDate(rule.next_run_at, rule.timezone)} · ${rule.timezone}`}</small></p>
         {rule.last_generated_at && <p className="fine-print">Last draft created {formatRunDate(rule.last_generated_at, rule.timezone)}.</p>}
-        <div className="button-row"><button type="button" className="button secondary" disabled={busy} onClick={() => void mutate(rule)}>{rule.enabled ? 'Pause' : 'Resume'}</button>
+        <div className="button-row"><button type="button" className="button secondary" disabled={busy || (!rule.enabled && !completeEnabled)} onClick={() => void mutate(rule)}>{rule.enabled ? 'Pause' : 'Resume'}</button>
           <button type="button" className="button secondary" disabled={busy} onClick={() => setCancelRule(rule)}>Cancel schedule</button></div>
       </li>)}</ul> : <p className="fine-print">No saved schedules yet.</p>}
       <p role="status" className="field-hint">{message}</p>
