@@ -16,15 +16,16 @@ spells out the frontend acceptance needed across both active lanes. The
 [Codex queue](codex-handoff.md) records owner and provider dependencies.
 
 - [x] Repair Aries egress and replace process-local limiting with the shared PostgreSQL
-  account quota, daily attempt cap and provider recovery circuit. All 26 Aries tests passed,
+  account quota, daily attempt cap and provider recovery circuit. All 27 Aries tests passed,
   including captured transport, default-off configuration, rejection and redacted errors.
 - [x] Rehearse migration 010–016 plus the complete-draft and hardening proposals on a
   disposable PostgreSQL 17.12 restore from a synthetic 009 database. Verify same- and
   cross-account provider receipt races, concurrent draft writes, correction invariants and
   personal tenant/session boundaries.
 - [ ] Independently review the Aries candidate and the active production source. If production
-  still uses the older free-text route, obtain emergency-change approval for an exact reviewed
-  deployment with the new flag off. Verify no provider traffic and the on-device flow, then
+  uses the older free-text route, obtain emergency-change approval for an exact reviewed
+  deployment with the new flag off. The latest Vercel alias check confirmed the older source.
+  Follow the [Aries mitigation procedure](production-runbook.md#aries-prompt-privacy-mitigation). Verify no provider traffic and the on-device flow, then
   obtain separate model, quota, budget alert and disclosure acceptance before enablement.
 - [ ] Reconcile hosted migration and security adviser history before approving a fresh encrypted
   production backup, isolated restore or any change to hosted data. The restore here used

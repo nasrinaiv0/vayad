@@ -4,6 +4,7 @@ import logging
 import os
 from datetime import date
 from enum import Enum
+from http.client import HTTPException as HTTPTransportError
 from typing import Annotated, Literal
 
 import psycopg
@@ -167,7 +168,8 @@ def propose_action(body: AssistantRequest, request: Request) -> AssistantReply:
         result = propose(topic, key=key, models=models, post=transport)
         succeeded = True
         return result
-    except (psycopg.Error, OSError, ValueError, TypeError, KeyError, IndexError, RecursionError) as exc:
+    except (psycopg.Error, OSError, HTTPTransportError, ValueError, TypeError, KeyError,
+            IndexError, RecursionError) as exc:
         log.warning("assistant proposal unavailable", extra={"error_type": type(exc).__name__})
         raise HTTPException(503, "Use the on-device Aries suggestion") from None
     finally:

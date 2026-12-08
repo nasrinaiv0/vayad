@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from http.client import BadStatusLine
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -152,8 +153,10 @@ def test_unavailable_configuration_or_database_does_not_call_provider(
     assert "private database detail" not in response.text
 
 
+@pytest.mark.parametrize("provider_error", [OSError, BadStatusLine])
 def test_receipt_records_success_and_provider_failure_without_request_details(
     enabled: TestClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+    provider_error: type[OSError | BadStatusLine],
 ) -> None:
     events: list[tuple[str, object]] = []
 
@@ -184,7 +187,7 @@ def test_receipt_records_success_and_provider_failure_without_request_details(
     ]
 
     def broken(*_: object) -> bytes:
-        raise OSError("provider said: secret detail")
+        raise provider_error("provider said: secret detail")
 
     monkeypatch.setattr(assistant, "transport", broken)
     failed = enabled.post("/api/v1/assistant/propose", json=HELP)
