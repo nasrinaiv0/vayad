@@ -118,7 +118,7 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
     const result = await save({...profile, design: chosen});
     setBusy(false);
     // The flow ends on the celebration; a device-only save is reported as a toast that outlives it.
-    if (result === 'device-only' && user) toast('Saved on this device. It will sync when the connection returns.', 'info');
+    if (result === 'device-only' && user) toast('Saved on this device. Reopen your business profile and save it again when connected.', 'info');
     sound('celebrate');
     go('done', 1);
   }

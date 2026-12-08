@@ -21,7 +21,7 @@ export function MarketPreferences({field}: {field: keyof typeof choices}) {
   const term = query.trim().toLowerCase();
   const matches = items.filter(item => (item.name + ' ' + item.code).toLowerCase().includes(term));
   const options = selected && !matches.includes(selected) ? [selected, ...matches] : matches;
-  return <section className="card panel-card">
+  return <section className="card panel-card market-preferences">
     <SearchField label={`Search ${label.toLowerCase()}`} placeholder={`Search by name or code…`} value={query} onChange={setQuery}/>
     <label className="field">
       <span>{label}</span>

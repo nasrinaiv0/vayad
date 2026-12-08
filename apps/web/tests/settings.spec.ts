@@ -196,10 +196,16 @@ test('business settings save only changed fields and keep viewer settings read-o
 });
 
 test('catalog preferences persist and format drafts at their ISO currency precision', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 740});
   await page.goto('/#settings/region');
   const country = page.getByRole('combobox', {name: 'Country or territory', exact: true});
   await expect(country).toBeVisible();
   expect(await country.locator('option').count()).toBeGreaterThan(170);
+  expect(await country.evaluate(select => {
+    const card = select.closest('section')!.getBoundingClientRect();
+    const picker = select.getBoundingClientRect();
+    return picker.left > card.left && picker.right < card.right;
+  })).toBe(true);
   await page.getByLabel('Search country or territory').fill('Japan');
   await country.selectOption('JP');
   await page.goto('/#settings/language');

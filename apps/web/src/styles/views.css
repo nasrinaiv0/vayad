@@ -172,6 +172,8 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 .panel-body { max-width: 720px; display: grid; gap: 12px; }
 .settings-wide .panel-body { max-width: none; }
 .panel-card { display: grid; gap: 12px; }
+.market-preferences { min-inline-size: 0; grid-template-columns: minmax(0, 1fr); }
+.market-preferences select { inline-size: 100%; min-inline-size: 0; }
 .panel-stack { display: grid; gap: 12px; }
 .settings-fields { border: 0; margin: 0; padding: 0; min-inline-size: 0; display: grid; gap: var(--space-3); }
 .invoice-date-filter { justify-self: start; }

@@ -60,9 +60,10 @@ export function blankDraft(currency: DraftCurrency, termsDays: number): Draft {
   return {currency, clientName: '', issueDate: today(), termsDays, notes: '', lines: [blankLine(0, currency)]};
 }
 
-export function isDraftDirty(draft: Draft, currency: DraftCurrency): boolean {
+function isDraftDirty(draft: Draft, currency: DraftCurrency, termsDays: number): boolean {
   const [first] = draft.lines;
-  return Boolean(draft.snapshot || draft.cloud || draft.legacy) || draft.currency !== currency || draft.clientName !== '' || draft.notes !== '' || draft.lines.length !== 1 ||
+  return Boolean(draft.snapshot || draft.cloud || draft.legacy) || draft.currency !== currency || draft.clientName !== '' || draft.notes !== '' ||
+    draft.issueDate !== today() || draft.termsDays !== termsDays || draft.lines.length !== 1 ||
     !first || first.description !== '' || first.quantity !== '1' || !/^0(?:\.0+)?$/.test(first.unit_price) || first.unit !== '' || Boolean(first.discount_amount || first.tax_inclusive) ||
     first.discount_percent !== '0' || first.tax_percent !== '0';
 }
@@ -250,9 +251,9 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
-    draft, dirty: isDraftDirty(draft, prefs.homeCurrency), saveState, update, updateLine, addLine, removeLine, replace, remember, reset,
+    draft, dirty: isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, removeLine, replace, remember, reset,
     clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo,
-  }), [draft, prefs.homeCurrency, saveState, update, updateLine, addLine, removeLine, replace, remember, reset, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
+  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, removeLine, replace, remember, reset, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 
