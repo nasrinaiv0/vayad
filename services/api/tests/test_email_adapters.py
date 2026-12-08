@@ -27,8 +27,9 @@ class Sandbox:
         self.sent.append((url, headers, body))
         return self.status, self.response_headers, self.payload
 
-    def access_token(self, token_ref: str) -> str:
-        assert token_ref == "fictional-vault-ref"
+    def access_token(self, token_ref: str, *, provider: mail.Provider, sender: str) -> str:
+        assert token_ref == "fictional-vault-ref" and sender == MESSAGE.sender
+        assert provider in ("gmail", "outlook")
         return "fictional-token"
 
 

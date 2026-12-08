@@ -151,6 +151,15 @@ visual and accessibility review.
   long localized labels and safe areas. Capture actual browser and device screenshots with
   synthetic content, and keep private reference material out of GitHub.
 
+## Gmail and Outlook availability
+
+The [private credential foundation](collection-worker.md#private-mail-credentials)
+does not expose a browser credential or OAuth token contract. Keep provider
+actions disabled until the approved backend publishes connect, reconnect
+and disconnect endpoints with verified identity and capability mapping.
+An unconfirmed refresh needs review and new provider consent. The browser
+must never retry or carry the provider grant itself.
+
 ## Evidence and pull requests
 
 - [ ] Use `npm run typecheck`, `npm run build` and the affected Playwright specs, then

@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from psycopg.pq import TransactionStatus
 
 from services.api.auth import VerifiedPrincipal
 from services.api.mail import GMAIL_SCOPES, OAuthProviderConfig
@@ -25,7 +26,8 @@ OWNER = VerifiedPrincipal(
 
 
 def test_mail_authorization_commits_only_a_bound_digest_and_derives_pkce() -> None:
-    db = MagicMock()
+    db = MagicMock(autocommit=True)
+    db.info.transaction_status = TransactionStatus.IDLE
     db.execute.return_value.fetchone.return_value = (True,)
     start = begin_mail_authorization(db, cfg=CONFIG, principal=OWNER, key=KEY, redirect_allowlist=ALLOWLIST)
     begin_arguments = db.execute.call_args.args[1]
@@ -59,4 +61,13 @@ def test_mail_authorization_rejects_unapproved_configuration_and_personal_actor(
     with pytest.raises(PermissionError):
         begin_mail_authorization(db, cfg=CONFIG, principal=replace(OWNER, workspace="personal:" + OWNER.subject),
                                  key=KEY, redirect_allowlist=ALLOWLIST)
+    db.execute.assert_not_called()
+
+
+def test_oauth_state_cannot_be_consumed_in_an_outer_transaction() -> None:
+    db = MagicMock(autocommit=True)
+    db.info.transaction_status = TransactionStatus.INTRANS
+    with pytest.raises(ValueError, match="idle autocommit"):
+        complete_mail_authorization(db, cfg=CONFIG, principal=OWNER, state="a" * 43,
+                                    key=KEY, redirect_allowlist=ALLOWLIST)
     db.execute.assert_not_called()
