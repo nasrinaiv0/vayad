@@ -30,8 +30,15 @@ spells out the frontend acceptance needed across both active lanes. The
   continue reporting executable security-definer functions, missing foreign-key
   indexes, overlapping permissive policies and leaked-password protection.
   Any hosted change requires the approved backup, restore and operator gate.
-- [ ] Independently review the Aries candidate and the active production source. If production
-  uses the older free-text route, obtain emergency-change approval for an exact reviewed
+- [x] Run the existing Branding review on every PR update so the `source` and
+  `original-assets` checks are available on backend and documentation changes.
+  The read-only GitHub branch response reports `protected: false` on `main`.
+  Detailed protection lookup returned HTTP 403 to the integration. A repository
+  administrator must configure and verify the required checks and reviews.
+- [x] Obtain a separate engineering review of the Aries source. The reviewer found
+  a malformed-HTTP failure path, verified the redacted 503 fix at `d246639`,
+  and ran 60 Aries/design tests. This review covers a draft update.
+- [ ] Obtain emergency-change approval for an exact reviewed
   deployment with the new flag off. The latest Vercel alias check confirmed the older source.
   Follow the [Aries mitigation procedure](production-runbook.md). Verify no provider traffic and the on-device flow, then
   obtain separate model, quota, budget alert and disclosure acceptance before enablement.
