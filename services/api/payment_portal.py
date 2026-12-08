@@ -22,7 +22,7 @@ from pydantic import AwareDatetime, Field, Strict, StringConstraints
 from .auth import Identity
 from .database import validate_database_url
 from .domain import ApiErrorDetail, MarketCurrency, StrictModel
-from .payments import portal_url, qr_matrix, token_hash
+from .payments import MAX_QR_URL_LENGTH, portal_url, qr_matrix, token_hash
 
 log = logging.getLogger(__name__)
 URL_TOKEN = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
@@ -36,6 +36,11 @@ class PortalConfig:
     key: bytes = field(repr=False)
 
 
+def fragment_link(origin: str, token: str) -> str:
+    # The fragment stays out of browser requests and access logs.
+    return urlsplit(portal_url(origin, token))._replace(path="/pay", fragment=token).geturl()
+
+
 def configured() -> PortalConfig | None:
     if (os.getenv("VAYAD_PAYMENT_PORTAL_ENABLED") != "1"
             or os.getenv("VERCEL_ENV") not in ("development", "preview")):
@@ -47,7 +52,8 @@ def configured() -> PortalConfig | None:
         return None
     try:
         validate_database_url(url, expected_user="vayad_portal_login")
-        portal_url(origin, "probe")
+        if len(fragment_link(origin, "a" * 43)) > MAX_QR_URL_LENGTH:
+            return None
     except ValueError:
         return None
     return PortalConfig(url, origin, bytes.fromhex(key))
@@ -148,6 +154,8 @@ def create_link(invoice_id: UUID, body: LinkRequest, actor: Manager, settings: S
     signed = digest(settings.key, b"vayad-payment-portal-v1\0" + actor[0].bytes
                     + invoice_id.bytes + body.request_id.bytes, "sha256")
     token = urlsafe_b64encode(signed).decode("ascii").rstrip("=")
+    url = fragment_link(settings.origin, token)
+    modules = qr_matrix(url)
     with storage(settings) as db:
         row = db.execute(
             "select vayad_private.create_invoice_portal_link(%s, %s, %s, %s, %s, %s, %s)",
@@ -158,9 +166,7 @@ def create_link(invoice_id: UUID, body: LinkRequest, actor: Manager, settings: S
         expires = row[0]
         if not isinstance(expires, datetime) or expires.utcoffset() is None:
             raise psycopg.DatabaseError("Invalid payment portal expiry")
-    # A fragment avoids placing the capability in Vercel's request path and access logs.
-    url = urlsplit(portal_url(settings.origin, token))._replace(path="/pay", fragment=token).geturl()
-    return Link(url=url, expires_at=expires, qr_modules=qr_matrix(url))
+    return Link(url=url, expires_at=expires, qr_modules=modules)
 
 
 @router.delete("/invoices/{invoice_id}/link/{request_id}", status_code=204,

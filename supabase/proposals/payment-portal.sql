@@ -17,6 +17,10 @@ grant usage on schema vayad_private to vayad_payment_portal_api;
 alter table vayad_private.workspace_issuance_releases
   add column portal_enabled boolean not null default false;
 alter table public.portal_links add column request_id uuid;
+-- Legacy workers retain their prior rows. Only the scoped portal functions
+-- may read or write manager-issued capabilities.
+alter policy worker_all on public.portal_links
+  using (request_id is null) with check (request_id is null);
 create unique index portal_links_request on public.portal_links(workspace_id, invoice_id, request_id)
   where request_id is not null;
 
@@ -43,6 +47,10 @@ begin
   select i.* into inv from public.invoices i
     where i.workspace_id = p_workspace and i.id = p_invoice for update;
   if not found then return null; end if;
+  if exists (
+    select from vayad_private.invoice_corrections c
+    where (c.workspace_id, c.invoice_id) = (p_workspace, p_invoice)
+  ) then return null; end if;
 
   select * into strict balance from vayad_private.invoice_receivable(p_workspace, p_invoice);
   if inv.lifecycle <> 'issued' or inv.disputed or balance.net_minor <= balance.paid_minor
@@ -105,6 +113,10 @@ language sql stable security definer set search_path = '' as $$
   where l.token_sha256 = p_token_digest and l.request_id is not null and l.revoked_at is null
     and l.expires_at > statement_timestamp() and i.lifecycle = 'issued' and not i.disputed
     and b.paid_minor >= 0 and b.net_minor > b.paid_minor
+    and not exists (
+      select from vayad_private.invoice_corrections c
+      where (c.workspace_id, c.invoice_id) = (l.workspace_id, l.invoice_id)
+    )
     and r.portal_enabled and r.revoked_at is null and r.authorized_at <= statement_timestamp()
     and r.expires_at > statement_timestamp()
 $$;

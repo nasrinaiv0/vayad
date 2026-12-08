@@ -32,6 +32,7 @@ SIGNATURE = re.compile(r"[0-9a-f]{64}")
 TIMESTAMP = re.compile(r"[0-9]{1,12}")  # ASCII digits only; ~year 33658 at most
 PORTAL_ORIGIN = re.compile(r"https://[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*(?::[0-9]{1,5})?/?")
 PORTAL_PATH_TOKEN = re.compile(r"[A-Za-z0-9_-]{1,64}")
+MAX_QR_URL_LENGTH = 300
 MAX_LEDGER_MINOR = 2**63 - 1
 
 
@@ -109,7 +110,7 @@ def resolve_portal(store: Store, token: str, now: datetime) -> PortalView | None
 
 def qr_matrix(url: str) -> list[list[bool]]:
     """Module matrix for client-side SVG rendering (no data: URLs needed under CSP)."""
-    if not url.startswith("https://") or len(url) > 300:
+    if not url.startswith("https://") or len(url) > MAX_QR_URL_LENGTH:
         raise ValueError("QR payload must be a bounded https URL")
     code = segno.make_qr(url, error="m")
     return [[bool(cell) for cell in row] for row in code.matrix]

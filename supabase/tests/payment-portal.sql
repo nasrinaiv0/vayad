@@ -11,7 +11,9 @@ values ('98600000-0000-4000-8000-000000000002','91000000-0000-4000-8000-00000000
         '98600000-0000-4000-8000-000000000001','Synthetic client','fixture@example.test');
 insert into public.invoices(id,workspace_id,client_id,number,currency,total_minor,issue_date,due_date,snapshot,snapshot_sha256)
 values ('98600000-0000-4000-8000-000000000003','98600000-0000-4000-8000-000000000001',
-        '98600000-0000-4000-8000-000000000002','INV-0020','PHP',10000,current_date,current_date,'{}',repeat('1',64));
+        '98600000-0000-4000-8000-000000000002','INV-0020','PHP',10000,current_date,current_date,'{}',repeat('1',64)),
+       ('98600000-0000-4000-8000-000000000006','98600000-0000-4000-8000-000000000001',
+        '98600000-0000-4000-8000-000000000002','INV-0021','PHP',10000,current_date,current_date,'{}',repeat('2',64));
 
 set local role vayad_payment_portal_api;
 do $$ begin
@@ -25,9 +27,9 @@ end $$;
 reset role;
 
 insert into vayad_private.workspace_issuance_releases
-  (workspace_id,market,review_reference,expires_at,portal_enabled)
+  (workspace_id,market,review_reference,expires_at,portal_enabled,corrections_enabled)
 values ('98600000-0000-4000-8000-000000000001','PH','Synthetic portal clearance',
-        clock_timestamp() + interval '1 hour',true);
+        clock_timestamp() + interval '1 hour',true,true);
 insert into public.portal_links(token_sha256,workspace_id,invoice_id,created_at,expires_at,request_id)
 values (repeat('d',64),'98600000-0000-4000-8000-000000000001','98600000-0000-4000-8000-000000000003',
         clock_timestamp() - interval '2 days',clock_timestamp() - interval '1 day',
@@ -93,6 +95,46 @@ begin
       invoice,request_id,repeat('a',64));
     raise exception 'Revoked portal could be reactivated';
   exception when unique_violation then null; end;
+end $$;
+reset role;
+
+set local role vayad_worker;
+do $$ begin
+  if exists(select from public.portal_links where token_sha256 = repeat('a',64)) then
+    raise exception 'Legacy worker can read a manager-issued portal link';
+  end if;
+  begin
+    insert into public.portal_links(token_sha256,workspace_id,invoice_id,expires_at,request_id)
+    values (repeat('e',64),'98600000-0000-4000-8000-000000000001','98600000-0000-4000-8000-000000000003',
+            clock_timestamp() + interval '1 hour','98600000-0000-4000-8000-000000000009');
+    raise exception 'Legacy worker could create a manager-issued portal link';
+  exception when insufficient_privilege then null; end;
+  insert into public.portal_links(token_sha256,workspace_id,invoice_id,expires_at)
+  values (repeat('f',64),'98600000-0000-4000-8000-000000000001','98600000-0000-4000-8000-000000000003',
+          clock_timestamp() + interval '1 hour');
+  update public.portal_links set revoked_at = clock_timestamp() where token_sha256 = repeat('f',64);
+  if not exists (select from public.portal_links where token_sha256 = repeat('f',64)
+                    and request_id is null and revoked_at is not null) then
+    raise exception 'Legacy portal behavior was lost';
+  end if;
+end $$;
+reset role;
+
+set local role vayad_invoice_issuer;
+select * from vayad_private.record_invoice_correction(
+ '98600000-0000-4000-8000-000000000001','98600000-0000-4000-8000-000000000006',
+ '91000000-0000-4000-8000-000000000001','92000000-0000-4000-8000-000000000001','aal1',
+ '98600000-0000-4000-8000-000000000007','credit','PHP',1500,'pricing');
+reset role;
+
+set local role vayad_payment_portal_api;
+do $$ begin
+  if vayad_private.create_invoice_portal_link('98600000-0000-4000-8000-000000000001',
+    '91000000-0000-4000-8000-000000000001','92000000-0000-4000-8000-000000000001','aal1',
+    '98600000-0000-4000-8000-000000000006','98600000-0000-4000-8000-000000000008',repeat('c',64)
+  ) is not null then
+    raise exception 'Corrected invoice could receive a new share link';
+  end if;
 end $$;
 reset role;
 

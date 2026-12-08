@@ -111,3 +111,14 @@ def test_revocation_uses_verified_workspace_and_does_not_return_capability(
     statement, values = connect.return_value.enter_result.execute.call_args.args
     assert "revoke_invoice_portal_link" in statement
     assert values[0] == UUID(WORKSPACE_ID) and values[4:6] == (UUID(INVOICE_ID), UUID(REQUEST_ID))
+
+
+
+def test_invalid_qr_origin_fails_before_storage(
+    api: tuple[TestClient, dict[str, str], Mock], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, headers, connect = api
+    hostname = ".".join(["a" * 60] * 5)
+    monkeypatch.setenv("VAYAD_PAYMENT_PORTAL_ORIGIN", f"https://{hostname}")
+    assert client.post(LINK, json={"request_id": REQUEST_ID}, headers=headers).status_code == 503
+    connect.assert_not_called()
