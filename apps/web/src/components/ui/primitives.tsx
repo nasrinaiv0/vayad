@@ -85,7 +85,8 @@ export function SearchField({label, value, onChange, placeholder}: {label: strin
   return <label className="search-field">
     <Icon as={Search} size={18}/>
     <span className="visually-hidden">{label}</span>
-    <input type="search" value={value} placeholder={placeholder} onChange={event => onChange(event.target.value)} autoComplete="off" spellCheck={false}/>
+    {/* Named explicitly: the clear button shares the label and must not become part of the field's name. */}
+    <input type="search" aria-label={label} value={value} placeholder={placeholder} onChange={event => onChange(event.target.value)} autoComplete="off" spellCheck={false}/>
     {value && <button type="button" className="clear" aria-label={'Clear ' + label.toLowerCase()} onClick={() => onChange('')}><Icon as={X} size={16}/></button>}
   </label>;
 }

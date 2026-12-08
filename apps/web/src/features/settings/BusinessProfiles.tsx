@@ -4,6 +4,7 @@ import {isObject} from '../../lib/api';
 import {CURRENCIES} from '../../lib/draft';
 import {PAYMENT_TERMS, type Preferences} from '../../lib/preferences';
 import {workspace} from '../../utils/supabase/client';
+import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 interface Defaults {
@@ -51,8 +52,8 @@ export function BusinessProfiles({userId, onSignIn}: {userId: string | null; onS
   }, [userId, attempt]);
 
   if (!workspace) return <p className="card panel-card">Business profiles require private workspace storage.</p>;
-  if (!userId) return <div className="card panel-card"><p>Sign in to manage the business profiles you belong to.</p>
-    <button type="button" className="button secondary" onClick={onSignIn}>Sign in</button></div>;
+  if (!userId) return <SignInPrompt title="Sign in to manage business profiles" onSignIn={onSignIn}>
+    See the businesses you belong to and set their default currency, payment terms and time zone.</SignInPrompt>;
   if (failed) return <ErrorState message="Business profiles could not be loaded." onRetry={() => setAttempt(n => n + 1)}/>;
   if (!rows) return <PanelSkeleton label="Loading business profiles" rows={3}/>;
   if (rows.length === 0) return <p className="card panel-card">You don’t belong to a business workspace yet.</p>;

@@ -1,6 +1,6 @@
 import {useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {Building, LogOut, Plus, UserPlus} from 'lucide-react';
+import {Building, LogOut, Plus, UserPlus, CircleAlert} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, Badge, Icon, Segmented} from '../../components/ui/primitives';
 import {privateStorageConfigured, sendEmailCode, signInWithProvider, signOut, verifyEmailCode, type EmailAuthFailure, type EmailAuthResult, type OAuthProvider} from './privateWorkspace';
@@ -83,7 +83,10 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
         <button type="button" className="button provider provider-google block" disabled={busy} onClick={() => provider('google')}><GoogleMark/>Continue with Google</button>
         <p className="signin-divider"><span>or use your email</span></p>
         <form onSubmit={sendCode} className="form-stack">
-          <label className="field"><span className="field-label">Email address</span><input required name="email" type="email" autoComplete="email" inputMode="email" defaultValue={lastEmail}/></label>
+          <label className="field"><span className="field-label">Email address</span><input required name="email" type="email" autoComplete="email" inputMode="email" defaultValue={lastEmail}
+            aria-invalid={message !== '' || undefined} aria-describedby={message ? 'signin-error' : undefined} onInput={() => { if (message) setMessage(''); }}/></label>
+          {/* The reason sits with the field and button it belongs to, not at the bottom of the sheet. */}
+          {message && <p role="alert" id="signin-error" className="signin-error"><Icon as={CircleAlert} size={17}/><span>{message}</span></p>}
           <button className={'button primary block' + (busy ? ' is-sending' : '')} disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in code'}</button>
         </form>
       </div> : <div className="signin-step" key="code" data-direction="forward">
@@ -120,6 +123,6 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
       {!privateStorageConfigured && <p className="fine-print">Sign-in isn't configured in this build.</p>}
       <div className="account-brand"><img src="/branding/original/stores/google-play-512.png" alt="Vayad app icon" width={28} height={28}/><span>Vayad · draft workspace</span></div>
     </>}
-    <p role="status" className="field-hint">{message}</p>
+    {!(signingIn && codeSentTo === null) && <p role="status" className="field-hint">{message}</p>}
   </Dialog>;
 }

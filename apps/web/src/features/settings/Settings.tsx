@@ -9,7 +9,7 @@ import {useProfile} from '../../lib/profile';
 import {prepareDraftLogo, useDraftLogoUrl} from '../../lib/draftLogo';
 import {resetPreferences, usePreferences, type Corners, type DisplayFont, type InvoiceRange, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
-import {formatInstant} from '../../lib/format';
+import {formatInstant, activityText} from '../../lib/format';
 import {assertPersonalSession, collectPersonalRecords} from '../../lib/personalRecords';
 import {isCapabilities, useWorkspaceData} from '../../lib/workspace';
 import type {components} from '../../schema';
@@ -23,6 +23,8 @@ import {MarketPreferences} from './MarketPreferences';
 import {Markets, Policy} from './Policies';
 import {RecurringDraftHistory, RecurringDrafts} from './RecurringDrafts';
 import {PANEL_TITLE, SETTINGS, isPanel, type PanelId, type SettingRow} from './settingsCatalog';
+import {SignInPrompt} from '../../components/ui/SignInPrompt';
+import {FilePicker} from '../../components/ui/FilePicker';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 const SETTING_ROWS = SETTINGS.flatMap(group => group.rows);
@@ -94,7 +96,7 @@ function Panel({id, user, demoActive, draftOwner, onOpen, onSignIn}: {
       note="System follows your device setting."/>;
     case 'text': return <><Choice<TextSize> label="Text size" value={prefs.textSize} onChange={v => setPref('textSize', v)} options={[{value: 'default', label: 'Default'}, {value: 'large', label: 'Large'}, {value: 'larger', label: 'Larger'}]}
       note="Scales the app text. Browser zoom also works."/>
-      <Choice<DisplayFont> label="Display font" value={prefs.font} onChange={v => setPref('font', v)} options={[{value: 'nunito', label: 'Nunito'}, {value: 'system', label: 'System'}]}
+      <Choice<DisplayFont> label="Typeface" value={prefs.font} onChange={v => setPref('font', v)} options={[{value: 'nunito', label: 'Nunito'}, {value: 'system', label: 'System'}]}
         note="Changes the app typeface on this browser."/></>;
     case 'corners': return <Choice<Corners> label="Corner style" value={prefs.corners} onChange={v => setPref('corners', v)} options={[{value: 'default', label: 'Default'}, {value: 'squircle', label: 'Squircle'}]}
       note={typeof CSS !== 'undefined' && CSS.supports('corner-shape', 'squircle') ? 'Squircle uses smooth, continuous corners like iOS app icons.' : 'Squircle isn\'t supported by this browser yet, so default corners are shown.'}/>;
@@ -158,8 +160,10 @@ function parseTerms(value: string): Preferences['paymentTermsDays'] {
   return value === '7' ? 7 : value === '14' ? 14 : value === '60' ? 60 : 30;
 }
 
+/** A labelled single choice: visible title, the options, then what the choice affects. */
 function Choice<T extends string>({label, value, onChange, options, note}: {label: string; value: T; onChange: (v: T) => void; options: ReadonlyArray<{value: T; label: string}>; note: string}) {
-  return <div className="card panel-card"><Segmented label={label} value={value} onChange={onChange} options={options}/><p className="fine-print">{note}</p></div>;
+  return <section className="card panel-card choice-card" aria-label={label}><h2 className="choice-title" aria-hidden="true">{label}</h2>
+    <Segmented label={label} value={value} onChange={onChange} options={options}/><p className="fine-print">{note}</p></section>;
 }
 
 function Info({rows, note}: {rows: ReadonlyArray<readonly [string, string]>; note?: string}) {
@@ -215,7 +219,7 @@ function DemoAutomationHistory() {
   const items = state.data.clients.flatMap(c => c.activity.filter(a => a.kind.startsWith('automation') || a.kind.startsWith('email')).map(a => ({...a, client: c.name})))
     .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30);
   return <div className="card panel-card"><p className="fine-print">Fictional sample data from the demo engine.</p>
-    <ol className="timeline">{items.map((a, i) => <li key={i}><span className="timeline-dot" aria-hidden="true"/><span className="timeline-body"><strong>{a.summary}</strong>
+    <ol className="timeline">{items.map((a, i) => <li key={i}><span className="timeline-dot" aria-hidden="true"/><span className="timeline-body"><strong>{activityText(a.summary)}</strong>
       <small>{a.client}{a.invoice_number ? ' · ' + a.invoice_number : ''} · {formatInstant(a.at, state.data.timezone)}</small></span></li>)}</ol></div>;
 }
 
@@ -287,11 +291,7 @@ function DraftBranding() {
       <h2 id="draft-logo-title">Draft logo</h2>
       <p>Show a logo on personal draft estimates. It stays in this browser for your current account.</p>
       {logo && <img className="draft-brand-logo" src={logo} alt="Draft logo preview"/>}
-      <label className="field"><span className="field-label">Choose a PNG logo</span><input type="file" accept="image/png" disabled={busy} onChange={event => {
-        const file = event.target.files?.[0];
-        event.target.value = '';
-        if (file) void replaceLogo(file);
-      }}/></label>
+      <FilePicker label="Choose a PNG logo" accept="image/png" disabled={busy} hint="PNG up to 2 MB" onFile={file => void replaceLogo(file)}/>
       {draftLogo && <div><button type="button" className="button secondary" disabled={busy} onClick={() => {
         setLogoMessage(saveDraftLogo('') ? 'Draft logo removed.' : 'This browser could not remove the logo.');
       }}>Remove logo</button></div>}
@@ -305,8 +305,8 @@ function Profile({user, onSignIn}: {user: User | null; onSignIn: () => void}) {
   const [name, setName] = useState(initialName);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  if (!user) return <div className="card panel-card"><p>Sign in to edit your profile.</p>
-    {workspace && <button type="button" className="button secondary" onClick={onSignIn}>Sign in</button>}</div>;
+  if (!user) return <SignInPrompt title="Sign in to edit your profile" onSignIn={onSignIn} available={workspace !== null}>
+    Your name appears on your workspace and syncs across your devices.</SignInPrompt>;
   async function save() {
     if (!workspace || busy) return;
     setBusy(true);
@@ -343,7 +343,7 @@ function Report() {
 function Storage({owner}: {owner: string}) {
   const keys = deviceKeysFor(owner);
   const bytes = keys.reduce((n, k) => n + (localStorage.getItem(k)?.length ?? 0) * 2, 0);
-  return <Info rows={[['Items stored', String(keys.length)], ['Approximate size', (bytes / 1024).toFixed(1) + ' KB'], ['Contents', 'Preferences, your unsaved invoice draft and your business details']]} note="The draft can include a client name, notes and line items; business details can include contact and payment details. Both are kept for your account only and removed when you sign out."/>;
+  return <Info rows={[['Items stored', String(keys.length)], ['Approximate size', bytes < 1024 ? 'Less than 1 KB' : Math.round(bytes / 1024).toLocaleString() + ' KB'], ['Contents', 'Preferences, your unsaved invoice draft and your business details']]} note="The draft can include a client name, notes and line items; business details can include contact and payment details. Both are kept for your account only and removed when you sign out."/>;
 }
 
 function ClearData() {
@@ -390,14 +390,11 @@ function DraftBackup({onOpen}: {onOpen: (route: Route) => void}) {
       setMessage('Choose a valid Vayad draft backup under 512 KB.');
     }
   }
-  return <div className="card panel-card">
-    <p>Download the draft you’re editing as JSON, or restore it from a Vayad backup. The file may contain client details and invoice amounts.</p>
-    <div><button type="button" className="button secondary" onClick={download}>Download draft backup</button></div>
-    <label className="field"><span className="field-label">Choose a backup to restore</span><input type="file" accept="application/json,.json" onChange={event => {
-      const file = event.target.files?.[0];
-      if (file) void load(file);
-      event.target.value = '';
-    }}/></label>
+  return <section className="card panel-card" aria-labelledby="draft-backup-title">
+    <h2 id="draft-backup-title">Draft backup</h2>
+    <p>Download the draft you’re editing as a file, or restore one from a Vayad backup. Backups can contain client details and amounts.</p>
+    <div className="button-row"><button type="button" className="button secondary" onClick={download}>Download draft backup</button></div>
+    <FilePicker label="Choose a backup to restore" accept="application/json,.json" hint="A .json file from Download draft backup" onFile={file => void load(file)}/>
     <p role="status" className="field-hint">{message}</p>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title="Restore this draft?" size="sm" description="Restoring will replace the draft currently open on this device.">
       <div className="button-row stretch"><button type="button" className="button secondary" onClick={() => setPending(null)}>Cancel</button>
@@ -408,7 +405,7 @@ function DraftBackup({onOpen}: {onOpen: (route: Route) => void}) {
           onOpen({view: 'invoice-editor'});
         }}>Restore draft</button></div>
     </Dialog>
-  </div>;
+  </section>;
 }
 
 function downloadJson(filename: string, value: unknown) {
@@ -422,7 +419,8 @@ function downloadJson(filename: string, value: unknown) {
 
 function DeviceExport({owner}: {owner: string}) {
   const [error, setError] = useState(false);
-  return <div className="card panel-card"><p>Export this browser’s stored preferences and your current account’s saved device draft.</p>
+  return <section className="card panel-card" aria-labelledby="device-export-title"><h2 id="device-export-title">This device</h2>
+    <p>Export this browser’s stored preferences and your current account’s saved device draft.</p>
     <div><button type="button" className="button secondary" onClick={() => {
       try {
         const data = Object.fromEntries(deviceKeysFor(owner).map(key => [key, localStorage.getItem(key)]));
@@ -432,7 +430,7 @@ function DeviceExport({owner}: {owner: string}) {
         setError(true);
       }
     }}>Export device data</button></div>
-    {error && <p role="alert">Device data could not be read.</p>}</div>;
+    {error && <p role="alert">Device data could not be read.</p>}</section>;
 }
 
 function PersonalExport({user, onSignIn, onOpen}: {user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {

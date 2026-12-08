@@ -198,30 +198,36 @@ test('business settings save only changed fields and keep viewer settings read-o
 test('catalog preferences persist and format drafts at their ISO currency precision', async ({page}) => {
   await page.setViewportSize({width: 320, height: 740});
   await page.goto('/#settings/region');
-  const country = page.getByRole('combobox', {name: 'Country or territory', exact: true});
+  // One field per preference opens a searchable sheet; the field stays inside its card at 320 px.
+  const country = page.getByRole('button', {name: /^Country or territory/});
   await expect(country).toBeVisible();
-  expect(await country.locator('option').count()).toBeGreaterThan(170);
-  expect(await country.evaluate(select => {
-    const card = select.closest('section')!.getBoundingClientRect();
-    const picker = select.getBoundingClientRect();
-    return picker.left > card.left && picker.right < card.right;
+  expect(await country.evaluate(field => {
+    const card = field.closest('section')!.getBoundingClientRect();
+    const box = field.getBoundingClientRect();
+    return box.left > card.left && box.right < card.right;
   })).toBe(true);
-  await page.getByLabel('Search country or territory').fill('Japan');
-  await country.selectOption('JP');
+  await country.click();
+  let sheet = page.getByRole('dialog', {name: 'Country or territory'});
+  await sheet.getByRole('searchbox', {name: 'Search country or territory'}).fill('Japan');
+  await sheet.getByRole('button', {name: /^JP\b/}).click();
+  await expect(sheet).toBeHidden();
+  await expect(country).toContainText('Japan');
   await page.goto('/#settings/language');
-  const language = page.getByRole('combobox', {name: 'Formatting language', exact: true});
-  await expect(language).toBeVisible();
-  expect(await language.locator('option').count()).toBeGreaterThan(170);
-  await page.getByLabel('Search formatting language').fill('Japanese');
-  await language.selectOption('ja');
+  await page.getByRole('button', {name: /^Formatting language/}).click();
+  sheet = page.getByRole('dialog', {name: 'Formatting language'});
+  await sheet.getByRole('searchbox', {name: 'Search formatting language'}).fill('Japanese');
+  await sheet.getByRole('button', {name: /^ja\b/}).click();
   await expect(page.getByText('Vayad’s interface is currently in English.', {exact: false})).toBeVisible();
   await page.goto('/#settings/currency');
-  const currency = page.getByRole('combobox', {name: 'Home currency', exact: true});
-  await expect(currency.locator('option[value=XAU]')).toBeDisabled();
-  await page.getByLabel('Search home currency').fill('Kuwaiti');
-  await currency.selectOption('KWD');
+  const currency = page.getByRole('button', {name: /^Home currency/});
+  await currency.click();
+  sheet = page.getByRole('dialog', {name: 'Home currency'});
+  await sheet.getByRole('searchbox', {name: 'Search home currency'}).fill('XAU');
+  await expect(sheet.getByRole('button', {name: /^XAU\b/})).toBeDisabled();
+  await sheet.getByRole('searchbox', {name: 'Search home currency'}).fill('Kuwaiti');
+  await sheet.getByRole('button', {name: /^KWD\b/}).click();
   await page.reload();
-  await expect(currency).toHaveValue('KWD');
+  await expect(currency).toContainText('KWD');
   await page.goto('/#invoices/new');
   await page.getByRole('button', {name: /^Edit line 1:/}).click();
   await page.getByLabel('Unit price 1').fill('1234.567');

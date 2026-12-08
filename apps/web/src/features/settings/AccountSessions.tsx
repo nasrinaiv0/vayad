@@ -1,14 +1,15 @@
 import {useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../../components/ui/Dialog';
+import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {workspace} from '../../utils/supabase/client';
 
 export function AccountSessions({user, onSignIn}: {user: User | null; onSignIn: () => void}) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  if (!user || !workspace) return <div className="card panel-card"><p>Sign in to manage your sessions.</p>
-    {workspace && <div><button type="button" className="button secondary" onClick={onSignIn}>Sign in</button></div>}</div>;
+  if (!user || !workspace) return <SignInPrompt title="Sign in to review your sessions" onSignIn={onSignIn} available={workspace !== null}>
+    See where you’re signed in and sign out of devices you no longer use.</SignInPrompt>;
 
   async function revokeOtherSessions() {
     if (!workspace || busy) return;

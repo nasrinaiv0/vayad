@@ -518,3 +518,76 @@
   .signin-step, .otp-mail, .otp-mail i, .otp-cell b, .otp-done, .phase-error .otp-cells, .phase-success .otp-cell, .phase-verifying .otp-cell, .button.is-sending::after { animation: none; }
   .otp-done path { stroke-dashoffset: 0; animation: none; }
 }
+
+
+/* ---- Search picker ------------------------------------------------------------------------ */
+.picker-field {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: max(44px, var(--control)); width: 100%;
+  padding: 0 12px 0 14px; border-radius: var(--radius-md); border: var(--line) solid var(--hairline-strong);
+  background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer;
+  transition: border-color .15s ease, transform .15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.picker-field:hover { border-color: var(--text-2); }
+.picker-field:active { transform: scale(0.99); }
+.picker-field:focus-visible { outline: none; border-color: var(--text-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 22%, transparent); }
+.picker-field:disabled { opacity: .55; cursor: not-allowed; }
+.picker-field > span { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.picker-field b { font-family: var(--font-mono); font-size: 0.875rem; font-weight: 600; letter-spacing: 0.02em; }
+.picker-field b + span { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker { display: grid; gap: 10px; }
+.picker-list { display: grid; max-height: min(52dvh, 420px); overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px; }
+.picker-option {
+  display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px;
+  border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer;
+}
+.picker-option:hover:not(:disabled), .picker-option:focus-visible { background: var(--hairline); outline: none; }
+.picker-option:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.picker-option[aria-current='true'] { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.picker-option:disabled { color: var(--muted); cursor: not-allowed; }
+.picker-code { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600; color: var(--text-2); }
+.picker-name { display: grid; gap: 1px; min-width: 0; font-size: 0.9375rem; }
+.picker-name small { color: var(--muted); font-size: 0.75rem; }
+.picker-empty { padding: 18px 4px; }
+
+/* ---- Signed-out prompt and file picker ---------------------------------------------------- */
+.signin-prompt { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-3) var(--space-3); }
+.signin-prompt-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-text); }
+.signin-prompt-copy { display: grid; gap: 4px; min-width: 0; }
+.signin-prompt-copy h2 { font-size: 1rem; font-weight: 650; letter-spacing: -0.01em; }
+.signin-prompt-copy p { color: var(--text-2); font-size: 0.875rem; line-height: 1.5; max-width: 52ch; }
+.signin-prompt > .button-row, .signin-prompt > .fine-print { grid-column: 1 / -1; }
+.file-picker { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); min-width: 0; }
+.file-picker-button { gap: 8px; cursor: pointer; }
+.file-picker-button:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.file-picker-button.is-disabled { opacity: .5; cursor: not-allowed; }
+.file-picker-name { min-width: 0; color: var(--muted); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice-card { gap: var(--space-3); }
+.choice-title, .panel-card > h2 { font-size: 0.9375rem; font-weight: 650; letter-spacing: -0.01em; }
+
+/* Selects: one look on every platform. iOS Safari draws its indicator inside the end padding, so
+   long values (e.g. "Consulting & advisory") ran under it; the chevron is now drawn here (gradients,
+   allowed by the CSP) and its space is reserved, with an ellipsis for anything longer. */
+.field select, .clause select {
+  appearance: none; -webkit-appearance: none;
+  padding-inline-end: 38px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 52%, calc(100% - 15px) 52%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+.field select:disabled, .clause select:disabled { opacity: .6; }
+
+/* Single-column grids size their track to minmax(0, 1fr): an implicit auto track grows to the widest
+   option text of any select inside and pushed controls past the card edge on phones. */
+.panel-card, .form-stack, .form-card, .studio, .step, .clauses { grid-template-columns: minmax(0, 1fr); }
+.signin-prompt { grid-template-columns: auto minmax(0, 1fr); }
+.field input, .field select, .field textarea { min-width: 0; max-width: 100%; }
+.clause select { min-width: 0; flex-basis: 160px; }
+.signin-error {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; padding: 10px 12px;
+  border-radius: var(--radius-md); background: var(--danger-bg); color: var(--danger); font-size: 0.875rem; line-height: 1.45;
+  animation: signin-error-in 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.signin-error > svg { margin-top: 1px; }
+@keyframes signin-error-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .signin-error { animation: none; } }
