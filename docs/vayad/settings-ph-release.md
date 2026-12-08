@@ -52,3 +52,12 @@ Chromium checked mobile scroll-under geometry, the last actionable control, redu
 | Accessibility | Test keyboard and screen reader completion of sign-in, draft recovery, manual entry, review and export. Include focus, contrast, motion restrictions, mobile text scaling and native assistive technologies. Counsel confirms applicable market obligations. | Claude Opus and independent accessibility reviewer | [WCAG 2.2](https://www.w3.org/TR/WCAG22/) |
 
 Policy text remains a review draft until the corresponding review is recorded.
+
+
+The Settings API exposes version `2026-12-08-review.5` with the
+`review-draft` status. The version covers draft-only boundaries,
+template and PDF sharing, personal summary calculations, opt-in generic
+AI help, provider roles, and records retention. Before an approved
+policy publication, reconcile it against deployed data flows, populate
+the controller contact and processing details, review billing and closure
+terms, and record qualified Philippine counsel and privacy officer approval.

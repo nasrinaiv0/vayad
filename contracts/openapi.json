@@ -176,6 +176,20 @@
         "title": "AnyOf",
         "type": "object"
       },
+      "ApiErrorDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ApiErrorDetail",
+        "type": "object"
+      },
       "AssistantReply": {
         "additionalProperties": false,
         "properties": {
@@ -318,6 +332,11 @@
           "payments_live": {
             "const": false,
             "title": "Payments Live",
+            "type": "boolean"
+          },
+          "personal_summary_configured": {
+            "default": false,
+            "title": "Personal Summary Configured",
             "type": "boolean"
           },
           "verified_identity": {
@@ -2617,6 +2636,48 @@
         "title": "Palette",
         "type": "object"
       },
+      "PersonalCurrencySummary": {
+        "additionalProperties": false,
+        "properties": {
+          "complete_count": {
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Complete Count",
+            "type": "integer"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "legacy_count": {
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Legacy Count",
+            "type": "integer"
+          },
+          "provisional_total": {
+            "anyOf": [
+              {
+                "pattern": "^(0|[1-9][0-9]{0,15})([.][0-9]{1,4})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisional Total"
+          }
+        },
+        "required": [
+          "currency",
+          "complete_count",
+          "legacy_count",
+          "provisional_total"
+        ],
+        "title": "PersonalCurrencySummary",
+        "type": "object"
+      },
       "PersonalRecordsPage": {
         "additionalProperties": false,
         "properties": {
@@ -2695,6 +2756,43 @@
           "next_after"
         ],
         "title": "PersonalRecordsPage",
+        "type": "object"
+      },
+      "PersonalSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "currencies": {
+            "items": {
+              "$ref": "#/components/schemas/PersonalCurrencySummary"
+            },
+            "maxItems": 165,
+            "title": "Currencies",
+            "type": "array"
+          },
+          "personal_client_count": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Personal Client Count",
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "starts_at",
+          "personal_client_count",
+          "currencies"
+        ],
+        "title": "PersonalSummary",
         "type": "object"
       },
       "Policy": {
@@ -2781,8 +2879,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-07-review.4",
-            "default": "2026-12-07-review.4",
+            "const": "2026-12-08-review.5",
+            "default": "2026-12-08-review.5",
             "title": "Version",
             "type": "string"
           }
@@ -4750,6 +4848,82 @@
         "summary": "Export Records"
       }
     },
+    "/api/v1/personal/summary": {
+      "get": {
+        "description": "Read a private provisional summary of current personal draft revisions by currency.",
+        "operationId": "getPersonalSummary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "30d",
+              "enum": [
+                "7d",
+                "30d",
+                "90d"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Unsupported period or summary exceeds the bounded window"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Personal Summary"
+      }
+    },
     "/api/v1/settings/catalog": {
       "get": {
         "description": "Provide standardized locale and currency choices independently of release eligibility.",
@@ -4928,6 +5102,7 @@
     },
     "/api/v1/templates/{template_id}/draft.pdf": {
       "post": {
+        "description": "Export a provisional PDF from canonical draft content or the legacy simple draft.",
         "operationId": "exportDraftPdf",
         "parameters": [
           {
@@ -4958,7 +5133,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/InvoiceDraft"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DraftContent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/InvoiceDraft"
+                  }
+                ],
+                "title": "Draft"
               }
             }
           },
@@ -4967,19 +5150,84 @@
         "responses": {
           "200": {
             "content": {
-              "application/pdf": {}
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Verified workspace session required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Active premium subscription required for the selected design"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Template unavailable"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Draft exceeds the upload limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "JSON required"
           },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ApiErrorDetail"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid draft, or use browser print for this text or design"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "PDF export temporarily unavailable"
           }
         },
         "summary": "Draft Pdf",

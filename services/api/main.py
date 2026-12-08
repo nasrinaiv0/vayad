@@ -38,6 +38,8 @@ from .personal_drafts import (
     configured_database_url,
     privacy_configured,
     records_router,
+    summary_configured,
+    summary_router,
 )
 from .personal_drafts import router as personal_drafts_router
 from .recurring_runtime import router as recurring_runtime_router
@@ -103,6 +105,9 @@ class SecurityHeaders:
             raise
 
 
+DRAFT_PDF_PATH = re.compile(r"/api/v1/templates/VAY-[0-9]{3}/draft[.]pdf")
+
+
 class BoundedRequests:
     """Bound streaming JSON without trusting the advertised content length."""
     def __init__(self, app: ASGIApp) -> None:
@@ -119,7 +124,9 @@ class BoundedRequests:
         ):
             await JSONResponse({"detail": "JSON required"}, 415)(scope, receive, send)
             return
-        limit = MAX_SNAPSHOT_BYTES if scope["path"].startswith(f"{DRAFTS_PATH}/") else 16_384
+        path = scope["path"]
+        limit = (MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
+                 or DRAFT_PDF_PATH.fullmatch(path) else 16_384)
         body = bytearray()
         while True:
             message = await receive()
@@ -149,6 +156,7 @@ app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
 app.include_router(recurring_runtime_router)
 app.include_router(records_router)
 app.include_router(collection_router)
+app.include_router(summary_router)
 allowed_hosts = ["localhost", "127.0.0.1"]
 if os.getenv("VERCEL") == "1":
     host_keys = ["VERCEL_URL", "VERCEL_BRANCH_URL"]
@@ -226,6 +234,7 @@ class Capabilities(StrictModel):
     demo_fixtures: bool
     complete_drafts_configured: bool
     draft_privacy_configured: bool
+    personal_summary_configured: bool = False
 
 
 class SettingsProvider(StrictModel):
@@ -252,7 +261,8 @@ def capabilities(request: Request) -> Capabilities:
                         ai_assistant=verified_identity and assistant_configured(), voice_input=False, document_scan=False,
                         verified_identity=verified_identity, demo_fixtures=demo_enabled(),
                         complete_drafts_configured=verified_identity and bool(configured_database_url()),
-                        draft_privacy_configured=verified_identity and privacy_configured())
+                        draft_privacy_configured=verified_identity and privacy_configured(),
+                        personal_summary_configured=verified_identity and summary_configured())
 
 
 @app.get("/api/v1/settings/status", operation_id="getSettingsStatus")

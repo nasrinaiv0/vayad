@@ -251,13 +251,13 @@ def _http_result(transport: Transport, url: str, token: str, body: bytes,
             pid = response.get("id") if isinstance(response, dict) else None
             if isinstance(pid, str) and pid:
                 return Accepted(pid)
-        except ValueError:
+        except (ValueError, RecursionError):
             pass
         return Ambiguous("provider acknowledgement did not include a message identifier")
     if status == 429:
         retry = next((v.strip() for k, v in headers.items() if k.lower() == "retry-after"), "")
         return Transient(f"provider {status}", int(retry) if retry.isdigit() else None)
-    if status == 408 or status >= 500 or 200 <= status < 300:
+    if status == 408 or status >= 500 or 200 <= status < 400:
         return Ambiguous(f"provider response did not confirm the outcome ({status})")
     if status in (401, 403):
         return Permanent("authorization revoked or insufficient", bounce=False)

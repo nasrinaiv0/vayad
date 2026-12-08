@@ -3,28 +3,26 @@ import json
 from collections import Counter
 from decimal import ROUND_HALF_UP, Decimal
 from hashlib import sha256
-from html import escape
-from io import BytesIO
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import Field, StringConstraints, model_validator
-from reportlab.lib import colors  # type: ignore[import-untyped]
-from reportlab.lib.pagesizes import A4, landscape  # type: ignore[import-untyped]
-from reportlab.lib.styles import ParagraphStyle  # type: ignore[import-untyped]
-from reportlab.platypus import (  # type: ignore[import-untyped]
-    KeepTogether,
-    Paragraph,
-    SimpleDocTemplate,
-    Spacer,
-    Table,
-    TableStyle,
-)
 
 from .auth import Identity, VerifiedPrincipal
-from .domain import DraftQuote, Line, MarketCurrency, StrictModel, calculate, quantum
+from .domain import (
+    ApiErrorDetail,
+    DraftQuote,
+    Line,
+    MarketCurrency,
+    StrictModel,
+    calculate,
+    quantum,
+)
+from .draft_snapshots import DraftContent, DraftParty
+from .invoicing import TotalsError, compute_totals
+from .pdf_document import Orientation, PdfDocument, PdfUnavailable, UnsupportedPdf, render_document
 
 ROOT = Path(__file__).resolve().parents[2] / "contracts" / "templates"
 MANIFEST_SHA = "35bf4cc96fe2faced228feeb2e0a385a8458dd268b261a24a5b1f7f175379e4a"
@@ -75,7 +73,6 @@ if (
 AVAILABLE = {x.id: x for x in source if x.id in registry.designs}
 
 
-Orientation = Literal["portrait", "landscape"]
 Text = Annotated[str, StringConstraints(min_length=1, max_length=120, pattern=r"^[ -~]+$")]
 Notes = Annotated[str, StringConstraints(max_length=500, pattern=r"^[ -~]*$")]
 
@@ -168,67 +165,77 @@ def fictional_draft() -> InvoiceDraft:
 
 
 def render_pdf(preview: Preview) -> bytes:
-    """Bounded text-only export: no external assets or user markup."""
-    buf = BytesIO()
-    doc = SimpleDocTemplate(
-        buf, pagesize=A4 if preview.orientation == "portrait" else landscape(A4),
-        leftMargin=42, rightMargin=42, topMargin=42, bottomMargin=42,
-        title="Vayad draft invoice", author="Vayad")
-    accent = colors.HexColor(preview.template.design.accent)
-    layout = preview.template.design.layout
-    pale = colors.HexColor("#F0F3F7")
-    base = ParagraphStyle("body", fontName="Helvetica", fontSize=10, leading=15,
-                          textColor=colors.HexColor("#182333"), splitLongWords=True)
-    heading = ParagraphStyle("heading", parent=base,
-                             fontName="Times-Roman" if layout in ("editorial", "luxury")
-                             else "Helvetica", fontSize=29, leading=35, textColor=accent)
-    small = ParagraphStyle("small", parent=base, fontSize=9)
-    white = ParagraphStyle("white", parent=base, fontName="Helvetica-Bold",
-                           textColor=colors.white)
-    number = ParagraphStyle("number", parent=base, alignment=2)
+    draft = preview.draft
+    return render_document(PdfDocument(
+        preview.orientation, preview.template.name, preview.template.design.layout,
+        preview.template.design.accent, draft.seller, draft.client,
+        [("Reference: " + draft.reference, "Currency: " + draft.currency)],
+        ("Description", "Qty", "Unit price", "Amount"), (.42, .14, .22, .22),
+        [(line.description, line.quantity, line.unit_price, total)
+         for line, total in zip(draft.items, preview.line_totals, strict=True)],
+        [("Subtotal", draft.currency + " " + preview.subtotal),
+         ("Manual tax", draft.currency + " " + preview.tax),
+         ("Draft total", draft.currency + " " + preview.total)],
+        [("Notes", draft.notes or "No additional notes.")],
+    ))
 
-    def p(text: str, style: ParagraphStyle = base) -> Paragraph:
-        return Paragraph(escape(text), style)
 
-    def table(rows: list[list[Paragraph]], widths: list[float],
-              commands: list[tuple], repeat: int = 0) -> Table:  # type: ignore[type-arg]
-        result = Table(rows, colWidths=widths, repeatRows=repeat, hAlign="LEFT")
-        result.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
-                                    ("TOPPADDING", (0, 0), (-1, -1), 9),
-                                    ("BOTTOMPADDING", (0, 0), (-1, -1), 9)] + commands))
-        return result
+def _party_text(party: DraftParty | None, fallback_name: str = "") -> str:
+    if party is None:
+        return fallback_name
+    details = [party.name or fallback_name, party.address, party.email, party.phone, party.website]
+    if party.tax_id:
+        details.append("Tax ID: " + party.tax_id)
+    return "\n".join(filter(None, details))
 
-    d = preview.draft
-    width = doc.width
-    story = []
-    if layout in ("luxury", "geometric", "sidebar"):
-        story.extend([table([[p("VAYAD  /  " + preview.template.name.upper(), white)]],
-                            [width], [("BACKGROUND", (0, 0), (-1, -1), accent)]),
-                      Spacer(1, 18)])
-    story.extend([p("INVOICE / DRAFT", heading), p("PROVISIONAL | NOT A TAX INVOICE", small),
-                  Spacer(1, 18)])
-    story.extend([table([[p("FROM", small), p("BILL TO", small)],
-                         [p(d.seller), p(d.client)],
-                         [p("Reference: " + d.reference), p("Currency: " + d.currency)]],
-                        [width / 2, width / 2],
-                        [("BACKGROUND", (0, 0), (-1, -1), pale)]), Spacer(1, 22)])
-    rows = [[p(x, white) for x in ("Description", "Qty", "Unit price", "Amount")]]
-    for line, amount in zip(d.items, preview.line_totals, strict=True):
-        rows.append([p(line.description), p(line.quantity, number),
-                     p(line.unit_price, number), p(amount, number)])
-    story.extend([table(rows, [width * x for x in (.42, .14, .22, .22)],
-                        [("BACKGROUND", (0, 0), (-1, 0), accent),
-                         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, pale])], 1),
-                  Spacer(1, 20)])
-    totals = table([[p("Subtotal"), p(d.currency + " " + preview.subtotal, number)],
-                    [p("Manual tax"), p(d.currency + " " + preview.tax, number)],
-                    [p("Draft total", white), p(d.currency + " " + preview.total, white)]],
-                   [width * .5, width * .5],
-                   [("BACKGROUND", (0, -1), (-1, -1), accent)])
-    story.extend([KeepTogether([totals]), Spacer(1, 18), p("Notes", small),
-                  p(d.notes or "No additional notes.")])
-    doc.build(story)
-    return buf.getvalue()
+
+def complete_document(entry: Source, draft: DraftContent, orientation: Orientation) -> PdfDocument:
+    invoice = draft.invoice
+    totals = compute_totals(invoice)
+    style = registry.designs[entry.id]
+    rows: list[tuple[str, ...]] = []
+    for line, total in zip(invoice.items, totals.lines, strict=True):
+        descriptions = [line.description]
+        if line.unit:
+            descriptions.append("Unit: " + line.unit)
+        if line.discount_amount is not None:
+            descriptions.append("Fixed discount")
+        elif Decimal(line.discount_percent):
+            descriptions.append("Discount at " + line.discount_percent + "%")
+        if Decimal(line.tax_percent) or line.tax_inclusive:
+            mode = "Tax included at " if line.tax_inclusive else "Tax at "
+            descriptions.append(mode + line.tax_percent + "%")
+        rows.append(("\n".join(descriptions), line.quantity, line.unit_price, total.discount,
+                     total.tax, total.total))
+    details = [
+        (f"Draft: {draft.draft_number}" if draft.draft_number else "",
+         f"Reference: {draft.reference}" if draft.reference else ""),
+        (f"Issue date: {invoice.issue_date}", f"Due date: {invoice.due_date}"),
+        (f"Currency: {invoice.currency}", f"Payment terms: {draft.payment_terms_days} days"),
+    ]
+    presentation = draft.presentation
+    seller = _party_text(draft.sender)
+    if presentation:
+        label = presentation.sender_label
+        if draft.sender and draft.sender.name == label:
+            label = ""
+        seller = "\n".join(filter(None, (label, seller, presentation.tagline)))
+    sections = [("Terms", invoice.terms), ("Notes", invoice.notes),
+                ("Payment instructions", draft.payment_instructions or "")]
+    sections.extend((draft.custom_fields or {}).items())
+    amounts = [
+        ("Subtotal", totals.subtotal), ("Discounts", totals.discount_total),
+        ("Before tax", totals.taxable_total), ("Tax", totals.tax_total), ("Draft total", totals.total),
+    ]
+    return PdfDocument(
+        orientation, entry.name, style.layout, style.accent, seller,
+        _party_text(draft.customer, draft.client_name), details,
+        ("Description", "Qty", "Unit price", "Discount", "Tax", "Amount"),
+        (.32, .10, .145, .145, .125, .165), rows,
+        [(label, f"{invoice.currency} {value}") for label, value in amounts],
+        [(label, value) for label, value in sections if value],
+        logo_png=presentation.logo_png if presentation else None, embedded_typeface=True,
+    )
 
 
 router = APIRouter(prefix="/api/v1/templates", tags=["draft templates"])
@@ -252,8 +259,8 @@ def apply_template(template_id: str, user: Identity) -> Selection:
     return selection(entry, user)
 
 
-def pdf_response(preview: Preview) -> Response:
-    return Response(render_pdf(preview), media_type="application/pdf", headers={
+def pdf_response(pdf: bytes) -> Response:
+    return Response(pdf, media_type="application/pdf", headers={
         "Content-Disposition": 'attachment; filename="vayad-draft.pdf"',
         "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
     })
@@ -266,13 +273,47 @@ def sample_pdf(template_id: str, user: Identity,
     entry = entry_for(template_id)
     if entry.tier == "premium":
         authorize(entry, user)
-    return pdf_response(make_preview(entry, fictional_draft(), orientation, user))
+    return pdf_response(render_pdf(make_preview(entry, fictional_draft(), orientation, user)))
 
 
-@router.post("/{template_id}/draft.pdf", operation_id="exportDraftPdf",
-             responses={200: {"content": {"application/pdf": {}}}}, response_class=Response)
-def draft_pdf(template_id: str, draft: InvoiceDraft, user: Identity,
-              orientation: Orientation = "portrait") -> Response:
+def _authorize_draft_export(template_id: str, user: Identity) -> Source:
     entry = entry_for(template_id)
     authorize(entry, user)
-    return pdf_response(make_preview(entry, draft, orientation, user))
+    return entry
+
+
+@router.post("/{template_id}/draft.pdf", operation_id="exportDraftPdf", responses={
+    200: {"content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}},
+    **{
+        code: {"description": description, "model": ApiErrorDetail}
+        for code, description in {
+            401: "Verified workspace session required",
+            403: "Active premium subscription required for the selected design",
+            404: "Template unavailable",
+            413: "Draft exceeds the upload limit",
+            415: "JSON required",
+            422: "Invalid draft, or use browser print for this text or design",
+            503: "PDF export temporarily unavailable",
+        }.items()
+    },
+}, response_class=Response)
+def draft_pdf(draft: DraftContent | InvoiceDraft, user: Identity,
+              entry: Annotated[Source, Depends(_authorize_draft_export)],
+              orientation: Orientation = "portrait") -> Response:
+    """Export a provisional PDF from canonical draft content or the legacy simple draft."""
+    if isinstance(draft, InvoiceDraft):
+        return pdf_response(render_pdf(make_preview(entry, draft, orientation, user)))
+
+    if draft.presentation and draft.presentation.design:
+        if user is None or not user.premium:
+            raise HTTPException(403, "Active premium subscription required")
+        # The browser is the renderer for custom vector designs. Do not silently alter them.
+        raise HTTPException(422, "Use browser print for this custom design")
+    try:
+        return pdf_response(render_document(complete_document(entry, draft, orientation)))
+    except TotalsError:
+        raise HTTPException(422, "Invalid complete draft totals") from None
+    except UnsupportedPdf as exc:
+        raise HTTPException(422, str(exc)) from None
+    except PdfUnavailable:
+        raise HTTPException(503, "PDF export temporarily unavailable") from None

@@ -16,7 +16,7 @@ class PolicySection(StrictModel):
 
 class PolicyDraft(StrictModel):
     title: str
-    version: Literal["2026-12-07-review.4"] = "2026-12-07-review.4"
+    version: Literal["2026-12-08-review.5"] = "2026-12-08-review.5"
     status: Literal["review-draft"] = "review-draft"
     sections: list[PolicySection]
 
@@ -82,6 +82,16 @@ DOCUMENTS: dict[DocumentId, PolicyDraft] = {
             "a schedule stops future copies. Existing drafts and run history remain available. "
             "Creating a draft does not send it, issue it, or collect payment. Any connected "
             "service requires its own authorization and may have separate terms.")),
+        PolicySection(heading="Plans and charges", body=(
+            "Premium designs may be available to preview. A preview does not start a "
+            "subscription, and no payment is collected by opening a plan comparison. "
+            "An available subscription must disclose its price, renewal schedule, applicable "
+            "trial terms, cancellation process and purchase provider before confirmation.")),
+        PolicySection(heading="Changes and account closure", body=(
+            "Download the records you are entitled to keep before requesting account deletion. "
+            "Account closure requests are reviewed with the appropriate workspace permissions "
+            "and any required records or legal holds. Shared workspace records may follow a "
+            "different process from a personal account.")),
         PolicySection(heading="Before these terms take effect", body=(
             "This review draft awaits approval of the contracting entity, service contact, "
             "commercial terms, termination and dispute process. Any final terms must preserve "
@@ -93,6 +103,12 @@ DOCUMENTS: dict[DocumentId, PolicyDraft] = {
             "access permissions, including two-factor authentication where applicable. On "
             "supported Apple devices, App Lock uses system authentication. Vayad does not "
             "receive the biometric information used to unlock the device.")),
+        PolicySection(heading="Hosting and identity providers", body=(
+            "Vayad uses Vercel to host the app and API and Supabase for authentication and cloud "
+            "data services. If a supported external sign-in option is available and you choose it, "
+            "the selected provider handles its sign-in and returns the account information needed "
+            "for the connection. Vayad uses request identifiers, operation names, status and duration "
+            "to investigate reliability and security problems.")),
         PolicySection(heading="Drafts, client records and profiles", body=(
             "Drafts can include customer names, notes, line items, prices, discounts and tax "
             "inputs. The calculation service processes the inputs you submit. Your browser "
@@ -101,6 +117,23 @@ DOCUMENTS: dict[DocumentId, PolicyDraft] = {
             "available, they may also store party details, dates, descriptions, branding and "
             "other saved invoice fields. Profiles may contain business contacts, a logo, a "
             "tax identifier and optional payment instructions or bank details.")),
+        PolicySection(heading="PDF export and sharing", body=(
+            "If you request a Vayad-generated PDF, Vayad processes the draft fields and any prepared "
+            "logo needed to render that file. Browser print is also available on supported clients. "
+            "Downloaded and shared copies can contain customer and payment instructions. Review "
+            "what you share and keep any copies in a location you are authorized to use.")),
+        PolicySection(heading="Personal dashboard", body=(
+            "When available, your personal dashboard reads your current private draft revisions "
+            "and counts records. It groups provisional amounts by currency and counts older "
+            "incomplete drafts separately. These figures do not represent amounts collected, "
+            "issued tax invoices or balances payable by clients.")),
+        PolicySection(heading="Assistant and AI providers", body=(
+            "Aries can provide on-device suggestions. If optional provider help is enabled and "
+            "you use a supported help action, Vayad sends a fixed, generic help topic through "
+            "approved OpenRouter routing that requires zero retention. This route does not send "
+            "your typed message, customer records, dates, financial inputs, bank details or "
+            "credentials to the model. Aries cannot issue an invoice, send an email or collect "
+            "payment from a help response.")),
         PolicySection(heading="Optional design generation", body=(
             "When the optional design generator is available and you request a design, Vayad "
             "sends the use type, business category, style and selected brand colors under its "
@@ -138,6 +171,11 @@ DOCUMENTS: dict[DocumentId, PolicyDraft] = {
             "that use them. Independently saved copies remain. Vayad retains record identifiers "
             "while the account exists to prevent a delayed save from restoring deleted draft "
             "content. Copies in backups and files you download follow their own retention.")),
+        PolicySection(heading="Backups and signed-out devices", body=(
+            "Signing out ends access in the app. Use device settings to clear locally retained "
+            "records where supported. Active storage, signed-out devices, downloaded copies "
+            "and backups can retain different records. There is no promise of immediate backup "
+            "erasure while an approved backup schedule or legal hold applies.")),
         PolicySection(heading="Retention and deletion decisions", body=(
             "Some records may need to remain for legal obligations, disputes or another "
             "applicable exception. Before launch, Vayad must approve record-specific "

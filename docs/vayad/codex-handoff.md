@@ -21,6 +21,18 @@ Use synthetic inputs and a captured transport to verify privacy, disabled admiss
 quotas, closed output validation and redacted logs. Record live activation and provider budget
 acceptance separately. Keep the frontend contract and on-device flow available.
 
+## Current Codex work
+
+Base: PR #22 at `955baa946e2d4795e80de5b285ac9d05e97a063a`. CX7 adds a
+complete-draft export through the existing template renderer, sharing the
+snapshot schema and exact calculator. It applies the same verified-session
+and entitlement guards, embeds only the validated prepared PNG, disables
+cache, and accepts no caller totals. Verify multi-page output, Unicode glyph
+coverage, authorization, allocation/rounding display, and generated contracts
+with synthetic data before publication. Use browser print for unsupported
+scripts or presentation variants. CX9 uses the current personal session
+and stored revisions to return a bounded, currency-separated draft summary.
+
 ## Queue
 
 | ID | Priority | Status | What Codex implements | Frontend hook (Claude) | Acceptance |
@@ -31,9 +43,9 @@ acceptance separately. Keep the frontend contract and on-device flow available.
 | CX4 | P1 | Source reviewed | `GET /api/v1/designs/collection` returns the checked-in `BUILT_IN` values. The public handler performs no database or provider calls. Web premium access and applying a design remain covered by CX6. | The Premium hero and gallery consume the read-only preview catalog. | Preserve the public catalog response and verify featured previews on the release candidate. |
 | CX5 | P1 | Owner/Codex (C14) | **Environment.** Set `VAYAD_SUPABASE_PUBLISHABLE_KEY` to the `sb_publishable_…` key (it holds an image URL); rename `VAYAD_OPENROUTER_MODEL` to `VAYAD_OPENROUTER_MODELS` or remove it. | None; the same-project fallback in `auth.py` (`ca92449`) covers identity until fixed. | Variable corrected; fallback can then be removed or kept by Codex decision. |
 | CX6 | P2 | Open (C6) | **Template entitlements.** Server check for premium templates (preview vs. use). | `TemplateLibrary.tsx` shows previews and free samples only. | Premium use gated server-side by CX1. |
-| CX7 | P1 | Open (C3) | **Complete-draft PDF renderer.** Unicode, per-line discounts and taxes, premium designs; totals equal to the snapshot. Today's `draft.pdf` is ASCII-only, single tax rate, no discounts. | Share panel saves PDFs through the print dialog; would add file download and native file share. | PDF totals equal server totals; 50-line and Unicode fixtures. |
+| CX7 | P1 | Complete-draft PDF API implemented; app integration pending (C3) | The existing `exportDraftPdf` handles canonical `DraftContent`, preserves the legacy input, and uses server totals. Supports authorized catalog styles and the embedded font's scripts. Browser print covers custom vector designs and additional scripts. | In the share panel, consume typed PDF bytes for web download or native file share. | 50-line Unicode and exact totals verified locally; validate real share paths and visual fidelity on supported devices. [Contract](complete-draft-handoff.md#complete-draft-pdf-download) |
 | CX8 | P1 | Open (C4) | **Payment link and QR contract** with provider acceptance; status only from the verified ledger. | Invoice detail and share panel; QR only from a server-generated destination. | No client-generated payment URLs; paid status never from a redirect. |
-| CX9 | P2 | Open (C5) | **Personal dashboard aggregates** per currency. | Home shows honest empty or unavailable figures. | Authorized aggregate API. |
+| CX9 | P2 | Implemented candidate; database and UI acceptance pending (C5) | `GET /api/v1/personal/summary` derives current provisional drafts and counts by currency under verified personal session/MFA. The capability defaults off. | Use the [personal summary contract](complete-draft-handoff.md#personal-home-summary) in Home. | Synthetic restore and two-account isolation passed. Approve the private SQL, configuration, and accurate UI labels before enabling. |
 | CX10 | P3 | Implemented and tested (C10) | `services/api/engine.py` labels sample email acceptance as the sample email service. | Keep `activityText()` in `lib/format.ts` while historical summaries may still use the older adapter label. | Synthetic collection test confirms the label and existing delivery semantics. |
 | CX11 | P2 | Open (C9) | **Supabase browser client size:** agree a deferral or slimmer client without weakening sessions (entry chunk 675 kB, auth-js dominant). | Claude measures LCP before and after. | Smaller entry chunk, unchanged session security. |
 | CX12 | P0 | Owner/Codex (C1, C2, C11, C8) | Migration rollout incl. complete-draft storage; hosted identity acceptance (OTP, Google/Apple, MFA); production email delivery ("We can't send sign-in emails right now" on the owner's phone); `main` branch protection. | UI ready and gated by capabilities. | As in the completion record. |

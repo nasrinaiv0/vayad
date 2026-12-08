@@ -303,6 +303,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/personal/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Personal Summary
+         * @description Read a private provisional summary of current personal draft revisions by currency.
+         */
+        get: operations["getPersonalSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/catalog": {
         parameters: {
             query?: never;
@@ -420,7 +440,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Draft Pdf */
+        /**
+         * Draft Pdf
+         * @description Export a provisional PDF from canonical draft content or the legacy simple draft.
+         */
         post: operations["exportDraftPdf"];
         delete?: never;
         options?: never;
@@ -495,6 +518,11 @@ export interface components {
         "AnyOf-Output": {
             /** Any */
             any: (components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Output"] | components["schemas"]["AnyOf-Output"] | components["schemas"]["Not-Output"])[];
+        };
+        /** ApiErrorDetail */
+        ApiErrorDetail: {
+            /** Detail */
+            detail: string;
         };
         /** AssistantReply */
         AssistantReply: {
@@ -571,6 +599,11 @@ export interface components {
              * @constant
              */
             payments_live: false;
+            /**
+             * Personal Summary Configured
+             * @default false
+             */
+            personal_summary_configured: boolean;
             /** Verified Identity */
             verified_identity: boolean;
             /**
@@ -1447,6 +1480,17 @@ export interface components {
             /** Secondary */
             secondary: string;
         };
+        /** PersonalCurrencySummary */
+        PersonalCurrencySummary: {
+            /** Complete Count */
+            complete_count: number;
+            /** Currency */
+            currency: string;
+            /** Legacy Count */
+            legacy_count: number;
+            /** Provisional Total */
+            provisional_total: string | null;
+        };
         /** PersonalRecordsPage */
         PersonalRecordsPage: {
             /** Next After */
@@ -1464,6 +1508,23 @@ export interface components {
              * @constant
              */
             version: 2;
+        };
+        /** PersonalSummary */
+        PersonalSummary: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Currencies */
+            currencies: components["schemas"]["PersonalCurrencySummary"][];
+            /** Personal Client Count */
+            personal_client_count: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /** Policy */
         Policy: {
@@ -1523,10 +1584,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-07-review.4
+             * @default 2026-12-08-review.5
              * @constant
              */
-            version: "2026-12-07-review.4";
+            version: "2026-12-08-review.5";
         };
         /** PolicySection */
         PolicySection: {
@@ -2775,6 +2836,64 @@ export interface operations {
             };
         };
     };
+    getPersonalSummary: {
+        parameters: {
+            query?: {
+                period?: "7d" | "30d" | "90d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalSummary"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal owner session with required MFA is required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Unsupported period or summary exceeds the bounded window */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
     getSettingsCatalog: {
         parameters: {
             query?: never;
@@ -2930,7 +3049,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InvoiceDraft"];
+                "application/json": components["schemas"]["DraftContent"] | components["schemas"]["InvoiceDraft"];
             };
         };
         responses: {
@@ -2940,16 +3059,70 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/pdf": unknown;
+                    "application/pdf": string;
                 };
             };
-            /** @description Validation Error */
+            /** @description Verified workspace session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Active premium subscription required for the selected design */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Template unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Draft exceeds the upload limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description JSON required */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Invalid draft, or use browser print for this text or design */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description PDF export temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
                 };
             };
         };

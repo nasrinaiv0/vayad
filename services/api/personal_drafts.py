@@ -3,23 +3,31 @@ import logging
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from psycopg import Connection, Error
-from psycopg.errors import ForeignKeyViolation, InsufficientPrivilege, UniqueViolation
+from psycopg.errors import (
+    ForeignKeyViolation,
+    InsufficientPrivilege,
+    ProgramLimitExceeded,
+    UniqueViolation,
+)
 from pydantic import Field
 
 from .auth import Identity, VerifiedPrincipal
+from .domain import ApiErrorDetail
 from .draft_persistence import (
     CompleteDraft,
     DraftInputError,
     LegacyDraft,
+    PersonalSummary,
     delete_personal_draft,
     draft_database,
     export_personal_page,
     read_personal_draft,
+    read_personal_summary,
     save_personal_draft,
     validate_draft_database_url,
 )
@@ -33,6 +41,10 @@ router = APIRouter(prefix=DRAFTS_PATH, responses={
     503: {"description": "Complete draft storage is unavailable"},
 })
 records_router = APIRouter(prefix="/api/v1/personal/records", responses=router.responses)
+summary_router = APIRouter(prefix="/api/v1/personal", responses={
+    code: {**response, "model": ApiErrorDetail}
+    for code, response in router.responses.items()
+})
 log = logging.getLogger(__name__)
 
 
@@ -51,6 +63,10 @@ def configured_database_url() -> str:
 
 def privacy_configured() -> bool:
     return os.getenv("VAYAD_DRAFT_PRIVACY_ENABLED") == "1" and bool(configured_database_url())
+
+
+def summary_configured() -> bool:
+    return os.getenv("VAYAD_PERSONAL_SUMMARY_ENABLED") == "1" and bool(configured_database_url())
 
 
 def require_owner(identity: Identity) -> VerifiedPrincipal:
@@ -142,3 +158,19 @@ def export_records(section: ExportSection, actor: PersonalOwner,
         raise HTTPException(503, "Paged personal export is unavailable")
     with storage() as db:
         return export_personal_page(db, principal=actor, section=section, after=after)
+
+
+
+@summary_router.get("/summary", operation_id="getPersonalSummary", responses={
+    422: {"description": "Unsupported period or summary exceeds the bounded window",
+          "model": ApiErrorDetail},
+})
+def personal_summary(actor: PersonalOwner, period: Literal["7d", "30d", "90d"] = "30d") -> PersonalSummary:
+    """Read a private provisional summary of current personal draft revisions by currency."""
+    if not summary_configured():
+        raise HTTPException(503, "Personal summary is unavailable")
+    with storage() as db:
+        try:
+            return read_personal_summary(db, principal=actor, days=int(period[:-1]))
+        except ProgramLimitExceeded:
+            raise HTTPException(422, "Summary exceeds the limit for this account or period") from None

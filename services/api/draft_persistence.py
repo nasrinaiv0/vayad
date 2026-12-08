@@ -3,17 +3,18 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 import psycopg
 from psycopg import Connection, DatabaseError
-from pydantic import TypeAdapter
+from pydantic import AwareDatetime, Field, StringConstraints, TypeAdapter, model_validator
 
 from .auth import VerifiedPrincipal
 from .database import validate_database_url
-from .domain import StrictModel
+from .domain import MarketCurrency, StrictModel
 from .draft_snapshots import DraftContent, DraftSnapshot, create_snapshot, encode_snapshot
+from .market_data import MINOR_UNITS
 from .personal_export import EXPORT_PAGE_SIZE, ExportRecord, ExportSection, PersonalRecordsPage
 
 export_record = TypeAdapter(ExportRecord)
@@ -27,6 +28,42 @@ class CompleteDraft(StrictModel):
 
 class LegacyDraft(StrictModel):
     status: Literal["legacy"] = "legacy"
+
+
+class PersonalCurrencySummary(StrictModel):
+    currency: MarketCurrency
+    complete_count: Annotated[int, Field(ge=0, le=2000)]
+    legacy_count: Annotated[int, Field(ge=0, le=2000)]
+    provisional_total: Annotated[
+        str, StringConstraints(pattern=r"^(0|[1-9][0-9]{0,15})([.][0-9]{1,4})?$")
+    ] | None
+
+    @model_validator(mode="after")
+    def validate_currency_total(self) -> Self:
+        if self.complete_count + self.legacy_count not in range(1, 2001):
+            raise ValueError("Summary group count is invalid")
+        if (self.complete_count > 0) != (self.provisional_total is not None):
+            raise ValueError("Only complete drafts contribute to the provisional total")
+        if self.provisional_total is not None:
+            places = len(self.provisional_total.partition(".")[2])
+            if places != MINOR_UNITS[self.currency]:
+                raise ValueError("Summary total precision does not match currency")
+        return self
+
+
+class PersonalSummary(StrictModel):
+    as_of: AwareDatetime
+    starts_at: AwareDatetime
+    personal_client_count: Annotated[int, Field(ge=0, le=10_000)]
+    currencies: Annotated[list[PersonalCurrencySummary], Field(max_length=len(MINOR_UNITS))]
+
+    @model_validator(mode="after")
+    def validate_window(self) -> Self:
+        currencies = {entry.currency for entry in self.currencies}
+        count = sum(entry.complete_count + entry.legacy_count for entry in self.currencies)
+        if self.starts_at >= self.as_of or len(currencies) != len(self.currencies) or count > 2000:
+            raise ValueError("Summary window or currency groups are invalid")
+        return self
 
 
 class DraftInputError(ValueError):
@@ -154,3 +191,18 @@ def export_personal_page(
     if next_after is not None and not isinstance(next_after, UUID):
         raise DatabaseError("Invalid personal records cursor")
     return PersonalRecordsPage(section=section, records=records, next_after=next_after)
+
+
+
+def read_personal_summary(
+    db: Connection[tuple[object, ...]], *, principal: VerifiedPrincipal, days: int,
+) -> PersonalSummary:
+    actor = _actor(principal)
+    db.execute("set local statement_timeout = '2s'")
+    row = db.execute(
+        "select vayad_private.read_personal_summary(%s, %s, %s, %s)::text",
+        (*actor, days),
+    ).fetchone()
+    if row is None or not isinstance(row[0], str):
+        raise DatabaseError("Invalid personal summary")
+    return PersonalSummary.model_validate_json(row[0])

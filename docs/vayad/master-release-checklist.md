@@ -48,6 +48,27 @@ spells out the frontend acceptance needed across both active lanes. The
 - [ ] Preserve separate NO-GO decisions for new draft web promotion, full financial web, Apple
   and Android until their acceptance and owner approval are recorded.
 
+- [x] Add authenticated complete-draft PDF export through the existing template
+  API using exact draft totals. Tests cover legacy compatibility, discount and tax
+  variants, a prepared PNG and Unicode multipage output. Verify web/native share
+  before release. Browser print covers extra scripts and personalized vector layouts.
+  [Complete-draft PDF contract](complete-draft-handoff.md#complete-draft-pdf-download)
+
+- [x] Add the private personal draft summary contract. Synthetic PostgreSQL 17.12
+  restore verifies owner/session separation, revision counting, exact provisional
+  currencies, legacy counts, and rejection above the window cap.
+- [ ] Apply and accept the separate summary SQL, set the feature flag only on the
+  authorized release, and verify the typed Home presentation. [Runbook](production-runbook.md)
+
+- [x] Verify the personal summary plan on a disposable 17.12 restore with
+  50,000 synthetic rows spread across other accounts and 1,877 rows in the
+  selected account. PostgreSQL used `invoice_drafts_owner_created`.
+  One local RPC read took 11.5 ms. This check used legacy rows.
+- [x] Supply checked Gmail/Outlook and Maya sandbox HTTPS transport.
+  Synthetic tests cover verified host settings, no redirect, bounded reads,
+  incomplete confirmations and ambiguous mail handling. Provider sandbox
+  onboarding and worker/vault acceptance remain open. [Worker runbook](collection-worker.md)
+
 ## Historical PR #20 baseline and integration decisions
 
 - GitHub `main` was `a81c4ce3594f73f44ec7c3979f909ba897531b20`. PR #20
