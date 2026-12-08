@@ -162,7 +162,8 @@ function parseTerms(value: string): Preferences['paymentTermsDays'] {
 
 /** A labelled single choice: visible title, the options, then what the choice affects. */
 function Choice<T extends string>({label, value, onChange, options, note}: {label: string; value: T; onChange: (v: T) => void; options: ReadonlyArray<{value: T; label: string}>; note: string}) {
-  return <section className="card panel-card choice-card" aria-label={label}><h2 className="choice-title" aria-hidden="true">{label}</h2>
+  const id = 'choice-' + label.toLowerCase().replace(/[^a-z]+/g, '-');
+  return <section className="card panel-card choice-card" aria-labelledby={id}><h2 className="choice-title" id={id}>{label}</h2>
     <Segmented label={label} value={value} onChange={onChange} options={options}/><p className="fine-print">{note}</p></section>;
 }
 
@@ -261,7 +262,7 @@ function DraftBranding() {
   const upload = useRef<AbortController | null>(null);
   useEffect(() => () => upload.current?.abort(), []);
 
-  async function replaceLogo(file: File) {
+  async function replaceLogo(file: File): Promise<boolean> {
     upload.current?.abort();
     const controller = new AbortController();
     upload.current = controller;
@@ -269,10 +270,13 @@ function DraftBranding() {
     setLogoMessage('');
     try {
       const image = await prepareDraftLogo(file);
-      if (controller.signal.aborted) return;
-      setLogoMessage(saveDraftLogo(image) ? 'Draft logo saved.' : 'This browser could not save the logo.');
+      if (controller.signal.aborted) return false;
+      const saved = saveDraftLogo(image);
+      setLogoMessage(saved ? 'Draft logo saved.' : 'This browser could not save the logo.');
+      return saved;
     } catch {
       if (!controller.signal.aborted) setLogoMessage('Choose a valid PNG up to 2 MB and 2048 × 2048 pixels.');
+      return false;
     } finally { if (!controller.signal.aborted) setBusy(false); }
   }
 
@@ -291,7 +295,7 @@ function DraftBranding() {
       <h2 id="draft-logo-title">Draft logo</h2>
       <p>Show a logo on personal draft estimates. It stays in this browser for your current account.</p>
       {logo && <img className="draft-brand-logo" src={logo} alt="Draft logo preview"/>}
-      <FilePicker label="Choose a PNG logo" accept="image/png" disabled={busy} hint="PNG up to 2 MB" onFile={file => void replaceLogo(file)}/>
+      <FilePicker label="Choose a PNG logo" accept="image/png" disabled={busy} hint="PNG up to 2 MB and 2048 × 2048 px" onFile={replaceLogo}/>
       {draftLogo && <div><button type="button" className="button secondary" disabled={busy} onClick={() => {
         setLogoMessage(saveDraftLogo('') ? 'Draft logo removed.' : 'This browser could not remove the logo.');
       }}>Remove logo</button></div>}
@@ -377,7 +381,7 @@ function DraftBackup({onOpen}: {onOpen: (route: Route) => void}) {
     const {cloud: _cloud, draftOrigin: _draftOrigin, pendingSave: _pendingSave, ...portable} = draft;
     downloadJson('vayad-draft-backup.json', {format: 'vayad-draft', version: 1, draft: portable});
   }
-  async function load(file: File) {
+  async function load(file: File): Promise<boolean> {
     try {
       if (file.size > 512 * 1024) throw new Error();
       const backup: unknown = JSON.parse(await file.text());
@@ -386,15 +390,17 @@ function DraftBackup({onOpen}: {onOpen: (route: Route) => void}) {
       setMessage('');
       const {cloud: _cloud, draftOrigin: _draftOrigin, pendingSave: _pendingSave, ...portable} = restored;
       setPending(portable);
+      return true;
     } catch {
       setMessage('Choose a valid Vayad draft backup under 512 KB.');
+      return false;
     }
   }
   return <section className="card panel-card" aria-labelledby="draft-backup-title">
     <h2 id="draft-backup-title">Draft backup</h2>
     <p>Download the draft you’re editing as a file, or restore one from a Vayad backup. Backups can contain client details and amounts.</p>
     <div className="button-row"><button type="button" className="button secondary" onClick={download}>Download draft backup</button></div>
-    <FilePicker label="Choose a backup to restore" accept="application/json,.json" hint="A .json file from Download draft backup" onFile={file => void load(file)}/>
+    <FilePicker label="Choose a backup to restore" accept="application/json,.json" hint="A Vayad .json backup under 512 KB" onFile={load}/>
     <p role="status" className="field-hint">{message}</p>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title="Restore this draft?" size="sm" description="Restoring will replace the draft currently open on this device.">
       <div className="button-row stretch"><button type="button" className="button secondary" onClick={() => setPending(null)}>Cancel</button>

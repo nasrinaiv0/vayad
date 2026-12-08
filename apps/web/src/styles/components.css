@@ -576,6 +576,8 @@
   background-repeat: no-repeat;
 }
 .field select:disabled, .clause select:disabled { opacity: .6; }
+/* Forced colours drop gradient images: hand the indicator back to the platform. */
+@media (forced-colors: active) { .field select, .clause select { appearance: auto; -webkit-appearance: auto; background-image: none; } }
 
 /* Single-column grids size their track to minmax(0, 1fr): an implicit auto track grows to the widest
    option text of any select inside and pushed controls past the card edge on phones. */
@@ -594,7 +596,12 @@
 
 /* IF / ELSE IF / ELSE rows: keyword column, then the control; THEN starts its own line with the
    remove button at the end, so a condition never wraps half-way through a rule. */
-.clauses > .clause { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.clauses > .clause { display: grid; grid-template-columns: minmax(76px, max-content) minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .clauses > .clause > .clause-kw { justify-self: start; white-space: nowrap; }
 .clauses > .clause > select:first-of-type { grid-column: 2 / -1; }
 .clauses > .clause > select:nth-of-type(2) { grid-column: 2; }
+
+/* Dialogs respect the notch and home indicator now that the page extends under them (viewport-fit=cover). */
+dialog.sheet { max-height: calc(min(88dvh, 100dvh - 24px) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+/* An open row menu sits above the following rows (each row is its own stacking context while it animates). */
+.row-item:has(.menu) { position: relative; z-index: 6; }

@@ -190,7 +190,7 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 .step-index { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-size: 0.8125rem; font-weight: 600; }
 .clauses { display: grid; gap: 8px; }
 .clause { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px; border-radius: var(--radius-md); background: var(--surface-2); }
-.clause select { flex: 1 1 180px; width: auto; min-height: 40px; background: var(--surface); }
+.clause select { flex: 1 1 180px; width: auto; min-height: 40px; background-color: var(--surface); }
 .clause-kw { flex: none; font-family: var(--font-mono); font-size: 0.6875rem; font-weight: 600; letter-spacing: .06em; color: var(--text-2); padding: 4px 10px; border-radius: var(--radius-pill); background: var(--surface); }
 .sim-list { display: grid; }
 .sim-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: var(--line) solid var(--hairline); }

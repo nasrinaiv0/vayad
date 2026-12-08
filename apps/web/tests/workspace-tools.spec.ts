@@ -19,7 +19,7 @@ test('search opens the editor, and the estimate can be reviewed and shared', asy
   // Messaging destinations are labelled as a text summary; unsupported formats are not offered.
   await expect(share.getByText('Send a text summary')).toBeVisible();
   await expect(share.getByRole('radio')).toHaveCount(0);
-  await expect(share.getByRole('link', {name: 'Telegram'})).toHaveAttribute('href', /^https:\/\/t\.me\/share\/url\?url=http%3A%2F%2F127\.0\.0\.1%3A4173&text=/);
+  await expect(share.getByRole('link', {name: 'Telegram'})).toHaveAttribute('href', /^https:\/\/t\.me\/share\/url\?url=https%3A%2F%2Fvayad\.nasrinai\.com&text=/);
   // Saving as PDF names the file after the document, then restores the page title.
   await page.evaluate(() => { (window as unknown as {printed: string[]}).printed = []; window.print = () => { (window as unknown as {printed: string[]}).printed.push(document.title); window.dispatchEvent(new Event('afterprint')); }; });
   const title = await page.title();

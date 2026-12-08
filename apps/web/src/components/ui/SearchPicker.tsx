@@ -22,10 +22,15 @@ export function SearchPicker({label, value, options, onChange, hint, placeholder
   const current = options.find(o => o.code === value);
   const matches = useMemo(() => {
     const term = fold(deferred.trim());
-    const found = term ? options.filter(o => fold(o.code).startsWith(term) || fold(o.name).includes(term)) : options;
+    if (!term) {
+      // Nothing typed: the current choice comes first so it is visible without scrolling or searching.
+      const current = options.find(o => o.code === value);
+      return current ? [current, ...options.filter(o => o !== current)] : options;
+    }
+    const found = options.filter(o => fold(o.code).startsWith(term) || fold(o.name).includes(term));
     // Exact code first, then the rest in catalog order.
     return [...found].sort((a, b) => Number(fold(b.code) === term) - Number(fold(a.code) === term));
-  }, [options, deferred]);
+  }, [options, deferred, value]);
 
   function choose(option: PickerOption) {
     if (option.disabled) return;
@@ -36,16 +41,17 @@ export function SearchPicker({label, value, options, onChange, hint, placeholder
 
   return <div className="field">
     <span className="field-label" id={listId + '-label'}>{label}</span>
-    <button type="button" className="picker-field" aria-haspopup="dialog" aria-labelledby={listId + '-label ' + listId + '-value'} disabled={disabled} onClick={() => setOpen(true)}>
+    <button type="button" className="picker-field" aria-haspopup="dialog" aria-labelledby={listId + '-label ' + listId + '-value'}
+      aria-describedby={hint ? listId + '-hint' : undefined} disabled={disabled} onClick={() => setOpen(true)}>
       <span id={listId + '-value'}>{value ? <><b>{value}</b>{current && current.name !== value ? <span>{current.name}</span> : null}</> : <span>Not set</span>}</span>
       <Icon as={ChevronDown} size={17}/>
     </button>
-    {hint && <span className="field-hint">{hint}</span>}
+    {hint && <span className="field-hint" id={listId + '-hint'}>{hint}</span>}
     <Dialog open={open} onClose={() => { setOpen(false); setQuery(''); }} title={label} size="sm">
       <div className="picker">
-        <SearchField label={'Search ' + label.toLowerCase()} value={query} onChange={setQuery} placeholder={placeholder}/>
+        <SearchField label={'Search ' + label.toLowerCase()} value={query} onChange={setQuery} placeholder={placeholder} autoFocus/>
         <p className="visually-hidden" role="status">{matches.length} {matches.length === 1 ? 'result' : 'results'}</p>
-        {matches.length === 0 ? <p className="muted-note picker-empty">No matches for “{query.trim()}”.</p> :
+        {matches.length === 0 ? <p className="muted-note picker-empty">No matches for “{deferred.trim()}”.</p> :
           <ul className="picker-list" aria-label={label}>{matches.slice(0, VISIBLE_LIMIT).map(option =>
             <li key={option.code}>
               <button type="button" className="picker-option" disabled={option.disabled} aria-current={option.code === value || undefined} onClick={() => choose(option)}>

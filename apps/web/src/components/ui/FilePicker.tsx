@@ -7,7 +7,9 @@ import {Icon} from './primitives';
  * reachable by keyboard and assistive technology) but is visually hidden; the chosen name is shown.
  */
 export function FilePicker({label, accept, disabled = false, hint, onFile}: {
-  label: string; accept: string; disabled?: boolean; hint: string; onFile: (file: File) => void;
+  label: string; accept: string; disabled?: boolean; hint: string;
+  /** Resolves true when the file was accepted; only then is its name shown as chosen. */
+  onFile: (file: File) => Promise<boolean> | boolean;
 }) {
   const [name, setName] = useState('');
   return <div className="file-picker">
@@ -17,10 +19,10 @@ export function FilePicker({label, accept, disabled = false, hint, onFile}: {
         const file = event.target.files?.[0];
         event.target.value = '';
         if (!file) return;
-        setName(file.name);
-        onFile(file);
+        setName('');
+        void Promise.resolve(onFile(file)).then(accepted => { if (accepted) setName(file.name); });
       }}/>
     </label>
-    <span className="file-picker-name">{name || hint}</span>
+    <span className="file-picker-name" aria-live="polite">{name || hint}</span>
   </div>;
 }

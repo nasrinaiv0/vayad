@@ -1,8 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test} from '@playwright/test';
 
-/* WCAG 2.2 AA axe pass over every primary screen and app-owned dialog at the 390 px reference, both
-   themes. Regressions such as an aria-label that hides the visible label (2.5.3) fail here. */
+/* WCAG 2.2 AA axe pass over nine primary screens and two dialogs at the 390 px reference, both themes.
+   The full 13-screen x 6-viewport sweep is recorded in docs/vayad/claude-completion-record.md. */
 const SCREENS: ReadonlyArray<[string, string, ((page: import('@playwright/test').Page) => Promise<void>)?]> = [
   ['home', '#home'], ['invoices', '#invoices'], ['invoice detail', '#invoices/i44'], ['editor', '#invoices/new'],
   ['templates', '#templates'], ['clients', '#clients'], ['client detail', '#clients/atlas'], ['settings', '#settings'], ['help', '#help'],

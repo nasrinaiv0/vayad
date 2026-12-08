@@ -81,12 +81,12 @@ export function SectionHeader({title, subtitle, action, id}: {title: string; sub
   </div>;
 }
 
-export function SearchField({label, value, onChange, placeholder}: {label: string; value: string; onChange: (value: string) => void; placeholder: string}) {
+export function SearchField({label, value, onChange, placeholder, autoFocus = false}: {label: string; value: string; onChange: (value: string) => void; placeholder: string; autoFocus?: boolean}) {
   return <label className="search-field">
     <Icon as={Search} size={18}/>
     <span className="visually-hidden">{label}</span>
     {/* Named explicitly: the clear button shares the label and must not become part of the field's name. */}
-    <input type="search" aria-label={label} value={value} placeholder={placeholder} onChange={event => onChange(event.target.value)} autoComplete="off" spellCheck={false}/>
+    <input type="search" aria-label={label} data-autofocus={autoFocus || undefined} value={value} placeholder={placeholder} onChange={event => onChange(event.target.value)} autoComplete="off" spellCheck={false}/>
     {value && <button type="button" className="clear" aria-label={'Clear ' + label.toLowerCase()} onClick={() => onChange('')}><Icon as={X} size={16}/></button>}
   </label>;
 }
