@@ -90,7 +90,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   const tab = tabFor(route, lastTab.current);
   lastTab.current = tab;
 
-  const {state} = useWorkspaceData();
+  const {state, capabilities} = useWorkspaceData();
   const data = demoActive && state.status === 'ready' ? state.data : null;
 
   const {draft, dirty, replace, remember, reset, draftSender} = useDraft();
@@ -227,6 +227,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
     <AccountDialog key={account === 'signin' ? 'signin' : 'switch'} open={account !== 'closed'} startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
       user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={switchWorkspace}/>
     <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}
+      liveOwner={user && capabilities?.ai_assistant === true ? user.id : null}
       onNavigate={target => { setPrompt(null); open(target === 'automation' ? {view: 'settings', section: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates']); }}/>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"
       description="This replaces the current editor contents. Your saved workspace drafts stay available.">
