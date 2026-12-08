@@ -120,7 +120,9 @@ function Panel({id, user, demoActive, draftOwner, onOpen, onSignIn}: {
     case 'licenses': return <Licenses/>;
     case 'profile': return <Profile user={user} onSignIn={onSignIn}/>;
     case 'business': return <BusinessProfiles userId={user?.id ?? null} onSignIn={onSignIn}/>;
-    case 'plan': return <Info rows={[['Workspace mode', 'Draft workspace'], ['Saved drafts', user ? 'Available in Invoices' : 'Sign-in required'], ['Billing', 'No paid plan is offered in this build']]}/>;
+    case 'plan': return <><Info rows={[['Workspace mode', 'Draft workspace'], ['Saved drafts', user ? 'Available in Invoices' : 'Sign-in required'], ['Billing', 'No paid plan is offered in this build']]}/>
+      <div className="card panel-card"><h2>Vayad Premium</h2><p>Premium invoice designs, your own AI-made design and Aries AI, in one plan.</p>
+        <div className="button-row"><button type="button" className="button primary" onClick={() => onOpen({view: 'premium'})}>See Vayad Premium</button></div></div></>;
     case 'numbering': return <Info rows={[['Format', 'INV-0001, assigned in order'], ['When', 'At issuance, atomically on the server'], ['Status', 'Issuance is not enabled yet']]} note="Numbers are never reused or edited after issuance; corrections use credit notes."/>;
     case 'tax': return <Info rows={[['Discounts', 'Fixed amount or percentage per line'], ['Tax', 'Inclusive or exclusive per line'], ['Rounding', 'Half-up at each line, per currency']]} note="Philippine VAT and BIR requirements need qualified review before issuing real invoices."/>;
     case 'sync': return <Info rows={[
