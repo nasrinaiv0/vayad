@@ -18,15 +18,15 @@ test('new invoice confirms replacement while the editor resumes existing work', 
   await expect(dialog).toBeHidden();
   await expect(newInvoice).toBeFocused();
   await page.getByRole('button', {name: /Continue your draft/}).click();
-  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1, 1 × €12\.50/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1\W+1 × €12\.50/})).toBeVisible();
   await expect(page.getByRole('button', {name: /^Edit line 2:/})).toBeVisible();
-  await expect(page.getByRole('button', {name: /^Invoice details: bill to Atlas Hotel, EUR/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Invoice details: bill to Atlas Hotel\W+EUR/})).toBeVisible();
   await page.getByRole('button', {name: 'Invoices', exact: true}).click();
   await newInvoice.click();
   await dialog.getByRole('button', {name: 'Start new invoice'}).click();
   await expect(page.getByRole('button', {name: /^Edit line 2:/})).toHaveCount(0);
-  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1, 1 × ₱0\.00/})).toBeVisible();
-  await expect(page.getByRole('button', {name: /^Invoice details: bill to no client, PHP/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1\W+1 × ₱0\.00/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Invoice details: bill to Add a client\W+PHP/})).toBeVisible();
   await page.getByRole('button', {name: /^Invoice details/}).click();
   const fields = page.getByRole('dialog', {name: 'Invoice details'});
   await fields.getByLabel('Issue date').fill('2026-12-01');
@@ -34,4 +34,17 @@ test('new invoice confirms replacement while the editor resumes existing work', 
   await page.getByRole('button', {name: 'Invoices', exact: true}).click();
   await newInvoice.click();
   await expect(dialog).toBeVisible();
+});
+
+test('right-to-left client names keep their own direction inside the English interface', async ({page}) => {
+  await page.goto('/#invoices/new');
+  await page.getByRole('button', {name: /^Invoice details/}).click();
+  const dialog = page.getByRole('dialog', {name: 'Invoice details'});
+  const field = dialog.getByLabel('Bill to', {exact: true});
+  await field.fill('شركة النور للتجارة');
+  expect(await field.evaluate(el => getComputedStyle(el).unicodeBidi)).toBe('plaintext');
+  await dialog.getByRole('button', {name: 'Done'}).click();
+  const card = page.getByRole('button', {name: /^Invoice details: bill to شركة النور للتجارة\W+PHP/});
+  await expect(card).toBeVisible();
+  expect(await card.locator('strong').evaluate(el => getComputedStyle(el).unicodeBidi)).toBe('isolate');
 });

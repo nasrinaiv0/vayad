@@ -121,7 +121,21 @@ delivery or settlement evidence. The production worker host, provider and
 merchant onboarding, session and integration verification, retention policy,
 release review and any production action require their existing approvals.
 
-## Verification
+## Stacked candidate
+
+PR #24 builds on draft PR #22 at `955baa946e2d4795e80de5b285ac9d05e97a063a`.
+The integration retains both router sets and regenerates OpenAPI and frontend
+types from the combined API. Use the [Claude Opus handoff](claude-execution-handoff.md)
+for the UI. PR #24 remains a separate review of Group Collection. After an
+authorized source merge of PR #22, verify both new heads against `main` and
+retarget PR #24 to it before the Group Collection release decision.
+
+The combined checkout passed 230 Python tests and PostgreSQL 17.12 Group
+Collection SQL tests on a fresh install and a restored synthetic 009 database
+upgraded through 018. Migrations 017–018 retain their checksums and still
+require hosted approval. No production credential or provider was used.
+
+## Verification before stacking
 
 - Local Python suite: 201 passed. The repository unittest suite added 11 passes.
   Ruff, strict mypy, generated OpenAPI and TypeScript types, and the Vite build

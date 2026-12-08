@@ -6,6 +6,7 @@ import {isObject} from '../../lib/api';
 import {useWorkspaceData} from '../../lib/workspace';
 import {workspace} from '../../utils/supabase/client';
 import {useSavedDrafts, type SavedDraft} from '../account/privateWorkspace';
+import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 const CADENCES = {daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly'};
@@ -61,8 +62,8 @@ export function RecurringDraftHistory({user, onSignIn}: {user: User | null; onSi
     return () => controller.abort();
   }, [owner, attempt]);
 
-  if (!user || !workspace) return <section className="card panel-card"><p>Sign in to see your recurring draft history.</p>
-    {workspace && <div><button type="button" className="button secondary" onClick={onSignIn}>Sign in</button></div>}</section>;
+  if (!user || !workspace) return <SignInPrompt title="Sign in to see your automation history" onSignIn={onSignIn} available={workspace !== null}>
+    Drafts that your schedules create for you are listed here, newest first.</SignInPrompt>;
   if (runs === 'error') return <ErrorState message="Recurring draft history could not be loaded." onRetry={() => { setRuns(null); setAttempt(n => n + 1); }}/>;
   if (!runs) return <PanelSkeleton label="Loading recurring draft history"/>;
   return <section className="card panel-card" aria-label="Recurring draft history">
@@ -139,8 +140,8 @@ export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: 
     finally { setBusy(false); setCancelRule(null); }
   }
 
-  if (!user || !workspace) return <section className="card panel-card"><p>Sign in to schedule copies of your saved personal drafts.</p>
-    {workspace && <div><button type="button" className="button secondary" onClick={onSignIn}>Sign in</button></div>}</section>;
+  if (!user || !workspace) return <SignInPrompt title="Sign in to schedule recurring drafts" onSignIn={onSignIn} available={workspace !== null}>
+    Vayad copies a saved draft on your schedule for you to review. Nothing is sent automatically.</SignInPrompt>;
   if (state === 'error') return <ErrorState message="Recurring draft schedules could not be loaded." onRetry={() => { setState(null); setAttempt(n => n + 1); }}/>;
   if (!state) return <PanelSkeleton label="Loading schedules" rows={3}/>;
   const saved = drafts.status === 'ready' ? drafts.rows : [];

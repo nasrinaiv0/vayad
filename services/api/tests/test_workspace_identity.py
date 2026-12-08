@@ -93,3 +93,18 @@ def test_invalid_identity_configuration_fails_closed(monkeypatch: pytest.MonkeyP
     monkeypatch.setenv("VAYAD_SUPABASE_PUBLISHABLE_KEY", PUBLISHABLE_KEY)
     config_with_query = auth.VerifierConfig(config.issuer + "?other=1", config.audience, config.keys)
     assert auth.SupabaseMembershipResolver.from_env(config_with_query) is None
+
+
+def test_browser_publishable_key_is_used_only_for_the_same_project(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, config = _keys()
+    project = auth.SUPABASE_ISSUER.fullmatch(config.issuer)
+    assert project is not None
+    monkeypatch.setenv("VAYAD_SUPABASE_PUBLISHABLE_KEY", "https://example.test/not-a-key.png")
+    monkeypatch.setenv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", PUBLISHABLE_KEY)
+    monkeypatch.setenv("NEXT_PUBLIC_SUPABASE_URL", "https://other-project.supabase.co")
+    assert auth.SupabaseMembershipResolver.from_env(config) is None
+    monkeypatch.setenv("NEXT_PUBLIC_SUPABASE_URL", f"https://{project[1]}/")
+    resolver = auth.SupabaseMembershipResolver.from_env(config)
+    assert resolver is not None and resolver.publishable_key == PUBLISHABLE_KEY
+    monkeypatch.setenv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_secret_synthetic_test_data")
+    assert auth.SupabaseMembershipResolver.from_env(config) is None

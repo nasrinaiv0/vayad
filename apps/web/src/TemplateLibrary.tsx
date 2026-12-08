@@ -92,12 +92,12 @@ export function TemplateLibrary(){
       <div className="library-catalog" role="group" aria-label="Available design previews">
       {visible.map(t=>
         <button className="template-tile" type="button" key={t.id} ref={selected.id===t.id?selectedTile:undefined} aria-pressed={selected.id===t.id}
-          aria-label={'Preview '+t.name+(t.tier==='premium'?' (premium)':' (free)')}
           onClick={()=>{setSelectedId(t.id);setJumpToPreview(true)}}>
           <span className={'tile-art '+t.design.layout+' '+t.id} aria-hidden="true">
             <span className="tile-mini"><i/><b>INVOICE</b><i/><i/><i/><strong>3,750.00</strong></span>
           </span>
-          <span className="tile-label"><strong>{t.name}</strong><small>{t.id} · {t.tier==='premium'?'Premium':'Free'}</small></span>
+          {/* The visible name and tier are the accessible name (WCAG 2.5.3), with "Preview" for context. */}
+          <span className="tile-label"><span className="visually-hidden">Preview </span><strong>{t.name}</strong><small>{t.id} · {t.tier==='premium'?'Premium':'Free'}</small></span>
         </button>)}
       </div>
       <section className="library-preview" aria-labelledby="template-preview-heading">

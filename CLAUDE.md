@@ -33,6 +33,7 @@ Before commits, document scope, base SHA, progress, proposed diff, assumptions, 
 No merge, automatic or manual deployment, paid execution, production migration, live email/payments, signing, or publication without separate owner authorization. Verify push/PR automation cannot start unapproved builds or costs; stop before publication if safeguards cannot be established. Treat the draft PR #10 production alias discrepancy as unresolved unless independently authorized and verified. Coordinate legal documentation, accounting, security and store-compliance changes with Codex, the accountable lead. Implement approved customer-facing disclosures; do not assert regional compliance without evidence.
 
 ## Handoff / completion
+Keep [docs/vayad/codex-handoff.md](docs/vayad/codex-handoff.md) current (owner instruction, 8 December 2026): update it in the same commit as any change that needs Codex to implement, review or decide, with the exact commit, frontend hook point and acceptance criteria.
 Report actual changes, exact commits/PRs, CI and screenshot evidence, independent-review status, unresolved risks, recommendations with tradeoffs and any owner steps. Do not claim implementation complete until the relevant acceptance gates pass. The current owner decision establishes the Codex/Claude responsibility split in AGENTS.md; earlier all-scope Claude handoffs do not supersede it.
 
 ## Responsibility update — 2026-12-07

@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/assistant/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose Action
+         * @description Propose one reviewable action. Nothing is created, sent or recorded by this call.
+         */
+        post: operations["proposeAssistantAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/automation/clients/{client_id}/collection-profile": {
         parameters: {
             query?: never;
@@ -135,6 +155,26 @@ export interface paths {
         };
         /** Get Demo Workspace */
         get: operations["demoWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/designs/collection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Design Collection
+         * @description The built-in Vayad premium collection, for previews. No AI call and no personal data.
+         */
+        get: operations["listDesignCollection"];
         put?: never;
         post?: never;
         delete?: never;
@@ -436,6 +476,16 @@ export interface components {
             /** All */
             all: (components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Output"] | components["schemas"]["AnyOf-Output"] | components["schemas"]["Not-Output"])[];
         };
+        /** AnswerIdea */
+        AnswerIdea: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "answer";
+            /** Text */
+            text: string;
+        };
         /** AnyOf */
         "AnyOf-Input": {
             /** Any */
@@ -445,6 +495,29 @@ export interface components {
         "AnyOf-Output": {
             /** Any */
             any: (components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Output"] | components["schemas"]["AnyOf-Output"] | components["schemas"]["Not-Output"])[];
+        };
+        /** AssistantReply */
+        AssistantReply: {
+            /** Proposal */
+            proposal: components["schemas"]["DraftIdea"] | components["schemas"]["NavigateIdea"] | components["schemas"]["AnswerIdea"] | components["schemas"]["UnknownIdea"];
+            /**
+             * Source
+             * @default model
+             * @constant
+             */
+            source: "model";
+        };
+        /** AssistantRequest */
+        AssistantRequest: {
+            /** Currency */
+            currency: string;
+            /** Message */
+            message: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
         /** BusinessProfileExportRecord */
         BusinessProfileExportRecord: {
@@ -465,11 +538,8 @@ export interface components {
         };
         /** Capabilities */
         Capabilities: {
-            /**
-             * Ai Assistant
-             * @constant
-             */
-            ai_assistant: false;
+            /** Ai Assistant */
+            ai_assistant: boolean;
             /** Complete Drafts Configured */
             complete_drafts_configured: boolean;
             /** Demo Fixtures */
@@ -924,6 +994,11 @@ export interface components {
              */
             use: "business" | "personal";
         };
+        /** DesignCollection */
+        DesignCollection: {
+            /** Designs */
+            designs: components["schemas"]["TemplateSpec"][];
+        };
         /** DesignSet */
         DesignSet: {
             /** Designs */
@@ -987,6 +1062,24 @@ export interface components {
              */
             section: "drafts";
             snapshot: components["schemas"]["DraftSnapshot"] | null;
+        };
+        /** DraftIdea */
+        DraftIdea: {
+            /** Client */
+            client: string;
+            /** Description */
+            description: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "draft";
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            /** Unit Price */
+            unit_price: string;
         };
         /**
          * DraftParty
@@ -1302,6 +1395,19 @@ export interface components {
             collected_minor: number;
             /** Month */
             month: string;
+        };
+        /** NavigateIdea */
+        NavigateIdea: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "navigate";
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "invoices" | "clients" | "templates" | "automation";
         };
         /** Not */
         "Not-Input": {
@@ -1931,6 +2037,14 @@ export interface components {
              */
             tracking: "wide" | "normal";
         };
+        /** UnknownIdea */
+        UnknownIdea: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "unknown";
+        };
         /** Upcoming */
         Upcoming: {
             /** Client Name */
@@ -1966,6 +2080,60 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    proposeAssistantAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantReply"];
+                };
+            };
+            /** @description A verified signed-in session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many requests; try again in a few minutes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The assistant is unavailable; use the on-device suggestions */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     readCollectionProfile: {
         parameters: {
             query?: {
@@ -2217,6 +2385,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DemoWorkspace"];
+                };
+            };
+        };
+    };
+    listDesignCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignCollection"];
                 };
             };
         };

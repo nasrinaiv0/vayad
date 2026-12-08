@@ -4,7 +4,7 @@ import {EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, StatusChip, ty
 import {formatDate, formatDecimal, formatInstant, formatMinor, minorToDecimal} from '../../lib/format';
 import type {Route} from '../../lib/router';
 import {STATUS_LABEL, useWorkspaceData, type DemoInvoice} from '../../lib/workspace';
-import {ShareDialog} from '../share/ShareDialog';
+import {printDocument, ShareDialog} from '../share/ShareDialog';
 import {InvoicePaper, type PaperProps} from './InvoicePaper';
 import {DetailSkeleton} from '../../components/ui/Skeletons';
 
@@ -59,7 +59,7 @@ export function InvoiceDetail({id, onOpen}: {id: string; onOpen: (route: Route) 
         <InvoicePaper {...paperFor(invoice, data.workspace_name)}/>
         <div className="button-stack">
           <button type="button" className="button primary block" onClick={() => setShare(true)}><Icon as={Share2} size={18}/>Share invoice</button>
-          <button type="button" className="button secondary block" onClick={() => window.print()}><Icon as={Printer} size={18}/>Download document</button>
+          <button type="button" className="button secondary block" onClick={() => printDocument(invoice.number)}><Icon as={Printer} size={18}/>Save as PDF or print</button>
         </div>
       </div>
       <div className="detail-side">

@@ -16,6 +16,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import auth
+from .assistant import configured as assistant_configured
+from .assistant import router as assistant_router
 from .automation import (
     Action,
     Occurrence,
@@ -217,7 +219,7 @@ class Capabilities(StrictModel):
     issuance: Literal[False]
     email_live: Literal[False]
     payments_live: Literal[False]
-    ai_assistant: Literal[False]
+    ai_assistant: bool
     voice_input: Literal[False]
     document_scan: Literal[False]
     verified_identity: bool
@@ -247,7 +249,7 @@ def capabilities(request: Request) -> Capabilities:
     verified_identity = (request.app.state.jwt_config is not None
                          and request.app.state.membership_resolver is not None)
     return Capabilities(mode="draft-only", issuance=False, email_live=False, payments_live=False,
-                        ai_assistant=False, voice_input=False, document_scan=False,
+                        ai_assistant=verified_identity and assistant_configured(), voice_input=False, document_scan=False,
                         verified_identity=verified_identity, demo_fixtures=demo_enabled(),
                         complete_drafts_configured=verified_identity and bool(configured_database_url()),
                         draft_privacy_configured=verified_identity and privacy_configured())
@@ -361,5 +363,6 @@ def get_demo_workspace() -> DemoWorkspace:
 
 app.include_router(router)
 app.include_router(designs_router)
+app.include_router(assistant_router)
 app.include_router(settings_policy_router)
 app.include_router(personal_drafts_router)

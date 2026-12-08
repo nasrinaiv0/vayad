@@ -137,6 +137,38 @@ These records retain the past 24 hours on active systems and contain no user or
 prompt data. Disable paid generation by unsetting the API key or closing the
 durable attempt budget. A recovery build always has built-in designs available.
 
+### Aries prompt privacy mitigation ★
+
+On 8 December, Vercel's production alias `vayad.nasrinai.com` pointed to
+`dpl_Baajg9G2yxJCeArWzzu7rUNwWY9w` at commit
+`01410f0a2b33c5d3d168d1b06cf8ffcb4c26c265`. That source allows typed prompt
+text to leave for OpenRouter. The replacement candidate permits static help
+only and defaults `VAYAD_ARIES_HELP_ENABLED` to zero. Supabase read-only
+inspection still showed history through repository migration 009. The
+design quota migration and recovery-circuit proposal are therefore pending
+on the hosted database.
+
+1. Record approval for the affected `nasrinai-inc/vayad` production project
+   and exact reviewed mitigation commit. Keep Git-triggered deployment disabled.
+2. Confirm `VAYAD_ARIES_HELP_ENABLED` is absent or zero in the deployment's
+   server environment. Capture the current alias and tested rollback identifier
+   before the separately approved, protected build/promotion. Choose a
+   rollback that has Aries egress disabled. Reverify draft, Settings and
+   auth compatibility on any pre-Aries build before using it as rollback.
+3. After promotion, verify the alias targets the approved commit,
+   `GET /api/v1/health` succeeds, and `GET /api/v1/capabilities` returns
+   `ai_assistant: false` with the existing draft-only release gates. Use a
+   designated test identity to verify on-device suggestions and that the
+   disabled provider endpoint returns 503 without provider usage. Do not
+   submit customer data for verification. Preserve sanitized request IDs and
+   available provider usage aggregates.
+4. To approve optional generic help later, verify the applied quota and
+   recovery SQL, the dedicated TLS login, the account and global cap, the
+   approved OpenRouter model IDs and zero-retention endpoints, a conservative
+   cost ceiling using the highest allowed usage, budget alerts, and the
+   reviewed frontend disclosure and opt-out. Verify the approved sandbox
+   and record separate activation authorization before setting the flag to one.
+
 ## 5. Release sequence ★
 
 1. Resolve superseded branch dependencies without replaying previously deployed SQL. Obtain independent review and exact-head green CI for each candidate before marking it ready and merging.

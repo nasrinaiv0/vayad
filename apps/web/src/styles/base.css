@@ -70,3 +70,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
   .editor-preview.desk-only-block { display: block; }
   dialog { display: none !important; }
 }
+
+/* Text people type (client names, notes, addresses) takes its own direction, so Arabic or Hebrew reads
+   correctly inside the English interface. Displayed copies are isolated so they never reorder the
+   punctuation around them. A mirrored RTL layout arrives with approved translations. */
+input:is(:not([type]), [type='text'], [type='search'], [type='email']), textarea { unicode-bidi: plaintext; }
+.row-main strong, .bill-to strong, .page-title h1, .tile-label strong { unicode-bidi: isolate; }

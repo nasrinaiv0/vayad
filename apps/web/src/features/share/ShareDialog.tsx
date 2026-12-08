@@ -11,29 +11,65 @@ interface ShareDialogProps {
   subtitle: string;
   subject: string;
   text: string;
+  /** When the document is not on this page (e.g. a list row), the PDF action opens it instead of printing. */
+  onOpenDocument?: () => void;
 }
 
-type Format = 'PDF' | 'DOCX' | 'PNG' | 'XLSX';
-const FORMATS: readonly Format[] = ['PDF', 'DOCX', 'PNG', 'XLSX'];
+/** The approved public address of Vayad: Telegram requires a link, and it must never be localhost or a preview URL. */
+const PUBLIC_URL = 'https://vayad.nasrinai.com';
+
+/** How long the print dialog may keep the temporary title if the browser never fires afterprint. */
+const TITLE_RESTORE_MS = 60_000;
+
+/** A file name every platform accepts: letters and digits in any script, dot, dash, underscore; never empty. */
+export function safeFileName(name: string): string {
+  const cleaned = name.normalize('NFKD').replace(/\p{M}+/gu, '').replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/-{2,}/g, '-')
+    .slice(0, 80).replace(/^[-.]+|[-.]+$/g, '');
+  return cleaned || 'vayad-document';
+}
+
+/** The page's own title, kept across overlapping print requests so it is always restored. */
+let titleBeforePrint: string | null = null;
 
 /**
- * Permission-aware share sheet. Only destinations that genuinely work are enabled; opening
- * another app is never recorded as "sent" or "delivered".
+ * Prints the document on screen. Browsers name a "Save as PDF" file after the page title, so the
+ * title is the document's safe file name for the duration of the print dialog only.
  */
-export function ShareDialog({open, onClose, fileName, subtitle, subject, text}: ShareDialogProps) {
-  const [format, setFormat] = useState<Format>('PDF');
+export function printDocument(fileName: string): void {
+  titleBeforePrint ??= document.title;
+  let restored = false;
+  const restore = () => {
+    if (restored) return;
+    restored = true;
+    if (titleBeforePrint !== null) document.title = titleBeforePrint;
+    titleBeforePrint = null;
+    window.removeEventListener('afterprint', restore);
+  };
+  document.title = safeFileName(fileName);
+  window.addEventListener('afterprint', restore);
+  window.setTimeout(restore, TITLE_RESTORE_MS);
+  window.print();
+}
+
+/**
+ * Share sheet with truthful outcomes. The document leaves the device only as a PDF the person saves
+ * from the print dialog; messaging apps receive a plain-text summary. Opening another app is never
+ * recorded as "sent" or "delivered".
+ */
+export function ShareDialog({open, onClose, fileName, subtitle, subject, text, onOpenDocument}: ShareDialogProps) {
   const [message, setMessage] = useState('');
   const toast = useToast();
   const canShare = typeof navigator.share === 'function';
   const encoded = encodeURIComponent(text);
+  const file = safeFileName(fileName) + '.pdf';
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
       setMessage('');
-      toast('Copied to clipboard');
+      toast('Summary copied');
     } catch {
-      setMessage('Copy is unavailable. Select the text below instead.');
+      setMessage('Copy is unavailable on this device.');
     }
   }
   async function shareNative() {
@@ -45,31 +81,33 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text}: 
   }
   function print() {
     onClose();
-    window.setTimeout(() => window.print(), 50);
+    // Let the dialog close first so it is not part of the printed page.
+    window.setTimeout(() => printDocument(fileName), 50);
   }
 
   const destinations: Array<{label: string; icon: IconType; tone: string; href?: string; onClick?: () => void; disabled?: boolean}> = [
     {label: 'Email', icon: Mail, tone: 'blue', href: `mailto:?subject=${encodeURIComponent(subject)}&body=${encoded}`},
     {label: 'WhatsApp', icon: MessageCircle, tone: 'green', href: `https://wa.me/?text=${encoded}`},
-    {label: 'Telegram', icon: Send, tone: 'sky', href: `https://t.me/share/url?url=${encodeURIComponent('https://vayad.app')}&text=${encoded}`},
-    {label: 'Print', icon: Printer, tone: 'gray', onClick: print},
-    {label: 'Copy text', icon: Copy, tone: 'gray', onClick: () => void copy()},
+    {label: 'Telegram', icon: Send, tone: 'sky', href: `https://t.me/share/url?url=${encodeURIComponent(PUBLIC_URL)}&text=${encoded}`},
+    {label: 'Copy summary', icon: Copy, tone: 'gray', onClick: () => void copy()},
     {label: 'More', icon: Ellipsis, tone: 'gray', onClick: () => void shareNative(), disabled: !canShare},
   ];
 
   return <Dialog open={open} onClose={() => { setMessage(''); onClose(); }} title="Share invoice" size="md">
     <div className="share-file">
       <span className="row-icon"><Icon as={FileText} size={20}/></span>
-      <span className="row-main"><strong>{fileName}.{format.toLowerCase()}</strong><small>{subtitle}</small></span>
+      <span className="row-main"><strong>{file}</strong><small>{subtitle}</small></span>
     </div>
-    <p className="field-label" id="share-format-label">Export format</p>
-    <div className="format-grid" role="radiogroup" aria-labelledby="share-format-label">
-      {FORMATS.map(item => <button type="button" role="radio" key={item} aria-checked={format === item} disabled={item !== 'PDF'} onClick={() => setFormat(item)}>
-        {item}{item !== 'PDF' && <span className="soon">Soon</span>}
-      </button>)}
-    </div>
+    {onOpenDocument
+      ? <><button type="button" className="button primary block share-pdf" onClick={() => { onClose(); onOpenDocument(); }}>
+          <Icon as={Printer} size={18}/>Open to save as PDF</button>
+        <p className="fine-print">Opens this invoice, where “Save as PDF or print” prints exactly this document.</p></>
+      : <><button type="button" className="button primary block share-pdf" onClick={print}>
+          <Icon as={Printer} size={18}/>Save as PDF or print
+        </button>
+        <p className="fine-print">Opens your device’s print dialog for the document on this page. Choose “Save as PDF” to keep or attach the file.</p></>}
     <hr/>
-    <p className="field-label" id="share-using">Share using</p>
+    <p className="field-label" id="share-using">Send a text summary</p>
     <ul className="share-grid" aria-labelledby="share-using">
       {destinations.map(item => <li key={item.label}>
         {item.href
@@ -78,6 +116,6 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text}: 
       </li>)}
     </ul>
     <p role="status" className="field-hint">{message}</p>
-    <p className="fine-print">PDF opens your browser's print dialog (“Save as PDF”). Destinations depend on this device; opening one doesn't mark the invoice as sent.</p>
+    <p className="fine-print">These send the summary text, not the PDF. Opening an app doesn’t mark the invoice as sent. Word, image and spreadsheet exports aren’t available.</p>
   </Dialog>;
 }

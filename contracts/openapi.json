@@ -77,6 +77,29 @@
         "title": "All",
         "type": "object"
       },
+      "AnswerIdea": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "answer",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 600,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "AnswerIdea",
+        "type": "object"
+      },
       "AnyOf-Input": {
         "additionalProperties": false,
         "properties": {
@@ -153,6 +176,77 @@
         "title": "AnyOf",
         "type": "object"
       },
+      "AssistantReply": {
+        "additionalProperties": false,
+        "properties": {
+          "proposal": {
+            "discriminator": {
+              "mapping": {
+                "answer": "#/components/schemas/AnswerIdea",
+                "draft": "#/components/schemas/DraftIdea",
+                "navigate": "#/components/schemas/NavigateIdea",
+                "unknown": "#/components/schemas/UnknownIdea"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DraftIdea"
+              },
+              {
+                "$ref": "#/components/schemas/NavigateIdea"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerIdea"
+              },
+              {
+                "$ref": "#/components/schemas/UnknownIdea"
+              }
+            ],
+            "title": "Proposal"
+          },
+          "source": {
+            "const": "model",
+            "default": "model",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal"
+        ],
+        "title": "AssistantReply",
+        "type": "object"
+      },
+      "AssistantRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Message",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "currency",
+          "today"
+        ],
+        "title": "AssistantRequest",
+        "type": "object"
+      },
       "BusinessProfileExportRecord": {
         "additionalProperties": false,
         "properties": {
@@ -186,7 +280,6 @@
         "additionalProperties": false,
         "properties": {
           "ai_assistant": {
-            "const": false,
             "title": "Ai Assistant",
             "type": "boolean"
           },
@@ -1400,6 +1493,23 @@
         "title": "DesignBrief",
         "type": "object"
       },
+      "DesignCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "designs": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateSpec"
+            },
+            "title": "Designs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "designs"
+        ],
+        "title": "DesignCollection",
+        "type": "object"
+      },
       "DesignSet": {
         "additionalProperties": false,
         "properties": {
@@ -1617,6 +1727,55 @@
           "snapshot"
         ],
         "title": "DraftExportRecord",
+        "type": "object"
+      },
+      "DraftIdea": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Client",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Description",
+            "type": "string"
+          },
+          "kind": {
+            "const": "draft",
+            "title": "Kind",
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,3})?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit": {
+            "maxLength": 16,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Unit",
+            "type": "string"
+          },
+          "unit_price": {
+            "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,4})?$",
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "client",
+          "description",
+          "quantity",
+          "unit",
+          "unit_price"
+        ],
+        "title": "DraftIdea",
         "type": "object"
       },
       "DraftParty": {
@@ -2285,6 +2444,32 @@
           "collected_minor"
         ],
         "title": "MonthPoint",
+        "type": "object"
+      },
+      "NavigateIdea": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "navigate",
+            "title": "Kind",
+            "type": "string"
+          },
+          "target": {
+            "enum": [
+              "invoices",
+              "clients",
+              "templates",
+              "automation"
+            ],
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "title": "NavigateIdea",
         "type": "object"
       },
       "Not-Input": {
@@ -3738,6 +3923,21 @@
         "title": "Typography",
         "type": "object"
       },
+      "UnknownIdea": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "unknown",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "UnknownIdea",
+        "type": "object"
+      },
       "Upcoming": {
         "additionalProperties": false,
         "properties": {
@@ -3820,6 +4020,54 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/assistant/propose": {
+      "post": {
+        "description": "Propose one reviewable action. Nothing is created, sent or recorded by this call.",
+        "operationId": "proposeAssistantAction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantReply"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified signed-in session is required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many requests; try again in a few minutes"
+          },
+          "503": {
+            "description": "The assistant is unavailable; use the on-device suggestions"
+          }
+        },
+        "summary": "Propose Action"
+      }
+    },
     "/api/v1/automation/clients/{client_id}/collection-profile": {
       "get": {
         "operationId": "readCollectionProfile",
@@ -4096,6 +4344,25 @@
           }
         },
         "summary": "Get Demo Workspace"
+      }
+    },
+    "/api/v1/designs/collection": {
+      "get": {
+        "description": "The built-in Vayad premium collection, for previews. No AI call and no personal data.",
+        "operationId": "listDesignCollection",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignCollection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Design Collection"
       }
     },
     "/api/v1/designs/generate": {

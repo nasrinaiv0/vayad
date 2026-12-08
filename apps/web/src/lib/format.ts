@@ -134,3 +134,11 @@ export function avatarHue(name: string): number {
   for (const char of name) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 360;
   return hash;
 }
+
+/**
+ * Activity text as shown to people. The sample engine names its test adapter "fake"; that is an
+ * internal identifier, so it reads as "the sample email service" here (the wording itself comes from the API).
+ */
+export function activityText(summary: string): string {
+  return summary.replace(/\baccepted by fake\b/g, 'accepted by the sample email service');
+}

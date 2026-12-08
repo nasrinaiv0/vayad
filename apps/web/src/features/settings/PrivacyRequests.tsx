@@ -5,6 +5,7 @@ import {ErrorState} from '../../components/ui/primitives';
 import {isObject} from '../../lib/api';
 import {formatDate} from '../../lib/format';
 import {workspace} from '../../utils/supabase/client';
+import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 const KINDS = {access: 'Access my data', rectification: 'Correct my data', erasure: 'Erase or block my data', account_deletion: 'Delete my account'};
@@ -73,8 +74,11 @@ export function PrivacyRequests({user, deletionOnly = false, onSignIn}: {
     }
   }
 
-  if (!user) return <section className="card panel-card"><p>Sign in to manage requests for your account.</p>
-    {workspace && <div><button type="button" className="button secondary" onClick={onSignIn}>Sign in</button></div>}</section>;
+  if (!user) return deletionOnly
+    ? <SignInPrompt title="Sign in to delete your account" onSignIn={onSignIn} available={workspace !== null}>
+      A deletion request starts a review. Your account stays active until the review is complete.</SignInPrompt>
+    : <SignInPrompt title="Sign in to manage privacy requests" onSignIn={onSignIn} available={workspace !== null}>
+      Ask for a copy of your data, a correction or erasure, and follow each request here.</SignInPrompt>;
   if (!workspace) return <p className="card panel-card">Account services are unavailable in this build.</p>;
   if (failed) return <ErrorState message="Privacy request status could not be checked." onRetry={() => setAttempt(n => n + 1)}/>;
   if (!data) return <PanelSkeleton label="Checking privacy requests" rows={3}/>;

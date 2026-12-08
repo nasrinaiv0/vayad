@@ -13,7 +13,7 @@ import {emptyParty, type SnapshotFields} from '../../lib/snapshotFields';
 import {useWorkspaceData} from '../../lib/workspace';
 import {DraftFields} from './DraftFields';
 import {privateStorageConfigured, saveDraft} from '../account/privateWorkspace';
-import {ShareDialog} from '../share/ShareDialog';
+import {printDocument, ShareDialog} from '../share/ShareDialog';
 import {useToast} from '../../components/ui/Toast';
 import {type PaperLine} from './InvoicePaper';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
@@ -87,9 +87,11 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding}:
     {draft.legacy && <p className="card panel-card">This older record contains only the currency, quantities and prices. Review and complete its missing details before saving a new draft.</p>}
     <div className="editor-grid">
       <div className="editor-form">
-        <button type="button" className="card bill-to" onClick={() => setDetails(true)} aria-label={`Invoice details: bill to ${draft.clientName || 'no client'}, ${draft.currency}, ${termsLabel(draft.termsDays)}`}>
+        <button type="button" className="card bill-to" onClick={() => setDetails(true)}>
+          {/* The accessible name is the visible text (WCAG 2.5.3), introduced as "Invoice details". */}
           <span className="bill-to-text">
-            <small>BILL TO</small>
+            <span className="visually-hidden">Invoice details: bill to </span>
+            <small aria-hidden="true">BILL TO</small>
             <strong>{draft.clientName || 'Add a client'}</strong>
             <span>{draft.currency} · {termsLabel(draft.termsDays)} · Due {formatDate(due, 'short')}</span>
           </span>
@@ -100,9 +102,10 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding}:
           <h2 id="lines-title" className="block-title">Line items</h2>
           <ul className="card list-card lines">
             {draft.lines.map((line, index) => <li key={line.id} className="row-item">
-              <button type="button" className="row" onClick={() => setEditing(line.id)} aria-label={`Edit line ${index + 1}: ${line.description || 'Item ' + (index + 1)}, ${lineDetail(line, draft.currency)}`}>
+              <button type="button" className="row" onClick={() => setEditing(line.id)}>
                 <span className="row-icon"><Icon as={FileText} size={17}/></span>
-                <span className="row-main"><strong>{line.description || 'Item ' + (index + 1)}</strong><small>{lineDetail(line, draft.currency)}{line.discount_percent !== '0' ? ` · −${line.discount_percent}%` : ''}{line.tax_percent !== '0' ? ` · tax ${line.tax_percent}%` : ''}</small></span>
+                {/* Accessible name = "Edit line N:" + the visible text (WCAG 2.5.3). */}
+                <span className="row-main"><span className="visually-hidden">Edit line {index + 1}: </span><strong>{line.description || 'Item ' + (index + 1)}</strong><small>{lineDetail(line, draft.currency)}{line.discount_percent !== '0' ? ` · −${line.discount_percent}%` : ''}{line.tax_percent !== '0' ? ` · tax ${line.tax_percent}%` : ''}</small></span>
                 <span className="row-end"><strong className="amount">{ready ? money(ready.lines[index]?.total) : '—'}</strong></span>
               </button>
             </li>)}
@@ -324,7 +327,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
       beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
     <div className="button-row stretch">
       <button type="button" className="button primary" disabled={saving || !ready} onClick={onShare}><Icon as={Share2} size={18}/>Share estimate</button>
-      <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => { close(); window.setTimeout(() => window.print(), 50); }}><Icon as={Printer} size={18}/>Print estimate</button>
+      <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => { close(); window.setTimeout(() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate'), 50); }}><Icon as={Printer} size={18}/>Print estimate</button>
       {user && privateStorageConfigured && (completeEnabled || legacySave) && <button type="button" className="button secondary"
         disabled={saving || saved || !ready || conflict || confirmation !== null} onClick={() => void run('save')}>
         <Icon as={CloudUpload} size={18}/>{saved ? 'Saved to workspace' : 'Save private draft'}</button>}
