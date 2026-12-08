@@ -383,6 +383,16 @@ def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default
             record_design_attempt(database_url, attempt, succeeded=succeeded)
 
 
+class DesignCollection(StrictModel):
+    designs: list[TemplateSpec]
+
+
+@router.get("/api/v1/designs/collection", operation_id="listDesignCollection")
+def design_collection() -> DesignCollection:
+    """The built-in Vayad premium collection, for previews. No AI call and no personal data."""
+    return DesignCollection(designs=list(BUILT_IN.values()))
+
+
 @router.post("/api/v1/designs/generate", operation_id="generateDesigns")
 def generate_designs(brief: DesignBrief, request: Request) -> DesignSet:
     user = principal(request)

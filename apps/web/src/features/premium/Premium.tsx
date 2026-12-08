@@ -1,8 +1,12 @@
-import {useId, useState} from 'react';
+import {useEffect, useId, useState, type CSSProperties} from 'react';
 import {Bot, CalendarClock, Check, FileText, Globe, Layers, Palette, ShieldCheck, Sparkles, Wand2, X} from 'lucide-react';
 import {Aries} from '../../Aries';
+import {Bone} from '../../components/ui/Skeletons';
 import {Icon, Toggle, type IconType} from '../../components/ui/primitives';
+import {getJson, isObject} from '../../lib/api';
 import type {Route} from '../../lib/router';
+import {PremiumInvoice, type PremiumContent} from '../design/PremiumInvoice';
+import {isTemplateSpec, type TemplateSpec} from '../design/spec';
 import './premium.css';
 
 /*
@@ -29,15 +33,48 @@ const INCLUDED: ReadonlyArray<readonly [IconType, string, string]> = [
   [Bot, 'Aries AI', 'Describe the work in your own words; Aries prepares the draft for your review.'],
 ];
 
+/** Fictional sample business shown inside every preview. */
+const SAMPLE: PremiumContent = {
+  seller: {name: 'Lumen Studio', tagline: 'Design & brand', category: 'Creative studio', email: 'hello@lumen.example', phone: '',
+    address: 'Makati City', website: '', taxId: '', logo: null, bankName: '', accountName: '', accountNumber: ''},
+  client: 'Harbor & Co.', number: 'INV-0142', issueDate: 'Dec 8, 2026', dueDate: 'Jan 7, 2027', terms: 'Net 30 days', currency: 'PHP',
+  lines: [
+    {description: 'Brand identity', detail: 'Logo, palette and type', quantity: '1', unitPrice: '₱48,000.00', amount: '₱48,000.00'},
+    {description: 'Website design', detail: 'Five pages', quantity: '5', unitPrice: '₱6,500.00', amount: '₱32,500.00'},
+    {description: 'Strategy session', detail: 'Half day', quantity: '2', unitPrice: '₱4,000.00', amount: '₱8,000.00'},
+  ],
+  subtotal: '₱88,500.00', discount: null, tax: null, total: '₱88,500.00', notes: '', draft: false,
+};
+
+type Collection = {status: 'loading'} | {status: 'ready'; designs: TemplateSpec[]} | {status: 'unavailable'};
+const isCollection = (v: unknown): v is {designs: TemplateSpec[]} =>
+  isObject(v) && Array.isArray(v.designs) && v.designs.length > 0 && v.designs.every(isTemplateSpec);
+
+function useDesignCollection(): Collection {
+  const [state, setState] = useState<Collection>({status: 'loading'});
+  useEffect(() => {
+    const controller = new AbortController();
+    getJson('/api/v1/designs/collection', isCollection, controller.signal)
+      .then(r => setState({status: 'ready', designs: r.designs}))
+      .catch(() => { if (!controller.signal.aborted) setState({status: 'unavailable'}); });
+    return () => controller.abort();
+  }, []);
+  return state;
+}
+
 export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route: Route) => void}) {
   const [plan, setPlan] = useState<PlanId>('annual');
   const plansLabel = useId();
+  const collection = useDesignCollection();
+  const designs = collection.status === 'ready' ? collection.designs : [];
   return <section className="premium" aria-labelledby="premium-title">
     <div className="premium-hero">
       <button type="button" className="icon-button premium-close" aria-label="Close" onClick={onClose}><Icon as={X} size={20}/></button>
-      <div className="premium-sheets" aria-hidden="true">
-        <span className="premium-sheet back"><b>INVOICE</b><i/><i/><i/><em/></span>
-        <span className="premium-sheet front"><b>INVOICE</b><i/><i/><i/><i/><em/></span>
+      {/* Real premium designs drift behind the title and fade into the page. Decorative: the gallery below is the accessible preview. */}
+      <div className="premium-backdrop" aria-hidden="true" inert>
+        {designs.length >= 3 ? designs.slice(0, 3).map((design, i) => <div className="premium-float" key={design.name} style={{'--i': i} as CSSProperties}>
+          <PremiumInvoice design={design} content={SAMPLE} label={design.name}/>
+        </div>) : [0, 1, 2].map(i => <div className="premium-float is-placeholder" key={i} style={{'--i': i} as CSSProperties}/>)}
       </div>
       <Aries className="premium-aries" motion="tease"/>
       <div className="premium-brand">
@@ -56,6 +93,25 @@ export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route:
         </ul>)}
       </div>)}
     </div>
+
+    <section className="premium-gallery" aria-labelledby="premium-gallery-title">
+      <div className="premium-gallery-head">
+        <h2 id="premium-gallery-title" className="premium-section">Premium invoice designs</h2>
+        {collection.status === 'ready' && <span className="premium-count">{designs.length} designs</span>}
+      </div>
+      {collection.status === 'unavailable'
+        ? <p className="muted-note">Design previews are unavailable right now. You can still browse designs in Templates.</p>
+        : <ul className="premium-gallery-row" tabIndex={0} aria-label="Premium invoice designs, scroll sideways for more">
+          {collection.status === 'loading'
+            ? [0, 1, 2].map(i => <li key={i} className="premium-design" aria-hidden="true"><span className="premium-design-paper skeleton-paper"><Bone h={260} r={10}/></span><Bone w="60%" h={12}/></li>)
+            : designs.map(design => <li key={design.name} className="premium-design">
+              <span className="premium-design-paper"><PremiumInvoice design={design} content={SAMPLE} label={`${design.name} invoice design, sample`}/></span>
+              <strong>{design.name}</strong>
+              <small>{design.layout.charAt(0).toUpperCase() + design.layout.slice(1)} layout</small>
+            </li>)}
+        </ul>}
+      <p className="fine-print">Previews use a fictional business. Your logo, colours and details appear on your own invoices.</p>
+    </section>
 
     <div className="premium-body">
       <h2 className="premium-section">Everything in Vayad Premium</h2>

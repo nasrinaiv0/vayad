@@ -1249,6 +1249,23 @@
         "title": "DesignBrief",
         "type": "object"
       },
+      "DesignCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "designs": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateSpec"
+            },
+            "title": "Designs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "designs"
+        ],
+        "title": "DesignCollection",
+        "type": "object"
+      },
       "DesignSet": {
         "additionalProperties": false,
         "properties": {
@@ -3868,6 +3885,25 @@
           }
         },
         "summary": "Get Demo Workspace"
+      }
+    },
+    "/api/v1/designs/collection": {
+      "get": {
+        "description": "The built-in Vayad premium collection, for previews. No AI call and no personal data.",
+        "operationId": "listDesignCollection",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignCollection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Design Collection"
       }
     },
     "/api/v1/designs/generate": {
