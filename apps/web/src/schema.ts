@@ -1406,10 +1406,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-07-review.4
+             * @default 2026-12-08-review.5
              * @constant
              */
-            version: "2026-12-07-review.4";
+            version: "2026-12-08-review.5";
         };
         /** PolicySection */
         PolicySection: {

@@ -177,7 +177,7 @@ service flags. Test zero, two, three and four minor-unit digits and a code
 without precision. Do not use browser arithmetic to convert or round values.
 
 The Terms of Service, Privacy Policy and Data Retention Policy now use
-`2026-12-07-review.4`. The web and Apple renderers read the same API. Display
+`2026-12-08-review.5`. The web and Apple renderers read the same API. Display
 the existing review-draft label and the API's version. Use an accessible
 empty/error state if a document is unavailable. Public policy activation
 requires controller identification, contact, retention schedule and qualified
@@ -233,12 +233,13 @@ and `PersonalCurrencySummary` from the generated schema.
 }
 ```
 
-The window uses UTC timestamps and the creation time of each current revision.
+The offset-aware window measures elapsed time and uses the creation time of each current revision.
 Personal client count is account-wide. Show a separate row or card per
 currency, preserve precision, and label amounts as provisional drafts.
 `null` means there were no complete drafts to total in that currency.
 Legacy drafts contribute a count only. Never sum currencies or use these
 values for issued, collected, or overdue amounts. An empty currencies array
 is valid. On 401 or 403 clear private values and use the existing session
-or MFA recovery. On 422 offer a shorter window, and on 503 preserve the
-unavailable state and allow retry. Ignore responses from an earlier account.
+or MFA recovery. On 422 explain that the summary exceeded its limit. A shorter
+period can help with the draft-window cap. The account-wide client count limit
+is independent of the period. On 503 preserve the unavailable state and allow retry. Ignore responses from an earlier account.

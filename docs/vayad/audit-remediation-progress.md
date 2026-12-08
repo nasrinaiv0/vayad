@@ -502,3 +502,22 @@ autosave window before switching workspaces. Both the first send and a
 replay require a successful journal write. A signed-in workspace switch
 saves pending edits immediately and stays in the active workspace if
 the device write fails. The browser regression exercises both cases.
+
+
+## Settings review draft update
+
+The PR #22 policy response remains a public review draft. This slice
+updates the API and Settings tests so the disclosures reflect the
+complete-draft PDF path, the private summary, generic Aries help, and
+the draft-only release. Preserve the three document identifiers and
+consumer access. Controller details, applicable terms, operations
+and counsel approval remain separate release gates.
+
+## Provider transport verification
+
+Supply one concrete HTTPS transport for the existing Gmail/Outlook token
+and delivery adapters and the Maya sandbox inquiry interface. The transport
+allows only the documented server endpoints, verifies TLS, bounds bodies
+and time, and never follows redirects. Exercise each boundary with captured
+connections. Hosted consent, token-vault provisioning, mail delivery and
+live payment authorization remain separate.
