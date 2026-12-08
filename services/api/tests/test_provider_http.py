@@ -29,6 +29,7 @@ def test_token_exchange_connects_only_to_fixed_tls_endpoint(
     factory, http = connection
     response = http.getresponse.return_value.__enter__.return_value
     response.status, response.read.return_value = 200, b'{"synthetic":"value"}'
+    response.length = len(response.read.return_value)
     transport = provider_http.ProviderHttpTransport()
     url = PROVIDERS[provider][1]
     headers = {"Content-Type": "application/x-www-form-urlencoded"}
@@ -83,6 +84,7 @@ def test_oversize_and_malformed_mail_acknowledgment_are_ambiguous(
     factory, http = connection
     response = http.getresponse.return_value.__enter__.return_value
     response.status = 200
+    response.length = None
     response.read.return_value = b"x" * (provider_http.MAX_MAIL_RESPONSE_BYTES + 1)
     transport = provider_http.ProviderHttpTransport()
     endpoint = GmailAdapter.endpoint
@@ -119,9 +121,25 @@ def test_maya_adapter_confirms_a_matching_checkout_through_checked_transport(
         b'"status":"PAYMENT_SUCCESS","amount":"2.22","currency":"PHP",'
         b'"requestReferenceNumber":"synthetic","updatedAt":"2026-12-08T10:00:00Z"}'
     )
+    response.length = len(response.read.return_value)
     maya = MayaSandbox(merchant_id="sandbox", merchant_secret="synthetic_key",
                        checkouts={payment_id: MayaCheckoutRegistration("synthetic", "a" * 64, 222)},
                        transport=provider_http.ProviderHttpTransport())
     verified = maya.confirm(b'{"id":"98200000-0000-4000-8000-000000000001","amount":"1.00"}')
     assert (verified.payment_id, verified.amount_minor) == (str(payment_id), 222)
     assert response.read.call_args.args == (MAX_EVENT_BYTES + 1,)
+
+
+
+def test_truncated_provider_body_cannot_establish_delivery(
+    connection: tuple[Mock, MagicMock],
+) -> None:
+    _, http = connection
+    response = http.getresponse.return_value.__enter__.return_value
+    response.status = 200
+    response.read.return_value = b'{"id":"synthetic"}'
+    response.length = len(response.read.return_value) + 8
+    transport = provider_http.ProviderHttpTransport()
+    result = _http_result(transport, GmailAdapter.endpoint, "synthetic", b"{}", expected_status=200,
+                          returns_id=True)
+    assert result == Ambiguous("transport outcome unknown")

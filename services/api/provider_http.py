@@ -57,7 +57,12 @@ def _exchange(
                 if not 200 <= response.status < 300:
                     # Never follow redirects or expose provider error bodies or headers.
                     return response.status, {}, b""
+                declared = response.length
+                if declared is not None and declared > response_limit:
+                    raise ProviderTransportError("Provider response exceeds its size limit")
                 data = response.read(response_limit + 1)
+                if declared is not None and len(data) != declared:
+                    raise ProviderTransportError("Provider response was incomplete")
                 if len(data) > response_limit:
                     raise ProviderTransportError("Provider response exceeds its size limit")
                 return response.status, {}, data
