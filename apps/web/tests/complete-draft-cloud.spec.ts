@@ -91,7 +91,27 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await details.getByRole('group', {name: 'Sender'}).getByLabel('Address').fill('First line\nSecond line');
   await details.getByLabel('Reference', {exact: true}).fill('PO-1');
   await details.getByRole('button', {name: 'Done'}).click();
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key: string, value: string) {
+      if (this === localStorage && key.startsWith('vayad.draft.') && value.includes('"pendingSave"') &&
+        document.documentElement.dataset.rejectPendingSave === 'true') {
+        throw new DOMException('Simulated device quota', 'QuotaExceededError');
+      }
+      setItem.call(this, key, value);
+    };
+    document.documentElement.dataset.rejectPendingSave = 'true';
+  });
   await save(page);
+  const saveButton = page.getByRole('dialog', {name: 'Review draft'}).getByRole('button', {name: 'Save private draft'});
+  const deviceError = page.getByText('Device storage is unavailable. A cloud save cannot safely be retried.', {exact: true});
+  await expect(deviceError).toBeVisible();
+  await saveButton.click();
+  await expect(deviceError).toBeVisible();
+  expect(saves).toHaveLength(0);
+
+  await page.evaluate(() => delete document.documentElement.dataset.rejectPendingSave);
+  await saveButton.click();
   await expect(page.getByText('Cloud drafts are unavailable right now.', {exact: false})).toBeVisible();
   await page.reload();
   await editLine(page, 1, {quantity: '3', unit_price: '77.000'});
@@ -167,10 +187,25 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await page.getByRole('button', {name: 'Load older drafts'}).click();
   await expect(page.getByRole('button', {name: /USD draft/})).toBeVisible();
 
+  await page.goto('/#invoices/new');
+  await page.evaluate(() => {
+    const schedule = window.setTimeout;
+    Object.defineProperty(window, 'setTimeout', {
+      configurable: true,
+      value: (callback: TimerHandler, milliseconds?: number, ...args: unknown[]) =>
+        schedule(callback, milliseconds === 400 ? 30_000 : milliseconds, ...args),
+    });
+  });
+  await editLine(page, 1, {description: 'Private device edit'});
+  expect(await page.evaluate(owner => localStorage.getItem('vayad.draft.' + owner), uid)).toBeNull();
   await page.getByRole('button', {name: /Switch account/}).click();
   const accounts = page.getByRole('dialog', {name: 'Switch account'});
   await accounts.getByRole('radio', {name: 'Business'}).click();
   await accounts.getByRole('button', {name: /Horizon/}).click();
+  await expect(page.getByRole('status').filter({hasText: 'Draft'})).toBeVisible();
+  await expect(page.getByRole('button', {name: /Private device edit/})).toHaveCount(0);
+  expect(await page.evaluate(owner => localStorage.getItem('vayad.draft.' + owner), uid)).toContain('Private device edit');
+  await page.goto('/#invoices');
   await expect(page.getByRole('heading', {name: 'Saved private drafts'})).toHaveCount(0);
 
 });

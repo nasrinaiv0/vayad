@@ -496,3 +496,9 @@ ancestry into main in one operation. Current GitHub main has no configured
 branch rules. Keep exact-head CI and independent review for this merge,
 and preserve the proposed required checks and reviewer requirements in the
 release checklist. Source integration does not approve a deployment.
+
+The follow-up review covered failed device persistence and the short
+autosave window before switching workspaces. Both the first send and a
+replay require a successful journal write. A signed-in workspace switch
+saves pending edits immediately and stays in the active workspace if
+the device write fails. The browser regression exercises both cases.

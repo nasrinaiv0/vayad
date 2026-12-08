@@ -93,7 +93,8 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   const {state} = useWorkspaceData();
   const data = demoActive && state.status === 'ready' ? state.data : null;
 
-  const {dirty, replace, reset, draftSender} = useDraft();
+  const {draft, dirty, replace, remember, reset, draftSender} = useDraft();
+  const toast = useToast();
   const [prefs] = usePreferences();
   const [searchOpen, setSearchOpen] = useState(false);
   const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
@@ -143,6 +144,14 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   }, []);
   const sellerName = data?.workspace_name ?? (draftSender || 'Your business');
   const clientNames = data?.clients.map(c => c.name) ?? [];
+
+  function switchWorkspace(next: WorkspaceChoice) {
+    if (user && dirty && (next === 'demo') !== demoActive && !remember(draft)) {
+      toast('Could not save your draft on this device. Your workspace is still open.', 'error');
+      return;
+    }
+    onSwitch(next);
+  }
 
   function startDraft(next: Draft | 'blank') {
     if (dirty) { setPending(next); return; }
@@ -216,7 +225,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
 
     <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>
     <AccountDialog key={account === 'signin' ? 'signin' : 'switch'} open={account !== 'closed'} startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
-      user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={onSwitch}/>
+      user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={switchWorkspace}/>
     <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}
       onNavigate={target => { setPrompt(null); open(target === 'automation' ? {view: 'settings', section: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates']); }}/>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"

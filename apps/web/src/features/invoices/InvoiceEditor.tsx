@@ -278,6 +278,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
       } else if (action === 'save' && completeEnabled) {
         working = {...draft, draftOrigin: draft.draftOrigin ?? crypto.randomUUID(), snapshot: fields};
         if (working.pendingSave) {
+          if (!remember(working)) throw new ApiError('Device storage is unavailable. A cloud save cannot safely be retried.', 507);
           working = await commitCompleteDraft(user.id, working, working.pendingSave, controller.signal);
           if (controller.signal.aborted) return;
           remember(working);
