@@ -67,7 +67,7 @@ See [visual acceptance](#visual-acceptance) for the per-viewport/theme evidence.
 | 10 | 50-line multi-page print | Verified (Codex) | `print-estimate.spec.ts`. |
 | 11 | Priority template acceptance (30) | Partial | Catalog and previews exist; per-template visual/licensing/entitlement acceptance not yet recorded. Entitlements: Blocked: backend. |
 | 12 | Payment QR experience | Blocked: backend | No released payment-link/QR contract. UI must not build QR from client guesses; nothing added. |
-| 13 | Aries assistant honesty and approval | Verified | Proposal requires approval and review (`autopilot.spec.ts`); title no longer says "AI". Model-backed assistant: Blocked: backend/owner. |
+| 13 | Aries assistant | **Implemented and tested (owner-approved, 8 Dec)** | `POST /api/v1/assistant/propose`: verified session required; only message, home currency and date sent through zero-retention OpenRouter routing; closed-schema validation; 401/429/503 fall back to the on-device suggestion; drafts open only on "Review draft". Tests: `test_assistant.py` (14), `assistant-live.spec.ts` (3). Owner approved Claude building this normally-Codex endpoint; Codex security review requested. |
 | 14 | Automation studio, dry run, disabled activation | Verified | `autopilot.spec.ts` dry run; "Approve & enable" stays disabled until providers/workers are accepted (Blocked: backend/owner). |
 | 15 | Auth and onboarding | Verified (synthetic) | OTP, errors, expiry, auto-submit, celebration, MFA challenge covered by `onboarding*.spec.ts`, `account-mfa.spec.ts`. Hosted Google/Apple/MFA: Blocked: owner (provider configuration, test accounts). |
 | 16 | Settings truthfulness | Verified | Locked notifications, review-draft policies, privacy request states (`settings*.spec.ts`). |
@@ -137,11 +137,30 @@ Mobile LCP is within the 2.5 s target on this lab profile with little margin; fi
 
 ## Original-vs-runtime matrix
 
-_Filled from the exact-commit capture (13 screens × mobile/tablet/desktop × light/dark = 78 pairs)._
+78 of 78 pairs captured at `66e2d37` (production build, synthetic data): 13 screens × mobile 390×844 /
+tablet 834×1194 / desktop 1440×1024 × light/dark, each paired with its SHA-256-verified approved original.
+Composites stay private (they contain the originals). Largest coarse differences, for human review first:
+template preview and library in dark (the runtime shows light paper previews), invoice detail in dark, share
+panel. These are triage scores, not acceptance; screen-by-screen visual sign-off remains with the reviewer.
 
 ## Independent review
 
-_Pending._
+A separate Claude Opus 5.5 reviewer session (not the author) reviewed `3675123..339f561` with runtime checks.
+Findings and resolution (`e7aa7f8`):
+
+| Severity | Finding | Resolution |
+| --- | --- | --- |
+| Blocker | List share printed the selected preview, not the shared invoice | List share now opens the invoice to save it; regression test |
+| Should-fix | Clause selects lost their chevron (views.css shorthand) | `background-color`; test asserts the gradient |
+| Should-fix | Forced colours: no select indicator | Platform indicator restored under `forced-colors` |
+| Should-fix | Provider and delivery errors marked the email field invalid | Only an invalid address does; provider errors sit by the provider buttons |
+| Should-fix | Picker hid the current value and did not focus search | Current choice first, search focused, hint linked |
+| Should-fix | Telegram shared localhost/preview hosts | Approved public address |
+| Should-fix | Choice heading hidden; FilePicker showed rejected files; sheets ignored safe areas; ELSE IF collided at larger text | All fixed |
+| Pre-existing | Invoice row menu items covered by the next row | Open row stacks above |
+| Nits | File name sanitising, print title restore, SignInPrompt labelling | Fixed; `activityText` kept as a temporary map (C10) |
+
+Codex security/architecture review of the assistant endpoint and the session-key fallback: **pending**.
 
 ## Codex dependency register
 
@@ -157,6 +176,9 @@ _Pending._
 | C8 | P1 | Main branch protection | Repository | Unreviewed pushes possible | Required checks on `main` |
 | C9 | P2 | Defer or slim the Supabase browser client (unused storage/realtime/functions; auth-js 430 kB source) | Startup, every screen | Mobile LCP has little margin under 2.5 s | Smaller entry chunk without changing session security; re-measure LCP |
 | C10 | P3 | Rename the sample engine's provider adapter from `fake` in activity summaries (`services/api/engine.py`) | Automation history, client activity | UI maps it for now | API text says "sample email service" |
+| C12 | P1 | Durable per-account AI quota and spend cap (the assistant's limiter is per instance) | Aries assistant | Cost bounded by OpenRouter credit cap and per-instance limits only | Shared quota like the design quota, alerting |
+| C13 | P0 | Review the assistant endpoint and the publishable-key fallback (`auth.py`) | Aries, every signed-in API call | — | Codex review recorded |
+| C14 | P1 (owner) | Correct `VAYAD_SUPABASE_PUBLISHABLE_KEY` in Vercel (it holds an image URL); rename `VAYAD_OPENROUTER_MODEL` to `VAYAD_OPENROUTER_MODELS` or remove it | Backend identity | Fallback covers it today | Variable holds the `sb_publishable_…` key |
 | C11 | P0 (owner) | Production sign-in email delivery: the owner's device showed "We can't send sign-in emails right now" (Supabase `unexpected_failure`/SMTP class) | Sign-in | Email sign-in fails in production | Supabase Auth logs and SMTP settings checked; code arrives |
 
 ## Owner authorization required
