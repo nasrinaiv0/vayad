@@ -39,7 +39,7 @@ async function ask(page: Page, text: string) {
 
 test('a signed-in request goes to Aries AI with only the message, and the draft waits for review', async ({page}) => {
   await liveWorkspace(page);
-  const sent: Array<{body: unknown; auth?: string; workspace?: string}> = [];
+  const sent: Array<{body: unknown; auth: string | undefined; workspace: string | undefined}> = [];
   await page.route('**/api/v1/assistant/propose', route => {
     const request = route.request();
     sent.push({body: request.postDataJSON(), auth: request.headers().authorization, workspace: request.headers()['x-vayad-workspace']});
