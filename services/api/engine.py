@@ -462,8 +462,9 @@ class Engine:
             if job.action != "send_acknowledgment":
                 a.sends += 1
                 a.last_sent_at = now
+            provider_label = "the sample email service" if provider == "fake" else provider
             self._note(s, job, now, "email.accepted",
-                       f"{job.action.replace('_', ' ').capitalize()} accepted by {provider} "
+                       f"{job.action.replace('_', ' ').capitalize()} accepted by {provider_label} "
                        "(acceptance is not proof of delivery)", source="provider",
                        certainty="provider_reported")
             self._maybe_finish(s, a, now)

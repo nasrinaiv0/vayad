@@ -21,7 +21,7 @@ visual and accessibility review.
 - [ ] In `features/assistant/AssistantDialog.tsx`, `liveAssistant.ts` and `proposal.ts`,
   keep draft creation, names, amounts, dates, customer details and free-form requests in the
   on-device flow. Gate optional provider help with `GET /api/v1/capabilities` →
-  `ai_assistant` and an account-scoped choice. For first use, explain that approved generic
+  `ai_assistant` and an account-scoped choice. The capability reports configuration; preserve fallback for quota or provider outages. For first use, explain that approved generic
   topics can use OpenRouter's configured zero-retention route and offer on-device mode.
 - [ ] Use `POST /api/v1/assistant/propose` with the current personal session only for the
   approved questions “How do I make a draft?”, “How do I preview a template?” and
@@ -32,7 +32,9 @@ visual and accessibility review.
   Guard late responses across account switches and exits. A model response cannot act on
   an invoice or propose financial fields.
 - [ ] Align the live notice and Settings Privacy AI line in `features/settings/Settings.tsx`
-  with the capability and account choice. Review wording with Codex and apply the same behavior
+  with the capability and account choice. Update the Aries benefit in
+  `features/premium/Premium.tsx` to describe optional generic help and the on-device draft
+  flow without promising model-generated drafts. Review wording with Codex and apply the same behavior
   to `apps/apple/Vayad/Features/AssistantComposer.swift` and the Capacitor web shell.
 - [ ] Update `assistant-live.spec.ts` and Settings coverage. Assert that a fictional client,
   bank reference or amount never triggers a model API request, a generic help click can

@@ -22,10 +22,18 @@ spells out the frontend acceptance needed across both active lanes. The
   disposable PostgreSQL 17.12 restore from a synthetic 009 database. Verify same- and
   cross-account provider receipt races, concurrent draft writes, correction invariants and
   personal tenant/session boundaries.
+- [x] Rerun the Android API-origin JVM test with JDK 21 and scoped fixtures. Capacitor
+  web sync also passed. The unsigned Gradle workflow stopped before APK/AAB creation
+  because the cached SDK does not register the `android-37.0` target. The approved
+  SDK installation and device checks remain open. Apple requires its Xcode runner.
+- [x] Confirm hosted migration history still maps through 009. Read-only advisers
+  continue reporting executable security-definer functions, missing foreign-key
+  indexes, overlapping permissive policies and leaked-password protection.
+  Any hosted change requires the approved backup, restore and operator gate.
 - [ ] Independently review the Aries candidate and the active production source. If production
   uses the older free-text route, obtain emergency-change approval for an exact reviewed
   deployment with the new flag off. The latest Vercel alias check confirmed the older source.
-  Follow the [Aries mitigation procedure](production-runbook.md#aries-prompt-privacy-mitigation). Verify no provider traffic and the on-device flow, then
+  Follow the [Aries mitigation procedure](production-runbook.md). Verify no provider traffic and the on-device flow, then
   obtain separate model, quota, budget alert and disclosure acceptance before enablement.
 - [ ] Reconcile hosted migration and security adviser history before approving a fresh encrypted
   production backup, isolated restore or any change to hosted data. The restore here used
