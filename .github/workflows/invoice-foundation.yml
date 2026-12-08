@@ -125,6 +125,7 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/mail-oauth-state.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/collection-enrollment.sql
           sudo -u postgres bash supabase/tests/recurring-drafts-race.sh --complete -d vayad_snapshot_rehearsal
+          sudo -u postgres bash supabase/tests/design-generation-quota-race.sh --provider-receipts -d vayad_snapshot_rehearsal
       - name: Two workers race for the same job queue (SKIP LOCKED)
         run: sudo -u postgres bash supabase/tests/automation-race.sh -d vayad_isolation
       - name: Verify concurrent recurring draft workers cannot duplicate an occurrence

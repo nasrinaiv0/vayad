@@ -3,6 +3,13 @@
 set -euo pipefail
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
+reservation='vayad_private.reserve_design_attempt'
+with_receipts=false
+if [[ ${1:-} == --provider-receipts ]]; then
+  reservation='status from vayad_private.reserve_design_generation'
+  with_receipts=true
+  shift
+fi
 psql_args=(-X -qAt -v ON_ERROR_STOP=1 "$@")
 account_a=a1000000-0000-4000-8000-000000000001
 account_b=a1000000-0000-4000-8000-000000000002
@@ -11,7 +18,11 @@ account_c=a1000000-0000-4000-8000-000000000003
 psql "${psql_args[@]}" <<SQL
 update vayad_private.design_generation_budget set daily_attempt_limit = 7 where singleton;
 set role vayad_design_api;
-select vayad_private.reserve_design_attempt('$account_a') from generate_series(1, 5);
+select $reservation('$account_a');
+select $reservation('$account_a');
+select $reservation('$account_a');
+select $reservation('$account_a');
+select $reservation('$account_a');
 SQL
 
 race() {
@@ -20,7 +31,7 @@ race() {
   psql "${psql_args[@]}" >"$scratch/first" <<SQL &
 begin;
 set local role vayad_design_api;
-select vayad_private.reserve_design_attempt('$first_account');
+select $reservation('$first_account');
 \! touch '$scratch/first-reserved'
 select pg_sleep(1);
 commit;
@@ -34,7 +45,7 @@ SQL
   seen=$(psql "${psql_args[@]}" <<SQL
 begin;
 set local role vayad_design_api;
-select vayad_private.reserve_design_attempt('$second_account');
+select $reservation('$second_account');
 commit;
 SQL
 )
@@ -46,6 +57,10 @@ SQL
 race "$account_a" "$account_a" account_limit
 race "$account_b" "$account_c" service_limit
 [[ $(psql "${psql_args[@]}" -c 'select count(*) from vayad_private.design_generation_attempts') == 7 ]]
+if $with_receipts; then
+  [[ $(psql "${psql_args[@]}" -c 'select count(*) from vayad_private.design_provider_outcomes') == 7 ]]
+  psql "${psql_args[@]}" -c 'delete from vayad_private.design_provider_outcomes'
+fi
 psql "${psql_args[@]}" <<SQL
 delete from vayad_private.design_generation_attempts;
 update vayad_private.design_generation_budget set daily_attempt_limit = null where singleton;

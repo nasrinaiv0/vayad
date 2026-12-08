@@ -1,0 +1,181 @@
+# Vayad frontend execution handoff for Claude Opus
+
+Use the existing [draft PR #22](https://github.com/nasrinaiv0/vayad/pull/22) and branch
+`claude/final-frontend-production-readiness`. The frontend baseline reviewed for this handoff
+was `01410f0a2b33c5d3d168d1b06cf8ffcb4c26c265` against `main` at
+`3675123652dadb5b34629d6a3d227ca5670bdd26`. Fetch the current heads before each slice. Record
+the actual Opus model, branch, commit, evidence and unresolved findings in the
+[completion record](claude-completion-record.md). Add new Codex work on the same commit to the
+[Codex implementation queue](codex-handoff.md).
+
+Read [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md), the
+[frontend quality standard](frontend-quality.md),
+[complete-draft contract](complete-draft-handoff.md), and the
+[release checklist](master-release-checklist.md). Use the existing design system and original
+assets. Keep current deployed behavior and synthetic test paths usable while capabilities are
+off. Codex owns the backend contracts and release safety. A separate session owns independent
+visual and accessibility review.
+
+## P0 — Aries and Settings disclosure
+
+- [ ] In `features/assistant/AssistantDialog.tsx`, `liveAssistant.ts` and `proposal.ts`,
+  keep draft creation, names, amounts, dates, customer details and free-form requests in the
+  on-device flow. Gate optional provider help with `GET /api/v1/capabilities` →
+  `ai_assistant` and an account-scoped choice. For first use, explain that approved generic
+  topics can use OpenRouter's configured zero-retention route and offer on-device mode.
+- [ ] Use `POST /api/v1/assistant/propose` with the current personal session only for the
+  approved questions “How do I make a draft?”, “How do I preview a template?” and
+  “How do I print a draft?”. Keep `AssistantRequest` and `AssistantReply` from
+  `apps/web/src/schema.ts`. On success, render `{"source":"model","proposal":{"kind":"answer",
+  "text":"Open the invoice editor."}}` as text. On 401 or 403, continue on-device and show
+  a recoverable session state. On 429, show the hourly limit. On 503, continue on-device.
+  Guard late responses across account switches and exits. A model response cannot act on
+  an invoice or propose financial fields.
+- [ ] Align the live notice and Settings Privacy AI line in `features/settings/Settings.tsx`
+  with the capability and account choice. Review wording with Codex and apply the same behavior
+  to `apps/apple/Vayad/Features/AssistantComposer.swift` and the Capacitor web shell.
+- [ ] Update `assistant-live.spec.ts` and Settings coverage. Assert that a fictional client,
+  bank reference or amount never triggers a model API request, a generic help click can
+  receive only an answer, opt-out and session switches stop live requests, and 429/503
+  fallback is announced. Use intercepted API calls and synthetic data.
+
+## P0 — Complete-draft recovery, Settings and account safety
+
+- [ ] Build on `app/App.tsx`, `lib/cloudDrafts.ts`, `lib/draft.tsx`,
+  `lib/workspace.ts`, `lib/personalRecords.ts`, `features/invoices/InvoiceEditor.tsx` and
+  `InvoiceList.tsx`. Reuse revision and session handling already shipped on #22. Recover
+  “Restore my edits” and the useful recovery scenarios from reference-only #23. Restore only
+  edits from the active owner's account-scoped buffer, show their local status, reload the
+  latest server revision, and require explicit review before trying a new save.
+- [ ] Gate cloud writes on `complete_drafts_configured`. For
+  `GET /api/v1/personal/drafts/{draft_id}`, show `{"status":"legacy"}` as an incomplete
+  historical draft. For POST, send `DraftContent`, use the same draft UUID for an exact retry,
+  and reconcile a 409 against the latest revision. Display the server snapshot's decimal
+  strings and precision. On a real conflict, preserve both the latest server version and
+  the user's unsaved edits. For deletion, use the latest revision and reflect a 204 only after
+  the server confirms it. Successful local storage, successful cloud storage and pending
+  sync each need distinct copy. Follow the [HTTP contract](complete-draft-handoff.md#http-contract).
+- [ ] Finish Settings across `Settings.tsx`, `MarketPreferences.tsx`, `BusinessProfiles.tsx`,
+  `PrivacyRequests.tsx`, `Policies.tsx` and `RecurringDrafts.tsx`. Verify paged
+  `GET /api/v1/personal/records/{section}`, `next_after` and optional profile on the correct
+  format version; make cancellation and partial download failures explicit. Keep deletion
+  confirmation, expired-session and MFA states visible and clear device data on the approved
+  account flow. Scope private sections and async results to the verified signed-in account.
+  Use `AccountDialog.tsx`, `AuthenticatorChallenge.tsx` and the existing sign-in flow for
+  recovery. Exercise a stale session and two synthetic owners.
+- [ ] Keep searchable country, language and currency labels/codes sourced from
+  `contracts/markets/catalog.json` and `GET /api/v1/settings/catalog`. Keep locale
+  preference separate from available translated app text and market clearance. Show
+  precision-free entries as unavailable for pricing. Preserve date, currency and text
+  direction behavior on supported locales. Render the reviewed version and status of
+  Terms, Privacy and Retention with the owner-approved copy from
+  [the Philippine matrix](settings-ph-release.md) and
+  [Settings readiness](settings-production-readiness.md). Withhold unapproved legal
+  promises, fees, market availability and data-retention periods.
+- [ ] Extend `complete-draft-cloud.spec.ts`, `private-drafts.spec.ts`,
+  `recurring-and-export.spec.ts`, `account-mfa.spec.ts`, `settings.spec.ts`,
+  `settings-ux.spec.ts` and `settings-fullscreen.spec.ts`. Cover offline recovery after
+  restart, exact replay after a lost response, two tabs trying a successor, account A
+  switching to account B during a save or export, revoked auth, legacy incomplete drafts,
+  safe recurring source selection, and PHP, JPY, KWD and CLF formatting.
+
+## P1 — Group Invoice Collection
+
+- [ ] Check [PR #24](https://github.com/nasrinaiv0/vayad/pull/24) at the current head and use
+  its [contract and acceptance cases](https://github.com/nasrinaiv0/vayad/blob/0f267423ae0e1c3988325ee4409b22c4ca076c7f/docs/vayad/group-invoice-collection.md).
+  For web presentation use `features/automation/AutomationStudio.tsx`,
+  `features/clients/ClientDetail.tsx`, `features/invoices/InvoiceList.tsx`,
+  `lib/router.ts`, `app/App.tsx` and the existing shell. Use the supplied private
+  diagram through the approved shared location. The group spec places Automation between
+  Templates and Clients. Resolve it against the four-tab charter on the current head before
+  changing global navigation. Implement scope and checkpoint screens through the current
+  Automation entry point while that decision is pending.
+- [ ] Initialize a new rule from `GET /api/v1/automation/group-collection/template` and
+  render four offsets (−3, 0, 7, 30) in the rule's IANA zone. Preserve the behavior of
+  existing saved custom rules. For owner/admin preview call
+  `POST /api/v1/automation/group-collection/preview` with the active workspace's
+  `X-Vayad-Workspace` header and verified bearer session. A dry run can send
+  `{"as_of":"2026-12-08","all_folders":true,"all_clients":true,"limit":25}`
+  only after those choices are explicit. Keep the preview inputs fixed when the response
+  supplies `next_after` and send that value as `after`. Preserve an empty
+  `{"items":[],"next_after":null}` as a valid result. Provide confirmation, loading,
+  bounded pagination, 401/403, stale workspace and missing storage states.
+- [ ] Load `GET /api/v1/automation/clients/{client_id}/collection-profile` on the
+  business client page using the same business session. Treat `next_before` as an
+  opaque string, pass it through as `before`, and use the typed checkpoint and the
+  server currency for original and outstanding amounts. Distinguish “No recorded reply”
+  from confirmed delivery. Draw 7- and 30-day markers only from matching records.
+  Add visible explanation of verified payment and reply suppression without inferring
+  either from preview entries, bank information or support messages.
+- [ ] Use the existing workspace-filtered folder/group relations in #24 with the user's
+  bearer session, keeping permitted manager actions distinct from member read-only state.
+  Keep enrollment/dispatch gated until the durable group-activation contract ships.
+  Mock returned API and provider states in `autopilot.spec.ts` and
+  `workspace.spec.ts`. Cover 0, 1 and several results, pagination, reassignment,
+  keyboard setup, DST, role denial and switching workspaces. Add matching SwiftUI and
+  Android shell interactions after the shared contract is available.
+
+## P1/P2 — Invoice actions, Home and Premium
+
+- [ ] In `InvoicePaper.tsx`, `InvoiceDetail.tsx`, `InvoiceEditor.tsx`, `TemplateLibrary.tsx`
+  and `features/design/PremiumInvoice.tsx`, keep the existing browser print path. Verify
+  50 lines, Unicode, page breaks, the approved logo, discounts, inclusive and exclusive
+  taxes, the authoritative preview total, and an accurate provisional label. Enable
+  native PDF file share after CX7 supplies its versioned complete-draft renderer.
+- [ ] In `InvoiceDetail.tsx` and sharing surfaces, consume payment statuses and balances
+  from the accepted ledger and use only an invoice-bound server-provided QR destination
+  once CX8 is accepted. Cover expired or revoked links, processing, failure, partial
+  payment, settlement, refund and dispute. A redirect, scan or uploaded receipt cannot
+  change the paid indicator. Preserve draft-only behavior until capability acceptance.
+- [ ] In `features/home/Home.tsx`, keep sample data labelled and retain the honest account
+  empty state until CX9 delivers an authorized per-currency aggregate. In
+  `features/premium/Premium.tsx` and `TemplateLibrary.tsx`, retain preview-only
+  presentation. Enable purchases, restore or premium actions only after CX1 and CX6
+  supply the verified server contract and approved plans and copy. Never infer entitlement
+  from app preferences, app store return URL or an unchecked receipt. Keep Settings
+  support and privacy links reachable even when billing is unavailable.
+- [ ] Run `print-estimate.spec.ts`, `workspace-tools.spec.ts`, `templates.spec.ts`,
+  `premium.spec.ts`, `accessibility-sweep.spec.ts` and release visual tests. Test
+  suitable touch targets, focus and screen-reader names, reduced motion, tab order, zoom,
+  long localized labels and safe areas. Capture actual browser and device screenshots with
+  synthetic content, and keep private reference material out of GitHub.
+
+## Evidence and pull requests
+
+- [ ] Use `npm run typecheck`, `npm run build` and the affected Playwright specs, then
+  run full browser CI. Compare the phone, tablet, desktop and supported native sizes with
+  the checked-in visual criteria. Register screenshots, performance and accessibility
+  observations against the commit tested. Preserve exact-head CI output and request a
+  separate Claude visual reviewer and independent Codex security/contract reviewer.
+- [ ] Commit coherent slices and push each to #22 with a short progress note and actual
+  CI. Use #24 for Codex backend fixes only. Keep the [Codex queue](codex-handoff.md) and
+  [Claude completion record](claude-completion-record.md) current. Release approvals
+  and acceptance are separate for draft web, full financial web, Apple and Android.
+  Ship no feature activation, hosted migration, signing or production promotion from this handoff.
+
+All 24 PR descriptions and states were inventoried for this handoff. Historical PRs
+[#1](https://github.com/nasrinaiv0/vayad/pull/1),
+[#2](https://github.com/nasrinaiv0/vayad/pull/2),
+[#3](https://github.com/nasrinaiv0/vayad/pull/3),
+[#4](https://github.com/nasrinaiv0/vayad/pull/4) and
+[#12](https://github.com/nasrinaiv0/vayad/pull/12) carry architecture and ownership.
+[#5](https://github.com/nasrinaiv0/vayad/pull/5),
+[#6](https://github.com/nasrinaiv0/vayad/pull/6),
+[#7](https://github.com/nasrinaiv0/vayad/pull/7),
+[#8](https://github.com/nasrinaiv0/vayad/pull/8),
+[#9](https://github.com/nasrinaiv0/vayad/pull/9) and
+[#10](https://github.com/nasrinaiv0/vayad/pull/10) carry assets, invoice foundations and the shell.
+[#11](https://github.com/nasrinaiv0/vayad/pull/11),
+[#13](https://github.com/nasrinaiv0/vayad/pull/13),
+[#14](https://github.com/nasrinaiv0/vayad/pull/14),
+[#15](https://github.com/nasrinaiv0/vayad/pull/15),
+[#16](https://github.com/nasrinaiv0/vayad/pull/16),
+[#17](https://github.com/nasrinaiv0/vayad/pull/17),
+[#18](https://github.com/nasrinaiv0/vayad/pull/18) and
+[#19](https://github.com/nasrinaiv0/vayad/pull/19) carry Autopilot, native setup, ledger,
+Settings, sign-in, issuance and backend controls. They are already merged, as is
+[the consolidated #20](https://github.com/nasrinaiv0/vayad/pull/20).
+[#21](https://github.com/nasrinaiv0/vayad/pull/21) is workflow memory.
+[#22](https://github.com/nasrinaiv0/vayad/pull/22) remains the active frontend draft.
+[#23](https://github.com/nasrinaiv0/vayad/pull/23) is reference-only for draft recovery.
+[#24](https://github.com/nasrinaiv0/vayad/pull/24) is the group backend draft.

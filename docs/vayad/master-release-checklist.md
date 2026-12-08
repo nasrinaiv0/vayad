@@ -5,7 +5,34 @@ the exact candidate and passing workflow URLs in the PR once GitHub accepts
 the update. Existing hosted records and application releases have separate
 approval boundaries.
 
-## Verified baseline and integration decisions
+## Follow-up after PR #20
+
+PR #20 merged into `main` at `3675123652dadb5b34629d6a3d227ca5670bdd26`.
+[PR #22](https://github.com/nasrinaiv0/vayad/pull/22) tracks the customer-facing
+candidate and [PR #24](https://github.com/nasrinaiv0/vayad/pull/24) tracks Group
+Collection backend work including migrations 017–018. Preserve PR #23 as a
+recovery reference. The [Claude Opus execution handoff](claude-execution-handoff.md)
+spells out the frontend acceptance needed across both active lanes. The
+[Codex queue](codex-handoff.md) records owner and provider dependencies.
+
+- [x] Repair Aries egress and replace process-local limiting with the shared PostgreSQL
+  account quota, daily attempt cap and provider recovery circuit. All 26 Aries tests passed,
+  including captured transport, default-off configuration, rejection and redacted errors.
+- [x] Rehearse migration 010–016 plus the complete-draft and hardening proposals on a
+  disposable PostgreSQL 17.12 restore from a synthetic 009 database. Verify same- and
+  cross-account provider receipt races, concurrent draft writes, correction invariants and
+  personal tenant/session boundaries.
+- [ ] Independently review the Aries candidate and the active production source. If production
+  still uses the older free-text route, obtain emergency-change approval for an exact reviewed
+  deployment with the new flag off. Verify no provider traffic and the on-device flow, then
+  obtain separate model, quota, budget alert and disclosure acceptance before enablement.
+- [ ] Reconcile hosted migration and security adviser history before approving a fresh encrypted
+  production backup, isolated restore or any change to hosted data. The restore here used
+  fictional fixtures.
+- [ ] Preserve separate NO-GO decisions for new draft web promotion, full financial web, Apple
+  and Android until their acceptance and owner approval are recorded.
+
+## Historical PR #20 baseline and integration decisions
 
 - GitHub `main` was `a81c4ce3594f73f44ec7c3979f909ba897531b20`. PR #20
   was a draft at `2b630e60935108d00d0cc81f4dc4807a5825fa55` against

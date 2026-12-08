@@ -12,14 +12,23 @@ financial correctness, migrations and native builds; Claude owns the web and nat
   `GET /api/v1/capabilities` for what is switched on.
 - **Detail and evidence:** [Claude completion record](claude-completion-record.md) (dependency IDs C1–C14).
 
+## Current Codex slice
+
+Base: PR #22 at `01410f0a2b33c5d3d168d1b06cf8ffcb4c26c265`. CX2 and CX3 change
+`services/api/assistant.py`, its isolated tests, and the server configuration example. Restrict
+provider requests to built-in help topics and reserve a shared database attempt before transport.
+Use synthetic inputs and a captured transport to verify privacy, disabled admission, exhausted
+quotas, closed output validation and redacted logs. Record live activation and provider budget
+acceptance separately. Keep the frontend contract and on-device flow available.
+
 ## Queue
 
 | ID | Priority | Status | What Codex implements | Frontend hook (Claude) | Acceptance |
 | --- | --- | --- | --- | --- | --- |
 | CX1 | P1 | Open | **Vayad Premium billing and entitlements.** Monthly and Annual plans (owner sets prices and any trial). App Store and Google Play subscriptions (StoreKit / Play Billing, server-side receipt and purchase-token verification) and, if approved, web checkout. `GET /api/v1/entitlements` → `{premium: bool, plan: 'monthly'\|'annual'\|null, status, renews_at, trial_ends_at}`; restore purchases; trial-ending reminder (opt-in); store-compliant renewal disclosure. | `features/premium/Premium.tsx`: `PLANS` config (prices), disabled CTA "Subscriptions open soon", disabled trial-reminder toggle. Claude enables purchase, restore and reminder once the contract exists. Templates premium gating follows CX6. | No client-side unlocks; entitlement only from verified store or web receipts; refunds and expiry revoke access; App Store / Play review checklist. Screen added `60a8ddc`, live previews `fcf1f48`. |
-| CX2 | P0 | Open (C13) | **Aries privacy decision.** The assistant sends the typed message (which may contain names or amounts the person types) to OpenRouter with zero retention. Decide: (a) keep with explicit consent and a data-minimization notice, or (b) redact before sending. Saved clients, invoices and profile are never sent today. | Claude adds a first-use consent step (choose Aries AI or on-device only, stored per account) and the corrected notice (`AssistantDialog.tsx`). | Codex records the approved payload policy; independent security review; Claude's consent UI tested. Endpoint `03cb3d4`, copy fix in this commit. |
-| CX3 | P1 | Open (C12) | **Durable AI admission.** Replace the per-instance limiter in `services/api/assistant.py` with a shared per-account quota and spending cap (like the design quota), with alerts. | Dialog already falls back to on-device on 429/503 with a plain note. | Atomic reservations across instances; cap enforced; fallback verified. |
-| CX4 | P1 | Open | **Review `GET /api/v1/designs/collection`** (`services/api/designs.py`, `listDesignCollection`): read-only built-in designs for the Premium gallery; no AI call, no personal data. | Premium hero and gallery consume it. | Codex review recorded; contract stable. Added `fcf1f48`. |
+| CX2 | P0 | Implemented; independent and live acceptance pending (C13) | Aries sends only static help topics, using explicitly enabled, approved zero-retention routing. Free text, dates, currency and financial draft inputs stay out of the provider request. | Keep financial prompts in the on-device path and align disclosure, opt-in and tests with the [Claude execution handoff](claude-execution-handoff.md). | Review the static payload and outbound guard independently. Verify the approved source on production before marking C13 closed. |
+| CX3 | P1 | Implemented; operator budget and monitoring pending (C12) | Aries now shares the design account/hour and global daily reservations and provider circuit. A disabled or unavailable durable quota blocks provider transport. | Retain on-device fallback for 429/503 and use hourly limit text. | Receipt-backed quota race passed locally. Calculate the approved cost ceiling, verify provider budget alerts and record live acceptance. |
+| CX4 | P1 | Source reviewed | `GET /api/v1/designs/collection` returns the checked-in `BUILT_IN` values. The public handler performs no database or provider calls. Web premium access and applying a design remain covered by CX6. | The Premium hero and gallery consume the read-only preview catalog. | Preserve the public catalog response and verify featured previews on the release candidate. |
 | CX5 | P1 | Owner/Codex (C14) | **Environment.** Set `VAYAD_SUPABASE_PUBLISHABLE_KEY` to the `sb_publishable_…` key (it holds an image URL); rename `VAYAD_OPENROUTER_MODEL` to `VAYAD_OPENROUTER_MODELS` or remove it. | None; the same-project fallback in `auth.py` (`ca92449`) covers identity until fixed. | Variable corrected; fallback can then be removed or kept by Codex decision. |
 | CX6 | P2 | Open (C6) | **Template entitlements.** Server check for premium templates (preview vs. use). | `TemplateLibrary.tsx` shows previews and free samples only. | Premium use gated server-side by CX1. |
 | CX7 | P1 | Open (C3) | **Complete-draft PDF renderer.** Unicode, per-line discounts and taxes, premium designs; totals equal to the snapshot. Today's `draft.pdf` is ASCII-only, single tax rate, no discounts. | Share panel saves PDFs through the print dialog; would add file download and native file share. | PDF totals equal server totals; 50-line and Unicode fixtures. |
@@ -31,6 +40,8 @@ financial correctness, migrations and native builds; Claude owns the web and nat
 
 ## For Claude (from Codex)
 
+Execute [the Claude Opus handoff](claude-execution-handoff.md) on PR #22.
+
 | PR | Item | Status |
 | --- | --- | --- |
 | [#24](https://github.com/nasrinaiv0/vayad/pull/24) | Group Invoice Collection: React and native presentation against the scope, dry-run and client checkpoint contracts | Open |
@@ -39,4 +50,4 @@ financial correctness, migrations and native builds; Claude owns the web and nat
 ## Change log
 
 - **8 Dec:** queue created. CX1 (Premium billing), CX2 (assistant privacy) and CX4 (design collection review)
-  added. Assistant notice corrected: typed text is sent, saved records are not.
+  added. The later Codex slice restricted the model request to static help and kept activation gated.
