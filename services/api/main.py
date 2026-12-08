@@ -94,6 +94,9 @@ class SecurityHeaders:
             raise
 
 
+DRAFT_PDF_PATH = re.compile(r"/api/v1/templates/VAY-[0-9]{3}/draft[.]pdf")
+
+
 class BoundedRequests:
     """Bound streaming JSON without trusting the advertised content length."""
     def __init__(self, app: ASGIApp) -> None:
@@ -110,7 +113,9 @@ class BoundedRequests:
         ):
             await JSONResponse({"detail": "JSON required"}, 415)(scope, receive, send)
             return
-        limit = MAX_SNAPSHOT_BYTES if scope["path"].startswith(f"{DRAFTS_PATH}/") else 16_384
+        path = scope["path"]
+        limit = (MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
+                 or DRAFT_PDF_PATH.fullmatch(path) else 16_384)
         body = bytearray()
         while True:
             message = await receive()

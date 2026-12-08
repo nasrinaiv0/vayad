@@ -123,7 +123,10 @@ visual and accessibility review.
   and `features/design/PremiumInvoice.tsx`, keep the existing browser print path. Verify
   50 lines, Unicode, page breaks, the approved logo, discounts, inclusive and exclusive
   taxes, the authoritative preview total, and an accurate provisional label. Enable
-  native PDF file share after CX7 supplies its versioned complete-draft renderer.
+  native PDF file share against the [complete-draft PDF contract](complete-draft-handoff.md#complete-draft-pdf-download).
+  Send canonical `DraftContent` through `exportDraftPdf`, verify the PDF response, and retain
+  browser print for custom vectors or supported browser-only scripts. Use a safe file name
+  and expire any native temporary file after sharing.
 - [ ] In `InvoiceDetail.tsx` and sharing surfaces, consume payment statuses and balances
   from the accepted ledger and use only an invoice-bound server-provided QR destination
   once CX8 is accepted. Cover expired or revoked links, processing, failure, partial

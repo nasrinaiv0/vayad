@@ -4469,6 +4469,7 @@
     },
     "/api/v1/templates/{template_id}/draft.pdf": {
       "post": {
+        "description": "Export a provisional PDF from canonical draft content or the legacy simple draft.",
         "operationId": "exportDraftPdf",
         "parameters": [
           {
@@ -4499,7 +4500,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/InvoiceDraft"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DraftContent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/InvoiceDraft"
+                  }
+                ],
+                "title": "Draft"
               }
             }
           },
@@ -4512,15 +4521,20 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "description": "Verified workspace session required"
+          },
+          "403": {
+            "description": "Active premium subscription required for the selected design"
+          },
+          "404": {
+            "description": "Template unavailable"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Invalid draft, or use browser print for this text or design"
+          },
+          "503": {
+            "description": "PDF export temporarily unavailable"
           }
         },
         "summary": "Draft Pdf",

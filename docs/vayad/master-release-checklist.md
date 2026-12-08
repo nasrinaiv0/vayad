@@ -48,6 +48,12 @@ spells out the frontend acceptance needed across both active lanes. The
 - [ ] Preserve separate NO-GO decisions for new draft web promotion, full financial web, Apple
   and Android until their acceptance and owner approval are recorded.
 
+- [x] Add authenticated complete-draft PDF export through the existing template
+  API using exact draft totals. Tests cover legacy compatibility, discount and tax
+  variants, a prepared PNG and Unicode multipage output. Verify web/native share
+  before release. Browser print covers extra scripts and personalized vector layouts.
+  [Complete-draft PDF contract](complete-draft-handoff.md#complete-draft-pdf-download)
+
 ## Historical PR #20 baseline and integration decisions
 
 - GitHub `main` was `a81c4ce3594f73f44ec7c3979f909ba897531b20`. PR #20

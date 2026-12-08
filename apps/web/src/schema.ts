@@ -369,7 +369,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Draft Pdf */
+        /**
+         * Draft Pdf
+         * @description Export a provisional PDF from canonical draft content or the legacy simple draft.
+         */
         post: operations["exportDraftPdf"];
         delete?: never;
         options?: never;
@@ -2619,7 +2622,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InvoiceDraft"];
+                "application/json": components["schemas"]["DraftContent"] | components["schemas"]["InvoiceDraft"];
             };
         };
         responses: {
@@ -2632,14 +2635,40 @@ export interface operations {
                     "application/pdf": unknown;
                 };
             };
-            /** @description Validation Error */
+            /** @description Verified workspace session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active premium subscription required for the selected design */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Template unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid draft, or use browser print for this text or design */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                content?: never;
+            };
+            /** @description PDF export temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
                 };
+                content?: never;
             };
         };
     };
