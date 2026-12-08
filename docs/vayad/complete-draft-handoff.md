@@ -1,7 +1,9 @@
 # Complete personal draft integration for Claude Opus
 
-Backend owner is Codex. React, native UI, accessibility and visual acceptance
-belong to a separate Claude Opus session. Use the generated interfaces in
+The owner assigned Codex to implement the web integration on draft PR #20.
+The browser embeds the same checked-in locale catalog consumed by FastAPI so
+preferences work offline. The public catalog endpoint remains available to
+other clients. Independent visual and engineering acceptance is pending. Use the generated interfaces in
 [OpenAPI](../../contracts/openapi.json) and [TypeScript](../../apps/web/src/schema.ts).
 The design, issuance and payment routes have separate capability gates.
 
@@ -130,9 +132,8 @@ generation requests.
 
 ## Settings integration
 
-- In `Settings.tsx`, `PersonalExport` currently reconstructs the version-one
-  export and omits `business_profile`. Preserve that optional object and all
-  draft snapshots in the file. Validate the known envelope and treat
+- In `Settings.tsx`, `PersonalExport` preserves the optional `business_profile`
+  and all draft snapshots in the version-one file. Validate the known envelope and treat
   `business_profile: null` or a missing property as normal for older schemas.
   Keep the privacy request fallback for SQLSTATE `54000`. Add a browser
   download assertion for the complete profile and snapshot fields, then
@@ -153,8 +154,9 @@ generation requests.
 
 ### Countries, languages, currencies and legal documents
 
-Use `GET /api/v1/settings/catalog` (`getSettingsCatalog`) for the country,
-language and currency selectors in Settings. Render the catalog as searchable
+The browser imports `contracts/markets/catalog.json` for its country,
+language and currency selectors. FastAPI exposes the same source through
+`GET /api/v1/settings/catalog` (`getSettingsCatalog`). Render the catalog as searchable
 code and label pairs. Keep the saved country as an ISO alpha-2 code and the
 language as a two-letter code. `ui_translation_languages` reports actual app
 text coverage. The current application text is English. A preference may be
@@ -175,7 +177,7 @@ service flags. Test zero, two, three and four minor-unit digits and a code
 without precision. Do not use browser arithmetic to convert or round values.
 
 The Terms of Service, Privacy Policy and Data Retention Policy now use
-`2026-12-07-review.3`. The web and Apple renderers read the same API. Display
+`2026-12-07-review.4`. The web and Apple renderers read the same API. Display
 the existing review-draft label and the API's version. Use an accessible
 empty/error state if a document is unavailable. Public policy activation
 requires controller identification, contact, retention schedule and qualified

@@ -416,3 +416,30 @@ approved job together, rolls back duplicate occurrences, and denies
 unapproved enrollment. Python consumes the existing timezone-aware
 schedule and formats ledger amounts with exact currency precision. Proposal
 SHA-256 `ade87317088f0db36eda2e8964d8a29fc7e3fc9980864d5e1673461968be2d91`.
+
+## Frontend implementation on PR #20
+
+The owner temporarily reassigned Claude's frontend work to Codex. Starting
+candidate `0e6604d1df5a38db1a2338efbe58786476f6f11d` includes the approved
+rebuild, shared motion and dialogs, responsive review fixes, pinned Settings,
+passwordless onboarding, and skeleton/premium layout changes. Review compared
+Claude-authored web and SwiftUI history (103 web and 25 Apple paths across
+local refs) and the current component code, routes, tokens and regression
+tests. Representative commits include `b23486a` (approved React rebuild),
+`c6e18a8` (motion and shared controls), `ec5c480` (responsive corrections),
+`f49e0d8` (pinned Settings), `381b07d` (onboarding and premium paper),
+`938c5d8` (skeletons and layout) and `adce924` (SwiftUI baseline). Retain the four-tab dock, native dialog focus
+management, typography, responsive shell and existing branding assets.
+Claude did not author or independently review this checkpoint.
+
+- [x] Connect searchable preferences for 249 countries and territories, 184 formatting languages and 178 currency codes, including exact draft display for the 165 currencies with ISO precision.
+- [x] Connect complete private saves, idempotent retry across reload, revision recovery, and confirmed deletion.
+- [x] Preserve complete account exports, including paged export and business profile, and restrict new schedules to complete sources.
+- [ ] Verify affected browser journeys and exact-head CI. Independent review
+  and separately authorized hosted acceptance remain required.
+
+Provider activation, hosted acceptance with two real test accounts, independent
+frontend and engineering review, localized interface copy beyond English,
+long-document print acceptance and native build parity remain open. The web
+uses the existing capability flags and exact Python totals. No change is
+required to the API schema or database proposals for this web integration.
