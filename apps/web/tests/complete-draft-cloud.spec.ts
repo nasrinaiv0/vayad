@@ -202,7 +202,8 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   const accounts = page.getByRole('dialog', {name: 'Switch account'});
   await accounts.getByRole('radio', {name: 'Business'}).click();
   await accounts.getByRole('button', {name: /Horizon/}).click();
-  await expect(page.getByRole('status').filter({hasText: 'Draft'})).toBeVisible();
+  const editor = page.getByRole('region', {name: 'Invoice draft'});
+  await expect(editor.getByRole('status').filter({hasText: /^Draft · /})).toBeVisible();
   await expect(page.getByRole('button', {name: /Private device edit/})).toHaveCount(0);
   expect(await page.evaluate(owner => localStorage.getItem('vayad.draft.' + owner), uid)).toContain('Private device edit');
   await page.goto('/#invoices');
