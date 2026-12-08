@@ -81,6 +81,26 @@ visual and accessibility review.
   switching to account B during a save or export, revoked auth, legacy incomplete drafts,
   safe recurring source selection, and PHP, JPY, KWD and CLF formatting.
 
+## P2 — Startup intro accepts taps during loading
+
+- [ ] The existing Chromium test failed at PR #22 source
+  `978a5cc82f201ad12f0cb2a19944ebfaa4b62ff0`. A click before the
+  lazy intro scene mounts reaches the blocking `.intro-cover` in
+  `features/intro/Intro.tsx`. That cover has no dismiss handler.
+  `features/intro/IntroScene.tsx` installs skip handling once it mounts.
+  The unchanged test failed in two of five local Chromium repetitions. A passing retry can miss the race. [Failed CI job](https://github.com/nasrinaiv0/vayad/actions/runs/48136150252/job/147725057489)
+- [ ] Make the initial cover and loaded scene dismissible with one interaction.
+  Preserve the entrance and scene exit for ordinary starts, once-per-session
+  behavior, reduced motion, and Settings › Motion & sound. A dismissing click
+  or supported key must neither activate Home controls nor navigate.
+- [ ] Extend `apps/web/tests/startup-and-onboarding-layout.spec.ts` with
+  deterministic deferred delivery of the scene module. Assert the cover is
+  present, click before releasing the module, and verify that the overlay is
+  removed within the existing 1.5-second threshold and stays dismissed.
+  Verify the same protections once the scene has loaded and with keyboard
+  dismissal. Keep the existing release assertions and record an independent
+  frontend review against the exact revised head.
+
 ## P1 — Group Invoice Collection
 
 - [ ] Check [PR #24](https://github.com/nasrinaiv0/vayad/pull/24) at the current head and use
