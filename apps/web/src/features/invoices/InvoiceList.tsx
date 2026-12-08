@@ -1,14 +1,15 @@
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ArrowDownUp, Copy, EllipsisVertical, Eye, FilePen, FileText, Plus, Share2} from 'lucide-react';
 import {Chips, EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, SearchField} from '../../components/ui/primitives';
-import {addDays, useDraft} from '../../lib/draft';
+import {addDays, useDraft, type Draft} from '../../lib/draft';
 import {formatDate, formatMinor, minorToDecimal} from '../../lib/format';
 import {useMediaQuery, WIDE} from '../../lib/media';
 import {usePreferences, type InvoiceRange} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
 import {useWorkspaceData, type DemoInvoice, type InvoiceStatus} from '../../lib/workspace';
-import {useSavedDrafts, type SavedDraft} from '../account/privateWorkspace';
+import {privateStorageConfigured, useSavedDrafts, type SavedDraft} from '../account/privateWorkspace';
+import {failureFor, openComplete, openLegacy, readStoredDraft, type CloudFailure} from '../drafts/cloudDraft';
 import {ShareDialog} from '../share/ShareDialog';
 import {useToast} from '../../components/ui/Toast';
 import {invoiceShareText, paperFor} from './InvoiceDetail';
@@ -30,7 +31,7 @@ const INVOICE_TIPS = [
 ] as const;
 
 export function InvoiceList({demoActive, user, onNewInvoice, onOpen, onOpenSaved}: {
-  demoActive: boolean; user: User | null; onNewInvoice: () => void; onOpen: (route: Route) => void; onOpenSaved: (draft: SavedDraft) => void;
+  demoActive: boolean; user: User | null; onNewInvoice: () => void; onOpen: (route: Route) => void; onOpenSaved: (draft: Draft) => void;
 }) {
   const {state, retry} = useWorkspaceData();
   const newButton = <button type="button" className="button primary" onClick={onNewInvoice}><Icon as={Plus} size={18}/>New invoice</button>;
@@ -57,17 +58,52 @@ function DraftInProgress({onOpen}: {onOpen: () => void}) {
   </button>;
 }
 
-function SavedDrafts({user, onOpenSaved}: {user: User; onOpenSaved: (draft: SavedDraft) => void}) {
+const OPEN_FAILURE: Partial<Record<CloudFailure, string>> = {
+  session: 'Sign in again to open this draft.',
+  assurance: 'Confirm your sign-in, including two-factor authentication, to open this draft.',
+  missing: 'This draft is not in your account.',
+  offline: 'You’re offline. Connect to open this draft.',
+};
+
+function SavedDrafts({user, onOpenSaved}: {user: User; onOpenSaved: (draft: Draft) => void}) {
   const saved = useSavedDrafts(user);
+  const {capabilities} = useWorkspaceData();
+  const [preferences] = usePreferences();
+  const [opening, setOpening] = useState<string | null>(null);
+  const [failure, setFailure] = useState('');
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+  const complete = privateStorageConfigured && capabilities?.complete_drafts_configured === true;
+
+  async function open(row: SavedDraft) {
+    if (!complete) { onOpenSaved(openLegacy(row, preferences.paymentTermsDays)); return; }
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    setOpening(row.id);
+    setFailure('');
+    try {
+      const stored = await readStoredDraft(user.id, row.id, controller.signal);
+      if (controller.signal.aborted) return;
+      onOpenSaved(stored.status === 'complete' ? openComplete(row.id, stored) : openLegacy(row, preferences.paymentTermsDays));
+    } catch (error) {
+      if (!controller.signal.aborted) setFailure(OPEN_FAILURE[failureFor(error)] ?? 'This draft could not be opened. Try again.');
+    } finally {
+      if (!controller.signal.aborted) setOpening(null);
+    }
+  }
+
   if (saved.status === 'idle') return null;
-  return <section className="card list-card" aria-labelledby="saved-title" aria-busy={saved.status === 'loading'}>
+  return <section className="card list-card" aria-labelledby="saved-title" aria-busy={saved.status === 'loading' || opening !== null}>
     <h2 id="saved-title" className="block-title">Saved private drafts</h2>
     {saved.status === 'loading' && <RowsSkeleton rows={2} shape="tile"/>}
     {saved.status === 'error' && <p role="alert">Your saved drafts could not be loaded.</p>}
+    {failure && <p role="alert" className="inline-error saved-failure">{failure}</p>}
     {saved.status === 'ready' && (saved.rows.length === 0 ? <p className="muted-note">No saved drafts yet.</p> :
-      <ul className="rows">{saved.rows.slice(0, 10).map(row => <li key={row.id} className="row-item"><button type="button" className="row" onClick={() => onOpenSaved(row)}>
+      <ul className="rows">{saved.rows.slice(0, 10).map(row => <li key={row.id} className="row-item"><button type="button" className="row" disabled={opening !== null} onClick={() => void open(row)}>
         <span className="row-icon"><Icon as={FileText} size={18}/></span>
         <span className="row-main"><strong>{row.currency} draft · {row.items.length} {row.items.length === 1 ? 'item' : 'items'}</strong><small>{new Date(row.created_at).toLocaleString()}</small></span>
+        {opening === row.id && <span className="row-end"><span className="muted-note" role="status">Opening…</span></span>}
       </button></li>)}</ul>)}
   </section>;
 }

@@ -470,7 +470,7 @@
 }
 .otp-cell {
   height: 56px; display: grid; place-items: center; border-radius: 14px; background: var(--surface-2);
-  border: 1.5px solid var(--hairline-strong); font-family: var(--font-mono, ui-monospace, monospace); font-size: 1.5rem; font-weight: 700;
+  border: 1.5px solid var(--hairline-strong); font-family: var(--font-mono); font-size: 1.5rem; font-weight: 700;
   font-variant-numeric: tabular-nums; color: var(--text);
   transition: border-color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
 }
@@ -518,3 +518,58 @@
   .signin-step, .otp-mail, .otp-mail i, .otp-cell b, .otp-done, .phase-error .otp-cells, .phase-success .otp-cell, .phase-verifying .otp-cell, .button.is-sending::after { animation: none; }
   .otp-done path { stroke-dashoffset: 0; animation: none; }
 }
+
+/* ---- Cloud draft status ------------------------------------------------------------------- */
+.cloud-save { gap: 8px; min-height: 44px; }
+.cloud-save .cloud-glyph, .cloud-save .cloud-spin { display: inline-grid; place-items: center; }
+.cloud-save.is-saved { color: var(--positive); }
+.cloud-save.is-saved:disabled { opacity: 1; }
+.cloud-spin { animation: cloud-spin 0.9s linear infinite; }
+@keyframes cloud-spin { to { transform: rotate(360deg); } }
+.cloud-notice { display: grid; gap: 8px; margin: -4px 0 14px; }
+.cloud-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--text-2); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.cloud-line:empty { display: none; }
+.cloud-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: var(--line) solid var(--hairline-strong); font-size: 0.75rem; font-weight: 600; color: var(--text); }
+.cloud-card { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 10px 12px; padding: 14px 16px; animation: cloud-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.cloud-card > svg { margin-top: 1px; color: var(--text); }
+.cloud-card p { color: var(--text); font-size: 0.875rem; line-height: 1.45; max-width: 60ch; }
+.cloud-card .button-row { grid-column: 1 / -1; gap: 8px; }
+@keyframes cloud-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .cloud-spin { animation-duration: 2.4s; }
+  .cloud-card { animation: none; }
+}
+
+/* ---- Search picker ------------------------------------------------------------------------ */
+.picker-field {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: max(44px, var(--control)); width: 100%;
+  padding: 0 12px 0 14px; border-radius: var(--radius-md); border: var(--line) solid var(--hairline-strong);
+  background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer;
+  transition: border-color .15s ease, transform .15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.picker-field:hover { border-color: var(--text-2); }
+.picker-field:active { transform: scale(0.99); }
+.picker-field:focus-visible { outline: none; border-color: var(--text-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 22%, transparent); }
+.picker-field:disabled { opacity: .55; cursor: not-allowed; }
+.picker-field > span { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.picker-field b { font-family: var(--font-mono); font-size: 0.875rem; font-weight: 600; letter-spacing: 0.02em; }
+.picker-field b + span { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker { display: grid; gap: 10px; }
+.picker-list { display: grid; max-height: min(52dvh, 420px); overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px; }
+.picker-option {
+  display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px;
+  border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer;
+}
+.picker-option:hover:not(:disabled), .picker-option:focus-visible { background: var(--hairline); outline: none; }
+.picker-option:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.picker-option[aria-current='true'] { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.picker-option:disabled { color: var(--muted); cursor: not-allowed; }
+.picker-code { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600; color: var(--text-2); }
+.picker-name { display: grid; gap: 1px; min-width: 0; font-size: 0.9375rem; }
+.picker-name small { color: var(--muted); font-size: 0.75rem; }
+.picker-empty { padding: 18px 4px; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; }
+.switch-row > span { display: grid; gap: 2px; }
+.switch-row strong { font-size: 0.9375rem; font-weight: 600; }
+.switch-row small { color: var(--muted); font-size: 0.78125rem; }
+.custom-facts { margin: 0; }

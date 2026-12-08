@@ -32,7 +32,8 @@ export const privateStorageConfigured = workspace !== null;
 export interface SavedDraft {
   id: string;
   created_at: string;
-  currency: 'PHP' | 'USD' | 'EUR';
+  /** ISO 4217 code: PHP, USD or EUR from the older save; any priceable currency from complete drafts. */
+  currency: string;
   items: Array<{quantity: string; unit_price: string}>;
 }
 
@@ -40,10 +41,10 @@ function isSavedDraft(row: unknown): row is SavedDraft {
   if (!row || typeof row !== 'object') return false;
   const d = row as Partial<SavedDraft>;
   return typeof d.id === 'string' && typeof d.created_at === 'string' && Number.isFinite(Date.parse(d.created_at)) &&
-    ['PHP', 'EUR', 'USD'].includes(d.currency ?? '') && Array.isArray(d.items) && d.items.length > 0 && d.items.length <= 50 &&
+    /^[A-Z]{3}$/.test(d.currency ?? '') && Array.isArray(d.items) && d.items.length > 0 && d.items.length <= 100 &&
     d.items.every(x => x && typeof x.quantity === 'string' && typeof x.unit_price === 'string' &&
-      /^(0|[1-9]\d{0,5})(\.\d{1,3})?$/.test(x.quantity) && Number(x.quantity) > 0 &&
-      /^(0|[1-9]\d{0,6})(\.\d{1,2})?$/.test(x.unit_price));
+      /^(0|[1-9]\d{0,5})(\.\d{1,3})?$/.test(x.quantity) && !/^0(\.0+)?$/.test(x.quantity) &&
+      /^(0|[1-9]\d{0,8})(\.\d{1,4})?$/.test(x.unit_price));
 }
 
 export type DraftsState = {status: 'idle'} | {status: 'loading'} | {status: 'error'} | {status: 'ready'; rows: SavedDraft[]};
@@ -155,4 +156,35 @@ export async function signOut(): Promise<boolean> {
   if (!workspace) return false;
   const {error} = await workspace.auth.signOut({scope: 'local'});
   return !error;
+}
+
+/* ---- Session health for private panels ---------------------------------------------------- */
+
+export type SessionHealth = 'ok' | 'session' | 'assurance';
+
+/**
+ * Asks the auth provider why a private request may have failed: an ended or revoked session, or a
+ * second factor the account requires but this session has not verified. 'ok' means the cause is elsewhere.
+ */
+export async function sessionHealth(owner: string): Promise<SessionHealth> {
+  if (!workspace) return 'ok';
+  try {
+    const {data, error} = await workspace.auth.getUser();
+    if (error || data.user?.id !== owner) return 'session';
+    const assurance = await workspace.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assurance.error) return 'ok';
+    return assurance.data.nextLevel === 'aal2' && assurance.data.currentLevel !== 'aal2' ? 'assurance' : 'ok';
+  } catch { return 'ok'; }
+}
+
+/** Re-checks the session whenever a panel's load fails, so the panel can ask for the right step. */
+export function useSessionHealth(owner: string | undefined, failed: boolean): SessionHealth {
+  const [health, setHealth] = useState<{owner: string; value: SessionHealth} | null>(null);
+  useEffect(() => {
+    if (!failed || !owner) return undefined;
+    let live = true;
+    void sessionHealth(owner).then(value => { if (live) setHealth({owner, value}); });
+    return () => { live = false; };
+  }, [owner, failed]);
+  return failed && health && health.owner === owner ? health.value : 'ok';
 }

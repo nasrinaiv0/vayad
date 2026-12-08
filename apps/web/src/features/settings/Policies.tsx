@@ -52,6 +52,7 @@ export function Policy({id}: {id: PolicyId}) {
   if (!state.data) return <PanelSkeleton label="Loading policy draft" rows={5}/>;
   return <article className="card panel-card" aria-label={state.data.title}>
     <div><Badge>Draft for review</Badge></div><p className="fine-print">Version {state.data.version}. Pending approval.</p>
+    {state.data.sections.length === 0 && <p className="muted-note">This document has no published sections yet.</p>}
     {state.data.sections.map(section => <section key={section.heading} className="panel-card"><h2>{section.heading}</h2><p>{section.body}</p></section>)}
   </article>;
 }

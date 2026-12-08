@@ -6,10 +6,16 @@ import {isObject} from '../../lib/api';
 import {formatDate} from '../../lib/format';
 import {workspace} from '../../utils/supabase/client';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
+import {SessionPrompt} from '../../components/ui/SessionPrompt';
+import {useSessionHealth} from '../account/privateWorkspace';
 
 const KINDS = {access: 'Access my data', rectification: 'Correct my data', erasure: 'Erase or block my data', account_deletion: 'Delete my account'};
 const STATUSES = {received: 'Received', in_review: 'In review', completed: 'Completed', closed: 'Closed', cancelled: 'Cancelled'};
 type Kind = keyof typeof KINDS;
+/** A deletion request is never shown as a deletion until the review has completed it. */
+const statusLabel = (row: {kind: Kind; status: keyof typeof STATUSES}) => row.kind === 'account_deletion'
+  ? {received: 'Request received · not deleted', in_review: 'In review · not deleted', completed: 'Deletion completed', closed: 'Closed · not deleted', cancelled: 'Cancelled · not deleted'}[row.status]
+  : STATUSES[row.status];
 interface RecordSummary {
   id: string;
   kind: Kind;
@@ -28,6 +34,9 @@ export function PrivacyRequests({user, deletionOnly = false, onSignIn}: {
 }) {
   const [data, setData] = useState<{available: boolean; rows: RecordSummary[]} | null>(null);
   const [failed, setFailed] = useState(false);
+  const health = useSessionHealth(user?.id, failed);
+  // A closed intake can also mean this session went stale: ask the auth provider before saying "closed".
+  const intakeHealth = useSessionHealth(user?.id, data?.available === false);
   const [attempt, setAttempt] = useState(0);
   const [kind, setKind] = useState<Kind>(deletionOnly ? 'account_deletion' : 'access');
   const [confirm, setConfirm] = useState(false);
@@ -62,7 +71,8 @@ export function PrivacyRequests({user, deletionOnly = false, onSignIn}: {
         setMessage(!error && cancelled ? 'Request cancelled.' : 'The request could not be cancelled. Check its current status.');
       } else {
         const {error} = await workspace.from('privacy_requests').insert({kind});
-        setMessage(error?.code === '23505' ? 'A request of this type is already open.' : error ? 'The request could not be submitted.' : 'Your request was received. Check its progress here.');
+        setMessage(error?.code === '23505' ? 'A request of this type is already open.' : error ? 'The request could not be submitted.' : kind === 'account_deletion'
+          ? 'Deletion request received. Your account stays active until the review is complete.' : 'Your request was received. Check its progress here.');
       }
       setAttempt(n => n + 1);
     } catch {
@@ -76,6 +86,7 @@ export function PrivacyRequests({user, deletionOnly = false, onSignIn}: {
   if (!user) return <section className="card panel-card"><p>Sign in to manage requests for your account.</p>
     {workspace && <div><button type="button" className="button secondary" onClick={onSignIn}>Sign in</button></div>}</section>;
   if (!workspace) return <p className="card panel-card">Account services are unavailable in this build.</p>;
+  if (failed && health !== 'ok') return <SessionPrompt health={health} onSignIn={onSignIn}/>;
   if (failed) return <ErrorState message="Privacy request status could not be checked." onRetry={() => setAttempt(n => n + 1)}/>;
   if (!data) return <PanelSkeleton label="Checking privacy requests" rows={3}/>;
   return <section className="card panel-card" aria-label="Privacy requests">
@@ -87,10 +98,11 @@ export function PrivacyRequests({user, deletionOnly = false, onSignIn}: {
         </select></label>}
       <div><button type="submit" className={deletionOnly ? 'button danger' : 'button primary'} disabled={busy || data.rows.some(row => row.kind === kind && (row.status === 'received' || row.status === 'in_review'))}>
         {deletionOnly ? 'Request account deletion' : 'Submit privacy request'}</button></div>
-    </form> : <p className="fine-print">The privacy request service is currently closed to new requests.</p>}
+    </form> : intakeHealth !== 'ok' ? <SessionPrompt health={intakeHealth} onSignIn={onSignIn}/>
+      : <p className="fine-print">The privacy request service is currently closed to new requests.</p>}
     <h2>Recent requests</h2>
     {data.rows.length ? <ul className="panel-stack">{data.rows.map(row => <li key={row.id} className="panel-card">
-      <p><strong>{KINDS[row.kind]}</strong> · {STATUSES[row.status]}<br/><small>{formatDate(row.created_at.slice(0, 10))}</small></p>
+      <p><strong>{KINDS[row.kind]}</strong> · {statusLabel(row)}<br/><small>Requested {formatDate(row.created_at.slice(0, 10))}</small></p>
       {row.status === 'received' && <div><button type="button" className="button secondary" disabled={busy} onClick={() => void update(row.id)}>Cancel request</button></div>}
     </li>)}</ul> : <p className="fine-print">No requests yet.</p>}
     <p role="status" className="field-hint">{message}</p>

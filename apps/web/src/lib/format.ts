@@ -2,7 +2,12 @@
    minor units; they are formatted with string arithmetic so no float rounding can occur. */
 
 const SYMBOL: Readonly<Record<string, string>> = {PHP: '₱', USD: '$', EUR: '€', JPY: '¥'};
-const DIGITS: Readonly<Record<string, number>> = {PHP: 2, USD: 2, EUR: 2, JPY: 0};
+const DIGITS: Record<string, number> = {PHP: 2, USD: 2, EUR: 2, JPY: 0};
+
+/** Records ISO 4217 precision from the server catalog so every priced currency displays exactly. */
+export function registerCurrencyDigits(entries: ReadonlyArray<{code: string; minor_units: number | null}>): void {
+  for (const {code, minor_units: digits} of entries) if (digits !== null && /^[A-Z]{3}$/.test(code)) DIGITS[code] = digits;
+}
 
 function group(whole: string): string {
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -17,7 +22,8 @@ export function formatDecimal(currency: string, value: string): string {
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
   if (!match) return value;
   const [, sign = '', whole = '0', fraction = ''] = match;
-  const digits = DIGITS[currency] ?? 2;
+  // Unknown precision: show the server's digits as returned rather than guess.
+  const digits = DIGITS[currency] ?? fraction.length;
   const cents = digits ? '.' + fraction.padEnd(digits, '0').slice(0, digits) : '';
   return sign + symbolFor(currency) + group(whole.replace(/^0+(?=\d)/, '')) + cents;
 }

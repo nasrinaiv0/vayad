@@ -117,8 +117,11 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
     setBusy(true);
     const result = await save({...profile, design: chosen});
     setBusy(false);
-    // The flow ends on the celebration; a device-only save is reported as a toast that outlives it.
-    if (result === 'device-only' && user) toast('Saved on this device. It will sync when the connection returns.', 'info');
+    // The flow ends on the celebration; anything short of a full save is reported as a toast that outlives it.
+    if (user && result.cloud === 'failed') toast(result.device === 'saved' ? 'Saved on this device only. Your account copy was not updated; finish again later to sync it.'
+      : 'Your details could not be saved. Check your connection and finish again.', result.device === 'saved' ? 'info' : 'error');
+    else if (result.device === 'failed') toast(result.cloud === 'saved' ? 'Saved to your account. This browser could not keep a device copy.'
+      : 'This browser could not save your details. Sign in to keep them in your account.', result.cloud === 'saved' ? 'info' : 'error');
     sound('celebrate');
     go('done', 1);
   }

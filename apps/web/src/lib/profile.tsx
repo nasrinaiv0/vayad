@@ -81,10 +81,16 @@ function readLocal(owner: string): BusinessProfile | null {
   try { return parseProfile(JSON.parse(localStorage.getItem(profileKey(owner)) ?? 'null')); } catch { return null; }
 }
 
+/** Where a profile save landed. The two copies succeed or fail independently and are reported separately. */
+export interface ProfileSaveOutcome {
+  device: 'saved' | 'failed';
+  cloud: 'saved' | 'failed' | 'signed-out';
+}
+
 export type ProfileState = {status: 'loading'} | {status: 'ready'; profile: BusinessProfile | null};
 interface ProfileContextValue {
   state: ProfileState;
-  save: (profile: BusinessProfile) => Promise<'saved' | 'device-only'>;
+  save: (profile: BusinessProfile) => Promise<ProfileSaveOutcome>;
   /** Removes this account's device copy (Clear data). A signed-in account keeps its saved copy. */
   forgetOnDevice: () => void;
 }
@@ -105,12 +111,14 @@ export function ProfileProvider({owner, user, children}: {owner: string; user: U
     return () => { live = false; };
   }, [owner, user]);
 
-  const save = useCallback(async (profile: BusinessProfile) => {
-    try { localStorage.setItem(profileKey(owner), JSON.stringify(profile)); } catch { /* storage unavailable */ }
+  const save = useCallback(async (profile: BusinessProfile): Promise<ProfileSaveOutcome> => {
+    let device: ProfileSaveOutcome['device'] = 'saved';
+    try { localStorage.setItem(profileKey(owner), JSON.stringify(profile)); } catch { device = 'failed'; }
     setState({status: 'ready', profile});
-    if (!user || !workspace) return 'device-only' as const;
+    if (!user || !workspace) return {device, cloud: 'signed-out'};
+    // updated_at is sent for the older schema; the proposed schema assigns its own authoritative time.
     const {error} = await workspace.from('business_profiles').upsert({owner_id: user.id, profile, updated_at: new Date().toISOString()});
-    return error ? 'device-only' as const : 'saved' as const;
+    return {device, cloud: error ? 'failed' : 'saved'};
   }, [owner, user]);
 
   const forgetOnDevice = useCallback(() => {

@@ -41,12 +41,12 @@ async function request<T>(url: string, guard: Guard<T>, init: Init, signal?: Abo
   }
 }
 
-export function getJson<T>(url: string, guard: Guard<T>, signal?: AbortSignal): Promise<T> {
-  return request(url, guard, {method: 'GET'}, signal);
+export function getJson<T>(url: string, guard: Guard<T>, signal?: AbortSignal, headers: Record<string, string> = {}): Promise<T> {
+  return request(url, guard, {method: 'GET', headers}, signal);
 }
 
-export function postJson<T>(url: string, body: unknown, guard: Guard<T>, signal?: AbortSignal): Promise<T> {
-  return request(url, guard, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}, signal);
+export function postJson<T>(url: string, body: unknown, guard: Guard<T>, signal?: AbortSignal, headers: Record<string, string> = {}): Promise<T> {
+  return request(url, guard, {method: 'POST', headers: {...headers, 'Content-Type': 'application/json'}, body: JSON.stringify(body)}, signal);
 }
 
 export function isAbort(error: unknown): boolean {
@@ -61,6 +61,8 @@ export function isObject(value: unknown): value is Record<string, unknown> {
 export const isString = (value: unknown): value is string => typeof value === 'string';
 export const isInt = (value: unknown): value is number => Number.isSafeInteger(value);
 export const isDecimal = (value: unknown): value is string => typeof value === 'string' && /^-?\d{1,16}(\.\d{1,2})?$/.test(value);
+/** A server amount in any supported currency precision (zero to four minor-unit digits). */
+export const isAmount = (value: unknown): value is string => typeof value === 'string' && /^-?\d{1,16}(\.\d{1,4})?$/.test(value);
 export function hasFields(value: unknown, fields: Record<string, (v: unknown) => boolean>): value is Record<string, unknown> {
   return isObject(value) && Object.entries(fields).every(([key, check]) => check(value[key]));
 }

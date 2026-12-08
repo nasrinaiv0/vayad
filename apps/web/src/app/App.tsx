@@ -6,7 +6,7 @@ import {useProfile} from '../lib/profile';
 import {useToast} from '../components/ui/Toast';
 import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../components/ui/Dialog';
-import {blankDraft, useDraft, type Draft} from '../lib/draft';
+import {blankDraft, blankLine, useDraft, type Draft} from '../lib/draft';
 import {usePreferences} from '../lib/preferences';
 import {navigate, parseRoute, routeHash, tabFor, TABS, useHash, type Route, type Tab} from '../lib/router';
 import {useWorkspaceData} from '../lib/workspace';
@@ -14,7 +14,7 @@ import {Intro} from '../features/intro/Intro';
 import {useKeyboardInset} from '../lib/useKeyboardInset';
 import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
-import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
+import {privateStorageConfigured, signInRedirect} from '../features/account/privateWorkspace';
 import {AssistantDialog} from '../features/assistant/AssistantDialog';
 import type {DraftProposal} from '../features/assistant/proposal';
 import {ClientDetail} from '../features/clients/ClientDetail';
@@ -145,6 +145,7 @@ export function App({user}: {user: User | null}) {
   const sellerName = data?.workspace_name ?? (draftSender || 'Your business');
   const clientNames = data?.clients.map(c => c.name) ?? [];
 
+  const opening = pending !== null && pending !== 'blank' && pending.cloud !== null;
   function startDraft(next: Draft | 'blank') {
     if (dirty) { setPending(next); return; }
     applyDraft(next);
@@ -157,11 +158,10 @@ export function App({user}: {user: User | null}) {
   function fromProposal(p: DraftProposal) {
     setPrompt(null);
     const base = blankDraft(prefs.homeCurrency, prefs.paymentTermsDays);
-    startDraft({...base, clientName: p.client, lines: [{id: 0, description: p.description, quantity: p.quantity, unit: p.unit, unit_price: p.unitPrice, discount_percent: '0', tax_percent: '0'}]});
+    startDraft({...base, clientName: p.client, lines: [{...blankLine(0), description: p.description, quantity: p.quantity, unit: p.unit, unit_price: p.unitPrice}]});
   }
-  function fromSaved(saved: SavedDraft) {
-    const base = blankDraft(saved.currency, prefs.paymentTermsDays);
-    startDraft({...base, lines: saved.items.map((item, id) => ({id, description: '', quantity: item.quantity, unit: '', unit_price: item.unit_price, discount_percent: '0', tax_percent: '0'}))});
+  function fromSaved(saved: Draft) {
+    startDraft(saved);
   }
 
   const profileName = typeof user?.user_metadata.display_name === 'string' ? user.user_metadata.display_name.trim() : '';
@@ -188,7 +188,7 @@ export function App({user}: {user: User | null}) {
   switch (route.view) {
     case 'home': view = <Home demoActive={demoActive} workspaceLabel={workspaceLabel} onSwitchWorkspace={() => setAccount('switch')} onNewInvoice={() => startDraft('blank')} onOpen={open} onAsk={() => document.getElementById('composer-input')?.focus()}/>; break;
     case 'invoices': view = <InvoiceList demoActive={demoActive} user={user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
-    case 'invoice-editor': view = <InvoiceEditor user={user} clientNames={clientNames} sellerName={sellerName} personalBranding={!demoActive}/>; break;
+    case 'invoice-editor': view = <InvoiceEditor user={user} clientNames={clientNames} sellerName={sellerName} personalBranding={!demoActive} onSignIn={() => setAccount('signin')}/>; break;
     case 'invoice': view = <InvoiceDetail id={route.id} onOpen={open}/>; break;
     case 'templates': view = <TemplateLibrary/>; break;
     case 'clients': view = <Clients demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
@@ -219,10 +219,11 @@ export function App({user}: {user: User | null}) {
       user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={setChoice}/>
     <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}
       onNavigate={target => { setPrompt(null); open(target === 'automation' ? {view: 'settings', section: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates']); }}/>
-    <Dialog open={pending !== null} onClose={() => setPending(null)} title="Start a new invoice?" size="sm" description="Starting fresh replaces the line items, client and currency in your editor.">
+    <Dialog open={pending !== null} onClose={() => setPending(null)} title={opening ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"
+      description={opening ? 'Opening it replaces what is in your editor. Anything saved to the cloud stays saved.' : 'Starting fresh replaces the line items, client and currency in your editor.'}>
       <div className="button-row stretch">
         <button type="button" className="button secondary" data-autofocus onClick={() => setPending(null)}>Keep current draft</button>
-        <button type="button" className="button primary" onClick={() => pending && applyDraft(pending)}>Start new invoice</button>
+        <button type="button" className="button primary" onClick={() => pending && applyDraft(pending)}>{opening ? 'Open saved draft' : 'Start new invoice'}</button>
       </div>
     </Dialog>
   </>;

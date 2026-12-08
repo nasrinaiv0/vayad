@@ -7,7 +7,7 @@ import {getJson, isArrayOf, isObject} from '../../lib/api';
 import {deviceKeysFor, parseDraft, useDraft, type Draft} from '../../lib/draft';
 import {useProfile} from '../../lib/profile';
 import {prepareDraftLogo, useDraftLogoUrl} from '../../lib/draftLogo';
-import {resetPreferences, usePreferences, type Corners, type DisplayFont, type HomeCurrency, type InvoiceRange, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
+import {resetPreferences, usePreferences, type Corners, type DisplayFont, type InvoiceRange, type Preferences, type TextSize, type Theme} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
 import {formatInstant} from '../../lib/format';
 import {isCapabilities, useWorkspaceData} from '../../lib/workspace';
@@ -18,6 +18,7 @@ import {BusinessProfiles} from './BusinessProfiles';
 import {AccountSessions} from './AccountSessions';
 import {AccountMfa} from './AccountMfa';
 import {PrivacyRequests} from './PrivacyRequests';
+import {CountryPreference, CurrencyPreference, LanguagePreference} from './LocalePreferences';
 import {Markets, Policy} from './Policies';
 import {RecurringDraftHistory, RecurringDrafts} from './RecurringDrafts';
 import {PANEL_TITLE, SETTINGS, isPanel, type PanelId, type SettingRow} from './settingsCatalog';
@@ -101,8 +102,7 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
       <li><span>Startup animation</span><Toggle label="Startup animation" checked={prefs.intro} onChange={v => setPref('intro', v)}/></li>
       <li><span>Sound effects</span><Toggle label="Sound effects" checked={prefs.sounds} onChange={v => setPref('sounds', v)}/></li></ul>
       <p className="fine-print">Animations are shortened when your device asks to reduce motion. Sounds are quiet, made on this device and never play until you interact.</p></div>;
-    case 'currency': return <Choice<HomeCurrency> label="Home currency" value={prefs.homeCurrency} onChange={v => setPref('homeCurrency', v)} options={[{value: 'PHP', label: 'PHP ₱'}, {value: 'USD', label: 'USD $'}, {value: 'EUR', label: 'EUR €'}]}
-      note="Used for new drafts. Amounts in different currencies are never added together."/>;
+    case 'currency': return <CurrencyPreference/>;
     case 'terms': return <Choice<string> label="Default payment terms" value={String(prefs.paymentTermsDays)} onChange={v => setPref('paymentTermsDays', parseTerms(v))}
       options={[{value: '7', label: '7 days'}, {value: '14', label: '14 days'}, {value: '30', label: '30 days'}, {value: '60', label: '60 days'}]} note="Applied to new drafts."/>;
     case 'automation': return <AutomationStudio/>;
@@ -118,7 +118,7 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
     case 'business': return <BusinessProfiles userId={user?.id ?? null} onSignIn={onSignIn}/>;
     case 'plan': return <Info rows={[['Workspace mode', 'Draft workspace'], ['Saved drafts', user ? 'Available in Invoices' : 'Sign-in required'], ['Billing', 'No paid plan is offered in this build']]}/>;
     case 'numbering': return <Info rows={[['Format', 'INV-0001, assigned in order'], ['When', 'At issuance, atomically on the server'], ['Status', 'Issuance is not enabled yet']]} note="Numbers are never reused or edited after issuance; corrections use credit notes."/>;
-    case 'tax': return <Info rows={[['Discounts', 'Per line, as a percentage'], ['Tax', 'Per line, as a percentage'], ['Rounding', 'Half-up at each line, per currency']]} note="Philippine VAT and BIR requirements need qualified review before issuing real invoices."/>;
+    case 'tax': return <Info rows={[['Discounts', 'Per line, as a percentage or a fixed amount'], ['Tax', 'Per line, as a percentage; prices may include tax'], ['Rounding', 'Half-up at each line, per currency']]} note="Philippine VAT and BIR requirements need qualified review before issuing real invoices."/>;
     case 'sync': return <Info rows={[['Status', user ? 'Saved drafts and clients sync to your private workspace' : 'Sign in to sync drafts and clients'], ['On this device', 'The draft you are editing']]}/>;
     case 'export': return <><DraftBackup onOpen={onOpen}/><DeviceExport owner={user?.id ?? 'guest'}/>
       <PersonalExport key={user?.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/></>;
@@ -129,8 +129,8 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
     case 'privacy': return <><Info rows={[["Cloud records", "Restricted to your authorized workspace"], ["Drafts on this device", "Stored in this browser for your current account"], ["AI data sharing", "Off"]]}/>
       <PrivacyRequests user={user} onSignIn={onSignIn}/></>;
     case 'ai': return <Info rows={[["Assistant", "Uses built-in rules on this device"], ["AI data sharing", "Off"]]}/>;
-    case 'region': return <Markets/>;
-    case 'language': return <Info rows={[['App language', 'English']]}/>;
+    case 'region': return <><CountryPreference/><Markets/></>;
+    case 'language': return <LanguagePreference/>;
     case 'layout': return <div className="card panel-card"><p>Vayad keeps four tabs as the layout adapts to your screen.</p>
       <div className="button-row"><button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'text'})}>Text size & font</button>
         <button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'corners'})}>Corner style</button></div></div>;
@@ -425,11 +425,48 @@ function DeviceExport({owner}: {owner: string}) {
     {error && <p role="alert">Device data could not be read.</p>}</div>;
 }
 
+type PersonalExportEnvelope = {
+  version: 1; exported_at: string; drafts: unknown[]; clients: unknown[]; recurring_drafts: unknown[];
+  recurring_runs: unknown[]; privacy_requests: unknown[]; business_profile?: Record<string, unknown> | null;
+};
+
+/** The known version-one envelope. Older schemas omit business_profile (or send null); both are normal. */
+function isPersonalExport(data: unknown): data is PersonalExportEnvelope {
+  return isObject(data) && data.version === 1 && typeof data.exported_at === 'string' &&
+    Array.isArray(data.drafts) && data.drafts.every(draft => isObject(draft) && typeof draft.id === 'string' &&
+      (draft.snapshot === undefined || draft.snapshot === null || isObject(draft.snapshot))) &&
+    Array.isArray(data.clients) && Array.isArray(data.recurring_drafts) && Array.isArray(data.recurring_runs) &&
+    Array.isArray(data.privacy_requests) &&
+    (data.business_profile === undefined || data.business_profile === null || isObject(data.business_profile));
+}
+
+/** The file keeps every known part: complete draft snapshots (null for legacy drafts) and the business profile. */
+function personalExportFile(data: PersonalExportEnvelope) {
+  return {
+    version: data.version, exported_at: data.exported_at, drafts: data.drafts, clients: data.clients,
+    recurring_drafts: data.recurring_drafts, recurring_runs: data.recurring_runs, privacy_requests: data.privacy_requests,
+    ...(data.business_profile !== undefined ? {business_profile: data.business_profile} : {}),
+  };
+}
+
+/** Whether `owner` is still the signed-in account (checked before a prepared file is saved). */
+async function stillSignedIn(owner: string): Promise<boolean> {
+  if (!workspace) return false;
+  const {data} = await workspace.auth.getSession();
+  return data.session?.user.id === owner;
+}
+
 function PersonalExport({user, onSignIn, onOpen}: {user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    if (!workspace) return undefined;
+    // A different (or no) account: abandon a download being prepared for the previous one.
+    const {data} = workspace.auth.onAuthStateChange((_event, session) => { if (session?.user.id !== user?.id) pending.current?.abort(); });
+    return () => data.subscription.unsubscribe();
+  }, [user?.id]);
 
   async function download() {
     if (!workspace || !user || busy) return;
@@ -442,15 +479,13 @@ function PersonalExport({user, onSignIn, onOpen}: {user: User | null; onSignIn: 
       if (controller.signal.aborted) return;
       if (error?.code === '54000') {
         setMessage('Your records exceed the direct download limit. Use the privacy request form to ask for an export.');
-      } else if (error || !isObject(data) || data.version !== 1 || typeof data.exported_at !== 'string' ||
-          !Array.isArray(data.drafts) || !Array.isArray(data.clients) || !Array.isArray(data.recurring_drafts) ||
-          !Array.isArray(data.recurring_runs) || !Array.isArray(data.privacy_requests)) {
+      } else if (error || !isPersonalExport(data)) {
         setMessage('Could not download your personal records. Try again.');
+      } else if (!(await stillSignedIn(user.id)) || controller.signal.aborted) {
+        // The account changed while the file was being prepared: never save the previous account's records.
+        return;
       } else {
-        downloadJson('vayad-personal-records.json', {
-          version: data.version, exported_at: data.exported_at, drafts: data.drafts, clients: data.clients,
-          recurring_drafts: data.recurring_drafts, recurring_runs: data.recurring_runs, privacy_requests: data.privacy_requests,
-        });
+        downloadJson('vayad-personal-records.json', personalExportFile(data));
         setMessage('Download started.');
       }
     } catch { if (!controller.signal.aborted) setMessage('Could not download your personal records. Try again.'); }
@@ -459,7 +494,7 @@ function PersonalExport({user, onSignIn, onOpen}: {user: User | null; onSignIn: 
 
   return <section className="card panel-card" aria-labelledby="personal-export-title">
     <h2 id="personal-export-title">Personal records</h2>
-    <p>Download your saved personal drafts, client contacts, draft schedules and history, and privacy requests. Your file may contain private client information.</p>
+    <p>Download your saved personal drafts (with every detail of complete drafts), business profile, client contacts, draft schedules and history, and privacy requests. Your file may contain private client information.</p>
     <div className="button-row">{user ? <button type="button" className="button secondary" disabled={!workspace || busy} onClick={() => void download()}>
       {busy ? 'Preparing download…' : 'Download personal records'}</button> : workspace &&
       <button type="button" className="button secondary" onClick={onSignIn}>Sign in to download</button>}

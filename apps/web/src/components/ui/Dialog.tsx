@@ -53,8 +53,9 @@ export function Dialog({open, onClose, title, description, size = 'md', busy = f
       className={'sheet sheet-' + size}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
-      onCancel={event => { if (busy) event.preventDefault(); }}
-      onClose={handleClose}
+      // React re-dispatches close/cancel to ancestors (portals included): a nested dialog closing must not close this one.
+      onCancel={event => { if (event.target === event.currentTarget && busy) event.preventDefault(); }}
+      onClose={event => { if (event.target === event.currentTarget) handleClose(); }}
       onClick={event => { if (event.target === ref.current && !busy) ref.current?.close(); }}
     >
       {open && <div className="sheet-body">
