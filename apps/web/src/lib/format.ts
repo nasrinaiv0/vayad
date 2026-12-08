@@ -1,11 +1,29 @@
 /* Presentation-only formatting. Amounts arrive from the API as decimal strings or integer
    minor units; they are formatted with string arithmetic so no float rounding can occur. */
 
+import {currencyDigits} from './markets';
+import {displayLocale} from './preferences';
+
 const SYMBOL: Readonly<Record<string, string>> = {PHP: '₱', USD: '$', EUR: '€', JPY: '¥'};
-const DIGITS: Readonly<Record<string, number>> = {PHP: 2, USD: 2, EUR: 2, JPY: 0};
+const digitsFor = (currency: string) => currencyDigits(currency) ?? 2;
+const numbers = new Map<string, Intl.NumberFormat>();
+function numberFormat(): Intl.NumberFormat {
+  const locale = displayLocale();
+  const existing = numbers.get(locale);
+  if (existing) return existing;
+  const formatter = new Intl.NumberFormat(locale);
+  numbers.set(locale, formatter);
+  return formatter;
+}
 
 function group(whole: string): string {
-  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return /^\d+$/.test(whole) ? numberFormat().format(BigInt(whole)) : whole;
+}
+
+function decimalPart(fraction: string): string {
+  const formatter = numberFormat();
+  const separator = formatter.formatToParts(1.1).find(part => part.type === 'decimal')?.value ?? '.';
+  return separator + fraction.replace(/[0-9]/g, digit => formatter.format(Number(digit)));
 }
 
 export function symbolFor(currency: string): string {
@@ -17,14 +35,14 @@ export function formatDecimal(currency: string, value: string): string {
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
   if (!match) return value;
   const [, sign = '', whole = '0', fraction = ''] = match;
-  const digits = DIGITS[currency] ?? 2;
-  const cents = digits ? '.' + fraction.padEnd(digits, '0').slice(0, digits) : '';
+  const digits = digitsFor(currency);
+  const cents = digits || fraction ? decimalPart(fraction.padEnd(digits, '0')) : '';
   return sign + symbolFor(currency) + group(whole.replace(/^0+(?=\d)/, '')) + cents;
 }
 
 /** Integer minor units -> exact decimal string ("1209603" PHP -> "12096.03"), no float maths. */
 export function minorToDecimal(currency: string, minor: number): string {
-  const digits = DIGITS[currency] ?? 2;
+  const digits = digitsFor(currency);
   const sign = minor < 0 ? '-' : '';
   const raw = Math.abs(Math.trunc(minor)).toString().padStart(digits + 1, '0');
   return digits ? sign + raw.slice(0, -digits) + '.' + raw.slice(-digits) : sign + raw;
@@ -33,24 +51,24 @@ export function minorToDecimal(currency: string, minor: number): string {
 /** "15000.00" -> "15,000.00" (no currency symbol). */
 export function groupDecimal(value: string): string {
   const [whole = '0', fraction] = value.replace(/^-/, '').split('.');
-  return (value.startsWith('-') ? '-' : '') + group(whole) + (fraction !== undefined ? '.' + fraction : '');
+  return (value.startsWith('-') ? '-' : '') + group(whole) + (fraction !== undefined ? decimalPart(fraction) : '');
 }
 
 /** Integer minor units -> "₱12,500" (whole) or "₱12,500.00" (cents: true). */
 export function formatMinor(currency: string, minor: number, options: {cents?: boolean} = {}): string {
-  const digits = DIGITS[currency] ?? 2;
+  const digits = digitsFor(currency);
   const sign = minor < 0 ? '-' : '';
   const abs = Math.abs(Math.trunc(minor));
   const scale = 10 ** digits;
   const whole = Math.trunc(abs / scale).toString();
   const fraction = (abs % scale).toString().padStart(digits, '0');
   const showCents = digits > 0 && (options.cents === true || (options.cents !== false && fraction !== '0'.repeat(digits)));
-  return sign + symbolFor(currency) + group(whole) + (showCents ? '.' + fraction : '');
+  return sign + symbolFor(currency) + group(whole) + (showCents ? decimalPart(fraction) : '');
 }
 
 /** Short axis label: 1,850,000 minor PHP -> "₱18.5K". */
 export function formatCompact(currency: string, minor: number): string {
-  const major = minor / 10 ** (DIGITS[currency] ?? 2);
+  const major = minor / 10 ** (digitsFor(currency));
   const units: Array<[number, string]> = [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
   for (const [size, suffix] of units) {
     if (Math.abs(major) >= size) {
@@ -66,20 +84,31 @@ export function formatBasisPoints(bp: number): string {
   return sign + (Math.abs(bp) / 100).toFixed(1) + '%';
 }
 
-const dateOnly = new Intl.DateTimeFormat('en-US', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'});
-const dateShort = new Intl.DateTimeFormat('en-US', {day: 'numeric', month: 'short', timeZone: 'UTC'});
-const monthName = new Intl.DateTimeFormat('en-US', {month: 'short', timeZone: 'UTC'});
+const dates = new Map<string, Intl.DateTimeFormat>();
+function dateFormat(style: 'long' | 'short' | 'month'): Intl.DateTimeFormat {
+  const locale = displayLocale();
+  const key = locale + ':' + style;
+  const existing = dates.get(key);
+  if (existing) return existing;
+  const formatter = new Intl.DateTimeFormat(locale, {
+    month: 'short', calendar: 'gregory', timeZone: 'UTC',
+    ...(style !== 'month' ? {day: 'numeric'} : {}),
+    ...(style === 'long' ? {year: 'numeric'} : {}),
+  });
+  dates.set(key, formatter);
+  return formatter;
+}
 
 /** Calendar date "2026-12-06" -> "Dec 6, 2026" without timezone drift. */
 export function formatDate(iso: string, style: 'long' | 'short' = 'long'): string {
   const value = new Date(iso.slice(0, 10) + 'T00:00:00Z');
   if (Number.isNaN(value.getTime())) return iso;
-  return (style === 'long' ? dateOnly : dateShort).format(value);
+  return dateFormat(style).format(value);
 }
 
 export function formatMonth(yyyyMm: string): string {
   const value = new Date(yyyyMm + '-01T00:00:00Z');
-  return Number.isNaN(value.getTime()) ? yyyyMm : monthName.format(value);
+  return Number.isNaN(value.getTime()) ? yyyyMm : dateFormat('month').format(value);
 }
 
 /** Aware ISO instant rendered in a named IANA zone, e.g. "Thu 17 Jan, 09:00". */

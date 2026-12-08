@@ -1,10 +1,11 @@
 import {useCallback, useLayoutEffect, useSyncExternalStore} from 'react';
+import {isCountry, isDraftCurrency, isLanguage} from './markets';
 
 /* Device-local display preferences. Nothing here is sent to a server. */
 
 export type Theme = 'system' | 'light' | 'dark';
 export type TextSize = 'default' | 'large' | 'larger';
-export type HomeCurrency = 'PHP' | 'USD' | 'EUR';
+export type HomeCurrency = string;
 export type Corners = 'default' | 'squircle';
 export type InvoiceRange = 'all' | '30' | '90';
 /** 'nunito' is Vayad's default typeface; 'system' uses the device font. */
@@ -17,6 +18,8 @@ export interface Preferences {
   font: DisplayFont;
   glass: boolean;
   homeCurrency: HomeCurrency;
+  country: string;
+  language: string;
   paymentTermsDays: typeof PAYMENT_TERMS[number];
   invoiceRange: InvoiceRange;
   inAppAlerts: boolean;
@@ -29,7 +32,7 @@ export interface Preferences {
   sounds: boolean;
 }
 
-const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', font: 'nunito', glass: true, homeCurrency: 'PHP', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, corners: 'default', intro: true, sounds: true};
+const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', font: 'nunito', glass: true, homeCurrency: 'PHP', country: 'PH', language: 'en', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, corners: 'default', intro: true, sounds: true};
 const THEME_KEY = 'vayad.appearance'; // kept from the previous release so saved themes survive
 const KEY = 'vayad.preferences';
 const listeners = new Set<() => void>();
@@ -49,7 +52,9 @@ function read(): Preferences {
         if (s.font === 'nunito' || s.font === 'geist') result.font = 'nunito';
         else if (s.font === 'system') result.font = 'system';
         if (typeof s.glass === 'boolean') result.glass = s.glass;
-        if (s.homeCurrency === 'USD' || s.homeCurrency === 'EUR' || s.homeCurrency === 'PHP') result.homeCurrency = s.homeCurrency;
+        if (isDraftCurrency(s.homeCurrency)) result.homeCurrency = s.homeCurrency;
+        if (isCountry(s.country)) result.country = s.country;
+        if (isLanguage(s.language)) result.language = s.language;
         if (s.paymentTermsDays === 7 || s.paymentTermsDays === 14 || s.paymentTermsDays === 30 || s.paymentTermsDays === 60) result.paymentTermsDays = s.paymentTermsDays;
         if (s.invoiceRange === 'all' || s.invoiceRange === '30' || s.invoiceRange === '90') result.invoiceRange = s.invoiceRange;
         if (typeof s.inAppAlerts === 'boolean') result.inAppAlerts = s.inAppAlerts;
@@ -65,6 +70,13 @@ function read(): Preferences {
 }
 
 let snapshot = read();
+
+export function displayLocale(): string {
+  if (snapshot.language === 'en' && snapshot.country === 'PH') return 'en-US';
+  return Intl.DateTimeFormat.supportedLocalesOf([
+    `${snapshot.language}-${snapshot.country}`, snapshot.language, 'en-US',
+  ])[0] ?? 'en-US';
+}
 
 export function setPreference<K extends keyof Preferences>(key: K, value: Preferences[K]): void {
   snapshot = {...snapshot, [key]: value};
