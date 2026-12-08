@@ -187,6 +187,8 @@ owner. The shared workflow is tracked in [PR #21](https://github.com/nasrinaiv0/
 
 ## Codex dependency register
 
+Actionable items for Codex are maintained in [codex-handoff.md](codex-handoff.md) (CX1–CX12), updated with every related change.
+
 | ID | Severity | Dependency | Affected frontend | Customer consequence | Acceptance |
 | --- | --- | --- | --- | --- | --- |
 | C1 | P0 | Apply and verify migrations 010–016 and the complete-draft storage proposal in an approved rollout | Editor, invoice list, export, recurring drafts | Cloud save of complete drafts unavailable in production (capability flag off) | Hosted two-account round trip of every field, retry, conflict and deletion |

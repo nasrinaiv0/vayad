@@ -113,7 +113,7 @@ export function AssistantDialog({prompt, onClose, currency, knownClients, onAppr
         <input id="assistant-follow" value={followUp} onChange={e => setFollowUp(e.target.value)} placeholder="Ask a follow-up…" maxLength={500} autoComplete="off"/>
       </form>
       {live && answer.status === 'ready' && answer.source === 'model'
-        ? <p className="fine-print assistant-source"><Icon as={Sparkles} size={13}/>Aries AI via OpenRouter with zero data retention. Only your message is sent, never your clients or invoices. AI can be wrong; nothing is created without your review.</p>
+        ? <p className="fine-print assistant-source"><Icon as={Sparkles} size={13}/>Aries AI via OpenRouter with zero data retention. What you type here is sent to the AI model, so leave out anything you would not share; your saved clients, invoices and profile are never sent. AI can be wrong; nothing is created without your review.</p>
         : <p className="fine-print">On-device assistant: rule-based, no AI model and no data sharing. Nothing is issued or sent without your review.</p>}
     </div>
   </Dialog>;
