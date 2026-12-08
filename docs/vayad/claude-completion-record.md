@@ -52,8 +52,10 @@ See [visual acceptance](#visual-acceptance) for the per-viewport/theme evidence.
 | 9 | Settings | `#settings[/section]` | Implemented, sweep-verified | See Settings below. |
 | 10 | Help and support | `#help` | Implemented, sweep-verified | |
 | 11 | Account switcher | dialog | Implemented, sweep-verified | |
-| 12 | Share panel | dialog | **Repaired in this branch** | See Sharing below. |
-| 13 | Aries assistant | dialog | **Repaired in this branch** | Retitled; rule-based and offline, never presented as an AI model. |
+| 12 | Share panel | dialog | **Repaired in this branch** | See §10 below. |
+| 13 | Aries assistant | dialog | **Repaired in this branch** | Titled "Aries assistant"; rule-based and offline, never presented as an AI model. |
+| — | Settings (41 panels) | `#settings/*` | **Reviewed panel by panel and repaired in this branch** | See [Settings UX pass](#settings-ux-pass-owner-review-8-december). |
+| — | Sign-in sheet | dialog | **Repaired in this branch** | Failure explained beside the field and button, field marked invalid, cleared on edit. |
 
 ## Directive requirements
 
@@ -78,13 +80,64 @@ See [visual acceptance](#visual-acceptance) for the per-viewport/theme evidence.
 | 22 | Safe areas on notched devices | **Repaired in this branch** | `viewport-fit=cover` added; every edge already pads with `env(safe-area-inset-*)`, which previously evaluated to 0 on iOS Safari and Android edge-to-edge. |
 | 26 | Independent review | Pending | See [independent review](#independent-review). |
 
+## Settings UX pass (owner review, 8 December)
+
+Every settings panel was opened at 390 px in dark and light (42 captures each) before and after the
+changes. Fixed in `e247809` and `66e2d37`:
+
+| Finding | Fix |
+| --- | --- |
+| Select values ran under the iOS indicator ("Consulting & advisor…", owner screenshot) | Selects drawn consistently with reserved chevron space and an ellipsis (CSS gradients, CSP-safe) |
+| Automated reminders: When/At/IF/THEN controls spilled past the card on phones | Single-column grids sized `minmax(0, 1fr)`; rules laid out as IF line, THEN line |
+| Sign-in failure shown at the bottom of the sheet (owner screenshot) | Alert between the field and the button, `aria-invalid`, cleared on edit |
+| Eight signed-out panels each phrased and sized their prompt differently | Shared `SignInPrompt`: what signing in unlocks, why, one primary action |
+| Country, language, currency: a search box filtering a native dropdown | One field each opening a searchable sheet (`SearchPicker`), same bundled catalog |
+| Raw "Choose File / No file chosen" inputs | `FilePicker` button that shows the chosen file name and keeps keyboard focus |
+| Unlabelled segmented controls; untitled export cards | Visible titles (Theme, Text size, Typeface, Draft backup, This device) |
+| "0.0 KB" storage; "accepted by fake" in activity | "Less than 1 KB"; internal adapter name shown as "the sample email service" |
+| Search field name included its clear button | Inputs named explicitly |
+
+Evidence: `settings-ux.spec.ts` (5 regressions), updated `settings.spec.ts`, `header-navigation.spec.ts`.
+
 ## Visual acceptance
 
-_Filled from the exact-commit sweep (13 screens × 6 viewports × 2 themes)._
+Sweep at `ccac515` (dev server, synthetic data, `reducedMotion: reduce`): 13 screen families × 6 viewports
+(320, 390, 430, 834, 1440, 844×390 landscape) × light/dark = **156 captures**.
+
+| Check | Result |
+| --- | --- |
+| Horizontal overflow | 0 of 156 |
+| Runtime errors | 0 |
+| axe WCAG 2.2 AA | Only `label-content-name-mismatch` (serious) on template tiles, Bill-to card, line rows: fixed in `94265aa`; now 0 in `accessibility-sweep.spec.ts` (22 cases) |
+| Targets under 24 px | Only the visually hidden skip link (shown on focus) |
+| Card-clipped overflow (not visible to the page check) | Automated reminders on phones: fixed in `e247809` |
+
+Original-vs-runtime matrix: see [visual matrix](#original-vs-runtime-matrix). The 90 approved private references
+are verified by SHA-256 and kept out of the repository; composites are reviewed locally only.
 
 ## Performance
 
-_Filled from lab measurements on the production build._
+Lab only (no field data exists). Production build served by `vite preview` with the same synthetic
+Supabase settings, median of 5 runs, Chromium. Mobile profile: 390×844, 4× CPU throttle,
+1.6 Mbps / 150 ms network. Desktop: 1440×1024, no throttling.
+
+| Build | Profile | LCP | CLS | INP | Long tasks | First route change |
+| --- | --- | --- | --- | --- | --- | --- |
+| `main` 3675123 | Desktop | 332 ms | 0 | 96 ms | 0 | 113 ms |
+| `main` 3675123 | Mobile | 2,452 ms | 0 | 168 ms | 4 (451 ms) | 304 ms |
+| Route code-splitting + idle prefetch (experiment) | Desktop | 328 ms | 0 | 72 ms | 0 | 848 ms |
+| Route code-splitting + idle prefetch (experiment) | Mobile | 2,688 ms | 0 | 96 ms | 6 (537 ms) | 587 ms |
+
+The experiment cut the entry chunk from 675 kB to 587 kB (197 → 174 kB gzip) but made the first route
+change slower (a lazy route suspends once even when prefetched) and the prefetch competed with mobile LCP.
+**It was not adopted.** The entry chunk is dominated by `react-dom` and the Supabase browser client
+(auth-js plus storage, realtime and functions clients the web app does not use). Deferring or slimming that
+client is the measured lever and touches the authentication boundary, so it is recorded as Codex item C9.
+Mobile LCP is within the 2.5 s target on this lab profile with little margin; field data is needed.
+
+## Original-vs-runtime matrix
+
+_Filled from the exact-commit capture (13 screens × mobile/tablet/desktop × light/dark = 78 pairs)._
 
 ## Independent review
 
@@ -102,6 +155,9 @@ _Pending._
 | C6 | P2 | Template entitlements | Template library | Premium designs preview-only | Server entitlement check |
 | C7 | P2 | Model-backed assistant (zero-retention provider, quotas) | Aries assistant | Assistant stays rule-based | Approved provider contract and safety review |
 | C8 | P1 | Main branch protection | Repository | Unreviewed pushes possible | Required checks on `main` |
+| C9 | P2 | Defer or slim the Supabase browser client (unused storage/realtime/functions; auth-js 430 kB source) | Startup, every screen | Mobile LCP has little margin under 2.5 s | Smaller entry chunk without changing session security; re-measure LCP |
+| C10 | P3 | Rename the sample engine's provider adapter from `fake` in activity summaries (`services/api/engine.py`) | Automation history, client activity | UI maps it for now | API text says "sample email service" |
+| C11 | P0 (owner) | Production sign-in email delivery: the owner's device showed "We can't send sign-in emails right now" (Supabase `unexpected_failure`/SMTP class) | Sign-in | Email sign-in fails in production | Supabase Auth logs and SMTP settings checked; code arrives |
 
 ## Owner authorization required
 
