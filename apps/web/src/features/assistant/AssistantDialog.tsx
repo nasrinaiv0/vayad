@@ -44,7 +44,7 @@ export function AssistantDialog({prompt, onClose, currency, knownClients, onAppr
     setDeclined(false);
   }
 
-  return <Dialog open={prompt !== null} onClose={onClose} title="AI assistant" size="md">
+  return <Dialog open={prompt !== null} onClose={onClose} title="Aries assistant" size="md">
     <div className="assistant">
       <div className="bubble user">{question}</div>
       <div className="assistant-reply">

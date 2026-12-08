@@ -33,13 +33,13 @@ test('direct links, Back and Forward retain the draft and current dock selection
   await nav.getByRole('button', {name: 'Home'}).click();
   await expect(page).toHaveURL(/#home$/);
   await page.goBack();
-  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1, 3 ×/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1\W+3 ×/})).toBeVisible();
   await expect(nav.getByRole('button', {name: 'Invoices'})).toHaveAttribute('aria-current', 'page');
   await page.goForward();
   await expect(nav.getByRole('button', {name: 'Home'})).toHaveAttribute('aria-current', 'page');
   await page.reload();
   await page.goto('/#invoices/new');
-  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1, 3 ×/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1\W+3 ×/})).toBeVisible();
 });
 
 test('settings search filters groups and unavailable features are labelled', async ({page}) => {

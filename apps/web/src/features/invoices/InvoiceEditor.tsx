@@ -87,9 +87,11 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding}:
     {draft.legacy && <p className="card panel-card">This older record contains only the currency, quantities and prices. Review and complete its missing details before saving a new draft.</p>}
     <div className="editor-grid">
       <div className="editor-form">
-        <button type="button" className="card bill-to" onClick={() => setDetails(true)} aria-label={`Invoice details: bill to ${draft.clientName || 'no client'}, ${draft.currency}, ${termsLabel(draft.termsDays)}`}>
+        <button type="button" className="card bill-to" onClick={() => setDetails(true)}>
+          {/* The accessible name is the visible text (WCAG 2.5.3), introduced as "Invoice details". */}
           <span className="bill-to-text">
-            <small>BILL TO</small>
+            <span className="visually-hidden">Invoice details: bill to </span>
+            <small aria-hidden="true">BILL TO</small>
             <strong>{draft.clientName || 'Add a client'}</strong>
             <span>{draft.currency} · {termsLabel(draft.termsDays)} · Due {formatDate(due, 'short')}</span>
           </span>
@@ -100,9 +102,10 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding}:
           <h2 id="lines-title" className="block-title">Line items</h2>
           <ul className="card list-card lines">
             {draft.lines.map((line, index) => <li key={line.id} className="row-item">
-              <button type="button" className="row" onClick={() => setEditing(line.id)} aria-label={`Edit line ${index + 1}: ${line.description || 'Item ' + (index + 1)}, ${lineDetail(line, draft.currency)}`}>
+              <button type="button" className="row" onClick={() => setEditing(line.id)}>
                 <span className="row-icon"><Icon as={FileText} size={17}/></span>
-                <span className="row-main"><strong>{line.description || 'Item ' + (index + 1)}</strong><small>{lineDetail(line, draft.currency)}{line.discount_percent !== '0' ? ` · −${line.discount_percent}%` : ''}{line.tax_percent !== '0' ? ` · tax ${line.tax_percent}%` : ''}</small></span>
+                {/* Accessible name = "Edit line N:" + the visible text (WCAG 2.5.3). */}
+                <span className="row-main"><span className="visually-hidden">Edit line {index + 1}: </span><strong>{line.description || 'Item ' + (index + 1)}</strong><small>{lineDetail(line, draft.currency)}{line.discount_percent !== '0' ? ` · −${line.discount_percent}%` : ''}{line.tax_percent !== '0' ? ` · tax ${line.tax_percent}%` : ''}</small></span>
                 <span className="row-end"><strong className="amount">{ready ? money(ready.lines[index]?.total) : '—'}</strong></span>
               </button>
             </li>)}
