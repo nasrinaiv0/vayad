@@ -80,7 +80,7 @@ No link can activate provider checkout or mutate payment state.
 | --- | --- |
 | `POST /api/v1/payment-portal/invoices/{invoice_id}/link` | Verified owner/admin bearer and workspace header. Send `{"request_id":"<UUID>"}`. Return `url`, `expires_at`, and `qr_modules`. Reuse the same UUID for an exact retry. An eligible invoice with a retired ID or changed key returns 409. An ineligible invoice returns 404. |
 | `DELETE /api/v1/payment-portal/invoices/{invoice_id}/link/{request_id}` | Verified owner/admin bearer and workspace header. A 204 is safe to replay. |
-| `POST /api/v1/payment-portal/lookup` | Send a JSON body with `token`. No account is required to read the bearer link. Return business name, invoice number, currency, due date, exact outstanding minor-unit string and expiry. An unknown, expired, revoked, fully settled, corrected, disputed or disabled link returns 404. |
+| `POST /api/v1/payment-portal/lookup` | Send a JSON body with `token`. No account is required to read the bearer link. Return business name, invoice number, currency, due date, exact outstanding minor-unit string and expiry. An unknown, expired, revoked, fully settled, corrected, disputed or disabled link returns 404. A throttled lookup returns 429 with a bounded `Retry-After` header. |
 
 Web/Capacitor must open a clean `/pay#<token>` browser route and read the
 fragment without sending it as a path or query parameter. Format amounts
@@ -96,3 +96,12 @@ schemas. Display actions only with `payment_portal_sandbox` and an
 authorized workspace. `payments_live` remains false. Verify altered,
 expired and revoked links, wrong-workspace writes, anonymous lookup,
 regenerating after revocation, and refusal in production mode.
+
+
+Portal lookups share an atomic budget across API instances. Each minute
+admits at most 600 requests across the environment and 30 per recognized
+link. Missing and throttled attempts consume the shared admission when
+available. Unrecognized tokens create no per-link rows. On 429, preserve
+the last known view only for the same token, stop automatic retries, and
+offer retry after the indicated delay. These database limits complement
+staging access protection and the approved edge abuse configuration.

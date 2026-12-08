@@ -189,7 +189,7 @@ on the hosted database.
 Apply the reviewed `payment-portal.sql` only to an approved isolated
 staging database after the corrections and collection enrollment proposals.
 The verified SQL checksum is
-`a2ac7e495f9fb080f624625e34948b225a96603ea846beb376b8d1a1048871e3`.
+`d5cb9891f03f257e8d032523a2ec822b56f42e9d66d8c1548d319bf1ac0e752f`.
 Configure `vayad_portal_login` to assume only `vayad_payment_portal_api`
 over verified TLS. Set the server-side origin to the approved portal
 host and provision a random 32-byte hexadecimal signing key. Keep both
@@ -201,7 +201,10 @@ issued capabilities valid. For a key compromise, disable the affected
 workspace portal first and revoke affected existing links during the
 authorized incident response before allowing new issuance.
 
-Keep the portal off until the reviewed UI and abuse controls are in place.
+The portal enforces a shared PostgreSQL lookup budget and recognized-link
+limits. Before any external staging acceptance, test both limits and
+the configured edge protection against representative traffic. Keep the
+portal off until the reviewed UI and edge controls are in place.
 Requires an explicit preview or development runtime, an enabled workspace
 clearance, and `VAYAD_PAYMENT_PORTAL_ENABLED=1`. It stays off when the
 runtime designation is absent or production. Test on fictional invoices,

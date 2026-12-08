@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from hmac import digest
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -137,6 +137,11 @@ class PortalInvoice(StrictModel):
     expires_at: AwareDatetime
 
 
+class PortalLookupResult(StrictModel):
+    status: Literal["available", "missing", "limited"]
+    invoice: PortalInvoice | None = None
+
+
 router = APIRouter(prefix="/api/v1/payment-portal", tags=["sandbox payment portal"], responses={
     401: {"model": ApiErrorDetail, "description": "Verified session required for link management"},
     403: {"model": ApiErrorDetail, "description": "Workspace not authorized"},
@@ -181,15 +186,23 @@ def revoke_link(invoice_id: UUID, request_id: UUID, actor: Manager, settings: Se
 
 @router.post("/lookup", operation_id="lookupInvoicePortal", responses={
     404: {"model": ApiErrorDetail, "description": "Portal link is unavailable"},
+    429: {"model": ApiErrorDetail, "description": "Portal rate limit reached",
+          "headers": {"Retry-After": {"schema": {"type": "string"}}}},
 })
 def lookup_link(body: Lookup, response: Response, settings: Settings) -> PortalInvoice:
     """Look up only the payable projection; opening a link does not change invoice state."""
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     with storage(settings) as db:
-        row = db.execute("select vayad_private.read_invoice_portal_link(%s)::text",
+        row = db.execute("select vayad_private.lookup_invoice_portal_link(%s)::text",
                          (token_hash(body.token),)).fetchone()
-        if row is None or row[0] is None:
-            raise HTTPException(404, "Portal link is unavailable")
-        if not isinstance(row[0], str):
-            raise psycopg.DatabaseError("Invalid payment portal record")
-        return PortalInvoice.model_validate_json(row[0])
+        if row is None or not isinstance(row[0], str):
+            raise psycopg.DatabaseError("Invalid payment portal lookup")
+        result = PortalLookupResult.model_validate_json(row[0])
+    # Ordinary 404 and 429 decisions must retain the shared admission update.
+    if result.status == "limited":
+        raise HTTPException(429, "Portal lookup limit reached", headers={"Retry-After": "60"})
+    if result.status == "missing":
+        raise HTTPException(404, "Portal link is unavailable")
+    if result.invoice is None:
+        raise HTTPException(503, "Payment portal is unavailable")
+    return result.invoice
