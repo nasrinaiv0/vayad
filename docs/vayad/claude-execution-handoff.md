@@ -133,7 +133,10 @@ visual and accessibility review.
   payment, settlement, refund and dispute. A redirect, scan or uploaded receipt cannot
   change the paid indicator. Preserve draft-only behavior until capability acceptance.
 - [ ] In `features/home/Home.tsx`, keep sample data labelled and retain the honest account
-  empty state until CX9 delivers an authorized per-currency aggregate. In
+  empty state until the `personal_summary_configured` capability is enabled. Integrate the
+  [personal summary API](complete-draft-handoff.md#personal-home-summary) using the current
+  personal session. Format amounts by currency, label the aggregates as provisional draft
+  totals, and clear cached data at account changes. In
   `features/premium/Premium.tsx` and `TemplateLibrary.tsx`, retain preview-only
   presentation. Enable purchases, restore or premium actions only after CX1 and CX6
   supply the verified server contract and approved plans and copy. Never infer entitlement

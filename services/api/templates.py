@@ -11,7 +11,15 @@ from fastapi.responses import Response
 from pydantic import Field, StringConstraints, model_validator
 
 from .auth import Identity, VerifiedPrincipal
-from .domain import DraftQuote, Line, MarketCurrency, StrictModel, calculate, quantum
+from .domain import (
+    ApiErrorDetail,
+    DraftQuote,
+    Line,
+    MarketCurrency,
+    StrictModel,
+    calculate,
+    quantum,
+)
 from .draft_snapshots import DraftContent, DraftParty
 from .invoicing import TotalsError, compute_totals
 from .pdf_document import Orientation, PdfDocument, PdfUnavailable, UnsupportedPdf, render_document
@@ -190,6 +198,10 @@ def complete_document(entry: Source, draft: DraftContent, orientation: Orientati
         descriptions = [line.description]
         if line.unit:
             descriptions.append("Unit: " + line.unit)
+        if line.discount_amount is not None:
+            descriptions.append("Fixed discount")
+        elif Decimal(line.discount_percent):
+            descriptions.append("Discount at " + line.discount_percent + "%")
         if Decimal(line.tax_percent) or line.tax_inclusive:
             mode = "Tax included at " if line.tax_inclusive else "Tax at "
             descriptions.append(mode + line.tax_percent + "%")
@@ -204,7 +216,10 @@ def complete_document(entry: Source, draft: DraftContent, orientation: Orientati
     presentation = draft.presentation
     seller = _party_text(draft.sender)
     if presentation:
-        seller = "\n".join(filter(None, (presentation.sender_label, seller, presentation.tagline)))
+        label = presentation.sender_label
+        if draft.sender and draft.sender.name == label:
+            label = ""
+        seller = "\n".join(filter(None, (label, seller, presentation.tagline)))
     sections = [("Terms", invoice.terms), ("Notes", invoice.notes),
                 ("Payment instructions", draft.payment_instructions or "")]
     sections.extend((draft.custom_fields or {}).items())
@@ -268,12 +283,19 @@ def _authorize_draft_export(template_id: str, user: Identity) -> Source:
 
 
 @router.post("/{template_id}/draft.pdf", operation_id="exportDraftPdf", responses={
-    200: {"content": {"application/pdf": {}}},
-    401: {"description": "Verified workspace session required"},
-    403: {"description": "Active premium subscription required for the selected design"},
-    404: {"description": "Template unavailable"},
-    422: {"description": "Invalid draft, or use browser print for this text or design"},
-    503: {"description": "PDF export temporarily unavailable"},
+    200: {"content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}},
+    **{
+        code: {"description": description, "model": ApiErrorDetail}
+        for code, description in {
+            401: "Verified workspace session required",
+            403: "Active premium subscription required for the selected design",
+            404: "Template unavailable",
+            413: "Draft exceeds the upload limit",
+            415: "JSON required",
+            422: "Invalid draft, or use browser print for this text or design",
+            503: "PDF export temporarily unavailable",
+        }.items()
+    },
 }, response_class=Response)
 def draft_pdf(draft: DraftContent | InvoiceDraft, user: Identity,
               entry: Annotated[Source, Depends(_authorize_draft_export)],

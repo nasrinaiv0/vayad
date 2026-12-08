@@ -54,6 +54,12 @@ spells out the frontend acceptance needed across both active lanes. The
   before release. Browser print covers extra scripts and personalized vector layouts.
   [Complete-draft PDF contract](complete-draft-handoff.md#complete-draft-pdf-download)
 
+- [x] Add the private personal draft summary contract. Synthetic PostgreSQL 17.12
+  restore verifies owner/session separation, revision counting, exact provisional
+  currencies, legacy counts, and rejection above the window cap.
+- [ ] Apply and accept the separate summary SQL, set the feature flag only on the
+  authorized release, and verify the typed Home presentation. [Runbook](production-runbook.md)
+
 ## Historical PR #20 baseline and integration decisions
 
 - GitHub `main` was `a81c4ce3594f73f44ec7c3979f909ba897531b20`. PR #20

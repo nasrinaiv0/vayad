@@ -83,7 +83,7 @@ def text_markup(text: str, glyphs: frozenset[int] | None) -> str:
     if glyphs is not None:
         text = normalize("NFC", text)
         if any(ord(char) not in glyphs or bidirectional(char) in {"R", "AL", "AN"}
-               or category(char) in {"Cc", "Cf", "Cs"} for char in text if char not in "\r\n\t"):
+               or category(char) in {"Cc", "Cf", "Cs", "Mc", "Me", "Mn"} for char in text if char not in "\r\n\t"):
             raise UnsupportedPdf("Use browser print for text outside the PDF font coverage")
     # User values never become ReportLab markup or URL/file references.
     return escape(text).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br/>")

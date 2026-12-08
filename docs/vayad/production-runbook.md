@@ -49,6 +49,7 @@ for the proposals pending decision on their forward migration versions.
 | 9 | [Collection controls](../../supabase/proposals/collection-controls.sql) |
 | 10 | [Mail OAuth state](../../supabase/proposals/mail-oauth-state.sql) |
 | 11 | [Collection enrollment](../../supabase/proposals/collection-enrollment.sql) |
+| 12 | [Personal Home summary](../../supabase/proposals/personal-summary.sql) |
 
 ## 3. Worker ★
 
@@ -101,6 +102,19 @@ revoke sessions and verify the preflight reports zero active sessions.
 Perform the reviewed Auth operation separately. The request can become
 `completed` only after its Auth identity has been removed. Confirm retained
 records, Auth, provider revocations and the approved communication channel.
+
+### Personal Home summary ★
+
+Keep `VAYAD_PERSONAL_SUMMARY_ENABLED=0` until the reviewed
+[summary SQL](../../supabase/proposals/personal-summary.sql) has passed the
+approved restore and deployment gates. Its SHA-256 is
+`fe0a9e011634deb11ae127d7935ea050e3339008a7beaee029c2249ac0f6588a`.
+The proposal uses the existing draft connection and rechecks the supplied
+owner, session and MFA. It returns provisional aggregates only. Verify
+two accounts, revoked sessions, legacies, concurrent revisions, and the
+window limit with synthetic staged data. Confirm the query's statement
+timeout and plan under representative account volumes. Set the flag back
+to zero to disable the HTTP feature during recovery.
 
 ### Invoice corrections ★
 

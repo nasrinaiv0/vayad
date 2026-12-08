@@ -211,3 +211,34 @@ examples. Confirm the last line, unbroken totals, date fields and the
 provisional label on every page. Grant native file share only after the
 device-side secure file flow has been tested. Browser layout fidelity is
 the acceptance reference for personalized vectors and unsupported scripts.
+
+
+### Personal Home summary
+
+When `GET /api/v1/capabilities` returns `personal_summary_configured: true`,
+call `GET /api/v1/personal/summary?period=30d` (`getPersonalSummary`) with
+the bearer session and `X-Vayad-Workspace: personal`. Query values are
+`7d`, `30d` (default) and `90d`. The response uses `PersonalSummary`
+and `PersonalCurrencySummary` from the generated schema.
+
+```json
+{
+  "starts_at": "2026-11-08T12:00:00Z",
+  "as_of": "2026-12-08T12:00:00Z",
+  "personal_client_count": 1,
+  "currencies": [
+    { "currency": "KWD", "complete_count": 1, "legacy_count": 0, "provisional_total": "2.468" },
+    { "currency": "PHP", "complete_count": 0, "legacy_count": 2, "provisional_total": null }
+  ]
+}
+```
+
+The window uses UTC timestamps and the creation time of each current revision.
+Personal client count is account-wide. Show a separate row or card per
+currency, preserve precision, and label amounts as provisional drafts.
+`null` means there were no complete drafts to total in that currency.
+Legacy drafts contribute a count only. Never sum currencies or use these
+values for issued, collected, or overdue amounts. An empty currencies array
+is valid. On 401 or 403 clear private values and use the existing session
+or MFA recovery. On 422 offer a shorter window, and on 503 preserve the
+unavailable state and allow retry. Ignore responses from an earlier account.

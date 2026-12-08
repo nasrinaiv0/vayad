@@ -46,8 +46,9 @@ def test_complete_projection_uses_shared_exact_totals_and_issued_state_is_absent
     content = DraftContent.model_validate_json(json.dumps(draft()))
     result = complete_document(AVAILABLE["VAY-001"], content, "portrait")
     assert result.rows == [
-        ("Λογότυπο\nUnit: hr\nTax included at 12%", "2", "112", "112.00", "12.00", "112.00"),
-        ("Document\nTax at 12%", "2", "62.50", "25.00", "12.00", "112.00"),
+        ("Λογότυπο\nUnit: hr\nFixed discount\nTax included at 12%", "2", "112",
+         "112.00", "12.00", "112.00"),
+        ("Document\nDiscount at 20%\nTax at 12%", "2", "62.50", "25.00", "12.00", "112.00"),
     ]
     assert result.totals == [
         ("Subtotal", "PHP 349.00"), ("Discounts", "PHP 137.00"), ("Before tax", "PHP 200.00"),
@@ -55,6 +56,12 @@ def test_complete_projection_uses_shared_exact_totals_and_issued_state_is_absent
     ]
     assert ("Payment instructions", "Use the reference above.") in result.sections
     assert ("Project", "<b>Проект</b>") in result.sections
+    branded = DraftContent.model_validate_json(json.dumps({
+        **draft(), "presentation": {"sender_label": "Ñandú Studio", "tagline": "Synthetic"},
+    }))
+    assert complete_document(AVAILABLE["VAY-001"], branded, "portrait").seller == (
+        "Ñandú Studio\nFirst street\nSecond floor\nSynthetic"
+    )
 
 
 @pytest.fixture
@@ -85,12 +92,15 @@ def test_complete_pdf_is_private_and_rejects_caller_totals(client: TestClient) -
     assert result.content.startswith(b"%PDF") and b"/ToUnicode" in result.content
 
 
-def test_unsupported_script_rejects_export_without_returning_partial_pdf(client: TestClient) -> None:
+@pytest.mark.parametrize("text", ["漢字", "עברית", "q\u0302"])
+def test_unsupported_text_rejects_export_without_returning_partial_pdf(
+    client: TestClient, text: str,
+) -> None:
     actor()
-    result = client.post(URL, json={**draft(), "client_name": "漢字", "customer": None})
+    result = client.post(URL, json={**draft(), "client_name": text, "customer": None})
     assert result.status_code == 422
     assert "browser print" in result.json()["detail"]
-    assert "漢字" not in result.text
+    assert text not in result.text
 
 
 @pytest.mark.parametrize("orientation", ["portrait", "landscape"])
@@ -126,3 +136,14 @@ def test_large_prepared_logo_is_embedded_on_the_existing_export_endpoint(client:
     assert response.status_code == 200
     assert b"/Subtype /Image" in response.content
     assert client.post("/api/v1/draft/quote", json=large).status_code == 413
+
+
+def test_pdf_openapi_describes_binary_success_and_actual_error_shape() -> None:
+    route = app.openapi()["paths"]["/api/v1/templates/{template_id}/draft.pdf"]["post"]
+    assert route["responses"]["200"]["content"]["application/pdf"]["schema"] == {
+        "type": "string", "format": "binary",
+    }
+    for code in ("401", "403", "404", "413", "415", "422", "503"):
+        assert route["responses"][code]["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/ApiErrorDetail",
+        }
