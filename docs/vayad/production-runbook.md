@@ -1,0 +1,193 @@
+# Vayad production runbook
+
+The web app serves the approved draft-only build. Consult the current [Codex release record](codex-readiness.md) for the deployment SHA, database history and release blockers. Steps marked ★ require separate owner authorization.
+
+## 1. Release gates (all must be true)
+
+| Gate | Evidence | Owner |
+|---|---|---|
+| Exact-head CI green (`verify`, `draft-isolation` incl. DB isolation + race) | GitHub Actions run for the release SHA | Engineering |
+| Independent review findings resolved | Exact release PR review record for each affected domain | Engineering |
+| Apple `apple-verify` green on Codemagic | Codemagic build log | ★ Owner starts the run |
+| Visual approval of new automation UI and native app | Screenshots in PR | ★ Owner |
+| Legal/tax: BIR invoicing, Data Privacy Act, terms, privacy policy, retention | Signed review | ★ Owner + counsel |
+| Provider onboarding: Gmail/Outlook app review, PayMongo/Maya merchant + sandbox | Provider dashboards | ★ Owner |
+| Production governance | Reviewed release SHA and recorded authorization for any rollout | ★ Owner |
+
+## 2. Database migration (Supabase) ★
+
+1. Take a fresh production backup, record its timestamp and checksum, and rehearse restoring it in an isolated database. A secure local restore can meet this requirement when the owner elects to skip a hosted staging project. Keep the backup and test output with customer data in approved storage.
+2. Compare the restored catalog and recorded migration history with the [release record](codex-readiness.md). Reconcile the different platform versions before using Supabase CLI migration automation.
+3. Apply the reviewed pending migrations to the isolated restore. Run the isolation and race suites, check privileges, and review the security and performance advisors. If using the current production schema for a draft-only web release, leave features that need pending migrations off and validate the existing authenticated workflows with two approved test accounts.
+4. With the release feature gates off, apply the exact reviewed forward SQL during the approved window. Monitor locks, before and after row counts, sequences and policies.
+5. For recovery, stop worker schedules, disable affected paths and preserve recorded data. Use a reviewed forward fix or an authorized restore after assessing writes made after the backup. Keep an MFA-capable web build available.
+
+Rehearse `settings-session-assurance.sql` after migrations 011 and 014 and
+the complete-draft proposal. The proposal checks the active Supabase session
+for browser Settings data access and gives profile writes a server timestamp.
+With two approved test accounts, check profile editing, business defaults,
+personal export, request intake and cancellation, draft history, and recurring
+schedules. Repeat after session revocation and with a verified MFA factor.
+Require a working sign-in recovery path on the accepted web candidate before
+applying these gates. The direct export limit covers the whole 8 MiB response.
+
+The disposable CI restore applies the proposed SQL in this order after
+migrations 010–016. Record the reviewed SHA-256 of each file and verify
+the same bytes before the rehearsal. The table specifies test order
+for the proposals pending decision on their forward migration versions.
+
+| Step | SQL proposal |
+| --- | --- |
+| 1 | [Advisor hardening](../../supabase/proposals/advisor-hardening.sql) |
+| 2 | [Draft market currencies](../../supabase/proposals/draft-market-currencies.sql) |
+| 3 | [Complete draft storage](../../supabase/proposals/complete-draft-storage.sql) |
+| 4 | [Collection worker heartbeat](../../supabase/proposals/collection-worker-heartbeat.sql) |
+| 5 | [Settings session assurance](../../supabase/proposals/settings-session-assurance.sql) |
+| 6 | [Personal records privacy](../../supabase/proposals/personal-records-privacy.sql) |
+| 7 | [Invoice corrections and balances](../../supabase/proposals/invoice-corrections.sql) |
+| 8 | [AI design recovery circuit](../../supabase/proposals/design-recovery-circuit.sql) |
+| 9 | [Collection controls](../../supabase/proposals/collection-controls.sql) |
+| 10 | [Mail OAuth state](../../supabase/proposals/mail-oauth-state.sql) |
+| 11 | [Collection enrollment](../../supabase/proposals/collection-enrollment.sql) |
+
+## 3. Worker ★
+
+- Rehearse the bounded PostgreSQL worker with fictional jobs and a dedicated `vayad_collection_runner` login on an approved staging host. Use the [collection worker runbook](collection-worker.md).
+- The worker records internal collection outcomes, skips outbound actions and holds expired dispatches for owner review. Complete durable enrollment and provider reconciliation before approving customer workflows.
+- Keep `issuance`, `email_live` and `payments_live` disabled until their release gates pass.
+
+## 4. Secrets and configuration ★
+
+| Secret | Where | Notes |
+|---|---|---|
+| `VAYAD_JWKS_JSON`, `VAYAD_JWT_ISSUER`, `VAYAD_JWT_AUDIENCE`, `VAYAD_SUPABASE_PUBLISHABLE_KEY` | API (Vercel env) | Public JWKS and publishable key for the same Supabase project |
+| `VAYAD_COLLECTION_DATABASE_URL`, `VAYAD_DESIGN_QUOTA_DATABASE_URL` | Worker or API server | Separate scoped logins and verified TLS |
+| `VAYAD_COMPLETE_DRAFTS_ENABLED`, `VAYAD_DRAFT_DATABASE_URL` | API server | Default off. Enable after schema and staged identity checks. The dedicated `vayad_draft_login` assumes only the `vayad_draft_api` role over verified TLS. |
+| Webhook signing secrets (2 for rotation) | Worker/API env | ≥ 32 bytes; rotate by adding the new one first |
+| OAuth client IDs/secrets | Worker env (secret manager) | Refresh tokens stored as `vault://` references only |
+| iOS signing assets | Codemagic signing | The manual `apple-ios-archive` workflow exports a signed IPA |
+
+`VAYAD_DEMO_FIXTURES` must be unset in production (the API also refuses it when `VERCEL_ENV=production`).
+
+### Complete personal drafts ★
+
+After the migration and backup gates, verify that `vayad_draft_login` has no application table access and can assume only `vayad_draft_api`. Avoid granting the API role to browser or provider roles. Confirm the database endpoint supports certificate and hostname verification with the API runtime's trust store.
+
+Apply `draft-market-currencies.sql` before the complete-draft storage
+proposal. The old partial save remains limited to PHP, USD and EUR. Enable
+complete save with expanded currencies only after the client can list,
+reopen and display them, including their official precision. A recovery
+build must preserve access to any expanded-currency drafts already saved.
+
+Before the proposed snapshot cutover, count enabled schedules with partial sources and confirm that the rollout can pause them. The statement updates those schedule rows while retaining saved drafts and run history. Keep scheduler invocations stopped until the application can explain the pause and help the owner save a new complete source and create a replacement schedule. Verify the paused state, intact export and absence of partial copies during staging.
+
+For staged acceptance, call `POST /api/v1/personal/drafts/{draft_id}` with `DraftContent`, `Authorization: Bearer <access-token>`, and `X-Vayad-Workspace: personal`. Generate a random UUID per new snapshot and reuse it only for retries of the same content. The response includes the server's provisional totals. A changed snapshot needs a new UUID. Verify that `GET` returns an owned complete snapshot, an explicit `legacy` status for an owned partial row, and the same 404 for missing and other accounts' drafts. Verify revocation, required MFA, retry conflicts, recurring copies, and export with two staged accounts. Keep the flag off until the app is ready to consume the contract. To disable the HTTP feature during recovery, set `VAYAD_COMPLETE_DRAFTS_ENABLED=0` without removing stored records.
+
+Keep `VAYAD_DRAFT_PRIVACY_ENABLED=0` through the approved rollout of
+`personal-records-privacy.sql`. Test both private routes and the new display in
+Settings with two synthetic accounts. Verify stale edit rejection, scheduled
+source cancellation, paged export completion and cross-account denial.
+Set the flag back to zero to stop new API deletions and paged exports during
+recovery. Retain deleted-identifier records with the account to prevent stale
+replays. An authorized backup restoration must preserve subsequent deletions
+by reconciling deleted identifiers against the restoration snapshot before use.
+
+With the approved privacy reviewer role, move an account deletion request to
+`in_review` and call `vayad_private.account_deletion_preflight(request_id)`.
+Verify the requester, retention and legal holds with the assigned operator.
+Resolve workspaces that would lose their owner and route retained financial
+approvals to qualified review. After authorizing the individual request,
+revoke sessions and verify the preflight reports zero active sessions.
+Perform the reviewed Auth operation separately. The request can become
+`completed` only after its Auth identity has been removed. Confirm retained
+records, Auth, provider revocations and the approved communication channel.
+
+### Invoice corrections ★
+
+Rehearse `invoice-corrections.sql` after the complete draft storage and
+invoice issuance release SQL. Leave each workspace's `corrections_enabled`
+flag off until the financial workflow and its market clearance are approved.
+The private issuer call records internal credits against the open amount and
+voids with no applied balance. It preserves the issued snapshot, stops future
+collection and revokes payment links. The recorded balance is the balance at
+the correction event. Verify concurrent allocation, refund and correction
+handling and the consumer's display of the correction trail. Qualified review
+must specify statutory document sequencing and when and how collection can
+resume. To suspend new corrections, disable their workspace approval flag
+and retain the journal of committed events and corresponding financial holds.
+
+For workspace balances, call `read_workspace_invoice_balance` with
+`p_workspace` and `p_invoice` using the active member session. The RPC
+returns zero rows when that invoice is absent in an authorized workspace.
+Its single-row result contains `currency`, `lifecycle`, `disputed`,
+`issued_minor`, `credits_minor`, `applied_minor`, and `outstanding_minor`.
+Keep the minor-unit fields as integer strings and present amounts from the
+RPC. Use the immutable original snapshot for the issued invoice.
+
+### Design provider recovery ★
+
+Rehearse `design-recovery-circuit.sql` after migration 013. The candidate falls
+back to built-in designs when the revised quota interface is unavailable.
+Approve the shared attempt limit against worst-case provider cost before
+enabling paid generation. Confirm zero-retention routing uses the approved
+model order. The operator can query aggregate counts of `succeeded`, `failed`,
+`timed_out`, and pending receipts in `vayad_private.design_provider_outcomes`,
+along with the recovery timestamp in `vayad_private.design_provider_circuit`.
+These records retain the past 24 hours on active systems and contain no user or
+prompt data. Disable paid generation by unsetting the API key or closing the
+durable attempt budget. A recovery build always has built-in designs available.
+
+## 5. Release sequence ★
+
+1. Resolve superseded branch dependencies without replaying previously deployed SQL. Obtain independent review and exact-head green CI for each candidate before marking it ready and merging.
+2. After deployment approval, promote the reviewed candidate and confirm the expected aliases and commit.
+3. Use two authorized test accounts to check sign-in, MFA, revoked access, private drafts and clients, sample PDFs and settings.
+4. Run `apple-verify` on approved macOS CI. After signing approval, produce and check the IPA with `apple-ios-archive`. TestFlight and App Review follow separate authorization and approved privacy disclosures.
+
+## 6. Monitoring and incidents
+
+- The FastAPI response log emits `http.response` as JSON. Use the
+  server-generated `X-Request-ID` to correlate an individual result and group
+  status and latency by registered operation ID. Request paths, route parameter
+  values, query strings, headers, and bodies are omitted. Use these fields to
+  compute 5xx and latency alerts in the approved Vercel monitoring path.
+- Watch: API 5xx rate, worker heartbeat (jobs claimed per minute), dead-letter count, `unknown` delivery outcomes, payment events in `review`.
+- Incident: pause all automation with `workspaces.automation_paused = true` (per workspace) or set `email_live` off globally; jobs then skip with a recorded reason and nothing is sent.
+- Payment disputes and unknown sends always route to owner review; never auto-refund or auto-resend.
+
+## 7. Backup and recovery evidence ★
+
+Use the PostgreSQL client major version matching Supabase. The database owner
+supplies the read-only backup scope and a protected, encrypted destination
+that the release operator can access. Use reviewed credential-file or secret
+manager injection and verify TLS hostname. Keep dumps and private SQL output
+out of GitHub, CI artifacts and the general Cloud workspace. Confirm backup
+coverage for Auth, Storage object bytes, extensions, roles/grants, schedules
+and any managed configuration before selecting a backup method. A PostgreSQL
+dump does not contain external object bytes or provider settings. Keep an
+independent restore path for assets used by the live app.
+
+For the isolated restore, use a local PostgreSQL 17 instance that only accepts
+a private Unix socket. Use a reviewed role/extension bootstrap matching the
+dump, then restore by explicit isolated connection:
+
+```sh
+umask 077
+sha256sum --check "$VAYAD_PRIVATE_BACKUP_CHECKSUM"
+pg_restore --exit-on-error --single-transaction \
+  --host "$VAYAD_ISOLATED_SOCKET_DIR" --dbname "$VAYAD_ISOLATED_RESTORE_DB" \
+  "$VAYAD_PRIVATE_BACKUP_FILE"
+```
+
+Reconcile hosted catalog and migration history against migrations 001–009
+before applying the reviewed forward migrations and proposals. Calculate
+and record checksums from the exact release tree. Capture counts and sequence
+positions without querying customer columns in any shared log. Confirm no
+data egress, role privilege, active MFA/session access, stage-safe capability
+flags and index/foreign-key coverage. Record actual durability and elapsed
+restore time before the owner sets the recovery point and recovery time
+objectives. Freeze affected writes for the rollout and define when to
+abort on lock, row-count or advisor regressions. A stale backup cannot safely
+replace post-backup financial or privacy events. Restore side-by-side,
+reconcile post-backup writes and obtain approval before assigning any
+production alias or connection to the recovered database.

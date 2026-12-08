@@ -1,0 +1,857 @@
+{
+  "format_version": 1,
+  "title": "Vayad original design references",
+  "source_archive_sha256": "02eab0ee5de7585eeaf9b31dab28789c1b48250cf5d549b10a8f3e0e8b9d07cc",
+  "screen_count": 78,
+  "board_count": 12,
+  "exploration_count": 4,
+  "runtime_screenshots_included": false,
+  "images": [
+    {
+      "path": "boards/desktop-dark-core.png",
+      "width": 1800,
+      "height": 1466,
+      "bytes": 368091,
+      "sha256": "0efaa32bfff8cdb76b6f09fdab93c7c4d8de1b54bd13383c15186ca1efffa5e7",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "a68dfff6f21aeca908579ea3e556cb7c40ead5e4"
+    },
+    {
+      "path": "boards/desktop-dark-workflows.png",
+      "width": 1800,
+      "height": 1507,
+      "bytes": 278912,
+      "sha256": "973c04f3a4b0d25aa1f1a94b27f0aa267206e9147df57ae3a9de3fb2d5fcabe3",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "078b65afddcd81aa3ea05fefff24c55bab02b851"
+    },
+    {
+      "path": "boards/desktop-light-core.png",
+      "width": 1800,
+      "height": 1466,
+      "bytes": 342163,
+      "sha256": "cabde90364364737808496c1979af5f4aaedae6e29db563e8097ea9a66948bf8",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "cd11a85b909115817b75213a09dc5cf066b2bcda"
+    },
+    {
+      "path": "boards/desktop-light-workflows.png",
+      "width": 1800,
+      "height": 1507,
+      "bytes": 275117,
+      "sha256": "5fa85eab18fa2caa09c9fad3e20e9a7d19892a02cf54ae6822b359aaf2b9203d",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "825c470ac998508b3e861bb5f36965109ac7e550"
+    },
+    {
+      "path": "boards/mobile-dark-core.png",
+      "width": 1680,
+      "height": 1022,
+      "bytes": 155628,
+      "sha256": "74cde8201de5998ad645a2f737bfa6740963cb42b631cda2e518047b012aca4a",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "727ecbd9e3248a331efea22b7f4e9db360354c27"
+    },
+    {
+      "path": "boards/mobile-dark-workflows.png",
+      "width": 1266,
+      "height": 2830,
+      "bytes": 280394,
+      "sha256": "173c0c2dae322ad9c9387edcb8d81baf2aa05e1973021fdd4e2d77f779c93b36",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "5933cf4210d8e298ef926f1acc7aba3495a32502"
+    },
+    {
+      "path": "boards/mobile-light-core.png",
+      "width": 1680,
+      "height": 1022,
+      "bytes": 155483,
+      "sha256": "a8d2a41c87a59b94fa008559a20799897e26c80e7c61bd67234079cec2b21150",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "c3ce9aad959c4a17316d9aa3029788b1e74c2479"
+    },
+    {
+      "path": "boards/mobile-light-workflows.png",
+      "width": 1266,
+      "height": 2830,
+      "bytes": 292271,
+      "sha256": "e608bc215e1b4ee13b75770d333a637a89e8d8030940ea08e88c8090ccdb307e",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "2888deb316d51d8998a6138450c1545988014cfd"
+    },
+    {
+      "path": "boards/tablet-dark-core.png",
+      "width": 1740,
+      "height": 2626,
+      "bytes": 283070,
+      "sha256": "1ccf9dd970bb038255ce9ee5305de43d91f14ab268a6ba27f325f5f044f627b9",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "d58f5f472cca38d9a7f693ddf85c4f11f0e71654"
+    },
+    {
+      "path": "boards/tablet-dark-workflows.png",
+      "width": 1800,
+      "height": 2737,
+      "bytes": 543939,
+      "sha256": "86877939707f151fef298527b3b952beda487b2be306ecb889974bf68a50f6a1",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "ad7fd2838e1d973459dbc650ad0aea2b3b7fb69f"
+    },
+    {
+      "path": "boards/tablet-light-core.png",
+      "width": 1740,
+      "height": 2626,
+      "bytes": 281697,
+      "sha256": "a47ae1485059d62295d3b29a5ed8a07096a6422f86a701f0bc2ed360649d8a24",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "ebd9b21a29f87758b7833aa60713437ef32deb46"
+    },
+    {
+      "path": "boards/tablet-light-workflows.png",
+      "width": 1800,
+      "height": 2737,
+      "bytes": 539567,
+      "sha256": "0b19e1840cb6ca19be07062612ab354d63081c9c793ee1f276aa1c736741b800",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "8123ee92fb14025308b0e27b203b69a48ef04551"
+    },
+    {
+      "path": "exploration/a_comprehensive_high_fidelity_ux_ui_design_presen.png",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2022810,
+      "sha256": "e7ce7bc3afb0b29fc994ea3851a050b611cbc1172137fc667c8205d40658ff1b",
+      "classification": "exploratory-moodboard-not-authoritative",
+      "git_blob_sha": "eb74b0cf15f9a4326fdab7d51453810e346d1dab"
+    },
+    {
+      "path": "exploration/a_detailed_photorealistic_ui_design_showcase_post.png",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 1926808,
+      "sha256": "15133982499a9521587d12f7715930cb04b995e5dc3e52411ffdfcb62a58bda0",
+      "classification": "exploratory-moodboard-not-authoritative",
+      "git_blob_sha": "2f5e2b07e7da801abb195bb307c3b413e435fec0"
+    },
+    {
+      "path": "exploration/a_highly_detailed_photorealistic_ui_design_presen.png",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2004178,
+      "sha256": "7c2c11947bdec88745b8f7b71c726f773bca90e51ac7772777660a3d7a8d158e",
+      "classification": "exploratory-moodboard-not-authoritative",
+      "git_blob_sha": "a81c5ab97cfb7a2444afc35eba3f71a6a3b68a85"
+    },
+    {
+      "path": "exploration/a_single_high_resolution_ui_presentation_image_sho.png",
+      "width": 1774,
+      "height": 887,
+      "bytes": 1875752,
+      "sha256": "84e1ba9d06d57695620fd391c39efd0fafb757edbc9af4e65b824a4a5644e7b6",
+      "classification": "exploratory-moodboard-not-authoritative",
+      "git_blob_sha": "660620a13834652016c04b5c79c9406ff976f457"
+    },
+    {
+      "path": "screens/desktop/dark/01-home.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 101076,
+      "sha256": "2739c7ce860f45c13e3df29b69b3a197efa67dc46196c5298d8bf92830f37c22",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "65d7a5144b77f9e4071a2c4cfaa0befb9e2aa6c7"
+    },
+    {
+      "path": "screens/desktop/dark/02-invoices.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 75772,
+      "sha256": "0ac036a73b258564055c2ee66ed05219ab83030d4de5da3e6012258b309da02d",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "65bb7b79d63bdde28919cc8ea7af2d17879a9d28"
+    },
+    {
+      "path": "screens/desktop/dark/03-templates.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 53971,
+      "sha256": "549f4658079a6ea23a560e5ed3f7726ef471bb05fd971501db08172bfa26b761",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "4ee66a2f57b0682d86dc90787e51107cd190d934"
+    },
+    {
+      "path": "screens/desktop/dark/04-clients.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 72035,
+      "sha256": "a663ded0207582d9e9b0c74218977387ca3f725fc45363c748d9bb1998bef05f",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "be7fba9eaf80efde758a576aab93bbf769403c51"
+    },
+    {
+      "path": "screens/desktop/dark/05-editor.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 59944,
+      "sha256": "cf39b5a459b762976283030a669a7f41ec45ecd81702ecb542d6331254d31c14",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "cb63a8f4147a0b0db4033d6dba590710a348a6d2"
+    },
+    {
+      "path": "screens/desktop/dark/06-invoice.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 36732,
+      "sha256": "5b6ece9b065e002218dc9371fcb43e9fde534d30dcc8cdfd7562582a2b9ab14b",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "fdfbe0f5537c92a6c10f3d6e8df4382c306ba188"
+    },
+    {
+      "path": "screens/desktop/dark/07-template-preview.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 37939,
+      "sha256": "e939e13f5f8054877ce8fd9fdf8f7eff5d5d981aad79d2ee1af04eef3fc46bf8",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "f55d1afb27fc505a146da9c53be956f0e8811c2a"
+    },
+    {
+      "path": "screens/desktop/dark/08-client-detail.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 55744,
+      "sha256": "d175200a44cbba39a6b76f182c02b1ba3ccff4b9669ab25fda0fa43646f4c8a4",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "52e268452701c280068346a422cb30d5f67d816a"
+    },
+    {
+      "path": "screens/desktop/dark/09-settings.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 63446,
+      "sha256": "f908616196c824d137f41de75621ab3d0215f47e0ade687942f7eab0d90f97a5",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "d58310cdaf40aeb7d4d1027ddfc10a2c955e4f90"
+    },
+    {
+      "path": "screens/desktop/dark/10-help.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 39251,
+      "sha256": "5fac7fe8b5082c1ffd990f62246e001bec272843814fe7314b2e30a8937d9b37",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "216f4f2a791ff422177cfcdb6fad5af7b6d07a27"
+    },
+    {
+      "path": "screens/desktop/dark/11-account.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 133725,
+      "sha256": "265512b8c0d3d0c9138d894e514f3d1c7c8d4f8209b6801f14fbcb00bdf5aba0",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "289201d182d42cc893313fe6e75c42ec036f08cc"
+    },
+    {
+      "path": "screens/desktop/dark/12-ai.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 132260,
+      "sha256": "21aef1379fee09657ae6e75e1acd3519d614044a99991f4d18625ccea2493318",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "1708684cc6ceca5bde030f0c775833171eb2588c"
+    },
+    {
+      "path": "screens/desktop/dark/13-share.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 135232,
+      "sha256": "d38055f38289f349e8814c7a107523aa4274660a0f5c1599564663473934e189",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "1c946a7ede15959cede9e3b2d8c292894d13d242"
+    },
+    {
+      "path": "screens/desktop/light/01-home.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 101187,
+      "sha256": "a18e77038ff2c42811f2c59126468f5d586af333e5ed35e5f4b888d2aff7e88b",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "567ed1cd360074c2aae9aa034546545bda1d2fd9"
+    },
+    {
+      "path": "screens/desktop/light/02-invoices.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 75664,
+      "sha256": "cc43418132889f54928dab534ff9302cdba89a23607e97e421af45e6f8974d7f",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "55d02d4b307336a3a8b2e4e72692060f9f1819e4"
+    },
+    {
+      "path": "screens/desktop/light/03-templates.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 53509,
+      "sha256": "c11287db0bf50e8395d801fef7b4215578307faddb21a712c60a346a07e905ff",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "3b7851939bea5aa6100dc1840ef0c5a8ac5fd4fa"
+    },
+    {
+      "path": "screens/desktop/light/04-clients.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 72061,
+      "sha256": "6d2cf752a38b490410d3f34f29e33d5cdb8d078117b8534ff303541bae7eb449",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "4cd2e58be64da4bbce1e4c71c8a1966c74249e76"
+    },
+    {
+      "path": "screens/desktop/light/05-editor.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 59782,
+      "sha256": "d8091f696a93b6803e590ab81f810d8ae48780c5a90efe2f8297678383d6b6d9",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "f945b18c42864ddb61f38b0eaae403182e2c1138"
+    },
+    {
+      "path": "screens/desktop/light/06-invoice.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 36708,
+      "sha256": "955602e12ea4e2d45932b8f4cd745f8009ce1d342e9e4b57d382e3b18eb6b092",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "d9422f0e066b665e37e76028d896a4b5fb6cee54"
+    },
+    {
+      "path": "screens/desktop/light/07-template-preview.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 37951,
+      "sha256": "b984fecf25f0f0003928dd9f3ce56295034882692dcef0c597cf645c0d2439cd",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "6eccdcb20a318b5f8d65ba6a2f28ff6f4470577d"
+    },
+    {
+      "path": "screens/desktop/light/08-client-detail.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 55558,
+      "sha256": "470bf9587832959b90c5ea645875d65f3ef1ab32c6b23ff3a18de9ac62f4af03",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "403ed4800a1b08bc9d73d13e96cf914c2100dc33"
+    },
+    {
+      "path": "screens/desktop/light/09-settings.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 63661,
+      "sha256": "1720a146f4173e8c5a6bb68e7c9aac09992f283b08881d5eb87e394464746d4f",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "fc130223f3283b763655d5df02b138b6c3826e09"
+    },
+    {
+      "path": "screens/desktop/light/10-help.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 39144,
+      "sha256": "dc589568b879e669a90bdfc5293ee324b76491e7631d1a2da6813e5635c5d0a2",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "dc97501460382ffb1a4a04d2015faf9d1e48c068"
+    },
+    {
+      "path": "screens/desktop/light/11-account.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 167836,
+      "sha256": "f4b70b7773694f5a0ec9f10f5c0e8846d06b9c2fe3f2b215b995bab9c6a1ba97",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "e5a7ca18ae9bc5886b1f02e9325aa904d2e74c1c"
+    },
+    {
+      "path": "screens/desktop/light/12-ai.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 165985,
+      "sha256": "b8e25f023fa47c752316755447e5523ff5117761b00d28a6b2e7d765d97fa43d",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "2100a7b2095286bc13e4e5f9649faf344bc18949"
+    },
+    {
+      "path": "screens/desktop/light/13-share.png",
+      "width": 1440,
+      "height": 1024,
+      "bytes": 169948,
+      "sha256": "c352dfeef2d6561658bf81078d8339f10ebe6081cf6f39fca7a56bd436a85892",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "5c6cff2226065995ec015844659d97075f2aa896"
+    },
+    {
+      "path": "screens/mobile/dark/01-home.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 46841,
+      "sha256": "a9ea779a8922812db89f6372f5505073f5ff205becaf93e7d5fa0fbaa39f5927",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "cc23ffb80caab7e979a22c30888a65d3641d1fd0"
+    },
+    {
+      "path": "screens/mobile/dark/02-invoices.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 45077,
+      "sha256": "310bea9d19a26a0d2a74a25855d8da266068624141e80283d27106ffdfb9efdf",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "4bca29c02d5bf37041d68117b09bd59756d1ffff"
+    },
+    {
+      "path": "screens/mobile/dark/03-templates.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 38385,
+      "sha256": "60f179227527124812fcd932e00314d4c33c0e2073141e410342508c916a0c9c",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "558d1f18e60411ccd86056f8c4d5cdc36d03feef"
+    },
+    {
+      "path": "screens/mobile/dark/04-clients.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 44358,
+      "sha256": "ca98a0fa3934b613609956aa45a4e742db5e2d4cb8561e10343c5e64bd84e943",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "50334a0c5c5f4418e0556b1495cef3597812021f"
+    },
+    {
+      "path": "screens/mobile/dark/05-editor.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 36229,
+      "sha256": "8d31296c6987e7335aeb3bc34cdf3a9f9972b1dbb9247ffc941651a0b8c33fa8",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "9bd4ce552e11f8480dfac1a2145c5619b4f46000"
+    },
+    {
+      "path": "screens/mobile/dark/06-invoice.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 29015,
+      "sha256": "9c4a287b7ac21f3b7b1a0e7409b736c8089d19c90eb159facd26379a46502cc1",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "60e695c87f39d5a978b66e4d0e02942ecd16b22f"
+    },
+    {
+      "path": "screens/mobile/dark/07-template-preview.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 29910,
+      "sha256": "1ec933622b302717949e0606b8a8ff5f9d79860e27fee528c20e438a3994200b",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "446386a903466874c8d196e7cb06455f40f113eb"
+    },
+    {
+      "path": "screens/mobile/dark/08-client-detail.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 41659,
+      "sha256": "fbcb0041148c94245b03f2e4037af6e12b90f7fc5797c2c7ebbaf9eb806bde68",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "fd81e61e08a2a2aab74cccf7435e3dc9ac21f86c"
+    },
+    {
+      "path": "screens/mobile/dark/09-settings.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 35032,
+      "sha256": "0ad8b1f54965f9ed0c32ab48829f062e3b243e331b5838ff68bb10c34a3a067d",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "0817c466a399cba7e10a04cff24efcf8dddba87e"
+    },
+    {
+      "path": "screens/mobile/dark/10-help.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 32196,
+      "sha256": "eaec0ce5a46dd2e7cd18b7aca487014d28ef7e6c4f57f3f5ce50a0606cab5e0a",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "4bb30fba3631f3c54306ed3fab11082d32e72f48"
+    },
+    {
+      "path": "screens/mobile/dark/11-account.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 53163,
+      "sha256": "001b193a6c670ffadb990316f8a7f687497e53922d84de3792f61505bee1b86e",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "d44cf46ba2cc82a36b4abf836fbb7c95ccd884b2"
+    },
+    {
+      "path": "screens/mobile/dark/12-ai.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 53454,
+      "sha256": "6a62174966bf4eab67644b93efa75b95bea81395d48795ddb28a571187332ff4",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "c2229672b48aa7f8f25276adf51436d82de187d8"
+    },
+    {
+      "path": "screens/mobile/dark/13-share.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 54239,
+      "sha256": "79637ce86e963708834ada89d835b6aa05ed2c90d29ccd79b19873579ccbb818",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "6037b134f4fa060a45c0ea83847c32c98581c601"
+    },
+    {
+      "path": "screens/mobile/light/01-home.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 46643,
+      "sha256": "185780591e3910c7e3e4eac4e83e209f9725bd1a918f351df0bc2b1406212612",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "772d3f73f96b2c4b6989891691b8060fe18f7bb0"
+    },
+    {
+      "path": "screens/mobile/light/02-invoices.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 45104,
+      "sha256": "196963fe358d4bde6fcae7a080a4d206f00a0f552b32ccbb66d95e352a0da215",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "e52f9d5dd4f8c86446dc0c20feb52ca3998f8c9b"
+    },
+    {
+      "path": "screens/mobile/light/03-templates.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 38117,
+      "sha256": "6410dd74945f20ff414ef9628e7d393ecea70900649feade52e092508336e079",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "9f96b58ea769f8a6877a31e8b3beb5c8d4bcf594"
+    },
+    {
+      "path": "screens/mobile/light/04-clients.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 44370,
+      "sha256": "01372439bc9392503b55922af151b066d608670a89e76edc6dcbd21f2e67296b",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "a7314052d5ad68999a6124faf56a469d7c7bbf57"
+    },
+    {
+      "path": "screens/mobile/light/05-editor.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 36137,
+      "sha256": "81cd05e0763d12e62ac7ed9279e6992d221c9a27348917bd851e3cb5ee17382f",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "c4d17a34e0f024d5b63625e61c72e9aa55184b56"
+    },
+    {
+      "path": "screens/mobile/light/06-invoice.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 28965,
+      "sha256": "bf0ec465849f518fd483e26e3411f05379256e9cae94b753a1fbff8a81f79d64",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "ab70f5cd61820cc54c684aa566939532ec2bd0e9"
+    },
+    {
+      "path": "screens/mobile/light/07-template-preview.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 29864,
+      "sha256": "bf40ed25d22d06a9c62c4106dbeba3ce749e003a93f1cc78acb61b8927722ca8",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "22b9c1fd1c25ddf23a9eca8b8f962b8ee4941998"
+    },
+    {
+      "path": "screens/mobile/light/08-client-detail.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 41374,
+      "sha256": "c7eab90bddeb467a48d5be97813df942665991a1c395ee33d59c14bb1c06d320",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "d837062d44660e5d88e1c327546406991017131d"
+    },
+    {
+      "path": "screens/mobile/light/09-settings.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 34865,
+      "sha256": "d7ba9eeae7d7bb51c8883d0254573852069b985770347489768c6a428ec243ac",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "0d5c5af6bd73a2628cefdc9e79e147c0117872b3"
+    },
+    {
+      "path": "screens/mobile/light/10-help.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 32111,
+      "sha256": "8bbda3c0da9124d235b7f7513ded5067cb66a3776f5e09be566f4b9bdfb70324",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "1f1a2c014ef35a46046fceb4476b9bcd2af9cca6"
+    },
+    {
+      "path": "screens/mobile/light/11-account.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 64207,
+      "sha256": "b75159ad088626270740778ba0efd7cfcaf612b41abbc585d8735fb83186d0e6",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "b7a037fbda06830ab4a53f5c7250c618f7fcebcb"
+    },
+    {
+      "path": "screens/mobile/light/12-ai.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 63995,
+      "sha256": "b4182da416d7138e1e78d25f56d55317da001ad486f33a56c8126c1846531f3a",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "7a0000f79d32f1e4b9f1ba5f6120e3c009c20ca0"
+    },
+    {
+      "path": "screens/mobile/light/13-share.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 65944,
+      "sha256": "cc85b1e035f7f8535097057187d1032408d67e5cb0be10b582e2e0008b8569f0",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "b511e3eaa3f3be9142461032ea82bdc45bc0a83c"
+    },
+    {
+      "path": "screens/tablet/dark/01-home.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 96532,
+      "sha256": "49f1b6f2bb6cb43c678b9f51edc1cb93d3bdf4b4f53415e2824994dc49935541",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "8e1955b6449060ba54089e6b99c06966127240ab"
+    },
+    {
+      "path": "screens/tablet/dark/02-invoices.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 71955,
+      "sha256": "d943b111e2100b3911da481c11c8110749bdb7200f122a5b55ee90f67388d717",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "299d835e2decbef5b6fb78fafaf4e9ea957c01da"
+    },
+    {
+      "path": "screens/tablet/dark/03-templates.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 49678,
+      "sha256": "7a263a9c8c79dac079ccd2821f3eb1f5ae0f890649c6d6e90c5df6dfb4cb5c03",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "fcfd5e92549b736170e636efda5d37b1bff5b10f"
+    },
+    {
+      "path": "screens/tablet/dark/04-clients.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 67950,
+      "sha256": "e19ec49602355cbcf1582f2c9e81e4eb8cf271d798f7724cbdb195ef48815b0e",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "88ed8d8a1521a38bd897ecfb2320120f13863870"
+    },
+    {
+      "path": "screens/tablet/dark/05-editor.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 56245,
+      "sha256": "14feb278612a9ccabeb8e6052a33a26856bd1376f3c89a4834e0db9b07669665",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "eeb2d7b98b01f273e3cb1e888ec328de399ede4a"
+    },
+    {
+      "path": "screens/tablet/dark/06-invoice.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 33810,
+      "sha256": "6972839f3ef74c17874bf3f09838ac1b181fb35206a5aae101c775129891e7f7",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "a55fc56074c12a23d3c619c04941f38416de1d20"
+    },
+    {
+      "path": "screens/tablet/dark/07-template-preview.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 34963,
+      "sha256": "b4c7648d7979038396a66096b9dd92705ab456785e3916070f368e4e9a5d3743",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "9216d586538cf86df1b21c0c1636d6b5fd540aca"
+    },
+    {
+      "path": "screens/tablet/dark/08-client-detail.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 51772,
+      "sha256": "5731067fff0e50ffdcdd1ac47ab9be204309ab713b08e9a15e536a5a1c94748d",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "455a43f29509647b3dfaf28c72529d9755480084"
+    },
+    {
+      "path": "screens/tablet/dark/09-settings.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 63399,
+      "sha256": "82d1222bf5d45645cf5941b62673a928426a1966f505b583782cc20cdcbae829",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "6fb524f616e13e350bcddcbf5abb1c8d601f69b7"
+    },
+    {
+      "path": "screens/tablet/dark/10-help.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 36189,
+      "sha256": "033b82c4719f9fa12fc60ae9980d70780a56a4711851493cd9cc1113a730910e",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "aec2802ba697b71c5d7e1a31f1988e18b995e555"
+    },
+    {
+      "path": "screens/tablet/dark/11-account.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 116397,
+      "sha256": "98e182e335420692a0208861d120519a009873331b0413e0ccd516ddc9d45cb0",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "09515696978a9a9a309d07dd120c9695920accea"
+    },
+    {
+      "path": "screens/tablet/dark/12-ai.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 119971,
+      "sha256": "605debee3148c861db2224f5aa276d55a5385f91a6a08a4163ca017f0a568c9d",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "ccb0b864579f0ce6e625bd478b9c63b82ee0684c"
+    },
+    {
+      "path": "screens/tablet/dark/13-share.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 115081,
+      "sha256": "f7a3f8689f978c47971ece69d853a94c7409706fd78ab6c53b0c034a04bcfc6b",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "e3fd33080b56d5d262e9838738726be45f22b4d0"
+    },
+    {
+      "path": "screens/tablet/light/01-home.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 96400,
+      "sha256": "b66089cb17ee300a112920a1cd3dc83516058fc211d809c22bbe457ab0680030",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "208adc2749dda5714ca87bbd3a0da2fefc9bff32"
+    },
+    {
+      "path": "screens/tablet/light/02-invoices.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 72076,
+      "sha256": "92e90b0c90e1b645051f1ca062c7a198082dff9b0c5d4a2f1abeba6f584c9798",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "559bbbe8094fa44855bd93b99c12853f76fb5465"
+    },
+    {
+      "path": "screens/tablet/light/03-templates.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 49260,
+      "sha256": "1d521a760f18b32608ab11f0f15f037d06213dee7bf3b5e4051f06d9e1183aa5",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "ae26606393d3de87f62d8ef8fde675085e1b073e"
+    },
+    {
+      "path": "screens/tablet/light/04-clients.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 67919,
+      "sha256": "cf33d431b9b8e511a8e4bc4a783147756c9a434520be60d55a241028c04ff80a",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "8262f2967cb14d6c11fb6370aacfc74bf192c938"
+    },
+    {
+      "path": "screens/tablet/light/05-editor.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 56058,
+      "sha256": "8a5e979109ab99138d4a46e0f732c0579781a88690acd5acc19b4a790005bceb",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "72b2ad1a3ce6fda43f704160380dcefd57399d4c"
+    },
+    {
+      "path": "screens/tablet/light/06-invoice.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 33724,
+      "sha256": "4e80e51db50767566e86d9d21c38ea81974981d38a56e8718a3c27155b17fb89",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "098051c85585fba839516adab8b8aef107b038cf"
+    },
+    {
+      "path": "screens/tablet/light/07-template-preview.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 34898,
+      "sha256": "9f7dac5737b37295a0041563aa3ba2b7d234bae9f3800429f1c706648e9e670f",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "74d2aabdd7c227a582fb1d093822e3892bd2ff90"
+    },
+    {
+      "path": "screens/tablet/light/08-client-detail.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 51634,
+      "sha256": "4435e20a5c00b1e341770f0c15d1abae517279b6ddef1453b37b2a7c01f53ba7",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "fb431d8bbf6010646548fc9409463b46995351e6"
+    },
+    {
+      "path": "screens/tablet/light/09-settings.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 63444,
+      "sha256": "258e2e44542df0230f5fa320cef675e744e80572c8662058476d42ce4ee7f014",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "e2603d0431724580f2db746167509761cb9a384a"
+    },
+    {
+      "path": "screens/tablet/light/10-help.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 36076,
+      "sha256": "8c9bd7b75a719a8cf04048a39e9fc99a89c89726ad61ee9067d81fe8ced1e68b",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "b235c418a863bf8326f0e692776a5dba4472d83a"
+    },
+    {
+      "path": "screens/tablet/light/11-account.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 146529,
+      "sha256": "2c0e6ac0dd2705bb649b0845d67f3d7bc9ab4998d02f07878c1785236e8e2735",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "60d29ed9abeec8107e9b9fced0ee74a840aef63b"
+    },
+    {
+      "path": "screens/tablet/light/12-ai.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 150110,
+      "sha256": "b4498af20a66be2aada6d860fb331394b969a3d4a3ce6caec513574262c1736e",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "2ae1b2dc3485465d876634e6b3a035f82c7428ff"
+    },
+    {
+      "path": "screens/tablet/light/13-share.png",
+      "width": 834,
+      "height": 1194,
+      "bytes": 145320,
+      "sha256": "6fe43f25ae7731794be593e741bca760a547a801a6f60875ba7c832b5f291d70",
+      "classification": "approved-layout-reference",
+      "git_blob_sha": "6d7528ba7da8f4bbdc2830465523faf7ecd37d1e"
+    }
+  ]
+}

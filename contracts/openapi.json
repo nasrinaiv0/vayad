@@ -1,0 +1,4374 @@
+{
+  "components": {
+    "schemas": {
+      "All-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/IsTrue"
+                },
+                {
+                  "$ref": "#/components/schemas/StatusIs"
+                },
+                {
+                  "$ref": "#/components/schemas/Compare"
+                },
+                {
+                  "$ref": "#/components/schemas/All-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/AnyOf-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/Not-Input"
+                }
+              ]
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "All",
+            "type": "array"
+          }
+        },
+        "required": [
+          "all"
+        ],
+        "title": "All",
+        "type": "object"
+      },
+      "All-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/IsTrue"
+                },
+                {
+                  "$ref": "#/components/schemas/StatusIs"
+                },
+                {
+                  "$ref": "#/components/schemas/Compare"
+                },
+                {
+                  "$ref": "#/components/schemas/All-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/AnyOf-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/Not-Output"
+                }
+              ]
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "All",
+            "type": "array"
+          }
+        },
+        "required": [
+          "all"
+        ],
+        "title": "All",
+        "type": "object"
+      },
+      "AnyOf-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "any": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/IsTrue"
+                },
+                {
+                  "$ref": "#/components/schemas/StatusIs"
+                },
+                {
+                  "$ref": "#/components/schemas/Compare"
+                },
+                {
+                  "$ref": "#/components/schemas/All-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/AnyOf-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/Not-Input"
+                }
+              ]
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Any",
+            "type": "array"
+          }
+        },
+        "required": [
+          "any"
+        ],
+        "title": "AnyOf",
+        "type": "object"
+      },
+      "AnyOf-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "any": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/IsTrue"
+                },
+                {
+                  "$ref": "#/components/schemas/StatusIs"
+                },
+                {
+                  "$ref": "#/components/schemas/Compare"
+                },
+                {
+                  "$ref": "#/components/schemas/All-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/AnyOf-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/Not-Output"
+                }
+              ]
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Any",
+            "type": "array"
+          }
+        },
+        "required": [
+          "any"
+        ],
+        "title": "AnyOf",
+        "type": "object"
+      },
+      "BusinessProfileExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Profile",
+            "type": "object"
+          },
+          "section": {
+            "const": "business_profile",
+            "title": "Section",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "profile",
+          "updated_at"
+        ],
+        "title": "BusinessProfileExportRecord",
+        "type": "object"
+      },
+      "Capabilities": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_assistant": {
+            "const": false,
+            "title": "Ai Assistant",
+            "type": "boolean"
+          },
+          "complete_drafts_configured": {
+            "title": "Complete Drafts Configured",
+            "type": "boolean"
+          },
+          "demo_fixtures": {
+            "title": "Demo Fixtures",
+            "type": "boolean"
+          },
+          "document_scan": {
+            "const": false,
+            "title": "Document Scan",
+            "type": "boolean"
+          },
+          "draft_privacy_configured": {
+            "title": "Draft Privacy Configured",
+            "type": "boolean"
+          },
+          "email_live": {
+            "const": false,
+            "title": "Email Live",
+            "type": "boolean"
+          },
+          "issuance": {
+            "const": false,
+            "title": "Issuance",
+            "type": "boolean"
+          },
+          "mode": {
+            "const": "draft-only",
+            "title": "Mode",
+            "type": "string"
+          },
+          "payments_live": {
+            "const": false,
+            "title": "Payments Live",
+            "type": "boolean"
+          },
+          "verified_identity": {
+            "title": "Verified Identity",
+            "type": "boolean"
+          },
+          "voice_input": {
+            "const": false,
+            "title": "Voice Input",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "issuance",
+          "email_live",
+          "payments_live",
+          "ai_assistant",
+          "voice_input",
+          "document_scan",
+          "verified_identity",
+          "demo_fixtures",
+          "complete_drafts_configured",
+          "draft_privacy_configured"
+        ],
+        "title": "Capabilities",
+        "type": "object"
+      },
+      "Catalog": {
+        "additionalProperties": false,
+        "properties": {
+          "future_count": {
+            "const": 70,
+            "default": 70,
+            "title": "Future Count",
+            "type": "integer"
+          },
+          "mode": {
+            "const": "draft-only",
+            "default": "draft-only",
+            "title": "Mode",
+            "type": "string"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/Selection"
+            },
+            "title": "Templates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "templates"
+        ],
+        "title": "Catalog",
+        "type": "object"
+      },
+      "Clause-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "then": {
+            "enum": [
+              "send_invoice",
+              "send_reminder",
+              "send_due_notice",
+              "send_final_notice",
+              "notify_owner",
+              "request_review",
+              "record_activity",
+              "stop"
+            ],
+            "title": "Then",
+            "type": "string"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IsTrue"
+              },
+              {
+                "$ref": "#/components/schemas/StatusIs"
+              },
+              {
+                "$ref": "#/components/schemas/Compare"
+              },
+              {
+                "$ref": "#/components/schemas/All-Input"
+              },
+              {
+                "$ref": "#/components/schemas/AnyOf-Input"
+              },
+              {
+                "$ref": "#/components/schemas/Not-Input"
+              }
+            ],
+            "title": "When"
+          }
+        },
+        "required": [
+          "when",
+          "then"
+        ],
+        "title": "Clause",
+        "type": "object"
+      },
+      "Clause-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "then": {
+            "enum": [
+              "send_invoice",
+              "send_reminder",
+              "send_due_notice",
+              "send_final_notice",
+              "notify_owner",
+              "request_review",
+              "record_activity",
+              "stop"
+            ],
+            "title": "Then",
+            "type": "string"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IsTrue"
+              },
+              {
+                "$ref": "#/components/schemas/StatusIs"
+              },
+              {
+                "$ref": "#/components/schemas/Compare"
+              },
+              {
+                "$ref": "#/components/schemas/All-Output"
+              },
+              {
+                "$ref": "#/components/schemas/AnyOf-Output"
+              },
+              {
+                "$ref": "#/components/schemas/Not-Output"
+              }
+            ],
+            "title": "When"
+          }
+        },
+        "required": [
+          "when",
+          "then"
+        ],
+        "title": "Clause",
+        "type": "object"
+      },
+      "ClientExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "section": {
+            "const": "clients",
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "id",
+          "name",
+          "email"
+        ],
+        "title": "ClientExportRecord",
+        "type": "object"
+      },
+      "Compare": {
+        "additionalProperties": false,
+        "properties": {
+          "fact": {
+            "enum": [
+              "outstanding_minor",
+              "sends_so_far",
+              "days_past_due"
+            ],
+            "title": "Fact",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "gt",
+              "gte",
+              "lt",
+              "lte",
+              "eq"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fact",
+          "op",
+          "value"
+        ],
+        "title": "Compare",
+        "type": "object"
+      },
+      "CompleteDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "next_draft_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Draft Id"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/DraftSnapshot"
+          },
+          "status": {
+            "const": "complete",
+            "default": "complete",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot"
+        ],
+        "title": "CompleteDraft",
+        "type": "object"
+      },
+      "CurrencyChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "complete_draft_storage": {
+            "title": "Complete Draft Storage",
+            "type": "boolean"
+          },
+          "draft_calculation": {
+            "title": "Draft Calculation",
+            "type": "boolean"
+          },
+          "minor_units": {
+            "anyOf": [
+              {
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minor Units"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "minor_units",
+          "draft_calculation",
+          "complete_draft_storage"
+        ],
+        "title": "CurrencyChoice",
+        "type": "object"
+      },
+      "CurrencyTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "collected_30d_minor": {
+            "title": "Collected 30D Minor",
+            "type": "integer"
+          },
+          "collected_minor": {
+            "title": "Collected Minor",
+            "type": "integer"
+          },
+          "collected_prev_30d_minor": {
+            "title": "Collected Prev 30D Minor",
+            "type": "integer"
+          },
+          "collection_rate_bp": {
+            "title": "Collection Rate Bp",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_soon_minor": {
+            "title": "Due Soon Minor",
+            "type": "integer"
+          },
+          "invoiced_minor": {
+            "title": "Invoiced Minor",
+            "type": "integer"
+          },
+          "outstanding_minor": {
+            "title": "Outstanding Minor",
+            "type": "integer"
+          },
+          "overdue_minor": {
+            "title": "Overdue Minor",
+            "type": "integer"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/MonthPoint"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "trend_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend Bp"
+          }
+        },
+        "required": [
+          "currency",
+          "invoiced_minor",
+          "collected_minor",
+          "outstanding_minor",
+          "overdue_minor",
+          "due_soon_minor",
+          "collection_rate_bp",
+          "collected_30d_minor",
+          "collected_prev_30d_minor",
+          "trend_bp",
+          "series"
+        ],
+        "title": "CurrencyTotals",
+        "type": "object"
+      },
+      "DemoActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "certainty": {
+            "title": "Certainty",
+            "type": "string"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "summary",
+          "source",
+          "certainty",
+          "invoice_number"
+        ],
+        "title": "DemoActivity",
+        "type": "object"
+      },
+      "DemoClient": {
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/DemoActivity"
+            },
+            "title": "Activity",
+            "type": "array"
+          },
+          "avg_days_to_pay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Days To Pay"
+          },
+          "collected_minor": {
+            "title": "Collected Minor",
+            "type": "integer"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_count": {
+            "title": "Invoice Count",
+            "type": "integer"
+          },
+          "invoiced_minor": {
+            "title": "Invoiced Minor",
+            "type": "integer"
+          },
+          "last_invoice_date": {
+            "title": "Last Invoice Date",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outstanding_minor": {
+            "title": "Outstanding Minor",
+            "type": "integer"
+          },
+          "overdue_minor": {
+            "title": "Overdue Minor",
+            "type": "integer"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/MonthPoint"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "since": {
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "since",
+          "last_invoice_date",
+          "invoice_count",
+          "invoiced_minor",
+          "collected_minor",
+          "outstanding_minor",
+          "overdue_minor",
+          "avg_days_to_pay",
+          "series",
+          "activity"
+        ],
+        "title": "DemoClient",
+        "type": "object"
+      },
+      "DemoInvoice": {
+        "additionalProperties": false,
+        "properties": {
+          "automation": {
+            "enum": [
+              "none",
+              "active",
+              "paused",
+              "stopped",
+              "completed"
+            ],
+            "title": "Automation",
+            "type": "string"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "delivery": {
+            "enum": [
+              "none",
+              "provider_accepted",
+              "bounced",
+              "unknown"
+            ],
+            "title": "Delivery",
+            "type": "string"
+          },
+          "due_date": {
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "issue_date": {
+            "title": "Issue Date",
+            "type": "string"
+          },
+          "lifecycle": {
+            "enum": [
+              "draft",
+              "issued",
+              "void"
+            ],
+            "title": "Lifecycle",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/DemoLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "next_send_local": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Send Local"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "outstanding_minor": {
+            "title": "Outstanding Minor",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "paid_minor": {
+            "title": "Paid Minor",
+            "type": "integer"
+          },
+          "payment_status": {
+            "title": "Payment Status",
+            "type": "string"
+          },
+          "schedule": {
+            "items": {
+              "$ref": "#/components/schemas/DemoStep"
+            },
+            "title": "Schedule",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "ready",
+              "sent",
+              "partially_paid",
+              "paid",
+              "overdue",
+              "void"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subtotal": {
+            "title": "Subtotal",
+            "type": "string"
+          },
+          "tax_total": {
+            "title": "Tax Total",
+            "type": "string"
+          },
+          "total_minor": {
+            "title": "Total Minor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "client_id",
+          "client_name",
+          "currency",
+          "total_minor",
+          "paid_minor",
+          "outstanding_minor",
+          "issue_date",
+          "due_date",
+          "paid_at",
+          "lifecycle",
+          "payment_status",
+          "overdue",
+          "status",
+          "delivery",
+          "automation",
+          "next_send_local",
+          "lines",
+          "subtotal",
+          "tax_total",
+          "schedule"
+        ],
+        "title": "DemoInvoice",
+        "type": "object"
+      },
+      "DemoLine": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "unit_price": {
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "unit",
+          "unit_price",
+          "amount"
+        ],
+        "title": "DemoLine",
+        "type": "object"
+      },
+      "DemoStep": {
+        "additionalProperties": false,
+        "properties": {
+          "local": {
+            "title": "Local",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "local",
+          "state",
+          "reason"
+        ],
+        "title": "DemoStep",
+        "type": "object"
+      },
+      "DemoWorkspace": {
+        "additionalProperties": false,
+        "properties": {
+          "active_clients": {
+            "title": "Active Clients",
+            "type": "integer"
+          },
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "avg_days_to_pay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Days To Pay"
+          },
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/DemoClient"
+            },
+            "title": "Clients",
+            "type": "array"
+          },
+          "exceptions": {
+            "items": {
+              "$ref": "#/components/schemas/DemoActivity"
+            },
+            "title": "Exceptions",
+            "type": "array"
+          },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/DemoInvoice"
+            },
+            "title": "Invoices",
+            "type": "array"
+          },
+          "label": {
+            "const": "Fictional sample data",
+            "default": "Fictional sample data",
+            "title": "Label",
+            "type": "string"
+          },
+          "owner_email": {
+            "title": "Owner Email",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyTotals"
+            },
+            "title": "Totals",
+            "type": "array"
+          },
+          "upcoming": {
+            "items": {
+              "$ref": "#/components/schemas/Upcoming"
+            },
+            "title": "Upcoming",
+            "type": "array"
+          },
+          "workspace_name": {
+            "title": "Workspace Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "workspace_name",
+          "owner_email",
+          "timezone",
+          "totals",
+          "active_clients",
+          "avg_days_to_pay",
+          "invoices",
+          "clients",
+          "upcoming",
+          "exceptions"
+        ],
+        "title": "DemoWorkspace",
+        "type": "object"
+      },
+      "Design": {
+        "additionalProperties": false,
+        "properties": {
+          "accent": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Accent",
+            "type": "string"
+          },
+          "layout": {
+            "enum": [
+              "classic",
+              "editorial",
+              "luxury",
+              "sidebar",
+              "geometric"
+            ],
+            "title": "Layout",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layout",
+          "accent"
+        ],
+        "title": "Design",
+        "type": "object"
+      },
+      "DesignBrief": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "consulting",
+              "creative",
+              "hospitality",
+              "wellness",
+              "legal",
+              "retail",
+              "interiors",
+              "food",
+              "construction",
+              "health",
+              "technology",
+              "education",
+              "events",
+              "logistics",
+              "personal",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "count": {
+            "default": 3,
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "palette_hint": {
+            "items": {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Palette Hint",
+            "type": "array"
+          },
+          "style": {
+            "default": "classic",
+            "enum": [
+              "classic",
+              "modern",
+              "bold",
+              "minimal"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "use": {
+            "enum": [
+              "business",
+              "personal"
+            ],
+            "title": "Use",
+            "type": "string"
+          }
+        },
+        "required": [
+          "use",
+          "category"
+        ],
+        "title": "DesignBrief",
+        "type": "object"
+      },
+      "DesignSet": {
+        "additionalProperties": false,
+        "properties": {
+          "designs": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateSpec"
+            },
+            "title": "Designs",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "openrouter",
+              "built_in"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "designs",
+          "note"
+        ],
+        "title": "DesignSet",
+        "type": "object"
+      },
+      "DraftContent": {
+        "additionalProperties": false,
+        "properties": {
+          "client_name": {
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Client Name",
+            "type": "string"
+          },
+          "custom_fields": {
+            "anyOf": [
+              {
+                "maxProperties": 16,
+                "patternProperties": {
+                  "^[^\\x00-\\x1f\\x7f]+$": {
+                    "maxLength": 1000,
+                    "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+                    "type": "string"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 64,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Fields"
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftParty"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draft_number": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Number"
+          },
+          "invoice": {
+            "$ref": "#/components/schemas/InvoiceDraftInput"
+          },
+          "payment_instructions": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Instructions"
+          },
+          "payment_terms_days": {
+            "enum": [
+              0,
+              7,
+              14,
+              30,
+              60
+            ],
+            "title": "Payment Terms Days",
+            "type": "integer"
+          },
+          "presentation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftPresentation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous_draft_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Expected previous complete revision. Omit when creating an independent draft.",
+            "title": "Previous Draft Id"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "sender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftParty"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "client_name",
+          "payment_terms_days",
+          "invoice"
+        ],
+        "title": "DraftContent",
+        "type": "object"
+      },
+      "DraftExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "section": {
+            "const": "drafts",
+            "title": "Section",
+            "type": "string"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "section",
+          "id",
+          "created_at",
+          "currency",
+          "items",
+          "snapshot"
+        ],
+        "title": "DraftExportRecord",
+        "type": "object"
+      },
+      "DraftParty": {
+        "additionalProperties": false,
+        "description": "Printable details captured with the draft, without account or permission claims.",
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 1000,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Address",
+            "type": "string"
+          },
+          "email": {
+            "default": "",
+            "maxLength": 254,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Phone",
+            "type": "string"
+          },
+          "tax_id": {
+            "default": "",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Tax Id",
+            "type": "string"
+          },
+          "website": {
+            "default": "",
+            "maxLength": 254,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Website",
+            "type": "string"
+          }
+        },
+        "title": "DraftParty",
+        "type": "object"
+      },
+      "DraftPresentation": {
+        "additionalProperties": false,
+        "properties": {
+          "design": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "logo_png": {
+            "anyOf": [
+              {
+                "maxLength": 400000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Prepared PNG data URL. Private and embedded in this snapshot.",
+            "title": "Logo Png"
+          },
+          "sender_label": {
+            "default": "",
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Sender Label",
+            "type": "string"
+          },
+          "tagline": {
+            "default": "",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Tagline",
+            "type": "string"
+          }
+        },
+        "title": "DraftPresentation",
+        "type": "object"
+      },
+      "DraftQuote": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "currency",
+          "items"
+        ],
+        "title": "DraftQuote",
+        "type": "object"
+      },
+      "DraftSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/DraftContent"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/InvoiceTotals"
+          },
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "content",
+          "totals"
+        ],
+        "title": "DraftSnapshot",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Health": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "const": "draft-only",
+            "title": "Mode",
+            "type": "string"
+          },
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "mode"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
+      "InvoiceDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[ -~]+$",
+            "title": "Client",
+            "type": "string"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLine"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 500,
+            "pattern": "^[ -~]*$",
+            "title": "Notes",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[ -~]+$",
+            "title": "Reference",
+            "type": "string"
+          },
+          "seller": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[ -~]+$",
+            "title": "Seller",
+            "type": "string"
+          },
+          "tax_basis_points": {
+            "default": 0,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Tax Basis Points",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seller",
+          "client",
+          "reference",
+          "currency",
+          "items"
+        ],
+        "title": "InvoiceDraft",
+        "type": "object"
+      },
+      "InvoiceDraftInput": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "issue_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Date"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLineInput"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 1000,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Notes",
+            "type": "string"
+          },
+          "terms": {
+            "default": "",
+            "maxLength": 1000,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Terms",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "items"
+        ],
+        "title": "InvoiceDraftInput",
+        "type": "object"
+      },
+      "InvoiceLine": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[ -~]+$",
+            "title": "Description",
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,3})?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit_price": {
+            "pattern": "^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,4})?$",
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity",
+          "unit_price",
+          "description"
+        ],
+        "title": "InvoiceLine",
+        "type": "object"
+      },
+      "InvoiceLineInput": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Description",
+            "type": "string"
+          },
+          "discount_amount": {
+            "anyOf": [
+              {
+                "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,4})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fixed discount for the entire line in invoice currency.",
+            "title": "Discount Amount"
+          },
+          "discount_percent": {
+            "default": "0",
+            "pattern": "^(100(\\.0{1,2})?|[0-9]{1,2}(\\.[0-9]{1,2})?)$",
+            "title": "Discount Percent",
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,3})?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "tax_inclusive": {
+            "default": false,
+            "description": "The unit price includes tax. Defaults to tax-exclusive pricing.",
+            "title": "Tax Inclusive",
+            "type": "boolean"
+          },
+          "tax_percent": {
+            "default": "0",
+            "pattern": "^(100(\\.0{1,2})?|[0-9]{1,2}(\\.[0-9]{1,2})?)$",
+            "title": "Tax Percent",
+            "type": "string"
+          },
+          "unit": {
+            "default": "",
+            "maxLength": 16,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Unit",
+            "type": "string"
+          },
+          "unit_price": {
+            "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,4})?$",
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "unit_price"
+        ],
+        "title": "InvoiceLineInput",
+        "type": "object"
+      },
+      "InvoiceTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "discount_total": {
+            "title": "Discount Total",
+            "type": "string"
+          },
+          "kind": {
+            "const": "provisional",
+            "default": "provisional",
+            "title": "Kind",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineTotal"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "subtotal": {
+            "title": "Subtotal",
+            "type": "string"
+          },
+          "tax_total": {
+            "title": "Tax Total",
+            "type": "string"
+          },
+          "taxable_total": {
+            "title": "Taxable Total",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "lines",
+          "subtotal",
+          "discount_total",
+          "taxable_total",
+          "tax_total",
+          "total"
+        ],
+        "title": "InvoiceTotals",
+        "type": "object"
+      },
+      "IsTrue": {
+        "additionalProperties": false,
+        "properties": {
+          "equals": {
+            "default": true,
+            "title": "Equals",
+            "type": "boolean"
+          },
+          "fact": {
+            "enum": [
+              "overdue",
+              "disputed",
+              "extension_requested",
+              "payment_pending",
+              "proof_pending",
+              "recipient_valid",
+              "connection_healthy",
+              "reply_observed",
+              "invoice_issued"
+            ],
+            "title": "Fact",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact"
+        ],
+        "title": "IsTrue",
+        "type": "object"
+      },
+      "JsonValue": {},
+      "LegacyDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "const": "legacy",
+            "default": "legacy",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "LegacyDraft",
+        "type": "object"
+      },
+      "Line": {
+        "additionalProperties": false,
+        "properties": {
+          "quantity": {
+            "pattern": "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,3})?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit_price": {
+            "pattern": "^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,4})?$",
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity",
+          "unit_price"
+        ],
+        "title": "Line",
+        "type": "object"
+      },
+      "LineTotal": {
+        "additionalProperties": false,
+        "properties": {
+          "discount": {
+            "title": "Discount",
+            "type": "string"
+          },
+          "gross": {
+            "title": "Gross",
+            "type": "string"
+          },
+          "net": {
+            "title": "Net",
+            "type": "string"
+          },
+          "tax": {
+            "title": "Tax",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gross",
+          "discount",
+          "net",
+          "tax",
+          "total"
+        ],
+        "title": "LineTotal",
+        "type": "object"
+      },
+      "LocaleChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "LocaleChoice",
+        "type": "object"
+      },
+      "MarketReview": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "const": "Philippines",
+            "default": "Philippines",
+            "title": "Name",
+            "type": "string"
+          },
+          "payment_collection": {
+            "const": false,
+            "default": false,
+            "title": "Payment Collection",
+            "type": "boolean"
+          },
+          "region": {
+            "const": "PH",
+            "default": "PH",
+            "title": "Region",
+            "type": "string"
+          },
+          "stage": {
+            "const": "under-review",
+            "default": "under-review",
+            "title": "Stage",
+            "type": "string"
+          },
+          "tax_issuance": {
+            "const": false,
+            "default": false,
+            "title": "Tax Issuance",
+            "type": "boolean"
+          }
+        },
+        "title": "MarketReview",
+        "type": "object"
+      },
+      "MonthPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "collected_minor": {
+            "title": "Collected Minor",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "collected_minor"
+        ],
+        "title": "MonthPoint",
+        "type": "object"
+      },
+      "Not-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "not": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IsTrue"
+              },
+              {
+                "$ref": "#/components/schemas/StatusIs"
+              },
+              {
+                "$ref": "#/components/schemas/Compare"
+              },
+              {
+                "$ref": "#/components/schemas/All-Input"
+              },
+              {
+                "$ref": "#/components/schemas/AnyOf-Input"
+              },
+              {
+                "$ref": "#/components/schemas/Not-Input"
+              }
+            ],
+            "title": "Not"
+          }
+        },
+        "required": [
+          "not"
+        ],
+        "title": "Not",
+        "type": "object"
+      },
+      "Not-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "not": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IsTrue"
+              },
+              {
+                "$ref": "#/components/schemas/StatusIs"
+              },
+              {
+                "$ref": "#/components/schemas/Compare"
+              },
+              {
+                "$ref": "#/components/schemas/All-Output"
+              },
+              {
+                "$ref": "#/components/schemas/AnyOf-Output"
+              },
+              {
+                "$ref": "#/components/schemas/Not-Output"
+              }
+            ],
+            "title": "Not"
+          }
+        },
+        "required": [
+          "not"
+        ],
+        "title": "Not",
+        "type": "object"
+      },
+      "Occurrence": {
+        "additionalProperties": false,
+        "properties": {
+          "local": {
+            "title": "Local",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "step_index": {
+            "title": "Step Index",
+            "type": "integer"
+          },
+          "step_name": {
+            "title": "Step Name",
+            "type": "string"
+          },
+          "utc": {
+            "title": "Utc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step_index",
+          "step_name",
+          "local",
+          "utc",
+          "note"
+        ],
+        "title": "Occurrence",
+        "type": "object"
+      },
+      "Palette": {
+        "additionalProperties": false,
+        "properties": {
+          "ink": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Ink",
+            "type": "string"
+          },
+          "metal": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Metal",
+            "type": "string"
+          },
+          "metal_light": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Metal Light",
+            "type": "string"
+          },
+          "paper": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Paper",
+            "type": "string"
+          },
+          "primary": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Primary",
+            "type": "string"
+          },
+          "secondary": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Secondary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ink",
+          "paper",
+          "primary",
+          "secondary",
+          "metal",
+          "metal_light"
+        ],
+        "title": "Palette",
+        "type": "object"
+      },
+      "PersonalRecordsPage": {
+        "additionalProperties": false,
+        "properties": {
+          "next_after": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          },
+          "records": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "business_profile": "#/components/schemas/BusinessProfileExportRecord",
+                  "clients": "#/components/schemas/ClientExportRecord",
+                  "drafts": "#/components/schemas/DraftExportRecord",
+                  "privacy_requests": "#/components/schemas/PrivacyRequestExportRecord",
+                  "recurring_drafts": "#/components/schemas/RecurringDraftExportRecord",
+                  "recurring_runs": "#/components/schemas/RecurringRunExportRecord"
+                },
+                "propertyName": "section"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/DraftExportRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/ClientExportRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/RecurringDraftExportRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/RecurringRunExportRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/PrivacyRequestExportRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/BusinessProfileExportRecord"
+                }
+              ]
+            },
+            "maxItems": 5,
+            "title": "Records",
+            "type": "array"
+          },
+          "section": {
+            "enum": [
+              "drafts",
+              "clients",
+              "recurring_drafts",
+              "recurring_runs",
+              "privacy_requests",
+              "business_profile"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "version": {
+            "const": 2,
+            "default": 2,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "section",
+          "records",
+          "next_after"
+        ],
+        "title": "PersonalRecordsPage",
+        "type": "object"
+      },
+      "Policy": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledge_payment": {
+            "default": false,
+            "title": "Acknowledge Payment",
+            "type": "boolean"
+          },
+          "business_days_only": {
+            "default": false,
+            "title": "Business Days Only",
+            "type": "boolean"
+          },
+          "include_owner_email": {
+            "default": true,
+            "title": "Include Owner Email",
+            "type": "boolean"
+          },
+          "include_owner_phone": {
+            "default": false,
+            "title": "Include Owner Phone",
+            "type": "boolean"
+          },
+          "include_payment_link": {
+            "default": true,
+            "title": "Include Payment Link",
+            "type": "boolean"
+          },
+          "max_sends": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Max Sends",
+            "type": "integer"
+          },
+          "min_spacing_hours": {
+            "default": 20,
+            "maximum": 336.0,
+            "minimum": 1.0,
+            "title": "Min Spacing Hours",
+            "type": "integer"
+          },
+          "missed_run_grace_hours": {
+            "default": 6,
+            "maximum": 72.0,
+            "minimum": 0.0,
+            "title": "Missed Run Grace Hours",
+            "type": "integer"
+          },
+          "quiet_hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuietHours"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "Policy",
+        "type": "object"
+      },
+      "PolicyDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/PolicySection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "status": {
+            "const": "review-draft",
+            "default": "review-draft",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "const": "2026-12-07-review.4",
+            "default": "2026-12-07-review.4",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "sections"
+        ],
+        "title": "PolicyDraft",
+        "type": "object"
+      },
+      "PolicySection": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          }
+        },
+        "required": [
+          "heading",
+          "body"
+        ],
+        "title": "PolicySection",
+        "type": "object"
+      },
+      "Preview": {
+        "additionalProperties": false,
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/InvoiceDraft"
+          },
+          "line_totals": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Line Totals",
+            "type": "array"
+          },
+          "orientation": {
+            "enum": [
+              "portrait",
+              "landscape"
+            ],
+            "title": "Orientation",
+            "type": "string"
+          },
+          "subtotal": {
+            "title": "Subtotal",
+            "type": "string"
+          },
+          "tax": {
+            "title": "Tax",
+            "type": "string"
+          },
+          "template": {
+            "$ref": "#/components/schemas/Selection"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template",
+          "orientation",
+          "draft",
+          "line_totals",
+          "subtotal",
+          "tax",
+          "total"
+        ],
+        "title": "Preview",
+        "type": "object"
+      },
+      "PrivacyRequestExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "access",
+              "rectification",
+              "erasure",
+              "account_deletion"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "section": {
+            "const": "privacy_requests",
+            "title": "Section",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "received",
+              "in_review",
+              "completed",
+              "closed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "id",
+          "kind",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PrivacyRequestExportRecord",
+        "type": "object"
+      },
+      "QuietHours": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "QuietHours",
+        "type": "object"
+      },
+      "QuoteResult": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "kind": {
+            "const": "provisional",
+            "title": "Kind",
+            "type": "string"
+          },
+          "line_totals": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Line Totals",
+            "type": "array"
+          },
+          "subtotal": {
+            "title": "Subtotal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "line_totals",
+          "subtotal",
+          "kind"
+        ],
+        "title": "QuoteResult",
+        "type": "object"
+      },
+      "RecurringDraftExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "cadence": {
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly"
+            ],
+            "title": "Cadence",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_generated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Generated At"
+          },
+          "next_run_at": {
+            "format": "date-time",
+            "title": "Next Run At",
+            "type": "string"
+          },
+          "section": {
+            "const": "recurring_drafts",
+            "title": "Section",
+            "type": "string"
+          },
+          "source_draft_id": {
+            "format": "uuid",
+            "title": "Source Draft Id",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "id",
+          "source_draft_id",
+          "cadence",
+          "timezone",
+          "start_date",
+          "next_run_at",
+          "enabled",
+          "last_generated_at"
+        ],
+        "title": "RecurringDraftExportRecord",
+        "type": "object"
+      },
+      "RecurringRunExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "draft_id": {
+            "format": "uuid",
+            "title": "Draft Id",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "format": "date-time",
+            "title": "Scheduled At",
+            "type": "string"
+          },
+          "section": {
+            "const": "recurring_runs",
+            "title": "Section",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "draft_id",
+          "timezone",
+          "scheduled_at",
+          "generated_at"
+        ],
+        "title": "RecurringRunExportRecord",
+        "type": "object"
+      },
+      "RuleDefinition-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/Policy",
+            "default": {
+              "acknowledge_payment": false,
+              "business_days_only": false,
+              "include_owner_email": true,
+              "include_owner_phone": false,
+              "include_payment_link": true,
+              "max_sends": 5,
+              "min_spacing_hours": 20,
+              "missed_run_grace_hours": 6
+            }
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step-Input"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "timezone",
+          "steps"
+        ],
+        "title": "RuleDefinition",
+        "type": "object"
+      },
+      "RuleDefinition-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/Policy",
+            "default": {
+              "acknowledge_payment": false,
+              "business_days_only": false,
+              "include_owner_email": true,
+              "include_owner_phone": false,
+              "include_payment_link": true,
+              "max_sends": 5,
+              "min_spacing_hours": 20,
+              "missed_run_grace_hours": 6
+            }
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step-Output"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "timezone",
+          "steps"
+        ],
+        "title": "RuleDefinition",
+        "type": "object"
+      },
+      "ScenarioFacts": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_healthy": {
+            "default": true,
+            "title": "Connection Healthy",
+            "type": "boolean"
+          },
+          "days_past_due": {
+            "title": "Days Past Due",
+            "type": "integer"
+          },
+          "disputed": {
+            "default": false,
+            "title": "Disputed",
+            "type": "boolean"
+          },
+          "extension_requested": {
+            "default": false,
+            "title": "Extension Requested",
+            "type": "boolean"
+          },
+          "invoice_issued": {
+            "default": true,
+            "title": "Invoice Issued",
+            "type": "boolean"
+          },
+          "outstanding_minor": {
+            "title": "Outstanding Minor",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "payment_pending": {
+            "default": false,
+            "title": "Payment Pending",
+            "type": "boolean"
+          },
+          "payment_status": {
+            "enum": [
+              "unpaid",
+              "partially_paid",
+              "paid",
+              "overpaid"
+            ],
+            "title": "Payment Status",
+            "type": "string"
+          },
+          "proof_pending": {
+            "default": false,
+            "title": "Proof Pending",
+            "type": "boolean"
+          },
+          "recipient_valid": {
+            "default": true,
+            "title": "Recipient Valid",
+            "type": "boolean"
+          },
+          "reply_observed": {
+            "default": false,
+            "title": "Reply Observed",
+            "type": "boolean"
+          },
+          "sends_so_far": {
+            "default": 0,
+            "title": "Sends So Far",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payment_status",
+          "outstanding_minor",
+          "overdue",
+          "days_past_due"
+        ],
+        "title": "ScenarioFacts",
+        "type": "object"
+      },
+      "Schedule": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor": {
+            "enum": [
+              "due_date",
+              "issue_date",
+              "approval"
+            ],
+            "title": "Anchor",
+            "type": "string"
+          },
+          "local_time": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Local Time",
+            "type": "string"
+          },
+          "offset_days": {
+            "maximum": 120.0,
+            "minimum": -60.0,
+            "title": "Offset Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "anchor",
+          "offset_days",
+          "local_time"
+        ],
+        "title": "Schedule",
+        "type": "object"
+      },
+      "SchedulePreview": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "occurrences": {
+            "items": {
+              "$ref": "#/components/schemas/Occurrence"
+            },
+            "title": "Occurrences",
+            "type": "array"
+          }
+        },
+        "required": [
+          "digest",
+          "occurrences"
+        ],
+        "title": "SchedulePreview",
+        "type": "object"
+      },
+      "SchedulePreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "issue_date": {
+            "format": "date",
+            "title": "Issue Date",
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/RuleDefinition-Input"
+          }
+        },
+        "required": [
+          "rule",
+          "issue_date",
+          "due_date",
+          "approved_at"
+        ],
+        "title": "SchedulePreviewRequest",
+        "type": "object"
+      },
+      "Selection": {
+        "additionalProperties": false,
+        "properties": {
+          "can_apply": {
+            "title": "Can Apply",
+            "type": "boolean"
+          },
+          "design": {
+            "$ref": "#/components/schemas/Design"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "free",
+              "premium"
+            ],
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tier",
+          "design",
+          "can_apply"
+        ],
+        "title": "Selection",
+        "type": "object"
+      },
+      "SettingsCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/LocaleChoice"
+            },
+            "title": "Countries",
+            "type": "array"
+          },
+          "currencies": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyChoice"
+            },
+            "title": "Currencies",
+            "type": "array"
+          },
+          "currency_list_published": {
+            "format": "date",
+            "title": "Currency List Published",
+            "type": "string"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LocaleChoice"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "ui_translation_languages": {
+            "items": {
+              "const": "en",
+              "type": "string"
+            },
+            "title": "Ui Translation Languages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "currency_list_published",
+          "countries",
+          "languages",
+          "currencies",
+          "ui_translation_languages"
+        ],
+        "title": "SettingsCatalog",
+        "type": "object"
+      },
+      "SettingsProvider": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_available": {
+            "const": false,
+            "default": false,
+            "title": "Connection Available",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "gmail",
+              "outlook",
+              "paymongo",
+              "maya"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "email",
+              "payment"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "SettingsProvider",
+        "type": "object"
+      },
+      "SettingsStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "automation_mode": {
+            "const": "preview-only",
+            "title": "Automation Mode",
+            "type": "string"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/Capabilities"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/SettingsProvider"
+            },
+            "title": "Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "capabilities",
+          "automation_mode",
+          "providers"
+        ],
+        "title": "SettingsStatus",
+        "type": "object"
+      },
+      "Shape": {
+        "additionalProperties": false,
+        "description": "One vector path inside a fixed page zone, coloured by palette reference only.",
+        "properties": {
+          "d": {
+            "maxLength": 1200,
+            "minLength": 3,
+            "title": "D",
+            "type": "string"
+          },
+          "fill": {
+            "default": "none",
+            "enum": [
+              "primary",
+              "secondary",
+              "metal",
+              "paper",
+              "ink",
+              "none"
+            ],
+            "title": "Fill",
+            "type": "string"
+          },
+          "opacity": {
+            "default": 1,
+            "maximum": 1.0,
+            "minimum": 0.04,
+            "title": "Opacity",
+            "type": "number"
+          },
+          "stroke": {
+            "default": "none",
+            "enum": [
+              "primary",
+              "secondary",
+              "metal",
+              "paper",
+              "ink",
+              "none"
+            ],
+            "title": "Stroke",
+            "type": "string"
+          },
+          "stroke_width": {
+            "default": 0,
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Stroke Width",
+            "type": "number"
+          },
+          "zone": {
+            "enum": [
+              "header",
+              "footer",
+              "corner_tl",
+              "corner_br",
+              "watermark"
+            ],
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone",
+          "d"
+        ],
+        "title": "Shape",
+        "type": "object"
+      },
+      "SimulatedStep": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "send_invoice",
+              "send_reminder",
+              "send_due_notice",
+              "send_final_notice",
+              "notify_owner",
+              "request_review",
+              "record_activity",
+              "stop"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "blocked_by_safety": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked By Safety"
+          },
+          "branch": {
+            "title": "Branch",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "branch",
+          "action",
+          "blocked_by_safety"
+        ],
+        "title": "SimulatedStep",
+        "type": "object"
+      },
+      "SimulationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "facts": {
+            "$ref": "#/components/schemas/ScenarioFacts"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/RuleDefinition-Input"
+          }
+        },
+        "required": [
+          "rule",
+          "facts"
+        ],
+        "title": "SimulationRequest",
+        "type": "object"
+      },
+      "StatusIs": {
+        "additionalProperties": false,
+        "properties": {
+          "any_of": {
+            "items": {
+              "enum": [
+                "unpaid",
+                "partially_paid",
+                "paid",
+                "overpaid"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Any Of",
+            "type": "array"
+          },
+          "fact": {
+            "const": "payment_status",
+            "title": "Fact",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact",
+          "any_of"
+        ],
+        "title": "StatusIs",
+        "type": "object"
+      },
+      "Step-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "clauses": {
+            "items": {
+              "$ref": "#/components/schemas/Clause-Input"
+            },
+            "maxItems": 6,
+            "title": "Clauses",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "otherwise": {
+            "default": "record_activity",
+            "enum": [
+              "send_invoice",
+              "send_reminder",
+              "send_due_notice",
+              "send_final_notice",
+              "notify_owner",
+              "request_review",
+              "record_activity",
+              "stop"
+            ],
+            "title": "Otherwise",
+            "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
+          }
+        },
+        "required": [
+          "name",
+          "schedule"
+        ],
+        "title": "Step",
+        "type": "object"
+      },
+      "Step-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "clauses": {
+            "items": {
+              "$ref": "#/components/schemas/Clause-Output"
+            },
+            "maxItems": 6,
+            "title": "Clauses",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "otherwise": {
+            "default": "record_activity",
+            "enum": [
+              "send_invoice",
+              "send_reminder",
+              "send_due_notice",
+              "send_final_notice",
+              "notify_owner",
+              "request_review",
+              "record_activity",
+              "stop"
+            ],
+            "title": "Otherwise",
+            "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
+          }
+        },
+        "required": [
+          "name",
+          "schedule"
+        ],
+        "title": "Step",
+        "type": "object"
+      },
+      "TemplateSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "closing": {
+            "enum": [
+              "business",
+              "trust",
+              "partnership",
+              "choosing"
+            ],
+            "title": "Closing",
+            "type": "string"
+          },
+          "footer": {
+            "enum": [
+              "full",
+              "angled",
+              "wave",
+              "line"
+            ],
+            "title": "Footer",
+            "type": "string"
+          },
+          "header": {
+            "enum": [
+              "full",
+              "angled",
+              "arched",
+              "none"
+            ],
+            "title": "Header",
+            "type": "string"
+          },
+          "layout": {
+            "enum": [
+              "crest",
+              "banner",
+              "split",
+              "frame",
+              "minimal"
+            ],
+            "title": "Layout",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[A-Za-z][A-Za-z &'-]{1,31}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "ornament": {
+            "enum": [
+              "ribbon",
+              "deco",
+              "botanical",
+              "geometric",
+              "wave",
+              "none"
+            ],
+            "title": "Ornament",
+            "type": "string"
+          },
+          "palette": {
+            "$ref": "#/components/schemas/Palette"
+          },
+          "shapes": {
+            "items": {
+              "$ref": "#/components/schemas/Shape"
+            },
+            "maxItems": 24,
+            "title": "Shapes",
+            "type": "array"
+          },
+          "table": {
+            "enum": [
+              "solid",
+              "metal",
+              "outline",
+              "minimal"
+            ],
+            "title": "Table",
+            "type": "string"
+          },
+          "totals": {
+            "enum": [
+              "bar",
+              "ribbon",
+              "boxed"
+            ],
+            "title": "Totals",
+            "type": "string"
+          },
+          "typography": {
+            "$ref": "#/components/schemas/Typography"
+          },
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "layout",
+          "ornament",
+          "palette",
+          "typography",
+          "header",
+          "table",
+          "totals",
+          "footer",
+          "closing"
+        ],
+        "title": "TemplateSpec",
+        "type": "object"
+      },
+      "Typography": {
+        "additionalProperties": false,
+        "properties": {
+          "display": {
+            "enum": [
+              "cinzel",
+              "playfair",
+              "nunito"
+            ],
+            "title": "Display",
+            "type": "string"
+          },
+          "labels": {
+            "enum": [
+              "upper",
+              "title"
+            ],
+            "title": "Labels",
+            "type": "string"
+          },
+          "tracking": {
+            "enum": [
+              "wide",
+              "normal"
+            ],
+            "title": "Tracking",
+            "type": "string"
+          }
+        },
+        "required": [
+          "display",
+          "labels",
+          "tracking"
+        ],
+        "title": "Typography",
+        "type": "object"
+      },
+      "Upcoming": {
+        "additionalProperties": false,
+        "properties": {
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "invoice_id": {
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "local": {
+            "title": "Local",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "invoice_number",
+          "client_name",
+          "step",
+          "local"
+        ],
+        "title": "Upcoming",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Vayad draft API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/automation/example-rule": {
+      "get": {
+        "operationId": "exampleRule",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDefinition-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Example Rule"
+      }
+    },
+    "/api/v1/automation/preview": {
+      "post": {
+        "operationId": "previewSchedule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Schedule"
+      }
+    },
+    "/api/v1/automation/simulate": {
+      "post": {
+        "description": "Dry run with synthetic facts. Sends nothing and stores nothing.",
+        "operationId": "simulateRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SimulatedStep"
+                  },
+                  "title": "Response Simulaterule",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulate"
+      }
+    },
+    "/api/v1/capabilities": {
+      "get": {
+        "operationId": "getCapabilities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Capabilities"
+      }
+    },
+    "/api/v1/demo/workspace": {
+      "get": {
+        "operationId": "demoWorkspace",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Demo Workspace"
+      }
+    },
+    "/api/v1/designs/generate": {
+      "post": {
+        "operationId": "generateDesigns",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignBrief"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignSet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Designs"
+      }
+    },
+    "/api/v1/draft/invoice-totals": {
+      "post": {
+        "operationId": "invoiceTotals",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceDraftInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTotals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invoice Totals"
+      }
+    },
+    "/api/v1/draft/quote": {
+      "post": {
+        "operationId": "quoteDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftQuote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Quote"
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/api/v1/personal/drafts/{draft_id}": {
+      "delete": {
+        "description": "Remove an owned complete draft using its latest revision identifier.",
+        "operationId": "deleteCompletePersonalDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "404": {
+            "description": "Complete draft is unavailable in this account"
+          },
+          "409": {
+            "description": "A newer revision must be reviewed before deletion"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Delete"
+      },
+      "get": {
+        "description": "Read an owned draft. Legacy drafts report status without fabricated inputs.\n\nSend a bearer access token and set X-Vayad-Workspace to personal.",
+        "operationId": "getCompletePersonalDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "complete": "#/components/schemas/CompleteDraft",
+                      "legacy": "#/components/schemas/LegacyDraft"
+                    },
+                    "propertyName": "status"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CompleteDraft"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LegacyDraft"
+                    }
+                  ],
+                  "title": "Response Getcompletepersonaldraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "404": {
+            "description": "Draft does not exist in the active account"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Load"
+      },
+      "post": {
+        "description": "Save a snapshot, append to an expected revision, or replay the same UUID and content.\n\nSend a bearer access token and set X-Vayad-Workspace to personal.",
+        "operationId": "saveCompletePersonalDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompleteDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "404": {
+            "description": "Previous complete draft is unavailable in the active account"
+          },
+          "409": {
+            "description": "Draft identifier conflicts or the prior revision changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Save"
+      }
+    },
+    "/api/v1/personal/records/{section}": {
+      "get": {
+        "description": "Return one bounded, account-private records page in UUID order.",
+        "operationId": "exportPersonalRecordsPage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "section",
+            "required": true,
+            "schema": {
+              "enum": [
+                "drafts",
+                "clients",
+                "recurring_drafts",
+                "recurring_runs",
+                "privacy_requests",
+                "business_profile"
+              ],
+              "title": "Section",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalRecordsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Export Records"
+      }
+    },
+    "/api/v1/settings/catalog": {
+      "get": {
+        "description": "Provide standardized locale and currency choices independently of release eligibility.",
+        "operationId": "getSettingsCatalog",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Settings Catalog",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/markets": {
+      "get": {
+        "operationId": "listSettingsMarkets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MarketReview"
+                  },
+                  "title": "Response Listsettingsmarkets",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Markets",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/policies/{document}": {
+      "get": {
+        "operationId": "getSettingsPolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document",
+            "required": true,
+            "schema": {
+              "enum": [
+                "terms-of-service",
+                "privacy-policy",
+                "retention"
+              ],
+              "title": "Document",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Policy",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/status": {
+      "get": {
+        "description": "Report deployment availability. Account connection records are private.",
+        "operationId": "getSettingsStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Settings Status"
+      }
+    },
+    "/api/v1/templates": {
+      "get": {
+        "operationId": "listTemplates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Catalog",
+        "tags": [
+          "draft templates"
+        ]
+      }
+    },
+    "/api/v1/templates/{template_id}/apply": {
+      "post": {
+        "operationId": "applyTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Selection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Template",
+        "tags": [
+          "draft templates"
+        ]
+      }
+    },
+    "/api/v1/templates/{template_id}/draft.pdf": {
+      "post": {
+        "operationId": "exportDraftPdf",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orientation",
+            "required": false,
+            "schema": {
+              "default": "portrait",
+              "enum": [
+                "portrait",
+                "landscape"
+              ],
+              "title": "Orientation",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft Pdf",
+        "tags": [
+          "draft templates"
+        ]
+      }
+    },
+    "/api/v1/templates/{template_id}/preview": {
+      "get": {
+        "operationId": "previewTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orientation",
+            "required": false,
+            "schema": {
+              "default": "portrait",
+              "enum": [
+                "portrait",
+                "landscape"
+              ],
+              "title": "Orientation",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Template",
+        "tags": [
+          "draft templates"
+        ]
+      }
+    },
+    "/api/v1/templates/{template_id}/sample.pdf": {
+      "get": {
+        "operationId": "sampleTemplatePdf",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orientation",
+            "required": false,
+            "schema": {
+              "default": "portrait",
+              "enum": [
+                "portrait",
+                "landscape"
+              ],
+              "title": "Orientation",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sample Pdf",
+        "tags": [
+          "draft templates"
+        ]
+      }
+    }
+  }
+}

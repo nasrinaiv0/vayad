@@ -1,0 +1,116 @@
+import {useEffect, useState, type FormEvent} from 'react';
+import {ErrorState} from '../../components/ui/primitives';
+import {isObject} from '../../lib/api';
+import {CURRENCIES} from '../../lib/draft';
+import {PAYMENT_TERMS, type Preferences} from '../../lib/preferences';
+import {workspace} from '../../utils/supabase/client';
+import {PanelSkeleton} from '../../components/ui/Skeletons';
+
+interface Defaults {
+  home_currency: Preferences['homeCurrency'];
+  payment_terms_days: Preferences['paymentTermsDays'];
+  timezone: string;
+}
+
+interface Business extends Defaults {
+  id: string;
+  name: string;
+  workspace_members: Array<{role: string}>;
+}
+
+const COLUMNS = 'id,name,home_currency,payment_terms_days,timezone,workspace_members!inner(role)';
+const DEFAULT_COLUMNS = 'home_currency,payment_terms_days,timezone';
+
+function isDefaults(value: unknown): value is Defaults {
+  return isObject(value) && typeof value.timezone === 'string' && CURRENCIES.some(currency => currency === value.home_currency) &&
+    PAYMENT_TERMS.some(days => days === value.payment_terms_days);
+}
+
+function isBusiness(value: unknown): value is Business {
+  return isObject(value) && typeof value.id === 'string' && typeof value.name === 'string' &&
+    Array.isArray(value.workspace_members) && isDefaults(value) &&
+    value.workspace_members.every(member => isObject(member) && typeof member.role === 'string');
+}
+
+export function BusinessProfiles({userId, onSignIn}: {userId: string | null; onSignIn: () => void}) {
+  const [rows, setRows] = useState<Business[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!workspace || !userId) return;
+    const controller = new AbortController();
+    setFailed(false);
+    setRows(null);
+    void workspace.from('workspaces').select(COLUMNS).eq('workspace_members.user_id', userId)
+      .order('name').abortSignal(controller.signal).then(({data, error}) => {
+        if (controller.signal.aborted) return;
+        if (error || !data?.every(isBusiness)) setFailed(true);
+        else setRows(data);
+      });
+    return () => controller.abort();
+  }, [userId, attempt]);
+
+  if (!workspace) return <p className="card panel-card">Business profiles require private workspace storage.</p>;
+  if (!userId) return <div className="card panel-card"><p>Sign in to manage the business profiles you belong to.</p>
+    <button type="button" className="button secondary" onClick={onSignIn}>Sign in</button></div>;
+  if (failed) return <ErrorState message="Business profiles could not be loaded." onRetry={() => setAttempt(n => n + 1)}/>;
+  if (!rows) return <PanelSkeleton label="Loading business profiles" rows={3}/>;
+  if (rows.length === 0) return <p className="card panel-card">You don’t belong to a business workspace yet.</p>;
+  return <div className="panel-stack">{rows.map(row => <BusinessDefaults key={row.id} row={row}/>)}</div>;
+}
+
+function BusinessDefaults({row}: {row: Business}) {
+  const [saved, setSaved] = useState<Defaults>(row);
+  const [draft, setDraft] = useState<Defaults>(row);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const role = row.workspace_members[0]?.role;
+  const canWrite = role === 'owner' || role === 'admin';
+  const patch: Partial<Defaults> = {};
+  if (draft.home_currency !== saved.home_currency) patch.home_currency = draft.home_currency;
+  if (draft.payment_terms_days !== saved.payment_terms_days) patch.payment_terms_days = draft.payment_terms_days;
+  if (draft.timezone.trim() !== saved.timezone) patch.timezone = draft.timezone.trim();
+  const changed = Object.keys(patch).length > 0;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspace || !canWrite || !changed || busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const {data, error} = await workspace.from('workspaces').update(patch).eq('id', row.id)
+        .select(DEFAULT_COLUMNS).single();
+      if (error || !isDefaults(data)) {
+        setMessage(error?.code === '23514' ? 'Enter a supported time zone, such as Asia/Manila.' : 'Could not save workspace defaults. Check your access and try again.');
+        return;
+      }
+      setSaved(data);
+      setDraft(data);
+      setMessage('Workspace defaults saved.');
+    } catch {
+      setMessage('Could not save workspace defaults. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <form className="card panel-card" onSubmit={event => void submit(event)}>
+    <h2>{row.name}</h2>
+    <fieldset disabled={!canWrite || busy} className="settings-fields" aria-label={`${row.name} defaults`}>
+      <label className="field"><span className="field-label">Home currency</span>
+        <select value={draft.home_currency} onChange={e => setDraft({...draft, home_currency: e.target.value as Defaults['home_currency']})}>
+          {CURRENCIES.map(currency => <option key={currency}>{currency}</option>)}
+        </select></label>
+      <label className="field"><span className="field-label">Payment terms</span>
+        <select value={draft.payment_terms_days} onChange={e => setDraft({...draft, payment_terms_days: Number(e.target.value) as Defaults['payment_terms_days']})}>
+          {PAYMENT_TERMS.map(days => <option key={days} value={days}>{days} days</option>)}
+        </select></label>
+      <label className="field"><span className="field-label">Time zone</span>
+        <input required value={draft.timezone} maxLength={64} placeholder="Asia/Manila" onChange={e => setDraft({...draft, timezone: e.target.value})}/></label>
+    </fieldset>
+    {canWrite ? <div><button type="submit" className="button primary" disabled={!changed || busy}>{busy ? 'Saving…' : 'Save defaults'}</button></div>
+      : <p className="fine-print">Owners and admins can edit these defaults.</p>}
+    <p className="fine-print">These workspace settings are stored separately from your personal drafts and preferences.</p>
+    <p className="field-hint" role="status">{message}</p>
+  </form>;
+}

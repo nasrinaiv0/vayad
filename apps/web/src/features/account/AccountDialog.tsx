@@ -1,0 +1,125 @@
+import {useState, type FormEvent} from 'react';
+import type {User} from '@supabase/supabase-js';
+import {Building, LogOut, Plus, UserPlus} from 'lucide-react';
+import {Dialog} from '../../components/ui/Dialog';
+import {Avatar, Badge, Icon, Segmented} from '../../components/ui/primitives';
+import {privateStorageConfigured, sendEmailCode, signInWithProvider, signOut, verifyEmailCode, type EmailAuthFailure, type EmailAuthResult, type OAuthProvider} from './privateWorkspace';
+import {AppleMark, GoogleMark} from './ProviderMarks';
+import {useSound} from '../../lib/sound';
+import {EmailCode} from './EmailCode';
+import {clearDraft} from '../../lib/draft';
+import {clearProfile} from '../../lib/profile';
+
+export type WorkspaceChoice = 'personal' | 'demo';
+
+interface AccountDialogProps {
+  open: boolean;
+  onClose: () => void;
+  user: User | null;
+  demoAvailable: boolean;
+  active: WorkspaceChoice;
+  onSwitch: (choice: WorkspaceChoice) => void;
+  startWithSignIn?: boolean;
+}
+
+/** What each email sign-in failure tells the person (the address is blamed only when it is invalid). */
+const EMAIL_FAILURE: Record<EmailAuthFailure, string> = {
+  'rate-limited': 'Too many codes were requested. Wait a minute, then try again.',
+  'invalid-address': "That email address isn't valid. Check it and try again.",
+  'email-unavailable': "We can't send sign-in emails right now. Use Apple or Google, or try again later.",
+  disabled: 'Email sign-in is turned off right now. Use Apple or Google.',
+  'code-expired': 'That code has expired or was already used. Send a new one.',
+  'code-wrong': 'That code did not work. Check it or send a new one.',
+  unknown: 'We could not send a code right now. Try again.',
+};
+
+export function AccountDialog({open, onClose, user, demoAvailable, active, onSwitch, startWithSignIn = false}: AccountDialogProps) {
+  const [tab, setTab] = useState<'personal' | 'business'>(active === 'demo' ? 'business' : 'personal');
+  const [signingIn, setSigningIn] = useState(startWithSignIn);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [lastEmail, setLastEmail] = useState('');
+  const [stepBack, setStepBack] = useState(false);
+  const sound = useSound();
+
+  async function attempt(action: () => Promise<boolean | EmailAuthResult>, failure: string, onSuccess: () => void) {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const outcome = await action();
+      if (outcome === true || (typeof outcome === 'object' && outcome.ok)) onSuccess();
+      else setMessage(typeof outcome === 'object' && !outcome.ok ? EMAIL_FAILURE[outcome.reason] ?? failure : failure);
+    } catch {
+      setMessage('Sign-in is unavailable. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  // Apple and Google leave the page and come back signed in (see signInRedirect).
+  const provider = (name: OAuthProvider) => void attempt(() => signInWithProvider(name), `${name === 'apple' ? 'Apple' : 'Google'} sign-in is unavailable. Try email instead.`, () => undefined);
+  function sendCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
+    setLastEmail(email);
+    void attempt(() => sendEmailCode(email), 'We could not send a code right now. Try again.', () => { sound('advance'); setStepBack(false); setCodeSentTo(email); });
+  }
+  async function logout() {
+    setBusy(true);
+    const ok = await signOut().catch(() => false);
+    setBusy(false);
+    if (!ok) { setMessage('Sign-out failed. Try again.'); return; }
+    // Shared devices: the next person must not find this account's unsaved draft.
+    if (user) { clearDraft(user.id); clearProfile(user.id); }
+    onClose();
+  }
+
+  return <Dialog open={open} onClose={() => { setMessage(''); setSigningIn(startWithSignIn); onClose(); }} title={signingIn ? 'Sign in to Vayad' : 'Switch account'} busy={busy} size="sm">
+    {signingIn ? <div className="signin form-stack">
+      {codeSentTo === null ? <div className="signin-step" key="email" data-direction={stepBack ? 'back' : 'forward'}>
+        <button type="button" className="button provider provider-apple block" disabled={busy} onClick={() => provider('apple')}><AppleMark/>Continue with Apple</button>
+        <button type="button" className="button provider provider-google block" disabled={busy} onClick={() => provider('google')}><GoogleMark/>Continue with Google</button>
+        <p className="signin-divider"><span>or use your email</span></p>
+        <form onSubmit={sendCode} className="form-stack">
+          <label className="field"><span className="field-label">Email address</span><input required name="email" type="email" autoComplete="email" inputMode="email" defaultValue={lastEmail}/></label>
+          <button className={'button primary block' + (busy ? ' is-sending' : '')} disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in code'}</button>
+        </form>
+      </div> : <div className="signin-step" key="code" data-direction="forward">
+        <EmailCode email={codeSentTo} verify={code => verifyEmailCode(codeSentTo, code)} resend={() => sendEmailCode(codeSentTo)}
+          messageFor={result => result.ok ? '' : EMAIL_FAILURE[result.reason]}
+          onDifferentEmail={() => { setStepBack(true); setCodeSentTo(null); setMessage(''); }}
+          onSignedIn={() => { onSwitch('personal'); setSigningIn(false); setCodeSentTo(null); onClose(); }}/>
+      </div>}
+      <p className="field-hint signin-fine">No password needed. New to Vayad? The same steps create your account.</p>
+      {!startWithSignIn && codeSentTo === null && <button type="button" className="button ghost block" onClick={() => setSigningIn(false)}>Back</button>}
+    </div> : <>
+      <Segmented label="Account type" value={tab} onChange={setTab} options={[{value: 'personal', label: 'Personal'}, {value: 'business', label: 'Business'}]}/>
+      <ul className="account-list">
+        {tab === 'personal' ? <li>
+          <button type="button" className="account-row" disabled={!user} aria-current={user && active === 'personal' ? 'true' : undefined} onClick={() => { onSwitch('personal'); onClose(); }}>
+            <Avatar name={user?.email ?? 'P'} size="sm"/>
+            <span className="row-main"><strong>Personal workspace</strong><small>{user?.email ?? 'Not signed in'}</small></span>
+            {user && active === 'personal' && <Badge tone="positive">Active</Badge>}
+          </button>
+        </li> : <>
+          {demoAvailable && <li><button type="button" className="account-row" aria-current={active === 'demo' ? 'true' : undefined} onClick={() => { onSwitch('demo'); onClose(); }}>
+            <Avatar name="Horizon" size="sm"/>
+            <span className="row-main"><strong>Horizon</strong><small>Business workspace · fictional sample</small></span>
+            {active === 'demo' && <Badge tone="positive">Active</Badge>}
+          </button></li>}
+          <li className="account-row muted" aria-disabled="true"><span className="row-icon ghost"><Icon as={Building} size={18}/></span>
+            <span className="row-main"><strong>Create business workspace</strong><small>Teams and roles need server-side setup</small></span><Badge>Soon</Badge></li>
+        </>}
+      </ul>
+      <ul className="account-actions">
+        {privateStorageConfigured && <li><button type="button" className="account-action" onClick={() => setSigningIn(true)}><Icon as={user ? UserPlus : Plus} size={18}/>{user ? 'Use another account' : 'Sign in'}</button></li>}
+        {user && <li><button type="button" className="account-action danger" disabled={busy} onClick={() => void logout()}><Icon as={LogOut} size={18}/>Log out</button></li>}
+      </ul>
+      {!privateStorageConfigured && <p className="fine-print">Sign-in isn't configured in this build.</p>}
+      <div className="account-brand"><img src="/branding/original/stores/google-play-512.png" alt="Vayad app icon" width={28} height={28}/><span>Vayad · draft workspace</span></div>
+    </>}
+    <p role="status" className="field-hint">{message}</p>
+  </Dialog>;
+}

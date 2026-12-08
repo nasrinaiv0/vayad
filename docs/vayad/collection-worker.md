@@ -1,0 +1,49 @@
+# AutoPilot collection worker
+
+The collection worker processes approved, due jobs already in PostgreSQL. It uses the rule evaluator from the simulator and reads payment facts from the workspace ledger. Record, owner-attention and review branches write to the client timeline. A stop branch also stops the workflow. Owner attention is recorded in-app. The worker skips outbound reminder and acknowledgment branches and records the reason on the job and timeline. An expired dispatch with a potentially external outcome moves to unknown for owner review and preserves any existing provider acceptance evidence.
+
+The worker uses the existing queue and five-minute lease. Each transaction claims and settles one job together with its activity record. An interrupted transaction rolls back all three changes. A job can settle only in the transaction that claimed it. A queue-wide transaction lock serializes execution in the existing queue order when scheduler invocations overlap. Each invocation handles up to 20 jobs.
+
+The worker checks the workspace, invoice, assignment, active rule version, current approver role and rule digest before applying an internal action. It compares the occurrence to the schedule generated from the current invoice dates and skips a job claimed after its missed-run grace period. The grace check uses the schedule's minute precision, so zero grace permits only the scheduled minute. Extension requests and recipient suppression lack durable state. When a branch depends on one of those facts and the stored evidence cannot resolve it, the worker records that owner review is required.
+
+## Staging rehearsal
+
+Start from the reviewed migration history, take a backup and rehearse the restore in an isolated database. Apply `202612070012_collection_worker.sql` in order, followed by the [reviewed heartbeat proposal](../../supabase/proposals/collection-worker-heartbeat.sql). The migration adds role and function grants and narrows legacy worker access to business-scoped clients.
+
+Provision a dedicated login able to `SET ROLE vayad_collection_runner` as its only application role, without superuser, database creation, role creation, replication or RLS bypass privileges. Set the server-side `VAYAD_COLLECTION_DATABASE_URL` to its PostgreSQL URI with one hostname and an explicit database. The worker verifies the session login, forces TLS certificate and hostname verification, and assumes the runner role for each queue and heartbeat transaction. Run a single scheduler for this collection queue, using the approved isolated worker host. The recurring draft scheduler uses its existing separate queue and role.
+
+```sh
+python -m services.api.collection_worker
+```
+
+Use fictional queued jobs to confirm that an internal activity appears once after two invocations, outbound work is skipped, an expired dispatch goes to review, and the login cannot read application tables. The process reports counts by final job state. The operator can read `last_completed_at` and `jobs_completed` from `vayad_private.collection_worker_state`. A successful idle poll records zero jobs. Alert when the heartbeat is absent beyond the accepted schedule interval and runtime allowance. To stop the worker, suspend its scheduler and revoke the dedicated role grant. Keep the recorded history and any unresolved dispatch evidence.
+
+## Release dependencies
+
+The proposed `control_collection_assignment` RPC takes five arguments.
+`p_workspace` and `p_assignment` are scoped IDs, `p_command` is a UUID reused
+only for the same request, `p_action` is `pause`, `resume` or `stop`, and
+`p_expected_status` is `active` or `paused`. It returns the committed status
+for that command. Claude can call it with the active Supabase session after
+schema acceptance. Refresh on SQLSTATE `23514` and show owner review when
+resumption is blocked. SQLSTATE `42501` rejects an unauthorized or revoked
+session. Stop cancels undispatched jobs and preserves delivery evidence.
+
+The private enrollment adapter uses the approved Python rule and schedule.
+It records the approval, then enrolls an issued invoice and its initial jobs
+with a verified manager, server-owned rule version and connection. Reuse the
+UUID for retries of the same assignment. Rehearse the proposal with
+`vayad_collection_enroller` and keep the workspace's `collection_enabled`
+off until separate approval. This switch gates new enrollment. To stop existing
+work, pause the workspace or stop the assignment and suspend its scheduler.
+
+The worker needs an approved host and a durable enrollment and queue-writing path before it can operate on customer workflows. Verified payment ingestion and follow-up cancellation, recipient and consent policy, provider credentials and idempotency, and reconciliation for unknown delivery outcomes require separate end-to-end verification and release approval. The current implementation keeps external delivery disabled.
+
+For Gmail and Outlook authorization, provision the narrow `vayad_mail_oauth`
+role only after the proposal is reviewed. The `mail_oauth.py` adapter binds
+each pending operation to one verified workspace manager session, client,
+provider and allowlisted HTTPS callback. Store the dedicated state key in the
+approved server secret store. Commit state before returning the authorization
+URL, and commit consumption before exchanging the provider's code. The tables
+hold state digests and expiry only. Authorize the provider app, reviewed token
+storage and connection callbacks separately before offering live connection.

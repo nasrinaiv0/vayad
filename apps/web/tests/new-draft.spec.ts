@@ -1,0 +1,37 @@
+import {test, expect} from '@playwright/test';
+import {editLine, setDetails} from './helpers';
+
+test('new invoice confirms replacement while the editor resumes existing work', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 640});
+  await page.goto('/#invoices/new');
+  await setDetails(page, {currency: 'EUR', client: 'Atlas Hotel'});
+  await editLine(page, 1, {unit_price: '12.50'});
+  await page.getByRole('button', {name: 'Add line item'}).click();
+  await page.getByRole('button', {name: 'Done'}).click();
+  await page.getByRole('button', {name: 'Invoices', exact: true}).click();
+  const newInvoice = page.getByRole('button', {name: 'New invoice', exact: true});
+  await newInvoice.click();
+  const dialog = page.getByRole('dialog', {name: 'Start a new invoice?'});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Keep current draft'})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(newInvoice).toBeFocused();
+  await page.getByRole('button', {name: /Continue your draft/}).click();
+  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1, 1 × €12\.50/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Edit line 2:/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Invoice details: bill to Atlas Hotel, EUR/})).toBeVisible();
+  await page.getByRole('button', {name: 'Invoices', exact: true}).click();
+  await newInvoice.click();
+  await dialog.getByRole('button', {name: 'Start new invoice'}).click();
+  await expect(page.getByRole('button', {name: /^Edit line 2:/})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1, 1 × ₱0\.00/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Invoice details: bill to no client, PHP/})).toBeVisible();
+  await page.getByRole('button', {name: /^Invoice details/}).click();
+  const fields = page.getByRole('dialog', {name: 'Invoice details'});
+  await fields.getByLabel('Issue date').fill('2026-12-01');
+  await fields.getByRole('button', {name: 'Done'}).click();
+  await page.getByRole('button', {name: 'Invoices', exact: true}).click();
+  await newInvoice.click();
+  await expect(dialog).toBeVisible();
+});

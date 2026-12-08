@@ -1,0 +1,30 @@
+# Passwordless sign-in, onboarding and premium invoice designs
+
+The passwordless onboarding build is deployed from `claude/onboarding-premium-templates`. The integration candidate adds verified identity and a durable quota. The steps marked ★ require owner action in the relevant dashboard.
+
+## What users see
+1. **Sign in** with Apple, Google, or their email (a 6-digit code and a sign-in link are both sent; either works). No passwords. New emails create an account.
+2. **First sign-in → onboarding** (full screen): business or personal → details (logo, business name, type, category, email, contact number, address, website, TIN, optional bank details) → add clients now or **choose later** → pick a premium invoice design.
+3. Invoices are then previewed, reviewed and printed in that design. Users edit only the content (client, items, quantities, prices, notes); the design is locked. Settings › Account › *Business details & invoice design* reopens the flow.
+
+## Privacy boundary
+- The design service receives only: use (business/personal), category, a style word, up to three colours sampled from the logo **in the browser**, and how many designs to return. Never names, contacts, the logo file, clients or amounts (asserted in `apps/web/tests/onboarding.spec.ts`).
+- Designs come back as data (palette, layout family, ornament, typography, bounded vector paths in fixed zones) and are validated on the server (`services/api/designs.py`) and again in the browser. A design cannot add text, links, images or scripts. Vayad prints every word and number; totals still come from the Python service.
+- Business profiles are stored per account in `public.business_profiles` (owner-only RLS) plus a device copy.
+
+## ★ Owner setup
+### Supabase Auth (project dashboard → Authentication)
+- **Rate limits**: use the [provider-level sign-in limits](auth-rate-limits.md); read-only by default. Hosted application remains an explicit operator action.
+- **URL configuration**: Site URL `https://vayad.nasrinai.com`; add redirect URLs `https://vayad.nasrinai.com/` and any preview origin you use.
+- **Email**: enable the Email provider with "Confirm email" on. The [sign-in email template](email-templates/sign-in-code.html) includes `{{ .Token }}` and `{{ .ConfirmationURL }}` for Magic Link and Confirm signup. Set a custom SMTP sender before launch because the default sender is rate-limited.
+- **Google**: create an OAuth client (Web application) in Google Cloud; authorised redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`; paste client ID and secret into the Google provider.
+- **Apple**: requires an Apple Developer account. Create a Services ID (Sign in with Apple, return URL `https://<project-ref>.supabase.co/auth/v1/callback`) and a Sign in with Apple key; enter Services ID, Team ID, Key ID and the key in the Apple provider. Apple secrets expire every 6 months; calendar a renewal.
+- **Database**: migration 009 is already represented in the hosted history; do not replay it. The remaining 010–016 rollout requires fresh backup/restore and isolated acceptance. See the [audit checkpoint](audit-remediation-progress.md).
+
+### OpenRouter (Vercel project → Environment Variables, Production and Preview, server-side only)
+- `VAYAD_OPENROUTER_API_KEY`: a key created for Vayad with a monthly credit limit set in OpenRouter.
+- `VAYAD_OPENROUTER_MODELS` optionally sets up to three comma-separated OpenRouter slugs. Defaults are Sonnet 5.5 followed by GPT-4o. Every request requires zero retention and denies provider data collection. If no matching endpoint responds, Vayad uses the built-in collection.
+- This backend candidate also requires verified account identity, a scoped quota database login and a reviewed shared daily cap. Each account can reserve six attempts per rolling hour across all API instances. Guests and requests without an approved reservation receive the built-in collection. See [the release record](codex-readiness.md) for activation and the remaining UI integration.
+
+## Verification (this branch)
+`uv run --locked pytest -q` (design generator: privacy of the request, validation of generated output, fallbacks, rate limit); SQL suites on fresh PostgreSQL 16 including `supabase/tests/business-profiles.sql`; Playwright `onboarding.spec.ts`, `settings-fullscreen.spec.ts` and the full suite. Native iPhone/iPad/Mac sign-in is not part of this change (the SwiftUI app still needs Sign in with Apple wired natively).

@@ -1,0 +1,49 @@
+"""Validate scoped database configuration and select a worker's database role."""
+import re
+from typing import Literal
+
+import psycopg
+from psycopg import Connection, sql
+from psycopg.conninfo import conninfo_to_dict
+
+WorkerRole = Literal["vayad_collection_runner", "vayad_recurring_runner"]
+URI_PARAMETERS = frozenset({"host", "port", "user", "password", "dbname", "sslmode"})
+HOSTNAME = re.compile(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*")
+
+
+def validate_database_url(database_url: str, *, expected_user: str | None = None) -> None:
+    """Accept a single explicit host and connection identity without indirect settings."""
+    if not database_url.startswith(("postgresql://", "postgres://")):
+        raise ValueError("A scoped PostgreSQL URI is required")
+    try:
+        params = conninfo_to_dict(database_url)
+    except psycopg.ProgrammingError:
+        raise ValueError("A scoped PostgreSQL URI is required") from None
+    host = params.get("host")
+    user = params.get("user")
+    if (
+        not isinstance(host, str)
+        or not HOSTNAME.fullmatch(host)
+        or not user
+        or not params.get("dbname")
+        or (expected_user is not None and user != expected_user)
+        or params.keys() - URI_PARAMETERS
+    ):
+        raise ValueError("A scoped PostgreSQL URI is required")
+
+
+def verify_worker_login(db: Connection[tuple[object, ...]], role: WorkerRole) -> None:
+    """Reject elevated or unrelated login roles before running any worker operation."""
+    verified = db.execute(
+        "select not (rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls)"
+        " and pg_catalog.pg_has_role(session_user, pg_catalog.to_regrole(%s), 'MEMBER')"
+        " from pg_catalog.pg_roles where rolname = session_user",
+        (role,),
+    ).fetchone()
+    if verified != (True,):
+        raise ValueError("A dedicated PostgreSQL worker login is required")
+
+
+def set_worker_role(db: Connection[tuple[object, ...]], role: WorkerRole) -> None:
+    """Scope the active transaction, including connections through a transaction pooler."""
+    db.execute(sql.SQL("set local role {}").format(sql.Identifier(role)))

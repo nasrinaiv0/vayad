@@ -1,0 +1,5 @@
+# Independent review brief (not an approval)
+Review target: exact head of the template library draft PR.
+Requested reviewer: Claude Opus 5.5 only if authorized and actually available; otherwise disclose unavailability. No paid provider calls.
+Read-only independent review; report severity, file/line evidence and reproduction. Evaluate fail-closed principal and subscription adapter, workspace authorization, forged headers and all withheld IDs; Decimal rounding, bounds, untrusted PDF text escaping, dependency pinning, private responses and no external assets; browser accessibility, 320/390/834/1440 widths, light/dark/reduced-motion, fonts, padding, buttons, layout, visual preview/PDF parity and performance; exact-head tests, lockfiles, audits, generated contract/token drift, isolated browser screenshots and PDF output; regional tax/legal readiness, tagged accessible PDF, Unicode coverage, and pending live identity integration.
+Do not merge, deploy, publish, change entitlements, create paid calls or relax tests.

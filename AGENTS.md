@@ -22,6 +22,8 @@
 
 In this charter, GPT/Codex is the accountable coding agent for the core engineering lane. Codex owns the **authoritative system** and native build/release engineering; Claude owns the **user-facing experience** and residual implementation scope. Engineering does not mean Codex owns all frontend coding; optimization does not mean Claude can alter backend financial or authorization rules. ChatGPT may help with planning, brainstorming, requirements reconciliation and architecture recommendations; Codex is accountable for implementing and maintaining the architecture. Do not assume an agent or model has been invoked or is available; record the actual execution identity.
 
+**Owner instruction (2026-12-07).** Claude Code sessions implementing the web frontend or native UI must use Claude Opus. Record the actual Opus model in the PR or progress record. If Opus is unavailable, leave UI implementation pending and continue independently scoped engineering work. The UI implementation and independent-review assignments require separate sessions or reviewers.
+
 ## 2. Boundary rules and handoffs
 
 - Codex owns API contracts, server-side authorization, financial state transitions and database invariants. Claude consumes the approved typed contract, implements presentation/interaction state and validates inputs for usability. Client-side validation never replaces server authorization or validation.

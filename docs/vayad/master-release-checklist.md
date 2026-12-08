@@ -1,0 +1,162 @@
+# Master production release checklist
+
+Candidate maintained on `codex/audit-remediation-p0-p4` for PR #20. Record
+the exact candidate and passing workflow URLs in the PR once GitHub accepts
+the update. Existing hosted records and application releases have separate
+approval boundaries.
+
+## Verified baseline and integration decisions
+
+- GitHub `main` was `a81c4ce3594f73f44ec7c3979f909ba897531b20`. PR #20
+  was a draft at `2b630e60935108d00d0cc81f4dc4807a5825fa55` against
+  `codex/backend-release-readiness`. The historical CI belongs to that old
+  candidate. [PR #20](https://github.com/nasrinaiv0/vayad/pull/20) · [Historical exact-head CI](https://github.com/nasrinaiv0/vayad/actions/runs/47849159604)
+- PRs #10, #11, #14, #15, #17 and #19 are ancestors. The exact #6 and #7
+  heads are the merge results recorded by closed #8 and #9. Their functional
+  successors are the integrated invoice foundation and template library. PR #13
+  has the same `codemagic.yaml` as the candidate plus older snapshots of
+  project configuration and guides. PR #18's operator tool, tests and guide
+  match the candidate files. Preserve the published branches and use PR #20
+  to review the combined result. [Pull requests](https://github.com/nasrinaiv0/vayad/pulls)
+- Vercel production alias `vayad.nasrinai.com` serves deployment
+  `dpl_5Spy8RPxvPDX1N9mybVLCbtkPd5G`, commit
+  `938c5d87f57ac862ed4bb5f7375e580043ff170f` on PR #16. The integration
+  preserves Claude’s published sign-in, iOS focus and loading-state work.
+  The deployed source comparison differs in the generated TypeScript schema
+  and Settings-specific tests. The candidate Vercel configuration disables
+  Git-triggered deployment globally. A separate staging database still
+  requires verification. [Production deployment](https://vercel.com/nasrinai-inc/vayad/5Spy8RPxvPDX1N9mybVLCbtkPd5G)
+- Hosted Supabase reports PostgreSQL 17.12 and four history versions mapping
+  to local migrations through 009. Business-profile assurance and complete
+  snapshots are pending. Advisors confirmed effective browser EXECUTE grants
+  on `rls_auto_enable()`, two SELECT policies on `workspace_clients`, three
+  uncovered foreign keys and disabled leaked-password protection. The proposals
+  preserve the RLS event trigger and the existing index set. [Release record](codex-readiness.md) · [Database linter](https://supabase.com/docs/guides/database/database-linter)
+- Public GitHub rules lookup for main returned an empty ruleset list. The
+  classic protection and protected environment settings require authenticated
+  inspection. Proposed main controls are up-to-date branch, approvals from two
+  independent maintainers, stale approval dismissal, conversation resolution,
+  no force pushes, restricted bypass, and required `verify`,
+  `draft-isolation`, `source`, and `original-assets` check contexts.
+  Make the branding workflow run for all release PR updates before requiring
+  its contexts. Configure CODEOWNERS with verified maintainers or review
+  teams after the owner identifies them. Require manual production approval
+  tied to exact commit and explicit release scope. [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
+
+## Release decisions
+
+| Scope | Decision | Required evidence |
+| --- | --- | --- |
+| Draft-only web | **NO-GO for promoting this candidate** | Published exact head, required CI, independent engineering and Claude review, two-account authentication, MFA, fallback and authorized hosted acceptance. Complete-save claims require the reviewed database rollout and UI integration. |
+| Full financial web | **NO-GO** | Draft gates, verified deployment rehearsal, qualified Philippine clearance, reviewed issuance, real provider sandbox reconciliation and reliable worker execution, followed by explicit approval. |
+| Apple native | **NO-GO** | Xcode builds and tests on iPhone, iPad and macOS, native session acceptance, approved privacy materials, signed artifact and separate distribution approvals. |
+| Android native | **NO-GO** | Buildable and verified Android client with approved application ID, secure auth integration, UI, signed artifact and current Play acceptance. |
+
+## Outstanding work and accountable owners
+
+| Severity / area | Root cause and affected paths | Owner and dependencies | Acceptance |
+| --- | --- | --- | --- |
+| P0 GitHub | PR #20 is published and targets `main`. Prior exact-head checks are recorded in the PR. Branch-protection inspection is outside the integration's permission. [Workflows](../../.github/workflows/) | Repository admin and Codex | Confirm the exact head and successful checks for every new update. Record independent approvals and verify the branch rule configuration before merge authorization. |
+| P0 Database | Hosted history ends at 009. Complete storage and advisor SQL are proposals. Production backup handling requires an approved private destination. [Migrations](../../supabase/migrations/) · [Proposals](../../supabase/proposals/) | Database owner and Codex | Produce fresh encrypted backup and isolate restore, record checksum and counts, compare platform history and grants, rehearse pending SQL, validate advisory results and approve forward recovery before rollout. |
+| P0 Identity | Existing provider integration and synthetic session tests still need hosted acceptance and settings evidence. [Auth verifier](../../services/api/auth.py) · [Account UI](../../apps/web/src/features/account/) | Codex, Claude and owner-managed Supabase provider configuration | Two approved accounts demonstrate passwordless OTP/magic link, Google/Apple PKCE, session revocation and MFA, membership changes and access denial. Verify password grant settings and leaked-password protection or approved plan limitations. |
+| P0 Drafts | Existing browser save/reopen still uses the partial table. The private backend supports revision-chain deletion and paged export behind a separate flag. [Draft API](../../services/api/personal_drafts.py) · [Claude handoff](complete-draft-handoff.md) | Codex, Claude and database owner | Two devices round-trip every supported field and reconcile edit races, restore legacy without inferred data, verify scoped deletion and larger exports, and rehearse retained backups and draft recovery. |
+| P1 Issuance/accounting | Atomic private issuance and internal credit/void corrections are covered by disposable tests. Statutory credit-note documents, corrected-payment consumers and qualified market clearance remain outstanding. [Invoice repository](../../services/api/invoice_repository.py) · [Correction proposal](../../supabase/proposals/invoice-corrections.sql) | Codex, independent finance reviewer, Philippine CPA and counsel | Prove numbering and immutable replay, validated business/tax data, ledger balance invariants and approved correction history with concurrent attempts. Record clearance and explicit approval. |
+| P1 Payments | Current payment state machine is an isolated emulator and SQL building blocks. PayMongo/Maya merchant routing, verified provider-specific ingress and settlement are incomplete. [Payments](../../services/api/payments.py) · [Schema](../../supabase/migrations/202612070001_automation.sql) | Codex and owner/provider sandbox onboarding | Hosted checkout and intended invoice/merchant QR, real signed event replay testing, atomic allocation including refunds/credits/disputes and settlement verification with synthetic provider transactions. |
+| P1 Autopilot and mail | The candidate supports gated durable enrollment, audited workflow controls, and private OAuth state and token exchange. Customer-facing activation, delivery vault, worker hosting and provider acceptance remain open. [Enrollment](../../services/api/collection_enrollment.py) · [Worker and mail handoff](collection-worker.md) | Codex with owner-approved sandbox accounts and worker runtime | Verify verified policy installation and scheduling, bounded retries and dead letters, authorized token storage, ambiguous send holds, transactional cancellation after settlement, heartbeat and restart recovery. |
+| P1 Aries | Quota is durable after migration 013. Paid routing is restricted to the approved, ordered model set. Shared attempt limit requires an approved cost ceiling and actual ZDR endpoint availability. [AI code](../../services/api/designs.py) · [Quota migration](../../supabase/migrations/202612070013_design_generation_quota.sql) | Codex and owner/provider review | Check both model IDs and live ZDR eligibility in an authorized sandbox, quantify cost bound, verify timeouts and budget alerts, and review exposure to data and consequential tools. |
+| P2 Frontend | No Claude Opus session or independent reviewer is available in this implementation session. [Claude handoff](complete-draft-handoff.md) | Claude Opus and independent reviewer | Typed integration and browser/native contract tests against released API and protected fixtures, original visual matrix, export fidelity, accessibility and runtime performance. |
+| P3 Apple | Checked-in SwiftUI and manual Codemagic workflows have no new Xcode evidence. Native identity/session and draft contract parity are incomplete. [Apple guide](../../apps/apple/README.md) | Codex and Claude, macOS runner approval | Device-family and Mac tests with exact SHA and artifact checksums, Keychain/session recovery, deep links and packaged manifests, then approved signing. |
+| P3 Android | Pinned Capacitor shell, approved Vayad assets, API origin checks, and native secure-storage bridge are in the candidate. SDK licensing and canonical platform installation block an exact local APK/AAB build. [Android guide](../../apps/android/README.md) | Codex, Claude and owner | Verify Play requirements, build APK/AAB from a licensed API 37 SDK, wire and test secure storage and app links on devices, verify API parity and offline recovery, and check Play disclosures and release approval. |
+| P3 Compliance | Draft policies and rights intake need actual disclosure and operator evidence. [Philippines matrix](settings-ph-release.md) | Owner, privacy officer, counsel and Codex | Version approved policies, record tax and payment provider decisions, rehearse access/deletion, incident notification, store privacy and accessibility. |
+| P4 Operations | No approved recovery exercise using production data, monitored worker host or alert evidence. [Runbook](production-runbook.md) | Owner/operations and Codex | Verify restore objectives, protected environment rollout, redacted latency/error monitoring, budget and worker alarms, synthetic load and rollback on a reviewed candidate. |
+
+## Architecture and engineering decisions
+
+- Keep FastAPI and PostgreSQL as the financial authority. The immutable
+  personal draft API captures inputs and display state together and uses the
+  existing Decimal invoice engine. SQL binds all revisions to an authorized
+  account and arbitrates competing edits. Keeping the legacy projection
+  preserves older routes and historical data. Live issuance remains a separate
+  atomic transaction with an independently controlled market gate.
+- Keep prepared private logo bytes inside the snapshot for cross-device
+  replay and export. This introduces no external image fetch or new storage
+  service. The file dimensions, accepted image format and snapshot bytes are
+  bounded. Privileged jobs can copy the snapshot without accessing a new
+  bucket or credentials. Individual draft retention and high-volume export
+  still require separate acceptance.
+- Keep provider and tenant admission gates at the service boundary.
+  Design generation uses an already-committed durable reservation, explicit
+  model allowlisting, zero-retention routing and a fixed outbound destination.
+  The public OpenRouter catalog returned both approved IDs on 2026-12-07.
+  Catalog membership does not establish that an eligible ZDR provider accepts
+  the request. No paid inference was invoked. [OpenRouter public catalog](https://openrouter.ai/api/v1/models)
+- Keep collection and recurring-draft workers on their existing queues.
+  Require a dedicated PostgreSQL login and assume the existing scoped worker
+  role for each transaction. Validate the worker credentials in approved
+  isolated staging before scheduling.
+  The private collection heartbeat records completed batches, including idle
+  ones, and the worker stops before claiming jobs when the heartbeat permission
+  is missing. Operations owns stale-heartbeat thresholds and alert routing.
+  Delivery and payment jobs still require the provider acceptance and durable
+  controls in the open-work table.
+- Keep the Apple SwiftUI project and original identifiers. Release API origins
+  use HTTPS and the URL session is ephemeral. The unsigned Apple and
+  signed IPA workflows remain manual. Native UI and auth acceptance require
+  a separate Claude session and actual platform validation.
+- The existing React client assumes a same-origin backend and browser
+  session storage. Android packaging needs an allowlisted native transport
+  for the same API and Android Keystore-backed session storage before it can
+  safely enable reusable UI. The inspected candidate has no Android source,
+  Gradle configuration, verified application link or SDK build evidence.
+  Android SDK documentation was reachable, while the Play target API page
+  throttled this session. [Android command-line tools](https://developer.android.com/studio/command-line) · [Google Play target API](https://support.google.com/googleplay/android-developer/answer/11926878)
+
+## Verification and performance
+
+- Python 3.14.4 passed 164 tests and the importer/configuration suite passed
+  11. Strict mypy, Ruff, strict
+  TypeScript, the Vite production build, generated OpenAPI/TypeScript drift
+  checks, and the original mascot motion assertions ran locally. Vite reported
+  a 625 kB entry chunk and warnings from Lucide module directives.
+- PostgreSQL 17.12 fresh installation through 016 passed the existing policy
+  suites and races for automation claims, recovery, invoice issuance,
+  recurring drafts, duplicate payment events and shared AI quota. A restored
+  synthetic 009 baseline passed the hardening and snapshot upgrade, legacy
+  record retention, RLS trigger behavior, two sessions and cross-tenant
+  checks, competing revisions, MFA/revocation, export, complete recurring
+  snapshots and the collection heartbeat tests.
+- The synthetic restore dump SHA-256 was
+  `cb8cb1f3c82f937eaa9e8d897783bc9d876375576ad02f8d07ecf55e04671976`.
+  SQL proposal SHA-256 values are
+  `898744dfa275e66f20a70a7c38db231433c1bae00cf145af0adb26be95e6ea3a`
+  for advisor hardening,
+  `8f0d59d0448ae32aa8d13ff1fb22b5d840e3d7a5215fc2e9d094793a0d6bd2b3`
+  for complete draft storage, and
+  `17fcec8a08e85ac1cde3daf1e4dc3c7f80c21f181fc7431d46816b8b305ab9b0`
+  for the worker heartbeat.
+- The Settings assurance proposal has SHA-256
+  `ef91460fe33a1f77fba9300a54417090154232ffeb0a728b985185323f033c42`.
+  Synthetic acceptance covers active, revoked and MFA sessions,
+  cross-account Settings access, the database-assigned profile timestamp,
+  and an export whose profile pushes the response over the limit.
+- The market currency storage proposal has SHA-256
+  `ffcf01d50a5efc043c1e097698edbd36f32ff368505061650e5dcb3b951cd30d`.
+  It runs before the revised complete-draft storage proposal. Verify the
+  complete editor and draft list accept expanded currencies before
+  enabling the feature. Personalized draft PDFs use the same currency
+  precision as the draft calculators. Issuance and payment acceptance remain separate.
+- npm and Python dependency advisories returned zero known vulnerabilities
+  at the time of the local check. CycloneDX output was generated for both.
+  License metadata was present for 103 npm components and 61 Python
+  distributions. This is an inventory for review. The tracked-file
+  and reachable Git history scans with detect-secrets returned the same
+  213 candidates across 95 commits. They resolved to test fixtures,
+  digests, template identifiers and a documentation placeholder. The scan
+  covered text diffs and skipped binary archive contents.
+- Synthetic pricing load used one loopback Uvicorn worker with a 25-line
+  fractional-quantity invoice. All 720 responses matched the expected
+  totals. For 1, 12 and 32 concurrent clients, p95 was 8.3 ms, 49.9 ms and
+  235.0 ms, and throughput was 233, 381 and 263 requests per second.
+  Process start to readiness was 1.5 seconds on the loaded local machine.
+  Hosted cold starts, database pool limits, production latency and
+  queue capacity require separate observation.

@@ -1,0 +1,78 @@
+import {useEffect, useRef, useState, type KeyboardEvent} from 'react';
+import {RefreshCw} from 'lucide-react';
+import {AriesGlyph} from '../../components/ui/AriesBotIcon';
+import {Icon} from '../../components/ui/primitives';
+import type {BusinessProfile} from '../../lib/profile';
+import {PremiumInvoice} from '../design/PremiumInvoice';
+import type {DesignSet, TemplateSpec} from '../design/spec';
+import {previewContent} from './preview';
+import {StepHeading} from './steps';
+
+export type Designs = {status: 'idle' | 'loading'} | {status: 'error'; message: string} | {status: 'ready'; set: DesignSet};
+/** What the loading state says while designs are prepared (cycled, purely descriptive). */
+const LOADING_LINES = ['Choosing a palette…', 'Drawing ornaments…', 'Setting the type…', 'Framing your logo…'] as const;
+const LINE_MS = 900;
+
+/** The chosen design's place in a gallery: by identity, else by name (a saved design reloaded). */
+const selectedIndex = (list: readonly TemplateSpec[], chosen: TemplateSpec | null) =>
+  chosen ? (list.includes(chosen) ? list.indexOf(chosen) : list.findIndex(d => d.name === chosen.name)) : -1;
+
+export function DesignStep({profile, logoUrl, designs, chosen, onChoose, onMore, onRetry}: {
+  profile: BusinessProfile; logoUrl: string | null; designs: Designs; chosen: TemplateSpec | null;
+  onChoose: (design: TemplateSpec) => void; onMore: () => void; onRetry: () => void;
+}) {
+  const gallery = useRef<HTMLDivElement>(null);
+  return <>
+    <div className="ob-heading-row">
+      <StepHeading title="Your premium design" lead={<>Created from your category{profile.brandColours.length ? ' and logo colours' : ''}. The design stays locked; Vayad fills in your details.</>}/>
+      <button type="button" className="button ghost ob-more" disabled={designs.status === 'loading'} onClick={onMore}><Icon as={RefreshCw} size={16}/>More styles</button>
+    </div>
+    {designs.status === 'loading' && <DesignsLoading/>}
+    {designs.status === 'error' && <p role="alert" className="field-error">{designs.message} <button type="button" className="button ghost" onClick={onRetry}>Try again</button></p>}
+    {designs.status === 'ready' && <>
+      <div ref={gallery} className="design-gallery" role="radiogroup" aria-label="Invoice designs" onKeyDown={e => galleryKeys(e, designs.set.designs, chosen, onChoose, gallery.current)}>
+        {designs.set.designs.map((d, i, list) => {
+          const selected = selectedIndex(list, chosen);
+          // A div, not a button: the preview is block content, which buttons may not contain.
+          return <div role="radio" key={`${i}-${d.name}`} aria-checked={i === selected} tabIndex={i === Math.max(0, selected) ? 0 : -1} className="design-card"
+            style={{animationDelay: `${i * 70}ms`}} onClick={() => onChoose(d)} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onChoose(d); } }}>
+            <PremiumInvoice design={d} content={previewContent(profile, logoUrl)} label={`${d.name} design preview`}/>
+            <span className="design-name">{d.name}</span></div>;
+        })}
+      </div>
+      <p className="design-source"><AriesGlyph size={16}/>{designs.set.note}</p>
+    </>}
+  </>;
+}
+
+// Radiogroup keyboard model: one tab stop, arrows move and select (WAI-ARIA radio group pattern).
+function galleryKeys(event: KeyboardEvent<HTMLDivElement>, list: readonly TemplateSpec[], chosen: TemplateSpec | null, onChoose: (d: TemplateSpec) => void, host: HTMLDivElement | null) {
+  const delta = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[event.key];
+  if (delta === undefined && event.key !== 'Home' && event.key !== 'End') return;
+  event.preventDefault();
+  const current = Math.max(0, selectedIndex(list, chosen));
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1 : (current + (delta ?? 0) + list.length) % list.length;
+  const design = list[next];
+  if (!design) return;
+  onChoose(design);
+  host?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+}
+
+function DesignsLoading() {
+  const [line, setLine] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setLine(n => (n + 1) % LOADING_LINES.length), LINE_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <div className="designs-loading" aria-busy="true">
+    <div className="design-gallery">{[0, 1, 2].map(i => <div key={i} className="design-card paper-loading" style={{animationDelay: `${i * 120}ms`}}><span/></div>)}</div>
+    <p role="status" className="loading-line">{LOADING_LINES[line]}</p>
+  </div>;
+}
+
+export function DoneStep({profile, design, logoUrl}: {profile: BusinessProfile; design: TemplateSpec | null; logoUrl: string | null}) {
+  return <div className="ob-done">
+    {design && <div className="ob-done-paper" aria-hidden="true"><PremiumInvoice design={design} content={previewContent(profile, logoUrl)} label=""/></div>}
+    <StepHeading title="You're all set!" lead={<>Your premium design is ready{profile.name ? <> for <strong>{profile.name}</strong></> : ''}. Every invoice you create will use it.</>}/>
+  </div>;
+}

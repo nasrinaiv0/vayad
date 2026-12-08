@@ -1,0 +1,99 @@
+/* Vayad design tokens: adaptive minimalism, ivory/obsidian surfaces, one lemon accent. */
+:root {
+  /* Nunito (owner choice): rounded terminals for soft, friendly text; equal-width digits keep
+     amounts aligned. Geist Mono stays for codes and metadata. */
+  --font-sans: 'Nunito Variable', ui-rounded, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+  --radius-xs: 8px; --radius-sm: 12px; --radius-md: 16px; --radius-lg: 22px; --radius-xl: 28px; --radius-pill: 999px;
+  --gutter: clamp(16px, 4vw, 40px);
+  --content-max: 1360px;
+  --control: 44px;
+  --line: 0.5px; /* every border in Vayad is a half-pixel hairline */
+
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
+  --dur-fast: 140ms; --dur: 200ms; --dur-slow: 280ms;
+
+  color-scheme: light;
+  --canvas: #f2f4f7;
+  --surface: #ffffff;
+  --surface-2: #e9ecf1;
+  --surface-3: #dde1e8;
+  --text: #1c1f24;
+  --text-2: #424955;
+  --muted: #5b6270;
+  --hairline: rgba(16, 24, 40, .07);
+  --hairline-strong: rgba(16, 24, 40, .16);
+  --accent: #f2ea4e;
+  --accent-press: #e6dc2e;
+  --on-accent: #1c1a03;
+  --accent-text: #5f5900;
+  --positive: #11672f; --positive-bg: rgba(21, 122, 57, .1);
+  --warning: #855f00; --warning-bg: rgba(181, 132, 0, .13);
+  --danger: #b3261e; --danger-bg: rgba(179, 38, 30, .09);
+  --info: #2356b5; --info-bg: rgba(35, 86, 181, .09);
+  --chart: #8e8a10;
+  --toggle-on: #2fa557;
+  --focus-ring: #15171a;
+  --dock-thumb: var(--accent);
+  --dock-active: var(--on-accent);
+  /* Veil under the frosted, transparent bottom bar (Glass on). */
+  --glass-veil: rgba(244, 245, 247, .42);
+  --pill-lens: rgba(255, 255, 255, .22); --pill-rim: rgba(255, 255, 255, .4); --pill-rim-low: rgba(0, 0, 0, .05);
+  --shadow-float: 0 1px 2px rgba(16, 24, 40, .05), 0 10px 28px rgba(16, 24, 40, .08);
+  --shadow-sheet: 0 24px 64px rgba(16, 24, 40, .22);
+  --scrim: rgba(18, 20, 24, .36);
+  --paper-ink: #1d2433;
+  --paper-accent: #4c6a92;
+
+  /* Aliases consumed by the template library stylesheet. */
+  --bg: var(--canvas); --panel: var(--surface); --edge: var(--hairline-strong); --ink: var(--on-accent); --focus: var(--focus-ring); --shadow: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --canvas: #0e0f11; --surface: #18191c; --surface-2: #222429; --surface-3: #2c2f35;
+    --text: #eceef2; --text-2: #c6cad1; --muted: #9ca2ac;
+    --hairline: rgba(255, 255, 255, .06); --hairline-strong: rgba(255, 255, 255, .13);
+    --accent-text: #f2ea4e;
+    --positive: #5fcf8e; --positive-bg: rgba(95, 207, 142, .12);
+    --warning: #e8bb4f; --warning-bg: rgba(232, 187, 79, .13);
+    --danger: #f38b7f; --danger-bg: rgba(243, 139, 127, .12);
+    --info: #94b6f7; --info-bg: rgba(148, 182, 247, .12);
+    --chart: #f2ea4e; --toggle-on: #34c35f; --focus-ring: #f2ea4e;
+    --dock-thumb: #2a2d33; --dock-active: #f2ea4e;
+    --glass-veil: rgba(14, 15, 17, .34);
+    --pill-lens: rgba(255, 255, 255, .06); --pill-rim: rgba(255, 255, 255, .1); --pill-rim-low: rgba(0, 0, 0, .2);
+    --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 28px 72px rgba(0, 0, 0, .6);
+    --scrim: rgba(0, 0, 0, .58);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0e0f11; --surface: #18191c; --surface-2: #222429; --surface-3: #2c2f35;
+  --text: #eceef2; --text-2: #c6cad1; --muted: #9ca2ac;
+  --hairline: rgba(255, 255, 255, .06); --hairline-strong: rgba(255, 255, 255, .13);
+  --accent-text: #f2ea4e;
+  --positive: #5fcf8e; --positive-bg: rgba(95, 207, 142, .12);
+  --warning: #e8bb4f; --warning-bg: rgba(232, 187, 79, .13);
+  --danger: #f38b7f; --danger-bg: rgba(243, 139, 127, .12);
+  --info: #94b6f7; --info-bg: rgba(148, 182, 247, .12);
+  --chart: #f2ea4e; --toggle-on: #34c35f; --focus-ring: #f2ea4e;
+  --dock-thumb: #2a2d33; --dock-active: #f2ea4e;
+  --glass-veil: rgba(14, 15, 17, .34);
+  --pill-lens: rgba(255, 255, 255, .06); --pill-rim: rgba(255, 255, 255, .1); --pill-rim-low: rgba(0, 0, 0, .2);
+  --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 28px 72px rgba(0, 0, 0, .6);
+  --scrim: rgba(0, 0, 0, .58);
+}
+
+:root[data-text-size='large'] { font-size: 112.5%; }
+:root[data-text-size='larger'] { font-size: 125%; }
+:root[data-font='system'] { --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+
+@media (prefers-contrast: more) {
+  :root { --hairline: rgba(16, 24, 40, .3); --hairline-strong: rgba(16, 24, 40, .5); --muted: #3f4652; }
+}

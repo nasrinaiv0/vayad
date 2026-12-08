@@ -1,0 +1,350 @@
+"""Draft calculations, automation previews, verified identity and internal draft scheduling."""
+import json
+import logging
+import os
+import re
+from time import perf_counter
+from typing import Literal
+from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from . import auth
+from .automation import Action, Occurrence, RuleDefinition, choose, example_rule, schedule
+from .demo import DemoWorkspace, demo_workspace
+from .designs import router as designs_router
+from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
+from .draft_snapshots import MAX_SNAPSHOT_BYTES
+from .invoicing import InvoiceDraftInput, InvoiceTotals, TotalsError, compute_totals
+from .personal_drafts import (
+    DRAFTS_PATH,
+    configured_database_url,
+    privacy_configured,
+    records_router,
+)
+from .personal_drafts import router as personal_drafts_router
+from .recurring_runtime import router as recurring_runtime_router
+from .settings_policy import router as settings_policy_router
+from .templates import router
+
+
+class Health(StrictModel):
+    status: Literal["ok"]
+    mode: Literal["draft-only"]
+
+
+API_RESPONSE_HEADERS = {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+}
+http_log = logging.getLogger("vayad.http")
+http_log.setLevel(logging.INFO)
+
+
+class SecurityHeaders:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = perf_counter()
+        request_id = uuid4().hex
+        scope.setdefault("state", {})["request_id"] = request_id
+        response_started = False
+
+        def record(status: int) -> None:
+            http_log.info(json.dumps({
+                "event": "http.response",
+                "request_id": request_id,
+                "operation": getattr(scope.get("route"), "operation_id", None),
+                "status": status,
+                "duration_ms": round((perf_counter() - started) * 1000, 2),
+            }, separators=(",", ":")))
+
+        async def secured_send(message: Message) -> None:
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+                headers = MutableHeaders(scope=message)
+                headers.update(API_RESPONSE_HEADERS)
+                headers["X-Request-ID"] = request_id
+                record(message["status"])
+            await send(message)
+
+        try:
+            await self.app(scope, receive, secured_send)
+        except Exception:
+            if not response_started:
+                record(500)
+            raise
+
+
+class BoundedRequests:
+    """Bound streaming JSON without trusting the advertised content length."""
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] != "POST":
+            await self.app(scope, receive, send)
+            return
+
+        content_types = Headers(scope=scope).getlist("content-type")
+        if len(content_types) != 1 or content_types[0].split(";")[0].strip().lower() != (
+            "application/json"
+        ):
+            await JSONResponse({"detail": "JSON required"}, 415)(scope, receive, send)
+            return
+        limit = MAX_SNAPSHOT_BYTES if scope["path"].startswith(f"{DRAFTS_PATH}/") else 16_384
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            if len(body) + len(chunk) > limit:
+                await JSONResponse({"detail": "Request too large"}, 413)(scope, receive, send)
+                return
+            body.extend(chunk)
+            if not message.get("more_body", False):
+                break
+        sent = False
+
+        async def replay() -> Message:
+            nonlocal sent
+            if sent:
+                return await receive()
+            sent = True
+            return {"type": "http.request", "body": bytes(body), "more_body": False}
+
+        await self.app(scope, replay, send)
+
+
+app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
+              redoc_url=None, openapi_url=None, redirect_slashes=False)
+app.include_router(recurring_runtime_router)
+app.include_router(records_router)
+allowed_hosts = ["localhost", "127.0.0.1"]
+if os.getenv("VERCEL") == "1":
+    host_keys = ["VERCEL_URL", "VERCEL_BRANCH_URL"]
+    if os.getenv("VERCEL_ENV") == "production":
+        allowed_hosts.extend(["vayad.vercel.app", "vayad.nasrinai.com"])
+        host_keys.append("VERCEL_PROJECT_PRODUCTION_URL")
+    for key in host_keys:
+        host = os.getenv(key, "")
+        if re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", host):
+            allowed_hosts.append(host)
+app.state.jwt_config = auth.VerifierConfig.from_env()
+app.state.membership_resolver = auth.SupabaseMembershipResolver.from_env(app.state.jwt_config)
+
+
+@app.middleware("http")
+async def verified_identity(request: Request, call_next):  # type: ignore[no-untyped-def]
+    request.state.verified_principal = None
+    credentials = request.headers.getlist("authorization")
+    workspaces = request.headers.getlist("x-vayad-workspace")
+    if len(credentials) == len(workspaces) == 1 and len(credentials[0]) < 8192:
+        scheme, _, token = credentials[0].partition(" ")
+        if scheme.lower() == "bearer" and token:
+            request.state.verified_principal = await run_in_threadpool(
+                auth.verify, token, workspaces[0], request.app.state.jwt_config,
+                request.app.state.membership_resolver)
+    return await call_next(request)
+
+
+app.add_middleware(BoundedRequests)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
+app.add_middleware(SecurityHeaders)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(_request: Request, _exc: RequestValidationError) -> JSONResponse:
+    return JSONResponse({"detail": "Invalid draft input"}, 422)
+
+
+@app.exception_handler(500)
+async def server_error(request: Request, _exc: Exception) -> JSONResponse:
+    headers = dict(API_RESPONSE_HEADERS)
+    request_id = getattr(request.state, "request_id", None)
+    if request_id is not None:
+        headers["X-Request-ID"] = request_id
+    return JSONResponse({"detail": "Internal server error"}, 500, headers=headers)
+
+
+@app.get("/api/v1/health", operation_id="getHealth")
+def health() -> Health:
+    return Health(status="ok", mode="draft-only")
+
+
+@app.post("/api/v1/draft/quote", operation_id="quoteDraft")
+def quote(draft: DraftQuote) -> QuoteResult:
+    return calculate(draft)
+
+
+@app.post("/api/v1/draft/invoice-totals", operation_id="invoiceTotals")
+def invoice_totals(draft: InvoiceDraftInput) -> InvoiceTotals:
+    try:
+        return compute_totals(draft)
+    except TotalsError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class Capabilities(StrictModel):
+    mode: Literal["draft-only"]
+    issuance: Literal[False]
+    email_live: Literal[False]
+    payments_live: Literal[False]
+    ai_assistant: Literal[False]
+    voice_input: Literal[False]
+    document_scan: Literal[False]
+    verified_identity: bool
+    demo_fixtures: bool
+    complete_drafts_configured: bool
+    draft_privacy_configured: bool
+
+
+class SettingsProvider(StrictModel):
+    id: Literal["gmail", "outlook", "paymongo", "maya"]
+    kind: Literal["email", "payment"]
+    connection_available: Literal[False] = False
+
+
+class SettingsStatus(StrictModel):
+    capabilities: Capabilities
+    automation_mode: Literal["preview-only"]
+    providers: list[SettingsProvider]
+
+
+def demo_enabled() -> bool:
+    return os.getenv("VAYAD_DEMO_FIXTURES") == "1" and os.getenv("VERCEL_ENV") != "production"
+
+
+@app.get("/api/v1/capabilities", operation_id="getCapabilities")
+def capabilities(request: Request) -> Capabilities:
+    verified_identity = (request.app.state.jwt_config is not None
+                         and request.app.state.membership_resolver is not None)
+    return Capabilities(mode="draft-only", issuance=False, email_live=False, payments_live=False,
+                        ai_assistant=False, voice_input=False, document_scan=False,
+                        verified_identity=verified_identity, demo_fixtures=demo_enabled(),
+                        complete_drafts_configured=verified_identity and bool(configured_database_url()),
+                        draft_privacy_configured=verified_identity and privacy_configured())
+
+
+@app.get("/api/v1/settings/status", operation_id="getSettingsStatus")
+def settings_status(request: Request) -> SettingsStatus:
+    """Report deployment availability. Account connection records are private."""
+    return SettingsStatus(
+        capabilities=capabilities(request),
+        automation_mode="preview-only",
+        providers=[
+            SettingsProvider(id="gmail", kind="email"),
+            SettingsProvider(id="outlook", kind="email"),
+            SettingsProvider(id="paymongo", kind="payment"),
+            SettingsProvider(id="maya", kind="payment"),
+        ],
+    )
+
+
+class SchedulePreviewRequest(StrictModel):
+    rule: RuleDefinition
+    issue_date: IsoDate
+    due_date: IsoDate
+    approved_at: IsoDateTime
+
+
+class SchedulePreview(StrictModel):
+    digest: str
+    occurrences: list[Occurrence]
+
+
+@app.post("/api/v1/automation/preview", operation_id="previewSchedule")
+def preview_schedule(body: SchedulePreviewRequest) -> SchedulePreview:
+    if body.approved_at.tzinfo is None or body.due_date < body.issue_date:
+        raise HTTPException(422, "Invalid schedule dates")
+    try:
+        occ = schedule(body.rule, issue_date=body.issue_date, due_date=body.due_date,
+                       approved_at=body.approved_at)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return SchedulePreview(digest=body.rule.digest(), occurrences=occ)
+
+
+class ScenarioFacts(StrictModel):
+    payment_status: Literal["unpaid", "partially_paid", "paid", "overpaid"]
+    outstanding_minor: int
+    overdue: bool
+    days_past_due: int
+    disputed: bool = False
+    extension_requested: bool = False
+    payment_pending: bool = False
+    proof_pending: bool = False
+    recipient_valid: bool = True
+    connection_healthy: bool = True
+    reply_observed: bool = False
+    invoice_issued: bool = True
+    sends_so_far: int = 0
+
+
+class SimulationRequest(StrictModel):
+    rule: RuleDefinition
+    facts: ScenarioFacts
+
+
+class SimulatedStep(StrictModel):
+    step: str
+    branch: str
+    action: Action
+    blocked_by_safety: str | None
+
+
+@app.post("/api/v1/automation/simulate", operation_id="simulateRule")
+def simulate(body: SimulationRequest) -> list[SimulatedStep]:
+    """Dry run with synthetic facts. Sends nothing and stores nothing."""
+    facts = body.facts.model_dump()
+    out = []
+    for step in body.rule.steps:
+        action, branch = choose(step, facts)
+        block = None
+        if action.startswith("send_"):
+            if facts["payment_status"] in ("paid", "overpaid"):
+                block = "invoice paid"
+            elif facts["disputed"]:
+                block = "invoice disputed"
+            elif not facts["connection_healthy"]:
+                block = "email connection unavailable"
+            elif not facts["recipient_valid"]:
+                block = "recipient invalid or opted out"
+        out.append(SimulatedStep(step=step.name, branch=branch, action=action,
+                                 blocked_by_safety=block))
+    return out
+
+
+@app.get("/api/v1/automation/example-rule", operation_id="exampleRule")
+def get_example_rule() -> RuleDefinition:
+    return example_rule()
+
+
+@app.get("/api/v1/demo/workspace", operation_id="demoWorkspace")
+def get_demo_workspace() -> DemoWorkspace:
+    if not demo_enabled():
+        raise HTTPException(404, "Not found")
+    return demo_workspace()
+
+
+app.include_router(router)
+app.include_router(designs_router)
+app.include_router(settings_policy_router)
+app.include_router(personal_drafts_router)

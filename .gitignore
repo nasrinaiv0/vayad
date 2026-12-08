@@ -1,7 +1,25 @@
 node_modules/
-public/mascot.js
-public/studio.js
-public/mascots/
-public/branding/
-evidence/
+.venv/
 __pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+playwright-report/
+test-results/
+artifacts/
+.env*
+!.env.example
+
+public/branding/
+public/favicon.ico
+public/mascots/
+node_modules
+.venv
+
+# Original design references are private: recover locally with tools/recover-design-references.py
+docs/vayad/design-references/**/*.png
+# Build-time copies of the original icon (see scripts/import_app_icon.py)
+Vayad/Resources/Assets.xcassets/AppIcon.appiconset/*.png
+Vayad.xcodeproj/
+build/

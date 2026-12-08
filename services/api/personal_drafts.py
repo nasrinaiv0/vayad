@@ -1,0 +1,144 @@
+"""Private HTTP boundary for complete, immutable draft snapshots."""
+import logging
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from psycopg import Connection, Error
+from psycopg.errors import ForeignKeyViolation, InsufficientPrivilege, UniqueViolation
+from pydantic import Field
+
+from .auth import Identity, VerifiedPrincipal
+from .draft_persistence import (
+    CompleteDraft,
+    DraftInputError,
+    LegacyDraft,
+    delete_personal_draft,
+    draft_database,
+    export_personal_page,
+    read_personal_draft,
+    save_personal_draft,
+    validate_draft_database_url,
+)
+from .draft_snapshots import DraftContent
+from .personal_export import ExportSection, PersonalRecordsPage
+
+DRAFTS_PATH = "/api/v1/personal/drafts"
+router = APIRouter(prefix=DRAFTS_PATH, responses={
+    401: {"description": "A verified bearer session is required"},
+    403: {"description": "An active personal owner session with required MFA is required"},
+    503: {"description": "Complete draft storage is unavailable"},
+})
+records_router = APIRouter(prefix="/api/v1/personal/records", responses=router.responses)
+log = logging.getLogger(__name__)
+
+
+def configured_database_url() -> str:
+    if os.getenv("VAYAD_COMPLETE_DRAFTS_ENABLED") != "1":
+        return ""
+    url = os.getenv("VAYAD_DRAFT_DATABASE_URL", "").strip()
+    if not url:
+        return ""
+    try:
+        validate_draft_database_url(url)
+    except ValueError:
+        return ""
+    return url
+
+
+def privacy_configured() -> bool:
+    return os.getenv("VAYAD_DRAFT_PRIVACY_ENABLED") == "1" and bool(configured_database_url())
+
+
+def require_owner(identity: Identity) -> VerifiedPrincipal:
+    if identity is None:
+        raise HTTPException(401, "Verified session required", headers={"WWW-Authenticate": "Bearer"})
+    if identity.workspace != f"personal:{identity.subject}" or identity.role != "owner":
+        raise HTTPException(403, "Personal owner session required")
+    return identity
+
+
+PersonalOwner = Annotated[VerifiedPrincipal, Depends(require_owner)]
+
+
+@contextmanager
+def storage() -> Iterator[Connection[tuple[object, ...]]]:
+    url = configured_database_url()
+    if not url:
+        raise HTTPException(503, "Complete draft storage is unavailable")
+    try:
+        with draft_database(url) as db:
+            yield db
+    except (InsufficientPrivilege, PermissionError):
+        raise HTTPException(403, "Active personal session required") from None
+    except UniqueViolation:
+        raise HTTPException(409, "Draft identifier or revision conflict") from None
+    except ForeignKeyViolation:
+        raise HTTPException(404, "Previous complete draft not found") from None
+    except DraftInputError:
+        raise HTTPException(422, "Invalid complete draft content") from None
+    except (Error, ValueError) as exc:
+        log.warning("Complete draft storage failed (%s)", type(exc).__name__)
+        raise HTTPException(503, "Complete draft storage is unavailable") from None
+
+
+@router.post("/{draft_id}", operation_id="saveCompletePersonalDraft",
+             responses={
+                 404: {"description": "Previous complete draft is unavailable in the active account"},
+                 409: {"description": "Draft identifier conflicts or the prior revision changed"},
+             })
+def save(draft_id: UUID, content: DraftContent, actor: PersonalOwner) -> CompleteDraft:
+    """Save a snapshot, append to an expected revision, or replay the same UUID and content.
+
+    Send a bearer access token and set X-Vayad-Workspace to personal.
+    """
+    with storage() as db:
+        snapshot = save_personal_draft(db, principal=actor, draft_id=draft_id, content=content)
+    return CompleteDraft(snapshot=snapshot)
+
+
+@router.get("/{draft_id}", operation_id="getCompletePersonalDraft",
+            responses={404: {"description": "Draft does not exist in the active account"}})
+def load(draft_id: UUID, actor: PersonalOwner) -> Annotated[
+    CompleteDraft | LegacyDraft, Field(discriminator="status")
+]:
+    """Read an owned draft. Legacy drafts report status without fabricated inputs.
+
+    Send a bearer access token and set X-Vayad-Workspace to personal.
+    """
+    with storage() as db:
+        draft = read_personal_draft(db, principal=actor, draft_id=draft_id)
+    if draft is None:
+        raise HTTPException(404, "Draft not found")
+    return draft
+
+
+@router.delete("/{draft_id}", operation_id="deleteCompletePersonalDraft", status_code=204,
+               responses={
+                   404: {"description": "Complete draft is unavailable in this account"},
+                   409: {"description": "A newer revision must be reviewed before deletion"},
+               })
+def delete(draft_id: UUID, actor: PersonalOwner) -> Response:
+    """Remove an owned complete draft using its latest revision identifier."""
+    if not privacy_configured():
+        raise HTTPException(503, "Complete draft deletion is unavailable")
+    with storage() as db:
+        outcome = delete_personal_draft(db, principal=actor, draft_id=draft_id)
+    if outcome == "missing":
+        raise HTTPException(404, "Complete draft not found")
+    if outcome == "stale":
+        raise HTTPException(409, "Review the latest draft revision before deleting")
+    return Response(status_code=204)
+
+
+@records_router.get("/{section}", operation_id="exportPersonalRecordsPage")
+def export_records(section: ExportSection, actor: PersonalOwner,
+                   after: UUID | None = None) -> PersonalRecordsPage:
+    """Return one bounded, account-private records page in UUID order."""
+    if not privacy_configured():
+        raise HTTPException(503, "Paged personal export is unavailable")
+    with storage() as db:
+        return export_personal_page(db, principal=actor, section=section, after=after)

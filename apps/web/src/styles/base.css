@@ -1,0 +1,72 @@
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--canvas); }
+body {
+  margin: 0; background: var(--canvas); color: var(--text);
+  font: 400 0.9375rem/1.5 var(--font-sans);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility; font-optical-sizing: auto; font-kerning: normal;
+  font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
+}
+#root { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; height: 100dvh; min-height: 0; }
+h1, h2, h3, p, dl, dd, ol, ul, figure { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+h1 { font-size: 2.125rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; text-wrap: balance; }
+h2 { font-size: 1.125rem; line-height: 1.3; font-weight: 600; letter-spacing: -0.012em; text-wrap: balance; }
+h3 { font-size: 1rem; line-height: 1.35; font-weight: 600; letter-spacing: -0.008em; text-wrap: balance; }
+p, dd, small { text-wrap: pretty; }
+small { font-size: 0.75rem; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+/* iOS Safari zooms the page when a focused field's text is under 16px. On touch screens every text
+   field is at least 16px, so typing never zooms; pinch-zoom stays available (no maximum-scale). */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea { font-size: max(16px, 1em) !important; }
+}
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: not-allowed; }
+a { color: inherit; }
+img, svg { display: block; }
+/* The hidden attribute always wins over display rules (the mascot swaps a still image and its canvas). */
+[hidden] { display: none !important; }
+hr { border: 0; border-top: var(--line) solid var(--hairline); margin: var(--space-2) 0; }
+.amount, .kpi-value, .total-value, dd, td, .mono, .chip-count, input[inputmode='decimal'], input[type='number'] { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-size: 0.75rem; }
+
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
+
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip {
+  position: fixed; z-index: 30; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
+  clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap;
+  background: var(--surface); color: var(--text); border-radius: var(--radius-md); padding: 0; font-weight: 600; text-decoration: none;
+}
+.skip:focus { clip-path: none; width: auto; height: auto; padding: 12px 16px; box-shadow: var(--shadow-float); }
+
+.tone-positive { color: var(--positive); }
+.tone-warning { color: var(--warning); }
+.tone-danger { color: var(--danger); }
+.tone-muted { color: var(--muted); }
+.tone-accent { color: var(--accent-text); }
+
+.wide-only, .wide-only-block, .desk-only-block, .wide-only-row { display: none; }
+@media (min-width: 600px) {
+  .wide-only { display: inline-flex; }
+  .wide-only-block { display: block; }
+  .wide-only-row { display: list-item; }
+  .narrow-only { display: none !important; }
+}
+/* Split previews (invoice list, editor) appear from tablet width; see WIDE in lib/media.ts. */
+@media (min-width: 768px) { .desk-only-block { display: block; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+@media print {
+  body { background: #fff; }
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; inset: 0 auto auto 0; width: 100%; box-shadow: none !important; border: 0 !important; }
+  .editor-preview.desk-only-block { display: block; }
+  dialog { display: none !important; }
+}

@@ -1,0 +1,135 @@
+name: Invoice foundation
+on:
+  pull_request:
+  push:
+    branches: [main, feat/invoice-draft-foundation, feat/invoice-template-library, feat/production-integration, claude/ecstatic-maxwell-bxz9xv]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.23.0'
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+        with:
+          version: '0.13.12'
+          enable-cache: false
+      - run: uv python install 3.14.4
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: uv sync --locked --python 3.14.4
+      - run: mkdir -p artifacts
+      - run: npm audit --audit-level=low
+      - run: uv run --locked pip-audit --strict --format cyclonedx-json --output artifacts/python-sbom.json
+      - run: npm sbom --package-lock-only --sbom-format cyclonedx > artifacts/npm-sbom.json
+      - run: npm --prefix apps/android ci --ignore-scripts --no-audit --no-fund
+      - run: npm --prefix apps/android audit --audit-level=low
+      - run: npm --prefix apps/android sbom --package-lock-only --sbom-format cyclonedx > artifacts/android-npm-sbom.json
+      - run: |
+          uv run --locked python -m services.api.export_openapi
+          npm run generate:types
+          uv run --locked python -m services.api.export_template_tokens
+          git diff --exit-code -- contracts/openapi.json apps/web/src/schema.ts apps/web/src/template-tokens.css
+      - run: npm run typecheck
+      - run: npm run build
+      - run: python -m unittest discover -s tests -q
+      - run: uv run --locked pytest -q
+      - run: uv run --locked mypy
+      - run: uv run --locked ruff check services/api
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Browser and accessibility tests, isolated loopback
+        run: |
+          sudo -n unshare --net bash -c 'ip link set lo up; test -z "$(ip route show default)" && runuser -u "$1" -- env HOME="$2" PATH="$3" UV_OFFLINE=1 UV_NO_SYNC=1 npm run test:browser' bash "$(id -un)" "$HOME" "$PATH"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: invoice-foundation-evidence
+          path: |
+            artifacts/*.json
+            artifacts/templates/*.pdf
+            test-results/**/*.png
+          if-no-files-found: error
+          retention-days: 14
+  draft-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Exercise policies with two identities on disposable PostgreSQL
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres createdb vayad_isolation
+          for file in supabase/tests/bootstrap.sql supabase/migrations/*.sql supabase/tests/personal-drafts.sql supabase/tests/automation.sql supabase/tests/automation-tenancy.sql supabase/tests/workspace-settings.sql supabase/tests/privacy-requests.sql supabase/tests/account-assurance.sql supabase/tests/recurring-drafts.sql supabase/tests/personal-records-export.sql supabase/tests/recurring-draft-runner-access.sql supabase/tests/business-profiles.sql supabase/tests/invoice-issuance.sql supabase/tests/verified-workspace-identity.sql supabase/tests/collection-worker.sql supabase/tests/design-generation-quota.sql; do
+            sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_isolation < "$file"
+          done
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+        with:
+          version: '0.13.12'
+          enable-cache: false
+      - run: uv python install 3.14.4
+      - run: uv sync --locked --python 3.14.4
+      - name: Restore the synthetic 009 baseline and rehearse the pending upgrade
+        run: |
+          set -euo pipefail
+          sudo -u postgres createdb vayad_snapshot_baseline
+          for file in supabase/tests/bootstrap.sql supabase/migrations/20261206*.sql supabase/migrations/20261207000[1-9]_*.sql supabase/tests/complete-draft-fixture.sql; do
+            sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_baseline < "$file"
+          done
+          sudo -u postgres pg_dump -Fc -d vayad_snapshot_baseline > "$RUNNER_TEMP/vayad-synthetic.dump"
+          sha256sum "$RUNNER_TEMP/vayad-synthetic.dump"
+          sudo -u postgres createdb vayad_snapshot_rehearsal
+          sudo -u postgres pg_restore --exit-on-error -d vayad_snapshot_rehearsal < "$RUNNER_TEMP/vayad-synthetic.dump"
+          pending=(supabase/migrations/20261207001[0-6]_*.sql)
+          test "${#pending[@]}" -eq 7
+          sha256sum "${pending[@]}"
+          for file in "${pending[@]}"; do
+            sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < "$file"
+          done
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/advisor-hardening.sql
+          for file in supabase/tests/personal-drafts.sql supabase/tests/automation-tenancy.sql supabase/tests/account-assurance.sql; do
+            sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < "$file"
+          done
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/draft-market-currencies.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/complete-draft-storage.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/collection-worker-heartbeat.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/settings-session-assurance.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/personal-records-privacy.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/invoice-corrections.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/design-recovery-circuit.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/collection-controls.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/mail-oauth-state.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/collection-enrollment.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/collection-worker-heartbeat.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/settings-session-assurance.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -v runner="$(id -un)" <<'SQL'
+          select format('create role %I login', :'runner')
+          where not exists (select from pg_roles where rolname=:'runner') \gexec
+          grant vayad_draft_api to :"runner";
+          SQL
+          uv run --locked python -m tools.verify_draft_storage
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/complete-draft-storage.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/personal-records-privacy.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/invoice-corrections.sql
+          sudo -u postgres bash supabase/tests/invoice-corrections-race.sh -d vayad_snapshot_rehearsal
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/design-recovery-circuit.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/collection-controls.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/mail-oauth-state.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/collection-enrollment.sql
+          sudo -u postgres bash supabase/tests/recurring-drafts-race.sh --complete -d vayad_snapshot_rehearsal
+      - name: Two workers race for the same job queue (SKIP LOCKED)
+        run: sudo -u postgres bash supabase/tests/automation-race.sh -d vayad_isolation
+      - name: Verify concurrent recurring draft workers cannot duplicate an occurrence
+        run: sudo -u postgres bash supabase/tests/recurring-drafts-race.sh -d vayad_isolation
+      - name: Verify concurrent issuance reuses the committed invoice
+        run: sudo -u postgres bash supabase/tests/invoice-issuance-race.sh -d vayad_isolation
+      - name: Verify concurrent design requests share one budget
+        run: sudo -u postgres bash supabase/tests/design-generation-quota-race.sh -d vayad_isolation

@@ -1,0 +1,56 @@
+from fastapi.testclient import TestClient
+
+from services.api.main import app
+
+
+def test_settings_status_reports_runtime_capabilities_without_connection_data() -> None:
+    client = TestClient(app, base_url="http://localhost")
+    capabilities = client.get("/api/v1/capabilities").json()
+    response = client.get("/api/v1/settings/status", headers={
+        "Authorization": "Bearer unverified",
+        "X-Vayad-Workspace": "other-workspace",
+    })
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {
+        "capabilities": capabilities,
+        "automation_mode": "preview-only",
+        "providers": [
+            {"id": "gmail", "kind": "email", "connection_available": False},
+            {"id": "outlook", "kind": "email", "connection_available": False},
+            {"id": "paymongo", "kind": "payment", "connection_available": False},
+            {"id": "maya", "kind": "payment", "connection_available": False},
+        ],
+    }
+
+
+def test_market_review_and_policy_drafts_do_not_enable_regulated_actions() -> None:
+    client = TestClient(app, base_url="http://localhost")
+    markets = client.get("/api/v1/settings/markets").json()
+    assert markets == [{"region": "PH", "name": "Philippines", "stage": "under-review",
+                        "tax_issuance": False, "payment_collection": False}]
+    for key in ("terms-of-service", "privacy-policy", "retention"):
+        response = client.get(f"/api/v1/settings/policies/{key}")
+        assert response.status_code == 200
+        policy = response.json()
+        assert policy["status"] == "review-draft" and policy["version"] == "2026-12-07-review.4"
+        assert all(section["body"] for section in policy["sections"])
+    assert client.get("/api/v1/settings/policies/unsupported").status_code == 422
+
+
+def test_market_catalog_separates_locale_choices_and_available_capabilities() -> None:
+    client = TestClient(app, base_url="http://localhost")
+    response = client.get("/api/v1/settings/catalog")
+    assert response.status_code == 200
+    data = response.json()
+    assert len({row["code"] for row in data["countries"]}) == 249
+    assert len({row["code"] for row in data["languages"]}) == 184
+    assert data["ui_translation_languages"] == ["en"]
+    currencies = {row["code"]: row for row in data["currencies"]}
+    assert len(currencies) == 178
+    assert sum(row["draft_calculation"] for row in currencies.values()) == 165
+    assert sum(row["complete_draft_storage"] for row in currencies.values()) == 165
+    assert [currencies[code]["minor_units"] for code in ("JPY", "PHP", "KWD", "CLF", "XAU")] == [
+        0, 2, 3, 4, None,
+    ]

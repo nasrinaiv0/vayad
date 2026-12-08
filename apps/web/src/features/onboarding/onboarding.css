@@ -1,0 +1,188 @@
+/* Onboarding: a fixed, one-screen flow. Rows: top bar · Aries stage · step. The step never scrolls
+   vertically (anything that would not fit is its own step), and Continue floats at the bottom with a
+   fixed size above the safe area and, when typing, above the keyboard. Header, composer and dock are
+   hidden by App while it is open. */
+.onboarding {
+  --hero: clamp(56px, 15dvh, 136px);
+  --footer: calc(84px + env(safe-area-inset-bottom));
+  --measure: 40rem;
+  position: fixed; inset: 0; z-index: 6; display: grid; grid-template-rows: auto auto minmax(0, 1fr);
+  padding-bottom: var(--footer); background: var(--canvas); overflow: hidden;
+}
+
+/* Top bar: back, progress, skip. */
+.ob-bar {
+  display: flex; align-items: center; gap: var(--space-3); width: min(100%, calc(var(--measure) + 2 * var(--gutter))); margin-inline: auto;
+  padding: max(var(--space-2), env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) var(--space-1) calc(max(var(--gutter), env(safe-area-inset-left)) - 10px);
+}
+.onboarding-steps { display: flex; gap: 6px; flex: 1; justify-content: center; margin: 0; padding: 0; list-style: none; }
+.onboarding-steps li { width: 22px; height: 4px; border-radius: var(--radius-pill); background: var(--hairline-strong); transition: background-color var(--dur) var(--ease-out); }
+.onboarding-steps li.done { background: var(--text); }
+:root[data-theme='dark'] .onboarding-steps li.done { background: var(--accent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .onboarding-steps li.done { background: var(--accent); } }
+.ob-skip { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--muted); font-weight: 600; font-size: 0.875rem; cursor: pointer; }
+.ob-skip:hover { color: var(--text); }
+
+/* Aries stage: glow, soft floor shadow and a 3D tilt toward the pointer. */
+.ob-hero { position: relative; justify-self: center; width: var(--hero); height: var(--hero); perspective: 600px; display: grid; place-items: center; }
+.ob-hero > * { grid-area: 1 / 1; }
+.ob-hero-glow { width: 86%; height: 86%; border-radius: 50%; background: color-mix(in srgb, var(--accent) 30%, transparent); animation: glow-breathe 3.6s ease-in-out infinite alternate; }
+.ob-hero-shadow { align-self: end; width: 46%; height: 7%; border-radius: 50%; background: rgb(0 0 0 / .14); filter: blur(3px); }
+.ob-hero-mascot {
+  width: 100%; height: 100%; transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 260ms cubic-bezier(.16, 1, .3, 1); transform-style: preserve-3d;
+}
+.ob-hero-mascot .aries { width: 100%; }
+.ob-hero.celebrating .ob-hero-mascot { animation: hero-cheer 700ms cubic-bezier(.2, 1.5, .35, 1) both; }
+@keyframes glow-breathe { from { transform: scale(.92); opacity: .75; } to { transform: scale(1.04); opacity: 1; } }
+@keyframes hero-cheer { 0% { scale: .8; } 55% { scale: 1.18; } 100% { scale: 1.08; } }
+
+/* Step area: centred column, entering with a short directional 3D turn. */
+.ob-stage {
+  width: min(100% - 2 * var(--gutter), var(--measure)); margin-inline: auto; min-height: 0; display: flex; flex-direction: column; gap: var(--space-4);
+  padding-top: var(--space-2); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  animation: step-in-forward 420ms cubic-bezier(.16, 1, .3, 1) both;
+}
+.ob-stage[data-direction='back'] { animation-name: step-in-back; }
+@keyframes step-in-forward { from { opacity: 0; transform: perspective(900px) translateX(28px) rotateY(-10deg); } }
+@keyframes step-in-back { from { opacity: 0; transform: perspective(900px) translateX(-28px) rotateY(10deg); } }
+.ob-heading { display: grid; gap: 6px; }
+.ob-heading h1 { font-size: clamp(1.45rem, 2.6dvh + 0.9rem, 2.1rem); letter-spacing: -0.03em; line-height: 1.1; }
+.onboarding-lead { color: var(--muted); max-width: 52ch; font-size: 0.9375rem; }
+.ob-heading-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.ob-more { flex: none; min-height: 40px; padding: 0 12px; font-size: 0.8125rem; }
+
+/* Floating Continue: same size on every step, centred, above safe area and keyboard. */
+.ob-footer {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; display: flex; justify-content: center; pointer-events: none;
+  padding: var(--space-4) max(var(--gutter), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+  background: linear-gradient(transparent, var(--canvas) 45%);
+  transform: translate3d(0, calc(-1 * var(--keyboard-inset, 0px)), 0); transition: transform 240ms var(--ease-out);
+}
+.ob-continue {
+  pointer-events: auto; width: min(100%, 440px); min-height: 52px; height: 52px; border-radius: var(--radius-pill); font-size: 1rem;
+  box-shadow: 0 1px 2px rgb(16 24 40 / .08), 0 10px 26px rgb(16 24 40 / .16);
+}
+.ob-continue:active:not(:disabled) { transform: scale(.97); }
+
+/* Use step: two selectable cards. */
+.use-choices { display: grid; gap: var(--space-3); }
+@media (min-width: 600px) { .use-choices { grid-template-columns: 1fr 1fr; } }
+.use-choice {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3); padding: var(--space-4);
+  text-align: start; border: 1.5px solid var(--hairline-strong); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-spring), border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+}
+.use-choice:hover { border-color: var(--text-2); }
+.use-choice:active { transform: scale(.98); }
+.use-choice[aria-checked='true'] { border-color: var(--text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); }
+.use-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: var(--surface-2); color: var(--accent-text); }
+.use-text { display: grid; gap: 2px; }
+.use-text strong { font-size: 1.0625rem; }
+.use-text small { color: var(--muted); font-size: 0.8125rem; }
+.use-check {
+  position: absolute; top: 10px; right: 10px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent); opacity: 0; scale: .4; transition: opacity var(--dur) var(--ease-out), scale 320ms var(--ease-spring);
+}
+.use-choice[aria-checked='true'] .use-check { opacity: 1; scale: 1; }
+
+/* Fields: compact, two per row from 340px. */
+.ob-form { display: grid; gap: var(--space-3); }
+.ob-pair { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 340px) { .ob-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ob-form .field textarea { min-height: 72px; resize: none; }
+.logo-field { display: flex; align-items: center; gap: var(--space-3); }
+.logo-field img, .logo-empty { width: 60px; height: 60px; border-radius: var(--radius-md); object-fit: contain; background: var(--surface); border: var(--line) solid var(--hairline-strong); }
+.logo-field img { animation: logo-pop 420ms cubic-bezier(.2, 1.5, .35, 1) both; }
+@keyframes logo-pop { from { transform: scale(.5); opacity: 0; } }
+.logo-empty { display: grid; place-items: center; color: var(--muted); }
+.logo-field label { cursor: pointer; }
+.logo-hint { color: var(--muted); font-size: 0.8125rem; }
+.field-label small { color: var(--muted); font-weight: 400; margin-inline-start: 4px; }
+.field-error { color: var(--danger); font-size: 0.875rem; }
+
+/* Clients: one row per client (name and optional email side by side). */
+.client-rows { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.client-rows li { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); animation: rise-in 320ms var(--ease-out) both; }
+.client-rows input {
+  width: 100%; min-height: 46px; padding: 0 12px; border-radius: var(--radius-md); border: var(--line) solid var(--hairline-strong); background: var(--surface); color: var(--text);
+}
+.client-rows input:focus-visible { border-color: var(--text-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 22%, transparent); outline: none; }
+.ob-add { align-self: start; }
+
+/* Design step: the gallery takes the remaining height; cards size from it. */
+.onboarding[data-step='design'] .ob-stage { overflow: visible; }
+.design-gallery {
+  flex: 1; min-height: 0; display: flex; gap: var(--space-3); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+  padding: 4px 2px; scrollbar-width: none; justify-content: safe center;
+}
+.design-gallery::-webkit-scrollbar { display: none; }
+.design-card {
+  flex: none; height: 100%; aspect-ratio: 210 / 322; max-width: 82%; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; padding: 6px;
+  scroll-snap-align: center; text-align: center; border: 2px solid transparent; border-radius: var(--radius-lg); background: var(--surface); color: var(--text);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; animation: card-deal 520ms cubic-bezier(.2, 1.2, .35, 1) both;
+  transition: transform var(--dur-fast) var(--ease-spring), border-color var(--dur) var(--ease-out);
+}
+.design-card .pi { width: 100%; border-radius: 6px; align-self: start; }
+.design-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (hover: hover) { .design-card:hover:not([aria-checked='true']) { border-color: var(--hairline-strong); } }
+.design-card:active { transform: scale(.98); }
+.design-card[aria-checked='true'] { border-color: var(--accent); }
+.design-name { font-weight: 600; font-size: 0.875rem; }
+@keyframes card-deal { from { opacity: 0; transform: perspective(900px) translateY(26px) rotateX(18deg) scale(.94); } }
+.design-source { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.8125rem; }
+
+/* Loading: blank sheets with a light sweep, and a line that says what is happening. */
+.designs-loading { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.paper-loading { position: relative; overflow: hidden; cursor: default; background: var(--surface); border-color: var(--hairline); }
+.paper-loading span { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--text) 7%, transparent) 50%, transparent 70%); transform: translateX(-100%); animation: shimmer 1.3s linear infinite; }
+.loading-line { text-align: center; color: var(--muted); font-size: 0.875rem; animation: rise-in 300ms var(--ease-out) both; }
+
+/* Done: a larger Aries, the finished design dealt onto the table, and the summary. */
+.onboarding[data-step='done'] { --hero: clamp(72px, 20dvh, 180px); }
+.ob-done { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; gap: var(--space-4); text-align: center; padding-top: var(--space-2); }
+.ob-done-paper {
+  height: 100%; max-height: 300px; min-height: 0; aspect-ratio: 210 / 297; perspective: 900px;
+  animation: paper-deal 900ms cubic-bezier(.2, 1.2, .35, 1) 250ms both;
+}
+.ob-done-paper .pi { width: 100%; border-radius: 6px; transform: rotateX(8deg) rotateZ(-3deg); box-shadow: 0 20px 44px rgb(16 24 40 / .22); animation: paper-float 3.4s ease-in-out 1.2s infinite alternate; }
+@keyframes paper-deal { from { opacity: 0; transform: translateY(60px) rotateX(40deg) scale(.7); } }
+@keyframes paper-float { to { translate: 0 -6px; } }
+.ob-done .onboarding-lead { margin-inline: auto; }
+
+/* Celebration behind Aries: ring pulse, confetti burst, drawn check badge. */
+.celebration { position: relative; width: 100%; height: 100%; pointer-events: none; }
+.celebration-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--accent); animation: burst-ring 900ms var(--ease-out) both; }
+.confetti {
+  position: absolute; left: 50%; top: 50%; width: 8px; height: 12px; margin: -6px 0 0 -4px; border-radius: 2px; background: var(--c); opacity: 0;
+  animation: confetti-burst 1500ms cubic-bezier(.12, .7, .3, 1) var(--delay) both;
+}
+.confetti.shape-1 { width: 9px; height: 9px; border-radius: 50%; }
+.confetti.shape-2 { width: 5px; height: 14px; }
+.celebration-check { position: absolute; right: -8%; top: 2%; width: 30%; height: 30%; overflow: visible; z-index: 2; animation: check-pop 520ms cubic-bezier(.2, 1.6, .35, 1) 380ms both; }
+.celebration-check circle { fill: var(--positive); }
+.celebration-check path { fill: none; stroke: #fff; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: check-draw 380ms var(--ease-out) 700ms forwards; }
+@keyframes burst-ring { from { transform: scale(.4); opacity: .9; } to { transform: scale(2.2); opacity: 0; } }
+@keyframes confetti-burst {
+  0% { opacity: 1; transform: translate(0, 0) scale(.4) rotate(0); }
+  65% { opacity: 1; transform: translate(var(--x), var(--y)) scale(1) rotate(var(--spin)); }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 70px)) scale(.9) rotate(calc(var(--spin) * 1.6)); }
+}
+@keyframes check-pop { from { transform: scale(0) rotate(-30deg); } }
+@keyframes check-draw { to { stroke-dashoffset: 0; } }
+
+/* Short screens (small phones, landscape): smaller stage, tighter type, no lead line on tight steps. */
+@media (max-height: 640px) {
+  .onboarding { --hero: clamp(48px, 11dvh, 72px); --footer: calc(76px + env(safe-area-inset-bottom)); }
+  .ob-stage { gap: var(--space-3); }
+  .onboarding:not([data-step='use']):not([data-step='done']) .onboarding-lead { display: none; }
+  .ob-continue { height: 48px; min-height: 48px; }
+  .ob-footer { padding-top: var(--space-3); padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); }
+}
+@media (max-height: 440px) { .ob-hero:not(.celebrating) { display: none; } .ob-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ob-form > .logo-field { grid-column: 1 / -1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding *, .onboarding *::before, .onboarding *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  .confetti, .celebration-ring { display: none; }
+  .ob-hero-mascot { transform: none; }
+}

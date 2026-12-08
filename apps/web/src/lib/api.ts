@@ -1,0 +1,78 @@
+/* Typed, validated network boundary. Every response is checked at runtime before use. */
+
+export type Guard<T> = (value: unknown) => value is T;
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+const TIMEOUT_MS = 8000;
+
+interface Init { method: 'GET' | 'POST' | 'DELETE'; headers?: Record<string, string>; body?: string }
+
+async function request<T>(url: string, guard: Guard<T>, init: Init, signal?: AbortSignal): Promise<T> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const forward = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  signal?.addEventListener('abort', forward, {once: true});
+  try {
+    const response = await fetch(url, {...init, signal: controller.signal, cache: 'no-store', credentials: 'same-origin'});
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const body: unknown = await response.json();
+        if (isObject(body) && typeof body.detail === 'string') detail = body.detail;
+      } catch { /* Non-JSON error body: fall back to the status text below. */ }
+      throw new ApiError(detail || (response.status === 404 ? 'Not found' : 'Request failed'), response.status);
+    }
+    const value: unknown = response.status === 204 ? undefined : await response.json();
+    if (!guard(value)) throw new ApiError('Unexpected response from the server', 502);
+    return value;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (signal?.aborted) throw error;
+    throw new ApiError(navigator.onLine ? 'The service did not respond. Try again.' : 'You are offline.', 0);
+  } finally {
+    window.clearTimeout(timer);
+    signal?.removeEventListener('abort', forward);
+  }
+}
+
+export function getJson<T>(url: string, guard: Guard<T>, signal?: AbortSignal): Promise<T> {
+  return request(url, guard, {method: 'GET'}, signal);
+}
+
+export function postJson<T>(url: string, body: unknown, guard: Guard<T>, signal?: AbortSignal): Promise<T> {
+  return request(url, guard, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}, signal);
+}
+
+export function privateJson<T>(url: string, token: string, method: Init['method'], guard: Guard<T>, signal: AbortSignal, body?: unknown): Promise<T> {
+  const headers = {Authorization: 'Bearer ' + token, 'X-Vayad-Workspace': 'personal'};
+  return request(url, guard, body === undefined ? {method, headers} : {
+    method, headers: {...headers, 'Content-Type': 'application/json'}, body: JSON.stringify(body),
+  }, signal);
+}
+
+export function isAbort(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
+
+/* ---- Small structural validators ----------------------------------------------------- */
+
+export function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+export const isString = (value: unknown): value is string => typeof value === 'string';
+export const isInt = (value: unknown): value is number => Number.isSafeInteger(value);
+export const isDecimal = (value: unknown): value is string => typeof value === 'string' && /^-?\d{1,16}(\.\d{1,2})?$/.test(value);
+export function hasFields(value: unknown, fields: Record<string, (v: unknown) => boolean>): value is Record<string, unknown> {
+  return isObject(value) && Object.entries(fields).every(([key, check]) => check(value[key]));
+}
+export function isArrayOf<T>(value: unknown, item: (v: unknown) => v is T): value is T[] {
+  return Array.isArray(value) && value.every(item);
+}
+export const nullable = (check: (v: unknown) => boolean) => (value: unknown) => value === null || check(value);

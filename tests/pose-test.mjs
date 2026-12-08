@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {poseAt,motions,expressions} from '../public/mascot.js';
+import {poseAt,motions,expressions} from '../src/mascot.ts';
 assert.equal(Object.keys(motions).length,13);assert.equal(expressions.length,16);
 for(const [name,[duration]] of Object.entries(motions)){
  const initial=poseAt(name,0),final=poseAt(name,duration);

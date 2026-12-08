@@ -4,6 +4,7 @@ import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
+from struct import unpack
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("branding", ROOT / "tools/prepare-branding.py")
@@ -15,7 +16,13 @@ class OriginalAssets(unittest.TestCase):
         entries = branding.read_packages()
         self.assertEqual(len(entries), 122)
         selected = branding.runtime_assets(entries)
-        self.assertEqual(len(selected), 45)
+        self.assertEqual(len(selected), 46)
+        favicon = selected["favicon.ico"]
+        original = next(data for kind, name, data in entries
+                        if kind == "icons" and name == "android/res/mipmap-mdpi/ic_launcher.png")
+        self.assertEqual(unpack("<HHHBBBBHHII", favicon[:22]),
+                         (0, 1, 1, 48, 48, 0, 0, 1, 32, len(original), 22))
+        self.assertEqual(favicon[22:], original)
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             for name in [branding.ICON, *(p[0] for p in branding.PARTS)]:

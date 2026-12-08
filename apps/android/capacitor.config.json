@@ -1,0 +1,14 @@
+{
+  "appId": "com.nasrinai.vayad",
+  "appName": "Vayad",
+  "webDir": "www",
+  "server": {
+    "hostname": "vayad.nasrinai.com",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "resolveServiceWorkerRequests": false,
+    "allowMixedContent": false
+  }
+}

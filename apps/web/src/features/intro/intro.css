@@ -1,0 +1,85 @@
+/* Startup intro, centred on Aries. Timeline (ms): Vayad logo rises 0–750 · Aries pops in front
+   420–1100 · channel logos zoom in one by one around the circle 900–2100, each with a halo pulse ·
+   wordmark 1300–1850 · exit at 3200. Transform/opacity only; everything is still and visible under
+   reduced motion. */
+.intro {
+  --hero: min(300px, 76vw);
+  --ring-ink: #111318;
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: hidden;
+  background: var(--canvas); color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  animation: intro-fade-out 420ms var(--ease-out) both paused;
+}
+/* Halo pulse behind each logo: black in light mode, Vayad yellow in dark mode (owner direction). */
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .intro { --ring-ink: var(--accent); } }
+:root[data-theme='dark'] .intro { --ring-ink: var(--accent); }
+.intro.leaving { animation-play-state: running; pointer-events: none; }
+
+.intro-stage { display: grid; justify-items: center; gap: 28px; perspective: 900px; }
+.intro.leaving .intro-stage { animation: intro-lift 420ms var(--ease-out) both; }
+
+.intro-hero { position: relative; width: var(--hero); aspect-ratio: 1; display: grid; place-items: center; transform-style: preserve-3d; }
+.intro-hero > * { grid-area: 1 / 1; }
+
+/* Backdrop: the approved Vayad logo, masked to an app-icon shape, rising from depth. */
+.intro-logo {
+  width: 58%; height: auto; aspect-ratio: 1; border-radius: 23%; translate: 0 -9%;
+  box-shadow: 0 18px 44px rgba(16, 24, 40, .16); opacity: 0;
+  animation: logo-rise 760ms cubic-bezier(.2, 1.2, .35, 1) 0ms forwards;
+}
+/* Aries in front, slightly low so the logo frames it from behind. */
+.intro-mascot {
+  position: relative; width: 52%; height: auto; aspect-ratio: 1; object-fit: contain; translate: 0 16%; opacity: 0;
+  filter: drop-shadow(0 10px 14px rgba(16, 24, 40, .18));
+  animation: mascot-pop 700ms cubic-bezier(.2, 1.45, .35, 1) 420ms forwards, mascot-bob 1.9s ease-in-out 1150ms infinite alternate;
+}
+/* Channel logos around Aries. Each sits at its angle on the circle and zooms in after the one
+   before it; the circle then drifts slowly while every chip counter-turns to stay upright. */
+.intro-orbit {
+  position: relative; width: 100%; height: 100%; margin: 0; padding: 0; list-style: none;
+  animation: orbit-turn 4s cubic-bezier(.3, .1, .3, 1) 900ms both;
+}
+.intro-orbit li {
+  --angle: calc(360deg / var(--n) * var(--i));
+  --at: calc(900ms + var(--i) * 120ms);
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+  transform: rotate(var(--angle)) translateY(calc(var(--hero) * -.47)) rotate(calc(-1 * var(--angle)));
+}
+.intro-chip, .intro-halo { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; border-radius: 13px; }
+.intro-chip {
+  display: grid; place-items: center; background: var(--surface); border: var(--line) solid var(--hairline-strong); box-shadow: var(--shadow-float);
+  color: var(--text); opacity: 0; scale: 0;
+  animation: chip-zoom 560ms cubic-bezier(.2, 1.55, .35, 1) var(--at) forwards, chip-counter 4s cubic-bezier(.3, .1, .3, 1) 900ms both;
+}
+.intro-halo { border: 1.5px solid var(--ring-ink); opacity: 0; scale: .6; animation: halo-pulse 620ms var(--ease-out) var(--at) forwards; }
+.intro-brand { display: grid; justify-items: center; gap: 4px; text-align: center; opacity: 0; animation: brand-up 560ms var(--ease-out) 1300ms forwards; }
+.intro-brand strong { font-size: 2.25rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; }
+.intro-brand span { color: var(--text-2); font-size: 0.9375rem; max-width: 30ch; }
+.intro-brand small { color: var(--muted); font-size: 0.75rem; }
+
+@keyframes logo-rise {
+  from { opacity: 0; transform: translateZ(-320px) rotateX(38deg) scale(.6); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mascot-pop {
+  from { opacity: 0; transform: translateY(34px) rotateY(-50deg) scale(.4); }
+  60% { opacity: 1; transform: translateY(-8px) rotateY(10deg) scale(1.08); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mascot-bob { from { transform: none; } to { transform: translateY(-5px); } }
+@keyframes orbit-turn { from { rotate: -24deg; } to { rotate: 12deg; } }
+@keyframes chip-counter { from { rotate: 24deg; } to { rotate: -12deg; } }
+@keyframes chip-zoom { 0% { opacity: 0; scale: 0; } 45% { opacity: 1; scale: 1.42; } 72% { scale: .92; } 100% { opacity: 1; scale: 1; } }
+@keyframes halo-pulse { 0% { opacity: 0; scale: .6; } 30% { opacity: .55; } 100% { opacity: 0; scale: 2.1; } }
+@keyframes brand-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes intro-lift { to { opacity: 0; transform: scale(1.08); } }
+@keyframes intro-fade-out { to { opacity: 0; } }
+
+@media (min-width: 900px) and (min-height: 760px) { .intro { --hero: 380px; } }
+@media (max-height: 560px) { .intro { --hero: min(220px, 60vh); } .intro-stage { gap: 12px; } .intro-brand span, .intro-brand small { display: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro *, .intro *::before, .intro *::after { animation: none !important; }
+  .intro-logo, .intro-mascot, .intro-chip, .intro-brand { opacity: 1; }
+  .intro-halo { display: none; }
+  .intro-chip { scale: 1; }
+}

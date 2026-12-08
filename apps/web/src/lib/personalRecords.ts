@@ -1,0 +1,52 @@
+import type {components} from '../schema';
+import {workspace} from '../utils/supabase/client';
+import {ApiError, isObject, privateJson, type Guard} from './api';
+
+export async function assertPersonalSession(owner: string, signal: AbortSignal): Promise<string> {
+  signal.throwIfAborted();
+  const session = await workspace?.auth.getSession();
+  signal.throwIfAborted();
+  const current = session?.data.session;
+  if (session?.error || current?.user.id !== owner || !current.access_token) {
+    throw new ApiError('Sign in again to access your personal workspace.', 401);
+  }
+  return current.access_token;
+}
+
+export async function personalRequest<T>(owner: string, path: string, method: 'GET' | 'POST' | 'DELETE',
+  guard: Guard<T>, signal: AbortSignal, body?: unknown): Promise<T> {
+  const token = await assertPersonalSession(owner, signal);
+  const value = await privateJson(path, token, method, guard, signal, body);
+  await assertPersonalSession(owner, signal);
+  return value;
+}
+
+export const isUuid = (value: unknown): value is string => typeof value === 'string' &&
+  /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+
+type Page = components['schemas']['PersonalRecordsPage'];
+const sections = ['drafts', 'clients', 'recurring_drafts', 'recurring_runs', 'privacy_requests', 'business_profile'] as const satisfies readonly Page['section'][];
+
+export async function collectPersonalRecords(owner: string, signal: AbortSignal) {
+  const records: Partial<Record<Page['section'], Page['records']>> = {};
+  let bytes = 0;
+  for (const section of sections) {
+    const rows: Page['records'] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Page = await personalRequest(owner,
+        '/api/v1/personal/records/' + section + (cursor ? '?after=' + encodeURIComponent(cursor) : ''), 'GET',
+        (value): value is Page => isObject(value) && value.version === 2 && value.section === section &&
+          Array.isArray(value.records) && value.records.length <= 5 &&
+          value.records.every(record => isObject(record) && record.section === section) &&
+          (value.next_after === null || (isUuid(value.next_after) && (!cursor || value.next_after > cursor) && value.records.length > 0)),
+        signal);
+      bytes += new Blob([JSON.stringify(page.records)]).size;
+      if (bytes > 64 * 1024 * 1024) throw new ApiError('Use the privacy request form for a larger export.', 413);
+      rows.push(...page.records);
+      cursor = page.next_after;
+    } while (cursor);
+    records[section] = rows;
+  }
+  return {version: 2, exported_at: new Date().toISOString(), ...records};
+}

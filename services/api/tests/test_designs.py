@@ -1,0 +1,231 @@
+"""Premium design generation: privacy of the brief, validation of model output, fallbacks."""
+from __future__ import annotations
+
+import http.client
+import json
+from unittest.mock import DEFAULT, MagicMock
+from uuid import UUID
+
+import psycopg
+import pytest
+from pydantic import ValidationError
+
+from services.api.designs import (
+    BUILT_IN,
+    OPENROUTER_URL,
+    DesignBrief,
+    Shape,
+    TemplateSpec,
+    _default_post,
+    built_in,
+    generate,
+    openrouter_designs,
+)
+
+ENV = {"VAYAD_OPENROUTER_API_KEY": "sk-or-test"}
+DB = "postgresql://vayad_design_api@quota.example.test/postgres"
+QUOTA_ENV = ENV | {"VAYAD_DESIGN_QUOTA_DATABASE_URL": DB}
+BRIEF = DesignBrief(use="business", category="consulting", style="classic", palette_hint=["#0A2540", "#E8C25A"], count=2)
+REQUESTER = "9fac90d0-c0b8-44f5-91e2-647a898b09ac"
+ATTEMPT = UUID("93000000-0000-4000-8000-000000000010")
+
+
+def reply(designs: list[object]) -> bytes:
+    content = "Here you go:\n" + json.dumps({"designs": designs})
+    return json.dumps({"choices": [{"message": {"content": content}}]}).encode()
+
+
+def good_design() -> dict[str, object]:
+    spec = BUILT_IN["emerald"].model_dump()
+    spec["shapes"] = [{"zone": "header", "d": "M0 0 L100 0 L100 60 C70 80 30 40 0 70 Z", "fill": "metal", "opacity": 0.9}]
+    return spec
+
+
+@pytest.fixture
+def quota_db(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    connection = MagicMock()
+    session = connection.__enter__.return_value
+    result = session.execute.return_value.fetchone
+    result.return_value = ("allowed", ATTEMPT)
+    result.side_effect = lambda: (True,) if "session_user" in session.execute.call_args.args[0] else DEFAULT
+    monkeypatch.setattr(psycopg, "connect", MagicMock(return_value=connection))
+    return connection
+
+
+def test_provider_configuration_alone_cannot_run_a_paid_attempt() -> None:
+    def post(*_: object) -> bytes:
+        raise AssertionError("provider called without a durable quota")
+
+    result = generate(BRIEF, requester=REQUESTER, post=post, env=ENV)
+    assert result.source == "built_in" and result.designs == built_in(BRIEF)
+
+
+def test_invalid_quota_connection_never_contacts_database_or_provider(quota_db: MagicMock) -> None:
+    post = MagicMock()
+    result = generate(
+        BRIEF, requester=REQUESTER, post=post,
+        env=QUOTA_ENV | {"VAYAD_DESIGN_QUOTA_DATABASE_URL": DB + "?application_name=fixture"},
+    )
+    assert result.source == "built_in"
+    quota_db.__enter__.assert_not_called()
+    post.assert_not_called()
+
+
+def test_brief_sent_to_openrouter_contains_no_business_details(quota_db: MagicMock) -> None:
+    sent: dict[str, object] = {}
+
+    def post(url: str, body: bytes, headers: dict[str, str], timeout: float) -> bytes:
+        quota_db.__exit__.assert_called_once_with(None, None, None)
+        sent["url"], sent["body"], sent["headers"] = url, json.loads(body), headers
+        return reply([good_design(), good_design()])
+
+    result = generate(BRIEF, requester=REQUESTER, post=post, env=QUOTA_ENV)
+    assert result.source == "openrouter" and len(result.designs) == 2
+    assert sent["url"] == "https://openrouter.ai/api/v1/chat/completions"
+    body = sent["body"]
+    assert isinstance(body, dict)
+    user_message = json.loads(body["messages"][1]["content"])
+    assert user_message == {"count": 2, "use": "business", "category": "consulting", "style": "classic",
+                            "palette_hint": ["#0A2540", "#E8C25A"]}
+    assert body["models"] == ["anthropic/claude-sonnet-5.5", "openai/gpt-4o"]
+    assert "model" not in body
+    assert body["provider"] == {"data_collection": "deny", "zdr": True}
+    headers = sent["headers"]
+    assert isinstance(headers, dict) and set(headers) == {"Authorization", "Content-Type", "X-Title"}
+    execute = quota_db.__enter__.return_value.execute
+    execute.assert_any_call("select * from vayad_private.reserve_design_generation(%s)", (UUID(REQUESTER),))
+    execute.assert_any_call("select vayad_private.record_design_generation(%s, %s)", (ATTEMPT, True))
+
+
+def test_invalid_generated_designs_are_discarded_and_failures_fall_back(quota_db: MagicMock) -> None:
+    evil = good_design() | {"shapes": [{"zone": "header", "d": "M0 0 L10 10 <script>"}]}
+    text = good_design() | {"name": "Call 0917 555 1234"}
+    kept = openrouter_designs(BRIEF.model_copy(update={"count": 3}), key="k",
+                              post=lambda *_: reply([evil, text, good_design()]))
+    assert len(kept) == 1
+    not_a_list = json.dumps({"choices": [{"message": {"content": '{"designs": "nope"}'}}]}).encode()
+    for broken in (lambda *_: reply([evil]), lambda *_: b"not json", lambda *_: not_a_list):
+        result = generate(BRIEF, requester=REQUESTER, post=broken, env=QUOTA_ENV)
+        assert result.source == "built_in" and len(result.designs) == 2
+    assert quota_db.__exit__.call_count == 6
+
+
+def test_no_key_or_guest_uses_the_built_in_collection(quota_db: MagicMock) -> None:
+    def boom(*_: object) -> bytes:
+        raise AssertionError("must not call OpenRouter")
+
+    assert generate(BRIEF, requester=REQUESTER, post=boom, env={}).source == "built_in"
+    assert generate(BRIEF, requester=None, post=boom, env=QUOTA_ENV).source == "built_in"
+    quota_db.__enter__.assert_not_called()
+
+
+@pytest.mark.parametrize("row", [("account_limit", None), ("service_limit", None), ("disabled", None),
+                                 ("circuit_open", None), ("allowed", None), (None, None), (True, None), None])
+def test_quota_must_explicitly_allow_generation(quota_db: MagicMock, row: object) -> None:
+    quota_db.__enter__.return_value.execute.return_value.fetchone.return_value = row
+
+    def post(*_: object) -> bytes:
+        raise AssertionError("provider called without quota approval")
+
+    result = generate(BRIEF, requester=REQUESTER, post=post, env=QUOTA_ENV)
+    assert result.source == "built_in" and result.designs == built_in(BRIEF)
+    assert ("limit reached for this hour" in result.note) is (row == ("account_limit", None))
+
+
+def test_quota_commit_failure_does_not_call_provider(quota_db: MagicMock, caplog: pytest.LogCaptureFixture) -> None:
+    quota_db.__exit__.side_effect = psycopg.OperationalError("sensitive database error")
+
+    def post(*_: object) -> bytes:
+        raise AssertionError("provider called after failed quota commit")
+
+    result = generate(BRIEF, requester=REQUESTER, post=post, env=QUOTA_ENV)
+    assert result.source == "built_in" and result.designs == built_in(BRIEF)
+    assert "sensitive database error" not in caplog.text
+
+
+def test_baseline_without_quota_schema_cannot_call_provider(quota_db: MagicMock) -> None:
+    quota_db.__enter__.return_value.execute.side_effect = psycopg.errors.UndefinedFunction()
+    provider = MagicMock()
+    result = generate(BRIEF, requester=REQUESTER, post=provider, env=QUOTA_ENV)
+    assert result.source == "built_in"
+    provider.assert_not_called()
+
+
+@pytest.mark.parametrize(("setting", "expected"), [
+    (" anthropic/claude-sonnet-5.5 , openai/gpt-4o ", ["anthropic/claude-sonnet-5.5", "openai/gpt-4o"]),
+    ("anthropic/claude-sonnet-5.5", ["anthropic/claude-sonnet-5.5"]),
+])
+def test_model_settings_cannot_override_privacy_policy(
+    quota_db: MagicMock, setting: str, expected: list[str],
+) -> None:
+    provider = MagicMock(return_value=reply([good_design()]))
+    config = QUOTA_ENV | {"VAYAD_OPENROUTER_MODELS": setting}
+    assert generate(BRIEF, requester=REQUESTER, post=provider, env=config).source == "openrouter"
+    assert quota_db.__exit__.call_count == 2
+    body = json.loads(provider.call_args.args[1])
+    assert body["models"] == expected
+    assert body["provider"] == {"data_collection": "deny", "zdr": True}
+
+
+@pytest.mark.parametrize("setting", [
+    "a/b",
+    "a/b,,c/d",
+    "a/b?query=x",
+    "openai/gpt-4o,anthropic/claude-sonnet-5.5",
+    "openai/gpt-4o,openai/gpt-4o",
+])
+def test_unapproved_model_config_spends_no_quota(quota_db: MagicMock, setting: str) -> None:
+    provider = MagicMock()
+    config = QUOTA_ENV | {"VAYAD_OPENROUTER_MODELS": setting}
+    assert generate(BRIEF, requester=REQUESTER, post=provider, env=config).source == "built_in"
+    quota_db.__enter__.assert_not_called()
+    provider.assert_not_called()
+
+
+def test_provider_transport_does_not_follow_redirects(monkeypatch: pytest.MonkeyPatch) -> None:
+    connection = MagicMock()
+    connection.getresponse.return_value.__enter__.return_value.status = 307
+    monkeypatch.setattr("services.api.designs.HTTPSConnection", MagicMock(return_value=connection))
+
+    with pytest.raises(ValueError, match="Unexpected design provider status"):
+        _default_post(OPENROUTER_URL, b"{}", {"Authorization": "Bearer fake"}, 5.0)
+
+    connection.request.assert_called_once()
+    connection.close.assert_called_once()
+
+
+@pytest.mark.parametrize("d", ["L0 0 L1 1", "M0 0 L500 0", "M0 0 L1e3 1", "M0 0 url(x)", "M" + " 1" * 401])
+def test_shape_paths_are_bounded_vector_commands_only(d: str) -> None:
+    with pytest.raises(ValidationError):
+        Shape(zone="header", d=d)
+
+
+def test_built_in_collection_follows_category_style_and_brand_colour() -> None:
+    designs = built_in(BRIEF)
+    assert [d.name for d in designs] == ["Imperial Navy", "Azure Crest"]
+    assert designs[0].palette.primary == "#0A2540"  # darkest logo colour carries the bands
+    assert built_in(BRIEF.model_copy(update={"style": "minimal", "count": 1}))[0].name == "Minimal Luxe"
+    every_style = {d.name for style in ("classic", "modern", "bold", "minimal")
+                   for d in built_in(BRIEF.model_copy(update={"style": style, "count": 3}))}
+    assert every_style == {d.name for d in BUILT_IN.values()}  # "More styles" reaches the whole collection
+    light_only = built_in(BRIEF.model_copy(update={"palette_hint": ["#FFFFFF"]}))
+    assert light_only[0].palette.primary == BUILT_IN["imperial"].palette.primary
+    assert all(isinstance(d, TemplateSpec) for d in built_in(DesignBrief(use="personal", category="personal", palette_hint=[], count=3)))
+
+
+@pytest.mark.parametrize("failure", [ConnectionResetError("reset"), http.client.IncompleteRead(b""), TimeoutError("slow")])
+def test_transport_failures_fall_back_to_the_built_in_collection(
+    failure: Exception, quota_db: MagicMock,
+) -> None:
+    def post(url: str, body: bytes, headers: dict[str, str], timeout: float) -> bytes:
+        quota_db.__exit__.assert_called_once_with(None, None, None)
+        assert timeout < 20
+        raise failure
+
+    transport = MagicMock(side_effect=post)
+    result = generate(BRIEF, requester=REQUESTER, post=transport, env=QUOTA_ENV)
+    transport.assert_called_once()
+    assert result.source == "built_in" and len(result.designs) == 2
+    quota_db.__enter__.return_value.execute.assert_any_call(
+        "select vayad_private.record_design_generation(%s, %s)", (ATTEMPT, False),
+    )

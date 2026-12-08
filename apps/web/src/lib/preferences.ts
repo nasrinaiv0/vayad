@@ -1,0 +1,122 @@
+import {useCallback, useLayoutEffect, useSyncExternalStore} from 'react';
+import {isCountry, isDraftCurrency, isLanguage} from './markets';
+
+/* Device-local display preferences. Nothing here is sent to a server. */
+
+export type Theme = 'system' | 'light' | 'dark';
+export type TextSize = 'default' | 'large' | 'larger';
+export type HomeCurrency = string;
+export type Corners = 'default' | 'squircle';
+export type InvoiceRange = 'all' | '30' | '90';
+/** 'nunito' is Vayad's default typeface; 'system' uses the device font. */
+export type DisplayFont = 'nunito' | 'system';
+export const PAYMENT_TERMS = [7, 14, 30, 60] as const;
+
+export interface Preferences {
+  theme: Theme;
+  textSize: TextSize;
+  font: DisplayFont;
+  glass: boolean;
+  homeCurrency: HomeCurrency;
+  country: string;
+  language: string;
+  paymentTermsDays: typeof PAYMENT_TERMS[number];
+  invoiceRange: InvoiceRange;
+  inAppAlerts: boolean;
+  paymentReminders: boolean;
+  showOutstanding: boolean;
+  corners: Corners;
+  /** Startup animation when Vayad opens (once per browser session). */
+  intro: boolean;
+  /** Soft interface sounds (onboarding, celebrations). Synthesised on the device; nothing is downloaded. */
+  sounds: boolean;
+}
+
+const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', font: 'nunito', glass: true, homeCurrency: 'PHP', country: 'PH', language: 'en', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, corners: 'default', intro: true, sounds: true};
+const THEME_KEY = 'vayad.appearance'; // kept from the previous release so saved themes survive
+const KEY = 'vayad.preferences';
+const listeners = new Set<() => void>();
+
+function read(): Preferences {
+  const result = {...DEFAULTS};
+  try {
+    const theme = localStorage.getItem(THEME_KEY);
+    if (theme === 'light' || theme === 'dark') result.theme = theme;
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const stored: unknown = JSON.parse(raw);
+      if (stored && typeof stored === 'object') {
+        const s = stored as Partial<Record<keyof Preferences, unknown>>;
+        if (s.textSize === 'large' || s.textSize === 'larger' || s.textSize === 'default') result.textSize = s.textSize;
+        // 'geist' was the previous default's stored value; it now means the default typeface.
+        if (s.font === 'nunito' || s.font === 'geist') result.font = 'nunito';
+        else if (s.font === 'system') result.font = 'system';
+        if (typeof s.glass === 'boolean') result.glass = s.glass;
+        if (isDraftCurrency(s.homeCurrency)) result.homeCurrency = s.homeCurrency;
+        if (isCountry(s.country)) result.country = s.country;
+        if (isLanguage(s.language)) result.language = s.language;
+        if (s.paymentTermsDays === 7 || s.paymentTermsDays === 14 || s.paymentTermsDays === 30 || s.paymentTermsDays === 60) result.paymentTermsDays = s.paymentTermsDays;
+        if (s.invoiceRange === 'all' || s.invoiceRange === '30' || s.invoiceRange === '90') result.invoiceRange = s.invoiceRange;
+        if (typeof s.inAppAlerts === 'boolean') result.inAppAlerts = s.inAppAlerts;
+        if (typeof s.paymentReminders === 'boolean') result.paymentReminders = s.paymentReminders;
+        if (typeof s.showOutstanding === 'boolean') result.showOutstanding = s.showOutstanding;
+        if (s.corners === 'squircle' || s.corners === 'default') result.corners = s.corners;
+        if (typeof s.intro === 'boolean') result.intro = s.intro;
+        if (typeof s.sounds === 'boolean') result.sounds = s.sounds;
+      }
+    }
+  } catch { /* Storage can be unavailable in private sessions: defaults apply. */ }
+  return result;
+}
+
+let snapshot = read();
+
+export function displayLocale(): string {
+  if (snapshot.language === 'en' && snapshot.country === 'PH') return 'en-US';
+  return Intl.DateTimeFormat.supportedLocalesOf([
+    `${snapshot.language}-${snapshot.country}`, snapshot.language, 'en-US',
+  ])[0] ?? 'en-US';
+}
+
+export function setPreference<K extends keyof Preferences>(key: K, value: Preferences[K]): void {
+  snapshot = {...snapshot, [key]: value};
+  try {
+    if (key === 'theme') localStorage.setItem(THEME_KEY, String(value));
+    const {theme: _theme, ...rest} = snapshot;
+    localStorage.setItem(KEY, JSON.stringify(rest));
+  } catch { /* The preference still applies for this visit. */ }
+  listeners.forEach(fn => fn());
+}
+
+export function resetPreferences(): Preferences {
+  try {
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(THEME_KEY);
+  } catch { /* ignore */ }
+  snapshot = {...DEFAULTS};
+  listeners.forEach(fn => fn());
+  return snapshot;
+}
+
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function usePreferences(): [Preferences, typeof setPreference] {
+  const value = useSyncExternalStore(subscribe, () => snapshot, () => DEFAULTS);
+  return [value, useCallback(setPreference, [])];
+}
+
+/** Applies theme, text size and glass preferences to the document root. */
+export function useApplyPreferences(): void {
+  const [prefs] = usePreferences();
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = prefs.theme;
+    root.dataset.textSize = prefs.textSize;
+    root.dataset.font = prefs.font;
+    root.dataset.glass = prefs.glass ? 'on' : 'off';
+    root.dataset.corners = prefs.corners;
+  }, [prefs.theme, prefs.textSize, prefs.font, prefs.glass, prefs.corners]);
+}
