@@ -217,12 +217,9 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 
 /* ---- Share ------------------------------------------------------------------------------------------ */
 .share-file { display: flex; align-items: center; gap: 12px; padding-bottom: 4px; }
-.format-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.format-grid button { min-height: var(--control); border: 0; border-radius: var(--radius-md); background: var(--surface-2); font-weight: 600; font-size: 0.875rem; display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; }
-.format-grid button[aria-checked='true'] { background: var(--accent); color: var(--on-accent); }
-.format-grid button:disabled { opacity: .6; }
-.format-grid .soon { margin: 0 0 0 4px; }
-.share-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
+.share-pdf { gap: 8px; margin-top: 4px; }
+.share-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 4px; }
+@media (max-width: 380px) { .share-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .share-target { width: 100%; display: grid; justify-items: center; gap: 6px; padding: 4px 0; border: 0; background: transparent; text-decoration: none; font-size: 0.78rem; color: var(--text); border-radius: var(--radius-md); }
 .share-target:disabled { opacity: .45; }
 .share-icon { width: 52px; height: 52px; border-radius: var(--radius-lg); display: grid; place-items: center; color: #fff; transition: transform var(--dur-fast) var(--ease-spring); }

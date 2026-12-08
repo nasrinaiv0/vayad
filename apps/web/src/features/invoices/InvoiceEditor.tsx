@@ -13,7 +13,7 @@ import {emptyParty, type SnapshotFields} from '../../lib/snapshotFields';
 import {useWorkspaceData} from '../../lib/workspace';
 import {DraftFields} from './DraftFields';
 import {privateStorageConfigured, saveDraft} from '../account/privateWorkspace';
-import {ShareDialog} from '../share/ShareDialog';
+import {printDocument, ShareDialog} from '../share/ShareDialog';
 import {useToast} from '../../components/ui/Toast';
 import {type PaperLine} from './InvoicePaper';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
@@ -324,7 +324,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
       beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
     <div className="button-row stretch">
       <button type="button" className="button primary" disabled={saving || !ready} onClick={onShare}><Icon as={Share2} size={18}/>Share estimate</button>
-      <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => { close(); window.setTimeout(() => window.print(), 50); }}><Icon as={Printer} size={18}/>Print estimate</button>
+      <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => { close(); window.setTimeout(() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate'), 50); }}><Icon as={Printer} size={18}/>Print estimate</button>
       {user && privateStorageConfigured && (completeEnabled || legacySave) && <button type="button" className="button secondary"
         disabled={saving || saved || !ready || conflict || confirmation !== null} onClick={() => void run('save')}>
         <Icon as={CloudUpload} size={18}/>{saved ? 'Saved to workspace' : 'Save private draft'}</button>}
