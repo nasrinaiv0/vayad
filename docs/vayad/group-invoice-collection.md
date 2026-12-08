@@ -130,7 +130,7 @@ for the UI. PR #24 remains a separate review of Group Collection. After an
 authorized source merge of PR #22, verify both new heads against `main` and
 retarget PR #24 to it before the Group Collection release decision.
 
-The refreshed combined checkout passed 260 Python tests, strict Python and
+The refreshed combined checkout passed 262 Python tests, strict Python and
 TypeScript checks, and contract regeneration. The previous combined checkout
 passed 230 Python tests and PostgreSQL 17.12 Group
 Collection SQL tests on a fresh install and a restored synthetic 009 database

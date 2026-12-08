@@ -40,7 +40,10 @@ insert into public.payment_allocations(workspace_id,invoice_id,payment_id,kind,a
 values ('98600000-0000-4000-8000-000000000001','98600000-0000-4000-8000-000000000003','portal-fixture','payment',1500);
 
 do $$ begin
-  if has_function_privilege('authenticated','vayad_private.read_invoice_portal_link(text)','execute')
+  if has_function_privilege('authenticated','vayad_private.lookup_invoice_portal_link(text)','execute')
+     or has_function_privilege('anon','vayad_private.lookup_invoice_portal_link(text)','execute')
+     or has_function_privilege('vayad_payment_portal_api','vayad_private.read_invoice_portal_link(text)','execute')
+     or has_function_privilege('authenticated','vayad_private.read_invoice_portal_link(text)','execute')
      or has_function_privilege('anon','vayad_private.read_invoice_portal_link(text)','execute')
      or has_table_privilege('vayad_payment_portal_api','public.portal_links','select') then
     raise exception 'Portal privileges allow bypass';
@@ -76,18 +79,26 @@ begin
     raise exception 'Read-only workspace member could revoke the link';
   exception when insufficient_privilege then null; end;
 
-  projection := vayad_private.read_invoice_portal_link(repeat('a',64));
+  projection := vayad_private.lookup_invoice_portal_link(repeat('a',64))->'invoice';
   if projection->>'outstanding_minor' is distinct from '8500'
       or projection->>'invoice_number' is distinct from 'INV-0020'
       or projection - array['business_name','invoice_number','currency','due_date',
                               'outstanding_minor','expires_at'] <> '{}'::jsonb
-      or vayad_private.read_invoice_portal_link(repeat('b',64)) is not null
-      or vayad_private.read_invoice_portal_link(repeat('d',64)) is not null then
+      or (vayad_private.lookup_invoice_portal_link(repeat('b',64))->>'status') is distinct from 'missing'
+      or (vayad_private.lookup_invoice_portal_link(repeat('d',64))->>'status') is distinct from 'missing' then
     raise exception 'Incorrect or overbroad public invoice projection';
+  end if;
+  for attempt in 1..29 loop
+    if (vayad_private.lookup_invoice_portal_link(repeat('a',64))->>'status') is distinct from 'available' then
+      raise exception 'A recognized link was limited before its allowance';
+    end if;
+  end loop;
+  if (vayad_private.lookup_invoice_portal_link(repeat('a',64))->>'status') is distinct from 'limited' then
+    raise exception 'Recognized link exceeded its per-window allowance';
   end if;
   perform vayad_private.revoke_invoice_portal_link(ws,owner,owner_session,'aal1',invoice,request_id);
   perform vayad_private.revoke_invoice_portal_link(ws,owner,owner_session,'aal1',invoice,request_id);
-  if vayad_private.read_invoice_portal_link(repeat('a',64)) is not null then
+  if (vayad_private.lookup_invoice_portal_link(repeat('a',64))->>'status') is distinct from 'missing' then
     raise exception 'Revoked portal link remained accessible';
   end if;
   begin
@@ -138,7 +149,31 @@ do $$ begin
 end $$;
 reset role;
 
+set local role vayad_payment_portal_api;
+do $$
+declare
+  status text;
+  seen_limited boolean := false;
+begin
+  for attempt in 1..601 loop
+    status := vayad_private.lookup_invoice_portal_link(
+      encode(sha256(convert_to('missing synthetic ' || attempt::text,'UTF8')),'hex')
+    )->>'status';
+    if status = 'limited' then
+      seen_limited := true;
+    elsif status is distinct from 'missing' or seen_limited then
+      raise exception 'Missing lookup bypassed the shared allowance or had invalid status';
+    end if;
+  end loop;
+  if not seen_limited then raise exception 'Shared lookup limit did not apply'; end if;
+end $$;
+reset role;
+
 do $$ begin
+  if (select count(*) from vayad_private.portal_lookup_limits) <> 1
+     or (select attempts from vayad_private.portal_lookup_budget) <> 600 then
+    raise exception 'Unknown lookups created keyed rows or exceeded the shared budget';
+  end if;
   if (select count(*) from public.payments where provider_payment_id = 'portal-fixture') <> 1
      or (select count(*) from public.payment_allocations where payment_id = 'portal-fixture') <> 1
      or (select count(*) from public.audit_events where action = 'portal_link.create'

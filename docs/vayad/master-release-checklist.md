@@ -72,7 +72,12 @@ spells out the frontend acceptance needed across both active lanes. The
 - [x] Implement sandbox-gated, manager-scoped durable invoice QR links using
   the existing portal table and ledger. Disposable restore tests cover amount
   projection, expiry, same-ID replay, revocation and role denial.
-- [ ] Accept the payer route, workspace authorization, abuse controls and
+- [x] Enforce shared durable portal lookup limits across API instances.
+  Tests cover the source and recognized-link budgets, no keyed rows for
+  unknown tokens, and committed admission on 404 and 429. Two simultaneous
+  sessions independently exercised the last source and per-link slots on
+  disposable PostgreSQL 17.12.
+- [ ] Accept the payer route, workspace authorization, edge abuse controls and
   provider sandbox reconciliation before any payment release.
   [Portal contract](collection-worker.md#sandbox-payment-portal-contract)
 

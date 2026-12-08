@@ -84,7 +84,9 @@ def test_public_lookup_discloses_minimal_invoice_balance(
         "business_name": "Synthetic workspace", "invoice_number": "INV-1", "currency": "PHP",
         "due_date": "2026-12-31", "outstanding_minor": "1200", "expires_at": "2027-01-01T00:00:00Z",
     }
-    db.execute.return_value.fetchone.return_value = (json.dumps(projection),)
+    db.execute.return_value.fetchone.return_value = (
+        json.dumps({"status": "available", "invoice": projection}),
+    )
     response = client.post(LOOKUP, json={"token": "a" * 43})
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
@@ -95,7 +97,7 @@ def test_public_lookup_discloses_minimal_invoice_balance(
     assert response.json()["outstanding_minor"] == "1200"
     _, args = db.execute.call_args.args
     assert args[0] != "a" * 43 and len(args[0]) == 64
-    db.execute.return_value.fetchone.return_value = (None,)
+    db.execute.return_value.fetchone.return_value = ('{"status":"missing"}',)
     assert client.post(LOOKUP, json={"token": "a" * 43}).status_code == 404
 
 
@@ -122,3 +124,23 @@ def test_invalid_qr_origin_fails_before_storage(
     monkeypatch.setenv("VAYAD_PAYMENT_PORTAL_ORIGIN", f"https://{hostname}")
     assert client.post(LINK, json={"request_id": REQUEST_ID}, headers=headers).status_code == 503
     connect.assert_not_called()
+
+
+
+@pytest.mark.parametrize(("status", "http_status", "retry"), [
+    ("limited", 429, "60"), ("missing", 404, None),
+])
+def test_lookup_rejections_finish_transaction_and_return_retry_hint(
+    api: tuple[TestClient, dict[str, str], Mock], status: str, http_status: int, retry: str | None,
+) -> None:
+    client, _, connect = api
+    transaction = Mock()
+    db = Mock()
+    db.execute.return_value.fetchone.return_value = (json.dumps({"status": status}),)
+    transaction.__enter__ = Mock(return_value=db)
+    transaction.__exit__ = Mock(return_value=False)
+    connect.return_value = transaction
+    response = client.post(LOOKUP, json={"token": "a" * 43})
+    assert response.status_code == http_status
+    assert response.headers.get("retry-after") == retry
+    transaction.__exit__.assert_called_once_with(None, None, None)

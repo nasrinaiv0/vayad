@@ -2895,6 +2895,16 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDetail"];
                 };
             };
+            /** @description Portal rate limit reached */
+            429: {
+                headers: {
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
             /** @description Sandbox portal is unavailable */
             503: {
                 headers: {

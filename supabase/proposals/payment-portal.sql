@@ -121,12 +121,62 @@ language sql stable security definer set search_path = '' as $$
     and r.expires_at > statement_timestamp()
 $$;
 
+-- Admission is shared by all instances. Unrecognized tokens can consume a
+-- source-window attempt but cannot create rows keyed by attacker input.
+create table vayad_private.portal_lookup_budget (
+  singleton boolean primary key default true check (singleton),
+  window_start timestamptz not null,
+  attempts integer not null check (attempts between 0 and 600)
+);
+insert into vayad_private.portal_lookup_budget(window_start, attempts)
+values (date_trunc('minute', clock_timestamp()), 0);
+create table vayad_private.portal_lookup_limits (
+  token_sha256 text primary key references public.portal_links(token_sha256) on delete cascade,
+  window_start timestamptz not null,
+  attempts integer not null check (attempts between 1 and 30)
+);
+alter table vayad_private.portal_lookup_budget enable row level security;
+alter table vayad_private.portal_lookup_limits enable row level security;
+revoke all on vayad_private.portal_lookup_budget, vayad_private.portal_lookup_limits
+  from public, anon, authenticated, vayad_payment_portal_api;
+
+create function vayad_private.lookup_invoice_portal_link(p_token_digest text)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  bucket timestamptz := date_trunc('minute', statement_timestamp());
+  projection jsonb;
+begin
+  if p_token_digest is null or p_token_digest !~ '^[0-9a-f]{64}$' then
+    return '{"status":"missing"}'::jsonb;
+  end if;
+  update vayad_private.portal_lookup_budget q
+    set window_start = bucket,
+        attempts = case when q.window_start = bucket then q.attempts + 1 else 1 end
+    where q.singleton and (q.window_start < bucket or (q.window_start = bucket and q.attempts < 600));
+  if not found then return '{"status":"limited"}'::jsonb; end if;
+
+  projection := vayad_private.read_invoice_portal_link(p_token_digest);
+  if projection is null then return '{"status":"missing"}'::jsonb; end if;
+  insert into vayad_private.portal_lookup_limits as q(token_sha256, window_start, attempts)
+    values (p_token_digest, bucket, 1)
+    on conflict (token_sha256) do update
+    set window_start = excluded.window_start,
+        attempts = case when q.window_start = excluded.window_start then q.attempts + 1 else 1 end
+    where q.window_start < excluded.window_start or
+      (q.window_start = excluded.window_start and q.attempts < 30);
+  if not found then return '{"status":"limited"}'::jsonb; end if;
+  return jsonb_build_object('status', 'available', 'invoice', projection);
+end $$;
+
 revoke all on function
   vayad_private.create_invoice_portal_link(uuid, uuid, uuid, text, uuid, uuid, text),
   vayad_private.revoke_invoice_portal_link(uuid, uuid, uuid, text, uuid, uuid),
-  vayad_private.read_invoice_portal_link(text) from public, anon, authenticated;
+  vayad_private.read_invoice_portal_link(text),
+  vayad_private.lookup_invoice_portal_link(text) from public, anon, authenticated;
+revoke all on function vayad_private.read_invoice_portal_link(text) from vayad_payment_portal_api;
 grant execute on function
   vayad_private.create_invoice_portal_link(uuid, uuid, uuid, text, uuid, uuid, text),
   vayad_private.revoke_invoice_portal_link(uuid, uuid, uuid, text, uuid, uuid),
-  vayad_private.read_invoice_portal_link(text) to vayad_payment_portal_api;
+  vayad_private.lookup_invoice_portal_link(text) to vayad_payment_portal_api;
 commit;

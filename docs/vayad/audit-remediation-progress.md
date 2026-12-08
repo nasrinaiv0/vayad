@@ -533,3 +533,13 @@ body to avoid logging it in request paths. No checkout, provider operation
 or change to payment state occurs in this slice. Use disposable SQL and
 synthetic HTTP tests for permissions, expiry, revocation, balance and
 workspace switching. Hosted activation still requires separate approval.
+
+
+## Sandbox portal lookup limits
+
+Extend the default-off portal on PR #22. Bound lookups across instances
+with a fixed source budget and a per-link budget on recognized links.
+Synthetic checks must prove rejects still consume admission, unknown
+tokens cannot create unbounded keyed rows, and no lookup alters invoices,
+allocations or provider state. Retain the held release gate for abuse testing
+at the Vercel edge before any public activation.
