@@ -11,7 +11,8 @@ test('standard and premium estimates paginate without printing editor controls',
   const design = designs.designs[0]!;
   const lines = Array.from({length: 50}, (_, index) => ({
     description: `Fictional line ${index + 1} with a long explanation about the example service completed for this appointment`,
-    quantity: '1', unit: 'hr', unit_price: '25.00', discount_percent: '0', tax_percent: '0',
+    quantity: '1', unit: 'hr', unit_price: index === 0 ? '112.00' : index === 1 ? '100.00' : '25.00',
+    discount_percent: '0', tax_percent: index < 2 ? '12' : '0', tax_inclusive: index === 0,
   }));
   await page.route('**/api/v1/capabilities', async route => {
     const response = await route.fetch();
@@ -28,12 +29,21 @@ test('standard and premium estimates paginate without printing editor controls',
         {use: 'business', name: 'Fictional Studio', category: 'consulting', design});
       await page.reload();
     }
-    await expect(page.getByTestId('quote-total')).toHaveText('$1,250.00');
+    await expect(page.getByTestId('quote-total')).toHaveText('$1,424.00');
+    await expect(page.getByText('Subtotal before tax', {exact: true}).first()).toBeVisible();
     await page.emulateMedia({media: 'print'});
     const paper = page.locator(template === 'premium' ? '.editor-preview article.pi' : '.editor-preview article.paper');
     await expect(paper).toBeVisible();
     await expect(paper.getByRole('row')).toHaveCount(51);
     await expect(paper.getByText('Final fictional note')).toBeVisible();
+    await expect(paper.getByText(/Net 30 days/)).toBeVisible();
+    await expect(paper.getByText('Subtotal before tax', {exact: true})).toBeVisible();
+    await expect(paper.getByText('$1,400.00', {exact: true})).toBeVisible();
+    await expect(paper.getByText('Tax (included where marked)', {exact: true})).toBeVisible();
+    await expect(paper.getByText('$24.00', {exact: true})).toBeVisible();
+    await expect(paper.getByText(/price includes tax/i)).toBeVisible();
+    await expect(paper.getByRole('heading', {name: /^estimate$/i})).toBeVisible();
+    await expect(paper.getByText('Total due', {exact: true})).toHaveCount(0);
     await expect(page.getByRole('button', {name: 'Review & finalize'})).toBeHidden();
     const pdf = await page.pdf({format: 'A4', printBackground: true});
     expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)?.length ?? 0).toBeGreaterThan(1);

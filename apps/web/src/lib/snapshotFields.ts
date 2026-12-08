@@ -9,7 +9,7 @@ export type Party = components['schemas']['DraftParty'];
 export const emptyParty: Party = {name: '', address: '', email: '', phone: '', tax_id: '', website: ''};
 const partyLimits = {name: 120, address: 1000, email: 254, phone: 80, tax_id: 80, website: 254} satisfies Record<keyof Party, number>;
 const optional = <T>(value: unknown, check: (item: unknown) => item is T) => value == null || check(value);
-const stringWithin = (limit: number) => (value: unknown): value is string => typeof value === 'string' && value.length <= limit;
+const stringWithin = (limit: number) => (value: unknown): value is string => typeof value === 'string' && [...value].length <= limit;
 
 export function isParty(value: unknown): value is Party {
   return isObject(value) && Object.entries(partyLimits).every(([key, limit]) => stringWithin(limit)(value[key]));
@@ -23,7 +23,7 @@ function isPresentation(value: unknown): value is NonNullable<Content['presentat
 
 function isCustomFields(value: unknown): value is Record<string, string> {
   return isObject(value) && Object.keys(value).length <= 16 && Object.entries(value).every(([name, text]) =>
-    name.length > 0 && name.length <= 64 && !/[\u0000-\u001f\u007f]/.test(name) && stringWithin(1000)(text));
+    name.length > 0 && [...name].length <= 64 && !/[\u0000-\u001f\u007f]/.test(name) && stringWithin(1000)(text));
 }
 
 export function isSnapshotFields(value: unknown): value is SnapshotFields {

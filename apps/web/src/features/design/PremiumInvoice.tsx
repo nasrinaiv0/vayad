@@ -15,7 +15,7 @@ export interface PremiumSeller {
 export interface PremiumContent {
   seller: PremiumSeller; client: string; number: string; issueDate: string | null; dueDate: string | null; terms: string;
   currency: string; lines: readonly PremiumLine[]; subtotal: string | null; discount: string | null; tax: string | null;
-  total: string | null; notes: string; draft: boolean; fields?: SnapshotFields | null;
+  beforeTax?: string | null; total: string | null; notes: string; draft: boolean; fields?: SnapshotFields | null;
 }
 
 const CLOSING: Record<TemplateSpec['closing'], string> = {
@@ -141,7 +141,7 @@ export function PremiumInvoice({design, content, label}: {design: TemplateSpec; 
   } as CSSProperties;
   const classes = ['pi', `pi-${design.layout}`, `pi-table-${design.table}`, `pi-totals-${design.totals}`, `pi-footer-${design.footer}`, banded ? 'pi-banded' : 'pi-plain'];
 
-  return <article className={classes.join(' ')} style={style} aria-label={label ?? `Invoice ${content.number} from ${s.name || 'your business'}`}>
+  return <article className={classes.join(' ')} style={style} aria-label={label ?? `${content.draft ? 'Estimate' : 'Invoice'} ${content.number} from ${s.name || 'your business'}`}>
     <svg className="pi-art pi-art-top" viewBox="0 0 210 64" preserveAspectRatio="none" aria-hidden="true">
       <defs><MetalGradient id={`m${ids}`} palette={p}/></defs>
       {banded && <path d={HEADER_BAND[design.header]} fill={p.primary}/>}
@@ -170,11 +170,11 @@ export function PremiumInvoice({design, content, label}: {design: TemplateSpec; 
       </header>
 
       <section className="pi-title">
-        <div><h2>Invoice</h2>{s.category && <p>{s.category}</p>}</div>
+        <div><h2>{content.draft ? 'Estimate' : 'Invoice'}</h2>{s.category && <p>{s.category}</p>}</div>
         <dl className="pi-meta">
-          <Field label="Invoice no.">{content.number}</Field>
-          <Field label="Issue date">{content.issueDate ?? '—'}</Field>
-          <Field label="Due date">{content.dueDate ?? '—'}</Field>
+          <Field label={content.draft ? 'Estimate ref.' : 'Invoice no.'}>{content.number}</Field>
+          <Field label={content.draft ? 'Estimate date' : 'Issue date'}>{content.issueDate ?? '—'}</Field>
+          <Field label={content.draft ? 'Proposed due date' : 'Due date'}>{content.dueDate ?? '—'}</Field>
           {content.terms && <Field label="Terms">{content.terms}</Field>}
         </dl>
       </section>
@@ -197,10 +197,11 @@ export function PremiumInvoice({design, content, label}: {design: TemplateSpec; 
       <section className="pi-sum">
         <div className="pi-motto" aria-hidden="true"><span/><span/><span/></div>
         <dl className="pi-totals">
-          {content.subtotal && <Field label="Subtotal">{content.subtotal}</Field>}
+          {content.subtotal && <Field label={content.beforeTax != null ? 'Quoted subtotal' : 'Subtotal'}>{content.subtotal}</Field>}
           {content.discount && <Field label="Discount">{content.discount}</Field>}
-          {content.tax && <Field label="Tax">{content.tax}</Field>}
-          <div className="pi-grand"><dt>Total due</dt><dd>{content.total ?? '—'}</dd></div>
+          {content.beforeTax != null && <Field label="Subtotal before tax">{content.beforeTax}</Field>}
+          {content.tax && <Field label={content.beforeTax != null ? 'Tax (included where marked)' : 'Tax'}>{content.tax}</Field>}
+          <div className="pi-grand"><dt>{content.draft ? 'Estimate total' : 'Total due'}</dt><dd>{content.total ?? '—'}</dd></div>
         </dl>
       </section>
 
@@ -209,9 +210,10 @@ export function PremiumInvoice({design, content, label}: {design: TemplateSpec; 
           {s.bankName && <Field label="Bank">{s.bankName}</Field>}
           {s.accountName && <Field label="Account name">{s.accountName}</Field>}
           {s.accountNumber && <Field label="Account no.">{s.accountNumber}</Field>}</dl></div>}
-        <div><h3>Notes &amp; terms</h3><p>{content.notes || termsNote(content.terms)}</p>
+        <div><h3>Notes &amp; terms</h3>{content.notes && <p>{content.notes}</p>}
+          {content.terms && <p>{termsNote(content.terms)}</p>}
           {content.fields && <PaperFields fields={content.fields}/>}
-          {content.draft && <p className="pi-draft">Draft · not a tax invoice</p>}</div>
+          {content.draft && <p className="pi-draft">Draft estimate · not a tax invoice · no payment obligation</p>}</div>
       </section>
     </div>
 

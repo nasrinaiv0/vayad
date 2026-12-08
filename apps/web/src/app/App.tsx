@@ -81,7 +81,9 @@ function useFirstRunOnboarding(user: User | null, onWelcome: boolean, start: () 
   }, [user, missing, onWelcome, start]);
 }
 
-export function App({user}: {user: User | null}) {
+export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
+  user: User | null; demoActive: boolean; demoAvailable: boolean; draftOwner: string; onSwitch: (choice: WorkspaceChoice) => void;
+}) {
   const hash = useHash();
   const route = parseRoute(hash);
   const lastTab = useRef<Tab>('Home');
@@ -89,9 +91,6 @@ export function App({user}: {user: User | null}) {
   lastTab.current = tab;
 
   const {state} = useWorkspaceData();
-  const demoAvailable = state.status !== 'empty';
-  const [choice, setChoice] = useState<WorkspaceChoice>(user ? 'personal' : 'demo');
-  const demoActive = choice === 'demo' && demoAvailable;
   const data = demoActive && state.status === 'ready' ? state.data : null;
 
   const {dirty, replace, reset, draftSender} = useDraft();
@@ -188,13 +187,13 @@ export function App({user}: {user: User | null}) {
   let view;
   switch (route.view) {
     case 'home': view = <Home demoActive={demoActive} workspaceLabel={workspaceLabel} onSwitchWorkspace={() => setAccount('switch')} onNewInvoice={() => startDraft('blank')} onOpen={open} onAsk={() => document.getElementById('composer-input')?.focus()}/>; break;
-    case 'invoices': view = <InvoiceList demoActive={demoActive} user={user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
-    case 'invoice-editor': view = <InvoiceEditor user={user} clientNames={clientNames} sellerName={sellerName} personalBranding={!demoActive}/>; break;
+    case 'invoices': view = <InvoiceList demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
+    case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={!demoActive}/>; break;
     case 'invoice': view = <InvoiceDetail id={route.id} onOpen={open}/>; break;
     case 'templates': view = <TemplateLibrary/>; break;
     case 'clients': view = <Clients demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
     case 'client': view = <ClientDetail id={route.id} onOpen={open}/>; break;
-    case 'settings': view = <Settings section={route.section} user={user} demoActive={demoActive} onOpen={open}
+    case 'settings': view = <Settings section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}
       onExit={() => open(TAB_ROUTE[tab])} onSignIn={() => setAccount('signin')}/>; break;
     case 'help': view = <Help onOpen={open}/>; break;
     case 'welcome': view = <Onboarding user={user} onDone={() => open(beforeWelcome.current)}/>; break;
@@ -217,7 +216,7 @@ export function App({user}: {user: User | null}) {
 
     <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>
     <AccountDialog key={account === 'signin' ? 'signin' : 'switch'} open={account !== 'closed'} startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
-      user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={setChoice}/>
+      user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={onSwitch}/>
     <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}
       onNavigate={target => { setPrompt(null); open(target === 'automation' ? {view: 'settings', section: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates']); }}/>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"

@@ -60,16 +60,17 @@ function DraftInProgress({onOpen}: {onOpen: () => void}) {
 }
 
 function SavedDrafts({user, onOpenSaved}: {user: User; onOpenSaved: (draft: SavedDraft, complete: Draft | null) => void}) {
-  const {capabilities} = useWorkspaceData();
+  const {capabilities, state, retry} = useWorkspaceData();
   const completeEnabled = capabilities?.complete_drafts_configured === true;
   const [refresh, setRefresh] = useState(0);
-  const saved = useSavedDrafts(user, refresh, completeEnabled);
+  const [pages, setPages] = useState(1);
+  const saved = useSavedDrafts(capabilities ? user : null, refresh, completeEnabled, pages);
   const [opening, setOpening] = useState(false);
   const [message, setMessage] = useState('');
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), [user.id]);
   async function open(row: SavedDraft) {
-    if (request.current) return;
+    if (!capabilities || request.current) return;
     if (!completeEnabled) { onOpenSaved(row, null); return; }
     const controller = new AbortController();
     request.current = controller;
@@ -85,6 +86,10 @@ function SavedDrafts({user, onOpenSaved}: {user: User; onOpenSaved: (draft: Save
       if (!controller.signal.aborted) setOpening(false);
     }
   }
+  if (!capabilities) return <section className="card list-card" aria-label="Saved private drafts">
+    {state.status === 'loading' ? <RowsSkeleton rows={2} shape="tile"/> :
+      <ErrorState message="Could not verify private draft storage." onRetry={retry}/>}
+  </section>;
   if (saved.status === 'idle') return null;
   return <section className="card list-card" aria-labelledby="saved-title" aria-busy={saved.status === 'loading'}>
     <h2 id="saved-title" className="block-title">Saved private drafts</h2>
@@ -95,6 +100,9 @@ function SavedDrafts({user, onOpenSaved}: {user: User; onOpenSaved: (draft: Save
         <span className="row-icon"><Icon as={FileText} size={18}/></span>
         <span className="row-main"><strong>{row.currency} draft · {row.items.length} {row.items.length === 1 ? 'item' : 'items'}</strong><small>{new Date(row.created_at).toLocaleString(displayLocale())}{row.complete ? '' : ' · Incomplete legacy record'}</small></span>
       </button></li>)}</ul>)}
+    {saved.status === 'ready' && saved.hasMore && <div className="button-row">
+      <button type="button" className="button secondary" disabled={opening} onClick={() => setPages(n => n + 1)}>Load older drafts</button>
+    </div>}
     {opening && <p role="status" className="field-hint">Opening saved draft…</p>}
     {message && <p role="alert" className="inline-error">{message}</p>}
   </section>;

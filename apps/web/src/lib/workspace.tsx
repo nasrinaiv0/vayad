@@ -44,7 +44,9 @@ export function isDemoWorkspace(v: unknown): v is DemoWorkspace {
 }
 
 export function isCapabilities(v: unknown): v is Capabilities {
-  return hasFields(v, {mode: m => m === 'draft-only', issuance: b => b === false, email_live: b => b === false,
+  return hasFields(v, {complete_drafts_configured: b => b === undefined || typeof b === 'boolean',
+    draft_privacy_configured: b => b === undefined || typeof b === 'boolean',
+    mode: m => m === 'draft-only', issuance: b => b === false, email_live: b => b === false,
     payments_live: b => b === false, ai_assistant: b => b === false, demo_fixtures: b => typeof b === 'boolean'});
 }
 
@@ -70,8 +72,10 @@ export function WorkspaceDataProvider({children}: {children: ReactNode}) {
   useEffect(() => {
     const controller = new AbortController();
     setState({status: 'loading'});
+    setCapabilities(null);
     getJson('/api/v1/capabilities', isCapabilities, controller.signal)
       .then(caps => {
+        if (controller.signal.aborted) return undefined;
         setCapabilities(caps);
         if (!caps.demo_fixtures) {
           setState({status: 'empty'});

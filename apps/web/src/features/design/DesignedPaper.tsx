@@ -41,12 +41,12 @@ export function DesignedPaper({source: draft, branded, ...paper}: PaperProps & {
     issueDate: paper.issueDate ? formatDate(paper.issueDate) : null, dueDate: paper.dueDate ? formatDate(paper.dueDate) : null,
     terms, currency: paper.currency,
     lines: paper.lines.map((line, i) => ({
-      description: line.description, detail: draft.lines[i]?.unit ? `per ${draft.lines[i]?.unit}` : '',
+      description: line.description, detail: [draft.lines[i]?.unit ? `per ${draft.lines[i]?.unit}` : '', draft.lines[i]?.tax_inclusive ? 'Price includes tax' : ''].filter(Boolean).join(' · '),
       quantity: draft.lines[i]?.quantity ?? '', unitPrice: money(paper.currency, draft.lines[i]?.unit_price ?? '') ?? '',
       amount: money(paper.currency, line.amount) ?? '—',
     })),
     subtotal: money(paper.currency, paper.subtotal), discount: nonZero(paper.currency, paper.discount),
-    tax: nonZero(paper.currency, paper.tax), total: money(paper.currency, paper.total), notes: draft.notes, draft: paper.draft,
+    beforeTax: money(paper.currency, paper.beforeTax ?? null), tax: nonZero(paper.currency, paper.tax), total: money(paper.currency, paper.total), notes: draft.notes, draft: paper.draft,
   };
   return <Suspense fallback={standard}><PremiumInvoice design={design} content={content}/></Suspense>;
 }

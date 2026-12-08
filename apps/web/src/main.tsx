@@ -1,4 +1,5 @@
-import {StrictMode} from 'react';
+import {StrictMode, useState} from 'react';
+import type {User} from '@supabase/supabase-js';
 import {createRoot} from 'react-dom/client';
 import '@fontsource-variable/nunito';
 import '@fontsource-variable/geist-mono';
@@ -13,10 +14,24 @@ import {ToastProvider} from './components/ui/Toast';
 import {useWorkspaceIdentity} from './features/account/privateWorkspace';
 import {AuthenticatorChallenge} from './features/account/AuthenticatorChallenge';
 import {SignInCelebration} from './features/account/SignInCelebration';
-import {DraftProvider} from './lib/draft';
+import type {WorkspaceChoice} from './features/account/AccountDialog';
+import {demoDraftOwner, DraftProvider} from './lib/draft';
 import {ProfileProvider} from './lib/profile';
 import {useApplyPreferences} from './lib/preferences';
-import {WorkspaceDataProvider} from './lib/workspace';
+import {useWorkspaceData, WorkspaceDataProvider} from './lib/workspace';
+
+function AccountWorkspace({owner, user}: {owner: string; user: User | null}) {
+  const {state} = useWorkspaceData();
+  const demoAvailable = state.status !== 'empty';
+  const [choice, setChoice] = useState<WorkspaceChoice>(user ? 'personal' : 'demo');
+  const demoActive = choice === 'demo' && demoAvailable;
+  const draftOwner = user && demoActive ? demoDraftOwner(owner) : owner;
+  return <ProfileProvider owner={owner} user={user}>
+    <DraftProvider key={draftOwner} owner={draftOwner}>
+      <App user={user} demoActive={demoActive} demoAvailable={demoAvailable} draftOwner={draftOwner} onSwitch={setChoice}/>
+    </DraftProvider>
+  </ProfileProvider>;
+}
 
 /** Remounts all private state when the signed-in account changes, so nothing leaks across accounts. */
 function Root() {
@@ -26,11 +41,7 @@ function Root() {
   const owner = user?.id ?? 'guest';
   return <ToastProvider>
     <WorkspaceDataProvider>
-      <DraftProvider key={owner} owner={owner}>
-        <ProfileProvider key={owner} owner={owner} user={user}>
-          <App key={owner} user={user}/>
-        </ProfileProvider>
-      </DraftProvider>
+      <AccountWorkspace key={owner} owner={owner} user={user}/>
     </WorkspaceDataProvider>
     {/* Outside the per-account remount, so the sign-in success moment survives it. */}
     <SignInCelebration/>

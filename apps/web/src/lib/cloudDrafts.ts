@@ -1,6 +1,6 @@
 import type {components} from '../schema';
 import {ApiError, isObject} from './api';
-import {addDays, draftPayload, isTotals, termsLabel, type Draft} from './draft';
+import {addDays, draftPayload, isTotals, termsLabel, type Draft, type PendingDraftSave} from './draft';
 import {isDraftCurrency} from './markets';
 import {isUuid, personalRequest} from './personalRecords';
 import {isSnapshotFields, snapshotFields, type SnapshotFields} from './snapshotFields';
@@ -16,10 +16,8 @@ const date = (value: unknown): value is string => {
 const terms = (value: unknown): value is Content['payment_terms_days'] =>
   value === 0 || value === 7 || value === 14 || value === 30 || value === 60;
 
-function isComplete(value: unknown): value is Complete {
-  if (!isObject(value) || value.status !== 'complete' || !(value.next_draft_id == null || isUuid(value.next_draft_id)) ||
-    !isObject(value.snapshot) || value.snapshot.version !== 1 || !isObject(value.snapshot.content)) return false;
-  const content = value.snapshot.content;
+function isContent(content: unknown): content is Content {
+  if (!isObject(content)) return false;
   const invoice = content.invoice;
   return typeof content.client_name === 'string' && terms(content.payment_terms_days) && isObject(invoice) &&
     isDraftCurrency(invoice.currency) && date(invoice.issue_date) && date(invoice.due_date) &&
@@ -30,7 +28,14 @@ function isComplete(value: unknown): value is Complete {
       ['description', 'unit', 'quantity', 'unit_price', 'discount_percent', 'tax_percent'].every(key => typeof item[key] === 'string') &&
       (item.tax_inclusive === undefined || typeof item.tax_inclusive === 'boolean') &&
       (item.discount_amount == null || typeof item.discount_amount === 'string')) &&
-    isSnapshotFields(content) && isTotals(value.snapshot.totals, invoice.currency, invoice.items.length);
+    (content.previous_draft_id == null || isUuid(content.previous_draft_id)) && isSnapshotFields(content);
+}
+
+function isComplete(value: unknown): value is Complete {
+  if (!isObject(value) || value.status !== 'complete' || !(value.next_draft_id == null || isUuid(value.next_draft_id)) ||
+    !isObject(value.snapshot) || value.snapshot.version !== 1 || !isContent(value.snapshot.content)) return false;
+  const {invoice} = value.snapshot.content;
+  return isTotals(value.snapshot.totals, invoice.currency, invoice.items.length);
 }
 
 export function contentFor(draft: Draft, fields: SnapshotFields): Content {
@@ -94,17 +99,25 @@ export async function loadLatestDraft(owner: string, id: string, signal: AbortSi
   throw new ApiError('Open a recent revision from Invoices.', 409);
 }
 
-export async function saveCompleteDraft(owner: string, draft: Draft, fields: SnapshotFields, signal: AbortSignal): Promise<Draft['cloud']> {
+export async function planCompleteDraft(owner: string, draft: Draft, fields: SnapshotFields): Promise<PendingDraftSave | null> {
   const content = contentFor(draft, fields);
   const savedContent = await contentKey(content);
-  if (draft.cloud?.savedContent === savedContent) return draft.cloud;
-  // The stable random local origin distinguishes independent drafts. The body and predecessor
-  // distinguish edits. A lost response can be retried with the same UUID after a reload.
+  if (draft.cloud?.savedContent === savedContent) return null;
   const seed = await digest(JSON.stringify([owner, draft.draftOrigin, draft.cloud?.id ?? null, savedContent]));
   const id = `${seed.slice(0, 8)}-${seed.slice(8, 12)}-8${seed.slice(13, 16)}-a${seed.slice(17, 20)}-${seed.slice(20, 32)}`;
-  await personalRequest(owner, draftPath(id), 'POST', isComplete, signal,
-    {...content, ...(draft.cloud ? {previous_draft_id: draft.cloud.id} : {})});
-  return {id, savedContent};
+  return {id, request: {...content, ...(draft.cloud ? {previous_draft_id: draft.cloud.id} : {})}};
+}
+
+export async function commitCompleteDraft(owner: string, draft: Draft, pending: PendingDraftSave, signal: AbortSignal): Promise<Draft> {
+  const {request} = pending;
+  if (!isContent(request) || (request.previous_draft_id ?? undefined) !== draft.cloud?.id) {
+    throw new ApiError('Invalid saved draft request.', 422);
+  }
+  const {previous_draft_id: _previous, ...content} = request;
+  const savedContent = await contentKey(content);
+  await personalRequest(owner, draftPath(pending.id), 'POST', isComplete, signal, request);
+  const {legacy: _legacy, pendingSave: _pending, ...committed} = draft;
+  return {...committed, cloud: {id: pending.id, savedContent}};
 }
 
 export async function deleteCompleteDraft(owner: string, id: string, signal: AbortSignal): Promise<void> {

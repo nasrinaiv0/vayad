@@ -76,7 +76,8 @@ export function RecurringDraftHistory({user, onSignIn}: {user: User | null; onSi
 export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: () => void}) {
   const {capabilities} = useWorkspaceData();
   const completeEnabled = capabilities?.complete_drafts_configured === true;
-  const drafts = useSavedDrafts(user, 0, completeEnabled);
+  const [pages, setPages] = useState(1);
+  const drafts = useSavedDrafts(capabilities ? user : null, 0, completeEnabled, pages);
   const [state, setState] = useState<{rules: Rule[]; active: boolean} | 'error' | null>(null);
   const [selected, setSelected] = useState('');
   const [cadence, setCadence] = useState<Cadence>('monthly');
@@ -164,6 +165,7 @@ export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: 
         <div><button type="submit" className="button primary" disabled={busy}>Save schedule</button></div>
       </form> : <p>{drafts.status === 'loading' ? 'Loading saved drafts…' : drafts.status === 'error'
         ? 'Saved drafts could not be loaded.' : 'Save a complete unscheduled personal draft in Invoices to create a new schedule.'}</p>}
+    {drafts.status === 'ready' && drafts.hasMore && <div><button type="button" className="button secondary" onClick={() => setPages(n => n + 1)}>Load older drafts</button></div>}
     </section>
     <section className="card panel-card" aria-label="Saved schedules">
       <h2>Saved schedules</h2>

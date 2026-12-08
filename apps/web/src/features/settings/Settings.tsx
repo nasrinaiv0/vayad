@@ -28,8 +28,8 @@ import {PanelSkeleton} from '../../components/ui/Skeletons';
 const SETTING_ROWS = SETTINGS.flatMap(group => group.rows);
 const groupId = (title: string) => 'settings-' + title.toLowerCase().replace(/[^a-z]+/g, '-');
 
-export function Settings({section, user, demoActive, onOpen, onExit, onSignIn}: {
-  section: string | null; user: User | null; demoActive: boolean;
+export function Settings({section, user, demoActive, draftOwner, onOpen, onExit, onSignIn}: {
+  section: string | null; user: User | null; demoActive: boolean; draftOwner: string;
   onOpen: (route: Route) => void; onExit: () => void; onSignIn: () => void;
 }) {
   const [query, setQuery] = useState('');
@@ -41,7 +41,7 @@ export function Settings({section, user, demoActive, onOpen, onExit, onSignIn}: 
         <BackButton label="Back to settings" onClick={() => onOpen({view: 'settings', section: null})}/>
         <h1 id="panel-title">{panel ? PANEL_TITLE[panel] : unavailable?.label}</h1>
       </div>
-      <div className="panel-body">{panel ? <Panel id={panel} user={user} demoActive={demoActive} onOpen={onOpen} onSignIn={onSignIn}/>
+      <div className="panel-body">{panel ? <Panel id={panel} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={onOpen} onSignIn={onSignIn}/>
         : unavailable?.kind.type === 'soon' && <div className="card panel-card"><div><Badge>Unavailable</Badge></div><p>{unavailable.kind.note}</p></div>}</div>
     </section>;
   }
@@ -84,8 +84,8 @@ function SettingItem({row, onOpen}: {row: SettingRow; onOpen: (route: Route) => 
   return <li className="grouped-row-wrap"><button type="button" className={'grouped-row' + (row.danger ? ' danger' : '')} onClick={go}>{content}<Icon as={ChevronRight} size={18}/></button></li>;
 }
 
-function Panel({id, user, demoActive, onOpen, onSignIn}: {
-  id: PanelId; user: User | null; demoActive: boolean; onOpen: (route: Route) => void; onSignIn: () => void;
+function Panel({id, user, demoActive, draftOwner, onOpen, onSignIn}: {
+  id: PanelId; user: User | null; demoActive: boolean; draftOwner: string; onOpen: (route: Route) => void; onSignIn: () => void;
 }) {
   const [prefs, setPref] = usePreferences();
   const {capabilities} = useWorkspaceData();
@@ -114,7 +114,7 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
     case 'status': return <ServiceStatus/>;
     case 'report': return <Report/>;
     case 'clear': return <ClearData/>;
-    case 'storage': return <Storage owner={user?.id ?? 'guest'}/>;
+    case 'storage': return <Storage owner={draftOwner}/>;
     case 'licenses': return <Licenses/>;
     case 'profile': return <Profile user={user} onSignIn={onSignIn}/>;
     case 'business': return <BusinessProfiles userId={user?.id ?? null} onSignIn={onSignIn}/>;
@@ -128,7 +128,7 @@ function Panel({id, user, demoActive, onOpen, onSignIn}: {
         : 'Cloud copies currently keep currency, quantities and prices'],
       ['On this device', 'Your open draft, including unsaved edits'],
     ]}/>;
-    case 'export': return <><DraftBackup onOpen={onOpen}/><DeviceExport owner={user?.id ?? 'guest'}/>
+    case 'export': return <><DraftBackup onOpen={onOpen}/><DeviceExport owner={draftOwner}/>
       <PersonalExport key={user?.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/></>;
     case 'backup': return <DraftBackup onOpen={onOpen}/>;
     case 'range': return <Choice<InvoiceRange> label="Invoice date range" value={prefs.invoiceRange} onChange={v => setPref('invoiceRange', v)}
@@ -374,7 +374,7 @@ function DraftBackup({onOpen}: {onOpen: (route: Route) => void}) {
   const [pending, setPending] = useState<Draft | null>(null);
   const [message, setMessage] = useState('');
   function download() {
-    const {cloud: _cloud, draftOrigin: _draftOrigin, ...portable} = draft;
+    const {cloud: _cloud, draftOrigin: _draftOrigin, pendingSave: _pendingSave, ...portable} = draft;
     downloadJson('vayad-draft-backup.json', {format: 'vayad-draft', version: 1, draft: portable});
   }
   async function load(file: File) {
@@ -384,7 +384,7 @@ function DraftBackup({onOpen}: {onOpen: (route: Route) => void}) {
       const restored = isObject(backup) && backup.format === 'vayad-draft' && backup.version === 1 ? parseDraft(backup.draft) : null;
       if (!restored) throw new Error();
       setMessage('');
-      const {cloud: _cloud, draftOrigin: _draftOrigin, ...portable} = restored;
+      const {cloud: _cloud, draftOrigin: _draftOrigin, pendingSave: _pendingSave, ...portable} = restored;
       setPending(portable);
     } catch {
       setMessage('Choose a valid Vayad draft backup under 512 KB.');

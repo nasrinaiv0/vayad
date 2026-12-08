@@ -31,9 +31,15 @@ export interface Draft {
   lines: DraftLine[];
   snapshot?: SnapshotFields;
   cloud?: {id: string; savedContent: string};
+  pendingSave?: PendingDraftSave;
   draftOrigin?: string;
   legacy?: true;
   printedTerms?: string;
+}
+
+export interface PendingDraftSave {
+  id: string;
+  request: unknown;
 }
 
 export const CURRENCIES = LEGACY_DRAFT_CURRENCIES;
@@ -62,7 +68,7 @@ export function blankDraft(currency: DraftCurrency, termsDays: number): Draft {
 
 function isDraftDirty(draft: Draft, currency: DraftCurrency, termsDays: number): boolean {
   const [first] = draft.lines;
-  return Boolean(draft.snapshot || draft.cloud || draft.legacy) || draft.currency !== currency || draft.clientName !== '' || draft.notes !== '' ||
+  return Boolean(draft.snapshot || draft.cloud || draft.pendingSave || draft.legacy) || draft.currency !== currency || draft.clientName !== '' || draft.notes !== '' ||
     draft.issueDate !== today() || draft.termsDays !== termsDays || draft.lines.length !== 1 ||
     !first || first.description !== '' || first.quantity !== '1' || !/^0(?:\.0+)?$/.test(first.unit_price) || first.unit !== '' || Boolean(first.discount_amount || first.tax_inclusive) ||
     first.discount_percent !== '0' || first.tax_percent !== '0';
@@ -70,9 +76,11 @@ function isDraftDirty(draft: Draft, currency: DraftCurrency, termsDays: number):
 
 /* ---- Local persistence (this device only, per account) -------------------------------------- */
 
+export const demoDraftOwner = (owner: string) => 'demo.' + owner;
 const storageKey = (owner: string) => 'vayad.draft.' + owner;
 const senderKey = (owner: string) => 'vayad.draft-sender.' + owner;
 const logoKey = (owner: string) => 'vayad.draft-logo.' + owner;
+const limitCharacters = (text: string, maximum: number) => [...text].slice(0, maximum).join('');
 const cleanSender = (value: string) => value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80);
 
 function restore(owner: string): Draft | null {
@@ -88,7 +96,7 @@ export function parseDraft(value: unknown): Draft | null {
   if (!isObject(value) || !Array.isArray(value.lines) || !isDraftCurrency(value.currency)) return null;
   const lines = value.lines.slice(0, MAX_LINES).flatMap((line, index): DraftLine[] => {
     if (!isObject(line)) return [];
-    const text = (key: string, fallback: string) => typeof line[key] === 'string' ? (line[key] as string).slice(0, 200) : fallback;
+    const text = (key: string, fallback: string) => typeof line[key] === 'string' ? limitCharacters(line[key] as string, 200) : fallback;
     return [{id: index, description: text('description', ''), quantity: text('quantity', '1'), unit: text('unit', ''),
       unit_price: text('unit_price', '0.00'), discount_percent: text('discount_percent', '0'), tax_percent: text('tax_percent', '0'),
       ...(typeof line.discount_amount === 'string' ? {discount_amount: text('discount_amount', '')} : {}),
@@ -99,15 +107,18 @@ export function parseDraft(value: unknown): Draft | null {
     ? new Date(value.issueDate + 'T00:00:00Z') : null;
   return {
     currency: value.currency as DraftCurrency,
-    clientName: typeof value.clientName === 'string' ? value.clientName.slice(0, 120) : '',
+    clientName: typeof value.clientName === 'string' ? limitCharacters(value.clientName, 120) : '',
     issueDate: date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value.issueDate ? value.issueDate as string : today(),
     termsDays: typeof value.termsDays === 'number' && [0, ...PAYMENT_TERMS].includes(value.termsDays) ? value.termsDays : 30,
-    notes: typeof value.notes === 'string' ? value.notes.slice(0, 1000) : '',
+    notes: typeof value.notes === 'string' ? limitCharacters(value.notes, 1000) : '',
     lines,
     ...(isSnapshotFields(value.snapshot) ? {snapshot: snapshotFields(value.snapshot)} : {}),
     ...(value.legacy === true ? {legacy: true} : {}),
-    ...(typeof value.printedTerms === 'string' ? {printedTerms: value.printedTerms.slice(0, 1000)} : {}),
+    ...(typeof value.printedTerms === 'string' ? {printedTerms: limitCharacters(value.printedTerms, 1000)} : {}),
     ...(typeof value.draftOrigin === 'string' && /^[\da-f-]{36}$/i.test(value.draftOrigin) ? {draftOrigin: value.draftOrigin} : {}),
+    ...(isObject(value.pendingSave) && typeof value.pendingSave.id === 'string' &&
+      /^[\da-f-]{36}$/i.test(value.pendingSave.id) && isObject(value.pendingSave.request)
+      ? {pendingSave: {id: value.pendingSave.id, request: value.pendingSave.request}} : {}),
     ...(isObject(value.cloud) && typeof value.cloud.id === 'string' && /^[\da-f-]{36}$/i.test(value.cloud.id) &&
       typeof value.cloud.savedContent === 'string' && /^[\da-f]{64}$/.test(value.cloud.savedContent)
       ? {cloud: {id: value.cloud.id, savedContent: value.cloud.savedContent}} : {}),
@@ -130,9 +141,11 @@ export function deviceKeysFor(owner: string): string[] {
 /** Removes one account's draft, e.g. on sign-out on a shared device. */
 export function clearDraft(owner: string): void {
   try {
-    localStorage.removeItem(storageKey(owner));
-    localStorage.removeItem(senderKey(owner));
-    localStorage.removeItem(logoKey(owner));
+    for (const account of [owner, demoDraftOwner(owner)]) {
+      localStorage.removeItem(storageKey(account));
+      localStorage.removeItem(senderKey(account));
+      localStorage.removeItem(logoKey(account));
+    }
   } catch { /* storage unavailable */ }
 }
 
@@ -150,7 +163,8 @@ interface DraftContextValue {
   addLine: () => number;
   removeLine: (id: number) => void;
   replace: (next: Draft) => void;
-  remember: (next: Draft) => void;
+  remember: (next: Draft) => boolean;
+  forgetCurrentDraft: () => boolean;
   reset: () => void;
   clearDeviceDraft: (defaults: DraftDefaults) => boolean;
   draftSender: string;
@@ -210,9 +224,28 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     setDraft(next);
     try {
       localStorage.setItem(storageKey(owner), JSON.stringify(next));
+      cleared.current = next;
       setSaveState('saved');
-    } catch { setSaveState('unavailable'); }
+      return true;
+    } catch {
+      setSaveState('unavailable');
+      return false;
+    }
   }, [owner]);
+  const forgetCurrentDraft = useCallback(() => {
+    window.clearTimeout(timer.current);
+    const next = blankDraft(prefs.homeCurrency, prefs.paymentTermsDays);
+    cleared.current = next;
+    setDraft(next);
+    try {
+      localStorage.removeItem(storageKey(owner));
+      setSaveState('idle');
+      return true;
+    } catch {
+      setSaveState('unavailable');
+      return false;
+    }
+  }, [owner, prefs.homeCurrency, prefs.paymentTermsDays]);
   const saveDraftSender = useCallback((value: string) => {
     const sender = cleanSender(value);
     try {
@@ -251,9 +284,9 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
-    draft, dirty: isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, removeLine, replace, remember, reset,
+    draft, dirty: isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, removeLine, replace, remember, forgetCurrentDraft, reset,
     clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo,
-  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, removeLine, replace, remember, reset, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
+  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, removeLine, replace, remember, forgetCurrentDraft, reset, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 
@@ -279,12 +312,21 @@ export function isTotals(value: unknown, currency: string, count: number): value
     value.lines.every(line => isObject(line) && money(line.net) && money(line.tax) && money(line.total));
 }
 
+export function priceAtCurrencyPrecision(price: string, currency: DraftCurrency): string {
+  const minorUnits = currencyDigits(currency);
+  const match = /^(\d+)(?:\.(\d+))$/.exec(price);
+  if (minorUnits === null || !match || !match[1] || !match[2]) return price;
+  const fraction = match[2].slice(minorUnits);
+  if (!fraction || /[1-9]/.test(fraction)) return price;
+  return minorUnits ? match[1] + '.' + match[2].slice(0, minorUnits) : match[1];
+}
+
 export function draftPayload(draft: Draft) {
   return {
     currency: draft.currency,
     items: draft.lines.map((line, index) => ({
       description: line.description.trim() || 'Item ' + (index + 1),
-      quantity: line.quantity.trim(), unit: line.unit.trim(), unit_price: line.unit_price.trim(),
+      quantity: line.quantity.trim(), unit: line.unit.trim(), unit_price: priceAtCurrencyPrecision(line.unit_price.trim(), draft.currency),
       discount_percent: line.discount_percent.trim() || '0', tax_percent: line.tax_percent.trim() || '0',
       tax_inclusive: line.tax_inclusive === true,
       ...(line.discount_amount?.trim() ? {discount_amount: line.discount_amount.trim()} : {}),

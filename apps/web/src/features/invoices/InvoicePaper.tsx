@@ -19,6 +19,7 @@ export interface PaperProps {
   lines: readonly PaperLine[];
   subtotal: string | null;
   discount: string | null;
+  beforeTax?: string | null;
   tax: string | null;
   total: string | null;
   draft: boolean;
@@ -58,8 +59,8 @@ export function InvoicePaper(props: PaperProps) {
       <div><small>BILL TO</small><strong>{props.client || 'Client not set'}</strong><PaperContact party={props.fields?.customer}/></div>
     </div>
     {(props.issueDate || props.dueDate) && <div className="paper-dates">
-      {props.issueDate && <span>Issued {formatDate(props.issueDate)}</span>}
-      {props.dueDate && <span>Due {formatDate(props.dueDate)}</span>}
+      {props.issueDate && <span>{props.draft ? 'Estimate date' : 'Issued'} {formatDate(props.issueDate)}</span>}
+      {props.dueDate && <span>{props.draft ? 'Proposed due date' : 'Due'} {formatDate(props.dueDate)}</span>}
     </div>}
     <table>
       <thead><tr><th scope="col">Description</th><th scope="col">Amount</th></tr></thead>
@@ -69,12 +70,13 @@ export function InvoicePaper(props: PaperProps) {
       </tr>)}</tbody>
     </table>
     <dl className="paper-totals">
-      <div><dt>Subtotal</dt><dd>{money(props.subtotal)}</dd></div>
+      <div><dt>{props.beforeTax != null ? 'Quoted subtotal' : 'Subtotal'}</dt><dd>{money(props.subtotal)}</dd></div>
       {props.discount !== null && !/^0(?:\.0+)?$/.test(props.discount) && <div><dt>Discount</dt><dd>−{money(props.discount)}</dd></div>}
-      {props.tax !== null && !/^0(?:\.0+)?$/.test(props.tax) && <div><dt>Tax</dt><dd>{money(props.tax)}</dd></div>}
+      {props.beforeTax != null && <div><dt>Subtotal before tax</dt><dd>{money(props.beforeTax)}</dd></div>}
+      {props.tax !== null && !/^0(?:\.0+)?$/.test(props.tax) && <div><dt>{props.beforeTax != null ? 'Tax (included where marked)' : 'Tax'}</dt><dd>{money(props.tax)}</dd></div>}
       <div className="paper-grand"><dt>TOTAL</dt><dd>{props.total === null ? '—' : props.currency + ' ' + groupDecimal(props.total)}</dd></div>
     </dl>
-    {(props.fields?.reference || props.fields?.payment_instructions || Object.keys(props.fields?.custom_fields ?? {}).length > 0 || props.notes) &&
+    {(props.fields?.reference || props.fields?.payment_instructions || Object.keys(props.fields?.custom_fields ?? {}).length > 0 || props.notes || props.terms) &&
       <section className="paper-extra"><PaperFields fields={props.fields} {...(props.notes ? {notes: props.notes} : {})} {...(props.terms ? {terms: props.terms} : {})}/></section>}
     <p className="paper-foot">{props.draft ? 'Draft estimate · not a tax invoice · no payment obligation' : props.status}</p>
   </article>;

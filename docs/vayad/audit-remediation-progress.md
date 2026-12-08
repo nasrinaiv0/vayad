@@ -444,3 +444,55 @@ frontend and engineering review, localized interface copy beyond English,
 real-device print acceptance and native build parity remain open. The web
 uses the existing capability flags and exact Python totals. No change is
 required to the API schema or database proposals for this web integration.
+
+## Authorized source integration of the open draft stack
+
+The owner authorized merging the twelve open drafts. The integration starts
+at PR #20 `6c121e7e3179cc15a25eed4dcf226bda4b2fa678` against `main`
+`a81c4ce3594f73f44ec7c3979f909ba897531b20`. Keep the deployment exclusion
+and live feature gates intact. Separate authorized reviewer sessions are
+examining frontend and engineering correctness. Fix and verify concrete
+review findings before attempting the merge.
+
+Preserve source branch history. #10, #11, #14, #15, #17 and #19 are already
+ancestors of the candidate. Compare the recovered implementations of #6,
+#7, #13, #16 and #18 before attaching their historical heads to the tested
+integration. Verify exact resulting code and authorizations before changing
+PR targets or merging. Record final GitHub merged states and Vercel alias
+afterwards. Hosted data, provider activation, native build services and the
+production release require separate superseding approval.
+
+The inherited foundation (`#6`) has no unmatched non-merge patches. The
+template and workspace changes in `#7` are provided by the current template
+catalog, entitlement checks and responsive UI. Its missing historical
+review note was restored. The obsolete single-file workspace layout was
+replaced by the existing routed frontend. The `#13` native workflow is
+represented by the current manual Apple verification and signing paths
+with pinned Xcode and unsigned artifacts. The deployed `#16` onboarding,
+branding and passwordless changes are in the consolidated application
+with the upgraded design quota and policy. The `#18` rate-limit operator,
+tests and guide match the historical blobs. Keep the consolidated
+environment schema and global Vercel Git deployment exclusion.
+
+The first independent review identified uncertain-save retry loss,
+unsynchronized device deletion, sample and private workspace mixing,
+stale capability fallback, draft discovery pagination, exact currency
+precision, Unicode and printed tax presentation. The corrections journal
+the pending request locally before sending it, reconcile it before
+saving subsequent edits, remove the local draft before reporting deletion,
+separate authenticated sample drafts, and paginate owner-bound records.
+Printed estimates identify proposed dates, display terms and distinguish
+tax included in a quoted price. Local browser verification covered the
+lost response with intervening edits, invalid-total deletion, old draft
+paging, sample workspace isolation, and mixed inclusive and exclusive
+tax in standard and premium PDFs. The 31 affected browser cases passed
+before the final paging and workspace assertions, which also passed in
+the focused follow-up. Strict TypeScript and the build passed. The
+tracked-text secret scan found one new candidate relative to the previous
+baseline, an explicit synthetic mail-token test fixture.
+
+Use the consolidation merge to bring the verified tree and original head
+ancestry into main in one operation. Current GitHub main has no configured
+branch rules. Keep exact-head CI and independent review for this merge,
+and preserve the proposed required checks and reviewer requirements in the
+release checklist. Source integration does not approve a deployment.

@@ -27,10 +27,13 @@ test('a complete draft survives a lost response, reload, conflicting revision an
     }});
     if (url.pathname === '/rest/v1/invoice_drafts') {
       expect(url.searchParams.get('owner_id')).toBe('eq.' + uid);
-      return route.fulfill({json: Array.from(snapshots, ([id, record]) => ({
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      const limit = Number(url.searchParams.get('limit') ?? 50);
+      const rows = Array.from(snapshots, ([id, record]) => ({
         id, currency: record.snapshot.content.invoice.currency, created_at: '2026-12-07T00:00:00Z',
         items: record.snapshot.content.invoice.items.map(({quantity, unit_price}) => ({quantity, unit_price})),
-      }))});
+      })).reverse();
+      return route.fulfill({json: rows.slice(offset, offset + limit)});
     }
     if (url.pathname === '/rest/v1/invoice_draft_snapshots') {
       expect(url.searchParams.get('owner_id')).toBe('eq.' + uid);
@@ -85,32 +88,41 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await details.getByLabel('Notes').fill('The complete note.');
   await details.getByText('Sender, contacts and references', {exact: true}).click();
   await details.getByLabel('Sender name').fill('Example Studio');
+  await details.getByRole('group', {name: 'Sender'}).getByLabel('Address').fill('First line\nSecond line');
   await details.getByLabel('Reference', {exact: true}).fill('PO-1');
   await details.getByRole('button', {name: 'Done'}).click();
   await save(page);
   await expect(page.getByText('Cloud drafts are unavailable right now.', {exact: false})).toBeVisible();
   await page.reload();
+  await editLine(page, 1, {quantity: '3', unit_price: '77.000'});
+  await setDetails(page, {currency: 'JPY'});
   await save(page);
   await expect(page.getByRole('status').filter({hasText: 'Draft saved to your workspace'})).toBeVisible();
   expect(saves[0]).toBe(saves[1]);
   const first = snapshots.get(saves[0]!)!;
+  const committed = saves[2]!;
+  const latest = snapshots.get(committed)!;
+  expect(first.next_draft_id).toBe(committed);
+  expect(snapshots.size).toBe(2);
+  expect(latest.snapshot.content.previous_draft_id).toBe(saves[0]);
+  expect(latest.snapshot.content.invoice).toMatchObject({currency: 'JPY', items: [{quantity: '3', unit_price: '77'}]});
   expect(first.snapshot.content).toMatchObject({
-    client_name: 'Example Client', reference: 'PO-1', sender: {name: 'Example Studio'},
+    client_name: 'Example Client', reference: 'PO-1', sender: {name: 'Example Studio', address: 'First line\nSecond line'},
     invoice: {notes: 'The complete note.', currency: 'KWD', items: [{description: 'Studio session'}]},
   });
 
   await page.keyboard.press('Escape');
   await page.goto('/#invoices');
-  await page.getByRole('button', {name: /KWD draft/}).click();
+  await page.getByRole('button', {name: /JPY draft/}).click();
   await page.getByRole('button', {name: 'Open saved draft', exact: true}).click();
   await expect(page.getByRole('heading', {name: 'Saved draft', exact: true})).toBeVisible();
   await expect(page.getByRole('button', {name: /Studio session/})).toBeVisible();
 
   const nextId = '92222222-2222-4222-8222-222222222222';
-  const next = structuredClone(first);
-  next.snapshot.content = {...next.snapshot.content, reference: 'PO-2', previous_draft_id: saves[0]!};
+  const next = structuredClone(latest);
+  next.snapshot.content = {...next.snapshot.content, reference: 'PO-2', previous_draft_id: committed};
   snapshots.set(nextId, next);
-  first.next_draft_id = nextId;
+  latest.next_draft_id = nextId;
   await editLine(page, 1, {description: 'Unsaved edit'});
   await save(page);
   const review = page.getByRole('dialog', {name: 'Review draft'});
@@ -119,11 +131,48 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await review.getByRole('button', {name: 'Review latest revision'}).click();
   await review.getByRole('button', {name: 'Replace with latest revision'}).click();
   await expect(review.getByText('Reference PO-2')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await editLine(page, 1, {unit_price: 'invalid'});
+  await page.getByRole('button', {name: 'Manage saved draft'}).click();
+  await expect(review.getByRole('button', {name: 'Share estimate'})).toBeDisabled();
   await review.getByRole('button', {name: 'Delete cloud draft'}).click();
+  await expect(review.getByRole('button', {name: 'Keep current draft'})).toBeFocused();
   expect(deleted).toHaveLength(0);
   await review.getByRole('button', {name: 'Confirm deletion'}).click();
   await expect(page.getByRole('status').filter({hasText: 'Cloud draft deleted'})).toBeVisible();
   expect(deleted).toEqual([nextId]);
+  expect(await page.evaluate(owner => localStorage.getItem('vayad.draft.' + owner), uid)).toBeNull();
+  await page.reload();
+  await expect(page.getByRole('heading', {name: 'New invoice', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: /Studio session/})).toHaveCount(0);
+  const olderId = '82222222-2222-4222-8222-222222222222';
+  const older = structuredClone(first);
+  older.next_draft_id = null;
+  older.snapshot.content.invoice.currency = 'USD';
+  older.snapshot.content.invoice.items[0]!.unit_price = '77.00';
+  snapshots.set(olderId, older);
+  let previous: [string, Complete] | null = null;
+  for (let index = 0; index < 50; index++) {
+    const id = '81111111-1111-4111-8111-' + String(index).padStart(12, '0');
+    const record = structuredClone(latest);
+    record.next_draft_id = null;
+    record.snapshot.content.previous_draft_id = previous?.[0] ?? null;
+    if (previous) previous[1].next_draft_id = id;
+    snapshots.set(id, record);
+    previous = [id, record];
+  }
+  await page.goto('/#invoices');
+  await expect(page.getByRole('button', {name: /JPY draft/})).toHaveCount(1);
+  await expect(page.getByRole('button', {name: /USD draft/})).toHaveCount(0);
+  await page.getByRole('button', {name: 'Load older drafts'}).click();
+  await expect(page.getByRole('button', {name: /USD draft/})).toBeVisible();
+
+  await page.getByRole('button', {name: /Switch account/}).click();
+  const accounts = page.getByRole('dialog', {name: 'Switch account'});
+  await accounts.getByRole('radio', {name: 'Business'}).click();
+  await accounts.getByRole('button', {name: /Horizon/}).click();
+  await expect(page.getByRole('heading', {name: 'Saved private drafts'})).toHaveCount(0);
+
 });
 
 async function save(page: Page) {

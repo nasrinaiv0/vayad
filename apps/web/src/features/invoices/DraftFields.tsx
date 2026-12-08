@@ -25,7 +25,9 @@ export function DraftFields({fields, onChange}: {fields: SnapshotFields; onChang
         <legend>{who === 'sender' ? 'Sender' : 'Customer contact'}</legend>
         {partyInputs.filter(([key]) => key !== 'name' || who === 'sender').map(([key, label, limit]) =>
           <label className="field" key={key}><span className="field-label">{label}</span>
-            <input value={fields[who]?.[key] ?? ''} maxLength={limit} onChange={event => onParty(who, key, event.target.value)}/>
+            {key === 'address'
+              ? <textarea value={fields[who]?.[key] ?? ''} maxLength={limit} onChange={event => onParty(who, key, event.target.value)}/>
+              : <input value={fields[who]?.[key] ?? ''} maxLength={limit} onChange={event => onParty(who, key, event.target.value)}/>}
           </label>)}
       </fieldset>)}
       <label className="field"><span className="field-label">Draft number</span><input value={fields.draft_number ?? ''} maxLength={80}
