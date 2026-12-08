@@ -1,5 +1,5 @@
 from http.client import BadStatusLine
-from unittest.mock import MagicMock, Mock
+from unittest.mock import MagicMock, Mock, patch
 from uuid import UUID
 
 import pytest
@@ -143,3 +143,23 @@ def test_truncated_provider_body_cannot_establish_delivery(
     result = _http_result(transport, GmailAdapter.endpoint, "synthetic", b"{}", expected_status=200,
                           returns_id=True)
     assert result == Ambiguous("transport outcome unknown")
+
+
+
+def test_unreadable_mail_acknowledgment_stays_ambiguous(
+    connection: tuple[Mock, MagicMock],
+) -> None:
+    _, http = connection
+    response = http.getresponse.return_value.__enter__.return_value
+    response.status, response.length, response.read.return_value = 200, 2, b"{}"
+    transport = provider_http.ProviderHttpTransport()
+    with patch("services.api.mail.json.loads", side_effect=RecursionError):
+        result = _http_result(transport, GmailAdapter.endpoint, "synthetic", b"{}", expected_status=200,
+                              returns_id=True)
+    assert isinstance(result, Ambiguous)
+
+    response.status = 303
+    result = _http_result(transport, GmailAdapter.endpoint, "synthetic", b"{}", expected_status=200,
+                          returns_id=True)
+    assert isinstance(result, Ambiguous)
+    assert http.request.call_count == 2
