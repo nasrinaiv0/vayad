@@ -129,7 +129,10 @@ visual and accessibility review.
   and expire any native temporary file after sharing.
 - [ ] In `InvoiceDetail.tsx` and sharing surfaces, consume payment statuses and balances
   from the accepted ledger and use only an invoice-bound server-provided QR destination
-  once CX8 is accepted. Cover expired or revoked links, processing, failure, partial
+  once the [sandbox portal contract](collection-worker.md#sandbox-payment-portal-contract)
+  and recipient access have passed acceptance. Read the token only from the URL
+  fragment and send it in a typed lookup body. Keep the link out of analytics,
+  search and device caches. Cover expired or revoked links, processing, failure, partial
   payment, settlement, refund and dispute. A redirect, scan or uploaded receipt cannot
   change the paid indicator. Preserve draft-only behavior until capability acceptance.
 - [ ] In `features/home/Home.tsx`, keep sample data labelled and retain the honest account
