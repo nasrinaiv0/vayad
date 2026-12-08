@@ -47,3 +47,21 @@ approved server secret store. Commit state before returning the authorization
 URL, and commit consumption before exchanging the provider's code. The tables
 hold state digests and expiry only. Authorize the provider app, reviewed token
 storage and connection callbacks separately before offering live connection.
+
+
+### Checked provider HTTPS transport
+
+Use `services.api.provider_http.ProviderHttpTransport` with the existing
+mail token and delivery adapters and the Maya sandbox inquiry adapter.
+It accepts only the configured-in-source Gmail and Outlook token/send
+URLs and the fixed Maya sandbox payment inquiry path with a UUID. It
+verifies the TLS certificate and host, bounds request and response
+sizes, closes the connection, and never follows redirects or returns
+provider error bodies. Mail treats an unreadable acknowledgment as
+ambiguous. A recognized HTTP 429 can preserve a bounded numeric retry hint.
+
+The transport is available for the approved staging operator.
+It does not provision a mail token vault, create a checkout,
+authorize a production send, or change capability flags. Verify
+provider onboarding, scopes, revocation and message reconciliation with
+approved sandbox accounts before selecting a runtime configuration.
