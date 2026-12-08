@@ -13,7 +13,9 @@ code exists: each "verified" row names its evidence.
 - **Branch:** `claude/final-frontend-production-readiness`. Draft PR only; no merge, deploy, migration,
   provider activation, signing or publication is part of this work.
 - **Deployment safeguard checked before pushing:** `vercel.json` sets `git.deploymentEnabled: false`, so a push
-  or merge creates no Vercel deployment. Production continues to serve `938c5d87f57ac862ed4bb5f7375e580043ff170f`.
+  uses the Git deployment exclusion. On 8 December, the production alias resolved to a separately deployed
+  frontend-branch commit `ca92449d0f8fb156e192131db9e66102deede289`. The register tracks source and release evidence
+  independently.
 - **Duplicate-engine note:** Codex implemented the complete-draft web integration on PR #20 in parallel with
   Claude's branch `claude/complete-draft-integration` (`a986ce8`). Only Codex's version was merged; Claude's
   branch is retained, unmerged, as a reference so the app keeps one draft-cloud engine.
@@ -160,7 +162,28 @@ Findings and resolution (`e7aa7f8`):
 | Pre-existing | Invoice row menu items covered by the next row | Open row stacks above |
 | Nits | File name sanitising, print title restore, SignInPrompt labelling | Fixed; `activityText` kept as a temporary map (C10) |
 
-Codex security/architecture review of the assistant endpoint and the session-key fallback: **pending**.
+Codex reviewed the assistant and identity fallback source at `60a8ddc65a785e8daec9214739a671714034fe38`. The fallback accepts a
+publishable key only for the configured issuer project. Hosted identity acceptance remains C2.
+The assistant sends the submitted text to the model provider and uses an in-memory limiter per server
+instance. A typed message can contain customer names and invoice amounts. The remaining review gates
+are C7, C12 and C13. This was a read-only source review.
+[Assistant payload and limiter](https://github.com/nasrinaiv0/vayad/blob/60a8ddc65a785e8daec9214739a671714034fe38/services/api/assistant.py#L98-L140)
+[Identity fallback](https://github.com/nasrinaiv0/vayad/blob/60a8ddc65a785e8daec9214739a671714034fe38/services/api/auth.py#L85-L104)
+
+## Current frontend handoff (8 December)
+
+Update this section in the same checkpoint as the related implementation, test result or dependency.
+Include the current PR and exact tested commit, actual review evidence, and the next accountable
+owner. The shared workflow is tracked in [PR #21](https://github.com/nasrinaiv0/vayad/pull/21).
+
+| Owner | Status and remaining work | Acceptance and evidence |
+| --- | --- | --- |
+| Claude Opus | Premium Settings page implemented as an offer preview. Prices, authorized checkout and entitlement-backed access are pending product and backend decisions. | The route and responsive accessibility cases are in [the Premium test](https://github.com/nasrinaiv0/vayad/blob/60a8ddc65a785e8daec9214739a671714034fe38/apps/web/tests/premium.spec.ts). Check the exact PR head and keep the preview accurate until billing and entitlements are approved and verified. |
+| Claude Opus | Group Invoice Collection integration is pending for React and native presentation. | Consume the existing scope, dry-run and client checkpoint contracts. Verify permissions, loading and failure states, duplicate-free history and accessible controls. Backend checks passed on `0f26742`. [Backend handoff](https://github.com/nasrinaiv0/vayad/pull/24) · [Exact-head backend CI](https://github.com/nasrinaiv0/vayad/actions/runs/47979243390) |
+| Claude Opus | Review any remaining draft recovery and saved-state improvements from the parallel reference. “Restore my edits” is still pending in the active editor. | Reconcile useful cases with the single existing cloud-draft implementation and test retry, conflict and account-switch behavior. [Reference PR #23](https://github.com/nasrinaiv0/vayad/pull/23) · [Active editor](https://github.com/nasrinaiv0/vayad/blob/60a8ddc65a785e8daec9214739a671714034fe38/apps/web/src/features/invoices/InvoiceEditor.tsx) |
+| Claude Opus and independent reviewers | Final screen-by-screen visual acceptance, priority template acceptance, and device motion checks are pending. | Record screen, theme, viewport or device, rendered evidence, and reviewer verdict. Keep private originals in approved storage. See the visual acceptance matrix and review sections above. |
+| Claude Opus and owner | Translated interface copy and RTL layout mirroring await approved translations. Native visual acceptance requires builds and devices. | Verify approved copy, layout and accessibility on the supported platforms. Record separate Codex build evidence and Claude UI acceptance. |
+| Codex, then Claude Opus | Aries privacy and durable quota controls are open backend dependencies. | Verify approved data minimization and shared spending controls before recording end-to-end acceptance. Claude then verifies consent and on-device fallback in the UI. See C7, C12 and C13. |
 
 ## Codex dependency register
 
@@ -172,12 +195,12 @@ Codex security/architecture review of the assistant endpoint and the session-key
 | C4 | P1 | Payment link/QR contract and provider acceptance | Invoice details, share, premium templates | No payment QR on invoices | Server-generated destination, status from verified ledger only |
 | C5 | P2 | Live personal dashboard aggregates | Home | Personal Home shows empty/unavailable figures | Authorized aggregate API with per-currency totals |
 | C6 | P2 | Template entitlements | Template library | Premium designs preview-only | Server entitlement check |
-| C7 | P2 | Model-backed assistant (zero-retention provider, quotas) | Aries assistant | Assistant stays rule-based | Approved provider contract and safety review |
+| C7 | P2 | Provider and fallback acceptance for the model-backed assistant | Aries assistant | On-device rules are the fallback when the model service is unavailable | Approved provider routing and consent, plus confirmed privacy and quota controls from C12 and C13 |
 | C8 | P1 | Main branch protection | Repository | Unreviewed pushes possible | Required checks on `main` |
 | C9 | P2 | Defer or slim the Supabase browser client (unused storage/realtime/functions; auth-js 430 kB source) | Startup, every screen | Mobile LCP has little margin under 2.5 s | Smaller entry chunk without changing session security; re-measure LCP |
 | C10 | P3 | Rename the sample engine's provider adapter from `fake` in activity summaries (`services/api/engine.py`) | Automation history, client activity | UI maps it for now | API text says "sample email service" |
-| C12 | P1 | Durable per-account AI quota and spend cap (the assistant's limiter is per instance) | Aries assistant | Cost bounded by OpenRouter credit cap and per-instance limits only | Shared quota like the design quota, alerting |
-| C13 | P0 | Review the assistant endpoint and the publishable-key fallback (`auth.py`) | Aries, every signed-in API call | — | Codex review recorded |
+| C12 | P1 | Durable per-account AI quota and shared spending cap | Aries assistant | The current limiter is per server instance | Verify atomic reservations across instances, spending alerts, and on-device fallback when admission is unavailable |
+| C13 | P0 | Resolve assistant privacy finding from the Codex source review | Aries prompt submission | The provider can receive customer names and invoice amounts typed in the prompt | Verify the approved provider payload excludes private customer and financial data, then record independent security review |
 | C14 | P1 (owner) | Correct `VAYAD_SUPABASE_PUBLISHABLE_KEY` in Vercel (it holds an image URL); rename `VAYAD_OPENROUTER_MODEL` to `VAYAD_OPENROUTER_MODELS` or remove it | Backend identity | Fallback covers it today | Variable holds the `sb_publishable_…` key |
 | C11 | P0 (owner) | Production sign-in email delivery: the owner's device showed "We can't send sign-in emails right now" (Supabase `unexpected_failure`/SMTP class) | Sign-in | Email sign-in fails in production | Supabase Auth logs and SMTP settings checked; code arrives |
 
@@ -191,7 +214,7 @@ public use of the private design references.
 
 | Release | Decision | Reason |
 | --- | --- | --- |
-| Draft-only web | NO-GO until C1, C2 and independent review | Source and synthetic tests are green; hosted acceptance outstanding. |
+| Draft-only web | NO-GO pending hosted acceptance and independent review | Verify C1 and C2 for the intended scope. Any enabled model-backed assistant also requires C7, C12 and C13. |
 | Full financial web | NO-GO | C1–C4, qualified Philippine tax/legal review, provider and worker acceptance. |
 | Apple | NO-GO | No Xcode build or device evidence in this environment. |
 | Android | NO-GO | No SDK build or device evidence in this environment. |
