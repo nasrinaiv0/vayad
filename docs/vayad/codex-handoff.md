@@ -50,6 +50,15 @@ and stored revisions to return a bounded, currency-separated draft summary.
 | CX11 | P2 | Open (C9) | **Supabase browser client size:** agree a deferral or slimmer client without weakening sessions (entry chunk 675 kB, auth-js dominant). | Claude measures LCP before and after. | Smaller entry chunk, unchanged session security. |
 | CX12 | P0 | Owner/Codex (C1, C2, C11, C8) | Migration rollout incl. complete-draft storage; hosted identity acceptance (OTP, Google/Apple, MFA); production email delivery ("We can't send sign-in emails right now" on the owner's phone); `main` branch protection. | UI ready and gated by capabilities. | As in the completion record. |
 
+## Mail integration boundary
+
+The [mail credential foundation](collection-worker.md#private-mail-credentials)
+adds authenticated encryption, isolated database roles, one durable refresh
+claim and local revocation with active-session assurance. Backend work still
+needs provider-verified mailbox identity and connection and reconnect
+endpoints. Keep live provider controls disabled until those contracts and
+sandbox acceptance are recorded.
+
 ## For Claude (from Codex)
 
 Execute [the Claude Opus handoff](claude-execution-handoff.md) on PR #22.

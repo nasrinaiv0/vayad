@@ -44,13 +44,24 @@ for the proposals pending decision on their forward migration versions.
 | 4 | [Collection worker heartbeat](../../supabase/proposals/collection-worker-heartbeat.sql) |
 | 5 | [Settings session assurance](../../supabase/proposals/settings-session-assurance.sql) |
 | 6 | [Personal records privacy](../../supabase/proposals/personal-records-privacy.sql) |
-| 7 | [Invoice corrections and balances](../../supabase/proposals/invoice-corrections.sql) |
-| 8 | [AI design recovery circuit](../../supabase/proposals/design-recovery-circuit.sql) |
-| 9 | [Collection controls](../../supabase/proposals/collection-controls.sql) |
-| 10 | [Mail OAuth state](../../supabase/proposals/mail-oauth-state.sql) |
-| 11 | [Collection enrollment](../../supabase/proposals/collection-enrollment.sql) |
-| 12 | [Personal Home summary](../../supabase/proposals/personal-summary.sql) |
-| 13 | [Sandbox payment portal](../../supabase/proposals/payment-portal.sql) |
+| 7 | [Personal Home summary](../../supabase/proposals/personal-summary.sql) |
+| 8 | [Invoice corrections and balances](../../supabase/proposals/invoice-corrections.sql) |
+| 9 | [AI design recovery circuit](../../supabase/proposals/design-recovery-circuit.sql) |
+| 10 | [Collection controls](../../supabase/proposals/collection-controls.sql) |
+| 11 | [Mail OAuth state](../../supabase/proposals/mail-oauth-state.sql) |
+| 12 | [Private Gmail and Outlook credentials](../../supabase/proposals/mail-credential-vault.sql) |
+| 13 | [Collection enrollment](../../supabase/proposals/collection-enrollment.sql) |
+| 14 | [Sandbox payment portal](../../supabase/proposals/payment-portal.sql) |
+
+The mail credentials proposal SHA-256 is
+`f25a1579db8bdd95ddf132f4974b33bd0475cdf1cbf94ef5dd8db85955c7bc1c`.
+It attaches only to existing approved connections. Before approving any
+rollout, verify idle-autocommit transactions, the OAuth and delivery role
+split, race-safe refresh, and revoked session denial against a disposable
+restore. To suspend operation, revoke both dedicated logins and keep
+delivery disabled. Preserve ciphertext and approved encryption keys with
+their separate retention controls. Reconnect any connection held after an
+ambiguous provider exchange.
 
 ## 3. Worker ★
 

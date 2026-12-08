@@ -10,6 +10,7 @@ from uuid import UUID
 from psycopg import Connection, DatabaseError
 
 from .auth import VerifiedPrincipal
+from .database import is_idle_autocommit
 from .mail import (
     GMAIL_SCOPES,
     OUTLOOK_SCOPES,
@@ -62,6 +63,8 @@ def begin_mail_authorization(
 ) -> OAuthStart:
     state = secrets.token_urlsafe(32)
     binding, verifier = _bound_state(cfg, principal, state, key, redirect_allowlist)
+    if not is_idle_autocommit(db):
+        raise ValueError("Mail OAuth requires an idle autocommit connection")
     with db.transaction():
         stored = db.execute("select vayad_private.begin_mail_oauth(%s,%s,%s,%s,%s,%s)", binding).fetchone()
         if stored != (True,):
@@ -75,6 +78,8 @@ def complete_mail_authorization(
 ) -> str:
     """Consume exactly one state before the transport can exchange an authorization code."""
     binding, verifier = _bound_state(cfg, principal, state, key, redirect_allowlist)
+    if not is_idle_autocommit(db):
+        raise ValueError("Mail OAuth requires an idle autocommit connection")
     with db.transaction():
         consumed = db.execute(
             "select vayad_private.complete_mail_oauth(%s,%s,%s,%s,%s,%s)", binding,

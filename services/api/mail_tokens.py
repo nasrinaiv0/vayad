@@ -2,7 +2,7 @@
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Annotated, Literal
+from typing import Annotated
 from urllib.parse import urlencode
 
 from pydantic import (
@@ -14,13 +14,12 @@ from pydantic import (
     field_validator,
 )
 
-from .mail import GMAIL_SCOPES, OUTLOOK_SCOPES, OAuthProviderConfig, Transport
+from .mail import GMAIL_SCOPES, OUTLOOK_SCOPES, OAuthProviderConfig, Provider, Transport
 from .mail_oauth import PROVIDERS
 
 Opaque = Annotated[str, StringConstraints(pattern=r"^[!-~]+$", max_length=8192)]
 MAX_TOKEN_RESPONSE_BYTES = 32_768
 PKCE_VERIFIER = re.compile(r"[A-Za-z0-9._~-]{43,128}")
-Provider = Literal["gmail", "outlook"]
 
 
 class TokenExchangeError(RuntimeError):
@@ -53,7 +52,7 @@ class MailTokens:
     scopes: frozenset[str]
 
 
-def _approved_scopes(provider: Provider, scopes: frozenset[str]) -> frozenset[str]:
+def approved_mail_scopes(provider: Provider, scopes: frozenset[str]) -> frozenset[str]:
     if provider == "gmail":
         normalized = frozenset(
             "email" if scope == "https://www.googleapis.com/auth/userinfo.email" else scope for scope in scopes
@@ -67,13 +66,18 @@ def _approved_scopes(provider: Provider, scopes: frozenset[str]) -> frozenset[st
     return normalized
 
 
+def require_mail_provider_config(cfg: OAuthProviderConfig, *, client_secret: str) -> None:
+    if (PROVIDERS.get(cfg.name) != (cfg.authorize_url, cfg.token_url, cfg.scopes)
+            or not 1 <= len(cfg.client_id) <= 256 or not 1 <= len(client_secret) <= 1024):
+        raise TokenExchangeError("Mail provider configuration is unavailable")
+
+
 def _exchange(
     cfg: OAuthProviderConfig, transport: Transport, *, client_secret: str, fields: dict[str, str],
     now: datetime, previous: MailTokens | None = None,
 ) -> MailTokens:
-    if (PROVIDERS.get(cfg.name) != (cfg.authorize_url, cfg.token_url, cfg.scopes)
-            or not 1 <= len(cfg.client_id) <= 256 or not 1 <= len(client_secret) <= 1024
-            or now.utcoffset() is None):
+    require_mail_provider_config(cfg, client_secret=client_secret)
+    if now.utcoffset() is None:
         raise TokenExchangeError("Mail provider configuration is unavailable")
     body = urlencode({"client_id": cfg.client_id, "client_secret": client_secret, **fields}).encode("ascii")
     try:
@@ -92,7 +96,7 @@ def _exchange(
 
     reported = (frozenset(response.scope.split()) if response.scope is not None else
                 previous.scopes if previous is not None else frozenset())
-    scopes = _approved_scopes(cfg.name, reported)
+    scopes = approved_mail_scopes(cfg.name, reported)
     if previous is not None and scopes - previous.scopes:
         raise TokenExchangeError("Mail refresh unexpectedly changed scopes")
     refresh = response.refresh_token or (previous.refresh if previous is not None else None)
@@ -119,6 +123,6 @@ def refresh_mail_tokens(
 ) -> MailTokens:
     if previous.provider != cfg.name or not 1 <= len(previous.refresh) <= 8192:
         raise TokenExchangeError("Mail refresh credentials do not match the provider")
-    _approved_scopes(previous.provider, previous.scopes)
+    approved_mail_scopes(previous.provider, previous.scopes)
     return _exchange(cfg, transport, client_secret=client_secret, now=now, previous=previous,
                      fields={"grant_type": "refresh_token", "refresh_token": previous.refresh})

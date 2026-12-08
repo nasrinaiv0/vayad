@@ -60,11 +60,40 @@ sizes, rejects incomplete response frames, uses a five-second socket inactivity
 timeout, closes the connection, and never follows redirects or returns provider error bodies. Mail treats an unreadable acknowledgment as
 ambiguous. A recognized HTTP 429 can preserve a bounded numeric retry hint.
 
-The transport is available for the approved staging operator.
-It does not provision a mail token vault, create a checkout,
-authorize a production send, or change capability flags. Verify
-provider onboarding, scopes, revocation and message reconciliation with
-approved sandbox accounts before selecting a runtime configuration.
+Use the checked transport for isolated operator rehearsals. Mail and payment
+activation require separate provider and workspace acceptance.
+
+### Private mail credentials
+
+Apply [the mail credential proposal](../../supabase/proposals/mail-credential-vault.sql)
+after the OAuth state proposal in a disposable rehearsal. Two dedicated logins
+assume the existing `vayad_mail_oauth` installer role and the proposed
+`vayad_mail_delivery` reader and refresh role respectively. Each connection
+must be checked out exclusively in idle autocommit mode. Installation requires
+a current workspace manager and a server-approved connection. Verify the
+mailbox with the provider before installing anything.
+
+The database stores bounded authenticated ciphertext and an expiration.
+Provision versioned random 32-byte AES-GCM keys in the approved secret
+store, separately from the database and backups. Bind each envelope to its
+workspace, connection, provider and confirmed sender. Keep the old key
+available until every connection has refreshed under the new key or been
+reconnected, and handle retention of encryption keys for approved restores.
+Keep request bodies, keys, references, and provider responses out of logs.
+
+A refresh may claim a credential within five minutes of expiry. The shared
+database commits the claim before the provider request. A matching response
+can replace the envelope once. A provider error, process crash, or uncertain
+persistence leaves the connection held for review. Never replay the grant.
+Local revocation removes the active envelope. Recovery requires an
+authenticated disconnect and fresh provider authorization on a new
+server-approved connection. Reconcile provider-side grants separately.
+An operation already sent to the provider may still complete during disconnect.
+
+The sandbox tests use fictional credentials. Provider mailbox identity,
+remote grant revocation, the connection/reconnect endpoints, approved worker
+credentials, and managed sandbox delivery and reconciliation remain release
+dependencies. Keep customer email disabled.
 
 
 ### Sandbox payment portal contract
