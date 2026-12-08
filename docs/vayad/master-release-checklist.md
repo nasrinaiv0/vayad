@@ -69,6 +69,13 @@ spells out the frontend acceptance needed across both active lanes. The
   incomplete confirmations and ambiguous mail handling. Provider sandbox
   onboarding and worker/vault acceptance remain open. [Worker runbook](collection-worker.md)
 
+- [x] Implement sandbox-gated, manager-scoped durable invoice QR links using
+  the existing portal table and ledger. Disposable restore tests cover amount
+  projection, expiry, same-ID replay, revocation and role denial.
+- [ ] Accept the payer route, workspace authorization, abuse controls and
+  provider sandbox reconciliation before any payment release.
+  [Portal contract](collection-worker.md#sandbox-payment-portal-contract)
+
 ## Historical PR #20 baseline and integration decisions
 
 - GitHub `main` was `a81c4ce3594f73f44ec7c3979f909ba897531b20`. PR #20

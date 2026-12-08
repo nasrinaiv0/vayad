@@ -50,6 +50,7 @@ for the proposals pending decision on their forward migration versions.
 | 10 | [Mail OAuth state](../../supabase/proposals/mail-oauth-state.sql) |
 | 11 | [Collection enrollment](../../supabase/proposals/collection-enrollment.sql) |
 | 12 | [Personal Home summary](../../supabase/proposals/personal-summary.sql) |
+| 13 | [Sandbox payment portal](../../supabase/proposals/payment-portal.sql) |
 
 ## 3. Worker ★
 
@@ -182,6 +183,29 @@ on the hosted database.
    cost ceiling using the highest allowed usage, budget alerts, and the
    reviewed frontend disclosure and opt-out. Verify the approved sandbox
    and record separate activation authorization before setting the flag to one.
+
+### Sandbox invoice portal ★
+
+Apply the reviewed `payment-portal.sql` only to an approved isolated
+staging database after the corrections and collection enrollment proposals.
+The verified SQL checksum is
+`6437f7fe63f1f4d6235cd2e494e28c1b45581814dd3b9c7adadf29995c5020c4`.
+Configure `vayad_portal_login` to assume only `vayad_payment_portal_api`
+over verified TLS. Set the server-side origin to the approved portal
+host and provision a random 32-byte hexadecimal signing key. Keep both
+connection and key out of browser variables and logs. The database
+stores capability digests only. Retry a create with the original request
+ID while the signing key and eligibility are unchanged. Use a fresh
+request ID after key rotation or revocation.
+
+Keep the portal off until the reviewed UI and abuse controls are in place.
+Requires an explicit preview or development runtime, an enabled workspace
+clearance, and `VAYAD_PAYMENT_PORTAL_ENABLED=1`. It stays off when the
+runtime designation is absent or production. Test on fictional invoices,
+including correction balances, expiry, revocation and role denial.
+Closing the gate or clearing `portal_enabled` stops lookups without
+deleting the ledger or restoring a revoked link. Checkout and production
+financial actions require their separate release approvals.
 
 ## 5. Release sequence ★
 

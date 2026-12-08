@@ -329,6 +329,11 @@
             "title": "Mode",
             "type": "string"
           },
+          "payment_portal_sandbox": {
+            "default": false,
+            "title": "Payment Portal Sandbox",
+            "type": "boolean"
+          },
           "payments_live": {
             "const": false,
             "title": "Payments Live",
@@ -2104,6 +2109,52 @@
         "title": "LineTotal",
         "type": "object"
       },
+      "Link": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "qr_modules": {
+            "items": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            },
+            "title": "Qr Modules",
+            "type": "array"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at",
+          "qr_modules"
+        ],
+        "title": "Link",
+        "type": "object"
+      },
+      "LinkRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "title": "LinkRequest",
+        "type": "object"
+      },
       "LocaleChoice": {
         "additionalProperties": false,
         "properties": {
@@ -2121,6 +2172,21 @@
           "name"
         ],
         "title": "LocaleChoice",
+        "type": "object"
+      },
+      "Lookup": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "Lookup",
         "type": "object"
       },
       "MarketReview": {
@@ -2623,6 +2689,53 @@
           "body"
         ],
         "title": "PolicySection",
+        "type": "object"
+      },
+      "PortalInvoice": {
+        "additionalProperties": false,
+        "properties": {
+          "business_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Business Name",
+            "type": "string"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "invoice_number": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "outstanding_minor": {
+            "pattern": "^[1-9][0-9]{0,13}$",
+            "title": "Outstanding Minor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "business_name",
+          "invoice_number",
+          "currency",
+          "due_date",
+          "outstanding_minor",
+          "expires_at"
+        ],
+        "title": "PortalInvoice",
         "type": "object"
       },
       "Preview": {
@@ -4134,6 +4247,269 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/v1/payment-portal/invoices/{invoice_id}/link": {
+      "post": {
+        "description": "Return a sandbox link for an eligible invoice; repeat the request UUID on retry.",
+        "operationId": "createInvoicePortalLink",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Link"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Verified session required for link management"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Workspace not authorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Invoice is unavailable for sharing"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Request ID was used for a retired link"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Invalid portal request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Sandbox portal is unavailable"
+          }
+        },
+        "summary": "Create Link",
+        "tags": [
+          "sandbox payment portal"
+        ]
+      }
+    },
+    "/api/v1/payment-portal/invoices/{invoice_id}/link/{request_id}": {
+      "delete": {
+        "description": "Revoke a managed link idempotently without returning its capability.",
+        "operationId": "revokeInvoicePortalLink",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Verified session required for link management"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Workspace not authorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Invalid portal request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Sandbox portal is unavailable"
+          }
+        },
+        "summary": "Revoke Link",
+        "tags": [
+          "sandbox payment portal"
+        ]
+      }
+    },
+    "/api/v1/payment-portal/lookup": {
+      "post": {
+        "description": "Look up only the payable projection; opening a link does not change invoice state.",
+        "operationId": "lookupInvoicePortal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Lookup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInvoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Verified session required for link management"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Workspace not authorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Portal link is unavailable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Invalid portal request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Sandbox portal is unavailable"
+          }
+        },
+        "summary": "Lookup Link",
+        "tags": [
+          "sandbox payment portal"
+        ]
       }
     },
     "/api/v1/personal/drafts/{draft_id}": {

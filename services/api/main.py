@@ -24,6 +24,8 @@ from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
 from .draft_snapshots import MAX_SNAPSHOT_BYTES
 from .invoicing import InvoiceDraftInput, InvoiceTotals, TotalsError, compute_totals
+from .payment_portal import configured as portal_configured
+from .payment_portal import router as payment_portal_router
 from .personal_drafts import (
     DRAFTS_PATH,
     configured_database_url,
@@ -225,6 +227,7 @@ class Capabilities(StrictModel):
     complete_drafts_configured: bool
     draft_privacy_configured: bool
     personal_summary_configured: bool = False
+    payment_portal_sandbox: bool = False
 
 
 class SettingsProvider(StrictModel):
@@ -252,7 +255,8 @@ def capabilities(request: Request) -> Capabilities:
                         verified_identity=verified_identity, demo_fixtures=demo_enabled(),
                         complete_drafts_configured=verified_identity and bool(configured_database_url()),
                         draft_privacy_configured=verified_identity and privacy_configured(),
-                        personal_summary_configured=verified_identity and summary_configured())
+                        personal_summary_configured=verified_identity and summary_configured(),
+                        payment_portal_sandbox=verified_identity and portal_configured() is not None)
 
 
 @app.get("/api/v1/settings/status", operation_id="getSettingsStatus")
@@ -361,3 +365,4 @@ app.include_router(designs_router)
 app.include_router(assistant_router)
 app.include_router(settings_policy_router)
 app.include_router(personal_drafts_router)
+app.include_router(payment_portal_router)

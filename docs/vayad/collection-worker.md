@@ -65,3 +65,32 @@ It does not provision a mail token vault, create a checkout,
 authorize a production send, or change capability flags. Verify
 provider onboarding, scopes, revocation and message reconciliation with
 approved sandbox accounts before selecting a runtime configuration.
+
+
+### Sandbox payment portal contract
+
+The default-off sandbox portal creates durable links for eligible issued,
+unpaid invoices in a verified manager's workspace. It uses the existing
+ledger balance including approved adjustments and verified allocations.
+No link can activate provider checkout or mutate payment state.
+
+| Operation | Contract |
+| --- | --- |
+| `POST /api/v1/payment-portal/invoices/{invoice_id}/link` | Verified owner/admin bearer and workspace header. Send `{"request_id":"<UUID>"}`. Return `url`, `expires_at`, and `qr_modules`. Reuse the same UUID for an exact retry. A used/revoked ID or a changed key returns 409. |
+| `DELETE /api/v1/payment-portal/invoices/{invoice_id}/link/{request_id}` | Verified owner/admin bearer and workspace header. A 204 is safe to replay. |
+| `POST /api/v1/payment-portal/lookup` | Send a JSON body with `token`. No account is required to read the bearer link. Return business name, invoice number, currency, due date, exact outstanding minor-unit string and expiry. An unknown, expired, revoked, fully settled, disputed or disabled link returns 404. |
+
+Web/Capacitor must open a clean `/pay#<token>` browser route and read the
+fragment without sending it as a path or query parameter. Format amounts
+with the server currency. Never cache the token, include it in a breadcrumb,
+pass it to analytics, or use the QR as payment confirmation. Treat the
+URL as a bearer document capability and share it only with the intended
+recipient. Use a QR quiet zone around the server matrix. Pending and
+confirmed payment statuses remain ledger-controlled and require a separate
+checkout/reconciliation contract.
+
+Use the generated `LinkRequest`, `Link`, `Lookup` and `PortalInvoice`
+schemas. Display actions only with `payment_portal_sandbox` and an
+authorized workspace. `payments_live` remains false. Verify altered,
+expired and revoked links, wrong-workspace writes, anonymous lookup,
+regenerating after revocation, and refusal in production mode.

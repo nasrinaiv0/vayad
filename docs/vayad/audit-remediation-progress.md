@@ -521,3 +521,15 @@ allows only the documented server endpoints, verifies TLS, bounds bodies
 and time, and never follows redirects. Exercise each boundary with captured
 connections. Hosted consent, token-vault provisioning, mail delivery and
 live payment authorization remain separate.
+
+## Durable payment portal links
+
+On the existing integration candidate, implement a sandbox-gated portal
+against the existing portal-link table and authoritative invoice balance
+function. Scope link issuance and revocation to the verified workspace
+manager and maintain idempotency across repeats. Keep token digests out of
+public access, put the raw token in the URL fragment, and resolve it by JSON
+body to avoid logging it in request paths. No checkout, provider operation
+or change to payment state occurs in this slice. Use disposable SQL and
+synthetic HTTP tests for permissions, expiry, revocation, balance and
+workspace switching. Hosted activation still requires separate approval.
