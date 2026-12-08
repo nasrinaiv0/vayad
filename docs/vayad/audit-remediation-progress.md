@@ -435,11 +435,12 @@ Claude did not author or independently review this checkpoint.
 - [x] Connect searchable preferences for 249 countries and territories, 184 formatting languages and 178 currency codes, including exact draft display for the 165 currencies with ISO precision.
 - [x] Connect complete private saves, idempotent retry across reload, revision recovery, and confirmed deletion.
 - [x] Preserve complete account exports, including paged export and business profile, and restrict new schedules to complete sources.
+- [x] Fix long-estimate printing. Standard and premium PDFs generated in Chromium each retained 50 synthetic line items, the exact server total and the final note across four pages, without editor controls.
 - [ ] Verify affected browser journeys and exact-head CI. Independent review
   and separately authorized hosted acceptance remain required.
 
 Provider activation, hosted acceptance with two real test accounts, independent
 frontend and engineering review, localized interface copy beyond English,
-long-document print acceptance and native build parity remain open. The web
+real-device print acceptance and native build parity remain open. The web
 uses the existing capability flags and exact Python totals. No change is
 required to the API schema or database proposals for this web integration.

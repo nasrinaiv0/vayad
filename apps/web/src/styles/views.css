@@ -369,3 +369,53 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .draft-extra legend { font-weight: 700; margin-block-end: 0.5rem; }
 .paper-extra { margin-block-start: 1rem; overflow-wrap: anywhere; }
 .paper-extra p, .pi-panels p, .paper-contact { white-space: pre-line; }
+
+@media print {
+  html:has(.editor-preview), body:has(.editor-preview) { background: #fff; }
+  /* The editor's normal scroll frame clips a long estimate to the screen height. */
+  #root:has(.editor-preview),
+  .content:has(.editor-preview),
+  .view:has(.editor-preview),
+  .editor,
+  .editor-grid,
+  .editor-preview.desk-only-block,
+  .editor-preview .preview-card {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    animation: none;
+  }
+  #root:has(.editor-preview) > :not(main),
+  .editor > :not(.editor-grid),
+  .editor-grid > :not(.editor-preview),
+  .editor-preview .block-title { display: none; }
+
+  .editor-preview :is(.paper, .pi) {
+    display: block;
+    position: relative;
+    inset: auto;
+    width: 100%;
+    aspect-ratio: auto;
+    overflow: visible;
+    box-shadow: none;
+    print-color-adjust: exact;
+  }
+  .editor-preview :is(.paper, .pi),
+  .editor-preview :is(.paper, .pi) * { visibility: visible; }
+
+  .editor-preview .paper > * + * { margin-block-start: 0.75rem; }
+  .editor-preview .paper-dates { display: flex; }
+  .editor-preview .pi-body { display: block; }
+  .editor-preview .pi-body > * + * { margin-block-start: 2.6cqi; }
+  .editor-preview :is(tr, .paper-totals, .pi-sum) { break-inside: avoid; }
+}
