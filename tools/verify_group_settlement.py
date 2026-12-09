@@ -2,6 +2,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from threading import Barrier
 from unittest.mock import Mock
 
@@ -16,7 +17,7 @@ from services.api.tests.test_maya import PAYMENT, inquiry
 from services.api.tests.test_paymongo import AMOUNT, paid_fixture, signed
 
 DB = "vayad_snapshot_rehearsal"
-MARKER = "a" * 64
+MARKER = sha256(b"group-settlement-fixture-portal").hexdigest()
 
 
 def paymongo(merchant: str = "fixture-paymongo-merchant") -> PayMongoSandbox:
