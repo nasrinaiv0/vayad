@@ -24,6 +24,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/automation/clients/{client_id}/collection-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Collection Profile */
+        get: operations["readCollectionProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/automation/example-rule": {
         parameters: {
             query?: never;
@@ -35,6 +52,109 @@ export interface paths {
         get: operations["exampleRule"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/automation/group-collection/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Group Collection */
+        post: operations["previewGroupCollection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/automation/group-collection/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Group Collection Template */
+        get: operations["groupCollectionTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/automation/group-collection/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Group Workflows */
+        get: operations["listGroupWorkflows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/automation/group-collection/workflows/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Group Workflow Overview */
+        get: operations["readGroupWorkflowOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/automation/group-collection/workflows/{workflow_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Group Workflow */
+        get: operations["readGroupWorkflow"];
+        /** Save Group Workflow */
+        put: operations["saveGroupWorkflow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/automation/group-collection/workflows/{workflow_id}/control": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Control Group Workflow */
+        post: operations["controlGroupWorkflow"];
         delete?: never;
         options?: never;
         head?: never;
@@ -594,6 +714,11 @@ export interface components {
              */
             email_live: false;
             /**
+             * Group Collection Sandbox Configured
+             * @default false
+             */
+            group_collection_sandbox_configured: boolean;
+            /**
              * Issuance
              * @constant
              */
@@ -679,6 +804,109 @@ export interface components {
              * @enum {string}
              */
             section: "clients";
+        };
+        /** CollectionActivity */
+        CollectionActivity: {
+            data: components["schemas"]["CollectionCheckpoint"];
+            /** Id */
+            id: string;
+            /**
+             * Invoice Id
+             * Format: uuid
+             */
+            invoice_id: string;
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Summary */
+            summary: string;
+        };
+        /** CollectionCheckpoint */
+        CollectionCheckpoint: {
+            /**
+             * Assignment
+             * Format: uuid
+             */
+            assignment: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Days Overdue Checkpoint
+             * @enum {integer}
+             */
+            days_overdue_checkpoint: 7 | 30;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /**
+             * Issue Date
+             * Format: date
+             */
+            issue_date: string;
+            /**
+             * Job
+             * Format: uuid
+             */
+            job: string;
+            /** Original Minor */
+            original_minor: number;
+            /** Outstanding Minor */
+            outstanding_minor: number;
+            /** Prior Delivery Confirmed */
+            prior_delivery_confirmed: boolean;
+            /**
+             * Scheduled Local
+             * Format: date-time
+             */
+            scheduled_local: string;
+        };
+        /** CollectionProfilePage */
+        CollectionProfilePage: {
+            /** Items */
+            items: components["schemas"]["CollectionActivity"][];
+            /** Next Before */
+            next_before: string | null;
+        };
+        /** CollectionScope */
+        CollectionScope: {
+            /** After */
+            after?: string | null;
+            /**
+             * All Clients
+             * @default false
+             */
+            all_clients: boolean;
+            /**
+             * All Folders
+             * @default false
+             */
+            all_folders: boolean;
+            /** As Of */
+            as_of?: string | null;
+            /** Client Group Ids */
+            client_group_ids?: string[];
+            /** Client Ids */
+            client_ids?: string[];
+            /** Folder Ids */
+            folder_ids?: string[];
+            /**
+             * Limit
+             * @default 25
+             */
+            limit: number;
+        };
+        /** CollectionScopePage */
+        CollectionScopePage: {
+            /** Items */
+            items: components["schemas"]["EligibleInvoice"][];
+            /** Next After */
+            next_after: string | null;
         };
         /** Compare */
         Compare: {
@@ -1097,6 +1325,171 @@ export interface components {
              * @constant
              */
             version: 1;
+        };
+        /** DraftWorkflow */
+        DraftWorkflow: {
+            /** Connection Id */
+            connection_id?: string | null;
+            /** Expected Revision */
+            expected_revision: number;
+            rule: components["schemas"]["RuleDefinition-Input"];
+            scope: components["schemas"]["GroupSelection"];
+        };
+        /** EligibleInvoice */
+        EligibleInvoice: {
+            /**
+             * Client Id
+             * Format: uuid
+             */
+            client_id: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Invoice Id
+             * Format: uuid
+             */
+            invoice_id: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Outstanding Minor */
+            outstanding_minor: number;
+        };
+        /** GroupCommand */
+        GroupCommand: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "activate" | "pause" | "resume" | "stop";
+            /**
+             * Command Id
+             * Format: uuid
+             */
+            command_id: string;
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * Expected Status
+             * @enum {string}
+             */
+            expected_status: "draft" | "active" | "paused" | "stopped";
+        };
+        /** GroupOverview */
+        GroupOverview: {
+            /** Active Workflows */
+            active_workflows: number;
+            /** Awaiting Payment */
+            awaiting_payment: number;
+            /** Completed Collections */
+            completed_collections: number;
+            /** Dead Letter Jobs */
+            dead_letter_jobs: number;
+            /** Discovery Holds */
+            discovery_holds: number;
+            /** Due Jobs */
+            due_jobs: number;
+            /** Failed Jobs */
+            failed_jobs: number;
+            /** Paused Workflows */
+            paused_workflows: number;
+            /** Review Required Jobs */
+            review_required_jobs: number;
+            /** Running Jobs */
+            running_jobs: number;
+            /** Unknown Jobs */
+            unknown_jobs: number;
+            /** Upcoming Jobs */
+            upcoming_jobs: number;
+        };
+        /** GroupSelection */
+        GroupSelection: {
+            /**
+             * All Clients
+             * @default false
+             */
+            all_clients: boolean;
+            /**
+             * All Folders
+             * @default false
+             */
+            all_folders: boolean;
+            /** Client Group Ids */
+            client_group_ids?: string[];
+            /** Client Ids */
+            client_ids?: string[];
+            /** Folder Ids */
+            folder_ids?: string[];
+        };
+        /** GroupState */
+        GroupState: {
+            /** Active Revision */
+            active_revision: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "active" | "paused" | "stopped";
+        };
+        /** GroupSummary */
+        GroupSummary: {
+            /** Active Revision */
+            active_revision: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "active" | "paused" | "stopped";
+        };
+        /** GroupWorkflow */
+        GroupWorkflow: {
+            /** Active Revision */
+            active_revision: number | null;
+            /** Connection Id */
+            connection_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+            rule: components["schemas"]["RuleDefinition-Output"];
+            scope: components["schemas"]["GroupSelection"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "active" | "paused" | "stopped";
+        };
+        /** GroupWorkflowPage */
+        GroupWorkflowPage: {
+            /** Items */
+            items: components["schemas"]["GroupSummary"][];
+            /** Next After */
+            next_after: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1943,6 +2336,8 @@ export interface components {
              * @enum {string}
              */
             otherwise: "send_invoice" | "send_reminder" | "send_due_notice" | "send_final_notice" | "notify_owner" | "request_review" | "record_activity" | "stop";
+            /** Profile Checkpoint */
+            profile_checkpoint?: (7 | 30) | null;
             schedule: components["schemas"]["Schedule"];
         };
         /** Step */
@@ -1957,6 +2352,8 @@ export interface components {
              * @enum {string}
              */
             otherwise: "send_invoice" | "send_reminder" | "send_due_notice" | "send_final_notice" | "notify_owner" | "request_review" | "record_activity" | "stop";
+            /** Profile Checkpoint */
+            profile_checkpoint?: (7 | 30) | null;
             schedule: components["schemas"]["Schedule"];
         };
         /** TemplateSpec */
@@ -2124,6 +2521,61 @@ export interface operations {
             };
         };
     };
+    readCollectionProfile: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionProfilePage"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active business workspace required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Activity storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     exampleRule: {
         parameters: {
             query?: never;
@@ -2141,6 +2593,373 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RuleDefinition-Output"];
                 };
+            };
+        };
+    };
+    previewGroupCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionScope"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionScopePage"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active workspace manager required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Activity storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    groupCollectionTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDefinition-Output"];
+                };
+            };
+        };
+    };
+    listGroupWorkflows: {
+        parameters: {
+            query?: {
+                after?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupWorkflowPage"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active workspace manager and authorized scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Workflow revision, lifecycle or command changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Isolated workflow storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readGroupWorkflowOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupOverview"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active workspace manager and authorized scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Workflow revision, lifecycle or command changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Isolated workflow storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readGroupWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupWorkflow"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active workspace manager and authorized scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Workflow revision, lifecycle or command changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Isolated workflow storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveGroupWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftWorkflow"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupWorkflow"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active workspace manager and authorized scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Workflow revision, lifecycle or command changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Isolated workflow storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    controlGroupWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupState"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active workspace manager and authorized scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Workflow revision, lifecycle or command changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Isolated workflow storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

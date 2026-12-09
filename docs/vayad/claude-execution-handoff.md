@@ -142,7 +142,16 @@ visual and accessibility review.
   either from preview entries, bank information or support messages.
 - [ ] Use the existing workspace-filtered folder/group relations in #24 with the user's
   bearer session, keeping permitted manager actions distinct from member read-only state.
-  Keep enrollment/dispatch gated until the durable group-activation contract ships.
+  Consume the [durable drafts, overview and control contract](group-invoice-collection.md#backend-contract)
+  from PR #24. Editor state, saved revisions, active revision, observed delivery and
+  verified settlement are separate. Treat sandbox approval as scheduled execution.
+  Keep real connected-channel actions and SMS activation gated by verified capabilities.
+- [ ] Follow the two owner reference diagrams for the service boundary and sequence
+  from folders through settlement or escalation. Keep "recorded reply", "payment claimed",
+  "partially paid" and "verified paid" separate on the canvas and client timeline.
+  A successful sandbox settlement can close the balance and stop future reminders;
+  ambiguous provider or delivery outcomes still require review. Use approved tokens,
+  simple connecting lines and non-gradient nodes in both themes.
   Mock returned API and provider states in `autopilot.spec.ts` and
   `workspace.spec.ts`. Cover 0, 1 and several results, pagination, reassignment,
   keyboard setup, DST, role denial and switching workspaces. Add matching SwiftUI and
@@ -260,3 +269,14 @@ workflow prepares a new revision for explicit approval. Authoritative payment an
 delivery records remain system-derived. A read-only node still opens its details
 dialog. Verify cancellation, return focus, keyboard operation, mobile scrolling
 above the composer, safe areas and both themes with actual screenshots.
+
+## December 9 master remediation follow-up
+
+The scheduler, quota recovery and collection monitoring update uses existing
+public API contracts. Continue the separate PR #22 UI work for complete
+save/reopen, download and native PDF sharing, personal Home summary, and the
+five-destination Group Collection Studio with editable node dialogs. Preserve
+draft and provider-off states until their server capabilities are approved.
+The collection monitor credential and private heartbeat stay in operations.
+An authorized Claude Opus session and separate visual reviewer remain
+outstanding for this checkpoint. See the [release checklist](master-release-checklist.md).

@@ -36,6 +36,9 @@ def run_due_drafts(database_url: str) -> int:
 
 @router.get("/recurring-drafts", include_in_schema=False)
 def recurring_drafts(request: Request) -> RecurringRunResult:
+    if os.getenv("VAYAD_RECURRING_DRAFTS_ENABLED") != "1":
+        raise HTTPException(503, "Recurring draft runner is unavailable")
+
     secret = os.getenv("CRON_SECRET", "")
     if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", secret):
         raise HTTPException(503, "Recurring draft runner is unavailable")
@@ -51,7 +54,10 @@ def recurring_drafts(request: Request) -> RecurringRunResult:
     if not database_url.startswith(("postgresql://", "postgres://")):
         raise HTTPException(503, "Recurring draft runner is unavailable")
     try:
-        return RecurringRunResult(drafts_created=run_due_drafts(database_url))
+        count = run_due_drafts(database_url)
+        if count == 50:
+            log.warning("Recurring draft runner reached its batch limit")
+        return RecurringRunResult(drafts_created=count)
     except (psycopg.Error, ValueError) as exc:
         log.warning("Recurring draft runner failed (%s)", type(exc).__name__)
         raise HTTPException(503, "Recurring draft runner is unavailable") from None

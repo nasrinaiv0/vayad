@@ -105,3 +105,27 @@ def test_collection_worker_never_claims_work_under_an_unapproved_login(
     monkeypatch.setattr(collection_worker, "run_batch", run)
     assert collection_worker.main() == 1
     run.assert_not_called()
+
+
+@pytest.mark.parametrize("status", ["healthy", "stale", "missing", "invalid"])
+def test_health_check_uses_separate_role_and_alerts_on_unhealthy_state(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, status: str,
+) -> None:
+    monitor_url = "postgresql://monitor:synthetic@database.example.test/vayad"
+    monkeypatch.setenv("VAYAD_COLLECTION_MONITOR_DATABASE_URL", monitor_url)
+    connect = MagicMock()
+    db = connect.return_value.__enter__.return_value
+    db.execute.return_value.fetchone.side_effect = [(True,), (status,)]
+    run = MagicMock()
+    monkeypatch.setattr(psycopg, "connect", connect)
+    monkeypatch.setattr(collection_worker, "run_batch", run)
+    assert collection_worker.check_heartbeat() == (0 if status == "healthy" else 1)
+    assert connect.call_args.args == (monitor_url,)
+    assert connect.call_args.kwargs["sslmode"] == "verify-full"
+    assert connect.call_args.kwargs["sslrootcert"] == "system"
+    assert db.execute.call_args_list[1].args[1] == ("vayad_collection_monitor",)
+    db.execute.assert_any_call("select vayad_private.collection_heartbeat_status()")
+    run.assert_not_called()
+    assert "synthetic" not in caplog.text
+    if status in ("stale", "missing"):
+        assert f"Collection worker heartbeat is {status}" in caplog.text

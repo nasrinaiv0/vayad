@@ -57,12 +57,10 @@ def enroll_collection(
         if (not isinstance(definition, str) or not isinstance(approved_at, datetime)
                 or approved_at.utcoffset() is None or type(issue_date) is not date or type(due_date) is not date):
             raise DatabaseError("Invalid enrollment scope")
-        rule = RuleDefinition.model_validate_json(definition)
-        if rule.digest() != digest:
-            raise DatabaseError("Approved collection version does not match the stored digest")
-        occurrences = schedule(rule, issue_date=issue_date, due_date=due_date, approved_at=approved_at)
-        jobs = [{"step_index": occurrence.step_index, "run_at": occurrence.utc, "local_intent": occurrence.local}
-                for occurrence in occurrences]
+        try:
+            jobs = approved_collection_schedule(definition, digest, approved_at, issue_date, due_date)
+        except ValueError as error:
+            raise DatabaseError(str(error)) from error
         written = db.execute(
             "select vayad_private.record_collection_enrollment(%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)",
             (*args, assignment_id, json.dumps(jobs)),
@@ -70,3 +68,13 @@ def enroll_collection(
         if written != (len(jobs),):
             raise DatabaseError("Collection enrollment did not record the approved schedule")
     return len(jobs)
+
+def approved_collection_schedule(
+    definition: str, digest: object, approved_at: datetime, issue_date: date, due_date: date,
+) -> list[dict[str, str | int]]:
+    rule = RuleDefinition.model_validate_json(definition)
+    if rule.digest() != digest:
+        raise ValueError("Approved collection version does not match the stored digest")
+    occurrences = schedule(rule, issue_date=issue_date, due_date=due_date, approved_at=approved_at)
+    return [{"step_index": item.step_index, "run_at": item.utc, "local_intent": item.local}
+            for item in occurrences]

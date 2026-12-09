@@ -1,9 +1,35 @@
 # Master production release checklist
 
-Candidate maintained on `codex/audit-remediation-p0-p4` for PR #20. Record
-the exact candidate and passing workflow URLs in the PR once GitHub accepts
-the update. Existing hosted records and application releases have separate
+The current engineering candidate is PR #24, stacked on PR #22. See the
+PRs for exact heads and workflow URLs. PR #20 records the consolidated
+foundation. Hosted database changes and application releases have separate
 approval boundaries.
+
+## December 9 master remediation
+
+Baseline verified against `main` at `835fd04670e14c48c5388ab96f3320fdfbd3b9fb`, PR #22 at `79fb55508b52341fb4ccb055209fa92fb84686cd` and stacked PR #24 at `d451266484ca26d591c76de035fb01160fa5cbc4`. The production alias resolved to Vercel deployment `dpl_CzFbAAZVaJK9SGdqd3KC5qrLfd7F` at source `01410f0a2b33c5d3d168d1b06cf8ffcb4c26c265`. It reported draft-only. Supabase migration history ends at repository 019.
+
+Vercel inventory confirmed production targets for `CRON_SECRET`, `VAYAD_RECURRING_DRAFTS_DATABASE_URL`, `VAYAD_COLLECTION_DATABASE_URL`, `VAYAD_OPENROUTER_API_KEY` and `VAYAD_DESIGN_QUOTA_DATABASE_URL`. `VAYAD_OPENROUTER_MODELS` targets Production and Preview. Credential values and connection strings were outside the metadata check. The production quota budget was unset and the reservation ledger was empty. No dedicated Group Collection login or its two environment settings appeared in the hosted inventory. PostgreSQL catalog checks confirmed the three dedicated logins and expected runner memberships. The heartbeat and recovery functions were absent.
+
+- [x] Codex prepared and rehearsed collection heartbeat 020 and design recovery 021 on PostgreSQL 17.12. The populated-budget upgrade preserved the existing reservation. Concurrent receipts and recovery probes enforced the provider and account limits. The dedicated monitor failed on missing and stale heartbeats and recovered after an idle worker run over verified local TLS.
+- [x] Codex added the opt-in daily recurring schedule (17:00 UTC) within Vercel Hobby limits. Tests verified request authentication, error redaction, TLS hostname checks and one draft created under two concurrent authenticated requests. The complete-draft upgrade path also preserved snapshot data in the recurring copy.
+- [x] Codex rehearsed advisor hardening 022 on fresh and restored PostgreSQL. The event trigger still enabled RLS on a new public table after browser execute grants were revoked. Workspace isolation and the covered foreign keys passed tests.
+- [ ] Hosted advisory checks still report password protection, overlapping policies and index findings. Apply 020–022 only after approved backup and release procedures, rerun the advisors and measure unused indexes against real workloads before considering removal.
+- [ ] Claude Opus owns all customer-facing changes in PR #22. This environment has no authorized Opus runner. Track complete drafts, PDF, Home, five-destination automation, editable nodes and native presentation in the existing handoff.
+- [ ] Release requires a fresh approved backup, independent review, exact-head CI, operational rehearsal and separate authorization. Use synthetic data and provider stubs in local tests.
+- [ ] Accept the existing full draft, PDF and Home API contracts with two hosted accounts and multiple devices. The complete snapshot and summary schema proposals remain separately gated. Owner and Codex own hosted acceptance. Claude Opus owns the user flows.
+- [ ] Approve and test the separate preview Group Collection login, full browser lifecycle and a persistent worker host. Codex owns provider and operational acceptance. Claude Opus owns the Studio, dialogs and client timeline integration.
+- [ ] Owner and Codex need approved billing product details and store sandbox setup for verified subscriptions. Provider-backed mail, payments, disputes and refunds each need sandbox onboarding and evidence. Native signing and store submissions, regional legal approval, hosted authentication and operational alert routing are separate release gates.
+
+Local verification includes 289 Python tests, 11 importer tests, strict mypy
+and TypeScript, Ruff, the Vite production build, OpenAPI and generated contract
+checks, and fresh and restored database checks with synthetic records. The
+production build still reports a 680.71 kB main JavaScript chunk (199.06 kB gzip).
+Claude Opus owns client bundle and interaction improvements. The independent source reviewer reported no blocking findings and verified
+Ruff, mypy, 45 worker and design tests, scheduler configuration and seven
+direct recurring handler cases. The reviewer confirmed that migration 022
+needs representative hosted index build and lock timing before approval.
+See the PR for exact-head CI and browser evidence.
 
 ## Follow-up after PR #20
 
@@ -86,6 +112,11 @@ spells out the frontend acceptance needed across both active lanes. The
   provider sandbox reconciliation before any payment release.
   [Portal contract](collection-worker.md#sandbox-payment-portal-contract)
 
+- [x] Establish an isolated Group Collection version, approval, discovery and control
+  path. The [workflow contract](group-invoice-collection.md) describes the tests.
+- [ ] Verify the five-destination Automation shell, provider dispatch, response intake,
+  settlement cancellation, escalation and hosted worker readiness.
+
 ## Historical PR #20 baseline and integration decisions
 
 - GitHub `main` was `a81c4ce3594f73f44ec7c3979f909ba897531b20`. PR #20
@@ -137,8 +168,8 @@ spells out the frontend acceptance needed across both active lanes. The
 
 | Severity / area | Root cause and affected paths | Owner and dependencies | Acceptance |
 | --- | --- | --- | --- |
-| P0 GitHub | PR #20 is published and targets `main`. Prior exact-head checks are recorded in the PR. Branch-protection inspection is outside the integration's permission. [Workflows](../../.github/workflows/) | Repository admin and Codex | Confirm the exact head and successful checks for every new update. Record independent approvals and verify the branch rule configuration before merge authorization. |
-| P0 Database | Hosted history ends at 009. Complete storage and advisor SQL are proposals. Production backup handling requires an approved private destination. [Migrations](../../supabase/migrations/) · [Proposals](../../supabase/proposals/) | Database owner and Codex | Produce fresh encrypted backup and isolate restore, record checksum and counts, compare platform history and grants, rehearse pending SQL, validate advisory results and approve forward recovery before rollout. |
+| P0 GitHub | PR #20 is merged. The active stack is #22 and #24. Branch-protection inspection is outside the integration's permission. [Workflows](../../.github/workflows/) | Repository admin and Codex | Confirm the exact head and successful checks for every new update. Record independent approvals and verify the branch rule configuration before merge authorization. |
+| P0 Database | Hosted history ends at 019. The checklist above records 020–022. Complete storage remains a separate proposal. Production backup handling requires an approved private destination. [Migrations](../../supabase/migrations/) · [Proposals](../../supabase/proposals/) | Database owner and Codex | Produce fresh encrypted backup and isolate restore, record checksum and counts, compare platform history and grants, rehearse pending SQL, validate advisory results and approve forward recovery before rollout. |
 | P0 Identity | Existing provider integration and synthetic session tests still need hosted acceptance and settings evidence. [Auth verifier](../../services/api/auth.py) · [Account UI](../../apps/web/src/features/account/) | Codex, Claude and owner-managed Supabase provider configuration | Two approved accounts demonstrate passwordless OTP/magic link, Google/Apple PKCE, session revocation and MFA, membership changes and access denial. Verify password grant settings and leaked-password protection or approved plan limitations. |
 | P0 Drafts | Existing browser save/reopen still uses the partial table. The private backend supports revision-chain deletion and paged export behind a separate flag. [Draft API](../../services/api/personal_drafts.py) · [Claude handoff](complete-draft-handoff.md) | Codex, Claude and database owner | Two devices round-trip every supported field and reconcile edit races, restore legacy without inferred data, verify scoped deletion and larger exports, and rehearse retained backups and draft recovery. |
 | P1 Issuance/accounting | Atomic private issuance and internal credit/void corrections are covered by disposable tests. Statutory credit-note documents, corrected-payment consumers and qualified market clearance remain outstanding. [Invoice repository](../../services/api/invoice_repository.py) · [Correction proposal](../../supabase/proposals/invoice-corrections.sql) | Codex, independent finance reviewer, Philippine CPA and counsel | Prove numbering and immutable replay, validated business/tax data, ledger balance invariants and approved correction history with concurrent attempts. Record clearance and explicit approval. |
