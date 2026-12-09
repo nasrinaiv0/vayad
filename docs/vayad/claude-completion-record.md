@@ -220,3 +220,11 @@ public use of the private design references.
 | Full financial web | NO-GO | C1–C4, qualified Philippine tax/legal review, provider and worker acceptance. |
 | Apple | NO-GO | No Xcode build or device evidence in this environment. |
 | Android | NO-GO | No SDK build or device evidence in this environment. |
+
+## Owner-approved Automation destination — 2026-12-09
+
+The active contract is **Home → Invoices → Templates → Automation → Clients**.
+The existing Claude Opus code remains the UI baseline. Implement five-tab alignment,
+direct and legacy Settings routing, and the existing Automation Studio integration
+using the [execution handoff](claude-execution-handoff.md#p1--group-invoice-collection).
+An authorized Claude Opus session and separate visual acceptance are pending.
