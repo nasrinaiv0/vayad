@@ -51,7 +51,8 @@ for the proposals pending decision on their forward migration versions.
 | 11 | [Mail OAuth state](../../supabase/proposals/mail-oauth-state.sql) |
 | 12 | [Private Gmail and Outlook credentials](../../supabase/proposals/mail-credential-vault.sql) |
 | 13 | [Collection enrollment](../../supabase/proposals/collection-enrollment.sql) |
-| 14 | [Sandbox payment portal](../../supabase/proposals/payment-portal.sql) |
+| 14 | [Group Collection discovery](../../supabase/proposals/group-collection-discovery.sql) |
+| 15 | [Sandbox payment portal](../../supabase/proposals/payment-portal.sql) |
 
 The mail credentials proposal SHA-256 is
 `f25a1579db8bdd95ddf132f4974b33bd0475cdf1cbf94ef5dd8db85955c7bc1c`.
@@ -62,6 +63,17 @@ restore. To suspend operation, revoke both dedicated logins and keep
 delivery disabled. Preserve ciphertext and approved encryption keys with
 their separate retention controls. Reconnect any connection held after an
 ambiguous provider exchange.
+
+### Group Collection isolated runtime
+
+On the PR #24 stack, rehearse migration 019 and
+[group discovery](../../supabase/proposals/group-collection-discovery.sql) after
+the collection-enrollment proposal. Use only the fictional provider connection.
+Review the [scoped configuration and suspension procedure](group-invoice-collection.md#scheduling-and-operator-checks)
+before starting a host scheduler. The worker uses the existing heartbeat. The
+workspace overview reports backlog, due jobs, failed and dead-letter jobs,
+unknown outcomes, and isolated review holds. Production provider metrics and
+hosting require separate acceptance.
 
 ## 3. Worker ★
 

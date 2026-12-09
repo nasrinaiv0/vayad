@@ -82,22 +82,29 @@ def collection_profile(
     return CollectionProfilePage(items=items, next_before=items[-1].id if len(rows) > limit else None)
 
 
-class CollectionScope(StrictModel):
-    as_of: IsoDate | None = None
+class GroupSelection(StrictModel):
     all_folders: bool = False
     folder_ids: list[InputUUID] = Field(default_factory=list, max_length=100)
     all_clients: bool = False
     client_ids: list[InputUUID] = Field(default_factory=list, max_length=100)
     client_group_ids: list[InputUUID] = Field(default_factory=list, max_length=100)
-    after: InputUUID | None = None
-    limit: int = Field(default=25, ge=1, le=50)
 
     @model_validator(mode="after")
-    def explicit_selection(self) -> CollectionScope:
+    def explicit_selection(self) -> GroupSelection:
         if self.all_folders == bool(self.folder_ids):
             raise ValueError("Choose selected folders or all folders")
         if self.all_clients == bool(self.client_ids or self.client_group_ids):
             raise ValueError("Choose selected clients and groups or all eligible clients")
+        return self
+
+
+class CollectionScope(GroupSelection):
+    as_of: IsoDate | None = None
+    after: InputUUID | None = None
+    limit: int = Field(default=25, ge=1, le=50)
+
+    @model_validator(mode="after")
+    def preview_date(self) -> CollectionScope:
         if self.as_of is not None and not date(1900, 1, 1) <= self.as_of <= date(9999, 12, 28):
             raise ValueError("Invalid preview date")
         return self

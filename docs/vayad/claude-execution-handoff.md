@@ -142,7 +142,10 @@ visual and accessibility review.
   either from preview entries, bank information or support messages.
 - [ ] Use the existing workspace-filtered folder/group relations in #24 with the user's
   bearer session, keeping permitted manager actions distinct from member read-only state.
-  Keep enrollment/dispatch gated until the durable group-activation contract ships.
+  Consume the [durable drafts, overview and control contract](group-invoice-collection.md#backend-contract)
+  from PR #24. Editor state, saved revisions, active revision, observed delivery and
+  verified settlement are separate. Treat sandbox approval as scheduled execution.
+  Keep real connected-channel actions and SMS activation gated by verified capabilities.
   Mock returned API and provider states in `autopilot.spec.ts` and
   `workspace.spec.ts`. Cover 0, 1 and several results, pagination, reassignment,
   keyboard setup, DST, role denial and switching workspaces. Add matching SwiftUI and

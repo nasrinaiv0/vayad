@@ -14,6 +14,7 @@ from pydantic import AwareDatetime, Strict
 from .automation import Facts, RuleDefinition, choose, schedule
 from .database import set_worker_role, validate_database_url, verify_worker_login
 from .domain import IsoDate, StrictModel
+from .group_discovery import discover_due_invoices
 from .invoicing import is_overdue, payment_status
 
 BATCH_SIZE = 20
@@ -155,6 +156,9 @@ def main() -> int:
                 ).fetchone()
                 if available != (True,):
                     raise ValueError("Collection worker heartbeat is unavailable")
+            if (os.getenv("VAYAD_GROUP_COLLECTION_SCAN") == "1"
+                    and os.getenv("VERCEL_ENV") in ("preview", "development")):
+                log.info("Group discovery outcomes %s", discover_due_invoices(db))
             outcomes = run_batch(db)
             with db.transaction():
                 db.execute("set local statement_timeout = '8s'")

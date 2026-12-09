@@ -319,6 +319,11 @@
             "title": "Email Live",
             "type": "boolean"
           },
+          "group_collection_sandbox_configured": {
+            "default": false,
+            "title": "Group Collection Sandbox Configured",
+            "type": "boolean"
+          },
           "issuance": {
             "const": false,
             "title": "Issuance",
@@ -1944,6 +1949,42 @@
         "title": "DraftSnapshot",
         "type": "object"
       },
+      "DraftWorkflow": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
+          "expected_revision": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/RuleDefinition-Input"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/GroupSelection"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "rule",
+          "scope"
+        ],
+        "title": "DraftWorkflow",
+        "type": "object"
+      },
       "EligibleInvoice": {
         "additionalProperties": false,
         "properties": {
@@ -1984,6 +2025,365 @@
           "outstanding_minor"
         ],
         "title": "EligibleInvoice",
+        "type": "object"
+      },
+      "GroupCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "activate",
+              "pause",
+              "resume",
+              "stop"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "command_id": {
+            "format": "uuid",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "expected_revision": {
+            "maximum": 1000001.0,
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "expected_status": {
+            "enum": [
+              "draft",
+              "active",
+              "paused",
+              "stopped"
+            ],
+            "title": "Expected Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "expected_revision",
+          "expected_status",
+          "action"
+        ],
+        "title": "GroupCommand",
+        "type": "object"
+      },
+      "GroupOverview": {
+        "additionalProperties": false,
+        "properties": {
+          "active_workflows": {
+            "minimum": 0.0,
+            "title": "Active Workflows",
+            "type": "integer"
+          },
+          "awaiting_payment": {
+            "minimum": 0.0,
+            "title": "Awaiting Payment",
+            "type": "integer"
+          },
+          "completed_collections": {
+            "minimum": 0.0,
+            "title": "Completed Collections",
+            "type": "integer"
+          },
+          "dead_letter_jobs": {
+            "minimum": 0.0,
+            "title": "Dead Letter Jobs",
+            "type": "integer"
+          },
+          "discovery_holds": {
+            "minimum": 0.0,
+            "title": "Discovery Holds",
+            "type": "integer"
+          },
+          "due_jobs": {
+            "minimum": 0.0,
+            "title": "Due Jobs",
+            "type": "integer"
+          },
+          "failed_jobs": {
+            "minimum": 0.0,
+            "title": "Failed Jobs",
+            "type": "integer"
+          },
+          "paused_workflows": {
+            "minimum": 0.0,
+            "title": "Paused Workflows",
+            "type": "integer"
+          },
+          "review_required_jobs": {
+            "minimum": 0.0,
+            "title": "Review Required Jobs",
+            "type": "integer"
+          },
+          "running_jobs": {
+            "minimum": 0.0,
+            "title": "Running Jobs",
+            "type": "integer"
+          },
+          "unknown_jobs": {
+            "minimum": 0.0,
+            "title": "Unknown Jobs",
+            "type": "integer"
+          },
+          "upcoming_jobs": {
+            "minimum": 0.0,
+            "title": "Upcoming Jobs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active_workflows",
+          "paused_workflows",
+          "upcoming_jobs",
+          "due_jobs",
+          "running_jobs",
+          "awaiting_payment",
+          "completed_collections",
+          "failed_jobs",
+          "dead_letter_jobs",
+          "unknown_jobs",
+          "review_required_jobs",
+          "discovery_holds"
+        ],
+        "title": "GroupOverview",
+        "type": "object"
+      },
+      "GroupSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "all_clients": {
+            "default": false,
+            "title": "All Clients",
+            "type": "boolean"
+          },
+          "all_folders": {
+            "default": false,
+            "title": "All Folders",
+            "type": "boolean"
+          },
+          "client_group_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Client Group Ids",
+            "type": "array"
+          },
+          "client_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Client Ids",
+            "type": "array"
+          },
+          "folder_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Folder Ids",
+            "type": "array"
+          }
+        },
+        "title": "GroupSelection",
+        "type": "object"
+      },
+      "GroupState": {
+        "additionalProperties": false,
+        "properties": {
+          "active_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Revision"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "active",
+              "paused",
+              "stopped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "active_revision",
+          "status"
+        ],
+        "title": "GroupState",
+        "type": "object"
+      },
+      "GroupSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "active_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Revision"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "active",
+              "paused",
+              "stopped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "active_revision",
+          "status",
+          "name"
+        ],
+        "title": "GroupSummary",
+        "type": "object"
+      },
+      "GroupWorkflow": {
+        "additionalProperties": false,
+        "properties": {
+          "active_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Revision"
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/RuleDefinition-Output"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/GroupSelection"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "active",
+              "paused",
+              "stopped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "active_revision",
+          "status",
+          "name",
+          "rule",
+          "scope",
+          "connection_id"
+        ],
+        "title": "GroupWorkflow",
+        "type": "object"
+      },
+      "GroupWorkflowPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GroupSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          }
+        },
+        "required": [
+          "items",
+          "next_after"
+        ],
+        "title": "GroupWorkflowPage",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -4438,6 +4838,281 @@
           }
         },
         "summary": "Get Group Collection Template"
+      }
+    },
+    "/api/v1/automation/group-collection/workflows": {
+      "get": {
+        "operationId": "listGroupWorkflows",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupWorkflowPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "Active workspace manager and authorized scope required"
+          },
+          "409": {
+            "description": "Workflow revision, lifecycle or command changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Isolated workflow storage unavailable"
+          }
+        },
+        "summary": "List Group Workflows"
+      }
+    },
+    "/api/v1/automation/group-collection/workflows/overview": {
+      "get": {
+        "operationId": "readGroupWorkflowOverview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "Active workspace manager and authorized scope required"
+          },
+          "409": {
+            "description": "Workflow revision, lifecycle or command changed"
+          },
+          "503": {
+            "description": "Isolated workflow storage unavailable"
+          }
+        },
+        "summary": "Group Workflow Overview"
+      }
+    },
+    "/api/v1/automation/group-collection/workflows/{workflow_id}": {
+      "get": {
+        "operationId": "readGroupWorkflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupWorkflow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "Active workspace manager and authorized scope required"
+          },
+          "409": {
+            "description": "Workflow revision, lifecycle or command changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Isolated workflow storage unavailable"
+          }
+        },
+        "summary": "Get Group Workflow"
+      },
+      "put": {
+        "operationId": "saveGroupWorkflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftWorkflow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupWorkflow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "Active workspace manager and authorized scope required"
+          },
+          "409": {
+            "description": "Workflow revision, lifecycle or command changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Isolated workflow storage unavailable"
+          }
+        },
+        "summary": "Save Group Workflow"
+      }
+    },
+    "/api/v1/automation/group-collection/workflows/{workflow_id}/control": {
+      "post": {
+        "operationId": "controlGroupWorkflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "Active workspace manager and authorized scope required"
+          },
+          "409": {
+            "description": "Workflow revision, lifecycle or command changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Isolated workflow storage unavailable"
+          }
+        },
+        "summary": "Control Group Workflow"
       }
     },
     "/api/v1/automation/preview": {

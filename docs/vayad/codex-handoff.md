@@ -72,3 +72,11 @@ Execute [the Claude Opus handoff](claude-execution-handoff.md) on PR #22.
 
 - **8 Dec:** queue created. CX1 (Premium billing), CX2 (assistant privacy) and CX4 (design collection review)
   added. The later Codex slice restricted the model request to static help and kept activation gated.
+
+## Group workflow contract — 2026-12-09
+
+Codex owns the durable workflow, overview and isolated discovery on PR #24.
+See [version and activation contracts](group-invoice-collection.md#backend-contract).
+The current runner admits eligible invoices and executes internal steps. Provider
+dispatch and reply intake, financial settlement cancellation, owner SMS escalation,
+and hosted monitoring remain open backend acceptance items.

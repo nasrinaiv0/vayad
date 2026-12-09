@@ -251,3 +251,10 @@ See [Group invoice collection](group-invoice-collection.md) for the baseline,
 database and API changes, Claude Opus handoff, verification and release limits.
 The change adds a new draft template and durable day-7 and day-30 client timeline
 checks without changing previously approved policies.
+
+## Durable isolated Group Collection — 2026-12-09
+
+PR #24 extends the existing rule evaluator, queue and checkpoint worker. This slice
+adds separate workflow revisions, approval and lifecycle commands, a workspace
+overview, automatic due-in-three-days enrollment and a database-fenced scope recheck.
+See the [Group Collection contract, verification and open gates](group-invoice-collection.md).

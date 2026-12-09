@@ -158,3 +158,84 @@ require hosted approval. No production credential or provider was used.
 d6ca8fc01ae403f8b12cc512078e4a20d027a8481a1384b34dcd54fb3db8b3b5  202612070017_collection_profile_checkpoints.sql
 11badd3b3785effcad0f89c74be00812458c0f69f22bc1597c1222c427137388  202612070018_collection_scope.sql
 ```
+
+## Durable workflow and isolated discovery — 2026-12-09
+
+This slice extends PR #24 from 90b6b2d. PR #22 records the owner-approved primary
+navigation order **Home → Invoices → Templates → Automation → Clients** and
+remains the Claude Opus web and native implementation lane. PR #23 remains a
+reference for compatible draft conflict cases.
+
+### Backend contract
+
+Use the same verified business session and workspace header as preview.
+The routes below share the prefix /api/v1/automation/group-collection/workflows.
+
+| Route | Response and behavior |
+| --- | --- |
+| GET the collection | GroupWorkflowPage. Request after and limit from 1 to 50. Use next_after verbatim. |
+| GET /overview | GroupOverview. Counts come from workflow, ledger and queue records in the current workspace. Upcoming, due, running, failed, dead-letter, review and unknown jobs remain separate. Discovery holds have their own count. |
+| GET /{workflow_id} | GroupWorkflow includes the latest saved configuration, its revision and the separately active revision. |
+| PUT /{workflow_id} | Send DraftWorkflow with expected_revision, the existing RuleDefinition, selected scope and an optional workspace connection. Use revision 0 and a new UUID to create or duplicate. Use the latest saved revision to rename or edit. |
+| POST /{workflow_id}/control | Send GroupCommand with a command UUID, expected revision and status, and activate, pause, resume or stop. Return GroupState. Reuse a command UUID only for an exact retry. |
+
+An edit creates an immutable revision. Activating a new revision affects future
+enrollment. Earlier assignments retain their approved scope and rule. Group pause
+holds active assignments. Resume leaves corrected or ambiguous ones held. Stop
+cancels undispatched jobs and preserves activity. Handle 401, 403, 404, 409, 422 and
+503 distinctly. After 409, reload the record and preserve unsaved edits. If the
+earlier shared rule approval has lost its manager, prepare a new rule revision and
+obtain approval from a current manager. Use a rule-local date for preview as_of
+when the workspace and rule use different time zones.
+
+The group_collection_sandbox_configured capability represents isolated configuration
+availability. It remains closed in production. Activation requires an unexpired
+workspace clearance and a fictional connection. Keep UI language precise about
+approval, scheduling, delivery and settled balances.
+
+### Scheduling and operator checks
+
+Apply 019 after 017 and 018 on a disposable or separately authorized database.
+Apply the existing complete-draft session helper, invoice corrections, and collection
+enrollment proposals before group-collection-discovery.sql. That proposal shares the
+same assignment and queue writer with manual enrollment. It adds a mandatory check at
+the existing database claim boundary, including for older collection worker binaries.
+
+Configure a dedicated vayad_group_collection_login with only vayad_group_collection_api.
+Use the existing vayad_collection_runner for the scanner. Set VERCEL_ENV to development
+or preview and set the isolated group flags from .env.example. Run the existing
+services.api.collection_worker entry point from the approved host-side scheduler.
+The worker rechecks the approver's manager role, clearance, scope, balance, consent,
+and fictional connection. Its approval remains valid when the browser closes.
+
+A worker invocation scans up to 20 invoices due in three days in the rule's IANA
+time zone. The existing Python scheduler computes the four occurrences and handles
+DST. PostgreSQL verifies supported zone names. Review older invoices manually until a backlog policy is approved. Invalid schedules record one review exception
+per invoice and revision. A later run starts from the database and continues beyond
+already-enrolled or held rows. Enrollment and job creation commit together. The
+database fences concurrent claims and locks qualifying scope memberships through
+each transaction. A moved folder or corrected invoice routes a due job for review
+before delivery or checkpoint.
+
+The existing collection heartbeat and workspace overview provide durable health
+and queue evidence. Alert configuration, delay targets, provider telemetry, and
+production hosting require separate acceptance. To suspend the isolated runner,
+stop its scheduler and revoke clearance. Pause or stop the workflow to preserve
+that state across runner restarts. Rehearse backup and restore before hosted
+changes. Preserve approvals, jobs and timeline records during recovery.
+
+### Requirement status
+
+| Area | Status |
+| --- | --- |
+| Typed template, folder/client scopes, manager preview, and client profile checkpoints | Verified. Uses existing relations and cursor contracts. |
+| Versioned drafts, explicit approval, bounded discovery, duplicate protection, and controls | Implemented for the isolated database and worker. |
+| Five destinations, Studio integration, native UI, and responsive visual acceptance | Blocked on an authorized Claude Opus session. |
+| Outbound delivery, inbound replies, and payment reconciliation | Partial. The simulator, mail vault and payment adapters are available. Durable provider dispatch, reply intake and settlement cancellation remain open. |
+| Owner SMS escalation | Missing durable dispatch and verified-phone acceptance. Proposed policy counts the due-date, day-7 and day-30 qualifying attempts and excludes the initial courtesy send. Transport retries count once. Live use requires owner confirmation. |
+| Hosted staging and production | Blocked on approved migration, provider and hosted identity acceptance, monitoring, independent review and release approval. |
+
+Migration 019 and the dependent proposal SHA-256:
+
+    d226945069be41d798ccff128d7fae69a79efbae1276a72367d1b1e596d1d02c  202612090019_group_collection_workflows.sql
+    4320c291f912f485954b1ca941349ca354f20621309b7a9778917bff100340c6  group-collection-discovery.sql

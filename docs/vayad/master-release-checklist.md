@@ -86,6 +86,11 @@ spells out the frontend acceptance needed across both active lanes. The
   provider sandbox reconciliation before any payment release.
   [Portal contract](collection-worker.md#sandbox-payment-portal-contract)
 
+- [x] Establish an isolated Group Collection version, approval, discovery and control
+  path. The [workflow contract](group-invoice-collection.md) describes the tests.
+- [ ] Verify the five-destination Automation shell, provider dispatch, response intake,
+  settlement cancellation, escalation and hosted worker readiness.
+
 ## Historical PR #20 baseline and integration decisions
 
 - GitHub `main` was `a81c4ce3594f73f44ec7c3979f909ba897531b20`. PR #20
