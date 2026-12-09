@@ -108,10 +108,21 @@ visual and accessibility review.
   For web presentation use `features/automation/AutomationStudio.tsx`,
   `features/clients/ClientDetail.tsx`, `features/invoices/InvoiceList.tsx`,
   `lib/router.ts`, `app/App.tsx` and the existing shell. Use the supplied private
-  diagram through the approved shared location. The group spec places Automation between
-  Templates and Clients. Resolve it against the four-tab charter on the current head before
-  changing global navigation. Implement scope and checkpoint screens through the current
-  Automation entry point while that decision is pending.
+  diagram through the approved shared location. The owner approved exactly five primary destinations
+  on 2026-12-09 in this order **Home, Invoices, Templates, Automation, Clients**.
+  Add the typed `#automation` route and preserve browser history, deep links, route
+  ownership and transition direction. Reuse Automation Studio from the primary route
+  and link or redirect the previous Settings route without a loop.
+- [ ] Use the existing icon-first shell and tokens in `router.ts`, `Shell.tsx`,
+  `App.tsx`, `styles/shell.css` and `SoftIcons.tsx`. Derive the dock columns and
+  sliding indicator from the tab count. Preserve the centered glass, accessible names,
+  animation, haptics, safe areas, account/search/settings, and Aries composer. Update
+  `apps/apple/Vayad/RootView.swift`; Android uses the Capacitor navigation and needs
+  verified native back behavior. Update acceptance in both themes at 320, 390, 430, 834,
+  and 1440 pixels, landscape, split screen, text scaling, reduced motion/transparency,
+  keyboard, and direct entry from Settings. Capture actual runtime evidence.
+  This Codex session has no authorized Claude Opus runner. Web and native UI remain assigned
+  to Claude Opus with a separate visual reviewer.
 - [ ] Initialize a new rule from `GET /api/v1/automation/group-collection/template` and
   render four offsets (−3, 0, 7, 30) in the rule's IANA zone. Preserve the behavior of
   existing saved custom rules. For owner/admin preview call
