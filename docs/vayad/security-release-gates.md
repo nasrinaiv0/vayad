@@ -21,3 +21,9 @@ Planning PRs have docs-only scope and no runtime results. Do not represent conce
 
 ## Progress and review record
 2026-12-06: verified repository access and initial base e289cac514b24f4376b9332564f9575743ea239b. Recovered prepared security requirements and added language-specific supply-chain and API gates. Repository is public; no secrets or private reference assets included. Official logo pending. Runtime verification, independent review and regional legal checks are outstanding. No production modifications.
+
+2026-12-09: Migration 022 prepares the function-grant and policy fixes without
+dropping Supabase's `ensure_rls` trigger. CI tests automatic RLS on a new table
+and repeats tenant isolation checks. Hosted advisor acceptance, leaked-password
+protection, two-account authentication and approved backup recovery remain
+release gates. [Migration and rollback procedure](production-runbook.md#2-database-migration-supabase-)

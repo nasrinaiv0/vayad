@@ -31,29 +31,41 @@ schedules. Repeat after session revocation and with a verified MFA factor.
 Require a working sign-in recovery path on the accepted web candidate before
 applying these gates. The direct export limit covers the whole 8 MiB response.
 
-The disposable CI restore applies the proposed SQL in this order after
-migrations 010–016. Record the reviewed SHA-256 of each file and verify
-the same bytes before the rehearsal. The table specifies test order
-for the proposals pending decision on their forward migration versions.
+Production was verified through repository migration 019 on December 9. The
+numbered migrations below are prepared for review. Reconcile Supabase's recorded
+versions with the repository and verify the checksums before any approved rollout.
+
+| Migration | SHA-256 |
+| --- | --- |
+| [020 Collection heartbeat](../../supabase/migrations/202612090020_collection_worker_heartbeat.sql) | `3730ab1d1ffd1880a853c61868f04a727798c01475e60b4c60148ccd95c78639` |
+| [021 Design recovery circuit](../../supabase/migrations/202612090021_design_recovery_circuit.sql) | `c0bcf593475f8db7cab08f72ebd5f7830c1e0770c77faa918953308236470100` |
+| [022 Advisor hardening](../../supabase/migrations/202612090022_advisor_hardening.sql) | `083a430e78bc5d3dd79b1d78e8790f9e3b09b1344d7652939ec03ed9f373dcf4` |
+
+020 creates a private heartbeat with a read-only monitor interface. 021 promotes
+the recovery circuit and preserves quota records and the existing budget. 022
+preserves the automatic RLS event trigger and the workspace client's combined
+read policy. It adds covering indexes with a three-second lock timeout. Verify
+privileges, table access and advisors after rollout. Rehearse on a fresh backup
+if an isolated database already contains standalone versions of these proposals.
+
+The disposable CI restore applies the following proposals after numbered
+migrations. These continue to require their separate schema and user-flow acceptance.
 
 | Step | SQL proposal |
 | --- | --- |
-| 1 | [Advisor hardening](../../supabase/proposals/advisor-hardening.sql) |
-| 2 | [Draft market currencies](../../supabase/proposals/draft-market-currencies.sql) |
-| 3 | [Complete draft storage](../../supabase/proposals/complete-draft-storage.sql) |
-| 4 | [Collection worker heartbeat](../../supabase/proposals/collection-worker-heartbeat.sql) |
-| 5 | [Settings session assurance](../../supabase/proposals/settings-session-assurance.sql) |
-| 6 | [Personal records privacy](../../supabase/proposals/personal-records-privacy.sql) |
-| 7 | [Personal Home summary](../../supabase/proposals/personal-summary.sql) |
-| 8 | [Invoice corrections and balances](../../supabase/proposals/invoice-corrections.sql) |
-| 9 | [AI design recovery circuit](../../supabase/proposals/design-recovery-circuit.sql) |
-| 10 | [Collection controls](../../supabase/proposals/collection-controls.sql) |
-| 11 | [Mail OAuth state](../../supabase/proposals/mail-oauth-state.sql) |
-| 12 | [Private Gmail and Outlook credentials](../../supabase/proposals/mail-credential-vault.sql) |
-| 13 | [Collection enrollment](../../supabase/proposals/collection-enrollment.sql) |
-| 14 | [Group Collection discovery](../../supabase/proposals/group-collection-discovery.sql) |
-| 15 | [Sandbox payment portal](../../supabase/proposals/payment-portal.sql) |
-| 16 | [Group sandbox settlement](../../supabase/proposals/group-collection-sandbox-settlement.sql) |
+| 1 | [Draft market currencies](../../supabase/proposals/draft-market-currencies.sql) |
+| 2 | [Complete draft storage](../../supabase/proposals/complete-draft-storage.sql) |
+| 3 | [Settings session assurance](../../supabase/proposals/settings-session-assurance.sql) |
+| 4 | [Personal records privacy](../../supabase/proposals/personal-records-privacy.sql) |
+| 5 | [Personal Home summary](../../supabase/proposals/personal-summary.sql) |
+| 6 | [Invoice corrections and balances](../../supabase/proposals/invoice-corrections.sql) |
+| 7 | [Collection controls](../../supabase/proposals/collection-controls.sql) |
+| 8 | [Mail OAuth state](../../supabase/proposals/mail-oauth-state.sql) |
+| 9 | [Encrypted mail credentials](../../supabase/proposals/mail-credential-vault.sql) |
+| 10 | [Collection enrollment](../../supabase/proposals/collection-enrollment.sql) |
+| 11 | [Group collection discovery](../../supabase/proposals/group-collection-discovery.sql) |
+| 12 | [Sandbox payment portal](../../supabase/proposals/payment-portal.sql) |
+| 13 | [Group sandbox settlement](../../supabase/proposals/group-collection-sandbox-settlement.sql) |
 
 The mail credentials proposal SHA-256 is
 `f25a1579db8bdd95ddf132f4974b33bd0475cdf1cbf94ef5dd8db85955c7bc1c`.
@@ -165,16 +177,37 @@ RPC. Use the immutable original snapshot for the issued invoice.
 
 ### Design provider recovery ★
 
-Rehearse `design-recovery-circuit.sql` after migration 013. The candidate falls
-back to built-in designs when the revised quota interface is unavailable.
+Rehearse migration 021 and keep `VAYAD_DESIGN_GENERATION_ENABLED=0` and
+`VAYAD_ARIES_HELP_ENABLED=0` through promotion. Built-in designs remain available
+when the provider or revised quota interface is unavailable. Use
+`VAYAD_OPENROUTER_MODELS` for the approved ordered model subset. Production
+and Preview have this name in Vercel metadata. Review model IDs and provider
+retention privately before enabling generation.
 Approve the shared attempt limit against worst-case provider cost before
 enabling paid generation. Confirm zero-retention routing uses the approved
 model order. The operator can query aggregate counts of `succeeded`, `failed`,
 `timed_out`, and pending receipts in `vayad_private.design_provider_outcomes`,
 along with the recovery timestamp in `vayad_private.design_provider_circuit`.
 These records retain the past 24 hours on active systems and contain no user or
-prompt data. Disable paid generation by unsetting the API key or closing the
-durable attempt budget. A recovery build always has built-in designs available.
+prompt data. Use the approved provider billing console to set a key spend limit
+and budget notifications before setting the database attempt budget. Route an
+operator alert when the rolling 24-hour attempt count reaches 80% of the approved
+limit, the circuit remains open, or outcome writes fail. Derive the attempt count
+from the admission ledger so legacy reservations are included.
+
+```sql
+select budget.daily_attempt_limit,
+       (select count(*) from vayad_private.design_generation_attempts
+        where reserved_at > statement_timestamp() - interval '24 hours') as attempts_last_24h,
+       circuit.opens_until
+from vayad_private.design_generation_budget budget
+join vayad_private.design_provider_circuit circuit using (singleton);
+```
+
+To suspend paid design generation, clear its enable flag or close the database
+attempt budget. For a candidate with the reviewed Aries handler, the same budget
+also bounds external help. Keep the budget closed until the older production
+application has been replaced. Confirm built-in designs remain available.
 
 ### Aries prompt privacy mitigation ★
 

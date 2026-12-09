@@ -1,5 +1,6 @@
 """Run a bounded batch of internal collection jobs from the PostgreSQL queue."""
 
+import argparse
 import logging
 import os
 from datetime import UTC, datetime, timedelta
@@ -135,8 +136,33 @@ def run_batch(db: psycopg.Connection[tuple[object, ...]]) -> dict[str, int]:
     return outcomes
 
 
-def main() -> int:
+def check_heartbeat() -> int:
+    url = os.getenv("VAYAD_COLLECTION_MONITOR_DATABASE_URL", "")
+    try:
+        validate_database_url(url)
+        with psycopg.connect(url, sslmode="verify-full", sslrootcert="system",
+                             gssencmode="disable", connect_timeout=5, prepare_threshold=None,
+                             application_name="vayad-collection-monitor") as db:
+            db.execute("set local statement_timeout = '3s'")
+            verify_worker_login(db, "vayad_collection_monitor")
+            set_worker_role(db, "vayad_collection_monitor")
+            status = db.execute("select vayad_private.collection_heartbeat_status()").fetchone()
+    except (psycopg.Error, ValueError) as exc:
+        log.error("Collection heartbeat check failed (%s)", type(exc).__name__)
+        return 1
+    if status == ("healthy",):
+        return 0
+    if status in (("stale",), ("missing",)):
+        log.error("Collection worker heartbeat is %s", status[0])
+    else:
+        log.error("Collection heartbeat returned an invalid state")
+    return 1
+
+
+def main(*, health_check: bool = False) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    if health_check:
+        return check_heartbeat()
     url = os.getenv("VAYAD_COLLECTION_DATABASE_URL", "")
     if not url.startswith(("postgresql://", "postgres://")):
         log.warning("Collection worker database is unavailable")
@@ -174,4 +200,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--health-check", action="store_true", help="Check the private worker heartbeat")
+    raise SystemExit(main(health_check=parser.parse_args().health_check))

@@ -269,3 +269,14 @@ workflow prepares a new revision for explicit approval. Authoritative payment an
 delivery records remain system-derived. A read-only node still opens its details
 dialog. Verify cancellation, return focus, keyboard operation, mobile scrolling
 above the composer, safe areas and both themes with actual screenshots.
+
+## December 9 master remediation follow-up
+
+The scheduler, quota recovery and collection monitoring update uses existing
+public API contracts. Continue the separate PR #22 UI work for complete
+save/reopen, download and native PDF sharing, personal Home summary, and the
+five-destination Group Collection Studio with editable node dialogs. Preserve
+draft and provider-off states until their server capabilities are approved.
+The collection monitor credential and private heartbeat stay in operations.
+An authorized Claude Opus session and separate visual reviewer remain
+outstanding for this checkpoint. See the [release checklist](master-release-checklist.md).

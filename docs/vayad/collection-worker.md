@@ -8,7 +8,7 @@ The worker checks the workspace, invoice, assignment, active rule version, curre
 
 ## Staging rehearsal
 
-Start from the reviewed migration history, take a backup and rehearse the restore in an isolated database. Apply `202612070012_collection_worker.sql` in order, followed by the [reviewed heartbeat proposal](../../supabase/proposals/collection-worker-heartbeat.sql). The migration adds role and function grants and narrows legacy worker access to business-scoped clients.
+Start from the reviewed migration history, take a backup and rehearse the restore in an isolated database. Apply `202612070012_collection_worker.sql` in order, followed by the [migration 020](../../supabase/migrations/202612090020_collection_worker_heartbeat.sql). The migration adds role and function grants and narrows legacy worker access to business-scoped clients.
 
 Provision a dedicated login able to `SET ROLE vayad_collection_runner` as its only application role, without superuser, database creation, role creation, replication or RLS bypass privileges. Set the server-side `VAYAD_COLLECTION_DATABASE_URL` to its PostgreSQL URI with one hostname and an explicit database. The worker verifies the session login, forces TLS certificate and hostname verification, and assumes the runner role for each queue and heartbeat transaction. Run a single scheduler for this collection queue, using the approved isolated worker host. The recurring draft scheduler uses its existing separate queue and role.
 
@@ -17,6 +17,25 @@ python -m services.api.collection_worker
 ```
 
 Use fictional queued jobs to confirm that an internal activity appears once after two invocations, outbound work is skipped, an expired dispatch goes to review, and the login cannot read application tables. The process reports counts by final job state. The operator can read `last_completed_at` and `jobs_completed` from `vayad_private.collection_worker_state`. A successful idle poll records zero jobs. Alert when the heartbeat is absent beyond the accepted schedule interval and runtime allowance. To stop the worker, suspend its scheduler and revoke the dedicated role grant. Keep the recorded history and any unresolved dispatch evidence.
+
+### Health and recovery
+
+On an approved persistent host, schedule one invocation per minute with the
+existing command `python -m services.api.collection_worker`. Run a single
+instance with a supervisor that prevents overlapping runs and captures nonzero
+exit codes. Use a separate monitor login that can assume only
+`vayad_collection_monitor`. Set its private `VAYAD_COLLECTION_MONITOR_DATABASE_URL`
+and schedule `python -m services.api.collection_worker --health-check` independently.
+Route monitor failures to operations. An idle successful poll is healthy.
+An absent heartbeat, a heartbeat older than five minutes, a database failure
+or an invalid result makes the health check fail. The monitor cannot claim jobs,
+change the heartbeat or read invoice data. Preview group discovery and the
+standalone collection worker use their separate configuration and approval.
+
+To rehearse restart, allow a fictional claimant's lease to expire and start a new
+invocation. Verify a dispatch with an unknown outcome enters review. Keep live
+provider gates off and check that the next idle invocation restores health.
+Production needs an approved host and a verified alert destination.
 
 ## Release dependencies
 

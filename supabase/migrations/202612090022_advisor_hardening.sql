@@ -1,6 +1,6 @@
--- PROPOSAL ONLY: apply in disposable PostgreSQL after 010-016; not a live migration.
--- Convert to a tracked CLI-generated forward migration only after hosted restore acceptance.
+-- Preserve the automatic RLS event trigger and existing tenant access.
 begin;
+set local lock_timeout = '3s';
 do $$
 begin
   if to_regprocedure('public.rls_auto_enable()') is not null then
