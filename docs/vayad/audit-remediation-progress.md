@@ -17,7 +17,7 @@ Supabase Free project; four historical records map to 11 original files. 010–0
 Implement actual immutable snapshot storage through an authenticated server boundary with additive migration, strict tenant scope, active session/MFA verification, transactional same-payload retry comparison, and exact server-calculated totals. Preserve legacy incomplete snapshots and label them as such; prohibit silent defaults. Recurring copies must preserve full content and recompute dates in the schedule timezone before enabling; reject unsupported or incomplete sources. Update export and retention, ensure no bypass via direct table writes. This contract alone does not fix the deployed save/reopen path. Do not enable issuance, payment, email, paid AI or scheduler execution.
 
 ## Claude frontend and native UI handoff (P2-P4)
-Read root AGENTS.md and CLAUDE.md, approved design manifest, original branding and existing reference assets; do not recreate unavailable originals or upload private data. Implement typed snapshot integration with Codex-approved API, round-trip every field, explicit legacy warning, idempotent save and retry, offline/conflict-safe profile sync, sign-out/clear-device minimization, profile included in exports, and genuine disabled-provider feedback. Remove false automatic-sync promises. Optimize spacing, buttons, fonts, four-tab dock, safe areas, keyboard/focus, motion/transitions, reduced motion/transparency, contrast and accessible errors. Capture real mobile/tablet/desktop light/dark screenshots and compare against references. Coordinate native API parity with Codex; real iPhone/iPad simulator and Android project/build acceptance are pending. No signing, store release, paid macOS or provider calls. Independent authorized Claude Opus reviewer must differ from author, review layout, accessibility, performance and all affected contracts; no claim of review unless actually obtained.
+Read root AGENTS.md and CLAUDE.md, approved design manifest, original branding and existing reference assets; do not recreate unavailable originals or upload private data. Implement typed snapshot integration with Codex-approved API, round-trip every field, explicit legacy warning, idempotent save and retry, offline/conflict-safe profile sync, sign-out/clear-device minimization, profile included in exports, and genuine disabled-provider feedback. Remove false automatic-sync promises. Optimize spacing, buttons, fonts, the approved dock, safe areas, keyboard/focus, motion/transitions, reduced motion/transparency, contrast and accessible errors. Capture real mobile/tablet/desktop light/dark screenshots and compare against references. Coordinate native API parity with Codex; real iPhone/iPad simulator and Android project/build acceptance are pending. No signing, store release, paid macOS or provider calls. Independent authorized Claude Opus reviewer must differ from author, review layout, accessibility, performance and all affected contracts; no claim of review unless actually obtained.
 
 ## Acceptance
 Fresh integrated exact-head CI and deployment inventory check; verify no deployment or signing was triggered. Consolidation of main history, old conflicting #6/#7 and native PR #13 must be reviewed for redundancy and missing changes before a release; do not close or merge any existing PR. Hosted two-account MFA, backup restoration, actual full-draft persistence/recurring round trips, native builds, legal/tax review, live provider and release approval remain separate gates.
@@ -502,3 +502,44 @@ autosave window before switching workspaces. Both the first send and a
 replay require a successful journal write. A signed-in workspace switch
 saves pending edits immediately and stays in the active workspace if
 the device write fails. The browser regression exercises both cases.
+
+
+## Settings review draft update
+
+The PR #22 policy response remains a public review draft. This slice
+updates the API and Settings tests so the disclosures reflect the
+complete-draft PDF path, the private summary, generic Aries help, and
+the draft-only release. Preserve the three document identifiers and
+consumer access. Controller details, applicable terms, operations
+and counsel approval remain separate release gates.
+
+## Provider transport verification
+
+Supply one concrete HTTPS transport for the existing Gmail/Outlook token
+and delivery adapters and the Maya sandbox inquiry interface. The transport
+allows only the documented server endpoints, verifies TLS, bounds bodies
+and time, and never follows redirects. Exercise each boundary with captured
+connections. Hosted consent, token-vault provisioning, mail delivery and
+live payment authorization remain separate.
+
+## Durable payment portal links
+
+On the existing integration candidate, implement a sandbox-gated portal
+against the existing portal-link table and authoritative invoice balance
+function. Scope link issuance and revocation to the verified workspace
+manager and maintain idempotency across repeats. Keep token digests out of
+public access, put the raw token in the URL fragment, and resolve it by JSON
+body to avoid logging it in request paths. No checkout, provider operation
+or change to payment state occurs in this slice. Use disposable SQL and
+synthetic HTTP tests for permissions, expiry, revocation, balance and
+workspace switching. Hosted activation still requires separate approval.
+
+
+## Sandbox portal lookup limits
+
+Extend the default-off portal on PR #22. Bound lookups across instances
+with a fixed source budget and a per-link budget on recognized links.
+Synthetic checks must prove rejects still consume admission, unknown
+tokens cannot create unbounded keyed rows, and no lookup alters invoices,
+allocations or provider state. Retain the held release gate for abuse testing
+at the Vercel edge before any public activation.

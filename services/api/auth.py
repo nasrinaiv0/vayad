@@ -84,13 +84,23 @@ class SupabaseMembershipResolver:
 
     @staticmethod
     def from_env(config: VerifierConfig | None) -> SupabaseMembershipResolver | None:
-        key = os.getenv("VAYAD_SUPABASE_PUBLISHABLE_KEY", "")
-        if config is None or not key:
+        key = os.getenv("VAYAD_SUPABASE_PUBLISHABLE_KEY", "").strip()
+        if config is None:
             return None
         origin = SUPABASE_ISSUER.fullmatch(config.issuer)
-        if origin is None or not PUBLISHABLE_KEY.fullmatch(key):
+        if origin is None:
             log.warning("Invalid workspace identity Data API configuration")
             return None
+        if not PUBLISHABLE_KEY.fullmatch(key):
+            # The browser's publishable key is the same public key. Use it only when the browser's project
+            # URL is the verified issuer's project, and only if it is a publishable (never a secret) key.
+            browser_key = os.getenv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "").strip()
+            browser_url = os.getenv("NEXT_PUBLIC_SUPABASE_URL", "").strip().rstrip("/")
+            if browser_url != f"https://{origin[1]}" or not PUBLISHABLE_KEY.fullmatch(browser_key):
+                if key:
+                    log.warning("Invalid workspace identity Data API configuration")
+                return None
+            key = browser_key
         return SupabaseMembershipResolver(origin[1], key)
 
     def resolve(self, token: str, workspace: str) -> Role | None:

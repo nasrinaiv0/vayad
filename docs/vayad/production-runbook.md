@@ -44,11 +44,24 @@ for the proposals pending decision on their forward migration versions.
 | 4 | [Collection worker heartbeat](../../supabase/proposals/collection-worker-heartbeat.sql) |
 | 5 | [Settings session assurance](../../supabase/proposals/settings-session-assurance.sql) |
 | 6 | [Personal records privacy](../../supabase/proposals/personal-records-privacy.sql) |
-| 7 | [Invoice corrections and balances](../../supabase/proposals/invoice-corrections.sql) |
-| 8 | [AI design recovery circuit](../../supabase/proposals/design-recovery-circuit.sql) |
-| 9 | [Collection controls](../../supabase/proposals/collection-controls.sql) |
-| 10 | [Mail OAuth state](../../supabase/proposals/mail-oauth-state.sql) |
-| 11 | [Collection enrollment](../../supabase/proposals/collection-enrollment.sql) |
+| 7 | [Personal Home summary](../../supabase/proposals/personal-summary.sql) |
+| 8 | [Invoice corrections and balances](../../supabase/proposals/invoice-corrections.sql) |
+| 9 | [AI design recovery circuit](../../supabase/proposals/design-recovery-circuit.sql) |
+| 10 | [Collection controls](../../supabase/proposals/collection-controls.sql) |
+| 11 | [Mail OAuth state](../../supabase/proposals/mail-oauth-state.sql) |
+| 12 | [Private Gmail and Outlook credentials](../../supabase/proposals/mail-credential-vault.sql) |
+| 13 | [Collection enrollment](../../supabase/proposals/collection-enrollment.sql) |
+| 14 | [Sandbox payment portal](../../supabase/proposals/payment-portal.sql) |
+
+The mail credentials proposal SHA-256 is
+`f25a1579db8bdd95ddf132f4974b33bd0475cdf1cbf94ef5dd8db85955c7bc1c`.
+It attaches only to existing approved connections. Before approving any
+rollout, verify idle-autocommit transactions, the OAuth and delivery role
+split, race-safe refresh, and revoked session denial against a disposable
+restore. To suspend operation, revoke both dedicated logins and keep
+delivery disabled. Preserve ciphertext and approved encryption keys with
+their separate retention controls. Reconnect any connection held after an
+ambiguous provider exchange.
 
 ## 3. Worker ★
 
@@ -102,6 +115,19 @@ Perform the reviewed Auth operation separately. The request can become
 `completed` only after its Auth identity has been removed. Confirm retained
 records, Auth, provider revocations and the approved communication channel.
 
+### Personal Home summary ★
+
+Keep `VAYAD_PERSONAL_SUMMARY_ENABLED=0` until the reviewed
+[summary SQL](../../supabase/proposals/personal-summary.sql) has passed the
+approved restore and deployment gates. Its SHA-256 is
+`fe0a9e011634deb11ae127d7935ea050e3339008a7beaee029c2249ac0f6588a`.
+The proposal uses the existing draft connection and rechecks the supplied
+owner, session and MFA. It returns provisional aggregates only. Verify
+two accounts, revoked sessions, legacies, concurrent revisions, and the
+window limit with synthetic staged data. Confirm the query's statement
+timeout and plan under representative account volumes. Set the flag back
+to zero to disable the HTTP feature during recovery.
+
 ### Invoice corrections ★
 
 Rehearse `invoice-corrections.sql` after the complete draft storage and
@@ -136,6 +162,67 @@ along with the recovery timestamp in `vayad_private.design_provider_circuit`.
 These records retain the past 24 hours on active systems and contain no user or
 prompt data. Disable paid generation by unsetting the API key or closing the
 durable attempt budget. A recovery build always has built-in designs available.
+
+### Aries prompt privacy mitigation ★
+
+On 8 December, Vercel's production alias `vayad.nasrinai.com` pointed to
+`dpl_Baajg9G2yxJCeArWzzu7rUNwWY9w` at commit
+`01410f0a2b33c5d3d168d1b06cf8ffcb4c26c265`. That source allows typed prompt
+text to leave for OpenRouter. The replacement candidate permits static help
+only and defaults `VAYAD_ARIES_HELP_ENABLED` to zero. Supabase read-only
+inspection still showed history through repository migration 009. The
+design quota migration and recovery-circuit proposal are therefore pending
+on the hosted database.
+
+1. Record approval for the affected `nasrinai-inc/vayad` production project
+   and exact reviewed mitigation commit. Keep Git-triggered deployment disabled.
+2. Confirm `VAYAD_ARIES_HELP_ENABLED` is absent or zero in the deployment's
+   server environment. Capture the current alias and tested rollback identifier
+   before the separately approved, protected build/promotion. Choose a
+   rollback that has Aries egress disabled. Reverify draft, Settings and
+   auth compatibility on any pre-Aries build before using it as rollback.
+3. After promotion, verify the alias targets the approved commit,
+   `GET /api/v1/health` succeeds, and `GET /api/v1/capabilities` returns
+   `ai_assistant: false` with the existing draft-only release gates. Use a
+   designated test identity to verify on-device suggestions and that the
+   disabled provider endpoint returns 503 without provider usage. Do not
+   submit customer data for verification. Preserve sanitized request IDs and
+   available provider usage aggregates.
+4. To approve optional generic help later, verify the applied quota and
+   recovery SQL, the dedicated TLS login, the account and global cap, the
+   approved OpenRouter model IDs and zero-retention endpoints, a conservative
+   cost ceiling using the highest allowed usage, budget alerts, and the
+   reviewed frontend disclosure and opt-out. Verify the approved sandbox
+   and record separate activation authorization before setting the flag to one.
+
+### Sandbox invoice portal ★
+
+Apply the reviewed `payment-portal.sql` only to an approved isolated
+staging database after the corrections and collection enrollment proposals.
+The verified SQL checksum is
+`d5cb9891f03f257e8d032523a2ec822b56f42e9d66d8c1548d319bf1ac0e752f`.
+Configure `vayad_portal_login` to assume only `vayad_payment_portal_api`
+over verified TLS. Set the server-side origin to the approved portal
+host and provision a random 32-byte hexadecimal signing key. Keep both
+connection and key out of browser variables and logs. The database
+stores capability digests only. Retry a create with the original request
+ID while the signing key and eligibility are unchanged. Use a fresh
+request ID after key rotation or revocation. Rotation leaves previously
+issued capabilities valid. For a key compromise, disable the affected
+workspace portal first and revoke affected existing links during the
+authorized incident response before allowing new issuance.
+
+The portal enforces a shared PostgreSQL lookup budget and recognized-link
+limits. Before any external staging acceptance, test both limits and
+the configured edge protection against representative traffic. Keep the
+portal off until the reviewed UI and edge controls are in place.
+Requires an explicit preview or development runtime, an enabled workspace
+clearance, and `VAYAD_PAYMENT_PORTAL_ENABLED=1`. It stays off when the
+runtime designation is absent or production. Test on fictional invoices,
+including correction denial, expiry, revocation and role denial.
+Closing the gate or clearing `portal_enabled` stops lookups without
+deleting the ledger or restoring a revoked link. Checkout and production
+financial actions require their separate release approvals.
 
 ## 5. Release sequence ★
 

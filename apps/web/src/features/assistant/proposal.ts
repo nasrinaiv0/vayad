@@ -10,7 +10,12 @@ export interface DraftProposal {
   unitPrice: string;
 }
 
-export type Proposal = DraftProposal | {kind: 'navigate'; target: 'invoices' | 'clients' | 'templates' | 'automation'; label: string} | {kind: 'unknown'};
+export type NavigateTarget = 'invoices' | 'clients' | 'templates' | 'automation';
+export type Proposal = DraftProposal | {kind: 'navigate'; target: NavigateTarget; label: string} | {kind: 'answer'; text: string} | {kind: 'unknown'};
+
+export const NAVIGATE_LABEL: Record<NavigateTarget, string> = {
+  invoices: 'Show invoices', clients: 'Show clients', templates: 'Browse templates', automation: 'Open automated reminders',
+};
 
 const UNIT = /(hours?|hrs?|h|days?|pcs?|pieces?|items?|units?|sessions?|months?|x)\b/i;
 
@@ -38,9 +43,9 @@ export function parseRequest(input: string, knownClients: readonly string[]): Pr
       unitPrice: /^\d{1,9}(\.\d{1,2})?$/.test(price) ? price : '0',
     };
   }
-  if (/\b(remind|reminder|automat|follow[- ]?up|schedule)\b/i.test(lower)) return {kind: 'navigate', target: 'automation', label: 'Open automated reminders'};
-  if (/\b(overdue|unpaid|outstanding|invoices?)\b/i.test(lower)) return {kind: 'navigate', target: 'invoices', label: 'Show invoices'};
-  if (/\b(client|customer)s?\b/i.test(lower)) return {kind: 'navigate', target: 'clients', label: 'Show clients'};
-  if (/\btemplates?\b/i.test(lower)) return {kind: 'navigate', target: 'templates', label: 'Browse templates'};
+  if (/\b(remind|reminder|automat|follow[- ]?up|schedule)\b/i.test(lower)) return {kind: 'navigate', target: 'automation', label: NAVIGATE_LABEL.automation};
+  if (/\b(overdue|unpaid|outstanding|invoices?)\b/i.test(lower)) return {kind: 'navigate', target: 'invoices', label: NAVIGATE_LABEL.invoices};
+  if (/\b(client|customer)s?\b/i.test(lower)) return {kind: 'navigate', target: 'clients', label: NAVIGATE_LABEL.clients};
+  if (/\btemplates?\b/i.test(lower)) return {kind: 'navigate', target: 'templates', label: NAVIGATE_LABEL.templates};
   return {kind: 'unknown'};
 }

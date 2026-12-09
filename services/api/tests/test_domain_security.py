@@ -126,7 +126,7 @@ def test_live_provider_adapters_fail_closed() -> None:
         def post(self, *a: object, **k: object) -> tuple[int, dict[str, str], bytes]:
             raise AssertionError("network must not be called")
 
-        def access_token(self, ref: str) -> str:
+        def access_token(self, ref: str, *, provider: str, sender: str) -> str:
             raise AssertionError("vault must not be called")
     adapter = GmailAdapter(Boom(), Boom())
     m = compose(action="send_reminder", sender="b@h.example", recipient="a@a.example",

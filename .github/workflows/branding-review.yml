@@ -1,16 +1,6 @@
 name: Branding review
 on:
   pull_request:
-    paths:
-      - 'src/**'
-      - 'public/**'
-      - 'tools/**'
-      - 'tests/**'
-      - 'archives/**'
-      - 'Vayad-*.zip*'
-      - 'package*.json'
-      - 'vercel.json'
-      - '.github/workflows/branding-review.yml'
 permissions:
   contents: read
 jobs:

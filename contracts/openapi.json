@@ -77,6 +77,29 @@
         "title": "All",
         "type": "object"
       },
+      "AnswerIdea": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "answer",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 600,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "AnswerIdea",
+        "type": "object"
+      },
       "AnyOf-Input": {
         "additionalProperties": false,
         "properties": {
@@ -153,6 +176,91 @@
         "title": "AnyOf",
         "type": "object"
       },
+      "ApiErrorDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ApiErrorDetail",
+        "type": "object"
+      },
+      "AssistantReply": {
+        "additionalProperties": false,
+        "properties": {
+          "proposal": {
+            "discriminator": {
+              "mapping": {
+                "answer": "#/components/schemas/AnswerIdea",
+                "draft": "#/components/schemas/DraftIdea",
+                "navigate": "#/components/schemas/NavigateIdea",
+                "unknown": "#/components/schemas/UnknownIdea"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DraftIdea"
+              },
+              {
+                "$ref": "#/components/schemas/NavigateIdea"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerIdea"
+              },
+              {
+                "$ref": "#/components/schemas/UnknownIdea"
+              }
+            ],
+            "title": "Proposal"
+          },
+          "source": {
+            "const": "model",
+            "default": "model",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal"
+        ],
+        "title": "AssistantReply",
+        "type": "object"
+      },
+      "AssistantRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Message",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "currency",
+          "today"
+        ],
+        "title": "AssistantRequest",
+        "type": "object"
+      },
       "BusinessProfileExportRecord": {
         "additionalProperties": false,
         "properties": {
@@ -186,7 +294,6 @@
         "additionalProperties": false,
         "properties": {
           "ai_assistant": {
-            "const": false,
             "title": "Ai Assistant",
             "type": "boolean"
           },
@@ -222,9 +329,19 @@
             "title": "Mode",
             "type": "string"
           },
+          "payment_portal_sandbox": {
+            "default": false,
+            "title": "Payment Portal Sandbox",
+            "type": "boolean"
+          },
           "payments_live": {
             "const": false,
             "title": "Payments Live",
+            "type": "boolean"
+          },
+          "personal_summary_configured": {
+            "default": false,
+            "title": "Personal Summary Configured",
             "type": "boolean"
           },
           "verified_identity": {
@@ -1156,6 +1273,23 @@
         "title": "DesignBrief",
         "type": "object"
       },
+      "DesignCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "designs": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateSpec"
+            },
+            "title": "Designs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "designs"
+        ],
+        "title": "DesignCollection",
+        "type": "object"
+      },
       "DesignSet": {
         "additionalProperties": false,
         "properties": {
@@ -1373,6 +1507,55 @@
           "snapshot"
         ],
         "title": "DraftExportRecord",
+        "type": "object"
+      },
+      "DraftIdea": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Client",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Description",
+            "type": "string"
+          },
+          "kind": {
+            "const": "draft",
+            "title": "Kind",
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,3})?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit": {
+            "maxLength": 16,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Unit",
+            "type": "string"
+          },
+          "unit_price": {
+            "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,4})?$",
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "client",
+          "description",
+          "quantity",
+          "unit",
+          "unit_price"
+        ],
+        "title": "DraftIdea",
         "type": "object"
       },
       "DraftParty": {
@@ -1926,6 +2109,52 @@
         "title": "LineTotal",
         "type": "object"
       },
+      "Link": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "qr_modules": {
+            "items": {
+              "items": {
+                "type": "boolean"
+              },
+              "type": "array"
+            },
+            "title": "Qr Modules",
+            "type": "array"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at",
+          "qr_modules"
+        ],
+        "title": "Link",
+        "type": "object"
+      },
+      "LinkRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "title": "LinkRequest",
+        "type": "object"
+      },
       "LocaleChoice": {
         "additionalProperties": false,
         "properties": {
@@ -1943,6 +2172,21 @@
           "name"
         ],
         "title": "LocaleChoice",
+        "type": "object"
+      },
+      "Lookup": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "Lookup",
         "type": "object"
       },
       "MarketReview": {
@@ -1999,6 +2243,32 @@
           "collected_minor"
         ],
         "title": "MonthPoint",
+        "type": "object"
+      },
+      "NavigateIdea": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "navigate",
+            "title": "Kind",
+            "type": "string"
+          },
+          "target": {
+            "enum": [
+              "invoices",
+              "clients",
+              "templates",
+              "automation"
+            ],
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "title": "NavigateIdea",
         "type": "object"
       },
       "Not-Input": {
@@ -2146,6 +2416,48 @@
         "title": "Palette",
         "type": "object"
       },
+      "PersonalCurrencySummary": {
+        "additionalProperties": false,
+        "properties": {
+          "complete_count": {
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Complete Count",
+            "type": "integer"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "legacy_count": {
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Legacy Count",
+            "type": "integer"
+          },
+          "provisional_total": {
+            "anyOf": [
+              {
+                "pattern": "^(0|[1-9][0-9]{0,15})([.][0-9]{1,4})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisional Total"
+          }
+        },
+        "required": [
+          "currency",
+          "complete_count",
+          "legacy_count",
+          "provisional_total"
+        ],
+        "title": "PersonalCurrencySummary",
+        "type": "object"
+      },
       "PersonalRecordsPage": {
         "additionalProperties": false,
         "properties": {
@@ -2224,6 +2536,43 @@
           "next_after"
         ],
         "title": "PersonalRecordsPage",
+        "type": "object"
+      },
+      "PersonalSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "currencies": {
+            "items": {
+              "$ref": "#/components/schemas/PersonalCurrencySummary"
+            },
+            "maxItems": 165,
+            "title": "Currencies",
+            "type": "array"
+          },
+          "personal_client_count": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Personal Client Count",
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "starts_at",
+          "personal_client_count",
+          "currencies"
+        ],
+        "title": "PersonalSummary",
         "type": "object"
       },
       "Policy": {
@@ -2310,8 +2659,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-07-review.4",
-            "default": "2026-12-07-review.4",
+            "const": "2026-12-08-review.5",
+            "default": "2026-12-08-review.5",
             "title": "Version",
             "type": "string"
           }
@@ -2340,6 +2689,53 @@
           "body"
         ],
         "title": "PolicySection",
+        "type": "object"
+      },
+      "PortalInvoice": {
+        "additionalProperties": false,
+        "properties": {
+          "business_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Business Name",
+            "type": "string"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "invoice_number": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "outstanding_minor": {
+            "pattern": "^[1-9][0-9]{0,13}$",
+            "title": "Outstanding Minor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "business_name",
+          "invoice_number",
+          "currency",
+          "due_date",
+          "outstanding_minor",
+          "expires_at"
+        ],
+        "title": "PortalInvoice",
         "type": "object"
       },
       "Preview": {
@@ -3422,6 +3818,21 @@
         "title": "Typography",
         "type": "object"
       },
+      "UnknownIdea": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "unknown",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "UnknownIdea",
+        "type": "object"
+      },
       "Upcoming": {
         "additionalProperties": false,
         "properties": {
@@ -3504,6 +3915,54 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/assistant/propose": {
+      "post": {
+        "description": "Propose one reviewable action. Nothing is created, sent or recorded by this call.",
+        "operationId": "proposeAssistantAction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantReply"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified signed-in session is required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many requests; try again in a few minutes"
+          },
+          "503": {
+            "description": "The assistant is unavailable; use the on-device suggestions"
+          }
+        },
+        "summary": "Propose Action"
+      }
+    },
     "/api/v1/automation/example-rule": {
       "get": {
         "operationId": "exampleRule",
@@ -3639,6 +4098,25 @@
         "summary": "Get Demo Workspace"
       }
     },
+    "/api/v1/designs/collection": {
+      "get": {
+        "description": "The built-in Vayad premium collection, for previews. No AI call and no personal data.",
+        "operationId": "listDesignCollection",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignCollection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Design Collection"
+      }
+    },
     "/api/v1/designs/generate": {
       "post": {
         "operationId": "generateDesigns",
@@ -3769,6 +4247,286 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/v1/payment-portal/invoices/{invoice_id}/link": {
+      "post": {
+        "description": "Return a sandbox link for an eligible invoice; repeat the request UUID on retry.",
+        "operationId": "createInvoicePortalLink",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Link"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Verified session required for link management"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Workspace not authorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Invoice is unavailable for sharing"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Request ID was used for a retired link"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Invalid portal request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Sandbox portal is unavailable"
+          }
+        },
+        "summary": "Create Link",
+        "tags": [
+          "sandbox payment portal"
+        ]
+      }
+    },
+    "/api/v1/payment-portal/invoices/{invoice_id}/link/{request_id}": {
+      "delete": {
+        "description": "Revoke a managed link idempotently without returning its capability.",
+        "operationId": "revokeInvoicePortalLink",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Verified session required for link management"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Workspace not authorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Invalid portal request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Sandbox portal is unavailable"
+          }
+        },
+        "summary": "Revoke Link",
+        "tags": [
+          "sandbox payment portal"
+        ]
+      }
+    },
+    "/api/v1/payment-portal/lookup": {
+      "post": {
+        "description": "Look up only the payable projection; opening a link does not change invoice state.",
+        "operationId": "lookupInvoicePortal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Lookup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInvoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Verified session required for link management"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Workspace not authorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Portal link is unavailable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Invalid portal request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Portal rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Sandbox portal is unavailable"
+          }
+        },
+        "summary": "Lookup Link",
+        "tags": [
+          "sandbox payment portal"
+        ]
       }
     },
     "/api/v1/personal/drafts/{draft_id}": {
@@ -4024,6 +4782,82 @@
         "summary": "Export Records"
       }
     },
+    "/api/v1/personal/summary": {
+      "get": {
+        "description": "Read a private provisional summary of current personal draft revisions by currency.",
+        "operationId": "getPersonalSummary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "30d",
+              "enum": [
+                "7d",
+                "30d",
+                "90d"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Unsupported period or summary exceeds the bounded window"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Personal Summary"
+      }
+    },
     "/api/v1/settings/catalog": {
       "get": {
         "description": "Provide standardized locale and currency choices independently of release eligibility.",
@@ -4202,6 +5036,7 @@
     },
     "/api/v1/templates/{template_id}/draft.pdf": {
       "post": {
+        "description": "Export a provisional PDF from canonical draft content or the legacy simple draft.",
         "operationId": "exportDraftPdf",
         "parameters": [
           {
@@ -4232,7 +5067,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/InvoiceDraft"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DraftContent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/InvoiceDraft"
+                  }
+                ],
+                "title": "Draft"
               }
             }
           },
@@ -4241,19 +5084,84 @@
         "responses": {
           "200": {
             "content": {
-              "application/pdf": {}
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Verified workspace session required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Active premium subscription required for the selected design"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Template unavailable"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Draft exceeds the upload limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "JSON required"
           },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ApiErrorDetail"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid draft, or use browser print for this text or design"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "PDF export temporarily unavailable"
           }
         },
         "summary": "Draft Pdf",

@@ -47,7 +47,7 @@ export function isCapabilities(v: unknown): v is Capabilities {
   return hasFields(v, {complete_drafts_configured: b => b === undefined || typeof b === 'boolean',
     draft_privacy_configured: b => b === undefined || typeof b === 'boolean',
     mode: m => m === 'draft-only', issuance: b => b === false, email_live: b => b === false,
-    payments_live: b => b === false, ai_assistant: b => b === false, demo_fixtures: b => typeof b === 'boolean'});
+    payments_live: b => b === false, ai_assistant: b => typeof b === 'boolean', demo_fixtures: b => typeof b === 'boolean'});
 }
 
 export type WorkspaceState =

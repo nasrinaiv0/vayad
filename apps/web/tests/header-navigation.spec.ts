@@ -33,13 +33,13 @@ test('direct links, Back and Forward retain the draft and current dock selection
   await nav.getByRole('button', {name: 'Home'}).click();
   await expect(page).toHaveURL(/#home$/);
   await page.goBack();
-  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1, 3 ×/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1\W+3 ×/})).toBeVisible();
   await expect(nav.getByRole('button', {name: 'Invoices'})).toHaveAttribute('aria-current', 'page');
   await page.goForward();
   await expect(nav.getByRole('button', {name: 'Home'})).toHaveAttribute('aria-current', 'page');
   await page.reload();
   await page.goto('/#invoices/new');
-  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1, 3 ×/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Edit line 1: Item 1\W+3 ×/})).toBeVisible();
 });
 
 test('settings search filters groups and unavailable features are labelled', async ({page}) => {
@@ -49,7 +49,7 @@ test('settings search filters groups and unavailable features are labelled', asy
   await expect(page.getByRole('button', {name: 'Theme'})).toHaveCount(0);
   await page.getByRole('searchbox', {name: 'Search settings'}).fill('two-factor');
   await page.getByRole('button', {name: 'Two-factor authentication'}).click();
-  await expect(page.getByText('Sign in to manage two-factor authentication.', {exact: true})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Sign in to manage two-factor authentication'})).toBeVisible();
 });
 
 test('corner style is a user choice and defaults to rounded corners', async ({page}) => {

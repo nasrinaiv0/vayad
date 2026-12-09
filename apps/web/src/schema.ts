@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/assistant/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose Action
+         * @description Propose one reviewable action. Nothing is created, sent or recorded by this call.
+         */
+        post: operations["proposeAssistantAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/automation/example-rule": {
         parameters: {
             query?: never;
@@ -92,6 +112,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/designs/collection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Design Collection
+         * @description The built-in Vayad premium collection, for previews. No AI call and no personal data.
+         */
+        get: operations["listDesignCollection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/designs/generate": {
         parameters: {
             query?: never;
@@ -160,6 +200,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payment-portal/invoices/{invoice_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Link
+         * @description Return a sandbox link for an eligible invoice; repeat the request UUID on retry.
+         */
+        post: operations["createInvoicePortalLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-portal/invoices/{invoice_id}/link/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Link
+         * @description Revoke a managed link idempotently without returning its capability.
+         */
+        delete: operations["revokeInvoicePortalLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-portal/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lookup Link
+         * @description Look up only the payable projection; opening a link does not change invoice state.
+         */
+        post: operations["lookupInvoicePortal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/personal/drafts/{draft_id}": {
         parameters: {
             query?: never;
@@ -204,6 +304,26 @@ export interface paths {
          * @description Return one bounded, account-private records page in UUID order.
          */
         get: operations["exportPersonalRecordsPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Personal Summary
+         * @description Read a private provisional summary of current personal draft revisions by currency.
+         */
+        get: operations["getPersonalSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -329,7 +449,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Draft Pdf */
+        /**
+         * Draft Pdf
+         * @description Export a provisional PDF from canonical draft content or the legacy simple draft.
+         */
         post: operations["exportDraftPdf"];
         delete?: never;
         options?: never;
@@ -385,6 +508,16 @@ export interface components {
             /** All */
             all: (components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Output"] | components["schemas"]["AnyOf-Output"] | components["schemas"]["Not-Output"])[];
         };
+        /** AnswerIdea */
+        AnswerIdea: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "answer";
+            /** Text */
+            text: string;
+        };
         /** AnyOf */
         "AnyOf-Input": {
             /** Any */
@@ -394,6 +527,34 @@ export interface components {
         "AnyOf-Output": {
             /** Any */
             any: (components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Output"] | components["schemas"]["AnyOf-Output"] | components["schemas"]["Not-Output"])[];
+        };
+        /** ApiErrorDetail */
+        ApiErrorDetail: {
+            /** Detail */
+            detail: string;
+        };
+        /** AssistantReply */
+        AssistantReply: {
+            /** Proposal */
+            proposal: components["schemas"]["DraftIdea"] | components["schemas"]["NavigateIdea"] | components["schemas"]["AnswerIdea"] | components["schemas"]["UnknownIdea"];
+            /**
+             * Source
+             * @default model
+             * @constant
+             */
+            source: "model";
+        };
+        /** AssistantRequest */
+        AssistantRequest: {
+            /** Currency */
+            currency: string;
+            /** Message */
+            message: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
         /** BusinessProfileExportRecord */
         BusinessProfileExportRecord: {
@@ -414,11 +575,8 @@ export interface components {
         };
         /** Capabilities */
         Capabilities: {
-            /**
-             * Ai Assistant
-             * @constant
-             */
-            ai_assistant: false;
+            /** Ai Assistant */
+            ai_assistant: boolean;
             /** Complete Drafts Configured */
             complete_drafts_configured: boolean;
             /** Demo Fixtures */
@@ -446,10 +604,20 @@ export interface components {
              */
             mode: "draft-only";
             /**
+             * Payment Portal Sandbox
+             * @default false
+             */
+            payment_portal_sandbox: boolean;
+            /**
              * Payments Live
              * @constant
              */
             payments_live: false;
+            /**
+             * Personal Summary Configured
+             * @default false
+             */
+            personal_summary_configured: boolean;
             /** Verified Identity */
             verified_identity: boolean;
             /**
@@ -770,6 +938,11 @@ export interface components {
              */
             use: "business" | "personal";
         };
+        /** DesignCollection */
+        DesignCollection: {
+            /** Designs */
+            designs: components["schemas"]["TemplateSpec"][];
+        };
         /** DesignSet */
         DesignSet: {
             /** Designs */
@@ -833,6 +1006,24 @@ export interface components {
              */
             section: "drafts";
             snapshot: components["schemas"]["DraftSnapshot"] | null;
+        };
+        /** DraftIdea */
+        DraftIdea: {
+            /** Client */
+            client: string;
+            /** Description */
+            description: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "draft";
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            /** Unit Price */
+            unit_price: string;
         };
         /**
          * DraftParty
@@ -1078,12 +1269,37 @@ export interface components {
             /** Total */
             total: string;
         };
+        /** Link */
+        Link: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Qr Modules */
+            qr_modules: boolean[][];
+            /** Url */
+            url: string;
+        };
+        /** LinkRequest */
+        LinkRequest: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+        };
         /** LocaleChoice */
         LocaleChoice: {
             /** Code */
             code: string;
             /** Name */
             name: string;
+        };
+        /** Lookup */
+        Lookup: {
+            /** Token */
+            token: string;
         };
         /** MarketReview */
         MarketReview: {
@@ -1125,6 +1341,19 @@ export interface components {
             /** Month */
             month: string;
         };
+        /** NavigateIdea */
+        NavigateIdea: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "navigate";
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "invoices" | "clients" | "templates" | "automation";
+        };
         /** Not */
         "Not-Input": {
             /** Not */
@@ -1163,6 +1392,17 @@ export interface components {
             /** Secondary */
             secondary: string;
         };
+        /** PersonalCurrencySummary */
+        PersonalCurrencySummary: {
+            /** Complete Count */
+            complete_count: number;
+            /** Currency */
+            currency: string;
+            /** Legacy Count */
+            legacy_count: number;
+            /** Provisional Total */
+            provisional_total: string | null;
+        };
         /** PersonalRecordsPage */
         PersonalRecordsPage: {
             /** Next After */
@@ -1180,6 +1420,23 @@ export interface components {
              * @constant
              */
             version: 2;
+        };
+        /** PersonalSummary */
+        PersonalSummary: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Currencies */
+            currencies: components["schemas"]["PersonalCurrencySummary"][];
+            /** Personal Client Count */
+            personal_client_count: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /** Policy */
         Policy: {
@@ -1239,10 +1496,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-07-review.4
+             * @default 2026-12-08-review.5
              * @constant
              */
-            version: "2026-12-07-review.4";
+            version: "2026-12-08-review.5";
         };
         /** PolicySection */
         PolicySection: {
@@ -1250,6 +1507,27 @@ export interface components {
             body: string;
             /** Heading */
             heading: string;
+        };
+        /** PortalInvoice */
+        PortalInvoice: {
+            /** Business Name */
+            business_name: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Outstanding Minor */
+            outstanding_minor: string;
         };
         /** Preview */
         Preview: {
@@ -1749,6 +2027,14 @@ export interface components {
              */
             tracking: "wide" | "normal";
         };
+        /** UnknownIdea */
+        UnknownIdea: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "unknown";
+        };
         /** Upcoming */
         Upcoming: {
             /** Client Name */
@@ -1784,6 +2070,60 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    proposeAssistantAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantReply"];
+                };
+            };
+            /** @description A verified signed-in session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many requests; try again in a few minutes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The assistant is unavailable; use the on-device suggestions */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     exampleRule: {
         parameters: {
             query?: never;
@@ -1910,6 +2250,26 @@ export interface operations {
             };
         };
     };
+    listDesignCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignCollection"];
+                };
+            };
+        };
+    };
     generateDesigns: {
         parameters: {
             query?: never;
@@ -2025,6 +2385,222 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    createInvoicePortalLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Link"];
+                };
+            };
+            /** @description Verified session required for link management */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Workspace not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Invoice is unavailable for sharing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Request ID was used for a retired link */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Invalid portal request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Sandbox portal is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    revokeInvoicePortalLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Verified session required for link management */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Workspace not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Invalid portal request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Sandbox portal is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    lookupInvoicePortal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lookup"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalInvoice"];
+                };
+            };
+            /** @description Verified session required for link management */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Workspace not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Portal link is unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Invalid portal request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Portal rate limit reached */
+            429: {
+                headers: {
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Sandbox portal is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
                 };
             };
         };
@@ -2276,6 +2852,64 @@ export interface operations {
             };
         };
     };
+    getPersonalSummary: {
+        parameters: {
+            query?: {
+                period?: "7d" | "30d" | "90d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalSummary"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal owner session with required MFA is required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Unsupported period or summary exceeds the bounded window */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
     getSettingsCatalog: {
         parameters: {
             query?: never;
@@ -2431,7 +3065,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InvoiceDraft"];
+                "application/json": components["schemas"]["DraftContent"] | components["schemas"]["InvoiceDraft"];
             };
         };
         responses: {
@@ -2441,16 +3075,70 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/pdf": unknown;
+                    "application/pdf": string;
                 };
             };
-            /** @description Validation Error */
+            /** @description Verified workspace session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Active premium subscription required for the selected design */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Template unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Draft exceeds the upload limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description JSON required */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Invalid draft, or use browser print for this text or design */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description PDF export temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
                 };
             };
         };

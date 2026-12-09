@@ -4,12 +4,13 @@
 Vayad is a compact, AI-assisted invoicing workspace for individuals, freelancers and businesses. Support iOS, Android, responsive web and tablets; desktop and foldables adapt to available width. Official brand assets remain pending. Architecture and mockups are approved direction; specific dependencies, compliance jurisdictions and production resources still require validation. No application implementation in this PR.
 
 ## Interaction contract
-Exactly four primary destinations: Home, Invoices, Templates, Clients. Keep a bottom-centered dock on all screen sizes, including desktop and tablet; no permanent navigation sidebar. Profile is upper left; global search and settings upper right. One persistent AI composer immediately above dock. App-owned account, sharing, AI and confirmation dialogs are centered (native OS prompts may follow platform rules). Personal/business segmented switcher supports switching, adding accounts, authorized business creation and logout. Reset workspace-scoped cached state and cancel stale requests at account change.
+Exactly five primary destinations: Home, Invoices, Templates, Automation, Clients. Keep a bottom-centered dock on all screen sizes, including desktop and tablet; no permanent navigation sidebar. Profile is upper left; global search and settings upper right. One persistent AI composer immediately above dock. App-owned account, sharing, AI and confirmation dialogs are centered (native OS prompts may follow platform rules). Personal/business segmented switcher supports switching, adding accounts, authorized business creation and logout. Reset workspace-scoped cached state and cancel stale requests at account change.
 
 ## Logical modules
 - Home: issued/collected/outstanding/overdue and client counts; period filters, collection trends, recent invoices, shortcuts, upcoming automation. Separate currencies unless an explicit dated FX conversion is shown.
 - Invoices: drafts, approval, validated immutable issuance, export, sending, payment tracking, credit/void history.
 - Templates: versioned category definitions, reusable fields/layout components, original or licensed assets, visual previews.
+- Automation: workflow versions, scheduling, execution history, channel health, and collection exceptions.
 - Clients: contacts, statements, invoices, payments, timelines and collection analytics by day/week/month/quarter/year.
 - Settings and help: searchable grouped settings, contextual help, support tickets, release notes and redacted diagnostics.
 
