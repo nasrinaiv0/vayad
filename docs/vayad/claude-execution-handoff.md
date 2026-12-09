@@ -239,3 +239,33 @@ Settings, sign-in, issuance and backend controls. They are already merged, as is
 [#22](https://github.com/nasrinaiv0/vayad/pull/22) remains the active frontend draft.
 [#23](https://github.com/nasrinaiv0/vayad/pull/23) is reference-only for draft recovery.
 [#24](https://github.com/nasrinaiv0/vayad/pull/24) is the group backend draft.
+
+## Automation node editor dialogs — owner decision 2026-12-09
+
+Every workflow box in the supplied Group Automation diagram opens its own
+centered, in-app dialog on click, tap, or keyboard activation. Use the existing
+Vayad dialog component and tokens. Keep the selected box visible when the
+dialog closes and return focus to its trigger. Use a native sheet or dialog
+with equivalent focus and back behavior on Apple and Capacitor. Preserve the
+existing Studio and five-destination contract.
+
+| Node | Dialog contents |
+| --- | --- |
+| Invoice folders | Choose one or more existing folders, or explicitly choose all. Display selection by name and retain workspace-scoped IDs. |
+| Find invoices due in three days | Edit the supported local run time, IANA time zone and policy. Keep the approved three-day discovery window visible. Preview the resulting dates with server calculations. |
+| Choose clients | Select individual clients, existing groups, or all clients. Show the server preview without duplicating invoices matched by multiple groups. |
+| Send invoice and reminder boxes | Edit authorized action, schedule time and branch options. Bind channel, recipients, templates, attachments and fallback fields to available provider contracts. Keep unavailable actions visibly disabled. |
+| Record transaction and profile updates | Show saved timeline records and separate day-7 and day-30 checkpoint evidence. Expose a write only when the selected workspace role and API authorize it. |
+| Paid or responded? | Edit permitted branch conditions and show the facts used. Display verified settlement, payment claim, recorded reply and no recorded reply as distinct results. |
+| No response after three attempts? | Present the due-date, day-7 and day-30 attempt policy, the excluded courtesy send and the verified-owner-phone requirement. Gate SMS on explicit policy confirmation and approved capabilities. |
+| Finish | Show the applicable completion condition, pending review and preserved execution history. |
+
+Use keyboard-reachable node buttons with descriptive names, a clear dialog title,
+focus trapping, Escape or platform Back, suitable touch targets, and scrollable
+dialog contents for small screens and text scaling. Give editable dialogs Save
+and Cancel actions. Save through the typed draft revision contract, preserve
+local edits on a 409, and show the committed revision. An edit to an active
+workflow prepares a new revision for explicit approval. Authoritative payment and
+delivery records remain system-derived. A read-only node still opens its details
+dialog. Verify cancellation, return focus, keyboard operation, mobile scrolling
+above the composer, safe areas and both themes with actual screenshots.
