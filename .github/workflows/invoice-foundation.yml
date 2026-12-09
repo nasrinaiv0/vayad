@@ -117,13 +117,14 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/collection-enrollment.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/group-collection-discovery.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/payment-portal.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/group-collection-sandbox-settlement.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/collection-worker-heartbeat.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/settings-session-assurance.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -v runner="$(id -un)" <<'SQL'
           select format('create role %I login', :'runner')
           where not exists (select from pg_roles where rolname=:'runner') \gexec
           grant vayad_draft_api to :"runner";
-          grant vayad_group_collection_api, vayad_collection_runner to :"runner";
+          grant vayad_group_collection_api, vayad_collection_runner, vayad_group_sandbox_settlement to :"runner";
           SQL
           uv run --locked python -m tools.verify_draft_storage
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/complete-draft-storage.sql
@@ -142,6 +143,9 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-reassignment.sql
           uv run --locked python -m tools.verify_group_collection --controls
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-result.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-sandbox-settlement-fixture.sql
+          VERCEL_ENV=development VAYAD_GROUP_SETTLEMENT_SANDBOX=1 uv run --locked python -m tools.verify_group_settlement
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-sandbox-settlement-result.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/payment-portal.sql
           sudo -u postgres bash supabase/tests/recurring-drafts-race.sh --complete -d vayad_snapshot_rehearsal
           sudo -u postgres bash supabase/tests/design-generation-quota-race.sh --provider-receipts -d vayad_snapshot_rehearsal

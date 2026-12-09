@@ -53,6 +53,7 @@ for the proposals pending decision on their forward migration versions.
 | 13 | [Collection enrollment](../../supabase/proposals/collection-enrollment.sql) |
 | 14 | [Group Collection discovery](../../supabase/proposals/group-collection-discovery.sql) |
 | 15 | [Sandbox payment portal](../../supabase/proposals/payment-portal.sql) |
+| 16 | [Group sandbox settlement](../../supabase/proposals/group-collection-sandbox-settlement.sql) |
 
 The mail credentials proposal SHA-256 is
 `f25a1579db8bdd95ddf132f4974b33bd0475cdf1cbf94ef5dd8db85955c7bc1c`.

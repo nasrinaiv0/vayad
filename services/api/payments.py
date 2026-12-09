@@ -133,6 +133,8 @@ class ProviderEvent:
     currency: str
     occurred_at: datetime
     merchant_id: str
+    checkout_id: str | None = None
+    checkout_reference: str | None = None
 
 
 class SignatureError(Exception):

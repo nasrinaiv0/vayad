@@ -146,6 +146,12 @@ visual and accessibility review.
   from PR #24. Editor state, saved revisions, active revision, observed delivery and
   verified settlement are separate. Treat sandbox approval as scheduled execution.
   Keep real connected-channel actions and SMS activation gated by verified capabilities.
+- [ ] Follow the two owner reference diagrams for the service boundary and sequence
+  from folders through settlement or escalation. Keep "recorded reply", "payment claimed",
+  "partially paid" and "verified paid" separate on the canvas and client timeline.
+  A successful sandbox settlement can close the balance and stop future reminders;
+  ambiguous provider or delivery outcomes still require review. Use approved tokens,
+  simple connecting lines and non-gradient nodes in both themes.
   Mock returned API and provider states in `autopilot.spec.ts` and
   `workspace.spec.ts`. Cover 0, 1 and several results, pagination, reassignment,
   keyboard setup, DST, role denial and switching workspaces. Add matching SwiftUI and

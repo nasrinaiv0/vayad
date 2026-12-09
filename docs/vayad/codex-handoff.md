@@ -78,5 +78,6 @@ Execute [the Claude Opus handoff](claude-execution-handoff.md) on PR #22.
 Codex owns the durable workflow, overview and isolated discovery on PR #24.
 See [version and activation contracts](group-invoice-collection.md#backend-contract).
 The current runner admits eligible invoices and executes internal steps. Provider
-dispatch and reply intake, financial settlement cancellation, owner SMS escalation,
-and hosted monitoring remain open backend acceptance items.
+dispatch and reply intake, refunds, disputes, owner SMS escalation, and hosted
+monitoring remain open backend acceptance items. The isolated checkout transaction
+exercises settlement cancellation without a live provider or hosted database.

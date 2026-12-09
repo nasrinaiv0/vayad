@@ -258,3 +258,9 @@ PR #24 extends the existing rule evaluator, queue and checkpoint worker. This sl
 adds separate workflow revisions, approval and lifecycle commands, a workspace
 overview, automatic due-in-three-days enrollment and a database-fenced scope recheck.
 See the [Group Collection contract, verification and open gates](group-invoice-collection.md).
+
+The two owner reference diagrams confirm the shared FastAPI, PostgreSQL and
+durable worker boundaries. PayMongo signature verification and captured Maya
+inquiries now feed an isolated checkout settlement transaction. It records
+partial and full balances, preserves excess for review, and stops only jobs
+that have not dispatched. External delivery and deployment remain gated.

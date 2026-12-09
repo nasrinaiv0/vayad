@@ -1,7 +1,6 @@
 -- Requires 019, the reviewed invoice corrections and collection-enrollment proposals.
 begin;
 
-create index collection_assignments_invoice on public.automation_assignments(workspace_id,invoice_id);
 create index group_collection_active
   on vayad_private.group_collection_workflows(workspace_id,id) where status = 'active';
 

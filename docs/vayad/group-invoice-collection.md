@@ -13,6 +13,34 @@ The supplied flowchart is the layout reference. Place Automation between Templat
 and Clients and add client-profile checkpoints at days 7 and 30 on the unpaid branch.
 Use real components and approved contracts. The image stays out of the public repository.
 
+### Owner reference diagrams — 2026-12-09
+
+The architecture image shows one FastAPI boundary for React, SwiftUI and
+Capacitor. FastAPI verifies identity, workspace authorization, request shape
+and applicable limits. The existing domain modules own invoice, client,
+payment and automation behavior. Supabase PostgreSQL holds approved versions,
+the ledger, row policies and the queue. The existing durable workers own
+scheduling, retry and recovery after the app closes. Provider adapters own
+external I/O. Monitoring, audit logs, backups and security cover the shared
+runtime.
+
+The workflow image establishes the sequence **invoice folders → invoices due in
+three days → client selection → authorized channel → recorded result**. The
+decision then separates verified settlement, recorded replies and no response.
+A verified paid balance completes payment collection. A reply is recorded as
+a response and enters the approved hold or review path while any balance
+remains. A payment link redirect, QR scan or message does not establish
+settlement. The unpaid branch checks the due-date, day-7 and day-30 actions.
+The day-7 and day-30 profile nodes use distinct server checkpoints. Owner SMS
+requires a verified destination and a separately confirmed three-attempt policy.
+
+Use the supplied materials as the Studio reference for rounded rectangular
+nodes, simple icons and connectors, and readable IF/ELSE branches at all widths.
+Keep the artwork in the owner's shared location. Each node opens a centered
+[contextual input or details dialog](claude-execution-handoff.md#automation-node-editor-dialogs--owner-decision-2026-12-09).
+Capture new runtime evidence
+from the actual Claude Opus implementation.
+
 The first backend slice adds a built-in group invoice policy and extends the
 existing approved step and worker contracts so the 7- and 30-day checkpoints commit
 to the authoritative client timeline. The reference dates are measured from the
@@ -231,11 +259,37 @@ changes. Preserve approvals, jobs and timeline records during recovery.
 | Typed template, folder/client scopes, manager preview, and client profile checkpoints | Verified. Uses existing relations and cursor contracts. |
 | Versioned drafts, explicit approval, bounded discovery, duplicate protection, and controls | Implemented for the isolated database and worker. |
 | Five destinations, Studio integration, native UI, and responsive visual acceptance | Blocked on an authorized Claude Opus session. |
-| Outbound delivery, inbound replies, and payment reconciliation | Partial. The simulator, mail vault and payment adapters are available. Durable provider dispatch, reply intake and settlement cancellation remain open. |
+| Outbound delivery, inbound replies, and payment reconciliation | Partial. The simulator, mail vault and payment adapters are available. Verified PayMongo and Maya evidence can settle registered fictional checkouts on the durable ledger. Provider dispatch, reply intake, live payment acceptance, refunds and disputes remain open. |
 | Owner SMS escalation | Missing durable dispatch and verified-phone acceptance. Proposed policy counts the due-date, day-7 and day-30 qualifying attempts and excludes the initial courtesy send. Transport retries count once. Live use requires owner confirmation. |
 | Hosted staging and production | Blocked on approved migration, provider and hosted identity acceptance, monitoring, independent review and release approval. |
 
 Migration 019 and the dependent proposal SHA-256:
 
     d226945069be41d798ccff128d7fae69a79efbae1276a72367d1b1e596d1d02c  202612090019_group_collection_workflows.sql
-    4320c291f912f485954b1ca941349ca354f20621309b7a9778917bff100340c6  group-collection-discovery.sql
+    92dc5305f6e5cef6932f398c58d932eb7f70f3d81491d45a8298fe74c43175fb  group-collection-discovery.sql
+
+### Isolated settlement
+
+The settlement proposal adds a private merchant binding and a trusted,
+invoice-bound checkout registration to the existing payment ledger path. An
+operator registers a checkout while its original portal capability is eligible.
+Only the dedicated reconciler can apply verified PayMongo notifications or a
+Maya authenticated inquiry. The registered provider, reference, link, currency
+and exact amount must match. The recorded merchant cannot be rebound, and
+provider-authenticated event time must agree with checkout admission. The ledger accepts a late receipt for an already
+registered checkout without restoring portal access.
+
+An exact replay is idempotent within the merchant. A changed replay records a
+review event. Partial payment lowers the outstanding amount. Verified full
+settlement completes collection, cancels undispatched reminders, retains any
+in-flight dispatch and history, and revokes the portal in the same transaction.
+Excess is preserved as unallocated credit for review. The checkout registry,
+binding and approval gates are read-only to the reconciler. The existing legacy
+worker cannot write group ledger allocations.
+
+The isolated adapters have no public ingress or provider onboarding enabled.
+Durable production verification of capture versus settlement, refunds, disputes
+and late provider recovery needs separate acceptance. Keep visible payment
+status sourced from the ledger.
+
+Settlement proposal SHA-256 1582a915048f9272f4e096c4380707851f7558509a24df850874e05ffc806e52.
