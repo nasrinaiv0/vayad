@@ -1,5 +1,12 @@
 # Claude frontend completion record
 
+> **Owner update, 12 December 2026.** Codex takes over all responsibilities previously
+> assigned to Claude for the Vayad experience work, including web and native UI,
+> layouts, motion, accessibility, performance and testing. This assignment supersedes
+> the earlier Opus requirement for this work. Keep the design references, security and
+> release gates. Independent review still requires a different reviewer.
+> See the [active register](claude-completion-record.md#experience-checkpoint) for evidence and outstanding work.
+
 Owner directive "Master frontend engineering, completion and production readiness" (8 December 2026).
 This is the living execution register for Claude's lane. It records what is verified, what is only
 implemented, and what is blocked, with the accountable owner. A requirement is **not** complete because
@@ -228,3 +235,22 @@ The existing Claude Opus code remains the UI baseline. Implement five-tab alignm
 direct and legacy Settings routing, and the existing Automation Studio integration
 using the [execution handoff](claude-execution-handoff.md#p1--group-invoice-collection).
 An authorized Claude Opus session and separate visual acceptance are pending.
+
+## 12 December 2026 · Owner reassignment and implementation plan
+
+The owner reassigned all Claude responsibilities for this work to Codex (GPT-6).
+This takes precedence over the earlier Opus requirement. Use branch
+`codex/vayad-experience` from #24 `553aa135f4dd13eb7843d98300debe6fba663c9c`,
+which includes #22 `79fb55508b52341fb4ccb055209fa92fb84686cd` and the required
+generated group API types. Keep #22 and #24 independently reviewable. Git deployments
+are disabled. Independent visual, security and qualified Philippine legal review are pending.
+
+1. Reproduce the intro race and check baseline screens in isolated Chromium.
+2. Improve guest landing, passwordless sign-in, motion and loading in apps/web.
+3. Connect policy navigation and Settings, promote Automation into the shell,
+   add contextual workflow editing, and preserve existing preview and dry run.
+4. Measure production bundles. Run strict type checking, browser journeys,
+   keyboard, accessibility, narrow and wide, light and dark screenshot checks.
+   Keep private references out of Git. Verify server contracts with synthetic data.
+5. Guard against stale sessions, unintended provider activity, incorrect claims
+   about legal status, and lost draft state. No live action or release.

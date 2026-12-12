@@ -1,5 +1,6 @@
 import {useRef, type PointerEvent} from 'react';
 import type {Motion} from '../../../../../src/mascot';
+import {prefersReducedMotion} from '../../lib/motion';
 import {Aries} from '../../Aries';
 import {Celebration} from './Celebration';
 
@@ -16,7 +17,7 @@ export function MascotHero({mood, replay, celebrate}: {mood: Mood; replay: numbe
   const stage = useRef<HTMLDivElement>(null);
   function tilt(event: PointerEvent<HTMLDivElement>) {
     const el = stage.current;
-    if (!el || event.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!el || event.pointerType !== 'mouse' || prefersReducedMotion()) return;
     const box = el.getBoundingClientRect();
     const x = (event.clientX - box.left) / box.width - 0.5;
     const y = (event.clientY - box.top) / box.height - 0.5;

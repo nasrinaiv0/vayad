@@ -1,0 +1,13 @@
+.boot {
+  position: fixed; inset: 0; display: grid; place-content: center; justify-items: center;
+  gap: 16px; background: var(--canvas,Canvas); color: var(--text,CanvasText);
+  font: 650 1rem/1.4 var(--font-sans,system-ui);
+}
+.boot img { border-radius: 24%; }
+.boot::after { content: ''; width: 84px; height: 4px; border-radius: 4px; background: #e2c91a; }
+@media (prefers-reduced-motion:no-preference) {
+  .boot::after { animation: boot-pulse 900ms ease-in-out infinite alternate; }
+}
+@keyframes boot-pulse { from { transform:scaleX(.32); } }
+
+.content .view:has(> .boot) { animation: none; }

@@ -2,6 +2,13 @@
 
 @AGENTS.md
 
+> **Owner update, 12 December 2026.** Codex takes over all responsibilities previously
+> assigned to Claude for the Vayad experience work, including web and native UI,
+> layouts, motion, accessibility, performance and testing. This assignment supersedes
+> the earlier Opus requirement for this work. Keep the design references, security and
+> release gates. Independent review still requires a different reviewer.
+> See the [active register](docs/vayad/claude-completion-record.md#experience-checkpoint) for evidence and outstanding work.
+
 **Read [AGENTS.md](AGENTS.md) first, before any implementation.** It governs agent responsibilities and shared execution rules. If the import is unavailable, explicitly open and read the file. This document adds frontend-specific guidance; it does not duplicate or override the shared charter.
 
 ## Authority and role

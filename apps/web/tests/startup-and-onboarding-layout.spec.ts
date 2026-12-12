@@ -95,3 +95,23 @@ test('Aries renders once wherever it appears (no duplicate still image under the
   const visible = await hero.evaluate(el => [...el.querySelectorAll('img, canvas')].filter(n => getComputedStyle(n).display !== 'none').length);
   expect(visible).toBe(1);
 });
+
+for (const input of ['tap', 'keyboard']) {
+  test('startup cover accepts one '+input+' before the scene loads', async ({page}) => {
+    await withIntro(page);
+    let release!: () => void;
+    const deferred = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/IntroScene.tsx*', async route => { await deferred; await route.continue(); });
+    await page.goto('/#home', {waitUntil:'domcontentloaded'});
+    const cover = page.locator('.intro-cover');
+    try {
+      await expect(cover).toBeVisible();
+      if (input === 'tap') await page.mouse.click(195,300);
+      else await page.keyboard.press('Enter');
+      await expect(cover).toHaveCount(0,{timeout:1500});
+    } finally { release(); }
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('.intro, .intro-cover, dialog[open]')).toHaveCount(0);
+    await expect(page).toHaveURL(/#home$/);
+  });
+}

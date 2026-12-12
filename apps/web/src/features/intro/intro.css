@@ -1,21 +1,21 @@
 /* Startup intro, centred on Aries. Timeline (ms): Vayad logo rises 0–750 · Aries pops in front
    420–1100 · channel logos zoom in one by one around the circle 900–2100, each with a halo pulse ·
-   wordmark 1300–1850 · exit at 3200. Transform/opacity only; everything is still and visible under
+   wordmark 1300–1850 · exit at 2350. Transform/opacity only; everything is still and visible under
    reduced motion. */
 .intro {
   --hero: min(300px, 76vw);
   --ring-ink: #111318;
   position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: hidden;
   background: var(--canvas); color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent;
-  animation: intro-fade-out 420ms var(--ease-out) both paused;
+  animation: intro-fade-out 240ms var(--ease-out) both paused;
 }
 /* Halo pulse behind each logo: black in light mode, Vayad yellow in dark mode (owner direction). */
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .intro { --ring-ink: var(--accent); } }
 :root[data-theme='dark'] .intro { --ring-ink: var(--accent); }
-.intro.leaving { animation-play-state: running; pointer-events: none; }
+.intro.leaving { animation-play-state: running; }
 
 .intro-stage { display: grid; justify-items: center; gap: 28px; perspective: 900px; }
-.intro.leaving .intro-stage { animation: intro-lift 420ms var(--ease-out) both; }
+.intro.leaving .intro-stage { animation: intro-lift 240ms var(--ease-out) both; }
 
 .intro-hero { position: relative; width: var(--hero); aspect-ratio: 1; display: grid; place-items: center; transform-style: preserve-3d; }
 .intro-hero > * { grid-area: 1 / 1; }

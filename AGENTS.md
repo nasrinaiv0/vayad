@@ -1,5 +1,12 @@
 # AGENTS.md — Vayad coding-agent responsibility charter
 
+> **Owner update, 12 December 2026.** Codex takes over all responsibilities previously
+> assigned to Claude for the Vayad experience work, including web and native UI,
+> layouts, motion, accessibility, performance and testing. This assignment supersedes
+> the earlier Opus requirement for this work. Keep the design references, security and
+> release gates. Independent review still requires a different reviewer.
+> See the [active register](docs/vayad/claude-completion-record.md#experience-checkpoint) for evidence and outstanding work.
+
 **MANDATORY FIRST READ. Owner decision: 7 December 2026 (Asia/Manila).** This root file is the single source of truth for coding ownership. Codex, Claude, and any other authorized coding assistant must read it before planning, editing, executing implementation commands, running state-changing tools, committing or opening a PR. Claude also reads root CLAUDE.md for frontend-specific guidance. Read applicable scoped instructions and task specifications; they may refine implementation but must not silently change the ownership or safety rules below. If this file is missing from the working branch, recover the verified owner-approved revision or report the blocker; do not assume an old handoff is current.
 
 ## 1. Ownership and responsibility

@@ -1,5 +1,14 @@
 # Vayad frontend execution handoff for Claude Opus
 
+> **Owner update, 12 December 2026.** Codex takes over all responsibilities previously
+> assigned to Claude for the Vayad experience work, including web and native UI,
+> layouts, motion, accessibility, performance and testing. This assignment supersedes
+> the earlier Opus requirement for this work. Keep the design references, security and
+> release gates. Independent review still requires a different reviewer.
+> See the [active register](claude-completion-record.md#experience-checkpoint) for evidence and outstanding work.
+
+Use `codex/vayad-experience` on top of #24 for the current implementation. The original handoff below records the requirements and earlier owners.
+
 Use the existing [draft PR #22](https://github.com/nasrinaiv0/vayad/pull/22) and branch
 `claude/final-frontend-production-readiness`. The frontend baseline reviewed for this handoff
 was `01410f0a2b33c5d3d168d1b06cf8ffcb4c26c265` against `main` at

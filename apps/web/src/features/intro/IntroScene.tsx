@@ -3,9 +3,9 @@ import {CHANNELS, ChannelMark} from './channels';
 import './intro.css';
 
 /** Time on screen before the hand-off, the reduced-motion version, and the exit (ms). */
-const DURATION_MS = 3200;
-const REDUCED_MS = 700;
-const EXIT_MS = 420;
+const DURATION_MS = 2350;
+const REDUCED_MS = 350;
+const EXIT_MS = 240;
 
 /**
  * The intro scene (lazy-loaded by Intro only when it will play). Vayad's opening, centred on Aries: the Vayad logo rises from depth as the backdrop, Aries pops in
@@ -20,9 +20,9 @@ export default function IntroScene({onDone}: {onDone: () => void}) {
     if (phase !== 'playing') return undefined;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const timer = window.setTimeout(() => setPhase('leaving'), reduced ? REDUCED_MS : DURATION_MS);
-    const skip = () => setPhase('leaving');
-    window.addEventListener('keydown', skip, {once: true});
-    return () => { window.clearTimeout(timer); window.removeEventListener('keydown', skip); };
+    const skip = (event: KeyboardEvent) => { event.preventDefault(); event.stopImmediatePropagation(); setPhase('leaving'); };
+    window.addEventListener('keydown', skip, {capture:true, once:true});
+    return () => { window.clearTimeout(timer); window.removeEventListener('keydown', skip, true); };
   }, [phase]);
 
   useEffect(() => {
@@ -48,8 +48,8 @@ export default function IntroScene({onDone}: {onDone: () => void}) {
       </div>
       <div className="intro-brand">
         <strong>Vayad</strong>
-        <span>Invoices and reminders, sent where your clients are.</span>
-        <small>Channel automations are rolling out</small>
+        <span>Invoices, minus the fuss.</span>
+        <small>Tap anywhere to skip</small>
       </div>
     </div>
   </div>;
