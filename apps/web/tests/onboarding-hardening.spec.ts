@@ -205,7 +205,7 @@ test('the code step auto-submits, accepts a pasted code, and celebrates before c
   await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
   const code = page.getByLabel('Sign-in code');
   await expect(code).toBeFocused();
-  await expect(page.getByRole('button', {name: /Resend code in 0:\d\d/})).toBeDisabled();
+  await expect(page.getByRole('button', {name: /^Resend code in (1:00|0:[0-5]\d)$/})).toBeDisabled();
   // Pasted with spaces, as some mail apps copy it: digits only, six cells filled, submitted once.
   await code.fill('12 34 56');
   await expect(page.locator('.otp-cell.filled')).toHaveCount(6);
@@ -216,4 +216,20 @@ test('the code step auto-submits, accepts a pasted code, and celebrates before c
   await expect(page.getByRole('dialog')).toHaveCount(0, {timeout: 3000});
   await expect(celebration).toHaveClass(/leaving/, {timeout: 3000});
   expect(verified).toBe(1);
+});
+
+test('the resend countdown displays one minute and enables only after the full interval', async ({page}) => {
+  await mockSupabase(page, () => []);
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
+  await page.goto('/#signin');
+  await page.getByLabel('Email address').fill('owner@example.test');
+  await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
+  await expect(page.getByRole('button', {name: 'Resend code in 1:00'})).toBeDisabled();
+  await page.clock.setFixedTime(start + 1000);
+  await expect(page.getByRole('button', {name: 'Resend code in 0:59'})).toBeDisabled();
+  await page.clock.setFixedTime(start + 59000);
+  await expect(page.getByRole('button', {name: 'Resend code in 0:01'})).toBeDisabled();
+  await page.clock.setFixedTime(start + 60000);
+  await expect(page.getByRole('button', {name: 'Resend code', exact: true})).toBeEnabled();
 });

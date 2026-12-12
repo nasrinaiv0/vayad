@@ -286,3 +286,20 @@ API and contains the #22 UI baseline. Neither ancestor was rewritten.
   from human sign-off. The pull request is the current check log.
 - No merge, deployment, provider activation, database migration, real sign-in,
   notification, payment, signing or store submission was performed.
+
+### Follow-up from screenshot review
+
+The 144 Chromium captures on `692f23c998897a4dbee5a62496ca575b7006e96d`
+showed the email resend timer starting at `0:60`. Codex corrected the
+minutes and seconds in `features/account/EmailCode.tsx` without changing the
+60-second interval. The new fixed-clock test in `onboarding-hardening.spec.ts`
+passes at 1:00, 0:59, 0:01 and expiry. The existing paste and sign-in test
+also passed. The first browser run passed 174 tests. The PR records the
+expanded suite and updated screenshots for the revised commit.
+
+Local compiled builds with demo fixtures off passed guest entry, editor,
+four-step schedule and legal navigation checks, both with sign-in disabled
+and with a simulated provider. The latter retained a partial code while
+reading Terms. An additional local test with an intercepted sandbox API
+verified cancellation and distinct command IDs for approval, pause, resume
+and stop. Hosted behavior and independent acceptance remain open.

@@ -126,7 +126,7 @@ export function EmailCode({email, verify, resend, messageFor, onDifferentEmail, 
     </button>
     <div className="otp-links">
       <button type="button" className="button ghost" disabled={wait > 0 || resending || phase === 'verifying' || phase === 'success'} onClick={() => void sendAgain()}>
-        {resending ? 'Sending…' : wait > 0 ? <>Resend code in <span className="otp-timer">0:{String(wait).padStart(2, '0')}</span></> : 'Resend code'}
+        {resending ? 'Sending…' : wait > 0 ? <>Resend code in <span className="otp-timer">{Math.floor(wait / 60)}:{String(wait % 60).padStart(2, '0')}</span></> : 'Resend code'}
       </button>
       <button type="button" className="button ghost" disabled={resending || phase === 'verifying' || phase === 'success'} onClick={onDifferentEmail}>Use a different email</button>
     </div>
