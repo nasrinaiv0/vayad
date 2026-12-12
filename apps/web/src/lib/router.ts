@@ -1,10 +1,13 @@
 import {useSyncExternalStore} from 'react';
 
-export type Tab = 'Home' | 'Invoices' | 'Templates' | 'Clients';
-export const TABS: readonly Tab[] = ['Home', 'Invoices', 'Templates', 'Clients'];
+export type Tab = 'Home' | 'Invoices' | 'Templates' | 'Automation' | 'Clients';
+export const TABS: readonly Tab[] = ['Home', 'Invoices', 'Templates', 'Automation', 'Clients'];
 
 export type Route =
   | {view: 'home'}
+  | {view: 'start'}
+  | {view: 'signin'}
+  | {view: 'automation'}
   | {view: 'invoices'}
   | {view: 'invoice-editor'}
   | {view: 'invoice'; id: string}
@@ -26,6 +29,9 @@ export function parseRoute(hash: string): Route {
       if (safe === 'new') return {view: 'invoice-editor'};
       return safe ? {view: 'invoice', id: safe} : {view: 'invoices'};
     case 'templates': return {view: 'templates'};
+    case 'start': return {view: 'start'};
+    case 'signin': return {view: 'signin'};
+    case 'automation': return {view: 'automation'};
     case 'clients': return safe ? {view: 'client', id: safe} : {view: 'clients'};
     case 'settings': return {view: 'settings', section: safe || null};
     case 'help': return {view: 'help'};
@@ -38,6 +44,9 @@ export function parseRoute(hash: string): Route {
 export function routeHash(route: Route): string {
   switch (route.view) {
     case 'home': return '#home';
+    case 'start': return '#start';
+    case 'signin': return '#signin';
+    case 'automation': return '#automation';
     case 'invoices': return '#invoices';
     case 'invoice-editor': return '#invoices/new';
     case 'invoice': return '#invoices/' + route.id;
@@ -55,6 +64,7 @@ export function routeHash(route: Route): string {
 export function tabFor(route: Route, previous: Tab): Tab {
   switch (route.view) {
     case 'home': return 'Home';
+    case 'automation': return 'Automation';
     case 'invoices': case 'invoice-editor': case 'invoice': return 'Invoices';
     case 'templates': return 'Templates';
     case 'clients': case 'client': return 'Clients';

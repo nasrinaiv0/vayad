@@ -189,3 +189,20 @@ test('every design keeps the invoice title clear of its header band', async ({pa
   }
   expect(seen.size).toBeGreaterThanOrEqual(6);
 });
+
+test('standalone email sign-in opens onboarding once and returns to the workspace', async ({page}) => {
+  await page.route(SUPABASE + '/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/v1/otp') return route.fulfill({json: {}});
+    if (path === '/auth/v1/verify') return route.fulfill({json: session});
+    return route.fulfill({json: []});
+  });
+  await page.goto('/#signin');
+  await page.getByLabel('Email address').fill(session.user.email);
+  await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
+  await page.getByLabel('Sign-in code').fill('123 456');
+  await expect(page.getByRole('heading', {name: 'How will you use Vayad?'})).toBeVisible();
+  await page.getByRole('button', {name: 'Skip for now'}).click();
+  await expect(page).toHaveURL(/#home$/);
+  await expect(page.getByRole('navigation', {name: 'Primary'})).toBeVisible();
+});

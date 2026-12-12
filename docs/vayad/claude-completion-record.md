@@ -255,4 +255,34 @@ are disabled. Independent visual, security and qualified Philippine legal review
 5. Guard against stale sessions, unintended provider activity, incorrect claims
    about legal status, and lost draft state. No live action or release.
 
-The collection editor, business history and sandbox client now use the #24 types. Navigation integration and browser verification follow in the next checkpoint.
+## Experience checkpoint
+
+Codex (GPT-6) implemented the owner’s 12 December request in the existing React
+app. The PR records the exact pushed commit, check results and CI links. This
+entry supersedes older status rows for the paths below. #24 supplies the group
+API and contains the #22 UI baseline. Neither ancestor was rewritten.
+
+| Area | Implementation and local evidence | Remaining acceptance and owner |
+| --- | --- | --- |
+| Entry and sign-in | `#start` for a guest with demo disabled, direct `#signin`, guarded draft replacement, account sheet and standalone passwordless form. `experience.spec.ts` checks legal reading without losing form data. `onboarding.spec.ts` covers provider redirect construction and email code through onboarding. | Owner and Codex need a configured staging identity for real provider returns. Fixtures send no email. |
+| Settings and policy reader | Search, four category shortcuts, wider two-column layout, section anchors and links from the public pages. Terms, Privacy and Retention display the server version and review status. | Owner, privacy officer and Philippine counsel must verify operator details, contacts, retention and disclosures under the [market review](settings-ph-release.md). Keep review labels and existing market restrictions until then. |
+| Aries | `features/assistant` and Settings limit optional remote help to three generic topics with opt-in for the current signed-in session. Draft parsing stays local. Authoritative totals still use the totals service. `assistant-live.spec.ts` covers consent, model response shape and fallback. | Separate security reviewer to verify account boundaries and provider policy. No new provider configuration. |
+| Navigation and Automation | Five tabs, deep links, legacy Settings editor, group steps, schedule, dry run, filtered business matches and history, role-aware sandbox controls and revision conflicts. `group-collection.spec.ts` uses synthetic identities and intercepted workspace requests. `experience.spec.ts` covers keyboard use and focus restoration. | Codex and owner must verify the [#24 service](group-invoice-collection.md) against a cleared staging workspace. The builder selects existing folders, client groups and sandbox senders. Creating folders or groups and connecting new providers remain separate. No live email or SMS activation. |
+| Loading and motion | HTML loading state, route fallbacks, skippable cover during a delayed import, motion controls and deferred mascot rendering. `startup-and-onboarding-layout.spec.ts` holds the scene request open for tap and keyboard dismissal. | Independent reviewer to check motion, focus and contrast on real devices and compare runtime captures to the private references. |
+| Apple and Android | `RootView.swift` adds the fifth destination. `SettingsView.swift` uses the group template in the existing native schedule preview. Android consumes the web shell. | Codex still needs Xcode and device validation for Apple, Android back and safe-area tests, and separate native parity work for the full group editor. This checkpoint has no signed build or native approval. |
+
+### Local verification
+
+- Production build and strict TypeScript passed. With the same build inputs,
+  JavaScript in the entry and every module preload dropped from 680,717 to
+  558,775 bytes. Gzip level 6 per file dropped from 197,282 to 165,832 bytes.
+  This count excludes later route imports, fonts and images. It measures bundle
+  size, not a device load time.
+- Regenerated OpenAPI, web types and template tokens without drift. API tests
+  passed (289), as did the 11 Python asset checks, 13 pose tracks, Ruff and mypy
+  (69 files). npm audit reported zero vulnerabilities.
+- Verified all 90 approved references and all 94 inventory files. Private artwork
+  stays outside the commit. Review browser results and screenshots separately
+  from human sign-off. The pull request is the current check log.
+- No merge, deployment, provider activation, database migration, real sign-in,
+  notification, payment, signing or store submission was performed.

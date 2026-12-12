@@ -67,3 +67,12 @@ export function MicSoft({size = 22}: SoftIconProps) {
 export function SendSoft({size = 20}: SoftIconProps) {
   return <svg {...svg(size)} className="soft-icon"><path d="M12 19V5.5M6.5 11 12 5.5l5.5 5.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" fill="none"/></svg>;
 }
+
+export function FlowSoft({size = 24}: SoftIconProps) {
+  return <svg {...svg(size)} className="soft-icon">
+    <path d="M6 8v8h12V8" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"/>
+    <rect x="2" y="3" width="8" height="8" rx="2.7" fill="currentColor"/>
+    <rect x="14" y="3" width="8" height="8" rx="2.7" fill="currentColor"/>
+    <rect x="8" y="12" width="8" height="9" rx="2.7" fill="currentColor"/>
+  </svg>;
+}

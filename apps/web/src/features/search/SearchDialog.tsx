@@ -14,7 +14,7 @@ const ACTIONS: readonly Result[] = [
   {key: 'a-new', group: 'Actions', label: 'Open invoice editor', detail: 'Create or continue a draft', icon: Zap, route: {view: 'invoice-editor'}},
   {key: 'a-templates', group: 'Actions', label: 'Browse invoice templates', detail: 'Templates', icon: LayoutGrid, route: {view: 'templates'}},
   {key: 'a-clients', group: 'Actions', label: 'Find a client', detail: 'Clients', icon: Users, route: {view: 'clients'}},
-  {key: 'a-reminders', group: 'Actions', label: 'Automated reminders', detail: 'Schedules and follow-ups', icon: AriesGlyph, route: {view: 'settings', section: 'automation'}},
+  {key: 'a-reminders', group: 'Actions', label: 'Automated reminders', detail: 'Schedules and follow-ups', icon: AriesGlyph, route: {view: 'automation'}},
   {key: 'a-help', group: 'Actions', label: 'Help Center', detail: 'Answers and support', icon: FileText, route: {view: 'help'}},
 ];
 

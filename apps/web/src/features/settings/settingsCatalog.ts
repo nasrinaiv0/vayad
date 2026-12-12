@@ -35,7 +35,7 @@ export const SETTINGS: readonly SettingSection[] = [
   {title: 'Appearance', rows: [
     {id: 'theme', label: 'Theme', icon: Palette, kind: {type: 'panel', panel: 'theme'}, keywords: 'dark light mode corners squircle rounded'},
     {id: 'glass', label: 'Liquid Glass', icon: Droplet, kind: {type: 'panel', panel: 'glass'}, keywords: 'transparency blur'},
-    {id: 'motion', label: 'Motion & sound', icon: Sparkles, kind: {type: 'panel', panel: 'motion'}, keywords: 'animation startup intro splash sound effects audio'},
+    {id: 'motion', label: 'Motion & sound', icon: Sparkles, kind: {type: 'panel', panel: 'motion'}, keywords: 'animation startup intro splash sound effects audio reduce motion'},
     {id: 'text', label: 'Text size & font', icon: Type, kind: {type: 'panel', panel: 'text'}, keywords: 'accessibility large'},
     {id: 'region', label: 'Country or region', icon: MapPin, kind: {type: 'panel', panel: 'region'}},
     {id: 'language', label: 'Language', icon: Globe, kind: {type: 'panel', panel: 'language'}},
@@ -63,7 +63,7 @@ export const SETTINGS: readonly SettingSection[] = [
     {id: 'privacy', label: 'Security & privacy', icon: ShieldCheck, kind: {type: 'panel', panel: 'privacy'}},
     {id: 'mfa', label: 'Two-factor authentication', icon: KeyRound, kind: {type: 'panel', panel: 'mfa'}},
     {id: 'sessions', label: 'Active sessions', icon: Smartphone, kind: {type: 'panel', panel: 'sessions'}},
-    {id: 'ai-share', label: 'AI data sharing', icon: AriesGlyph, kind: {type: 'locked', note: 'Off: no AI provider is connected and no data is shared'}},
+    {id: 'ai-share', label: 'AI data sharing', icon: AriesGlyph, kind: {type: 'panel', panel:'ai'}},
     {id: 'clear', label: 'Clear records', icon: Trash, kind: {type: 'panel', panel: 'clear'}, danger: true, keywords: 'delete clear data on this device'},
     {id: 'delete', label: 'Delete Account', icon: UserX, kind: {type: 'panel', panel: 'delete'}, danger: true},
   ]},

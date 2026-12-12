@@ -1,0 +1,14 @@
+.policy-links { display: flex; flex-wrap: wrap; gap: 0 18px; justify-content: center; }
+.policy-links button, .policy-index button {
+  color: var(--text-2); background: none; padding: 0; border: 0; min-height: 44px;
+  font-weight: 650; font-size: .8375rem; text-decoration: underline; text-underline-offset: 4px;
+}
+.policy-links button:hover, .policy-index button:hover { color: var(--text); }
+.policy-reader { line-height: 1.68; gap: 1.4rem; overflow-wrap: anywhere; }
+.policy-reader h2 { scroll-margin-block-start: 5rem; font-weight: 750; }
+.policy-reader section { gap: .4rem; }
+.policy-reader section p { color: var(--text-2); max-width: 66ch; }
+.policy-index { padding-block: 4px; border-block: 1px solid var(--hairline-strong); }
+.policy-index summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
+.policy-index button { display: block; text-align: start; }
+.signin .policy-links { margin-block-start: -10px; }

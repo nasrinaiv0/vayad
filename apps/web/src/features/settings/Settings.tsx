@@ -1,9 +1,9 @@
-import {useEffect, useRef, useState} from 'react';
+import {lazy, useEffect, useRef, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, Icon, SearchField, Segmented, Toggle} from '../../components/ui/primitives';
-import {getJson, isArrayOf, isObject} from '../../lib/api';
+import {ApiError, getJson, isArrayOf, isObject} from '../../lib/api';
 import {deviceKeysFor, parseDraft, useDraft, type Draft} from '../../lib/draft';
 import {useProfile} from '../../lib/profile';
 import {prepareDraftLogo, useDraftLogoUrl} from '../../lib/draftLogo';
@@ -14,7 +14,7 @@ import {assertPersonalSession, collectPersonalRecords} from '../../lib/personalR
 import {isCapabilities, useWorkspaceData} from '../../lib/workspace';
 import type {components} from '../../schema';
 import {workspace} from '../../utils/supabase/client';
-import {AutomationStudio} from '../automation/AutomationStudio';
+import './settings.css';
 import {BusinessProfiles} from './BusinessProfiles';
 import {AccountSessions} from './AccountSessions';
 import {AccountMfa} from './AccountMfa';
@@ -27,10 +27,14 @@ import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {FilePicker} from '../../components/ui/FilePicker';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
+const AutomationStudio = lazy(() => import('../automation/AutomationStudio').then(m => ({default:m.AutomationStudio})));
+
 const SETTING_ROWS = SETTINGS.flatMap(group => group.rows);
 const groupId = (title: string) => 'settings-' + title.toLowerCase().replace(/[^a-z]+/g, '-');
 
-export function Settings({section, user, demoActive, draftOwner, onOpen, onExit, onSignIn}: {
+type HelpPreferences = {allowHelp:boolean;setAllowHelp:(state:boolean)=>void};
+
+export function Settings({allowHelp, setAllowHelp, section, user, demoActive, draftOwner, onOpen, onExit, onSignIn}: HelpPreferences & {
   section: string | null; user: User | null; demoActive: boolean; draftOwner: string;
   onOpen: (route: Route) => void; onExit: () => void; onSignIn: () => void;
 }) {
@@ -43,22 +47,30 @@ export function Settings({section, user, demoActive, draftOwner, onOpen, onExit,
         <BackButton label="Back to settings" onClick={() => onOpen({view: 'settings', section: null})}/>
         <h1 id="panel-title">{panel ? PANEL_TITLE[panel] : unavailable?.label}</h1>
       </div>
-      <div className="panel-body">{panel ? <Panel id={panel} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={onOpen} onSignIn={onSignIn}/>
+      <div className="panel-body">{panel ? <Panel allowHelp={allowHelp} setAllowHelp={setAllowHelp} id={panel} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={onOpen} onSignIn={onSignIn}/>
         : unavailable?.kind.type === 'soon' && <div className="card panel-card"><div><Badge>Unavailable</Badge></div><p>{unavailable.kind.note}</p></div>}</div>
     </section>;
   }
   const term = query.trim().toLocaleLowerCase();
   const sections = SETTINGS.map(s => ({...s, rows: s.rows.filter(r => !term || (s.title + ' ' + r.label + ' ' + (r.keywords ?? '')).toLocaleLowerCase().includes(term))}))
     .filter(s => s.rows.length);
-  return <section className="settings" aria-labelledby="settings-title">
+  return <section className="settings settings-index" aria-labelledby="settings-title">
     <div className="settings-header">
       <div className="back-header"><BackButton label="Close settings" onClick={onExit}/><h1 id="settings-title">Settings</h1></div>
       <SearchField label="Search settings" value={query} onChange={setQuery} placeholder="Search settings"/>
     </div>
+    {!term && <nav className="settings-jump" aria-label="Jump to category">
+      {([['Appearance','Display'], ['Security & Privacy','Privacy'], ['Automation & AI','Rules'], ['Legal','Legal']] as const).map(([title,label]) =>
+        <button type="button" key={title} onClick={() => {
+          const target = document.getElementById(groupId(title));
+          target?.focus({preventScroll:true});
+          target?.scrollIntoView({block:'start'});
+        }}>{label}</button>)}
+    </nav>}
     {sections.length === 0 && <p className="muted-note" role="status">No settings match “{query}”.</p>}
     <div className="settings-columns">
       {sections.map(s => <section key={s.title} className="settings-group" aria-labelledby={groupId(s.title)}>
-        <h2 id={groupId(s.title)}>{s.title}</h2>
+        <h2 tabIndex={-1} id={groupId(s.title)}>{s.title}</h2>
         <ul className="card grouped">{s.rows.map(row => <SettingItem key={row.id} row={row} onOpen={onOpen}/>)}</ul>
       </section>)}
     </div>
@@ -81,12 +93,12 @@ function SettingItem({row, onOpen}: {row: SettingRow; onOpen: (route: Route) => 
     return <li className="grouped-row" title={kind.note}>{content}
       <Toggle label={row.label} description={kind.note} checked={false} disabled onChange={() => undefined}/></li>;
   }
-  const go = () => kind.type === 'link' ? onOpen({view: kind.to})
+  const go = () => row.id === 'automation' ? onOpen({view:'automation'}) : kind.type === 'link' ? onOpen({view: kind.to})
     : onOpen({view: 'settings', section: kind.type === 'panel' ? kind.panel : row.id});
   return <li className="grouped-row-wrap"><button type="button" className={'grouped-row' + (row.danger ? ' danger' : '')} onClick={go}>{content}<Icon as={ChevronRight} size={18}/></button></li>;
 }
 
-function Panel({id, user, demoActive, draftOwner, onOpen, onSignIn}: {
+function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, onOpen, onSignIn}: HelpPreferences & {
   id: PanelId; user: User | null; demoActive: boolean; draftOwner: string; onOpen: (route: Route) => void; onSignIn: () => void;
 }) {
   const [prefs, setPref] = usePreferences();
@@ -103,25 +115,26 @@ function Panel({id, user, demoActive, draftOwner, onOpen, onSignIn}: {
     case 'glass': return <div className="card panel-card"><ul className="toggle-list"><li><span>Translucent dock and composer</span><Toggle label="Liquid Glass" checked={prefs.glass} onChange={v => setPref('glass', v)}/></li></ul>
       <p className="fine-print">Automatically turned off when your device asks to reduce transparency.</p></div>;
     case 'motion': return <div className="card panel-card"><ul className="toggle-list">
-      <li><span>Startup animation</span><Toggle label="Startup animation" checked={prefs.intro} onChange={v => setPref('intro', v)}/></li>
+      <li><span>Reduce motion</span><Toggle label="Reduce motion" checked={prefs.reduceMotion} onChange={v=>setPref('reduceMotion',v)}/></li>
+      <li><span>Startup animation</span><Toggle label="Startup animation" disabled={prefs.reduceMotion} checked={prefs.intro && !prefs.reduceMotion} onChange={v => setPref('intro', v)}/></li>
       <li><span>Sound effects</span><Toggle label="Sound effects" checked={prefs.sounds} onChange={v => setPref('sounds', v)}/></li></ul>
-      <p className="fine-print">Animations are shortened when your device asks to reduce motion. Sounds are quiet, made on this device and never play until you interact.</p></div>;
+      <p className="fine-print">Reduce motion skips the startup animation and transitions. Your device’s motion preference also applies. Sounds are quiet, made on this device and never play until you interact.</p></div>;
     case 'currency': return <MarketPreferences field="homeCurrency"/>;
     case 'terms': return <Choice<string> label="Default payment terms" value={String(prefs.paymentTermsDays)} onChange={v => setPref('paymentTermsDays', parseTerms(v))}
       options={[{value: '7', label: '7 days'}, {value: '14', label: '14 days'}, {value: '30', label: '30 days'}, {value: '60', label: '60 days'}]} note="Applied to new drafts."/>;
-    case 'automation': return <AutomationStudio/>;
+    case 'automation': return <><button type="button" className="button secondary" onClick={() => onOpen({view:'automation'})}>Open Automation</button><AutomationStudio/></>;
     case 'automation-history': return demoActive ? <DemoAutomationHistory/> : <RecurringDraftHistory key={user?.id} user={user} onSignIn={onSignIn}/>;
     case 'connected': return <Connected/>;
     case 'methods': return <Connected paymentsOnly/>;
     case 'status': return <ServiceStatus/>;
     case 'report': return <Report/>;
-    case 'clear': return <ClearData/>;
+    case 'clear': return <ClearData onClear={()=>setAllowHelp(false)}/>;
     case 'storage': return <Storage owner={draftOwner}/>;
     case 'licenses': return <Licenses/>;
     case 'profile': return <Profile user={user} onSignIn={onSignIn}/>;
     case 'business': return <BusinessProfiles userId={user?.id ?? null} onSignIn={onSignIn}/>;
     case 'plan': return <><Info rows={[['Workspace mode', 'Draft workspace'], ['Saved drafts', user ? 'Available in Invoices' : 'Sign-in required'], ['Billing', 'No paid plan is offered in this build']]}/>
-      <div className="card panel-card"><h2>Vayad Premium</h2><p>Premium invoice designs, your own AI-made design and Aries AI, in one plan.</p>
+      <div className="card panel-card"><h2>Vayad Premium</h2><p>Preview invoice designs and explore the planned features. No purchase is available.</p>
         <div className="button-row"><button type="button" className="button primary" onClick={() => onOpen({view: 'premium'})}>See Vayad Premium</button></div></div></>;
     case 'numbering': return <Info rows={[['Format', 'INV-0001, assigned in order'], ['When', 'At issuance, atomically on the server'], ['Status', 'Issuance is not enabled yet']]} note="Numbers are never reused or edited after issuance; corrections use credit notes."/>;
     case 'tax': return <Info rows={[['Discounts', 'Fixed amount or percentage per line'], ['Tax', 'Inclusive or exclusive per line'], ['Rounding', 'Half-up at each line, per currency']]} note="Philippine VAT and BIR requirements need qualified review before issuing real invoices."/>;
@@ -138,12 +151,20 @@ function Panel({id, user, demoActive, draftOwner, onOpen, onSignIn}: {
     case 'range': return <Choice<InvoiceRange> label="Invoice date range" value={prefs.invoiceRange} onChange={v => setPref('invoiceRange', v)}
       options={[{value: 'all', label: 'All time'}, {value: '30', label: 'Last 30 days'}, {value: '90', label: 'Last 90 days'}]} note="Applied when you open Invoices."/>;
     case 'offline': return <Info rows={[["On this device", "Your open draft and preferences"], ["Needs a connection", "Totals, saved drafts, clients and templates"]]}/>;
-    case 'privacy': return <><Info rows={[["Cloud records", "Restricted to your authorized workspace"], ["Drafts on this device", "Stored in this browser for your current account"], ["AI data sharing", "Off"]]}/>
+    case 'privacy': return <><Info rows={[["Cloud records", "Restricted to your authorized workspace"], ["Drafts on this device", "Stored in this browser for your current account"], ["AI data sharing", allowHelp?"Preset help questions only":"Off"]]}/>
       <PrivacyRequests user={user} onSignIn={onSignIn}/></>;
-    case 'ai': return <Info rows={[["Assistant", "Uses built-in rules on this device"], ["AI data sharing", "Off"]]}/>;
+    case 'ai': return <section className="card panel-card">
+      <h2>Aries help</h2>
+      <p>Draft requests stay out of the AI model. Vayad calculates totals on the server.</p>
+      <ul className="toggle-list"><li><span>Allow generic AI help</span><Toggle label="Allow generic AI help" checked={allowHelp}
+        disabled={!user || demoActive || capabilities?.ai_assistant !== true} onChange={setAllowHelp}/></li></ul>
+      <p>With permission, Aries can send three preset questions about drafts, template previews and printing to OpenRouter through its configured zero-retention route. Free-form text, client details and invoice amounts are excluded.</p>
+      <p className="fine-print">{!user || demoActive ? 'Sign in to a personal workspace to check availability.' :
+        capabilities?.ai_assistant !== true ? 'AI help is unavailable. Built-in help still works.' : 'This choice resets when you reload or switch accounts.'}</p>
+    </section>;
     case 'region': return <><MarketPreferences field="country"/><Markets/></>;
     case 'language': return <MarketPreferences field="language"/>;
-    case 'layout': return <div className="card panel-card"><p>Vayad keeps four tabs as the layout adapts to your screen.</p>
+    case 'layout': return <div className="card panel-card"><p>Your five tabs stay within reach as the layout adapts to your screen.</p>
       <div className="button-row"><button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'text'})}>Text size & font</button>
         <button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'corners'})}>Corner style</button></div></div>;
     case 'branding': return <DraftBranding/>;
@@ -352,7 +373,7 @@ function Storage({owner}: {owner: string}) {
   return <Info rows={[['Items stored', String(keys.length)], ['Approximate size', bytes < 1024 ? 'Less than 1 KB' : Math.round(bytes / 1024).toLocaleString() + ' KB'], ['Contents', 'Preferences, your unsaved invoice draft and your business details']]} note="The draft can include a client name, notes and line items; business details can include contact and payment details. Both are kept for your account only and removed when you sign out."/>;
 }
 
-function ClearData() {
+function ClearData({onClear}:{onClear:()=>void}) {
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState('');
   const {clearDeviceDraft} = useDraft();
@@ -365,6 +386,7 @@ function ClearData() {
       <div className="button-row stretch">
         <button type="button" className="button secondary" onClick={() => setConfirm(false)}>Cancel</button>
         <button type="button" className="button danger" onClick={() => {
+          onClear();
           const cleared = clearDeviceDraft(resetPreferences());
           forgetOnDevice();
           setMessage(cleared ? 'Device draft cleared and preferences reset.' : 'This browser did not allow Vayad to clear the saved draft.');
@@ -480,8 +502,10 @@ function PersonalExport({user, onSignIn, onOpen}: {user: User | null; onSignIn: 
         });
         setMessage('Download started.');
       }
-    } catch {
-      if (!controller.signal.aborted) setMessage('Could not complete the download. Try again or request a copy using the privacy form.');
+    } catch (error) {
+      if (!controller.signal.aborted) setMessage(error instanceof ApiError && (error.status === 401 || error.status === 403)
+        ? 'Your session changed. Sign in again to download your records.'
+        : 'Download incomplete. No partial file was saved. Try again or request a copy using the privacy form.');
     } finally {
       pending.current = null;
       if (!controller.signal.aborted) setBusy(false);

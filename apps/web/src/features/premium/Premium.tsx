@@ -30,7 +30,7 @@ const CHIPS: ReadonlyArray<readonly [IconType, string]> = [
 const INCLUDED: ReadonlyArray<readonly [IconType, string, string]> = [
   [Palette, 'Every premium design', 'Luxury, corporate and creative invoice designs, with your logo and colours.'],
   [Wand2, 'A design made for you', 'Answer a few questions and Vayad creates an invoice design for your brand.'],
-  [Bot, 'Aries AI', 'Describe the work in your own words; Aries prepares the draft for your review.'],
+  [Bot, 'Aries AI', 'Draft on your device and choose whether to use optional AI help for preset questions.'],
 ];
 
 /** Fictional sample business shown inside every preview. */

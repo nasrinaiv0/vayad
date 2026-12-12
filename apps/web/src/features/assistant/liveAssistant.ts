@@ -1,29 +1,19 @@
 import type {components} from '../../schema';
 import {ApiError, isObject} from '../../lib/api';
 import {personalRequest} from '../../lib/personalRecords';
-import {NAVIGATE_LABEL, type NavigateTarget, type Proposal} from './proposal';
+import type {Proposal} from './proposal';
 
-/* Aries AI: POST /api/v1/assistant/propose. The server sends only the message, home currency and
-   today's date to the model and returns one validated proposal; the reply is validated again here. */
-
+// A generic topic is the entire outbound question. Never forward a user's free-form text.
+const help = [
+  ['How do I make a draft?', 'Choose New invoice, add your client and line items, then review the totals.'],
+  ['How do I preview a template?', 'Open Templates and select a design to preview it.'],
+  ['How do I print a draft?', 'In the invoice preview, choose Save as PDF or print.'],
+] as const;
+export const helpTopic = (input: string) => help.find(([topic])=>topic.toLowerCase()===input.trim().toLowerCase());
 type Reply = components['schemas']['AssistantReply'];
-const TARGETS: readonly NavigateTarget[] = ['invoices', 'clients', 'templates', 'automation'];
-const QUANTITY = /^(0|[1-9]\d{0,5})(\.\d{1,3})?$/;
-const PRICE = /^(0|[1-9]\d{0,8})(\.\d{1,4})?$/;
-const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v);
-
-function isReply(v: unknown): v is Reply {
-  if (!isObject(v) || v.source !== 'model' || !isObject(v.proposal)) return false;
-  const p = v.proposal;
-  switch (p.kind) {
-    case 'draft': return text(p.client, 120) && text(p.description, 120) && p.description !== '' && typeof p.quantity === 'string' &&
-      QUANTITY.test(p.quantity) && text(p.unit, 16) && typeof p.unit_price === 'string' && PRICE.test(p.unit_price);
-    case 'navigate': return TARGETS.some(t => t === p.target);
-    case 'answer': return typeof p.text === 'string' && p.text.length > 0 && p.text.length <= 600;
-    case 'unknown': return true;
-    default: return false;
-  }
-}
+const isAnswer = (v:unknown):v is Reply => isObject(v) && v.source==='model' && isObject(v.proposal) &&
+  v.proposal.kind==='answer' && typeof v.proposal.text==='string' && v.proposal.text.trim().length>0 &&
+  v.proposal.text.length<=600;
 
 /** Why the live assistant could not answer; the dialog then shows the on-device suggestion instead. */
 export type LiveFailure = 'session' | 'limit' | 'unavailable';
@@ -34,21 +24,14 @@ export function failureOf(error: unknown): LiveFailure {
   return 'unavailable';
 }
 
-/** The model's client name matched to a known client, so drafts land on existing records. */
-function matchClient(name: string, known: readonly string[]): string {
-  const wanted = name.trim().toLocaleLowerCase();
-  return known.find(k => k.toLocaleLowerCase() === wanted) ?? name.trim();
-}
 
-export async function askAries(owner: string, message: string, currency: string, knownClients: readonly string[], signal: AbortSignal): Promise<Proposal> {
-  const now = new Date();
-  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  const reply = await personalRequest(owner, '/api/v1/assistant/propose', 'POST', isReply, signal, {message, currency, today});
-  const p = reply.proposal;
-  switch (p.kind) {
-    case 'draft': return {kind: 'draft', client: matchClient(p.client, knownClients), description: p.description, quantity: p.quantity, unit: p.unit, unitPrice: p.unit_price};
-    case 'navigate': return {kind: 'navigate', target: p.target, label: NAVIGATE_LABEL[p.target]};
-    case 'answer': return {kind: 'answer', text: p.text};
-    case 'unknown': return {kind: 'unknown'};
-  }
+export async function askAries(owner:string, question:string, currency:string, signal:AbortSignal):Promise<Proposal> {
+  const topic=helpTopic(question);
+  if (!topic) throw new Error('Not a generic help question');
+  const now=new Date();
+  const today=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const body:components['schemas']['AssistantRequest']={message:topic[0],currency,today};
+  const {proposal}=await personalRequest(owner,'/api/v1/assistant/propose','POST',isAnswer,signal,body);
+  if (proposal.kind!=='answer') throw new Error('Expected a help answer');
+  return proposal;
 }

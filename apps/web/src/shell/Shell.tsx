@@ -2,7 +2,7 @@ import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type Ke
 import {FileText, LayoutGrid, ScanLine, Search, Settings, UserPlus} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
 import {AriesGlyph} from '../components/ui/AriesBotIcon';
-import {CardsSoft, HomeSoft, MicSoft, PeopleSoft, PlusSoft, SendSoft, StackSoft} from '../components/ui/SoftIcons';
+import {FlowSoft, CardsSoft, HomeSoft, MicSoft, PeopleSoft, PlusSoft, SendSoft, StackSoft} from '../components/ui/SoftIcons';
 import {avatarHue, initials} from '../lib/format';
 import {TABS, type Tab} from '../lib/router';
 
@@ -101,7 +101,7 @@ export function Composer({onSubmit, onQuick}: {onSubmit: (prompt: string) => voi
 }
 
 const ICONS: Record<Tab, () => ReactNode> = {
-  Home: () => <HomeSoft size={26}/>, Invoices: () => <CardsSoft size={26}/>, Templates: () => <StackSoft size={26}/>, Clients: () => <PeopleSoft size={26}/>,
+  Home: () => <HomeSoft size={26}/>, Invoices: () => <CardsSoft size={26}/>, Templates: () => <StackSoft size={26}/>, Automation: () => <FlowSoft size={26}/>, Clients: () => <PeopleSoft size={26}/>,
 };
 
 /** Displacement strength for the active pill's lens. Kept to roughly a fifth of a full glass lens
@@ -113,7 +113,7 @@ const refractionSupported = typeof navigator !== 'undefined' && 'userAgentData' 
   && typeof CSS !== 'undefined' && CSS.supports('backdrop-filter', 'url(#a) blur(1px)');
 
 export function Dock({active, onSelect}: {active: Tab; onSelect: (tab: Tab) => void}) {
-  return <nav className={'dock' + (refractionSupported ? ' refracts' : '')} aria-label="Primary" style={{'--index': TABS.indexOf(active)} as CSSProperties}>
+  return <nav className={'dock' + (refractionSupported ? ' refracts' : '')} aria-label="Primary" style={{'--index': TABS.indexOf(active), '--tabs': TABS.length} as CSSProperties}>
     {refractionSupported && <svg className="dock-lens" aria-hidden="true" focusable="false" width="0" height="0">
       {/* Procedural noise only (no image URL, so the production CSP is untouched): a soft, low-frequency
           field that bends what shows through the pill by a few pixels. */}

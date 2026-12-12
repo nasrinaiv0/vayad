@@ -13,27 +13,31 @@ import {useWorkspaceData} from '../lib/workspace';
 import {Intro} from '../features/intro/Intro';
 import {useKeyboardInset} from '../lib/useKeyboardInset';
 import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
-import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
+import type {WorkspaceChoice} from '../features/account/AccountDialog';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
-import {AssistantDialog} from '../features/assistant/AssistantDialog';
 import type {DraftProposal} from '../features/assistant/proposal';
-import {ClientDetail} from '../features/clients/ClientDetail';
-import {Clients} from '../features/clients/Clients';
-import {Home} from '../features/home/Home';
-import {InvoiceDetail} from '../features/invoices/InvoiceDetail';
-import {InvoiceEditor} from '../features/invoices/InvoiceEditor';
-import {InvoiceList} from '../features/invoices/InvoiceList';
-import {SearchDialog} from '../features/search/SearchDialog';
 import {RouteSkeleton} from '../components/ui/Skeletons';
 
+const Home = lazy(() => import('../features/home/Home').then(m => ({default:m.Home})));
+
 // Less-visited, heavier views load on demand to keep the first paint small.
+const ClientDetail = lazy(() => import('../features/clients/ClientDetail').then(m => ({default: m.ClientDetail})));
+const Clients = lazy(() => import('../features/clients/Clients').then(m => ({default: m.Clients})));
+const InvoiceDetail = lazy(() => import('../features/invoices/InvoiceDetail').then(m => ({default: m.InvoiceDetail})));
+const InvoiceEditor = lazy(() => import('../features/invoices/InvoiceEditor').then(m => ({default: m.InvoiceEditor})));
+const InvoiceList = lazy(() => import('../features/invoices/InvoiceList').then(m => ({default: m.InvoiceList})));
+const SearchDialog = lazy(() => import('../features/search/SearchDialog').then(m => ({default: m.SearchDialog})));
+const AccountDialog = lazy(() => import('../features/account/AccountDialog').then(m => ({default: m.AccountDialog})));
+const AssistantDialog = lazy(() => import('../features/assistant/AssistantDialog').then(m => ({default: m.AssistantDialog})));
+const Landing = lazy(() => import('../features/landing/Landing').then(m => ({default: m.Landing})));
+const Automation = lazy(() => import('../features/automation/Automation').then(m => ({default: m.Automation})));
 const Premium = lazy(() => import('../features/premium/Premium').then(m => ({default: m.Premium})));
 const Settings = lazy(() => import('../features/settings/Settings').then(m => ({default: m.Settings})));
 const Help = lazy(() => import('../features/help/Help').then(m => ({default: m.Help})));
 const Onboarding = lazy(() => import('../features/onboarding/Onboarding').then(m => ({default: m.Onboarding})));
 const TemplateLibrary = lazy(() => import('../TemplateLibrary').then(m => ({default: m.TemplateLibrary})));
 
-const TAB_ROUTE: Record<Tab, Route> = {Home: {view: 'home'}, Invoices: {view: 'invoices'}, Templates: {view: 'templates'}, Clients: {view: 'clients'}};
+const TAB_ROUTE: Record<Tab, Route> = {Home: {view: 'home'}, Invoices: {view: 'invoices'}, Templates: {view: 'templates'}, Automation: {view: 'automation'}, Clients: {view: 'clients'}};
 
 function subscribeOnline(onChange: () => void) {
   window.addEventListener('online', onChange);
@@ -86,17 +90,24 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   user: User | null; demoActive: boolean; demoAvailable: boolean; draftOwner: string; onSwitch: (choice: WorkspaceChoice) => void;
 }) {
   const hash = useHash();
-  const route = parseRoute(hash);
+  const {state, capabilities} = useWorkspaceData();
+  const route: Route = !hash && !user && state.status === 'empty' ? {view: 'start'} : parseRoute(hash);
+  const publicPage = route.view === 'start' || route.view === 'signin';
+  useLayoutEffect(() => {
+    if (user && route.view === 'signin') navigate({view:'home'}, {replace:true});
+  }, [user, route.view]);
   const lastTab = useRef<Tab>('Home');
   const tab = tabFor(route, lastTab.current);
   lastTab.current = tab;
 
-  const {state, capabilities} = useWorkspaceData();
   const data = demoActive && state.status === 'ready' ? state.data : null;
 
   const {draft, dirty, replace, remember, reset, draftSender} = useDraft();
   const toast = useToast();
   const [prefs] = usePreferences();
+  // Consent ends when the account, workspace or page session changes.
+  const [allowHelp,setAllowHelp] = useState(false);
+  const helpAvailable = !!user && !demoActive && capabilities?.ai_assistant === true;
   const [searchOpen, setSearchOpen] = useState(false);
   const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
   const [prompt, setPrompt] = useState<string | null>(null);
@@ -140,11 +151,11 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchOpen(true); }
+      if (!publicPage && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchOpen(true); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [publicPage]);
   const sellerName = data?.workspace_name ?? (draftSender || 'Your business');
   const clientNames = data?.clients.map(c => c.name) ?? [];
 
@@ -194,10 +205,16 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   // dock; their own pinned title row carries the way back.
   useFirstRunOnboarding(user, route.view === 'welcome', () => open({view: 'welcome'}));
   useSignInRedirectNotice();
-  const fullScreen = route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
+  const starting = !hash && !user && state.status === 'loading';
+  const fullScreen = starting || publicPage || route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
 
   let view;
-  switch (route.view) {
+  if (starting) view = <div className="boot" role="status"><img src="/branding/original/stores/google-play-512.png" width="64" height="64" alt=""/>Opening Vayad</div>;
+  else switch (route.view) {
+    case 'start': case 'signin':
+      view = <Landing signIn={route.view === 'signin'} signedIn={!!user} onNewInvoice={() => startDraft('blank')}/>;
+      break;
+    case 'automation': view = <Automation owner={demoActive ? null : user?.id ?? null} onOpen={open}/>; break;
     case 'home': view = <Home demoActive={demoActive} workspaceLabel={workspaceLabel} onSwitchWorkspace={() => setAccount('switch')} onNewInvoice={() => startDraft('blank')} onOpen={open} onAsk={() => document.getElementById('composer-input')?.focus()}/>; break;
     case 'invoices': view = <InvoiceList demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
     case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={!demoActive}/>; break;
@@ -205,7 +222,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
     case 'templates': view = <TemplateLibrary/>; break;
     case 'clients': view = <Clients demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
     case 'client': view = <ClientDetail id={route.id} onOpen={open}/>; break;
-    case 'settings': view = <Settings section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}
+    case 'settings': view = <Settings allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}
       onExit={() => open(TAB_ROUTE[tab])} onSignIn={() => setAccount('signin')}/>; break;
     case 'help': view = <Help onOpen={open}/>; break;
     case 'welcome': view = <Onboarding user={user} onDone={() => open(beforeWelcome.current)}/>; break;
@@ -213,7 +230,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   }
 
   return <>
-    <Intro/>
+    {!publicPage && (hash || state.status !== 'loading') && <Intro/>}
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
     {!fullScreen && <Header identity={identity} onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
     {state.status === 'loading' && <div className="progress" aria-hidden="true"/>}
@@ -227,12 +244,14 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
       <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
     </div>
 
-    <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>
-    <AccountDialog key={account === 'signin' ? 'signin' : 'switch'} open={account !== 'closed'} startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
-      user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={switchWorkspace}/>
-    <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}
-      liveOwner={user && capabilities?.ai_assistant === true ? user.id : null}
-      onNavigate={target => { setPrompt(null); open(target === 'automation' ? {view: 'settings', section: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates']); }}/>
+    <Suspense fallback={<div role="status" className="dialog-wait">Opening…</div>}>
+    {searchOpen && <SearchDialog open onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>}
+    {account !== 'closed' && <AccountDialog key={account === 'signin' ? 'signin' : 'switch'} open startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
+      user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={switchWorkspace}/>}
+    {prompt !== null && <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}
+      allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} liveOwner={helpAvailable ? user.id : null}
+      onNavigate={target => { setPrompt(null); open(target === 'automation' ? {view: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates']); }}/> }
+    </Suspense>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"
       description="This replaces the current editor contents. Your saved workspace drafts stay available.">
       <div className="button-row stretch">

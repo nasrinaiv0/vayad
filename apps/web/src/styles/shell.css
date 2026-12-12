@@ -145,13 +145,13 @@
 
 /* ---- Dock: soft filled icons, sliding pill, tactile motion --------------------------------------- */
 .dock {
-  position: relative; width: min(100%, 460px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  position: relative; width: min(100%, 460px); display: grid; grid-template-columns: repeat(var(--tabs), minmax(0, 1fr));
   padding: 2px 0; isolation: isolate;
 }
 .dock-thumb {
-  position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 0; width: 25%;
+  position: absolute; z-index: -1; top: 2px; bottom: 2px; inset-inline-start: 0; width: calc(100% / var(--tabs));
   display: grid; place-items: center; pointer-events: none;
-  transform: translateX(calc(var(--index) * 100%)); transition: transform 420ms var(--ease-spring);
+  transform: translateX(calc(var(--index) * var(--travel, 100%))); transition: transform var(--dur-slow) var(--ease-spring);
 }
 /* Compact capsule hugging the icon (owner reference); the button's hit area stays full height. */
 .dock-thumb::before {
@@ -167,7 +167,7 @@
 .dock-icon { display: grid; place-items: center; transition: transform var(--dur-fast) var(--ease-spring); }
 .dock button:active .dock-icon { transform: scale(.82); }
 .dock button[aria-current='page'] { color: var(--dock-active); }
-.dock button[aria-current='page'] .dock-icon { animation: tab-pop 460ms var(--ease-spring); }
+.dock button[aria-current='page'] .dock-icon { animation: tab-pop var(--dur-slow) var(--ease-spring); }
 @keyframes tab-pop {
   0% { transform: scale(.78) translateY(2px); }
   55% { transform: scale(1.14) translateY(-2px); }
@@ -234,3 +234,12 @@
 
 /* Startup intro placeholder while its lazy scene loads (the scene's own CSS ships with it). */
 .intro-cover { position: fixed; inset: 0; z-index: 100; background: var(--canvas); }
+.dock:dir(rtl) { --travel: -100%; }
+.intro-cover {
+  display: grid; justify-items: center; align-content: center; gap: 12px;
+  border: 0; height: 100%; width: 100%; color: var(--text);
+}
+.intro-cover img { border-radius: 24%; }
+.intro-cover strong { font-size: 1.5rem; font-weight: 850; letter-spacing: -.05em; }
+.intro-cover span { font-size: .875rem; color: var(--muted); }
+.dialog-wait { position: fixed; inset: 0; display: grid; place-items: center; background: var(--scrim); z-index: 80; }
