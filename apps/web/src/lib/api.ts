@@ -11,7 +11,7 @@ export class ApiError extends Error {
 
 const TIMEOUT_MS = 8000;
 
-interface Init { method: 'GET' | 'POST' | 'DELETE'; headers?: Record<string, string>; body?: string }
+interface Init { method: 'GET' | 'POST' | 'DELETE' | 'PUT'; headers?: Record<string, string>; body?: string }
 
 async function request<T>(url: string, guard: Guard<T>, init: Init, signal?: AbortSignal): Promise<T> {
   const controller = new AbortController();
@@ -50,8 +50,8 @@ export function postJson<T>(url: string, body: unknown, guard: Guard<T>, signal?
   return request(url, guard, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}, signal);
 }
 
-export function privateJson<T>(url: string, token: string, method: Init['method'], guard: Guard<T>, signal: AbortSignal, body?: unknown): Promise<T> {
-  const headers = {Authorization: 'Bearer ' + token, 'X-Vayad-Workspace': 'personal'};
+export function privateJson<T>(url: string, token: string, method: Init['method'], guard: Guard<T>, signal: AbortSignal, body?: unknown, workspaceId = 'personal'): Promise<T> {
+  const headers = {Authorization: 'Bearer ' + token, 'X-Vayad-Workspace': workspaceId};
   return request(url, guard, body === undefined ? {method, headers} : {
     method, headers: {...headers, 'Content-Type': 'application/json'}, body: JSON.stringify(body),
   }, signal);

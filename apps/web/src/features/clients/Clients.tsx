@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type FormEvent} from 'react';
+import {lazy, Suspense, useEffect, useRef, useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ChevronRight, Clock, Layers, Plus, Users} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
@@ -12,6 +12,8 @@ import {workspace} from '../../utils/supabase/client';
 import {ClientSummary} from './ClientDetail';
 import {KpisSkeleton, ListSkeleton, LoadingRegion, RowsSkeleton} from '../../components/ui/Skeletons';
 
+const BusinessActivity = lazy(() => import('../automation/WorkspaceControls').then(m => ({default: m.BusinessActivity})));
+
 const CLIENT_TIPS = [
   'Add a client once and reuse them on every invoice.',
   'See what each client has paid and still owes.',
@@ -20,7 +22,7 @@ const CLIENT_TIPS = [
 
 export function Clients({demoActive, user, onSignIn, onOpen}: {demoActive: boolean; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
   const {state, retry} = useWorkspaceData();
-  if (user && workspace) return <PrivateDirectory key={user.id}/>;
+  if (user && workspace) return <PrivateDirectory key={user.id} owner={user.id}/>;
   const signIn = workspace ? <button type="button" className="button secondary small" onClick={onSignIn}>Sign in to view clients</button> : null;
   const showsSample = demoActive && state.status !== 'empty';
   return <section className="clients" aria-labelledby="clients-heading">
@@ -90,7 +92,8 @@ const PAGE = 25;
 const isContact = (v: unknown): v is Contact => !!v && typeof v === 'object' &&
   typeof (v as Contact).id === 'string' && typeof (v as Contact).name === 'string' && typeof (v as Contact).email === 'string';
 
-function PrivateDirectory() {
+function PrivateDirectory({owner}: {owner: string}) {
+  const [activity, setActivity] = useState(false);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
@@ -105,7 +108,7 @@ function PrivateDirectory() {
     setState('loading');
     const timer = window.setTimeout(async () => {
       try {
-        let query = workspace!.from('workspace_clients').select('id,name,email');
+        let query = workspace!.from('workspace_clients').select('id,name,email').is('workspace_id', null);
         if (search.trim()) query = query.ilike('name', '%' + search.trim().replace(/[\\_%]/g, c => '\\' + c) + '%');
         const first = page * PAGE;
         const {data, error} = await query.order('name').order('id').range(first, first + PAGE).abortSignal(controller.signal);
@@ -126,6 +129,10 @@ function PrivateDirectory() {
       action={<button type="button" className="button primary" onClick={() => setEditing({id: crypto.randomUUID(), name: '', email: ''})}><Icon as={Plus} size={18}/>Add client</button>}/>
     <h2 id="private-clients" className="visually-hidden">Private clients</h2>
     <div className="toolbar"><SearchField label="Find a client" value={search} onChange={value => { setSearch(value); setPage(0); }} placeholder="Search clients by name"/></div>
+    <div><button className="link-button" type="button" aria-haspopup="dialog" onClick={() => setActivity(true)}>Business collection history</button></div>
+    {activity && <Dialog open title="Business collection history" onClose={() => setActivity(false)}>
+      <Suspense fallback={<p role="status">Opening history…</p>}><BusinessActivity owner={owner}/></Suspense>
+    </Dialog>}
     <section className="card list-card" aria-label="Client directory" aria-busy={state === 'loading'}>
       {state === 'loading' ? <LoadingRegion label="Loading clients…"><RowsSkeleton rows={4} end={false}/></LoadingRegion>
         : state === 'error' ? <ErrorState message="Your client directory could not be loaded." onRetry={() => setRefresh(n => n + 1)}/>

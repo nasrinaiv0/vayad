@@ -287,7 +287,7 @@ struct ReminderPreviewView: View {
         .navigationTitle("Automated reminders")
         .task {
             do {
-                let raw = try await APIClient.live.getRaw("/api/v1/automation/example-rule")
+                let raw = try await APIClient.live.getRaw("/api/v1/automation/group-collection/template")
                 let rule = try JSONDecoder().decode(AnyCodable.self, from: raw)
                 let preview: Preview = try await APIClient.live.post("/api/v1/automation/preview", body: PreviewRequest(rule: rule))
                 state = .ready(preview)

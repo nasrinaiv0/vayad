@@ -254,3 +254,5 @@ are disabled. Independent visual, security and qualified Philippine legal review
    Keep private references out of Git. Verify server contracts with synthetic data.
 5. Guard against stale sessions, unintended provider activity, incorrect claims
    about legal status, and lost draft state. No live action or release.
+
+The collection editor, business history and sandbox client now use the #24 types. Navigation integration and browser verification follow in the next checkpoint.

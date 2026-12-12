@@ -1,22 +1,23 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case home, invoices, templates, clients
+    case home, invoices, templates, automation, clients
     var id: Self { self }
     var title: String { rawValue.capitalized }
-    /// Native SF Symbols mirroring the web dock: house, two cards, stack, people.
+    /// Native SF Symbols mirroring the web dock: house, two cards, stack, workflow, people.
     var symbol: String {
         switch self {
         case .home: "house.fill"
         case .invoices: "doc.on.doc.fill"
         case .templates: "square.stack.fill"
+        case .automation: "point.3.connected.trianglepath.dotted"
         case .clients: "person.2.fill"
         }
     }
 }
 
-/// Four native tabs on every device: bottom tab bar on iPhone, floating tabs on iPad,
-/// window tabs on Mac. No sidebar, matching the approved four-destination contract.
+/// Five native tabs on every device: bottom tab bar on iPhone, floating tabs on iPad,
+/// window tabs on Mac. No sidebar, matching the approved five-destination contract.
 struct RootView: View {
     @State private var tab: AppTab = .home
     @State private var showSettings = false
@@ -49,6 +50,7 @@ struct RootView: View {
         case .home: HomeView(onNewInvoice: { draft.reset(); showEditor = true })
         case .invoices: InvoicesView(onNewInvoice: { draft.reset(); showEditor = true })
         case .templates: TemplatesView()
+        case .automation: ReminderPreviewView()
         case .clients: ClientsView()
         }
     }
