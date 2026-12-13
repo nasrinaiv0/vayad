@@ -3,6 +3,7 @@ import hmac
 import logging
 import os
 import re
+import time
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Request
@@ -12,6 +13,12 @@ from .domain import StrictModel
 
 router = APIRouter(prefix="/api/v1/automation/internal")
 log = logging.getLogger(__name__)
+
+
+BATCH_SIZE = 50
+MAX_BATCHES = 8
+# Stays well inside the function's 30-second limit, leaving time to answer the scheduler.
+RUN_BUDGET_SECONDS = 18.0
 
 
 class RecurringRunResult(StrictModel):
@@ -29,7 +36,7 @@ def run_due_drafts(database_url: str) -> int:
         verify_worker_login(db, "vayad_recurring_runner")
         set_worker_role(db, "vayad_recurring_runner")
         result = db.execute("select vayad_private.run_recurring_drafts_now()").fetchone()
-        if result is None or type(result[0]) is not int or not 0 <= result[0] <= 50:
+        if result is None or type(result[0]) is not int or not 0 <= result[0] <= BATCH_SIZE:
             raise psycopg.DatabaseError("Invalid recurring draft runner result")
         return result[0]
 
@@ -53,11 +60,21 @@ def recurring_drafts(request: Request) -> RecurringRunResult:
     database_url = os.getenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", "").strip()
     if not database_url.startswith(("postgresql://", "postgres://")):
         raise HTTPException(503, "Recurring draft runner is unavailable")
-    try:
-        count = run_due_drafts(database_url)
-        if count == 50:
-            log.warning("Recurring draft runner reached its batch limit")
-        return RecurringRunResult(drafts_created=count)
-    except (psycopg.Error, ValueError) as exc:
-        log.warning("Recurring draft runner failed (%s)", type(exc).__name__)
-        raise HTTPException(503, "Recurring draft runner is unavailable") from None
+    # The daily run drains the backlog in independent batches (audit B6) instead of leaving
+    # everything past the first 50 for later days. Each batch commits on its own.
+    created = 0
+    deadline = time.monotonic() + RUN_BUDGET_SECONDS
+    for batch in range(MAX_BATCHES):
+        try:
+            count = run_due_drafts(database_url)
+        except (psycopg.Error, ValueError) as exc:
+            log.warning("Recurring draft runner failed (%s) after %s drafts", type(exc).__name__, created)
+            if batch == 0:
+                raise HTTPException(503, "Recurring draft runner is unavailable") from None
+            break
+        created += count
+        if count < BATCH_SIZE or time.monotonic() >= deadline:
+            break
+    else:
+        log.warning("Recurring draft runner left a backlog after %s drafts", created)
+    return RecurringRunResult(drafts_created=created)

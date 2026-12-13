@@ -82,3 +82,25 @@ def test_group_put_rejects_large_or_non_json_bodies_before_authentication() -> N
     assert client.put(url, content=b"x" * (48 * 1024 + 1),
                       headers={"Content-Type": "application/json"}).status_code == 413
     assert client.put(url, content=b"test", headers={"Content-Type": "text/plain"}).status_code == 415
+
+
+def test_invalid_drafts_are_reported_as_invalid_not_as_conflicts_or_outages(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(auth, "verify", lambda *_: MANAGER)
+    monkeypatch.setenv("VAYAD_GROUP_COLLECTION_SANDBOX", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
+    monkeypatch.setenv("VAYAD_GROUP_COLLECTION_DATABASE_URL",
+                       "postgresql://vayad_group_collection_login@fixture.example/fixtures")
+    connect = MagicMock()
+    db = connect.return_value.__enter__.return_value
+    db.execute.return_value.fetchone.return_value = (True,)
+    monkeypatch.setattr(psycopg, "connect", connect)
+    rule = group_collection_rule("UTC").model_dump(mode="json", by_alias=True)
+
+    def fail_with_invalid_zone(statement: str, *args: object) -> MagicMock:
+        if "save_group_collection" in statement:
+            raise psycopg.errors.InvalidParameterValue("time zone not recognized")
+        return MagicMock(**{"fetchone.return_value": (True,)})
+
+    db.execute.side_effect = fail_with_invalid_zone
+    body = {"expected_revision": 0, "rule": rule, "scope": SCOPE}
+    assert client_with_claims().put(f"{PATH}/{WORKFLOW}", json=body).status_code == 422

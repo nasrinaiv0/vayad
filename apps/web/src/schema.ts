@@ -2840,14 +2840,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Workflow definition, scope or command is invalid */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
             /** @description Isolated workflow storage unavailable */
             503: {
@@ -2892,6 +2890,13 @@ export interface operations {
             };
             /** @description Workflow revision, lifecycle or command changed */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Workflow definition, scope or command is invalid */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2947,14 +2952,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Workflow definition, scope or command is invalid */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
             /** @description Isolated workflow storage unavailable */
             503: {
@@ -3010,14 +3013,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Workflow definition, scope or command is invalid */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
             /** @description Isolated workflow storage unavailable */
             503: {
@@ -3073,14 +3074,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Workflow definition, scope or command is invalid */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
             /** @description Isolated workflow storage unavailable */
             503: {

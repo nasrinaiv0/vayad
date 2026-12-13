@@ -5035,14 +5035,7 @@
             "description": "Workflow revision, lifecycle or command changed"
           },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Workflow definition, scope or command is invalid"
           },
           "503": {
             "description": "Isolated workflow storage unavailable"
@@ -5073,6 +5066,9 @@
           },
           "409": {
             "description": "Workflow revision, lifecycle or command changed"
+          },
+          "422": {
+            "description": "Workflow definition, scope or command is invalid"
           },
           "503": {
             "description": "Isolated workflow storage unavailable"
@@ -5117,14 +5113,7 @@
             "description": "Workflow revision, lifecycle or command changed"
           },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Workflow definition, scope or command is invalid"
           },
           "503": {
             "description": "Isolated workflow storage unavailable"
@@ -5177,14 +5166,7 @@
             "description": "Workflow revision, lifecycle or command changed"
           },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Workflow definition, scope or command is invalid"
           },
           "503": {
             "description": "Isolated workflow storage unavailable"
@@ -5239,14 +5221,7 @@
             "description": "Workflow revision, lifecycle or command changed"
           },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Workflow definition, scope or command is invalid"
           },
           "503": {
             "description": "Isolated workflow storage unavailable"
