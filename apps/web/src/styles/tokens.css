@@ -8,6 +8,15 @@
   /* Use the shorter side in portrait and landscape. Percent limits respect browser text settings.
      Keep the explicit large and larger options below independent of this compact default. */
   font-size: clamp(87.5%, 75% + .625vmin, 93.75%);
+  /* Rounded variable weights keep short labels distinct from amounts without a heavy headline. */
+  --weight-body: 445;
+  --weight-label: 550;
+  --weight-action: 610;
+  --weight-heading: 645;
+  --weight-display: 685;
+  --weight-brand: 750;
+  --tracking-heading: -.021em;
+  --tracking-display: -.032em;
   --page-title: clamp(1.7rem, 1.33rem + 1.65vmin, 2.2rem);
   --action-size: max(13px, .9375rem);
   --caption-size: max(11px, .75rem);
@@ -24,8 +33,8 @@
   --selected-surface: color-mix(in srgb, var(--accent) 14%, var(--surface));
 
   --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
-  --dur-fast: 140ms; --dur: 200ms; --dur-slow: 280ms;
+  --ease-spring: cubic-bezier(.25, 1.08, .42, 1);
+  --dur-fast: 135ms; --dur: 190ms; --dur-slow: 260ms;
 
   color-scheme: light;
   --canvas: #f2f4f7;
@@ -106,7 +115,7 @@
 }
 :root[data-text-size='large'] { font-size: 112.5%; }
 :root[data-text-size='larger'] { font-size: 125%; }
-:root[data-font='system'] { --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+:root[data-font='system'] { --weight-body: 400; --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
 
 @media (prefers-contrast: more) {
   :root { --hairline: rgba(16, 24, 40, .3); --hairline-strong: rgba(16, 24, 40, .5); --muted: #3f4652; }

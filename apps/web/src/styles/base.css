@@ -2,7 +2,7 @@
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--canvas); }
 body {
   margin: 0; background: var(--canvas); color: var(--text);
-  font: 400 0.9375rem/1.5 var(--font-sans);
+  font: var(--weight-body) 0.9375rem/1.52 var(--font-sans);
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility; font-optical-sizing: auto; font-kerning: normal;
   font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
@@ -19,10 +19,12 @@ body {
 #root > .auth-challenge { overflow-y: auto; }
 h1, h2, h3, p, dl, dd, ol, ul, figure { margin: 0; }
 ol, ul { padding: 0; list-style: none; }
-h1 { font-size: var(--page-title); line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; text-wrap: balance; }
-h2 { font-size: 1.125rem; line-height: 1.3; font-weight: 600; letter-spacing: -0.012em; text-wrap: balance; }
-h3 { font-size: 1rem; line-height: 1.35; font-weight: 600; letter-spacing: -0.008em; text-wrap: balance; }
+h1 { font-size: var(--page-title); line-height: 1.16; font-weight: var(--weight-heading); letter-spacing: var(--tracking-heading); text-wrap: balance; }
+h2 { font-size: 1.125rem; line-height: 1.32; font-weight: var(--weight-heading); letter-spacing: -.01em; text-wrap: balance; }
+h3 { font-size: 1rem; line-height: 1.36; font-weight: var(--weight-action); letter-spacing: -.004em; text-wrap: balance; }
 p, dd, small { text-wrap: pretty; }
+:where(.page-sub, .row-main, .grouped-label, .field, .panel-body, .tile-label, .sheet, .quick-menu, .topic, .settings, .empty, .bill-to, .welcome, .steps, .premium) :where(strong,b) { font-weight: var(--weight-heading); }
+svg.lucide { flex: none; stroke-linecap: round; stroke-linejoin: round; }
 small { font-size: var(--caption-size); }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 /* iOS Safari zooms the page when a focused field's text is under 16px. On touch screens every text
@@ -37,7 +39,7 @@ img, svg { display: block; }
 /* The hidden attribute always wins over display rules (the mascot swaps a still image and its canvas). */
 [hidden] { display: none !important; }
 hr { border: 0; border-top: var(--line) solid var(--hairline); margin: var(--space-2) 0; }
-.amount, .kpi-value, .total-value, dd, td, .mono, .chip-count, input[inputmode='decimal'], input[type='number'] { font-variant-numeric: tabular-nums; }
+.amount, .row-end, .kpi-value, .total-value, dd, td, .mono, .chip-count, input[inputmode='decimal'], input[type='number'] { font-variant-numeric: tabular-nums; }
 .mono { font-family: var(--font-mono); font-size: 0.75rem; }
 
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

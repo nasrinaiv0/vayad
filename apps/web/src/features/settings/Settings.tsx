@@ -1,6 +1,6 @@
 import {lazy, useEffect, useRef, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {ChevronLeft, ChevronRight} from 'lucide-react';
+import {ChevronLeft} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, Icon, SearchField, Segmented, Toggle} from '../../components/ui/primitives';
 import {ApiError, getJson, isArrayOf, isObject} from '../../lib/api';
@@ -102,7 +102,7 @@ function SettingItem({row, onOpen}: {row: SettingRow; onOpen: (route: Route) => 
   }
   const go = () => row.id === 'automation' ? onOpen({view:'automation'}) : kind.type === 'link' ? onOpen({view: kind.to})
     : onOpen({view: 'settings', section: kind.type === 'panel' ? kind.panel : row.id});
-  return <li className="grouped-row-wrap"><button type="button" className={'grouped-row' + (row.danger ? ' danger' : '')} onClick={go}>{content}<Icon as={ChevronRight} size={18}/></button></li>;
+  return <li className="grouped-row-wrap"><button type="button" className={'grouped-row' + (row.danger ? ' danger' : '')} onClick={go}>{content}</button></li>;
 }
 
 function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recurringSourceId, onOpen, onSignIn}: HelpPreferences & {

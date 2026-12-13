@@ -1,14 +1,17 @@
-# Claude frontend completion record
+# Vayad implementation and verification record
 
-> **Owner update, 12 December 2026.** Codex takes over all responsibilities previously
-> assigned to Claude for the Vayad experience work, including web and native UI,
-> layouts, motion, accessibility, performance and testing. This assignment supersedes
-> the earlier Opus requirement for this work. Keep the design references, security and
-> release gates. Independent review still requires a different reviewer.
-> See the [active register](claude-completion-record.md#experience-checkpoint) for evidence and outstanding work.
+> **Owner decision, 13 December 2026.** Codex owns all Vayad implementation,
+> including every responsibility previously assigned to Claude. This covers
+> web, Apple and Android UI, design, motion, performance, testing, debugging,
+> engineering, documentation and remaining work. No Claude or Opus session
+> is required. Historical assignments and model requirements are superseded.
+> Independent review, security and release approvals remain separate.
+> See the [responsibility charter](../../AGENTS.md) and [current work record](claude-completion-record.md#13-december--codex-implementation-ownership).
+
+The following baseline records earlier implementation and test evidence.
 
 Owner directive "Master frontend engineering, completion and production readiness" (8 December 2026).
-This is the living execution register for Claude's lane. It records what is verified, what is only
+This section preserves the original Claude execution record. It records what is verified, what is only
 implemented, and what is blocked, with the accountable owner. A requirement is **not** complete because
 code exists: each "verified" row names its evidence.
 
@@ -451,3 +454,96 @@ without a commit or branch update.
   This is the baseline for the owner's subsequent request for softer
   typography, refreshed icons and motion. A further pass will check the
   revised design, accessibility preferences and phone layouts.
+
+### 13 December · Type, icons and motion
+
+The owner asked Codex to soften typography and improve icons, effects and
+interactions throughout Vayad. Start from local revision `58e515b`.
+Retain Nunito and system font choice, readable financial amounts, the
+Dispatch offset, touch targets and visible focus. Keep the original
+icon-only dock and add distinct motion for each destination, as the
+owner clarified in the latest screenshot. Tune motion in
+the shell, controls and state changes. Respect system and app accessibility
+preferences. Check phone and tablet layouts, both themes and native source.
+No new network assets, business logic or deployment changes are planned.
+
+
+The owner additionally requested simpler buttons, fewer arrows, a new
+sign-in layout and a looping automation illustration in place of the OTP
+envelope. Preserve provider choices, verification, resend limits, one-time
+code autofill and draft isolation. Verify keyboard focus after editing an
+address, pause and reduced motion, label fit and the original dock shape.
+
+The owner has since requested Three.js for a continuously looping paper
+plane. Use a locally bundled renderer only on the email code step. Keep
+the explanation, pause control, an explicit play choice for reduced
+motion, and an independent sign-in form. Test the actual trajectory
+through the four stops, its return and the form at multiple sizes.
+
+### 13 December · Codex implementation ownership
+
+The owner assigned all remaining Claude responsibilities to Codex. Keep the
+historical filenames and earlier evidence. Align the active charter, README,
+execution instructions, frontend quality rules and handoff queue with this
+decision. Independent review and production approvals remain separate.
+
+The local base is `58e515b` on `codex/vayad-experience`. In addition to the
+motion and control work above, complete the following against existing contracts.
+
+- Recover unsaved invoice edits after a revision conflict for the same owner.
+  Require explicit review before a new write. Test stale sessions and recovery.
+- Read provisional personal totals in Home when the verified account has the
+  summary capability. Test separate currencies and switching accounts.
+- Offer the supported draft PDF as a secondary web option. Keep print available.
+  Check media type, authorization and unsupported layouts with synthetic data.
+- Move the Apple sample PDF behind a template detail view. Keep design use and
+  live actions subject to the existing session and entitlement boundaries.
+- Test startup interception with both development and packaged JavaScript names.
+  Rerun the affected browser, build, type and packaging checks locally.
+
+Work stays local. These changes require no new provider access, schema migration
+or elevation of a live capability. Hosted, native-device and release checks
+remain open.
+
+#### Implementation and evidence
+
+Codex completed the local changes. The original five icon-only destinations
+retain their shape and use separate tab animations. The sign-in form keeps
+the email address when going back. Verification runs independently of the
+paper plane and retains code autofill, resend timing and guest access.
+
+The web and packaged Android code screen now loads Three.js on demand.
+A folded white and gold mesh banks over Schedule, Invoice template, Client
+and Email preview. The return curve closes the path. The renderer pauses
+off screen and in hidden tabs, honors the app and device motion settings,
+and supports manual playback. The four labels and the form work even if
+the illustration cannot load. This demonstration never sends an invoice.
+
+The draft comparison preserves local edits while showing the latest revision.
+Both choices return keyboard focus to the result message. Restoring requires
+a separate save against the latest predecessor. The Home summary uses the
+private session and existing capability. Personal currency totals stay
+separate. Supported signed-in web drafts offer an optional PDF under Share.
+Closing Share cancels an outstanding request. Browser print remains available.
+Apple template details use native layout sketches and offer a standard draft
+without clearing edits. Applying a catalog design still needs web sign-in.
+
+The production build, strict TypeScript and Android web asset comparison
+passed. The entry and deferred flight scripts measured 86.33 and 45.97 kB
+compressed. npm audit reported zero known vulnerabilities. The reference
+verifier matched 90 approved originals and the full 94-file inventory.
+Private originals stay outside Git.
+
+Chromium passed all 215 tests in the main run. Two additional tests covered a
+failed Three.js import and PDF cancellation. After the focus adjustment all
+11 targeted tests passed, including both of those additions, for 217 distinct
+tests across runs. The flight returned to Schedule after visiting all four
+stops on a phone. All seven tested widths from 320 to 1440 pixels fit. The standalone
+recording produced 304 distinct frames before returning to its first pose.
+Local tests use simulated authentication and sample accounts.
+
+The active charter and frontend instructions now cover all implementation.
+No separate Claude session is needed. Native builds, hosted identity,
+approved legal copy, live providers, billing, independent acceptance and
+release authorization remain outstanding. The service still runs in
+draft-only mode. The local release review records the commit and artifacts.

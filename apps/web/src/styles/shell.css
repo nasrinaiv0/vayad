@@ -15,7 +15,9 @@
 }
 .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .profile-dot { position: absolute; right: 4px; bottom: 4px; width: 11px; height: 11px; border-radius: 50%; background: var(--toggle-on); box-shadow: 0 0 0 2px var(--canvas); }
-.header-actions { display: flex; gap: 2px; flex: none; }
+.header-actions { display: flex; gap: 6px; flex: none; }
+.header-actions .icon-button.soft { background: var(--surface); color: var(--text-2); }
+.header-actions .icon-button.soft:hover { background: var(--surface-2); color: var(--text); }
 
 .icon-button {
   display: inline-grid; place-items: center; min-width: var(--control); min-height: var(--control);
@@ -23,7 +25,7 @@
   transition: background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
 }
 .icon-button:hover:not(:disabled) { background: var(--surface-2); }
-.icon-button:active:not(:disabled) { transform: scale(.9); }
+.icon-button:active:not(:disabled) { transform: scale(.95); }
 .icon-button:disabled { opacity: .45; }
 .icon-button.danger { color: var(--danger); }
 .icon-button.accent { color: var(--accent-text); }
@@ -39,7 +41,7 @@
 }
 /* Onboarding animates its own steps; the view itself must never carry a transform under it. */
 .view:has(> .onboarding) { animation: none; }
-@keyframes view-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes view-in { from { opacity: 0; transform: translateY(5px); } }
 
 .bottom {
   --icon-gap: var(--canvas);
@@ -83,7 +85,7 @@
 .composer-plus[aria-expanded='true'] .soft-icon { transform: rotate(45deg); }
 .composer-send { background: var(--accent); color: var(--on-accent); animation: send-ready var(--dur-slow) var(--ease-spring); }
 .composer-send:hover { background: var(--accent-press) !important; }
-@keyframes send-ready { from { transform: scale(.6); opacity: 0; } }
+@keyframes send-ready { from { transform: scale(.88); opacity: .4; } }
 
 .composer.expanded {
   grid-template-areas: 'field field field' 'plus mode action'; grid-template-rows: auto auto;
@@ -107,9 +109,9 @@
 .composer.expanded { animation: composer-grow 320ms var(--ease-spring); }
 .composer.expanded .composer-field { animation: field-in 260ms var(--ease-out); }
 .composer.settled { animation: composer-settle 280ms var(--ease-spring); }
-@keyframes composer-grow { from { transform: scale(.96, .62); opacity: .85; } }
+@keyframes composer-grow { from { transform: scale(.985, .96); opacity: .85; } }
 @keyframes field-in { from { opacity: 0; transform: translateY(6px); } }
-@keyframes composer-settle { from { transform: scale(1.03, 1.5); opacity: .9; } }
+@keyframes composer-settle { from { transform: scale(1.01, 1.04); opacity: .9; } }
 
 .quick-menu {
   position: relative; margin: 0 0 8px; padding: 4px; display: grid;
@@ -151,8 +153,8 @@
 .dock button[aria-current='page'] { color: var(--dock-active); }
 .dock button[aria-current='page'] .dock-icon { animation: tab-pop var(--dur-slow) var(--ease-spring); }
 @keyframes tab-pop {
-  0% { transform: scale(.78) translateY(2px); }
-  55% { transform: scale(1.14) translateY(-2px); }
+  0% { transform: scale(.95) translateY(1px); }
+  55% { transform: scale(1.025) translateY(-.5px); }
   100% { transform: scale(1) translateY(0); }
 }
 .dock button:focus-visible { outline-offset: -2px; }
@@ -221,4 +223,47 @@
 }
 @media (max-height: 540px) {
   .quick-menu { max-height: 26dvh; overflow-y: auto; }
+}
+
+/* Every gesture settles into the original drawing. Transforms are local to the
+   individual sheets, tabs and people, leaving the pill and hit targets still. */
+.dock .soft-icon > :is(g, rect, path) { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .dock [aria-current] .home-roof { transform-origin: center bottom; animation: home-settle 430ms var(--ease-out); }
+  .dock [aria-current] :is(.invoice-back, .invoice-front, .client-back, .client-front) {
+    animation: layer-hop 420ms ease-in-out;
+  }
+  .dock [aria-current] :is(.invoice-front, .client-back) { animation-delay: 95ms; }
+  .dock [aria-current] .template-top { animation: layer-hop 380ms ease-in-out; }
+  .dock [aria-current] .template-middle { animation: layer-hop 380ms ease-in-out 75ms; }
+  .dock [aria-current] .template-face { animation: sheet-flip 520ms ease-in-out 90ms; }
+  .dock [aria-current] .flow-pulse { animation: pass-signal 650ms linear 50ms; }
+  .dock [aria-current] :is(.flow-source, .flow-relay, .flow-target) { animation: node-receive 320ms ease-out; }
+  .dock [aria-current] .flow-relay { animation-delay: 255ms; }
+  .dock [aria-current] .flow-target { animation-delay: 510ms; }
+}
+@keyframes home-settle {
+  28% { transform: scale(1.06,.9); }
+  65% { transform: scale(.98,1.035); }
+}
+@keyframes layer-hop {
+  12% { transform: translateY(.5px) scaleY(.95); }
+  41% { transform: translateY(-1.85px); }
+  73% { transform: translateY(.7px) scaleY(.94); }
+}
+@keyframes sheet-flip {
+  0% { transform: scaleX(1); }
+  42% { transform: translateY(-1px) skewY(-7deg) scaleX(.1); }
+  52% { transform: translateY(-1px) skewY(7deg) scaleX(.1); }
+  84% { transform: scale(1.025,.95); }
+  100% { transform: none; }
+}
+@keyframes pass-signal {
+  from { stroke-dashoffset: 15; opacity: 0; }
+  10%, 90% { opacity: 1; }
+  to { stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes node-receive {
+  22% { transform: scale(.78); opacity: .65; }
+  53% { transform: scale(1.15); }
 }

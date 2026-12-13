@@ -1,6 +1,6 @@
 import type {CSSProperties, ReactNode} from 'react';
 import {useState} from 'react';
-import {CalendarClock, ChevronDown, ChevronRight, Clock, FileText, LayoutGrid, Layers, Palette, Plus, TrendingDown, TrendingUp, Users} from 'lucide-react';
+import {CalendarClock, ChevronDown, Clock, FileText, LayoutGrid, Layers, Palette, Plus, TrendingDown, TrendingUp, Users} from 'lucide-react';
 import {Aries} from '../../Aries';
 import {EmptyState, ErrorState, FictionalLabel, Icon, Kpi, PageHeader, SectionHeader} from '../../components/ui/primitives';
 import {formatBasisPoints, formatInstant, formatMinor, formatToday} from '../../lib/format';
@@ -11,10 +11,12 @@ import {usePreferences} from '../../lib/preferences';
 import {DraftInProgress} from '../invoices/DraftInProgress';
 import {InvoiceRow} from '../invoices/InvoiceRow';
 import {TrendChart} from './TrendChart';
+import {DraftSummary} from './DraftSummary';
 import {HomeSkeleton} from '../../components/ui/Skeletons';
 
 interface HomeProps {
-  personal: boolean;
+  owner: string | null;
+  onSignIn: () => void;
   demoActive: boolean;
   workspaceLabel: string;
   onSwitchWorkspace: () => void;
@@ -22,11 +24,20 @@ interface HomeProps {
   onOpen: (route: Route) => void;
 }
 
-export function Home({personal, demoActive, workspaceLabel, onSwitchWorkspace, onNewInvoice, onOpen}: HomeProps) {
+export function Home({owner, onSignIn, demoActive, workspaceLabel, onSwitchWorkspace, onNewInvoice, onOpen}: HomeProps) {
   const switcher = <button type="button" className="workspace-switch" onClick={onSwitchWorkspace} aria-haspopup="dialog">{workspaceLabel}<Icon as={ChevronDown} size={16}/></button>;
-  const {state, retry} = useWorkspaceData();
+  const {state, retry, capabilities} = useWorkspaceData();
+  const personal = !!owner && !demoActive;
   const newButton = <button type="button" className="button primary" onClick={onNewInvoice}><Icon as={Plus} size={18}/>New invoice</button>;
   const resume = <DraftInProgress onOpen={() => onOpen({view: 'invoice-editor'})}/>;
+  if (personal && capabilities?.personal_summary_configured === true) {
+    return <section className="home">
+      <PageHeader title="Home" subtitle={switcher} action={newButton}/>
+      {resume}
+      <DraftSummary owner={owner} onSignIn={onSignIn} onSaved={() => onOpen({view: 'invoices'})}/>
+      <QuickStart personal onOpen={onOpen}/>
+    </section>;
+  }
   if (!demoActive || state.status === 'empty') {
     return <section aria-labelledby="home-title" className="home">
       <PageHeader title="Home" subtitle={switcher}/>
@@ -139,7 +150,6 @@ function QuickStart({personal, onOpen}: {personal: boolean; onOpen: (route: Rout
       <button type="button" className="quick-start-row" onClick={() => onOpen(item.route)}>
         <span className="quick-start-icon"><Icon as={item.icon} size={20}/></span>
         <span className="row-main"><strong>{item.title}</strong><small>{item.detail}</small></span>
-        <Icon as={ChevronRight} size={18}/>
       </button>
     </li>)}</ul>
   </section>;

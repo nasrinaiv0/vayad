@@ -1,6 +1,5 @@
 import {useEffect, useRef, useState, type CSSProperties, type FormEvent} from 'react';
-import {Mail} from 'lucide-react';
-import {Icon} from '../../components/ui/primitives';
+import {AutomationFlight} from './AutomationFlight';
 import {useSound} from '../../lib/sound';
 import type {EmailAuthResult} from './privateWorkspace';
 import {celebrateSignIn} from './SignInCelebration';
@@ -95,11 +94,9 @@ export function EmailCode({email, verify, resend, messageFor, onDifferentEmail, 
 
   const status = phase === 'verifying' ? 'Signing you in…' : phase === 'success' ? "You're signed in" : '';
   return <form className={'otp-step phase-' + phase} onSubmit={(e: FormEvent) => { e.preventDefault(); void submit(code); }}>
-    <div className="otp-badge" aria-hidden="true">
-      {phase === 'success'
-        ? <svg className="otp-done" viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" pathLength="1"/><path d="M15 27l7 7 15-16" pathLength="1"/></svg>
-        : <span className="otp-mail"><Icon as={Mail} size={22}/><i/></span>}
-    </div>
+    {phase === 'success' ? <div className="otp-badge" aria-hidden="true">
+      <svg className="otp-done" viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" pathLength="1"/><path d="M15 27l7 7 15-16" pathLength="1"/></svg>
+    </div> : <AutomationFlight/>}
     <p className="signin-sent">{phase === 'success'
       ? <strong className="otp-welcome">You're signed in</strong>
       : <>We sent a 6-digit code and a sign-in link to <strong>{email}</strong>. Use either one.</>}</p>
@@ -119,11 +116,8 @@ export function EmailCode({email, verify, resend, messageFor, onDifferentEmail, 
       </span>
     </label>
 
-    <p className="visually-hidden" role="status">{status}</p>
+    <p className="field-hint otp-message" role="status">{phase === 'success' ? '' : status || 'Enter or paste all six digits to sign in automatically.'}</p>
     {message && <p role="alert" className="field-error otp-message">{message}</p>}
-    <button className="button primary block otp-submit" disabled={resending || phase === 'verifying' || phase === 'success' || code.length !== CODE_LENGTH}>
-      {phase === 'verifying' ? 'Signing in…' : phase === 'success' ? 'Signed in' : 'Sign in'}
-    </button>
     <div className="otp-links">
       <button type="button" className="button ghost" disabled={wait > 0 || resending || phase === 'verifying' || phase === 'success'} onClick={() => void sendAgain()}>
         {resending ? 'Sending…' : wait > 0 ? <>Resend code in <span className="otp-timer">{Math.floor(wait / 60)}:{String(wait % 60).padStart(2, '0')}</span></> : 'Resend code'}

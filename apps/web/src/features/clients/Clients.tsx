@@ -1,6 +1,6 @@
 import {lazy, Suspense, useEffect, useRef, useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {ChevronRight, Clock, History, Layers, Pencil, Plus, Users} from 'lucide-react';
+import {Clock, History, Layers, Pencil, Plus, Users} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, PageHeader, SearchField} from '../../components/ui/primitives';
 import {formatDate, formatMinor} from '../../lib/format';
@@ -70,7 +70,6 @@ function DemoClients({clients, currency, activeCount, onOpen, onInvoiceClient}: 
                 <strong className="amount tone-positive">{formatMinor(currency, client.collected_minor, {cents: true})}</strong><small>Collected</small>
                 {prefs.showOutstanding && <><strong className={'amount' + (client.outstanding_minor ? ' tone-warning' : '')}>{formatMinor(currency, client.outstanding_minor, {cents: true})}</strong><small>Outstanding</small></>}
               </span>
-              <span className="chevron" aria-hidden="true"><Icon as={ChevronRight} size={18}/></span>
             </button>
           </li>)}</ul>
         </section>

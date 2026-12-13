@@ -1,14 +1,10 @@
-import {useId, type ComponentType, type CSSProperties, type ReactNode} from 'react';
-import {ChevronRight, Search, X} from 'lucide-react';
-import type {LucideProps} from 'lucide-react';
+import {useId, type CSSProperties, type ReactNode} from 'react';
+import {Search, X} from 'lucide-react';
+import {Icon, type IconType} from './ActionIcons';
 import {avatarHue, initials} from '../../lib/format';
 import {STATUS_LABEL, type InvoiceStatus} from '../../lib/workspace';
 
-export type IconType = ComponentType<LucideProps>;
-
-export function Icon({as: Glyph, size = 20}: {as: IconType; size?: number}) {
-  return <Glyph aria-hidden="true" size={size} strokeWidth={1.75} absoluteStrokeWidth={false}/>;
-}
+export {Icon, type IconType};
 
 /** Status is always text + tone; color is never the only signal. */
 export function StatusChip({status}: {status: InvoiceStatus}) {
@@ -24,7 +20,7 @@ export function Kpi({label, value, tone = 'default', hint, icon, onClick}: {onCl
   const contents = <>
     {icon && <span className={'kpi-icon tone-' + tone}><Icon as={icon} size={19}/></span>}
     <span className="kpi-text">
-      <span className="kpi-label">{label}{onClick && <Icon as={ChevronRight} size={14}/>}</span>
+      <span className="kpi-label">{label}</span>
       <strong className={'kpi-value tone-' + tone} style={{'--chars': value.length} as CSSProperties}>{value}</strong>
       {hint && <span className="kpi-hint">{hint}</span>}
     </span>

@@ -47,7 +47,7 @@
 @keyframes step-in-forward { from { opacity: 0; transform: perspective(900px) translateX(28px) rotateY(-10deg); } }
 @keyframes step-in-back { from { opacity: 0; transform: perspective(900px) translateX(-28px) rotateY(10deg); } }
 .ob-heading { display: grid; gap: 6px; }
-.ob-heading h1 { font-size: clamp(1.45rem, 2.6dvh + 0.9rem, 2.1rem); letter-spacing: -0.03em; line-height: 1.1; }
+.ob-heading h1 { font-size: clamp(1.45rem, 2.6dvh + 0.9rem, 2.1rem); letter-spacing: var(--tracking-heading); line-height: 1.14; }
 .onboarding-lead { color: var(--muted); max-width: 52ch; font-size: 0.9375rem; }
 .ob-heading-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .ob-more { flex: none; min-height: 40px; padding: 0 12px; font-size: 0.8125rem; }

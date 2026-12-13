@@ -1,6 +1,6 @@
 import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {useState} from 'react';
-import {BookOpen, ChevronRight, FileText, Headphones, LayoutGrid, Repeat, ShieldCheck, Users, Wallet} from 'lucide-react';
+import {BookOpen, FileText, Headphones, LayoutGrid, Repeat, ShieldCheck, Users, Wallet} from 'lucide-react';
 import {Badge, Icon, PageHeader, SearchField, type IconType} from '../../components/ui/primitives';
 import type {Route} from '../../lib/router';
 
@@ -54,6 +54,6 @@ export function Help({onOpen}: {onOpen: (route: Route) => void}) {
       <span className="row-main"><strong>Contact support</strong><small>Submit and track support requests</small></span>
       <Badge>Soon</Badge>
     </div>
-    <button type="button" className="link-button" onClick={() => onOpen({view: 'settings', section: 'report'})}>Report a problem <Icon as={ChevronRight} size={16}/></button>
+    <button type="button" className="link-button" onClick={() => onOpen({view: 'settings', section: 'report'})}>Report a problem</button>
   </section>;
 }

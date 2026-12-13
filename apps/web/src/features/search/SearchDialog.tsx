@@ -1,6 +1,6 @@
 import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {useRef, useState, type KeyboardEvent} from 'react';
-import {ChevronRight, Clock, FilePen, FileText, Layers, LayoutGrid, Plus, Settings, Users} from 'lucide-react';
+import {Clock, FilePen, FileText, Layers, LayoutGrid, Plus, Settings, Users} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, StatusChip, type IconType} from '../../components/ui/primitives';
 import {formatMinor} from '../../lib/format';
@@ -81,7 +81,7 @@ export function SearchDialog({open, onClose, data, onOpen, dirty, onNewInvoice}:
           <button type="button" className="row" onClick={() => go(r)}>
             <span className="row-icon"><Icon as={r.icon} size={17}/></span>
             <span className="row-main"><strong>{r.label}</strong><small>{r.detail}</small></span>
-            {r.status ? <StatusChip status={r.status}/> : <Icon as={ChevronRight} size={17}/>}
+            {r.status && <StatusChip status={r.status}/>}
           </button>
         </li>)}</ul>
       </section>)}

@@ -6,7 +6,7 @@ test('larger text fits the public pages, sample sheet and email code step', asyn
   await page.route('https://vayad-fixture.supabase.co/**', route => route.fulfill({json: {}}));
   const sizes = [[320, 568], [844, 390], [1440, 1024]] as const;
   const checkWidth = async () => {
-    const overflow = await page.locator('main').evaluate(main => [main, ...main.querySelectorAll('.arrival, .arrival-head, .access-panel, .signin-step, .otp-step, .sample-sheet')]
+    const overflow = await page.locator('main').evaluate(main => [main, ...main.querySelectorAll('.arrival, .arrival-head, .access-panel, .signin-step, .otp-step, .automation-flight, .sample-sheet')]
       .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className));
     expect(overflow).toEqual([]);
   };
@@ -33,6 +33,11 @@ test('larger text fits the public pages, sample sheet and email code step', asyn
     const card = await page.locator('.access-panel').boundingBox();
     expect(mascot!.y).toBeGreaterThanOrEqual(card!.y);
   }
+  await page.setViewportSize({width:1024, height:600});
+  const scene = await page.locator('.access-art').boundingBox();
+  const sky = await page.locator('.access-sky').boundingBox();
+  expect(sky!.width).toBeGreaterThan(scene!.width * .6);
+  expect(sky!.width).toBeLessThanOrEqual(scene!.width);
   await email.fill('long-studio-name-for-a-compact-screen@example.test');
   await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
   await page.getByLabel('Sign-in code').fill('123');

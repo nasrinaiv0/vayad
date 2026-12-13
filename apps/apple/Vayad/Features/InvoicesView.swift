@@ -32,10 +32,14 @@ struct InvoicesView: View {
                         Text("All").tag(InvoiceStatus?.none)
                         ForEach(InvoiceStatus.allCases, id: \.self) { Text($0.label).tag(InvoiceStatus?.some($0)) }
                     }
-                } label: { Label("Filter", systemImage: filter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
+                } label: {
+                    Label("Filter", systemImage: filter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                        .symbolRenderingMode(.hierarchical)
+                }
+                .accessibilityValue(Text(filter?.label ?? "All"))
             }
             ToolbarItem(placement: .primaryAction) {
-                Button(action: onNewInvoice) { Label("New invoice", systemImage: "plus") }
+                Button(action: onNewInvoice) { Label("New invoice", systemImage: "doc.badge.plus").symbolRenderingMode(.hierarchical) }
             }
         }
         .refreshable { await store.load() }
@@ -74,7 +78,7 @@ struct InvoiceDetailView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack { Text("INVOICE").font(.headline.weight(.heavy)); Spacer(); Text(invoice.number).font(.caption.monospaced()).foregroundStyle(.secondary) }
+                    HStack { Text("Invoice").font(.headline); Spacer(); Text(invoice.number).font(.caption).fontDesign(.monospaced).foregroundStyle(.secondary) }
                     Text("Bill to").font(.caption).foregroundStyle(.secondary)
                     Text(invoice.clientName).font(.body.weight(.semibold))
                     ForEach(invoice.lines, id: \.self) { line in
@@ -88,14 +92,15 @@ struct InvoiceDetailView: View {
                         }
                     }
                     Divider()
-                    HStack { Text("Total").bold(); Spacer(); Text(Money.format(minor: invoice.totalMinor, currency: invoice.currency)).bold().monospacedDigit() }
+                    LabeledContent("Total", value: Money.format(minor: invoice.totalMinor, currency: invoice.currency))
+                        .font(.headline.monospacedDigit())
                 }
                 .padding(.vertical, 6)
             }
             Section("Payment") {
                 LabeledContent("Status") { StatusBadge(status: invoice.status) }
-                LabeledContent("Paid (verified)", value: Money.format(minor: invoice.paidMinor, currency: invoice.currency))
-                LabeledContent("Outstanding", value: Money.format(minor: invoice.outstandingMinor, currency: invoice.currency))
+                LabeledContent("Paid (verified)", value: Money.format(minor: invoice.paidMinor, currency: invoice.currency)).monospacedDigit()
+                LabeledContent("Outstanding", value: Money.format(minor: invoice.outstandingMinor, currency: invoice.currency)).monospacedDigit()
                 LabeledContent("Issued", value: Dates.long(invoice.issueDate))
                 LabeledContent("Due", value: Dates.long(invoice.dueDate))
                 LabeledContent("Delivery", value: invoice.delivery == "provider_accepted" ? "Accepted by email provider" : "Not sent")

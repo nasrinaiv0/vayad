@@ -7,6 +7,5 @@ export function DraftInProgress({onOpen}: {onOpen: () => void}) {
   return <button type="button" className="card resume" onClick={onOpen}>
     <span className="row-icon accent"><DispatchMark mode="folder"/></span>
     <span className="row-main"><strong>Continue your draft</strong><small><bdi>{draft.clientName || 'No client yet'}</bdi> · {draft.lines.length} {draft.lines.length === 1 ? 'item' : 'items'} · {draft.currency}</small></span>
-    <span className="chevron" aria-hidden="true"/>
   </button>;
 }

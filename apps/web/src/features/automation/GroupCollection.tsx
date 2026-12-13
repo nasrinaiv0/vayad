@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
-import {CalendarClock, CheckCheck, ChevronRight, FolderOpen, GitBranch, Mail, Phone, ReceiptText, Users, type LucideIcon} from 'lucide-react';
+import {CalendarClock, CheckCheck, FolderOpen, GitBranch, Mail, Phone, ReceiptText, Users, type LucideIcon} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
-import {Badge, ErrorState, Toggle} from '../../components/ui/primitives';
+import {Badge, ErrorState, Icon, Toggle} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {getJson} from '../../lib/api';
 import {useWorkspaceData} from '../../lib/workspace';
@@ -73,9 +73,8 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   };
   const change = (next:Draft) => {update(next); setDirty(true);};
   const node = (item:Node) => <button type="button" className={'flow-node flow-'+item.kind} aria-haspopup="dialog" onClick={()=>edit(item)}>
-    <span><item.icon size={19} aria-hidden="true"/></span>
+    <span><Icon as={item.icon} size={19}/></span>
     <span><strong>{item.title}</strong><small>{item.hint}</small></span>
-    <ChevronRight size={17} aria-hidden="true"/>
   </button>;
   const send = (i:number) => {
     const step = rule.steps[i]!;

@@ -1,71 +1,176 @@
 import SwiftUI
 
-/// Template catalog from the same entitlement-safe API as the web app. Premium designs are
-/// preview-only; free designs open their sample PDF.
+/// The native client can browse the public catalog. Applying a design needs a verified session.
 struct TemplatesView: View {
+    let onOpenDraft: () -> Void
     @State private var state: LoadState<TemplateCatalog> = .loading
     @State private var query = ""
     @State private var tier = "all"
     private let api = APIClient.live
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var columns: [GridItem] {
+        [GridItem(typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 150), spacing: 12)]
+    }
 
     var body: some View {
         ScrollView {
             StateView(state: state, loadingLabel: "Loading templates…", retry: load) { catalog in
                 VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("CATALOG TARGET").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                        Text("240+ Categories").font(.title2.bold())
-                        Text("2,400+ templates planned · \(catalog.templates.count) previews today, \(catalog.futureCount) in review")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(18)
-                    .background(.tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    Picker("Tier", selection: $tier) {
+                    Text("Explore invoice designs. Open a free template to see your draft options.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    let filter = Picker("Template type", selection: $tier) {
                         Text("All").tag("all"); Text("Free").tag("free"); Text("Premium").tag("premium")
                     }
-                    .pickerStyle(.segmented)
-                    LazyVGrid(columns: columns, spacing: 12) {
-                        ForEach(visible(catalog.templates)) { template in tile(template) }
+                    if typeSize.isAccessibilitySize {
+                        filter.pickerStyle(.menu)
+                    } else {
+                        filter.pickerStyle(.segmented)
+                    }
+                    let matches = visible(catalog.templates)
+                    if matches.isEmpty {
+                        ContentUnavailableView {
+                            Label("No matching templates", systemImage: "doc.text.magnifyingglass")
+                        } description: {
+                            Text("Try a different name or template ID.")
+                        } actions: {
+                            if !query.isEmpty || tier != "all" {
+                                Button("Clear filters") { query = ""; tier = "all" }
+                                    .buttonStyle(VayadActionStyle())
+                            }
+                        }
+                    } else {
+                        LazyVGrid(columns: columns, spacing: 12) {
+                            ForEach(matches) { template in
+                                NavigationLink(value: template) { tile(template) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityHint("Opens template details")
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal)
             }
         }
         .navigationTitle("Templates")
+        .navigationDestination(for: TemplateSelection.self) { template in
+            details(template)
+        }
         .searchable(text: $query, prompt: "Templates or template ID")
-        .task { await load() }
+        .task { if case .loading = state { await load() } }
         .refreshable { await load() }
     }
 
     private func visible(_ all: [TemplateSelection]) -> [TemplateSelection] {
-        all.filter { (tier == "all" || $0.tier == tier) && (query.isEmpty || ($0.name + " " + $0.id).localizedCaseInsensitiveContains(query)) }
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return all.filter { (tier == "all" || $0.tier == tier) && (term.isEmpty || ($0.name + " " + $0.id).localizedCaseInsensitiveContains(term)) }
     }
 
     @ViewBuilder private func tile(_ template: TemplateSelection) -> some View {
-        let content = VStack(alignment: .leading, spacing: 8) {
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.fill.tertiary)
-                .aspectRatio(0.8, contentMode: .fit)
-                .overlay(Image(systemName: "doc.richtext").font(.largeTitle).foregroundStyle(.secondary))
-            Text(template.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-            HStack(spacing: 4) {
-                Text(template.id).font(.caption.monospaced())
-                Text("·")
-                if template.tier == "premium" { Label("Premium", systemImage: "lock.fill").labelStyle(.titleAndIcon) } else { Text("Free") }
+        VStack(alignment: .leading, spacing: 8) {
+            TemplateArtwork(design: template.design)
+            Text(template.name).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            let code = Text(template.id).fontDesign(.monospaced)
+            let access = Group {
+                if template.tier == "free" { Text("Free") } else { Label("Premium", systemImage: "lock.fill").labelStyle(.titleAndIcon) }
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) { code; Text("·"); access }
+                VStack(alignment: .leading, spacing: 2) { code; access }
             }
             .font(.caption).foregroundStyle(.secondary)
         }
-        if template.tier == "free" {
-            Link(destination: api.baseURL.appending(path: "/api/v1/templates/\(template.id)/sample.pdf")) { content }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens the free sample PDF")
-        } else {
-            content.accessibilityHint("Preview only. Premium templates are locked.")
+        .accessibilityElement(children: .combine)
+    }
+
+    private func details(_ template: TemplateSelection) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(template.name).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                TemplateArtwork(design: template.design)
+                Text([template.id, template.design?.layout.capitalized].compactMap { $0 }.joined(separator: " · "))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                if template.tier == "free" {
+                    Text("Open the standard invoice draft with your current edits. To apply this design, sign in to Vayad on the web.")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Open invoice draft", systemImage: "square.and.pencil", action: onOpenDraft)
+                        .buttonStyle(VayadActionStyle(primary: true))
+                    Link(destination: api.baseURL.appending(path: "/api/v1/templates/\(template.id)/sample.pdf")) {
+                        Label("Download sample PDF", systemImage: "doc.text")
+                            .font(.callout).frame(minHeight: 44)
+                    }
+                    .foregroundStyle(.primary)
+                    .accessibilityHint("Opens an example with fictional details in your browser")
+                } else {
+                    Label("Premium · Preview only", systemImage: "lock.fill")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: 480, alignment: .leading)
+            .padding()
         }
+        .navigationTitle("Template details")
     }
 
     private func load() async {
-        do { state = .ready(try await api.get("/api/v1/templates")) } catch { state = .failed(error.localizedDescription) }
+        do {
+            let catalog: TemplateCatalog = try await api.get("/api/v1/templates")
+            if !Task.isCancelled { state = .ready(catalog) }
+        } catch {
+            if !Task.isCancelled { state = .failed(error.localizedDescription) }
+        }
+    }
+}
+
+/// A scaled layout sketch based on public catalog fields. It never reads the user's invoice.
+private struct TemplateArtwork: View {
+    let design: TemplateSelection.Design?
+
+    private var accent: Color? {
+        guard let hex = design?.accent, hex.count == 7, hex.first == "#",
+              let rgb = UInt32(hex.dropFirst(), radix: 16) else { return nil }
+        return Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255,
+                     blue: Double(rgb & 255) / 255)
+    }
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .fill(.fill.tertiary)
+            .aspectRatio(1.3, contentMode: .fit)
+            .overlay {
+                if let design, let accent {
+                    Canvas { context, size in
+                        // Use a 100 × 140 page at both thumbnail and detail sizes.
+                        let scale = min(size.width / 120, size.height / 164)
+                        context.translateBy(x: size.width / 2 - 50 * scale, y: size.height / 2 - 70 * scale)
+                        context.scaleBy(x: scale, y: scale)
+                        func block(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: Color) {
+                            context.fill(Path(CGRect(x: x, y: y, width: w, height: h)), with: .color(color))
+                        }
+                        let luxury = design.layout == "luxury"
+                        let serif = luxury || design.layout == "editorial"
+                        let line = Color.gray.opacity(0.28)
+                        block(0, 0, 100, 140, .white)
+                        block(0, 0, 100, luxury || design.layout == "geometric" ? 12 : 3,
+                              luxury ? .black.opacity(0.85) : accent)
+                        if design.layout == "sidebar" { block(0, 0, 7, 140, accent) }
+                        let heading = Text("Invoice")
+                            .font(.system(size: 12, weight: .semibold, design: serif ? .serif : .default))
+                            .foregroundColor(accent)
+                        context.draw(heading, at: CGPoint(x: 12, y: 19), anchor: .topLeading)
+                        block(12, 40, 34, 4, line)
+                        block(55, 40, 33, 4, line)
+                        block(12, 54, 76, 8, accent)
+                        for y: CGFloat in [70, 82, 94] {
+                            block(12, y, 42, 3, line)
+                            block(68, y, 20, 3, line)
+                        }
+                        block(55, 110, 33, 7, accent)
+                    }
+                } else {
+                    Image(systemName: "doc.richtext").font(.largeTitle).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityHidden(true)
     }
 }

@@ -1,21 +1,16 @@
-# Vayad frontend execution handoff for Claude Opus
+# Vayad frontend implementation requirements
 
-> **Owner update, 12 December 2026.** Codex takes over all responsibilities previously
-> assigned to Claude for the Vayad experience work, including web and native UI,
-> layouts, motion, accessibility, performance and testing. This assignment supersedes
-> the earlier Opus requirement for this work. Keep the design references, security and
-> release gates. Independent review still requires a different reviewer.
-> See the [active register](claude-completion-record.md#experience-checkpoint) for evidence and outstanding work.
+> **Owner decision, 13 December 2026.** Codex owns all Vayad implementation,
+> including every responsibility previously assigned to Claude. This covers
+> web, Apple and Android UI, design, motion, performance, testing, debugging,
+> engineering, documentation and remaining work. No Claude or Opus session
+> is required. Historical assignments and model requirements are superseded.
+> Independent review, security and release approvals remain separate.
+> See the [responsibility charter](../../AGENTS.md) and [current work record](claude-completion-record.md#13-december--codex-implementation-ownership).
 
-Use `codex/vayad-experience` on top of #24 for the current implementation. The original handoff below records the requirements and earlier owners.
+Use the requirements below on the local `codex/vayad-experience` branch. Earlier PR, routing, publication and executor instructions are historical. Check the current work record before treating an older unchecked item as missing.
 
-Use the existing [draft PR #22](https://github.com/nasrinaiv0/vayad/pull/22) and branch
-`claude/final-frontend-production-readiness`. The frontend baseline reviewed for this handoff
-was `01410f0a2b33c5d3d168d1b06cf8ffcb4c26c265` against `main` at
-`3675123652dadb5b34629d6a3d227ca5670bdd26`. Fetch the current heads before each slice. Record
-the actual Opus model, branch, commit, evidence and unresolved findings in the
-[completion record](claude-completion-record.md). Add new Codex work on the same commit to the
-[Codex implementation queue](codex-handoff.md).
+PR #22 at `01410f0a2b33c5d3d168d1b06cf8ffcb4c26c265` and PR #24 are source references. The current work is local on top of draft PR #26. Record the actual executor, branch, change, test results and unresolved findings in the [work record](claude-completion-record.md) and [implementation queue](codex-handoff.md).
 
 Read [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md), the
 [frontend quality standard](frontend-quality.md),
@@ -130,8 +125,6 @@ visual and accessibility review.
   verified native back behavior. Update acceptance in both themes at 320, 390, 430, 834,
   and 1440 pixels, landscape, split screen, text scaling, reduced motion/transparency,
   keyboard, and direct entry from Settings. Capture actual runtime evidence.
-  This Codex session has no authorized Claude Opus runner. Web and native UI remain assigned
-  to Claude Opus with a separate visual reviewer.
 - [ ] Initialize a new rule from `GET /api/v1/automation/group-collection/template` and
   render four offsets (−3, 0, 7, 30) in the rule's IANA zone. Preserve the behavior of
   existing saved custom rules. For owner/admin preview call
@@ -215,10 +208,9 @@ must never retry or carry the provider grant itself.
   run full browser CI. Compare the phone, tablet, desktop and supported native sizes with
   the checked-in visual criteria. Register screenshots, performance and accessibility
   observations against the commit tested. Preserve exact-head CI output and request a
-  separate Claude visual reviewer and independent Codex security/contract reviewer.
-- [ ] Commit coherent slices and push each to #22 with a short progress note and actual
-  CI. Use #24 for Codex backend fixes only. Keep the [Codex queue](codex-handoff.md) and
-  [Claude completion record](claude-completion-record.md) current. Release approvals
+  separate visual and security reviewers who did not implement the changes.
+- [ ] Commit coherent changes locally. Check publication authorization, branch and CI triggers before any remote update. Keep the [Codex queue](codex-handoff.md) and
+  [work record](claude-completion-record.md) current. Release approvals
   and acceptance are separate for draft web, full financial web, Apple and Android.
   Ship no feature activation, hosted migration, signing or production promotion from this handoff.
 
@@ -282,10 +274,9 @@ above the composer, safe areas and both themes with actual screenshots.
 ## December 9 master remediation follow-up
 
 The scheduler, quota recovery and collection monitoring update uses existing
-public API contracts. Continue the separate PR #22 UI work for complete
+public API contracts. Use the current branch for complete
 save/reopen, download and native PDF sharing, personal Home summary, and the
 five-destination Group Collection Studio with editable node dialogs. Preserve
 draft and provider-off states until their server capabilities are approved.
 The collection monitor credential and private heartbeat stay in operations.
-An authorized Claude Opus session and separate visual reviewer remain
-outstanding for this checkpoint. See the [release checklist](master-release-checklist.md).
+Independent visual review remains outstanding. See the [release checklist](master-release-checklist.md).

@@ -46,22 +46,22 @@ struct AssistantComposer: View {
                 .onSubmit(send)
                 .accessibilityLabel("Ask AI or create an invoice")
             if expanded {
-                HStack(spacing: 14) {
+                HStack(spacing: 8) {
                     createMenu
-                    Label { Text("Assistant ").foregroundStyle(.secondary) + Text("Offline").bold() } icon: {
+                    Label { Text("Assistant offline").fontWeight(.medium) } icon: {
                         Image("AriesBot").renderingMode(.template).resizable().frame(width: 20, height: 20).foregroundStyle(.tint)
                     }
                     .font(.subheadline)
-                    Spacer()
+                    Spacer(minLength: 0)
                     sendButton
                 }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(reduceMotion ? AnyTransition.identity : .offset(y: 4).combined(with: .opacity))
             }
         }
         .padding(.horizontal, 16).padding(.vertical, expanded ? 14 : 12)
         .modifier(ComposerSurface(expanded: expanded))
         .padding(.horizontal, 12).padding(.bottom, 6)
-        .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.82), value: expanded)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: expanded)
         .alert("Assistant", isPresented: Binding(get: { reply != nil }, set: { if !$0 { reply = nil } })) {
             Button("New invoice") { onNewInvoice() }
             Button("OK", role: .cancel) {}
@@ -72,19 +72,27 @@ struct AssistantComposer: View {
         Menu {
             Button("New invoice", systemImage: "doc.badge.plus", action: onNewInvoice)
             Button("Browse templates", systemImage: "square.stack", action: onTemplates)
-        } label: { Image(systemName: "plus").font(.title3) }
+        } label: {
+            Image(systemName: "plus").font(.title3.weight(.medium))
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
         .accessibilityLabel("Create")
     }
 
     private var sendButton: some View {
-        Button(action: send) {
-            Image(systemName: "arrow.up").font(.headline)
-                .frame(width: 34, height: 34)
-                .background(text.trimmingCharacters(in: .whitespaces).isEmpty ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.tint), in: Circle())
-                .foregroundStyle(text.trimmingCharacters(in: .whitespaces).isEmpty ? Color.secondary : Color.black)
+        let inactive = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return Button(action: send) {
+            Image(systemName: "paperplane.fill").font(.body.weight(.medium))
+                .padding(7)
+                .frame(minWidth: 34, minHeight: 34)
+                .background(inactive ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.tint), in: Circle())
+                .foregroundStyle(inactive ? Color.secondary : Color.black)
+                .scaleEffect(inactive && !reduceMotion ? 0.94 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: inactive)
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+        .disabled(inactive)
         .accessibilityLabel("Send")
         .sensoryFeedback(.impact(weight: .light), trigger: reply)
     }

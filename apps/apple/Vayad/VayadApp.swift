@@ -12,6 +12,7 @@ struct VayadApp: App {
             ProtectedAppScene {
                 RootView().task { await workspace.load() }
             }
+                .fontDesign(.rounded)
                 .environment(appLock)
                 .environment(workspace)
                 .environment(draft)
@@ -23,6 +24,7 @@ struct VayadApp: App {
         #if os(macOS)
         Settings {
             ProtectedAppScene { NavigationStack { SettingsView() } }
+                .fontDesign(.rounded)
                 .frame(minWidth: 520, minHeight: 560)
                 .environment(appLock)
                 .environment(workspace)

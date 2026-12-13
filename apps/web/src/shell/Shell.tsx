@@ -111,6 +111,8 @@ const refractionSupported = typeof navigator !== 'undefined' && 'userAgentData' 
   && typeof CSS !== 'undefined' && CSS.supports('backdrop-filter', 'url(#a) blur(1px)');
 
 export function Dock({active, onSelect}: {active: Tab; onSelect: (tab: Tab) => void}) {
+  // Tapping the current destination again replays only its glyph, keeping the button focused.
+  const [replay, setReplay] = useState(0);
   return <nav className={'dock' + (refractionSupported ? ' refracts' : '')} aria-label="Primary" style={{'--index': TABS.indexOf(active), '--tabs': TABS.length} as CSSProperties}>
     {refractionSupported && <svg className="dock-lens" aria-hidden="true" focusable="false" width="0" height="0">
       {/* Procedural noise only (no image URL, so the production CSP is untouched): a soft, low-frequency
@@ -121,8 +123,11 @@ export function Dock({active, onSelect}: {active: Tab; onSelect: (tab: Tab) => v
       </filter>
     </svg>}
     <span className="dock-thumb" aria-hidden="true"/>
-    {TABS.map(tab => <button type="button" key={tab} aria-label={tab} title={tab} aria-current={active === tab ? 'page' : undefined} onClick={() => onSelect(tab)}>
-      <span className="dock-icon">{ICONS[tab]()}</span>
+    {TABS.map(tab => <button type="button" key={tab} aria-label={tab} title={tab} aria-current={active === tab ? 'page' : undefined} onClick={() => {
+        if (active === tab) setReplay(value => value + 1);
+        onSelect(tab);
+      }}>
+      <span className="dock-icon" key={active === tab ? replay : 0}>{ICONS[tab]()}</span>
     </button>)}
   </nav>;
 }

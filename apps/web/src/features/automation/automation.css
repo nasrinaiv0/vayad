@@ -20,11 +20,11 @@
   padding: clamp(14px,2vw,28px); background: var(--surface-2);
   border-radius: var(--radius-lg); background-image: radial-gradient(var(--hairline-strong) .8px, transparent .9px); background-size: 16px 16px;
 }
-.flow-title h2 { font-weight: 800; font-size: 1.25rem; overflow-wrap: anywhere; }
+.flow-title h2 { font-weight: var(--weight-heading); font-size: 1.25rem; overflow-wrap: anywhere; }
 .flow-canvas > p { color: var(--text-2); font-size: .9rem; margin: 8px 0 22px; }
 .flow-path, .flow-branches > div { display: grid; justify-items: center; align-content: start; gap: 20px; grid-template-columns: minmax(0,1fr); }
 .flow-node {
-  position: relative; text-align: start; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; width: min(100%,25rem);
+  position: relative; text-align: start; display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 12px; width: min(100%,25rem);
   background: var(--surface); border-radius: 16px; border: 0; padding: 13px 14px;
   box-shadow: 0 2px 4px var(--hairline); transition: transform var(--dur-fast), box-shadow var(--dur-fast);
 }
@@ -36,7 +36,6 @@
 .flow-decision > span:first-child { color: var(--warning); background: var(--warning-bg); }
 .flow-node strong, .flow-node small { display: block; overflow-wrap: anywhere; }
 .flow-node small { font-size: .8125rem; margin-top: 2px; color: var(--muted); }
-.flow-node > svg { color: var(--muted); }
 .flow-node + .flow-node::before, .flow-branches::before, .flow-branches b::after {
   content: ''; position: absolute; top: -20px; left: 50%; width: 1px; height: 20px; background: var(--connector);
 }
@@ -47,7 +46,7 @@
 .node-fields label:not(.field) { display: flex; align-items: center; gap: 10px; min-height: 44px; overflow-wrap: anywhere; }
 .node-fields input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--positive); flex-shrink: 0; }
 .scope-list { gap: 0; }
-.scope-list legend { font-weight: 750; }
+.scope-list legend { font-weight: var(--weight-heading); }
 @media (min-width: 1024px) { .collection-layout { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
 @media (min-width: 650px) {
   .flow-branches { grid-template-columns: repeat(2,minmax(0,1fr)); }

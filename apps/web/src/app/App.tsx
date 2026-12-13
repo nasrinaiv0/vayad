@@ -225,7 +225,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
       view = <Landing signIn={route.view === 'signin'} signedIn={!!user} onNewInvoice={() => startDraft('blank')}/>;
       break;
     case 'automation': view = <Automation owner={demoActive ? null : user?.id ?? null} onOpen={open}/>; break;
-    case 'home': view = <Home personal={!!user && !demoActive} demoActive={demoActive} workspaceLabel={workspaceLabel} onSwitchWorkspace={() => setAccount('switch')} onNewInvoice={() => startDraft('blank')} onOpen={open}/>; break;
+    case 'home': view = <Home owner={demoActive ? null : user?.id ?? null} onSignIn={() => setAccount('signin')} demoActive={demoActive} workspaceLabel={workspaceLabel} onSwitchWorkspace={() => setAccount('switch')} onNewInvoice={() => startDraft('blank')} onOpen={open}/>; break;
     case 'invoices': view = <InvoiceList key={listVisit} filter={route.filter} position={invoiceList} demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
     case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={!demoActive}
       onRecurring={id => { setRecurringSourceId(id); open({view:'settings', section:'recurring'}); }}/>; break;

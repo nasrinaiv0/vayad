@@ -1,6 +1,10 @@
 import {test, expect, type Page} from '@playwright/test';
 import {continueSteps} from './helpers';
 
+// Intercept the same modules both on the Vite dev server and in a production build.
+const entryModule = /\/(?:main\.tsx|assets\/index-[\w-]+\.js)(?:\?.*)?$/;
+const introModule = /\/(?:IntroScene\.tsx|assets\/IntroScene-[\w-]+\.js)(?:\?.*)?$/;
+
 // The startup intro is a preference the default storage state turns off; these tests turn it on.
 const withIntro = (page: Page) => page.addInitScript(() => {
   if (!sessionStorage.getItem('vayad.test.prefs')) {
@@ -46,7 +50,7 @@ test('a slow app launch shows the same readable brand before and after React sta
   await page.emulateMedia({reducedMotion: 'reduce'});
   let release!: () => void;
   const hold = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/main.tsx*', async route => { await hold; await route.continue(); });
+  await page.route(entryModule, async route => { await hold; await route.continue(); });
   let releaseApi!: () => void;
   const delayed = new Promise<void>(resolve => { releaseApi = resolve; });
   await page.route('**/api/v1/capabilities', async route => { await delayed; await route.continue(); });
@@ -82,7 +86,7 @@ test('system reduced motion bypasses optional startup art', async ({page}) => {
   await withIntro(page);
   await page.emulateMedia({reducedMotion:'reduce'});
   const scenes: string[] = [];
-  page.on('request', request => { if (request.url().includes('IntroScene.tsx')) scenes.push(request.url()); });
+  page.on('request', request => { if (introModule.test(request.url())) scenes.push(request.url()); });
   await page.goto('/#home');
   await expect(page.getByRole('heading', {name:'Home'})).toBeVisible();
   expect(scenes).toEqual([]);
@@ -165,7 +169,7 @@ for (const input of ['tap', 'keyboard']) {
     await withIntro(page);
     let release!: () => void;
     const deferred = new Promise<void>(resolve => { release = resolve; });
-    await page.route('**/IntroScene.tsx*', async route => { await deferred; await route.continue(); });
+    await page.route(introModule, async route => { await deferred; await route.continue(); });
     await page.goto('/#home', {waitUntil:'domcontentloaded'});
     const cover = page.getByRole('button', {name: 'Skip opening animation'});
     try {

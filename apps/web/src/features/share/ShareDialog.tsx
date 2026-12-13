@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useState, type ReactNode} from 'react';
 import {Copy, Ellipsis, FileText, Mail, MessageCircle, Printer, Send} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, type IconType} from '../../components/ui/primitives';
@@ -12,6 +12,7 @@ interface ShareDialogProps {
   text: string;
   /** When the document is not on this page (e.g. a list row), the PDF action opens it instead of printing. */
   onOpenDocument?: () => void;
+  draftDownload?: ReactNode;
 }
 
 /** The approved public address of Vayad: Telegram requires a link, and it must never be localhost or a preview URL. */
@@ -51,11 +52,11 @@ export function printDocument(fileName: string): void {
 }
 
 /**
- * Share sheet with truthful outcomes. The document leaves the device only as a PDF the person saves
- * from the print dialog; messaging apps receive a plain-text summary. Opening another app is never
+ * Browser print and an optional draft download are separate from sharing a plain-text summary.
+ * Messaging apps receive only that summary. Opening another app is never
  * recorded as "sent" or "delivered".
  */
-export function ShareDialog({open, onClose, fileName, subtitle, subject, text, onOpenDocument}: ShareDialogProps) {
+export function ShareDialog({open, onClose, fileName, subtitle, subject, text, onOpenDocument, draftDownload}: ShareDialogProps) {
   const [message, setMessage] = useState('');
   const canShare = typeof navigator.share === 'function';
   const encoded = encodeURIComponent(text);
@@ -103,6 +104,7 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
           <Icon as={Printer} size={18}/>Save as PDF or print
         </button>
         <p className="fine-print">Opens your device’s print dialog for the document on this page. Choose “Save as PDF” to keep or attach the file.</p></>}
+    {draftDownload}
     <hr/>
     <p className="field-label" id="share-using">Send a text summary</p>
     <ul className="share-grid" aria-labelledby="share-using">

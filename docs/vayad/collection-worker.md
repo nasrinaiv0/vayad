@@ -43,7 +43,7 @@ The proposed `control_collection_assignment` RPC takes five arguments.
 `p_workspace` and `p_assignment` are scoped IDs, `p_command` is a UUID reused
 only for the same request, `p_action` is `pause`, `resume` or `stop`, and
 `p_expected_status` is `active` or `paused`. It returns the committed status
-for that command. Claude can call it with the active Supabase session after
+for that command. The client can call it with the active Supabase session after
 schema acceptance. Refresh on SQLSTATE `23514` and show owner review when
 resumption is blocked. SQLSTATE `42501` rejects an unauthorized or revoked
 session. Stop cancels undispatched jobs and preserves delivery evidence.
