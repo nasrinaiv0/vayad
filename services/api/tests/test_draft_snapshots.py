@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from services.api.designs import BUILT_IN
 from services.api.draft_snapshots import (
     DraftContent,
     create_snapshot,
@@ -68,6 +69,36 @@ def test_prepared_logo_round_trips_byte_for_byte() -> None:
     restored = restore_snapshot(*encode_snapshot(create_snapshot(content)))
     assert restored.content.presentation is not None
     assert restored.content.presentation.logo_png == logo_url
+
+
+def test_catalog_choice_changes_retry_identity_but_preserves_historical_digest_and_totals() -> None:
+    def snapshot(**presentation: object) -> tuple[str, str]:
+        data = payload() | {"presentation": {"sender_label": "Studio", **presentation}}
+        return encode_snapshot(create_snapshot(DraftContent.model_validate(data)))
+
+    original = snapshot()
+    # Digest from before catalog bindings were supported. Old retries must remain idempotent.
+    assert original[1] == "3d8a7e27fef134bd3cfeae59d68c65fbb3aae98402050ef85e617d88b6b6edf3"
+    assert snapshot(catalog_template=None) == original
+    digests = {original[1]}
+    for orientation in ("portrait", "landscape"):
+        choice = {"id": "VAY-090", "orientation": orientation}
+        text, digest = snapshot(catalog_template=choice)
+        restored = restore_snapshot(text, digest)
+        assert restored.totals == restore_snapshot(*original).totals
+        assert restored.content.presentation is not None
+        assert restored.content.presentation.model_dump()["catalog_template"] == choice
+        assert encode_snapshot(restored) == (text, digest)
+        digests.add(digest)
+    assert len(digests) == 3
+
+
+def test_custom_design_and_catalog_template_are_mutually_exclusive() -> None:
+    with pytest.raises(ValueError, match="one invoice design"):
+        DraftContent.model_validate(payload() | {"presentation": {
+            "design": BUILT_IN["imperial"].model_dump(),
+            "catalog_template": {"id": "VAY-001", "orientation": "portrait"},
+        }})
 
 
 @pytest.mark.parametrize("extra", [

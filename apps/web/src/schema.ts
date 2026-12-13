@@ -1183,6 +1183,19 @@ export interface components {
              */
             source: "openrouter" | "built_in";
         };
+        /**
+         * DraftCatalogTemplate
+         * @description Only the catalog identity and page orientation belong to a saved draft.
+         */
+        DraftCatalogTemplate: {
+            /** Id */
+            id: string;
+            /**
+             * Orientation
+             * @enum {string}
+             */
+            orientation: "portrait" | "landscape";
+        };
         /** DraftContent */
         DraftContent: {
             /** Client Name */
@@ -1291,6 +1304,7 @@ export interface components {
         };
         /** DraftPresentation */
         DraftPresentation: {
+            catalog_template?: components["schemas"]["DraftCatalogTemplate"] | null;
             design?: components["schemas"]["TemplateSpec"] | null;
             /**
              * Logo Png

@@ -7,7 +7,7 @@ struct InvoicesView: View {
     @State private var filter: InvoiceStatus?
 
     var body: some View {
-        StateView(state: store.state, retry: { await store.load() }) { data in
+        StateView(state: store.state, loadingLabel: "Loading invoices…", retry: { await store.load() }) { data in
             List {
                 Section { FictionalTag() }
                 ForEach(filtered(data.invoices)) { invoice in

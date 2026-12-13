@@ -77,11 +77,15 @@ struct FictionalTag: View {
 
 struct StateView<Value, Content: View>: View {
     let state: LoadState<Value>
+    let loadingLabel: LocalizedStringKey
     var retry: () async -> Void = {}
     @ViewBuilder let content: (Value) -> Content
     var body: some View {
         switch state {
-        case .loading: ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 240)
+        case .loading:
+            ProgressView(loadingLabel)
+                .progressViewStyle(DocumentLoadingStyle())
+                .frame(maxWidth: .infinity, minHeight: 240)
         case .empty:
             ContentUnavailableView("Nothing here yet", systemImage: "tray",
                                    description: Text("Issued invoices appear here once issuance is enabled for your workspace."))

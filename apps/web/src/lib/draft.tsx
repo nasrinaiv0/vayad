@@ -6,6 +6,7 @@ import {isDraftLogo} from './draftLogo';
 import {profileKey} from './profile';
 import {currencyDigits, isDraftCurrency, LEGACY_DRAFT_CURRENCIES} from './markets';
 import {isSnapshotFields, snapshotFields, type SnapshotFields} from './snapshotFields';
+import {isCatalogTemplate, type CatalogTemplate} from './catalogTemplate';
 
 export type Totals = components['schemas']['InvoiceTotals'];
 export type DraftCurrency = HomeCurrency;
@@ -29,6 +30,7 @@ export interface Draft {
   termsDays: number;
   notes: string;
   lines: DraftLine[];
+  catalogTemplate?: CatalogTemplate;
   snapshot?: SnapshotFields;
   cloud?: {id: string; savedContent: string};
   pendingSave?: PendingDraftSave;
@@ -68,7 +70,7 @@ export function blankDraft(currency: DraftCurrency, termsDays: number): Draft {
 
 function isDraftDirty(draft: Draft, currency: DraftCurrency, termsDays: number): boolean {
   const [first] = draft.lines;
-  return Boolean(draft.snapshot || draft.cloud || draft.pendingSave || draft.legacy) || draft.currency !== currency || draft.clientName !== '' || draft.notes !== '' ||
+  return Boolean(draft.catalogTemplate || draft.snapshot || draft.cloud || draft.pendingSave || draft.legacy) || draft.currency !== currency || draft.clientName !== '' || draft.notes !== '' ||
     draft.issueDate !== today() || draft.termsDays !== termsDays || draft.lines.length !== 1 ||
     !first || first.description !== '' || first.quantity !== '1' || !/^0(?:\.0+)?$/.test(first.unit_price) || first.unit !== '' || Boolean(first.discount_amount || first.tax_inclusive) ||
     first.discount_percent !== '0' || first.tax_percent !== '0';
@@ -112,6 +114,7 @@ export function parseDraft(value: unknown): Draft | null {
     termsDays: typeof value.termsDays === 'number' && [0, ...PAYMENT_TERMS].includes(value.termsDays) ? value.termsDays : 30,
     notes: typeof value.notes === 'string' ? limitCharacters(value.notes, 1000) : '',
     lines,
+    ...(isCatalogTemplate(value.catalogTemplate) ? {catalogTemplate: value.catalogTemplate} : {}),
     ...(isSnapshotFields(value.snapshot) ? {snapshot: snapshotFields(value.snapshot)} : {}),
     ...(value.legacy === true ? {legacy: true} : {}),
     ...(typeof value.printedTerms === 'string' ? {printedTerms: limitCharacters(value.printedTerms, 1000)} : {}),

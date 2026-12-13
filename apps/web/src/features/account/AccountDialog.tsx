@@ -74,7 +74,7 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
         {user && <li><button type="button" className="account-action danger" disabled={busy} onClick={() => void logout()}><Icon as={LogOut} size={18}/>Log out</button></li>}
       </ul>
       {!privateStorageConfigured && <p className="fine-print">Sign-in isn't configured in this build.</p>}
-      <div className="account-brand"><img src="/branding/original/stores/google-play-512.png" alt="Vayad app icon" width={28} height={28}/><span>Vayad · draft workspace</span></div>
+      <div className="account-brand"><img src="/vayad-dispatch.svg" alt="Vayad app icon" width={28} height={28}/><span>Vayad · draft workspace</span></div>
     </>}
     {!signingIn && <p role="status" className="field-hint">{message}</p>}
   </Dialog>;

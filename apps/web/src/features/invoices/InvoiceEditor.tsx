@@ -1,3 +1,6 @@
+import {DispatchMark} from '../../components/ui/DispatchMark';
+import {catalogTemplateFor} from '../../lib/catalogTemplate';
+import {InvoiceSchedule} from '../automation/InvoiceSchedule';
 import {useEffect, useId, useRef, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ChevronRight, CloudUpload, FileText, Plus, Printer, Share2, Trash} from 'lucide-react';
@@ -47,14 +50,15 @@ export function draftPaperLines(draft: Draft, totals: TotalsState): PaperLine[] 
   }));
 }
 
-export function InvoiceEditor({user, clientNames, sellerName, personalBranding}: {
-  user: User | null; clientNames: readonly string[]; sellerName: string; personalBranding: boolean;
+export function InvoiceEditor({user, clientNames, sellerName, personalBranding, onRecurring}: {
+  user: User | null; clientNames: readonly string[]; sellerName: string; personalBranding: boolean; onRecurring: (id: string) => void;
 }) {
   const {draft, addLine, saveState, draftLogo} = useDraft();
   const {capabilities} = useWorkspaceData();
   const {state: profileState} = useProfile();
   const profile = personalBranding && profileState.status === 'ready' ? profileState.profile : null;
-  const fields: SnapshotFields = draft.snapshot ?? {
+  const template = catalogTemplateFor(draft);
+  const sourceFields: SnapshotFields = draft.snapshot ?? {
     sender: {...emptyParty, name: profile?.name || sellerName, address: profile?.address ?? '',
       email: profile?.email ?? '', phone: profile?.phone ?? '', tax_id: profile?.taxId ?? '', website: profile?.website ?? ''},
     presentation: {sender_label: profile?.name || sellerName, tagline: profile?.tagline ?? '',
@@ -64,6 +68,11 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding}:
       profile.accountNumber && 'Account no.: ' + profile.accountNumber,
     ].filter(Boolean).join('\n') || null : null,
   };
+  const fields: SnapshotFields = template ? {...sourceFields, presentation: {
+    sender_label: sellerName, tagline: '', ...sourceFields.presentation, design: null,
+    catalog_template: {id: template.id, orientation: template.orientation},
+  }} : sourceFields;
+  const savedSource = user && capabilities?.complete_drafts_configured && !draft.pendingSave ? draft.cloud?.id : undefined;
   const sellerLogo = useDraftLogoUrl(draft.snapshot ? draft.snapshot.presentation?.logo_png ?? '' : personalBranding ? draftLogo : '');
   const {state: totals, retry} = useDraftTotals(draft);
   const [details, setDetails] = useState(false);
@@ -82,11 +91,14 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding}:
   }
 
   return <section className="editor" aria-labelledby="editor-title">
-    <PageHeader title={draft.cloud ? "Saved draft" : "New invoice"} subtitle={<span role="status">Draft · {saveState === 'saving' ? 'Saving…' : saveState === 'unavailable' ? 'Not saved on this device' : 'Changes saved locally'}</span>}/>
+    <PageHeader title={draft.cloud ? "Saved draft" : "New invoice"} subtitle={<span role="status" className="draft-save-state">
+      {saveState === 'saved' ? <DispatchMark mode="fold"/> : saveState === 'saving' ? <DispatchMark mode="plane"/> : null}
+      Draft · {saveState === 'saving' ? 'Saving…' : saveState === 'unavailable' ? 'Not saved on this device' : 'Changes saved locally'}</span>}/>
     <h2 id="editor-title" className="visually-hidden">Invoice draft</h2>
     {draft.legacy && <p className="card panel-card">This older record contains only the currency, quantities and prices. Review and complete its missing details before saving a new draft.</p>}
     <div className="editor-grid">
       <div className="editor-form">
+        {template && <p className="field-hint">{template.name} · {template.orientation === 'portrait' ? 'Portrait' : 'Landscape'}</p>}
         <button type="button" className="card bill-to" onClick={() => setDetails(true)}>
           {/* The accessible name is the visible text (WCAG 2.5.3), introduced as "Invoice details". */}
           <span className="bill-to-text">
@@ -124,6 +136,8 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding}:
           {totals.status === 'invalid' && <p role="alert" className="inline-error">{totals.message}</p>}
           {totals.status === 'error' && <p role="alert" className="inline-error">{totals.message} <button type="button" className="link-button" onClick={retry}>Retry</button></p>}
         </div>
+        {template && <InvoiceSchedule draft={draft} due={due} templateName={template.name}
+          {...(savedSource ? {onRecurring: () => onRecurring(savedSource)} : {})}/>}
         <button type="button" className="button primary block" disabled={!ready} onClick={() => setReview(true)}>Review &amp; finalize</button>
         {user && draft.cloud && capabilities?.draft_privacy_configured === true && !ready &&
           <button type="button" className="button secondary block" onClick={() => setReview(true)}>Manage saved draft</button>}
@@ -133,14 +147,14 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding}:
       <aside className="editor-preview desk-only-block" aria-label="Live preview">
         <div className="card preview-card">
           <p className="block-title">Live preview</p>
-          <DesignedPaper source={draft} branded={personalBranding} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency}
+          <DesignedPaper source={draft} fields={fields} branded={personalBranding} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency}
             issueDate={draft.issueDate} dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null}
             discount={ready?.discount_total ?? null} beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
         </div>
       </aside>
     </div>
 
-    <DetailsDialog open={details} onClose={() => setDetails(false)} clientNames={clientNames} due={due} fields={fields} extended={capabilities?.complete_drafts_configured === true || Boolean(draft.snapshot)}/>
+    <DetailsDialog open={details} onClose={() => setDetails(false)} clientNames={clientNames} due={due} fields={fields} extended={!!template || capabilities?.complete_drafts_configured === true || Boolean(draft.snapshot)}/>
     {editingIndex >= 0 && <LineDialog index={editingIndex} onClose={() => setEditing(null)} total={ready?.lines[editingIndex]?.total} totals={totals}/>}
     <ReviewDialog open={review} onClose={() => setReview(false)} draft={draft} totals={totals} user={user} sellerName={sellerName} sellerLogo={sellerLogo} branded={personalBranding} due={due}
       fields={fields} completeEnabled={capabilities?.complete_drafts_configured === true}
@@ -296,13 +310,11 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
           remember(working);
         }
         setSaved(true);
-        setStatus('');
-        toast('Draft saved to your workspace');
+        setStatus('Draft saved to your workspace');
       } else if (action === 'save' && legacySave) {
         await saveDraft(user.id, id.current, draft, controller.signal);
         if (controller.signal.aborted) return;
-        setStatus('');
-        toast('Draft saved to your workspace');
+        setStatus('Draft saved to your workspace');
         id.current = crypto.randomUUID();
       }
     } catch (error) {
@@ -322,7 +334,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
   }
   return <Dialog open={open} onClose={close} title="Review draft" busy={saving} size="lg"
     description="Review this estimate before sharing or saving it. Numbered invoice issuance is unavailable.">
-    <DesignedPaper source={draft} branded={branded} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency} issueDate={draft.issueDate}
+    <DesignedPaper source={draft} fields={fields} branded={branded} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency} issueDate={draft.issueDate}
       dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
       beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
     <div className="button-row stretch">
@@ -346,6 +358,8 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
           {confirmation === 'delete' ? 'Confirm deletion' : 'Replace with latest revision'}</button>
       </div>
     </div>}
-    <p role="status" className="field-hint">{status}</p>
+    <p role="status" className="field-hint draft-save-state">
+      {saved && <DispatchMark mode="fold"/>}{status}
+    </p>
   </Dialog>;
 }

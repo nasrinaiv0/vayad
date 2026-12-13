@@ -2,7 +2,6 @@ import {useState} from 'react';
 import {Copy, Ellipsis, FileText, Mail, MessageCircle, Printer, Send} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, type IconType} from '../../components/ui/primitives';
-import {useToast} from '../../components/ui/Toast';
 
 interface ShareDialogProps {
   open: boolean;
@@ -58,7 +57,6 @@ export function printDocument(fileName: string): void {
  */
 export function ShareDialog({open, onClose, fileName, subtitle, subject, text, onOpenDocument}: ShareDialogProps) {
   const [message, setMessage] = useState('');
-  const toast = useToast();
   const canShare = typeof navigator.share === 'function';
   const encoded = encodeURIComponent(text);
   const file = safeFileName(fileName) + '.pdf';
@@ -66,8 +64,7 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      setMessage('');
-      toast('Summary copied');
+      setMessage('Summary copied');
     } catch {
       setMessage('Copy is unavailable on this device.');
     }
@@ -85,13 +82,13 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
     window.setTimeout(() => printDocument(fileName), 50);
   }
 
-  const destinations: Array<{label: string; icon: IconType; tone: string; href?: string; onClick?: () => void; disabled?: boolean}> = [
+  const destinations: Array<{label: string; icon: IconType; tone: string; href?: string; onClick?: () => void}> = [
     {label: 'Email', icon: Mail, tone: 'blue', href: `mailto:?subject=${encodeURIComponent(subject)}&body=${encoded}`},
     {label: 'WhatsApp', icon: MessageCircle, tone: 'green', href: `https://wa.me/?text=${encoded}`},
     {label: 'Telegram', icon: Send, tone: 'sky', href: `https://t.me/share/url?url=${encodeURIComponent(PUBLIC_URL)}&text=${encoded}`},
     {label: 'Copy summary', icon: Copy, tone: 'gray', onClick: () => void copy()},
-    {label: 'More', icon: Ellipsis, tone: 'gray', onClick: () => void shareNative(), disabled: !canShare},
   ];
+  if (canShare) destinations.push({label: 'More', icon: Ellipsis, tone: 'gray', onClick: () => void shareNative()});
 
   return <Dialog open={open} onClose={() => { setMessage(''); onClose(); }} title="Share invoice" size="md">
     <div className="share-file">
@@ -112,7 +109,7 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
       {destinations.map(item => <li key={item.label}>
         {item.href
           ? <a className="share-target" href={item.href} target={item.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer"><span className={'share-icon tone-' + item.tone}><Icon as={item.icon} size={22}/></span>{item.label}</a>
-          : <button type="button" className="share-target" onClick={item.onClick} disabled={item.disabled}><span className={'share-icon tone-' + item.tone}><Icon as={item.icon} size={22}/></span>{item.label}</button>}
+          : <button type="button" className="share-target" onClick={item.onClick}><span className={'share-icon tone-' + item.tone}><Icon as={item.icon} size={22}/></span>{item.label}</button>}
       </li>)}
     </ul>
     <p role="status" className="field-hint">{message}</p>

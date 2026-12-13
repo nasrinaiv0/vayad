@@ -1,12 +1,10 @@
+import {DispatchMark} from '../../components/ui/DispatchMark';
 import {lazy, Suspense, useCallback, useEffect, useState} from 'react';
+import {useMediaQuery} from '../../lib/media';
 import {usePreferences} from '../../lib/preferences';
 
-/** The scene and its channel logos load only when the intro will actually play. */
-function SkipUnavailableScene({onDone}: {onDone: () => void}) {
-  useEffect(onDone, [onDone]);
-  return <></>;
-}
-const IntroScene = lazy(() => import('./IntroScene').catch(() => ({default: SkipUnavailableScene})));
+// Keep the optional illustration and its motion off the normal launch path.
+const IntroScene = lazy(() => import('./IntroScene').catch(() => ({default: () => <></>})));
 const SEEN_KEY = 'vayad.intro.seen';
 let shownThisLoad = false;
 
@@ -15,23 +13,40 @@ function alreadySeen(): boolean {
   try { return sessionStorage.getItem(SEEN_KEY) === '1'; } catch { return false; }
 }
 
-/** Startup intro gate: plays once per browser session when Settings › Motion & sound allows it. */
-export function Intro() {
+/** Decide once for this workspace visit. The app renders in place of the intro after dismissal. */
+export function useIntro(enabled: boolean) {
   const [prefs] = usePreferences();
-  const [playing, setPlaying] = useState(() => prefs.intro && !prefs.reduceMotion && !alreadySeen());
-  const done = useCallback(() => setPlaying(false), []);
+  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const [pending, setPending] = useState(() => !alreadySeen());
+  const done = useCallback(() => setPending(false), []);
+  const allowed = prefs.intro && !prefs.reduceMotion && !reduced;
 
-  // The session's first load decides; later loads in the same session never play it.
   useEffect(() => {
+    if (!enabled || !pending) return;
     shownThisLoad = true;
     try { sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* the in-memory flag still applies */ }
-  }, []);
+    if (!allowed) done();
+  }, [enabled, pending, allowed, done]);
 
-  if (!playing) return null;
-  return <Suspense fallback={<Cover onDone={done}/>}><IntroScene onDone={done}/></Suspense>;
+  return {playing: enabled && pending && allowed, done};
 }
 
-function Cover({onDone}: {onDone: () => void}) {
+/** Match the static index.html status so the wordmark stays put across startup phases. */
+function Brand({flight = false}: {flight?: boolean}) {
+  return <div className="boot-brand" role="status">
+    <div className="boot-name">
+      <img className="boot-logo" src="/vayad-dispatch.svg" width="64" height="64" alt=""/>
+      <strong><span className="visually-hidden">Opening </span>Vayad</strong>
+    </div>
+    <span className="boot-track" aria-hidden="true">{flight && <DispatchMark mode="flight"/>}</span>
+  </div>;
+}
+
+export function Boot() {
+  return <main className="boot"><Brand/></main>;
+}
+
+export function Intro({onDone}: {onDone: () => void}) {
   useEffect(() => {
     const skip = (event: KeyboardEvent) => {
       event.preventDefault();
@@ -39,11 +54,15 @@ function Cover({onDone}: {onDone: () => void}) {
       onDone();
     };
     window.addEventListener('keydown', skip, true);
-    const timeout = window.setTimeout(onDone, 2500);
+    // One deadline for both the fallback and the scene. A slow illustration never delays entry.
+    const timeout = window.setTimeout(onDone, 1350);
     return () => { window.removeEventListener('keydown', skip, true); window.clearTimeout(timeout); };
   }, [onDone]);
-  return <button className="intro-cover" type="button" onClick={onDone} aria-label="Skip opening animation">
-    <img width="64" height="64" src="/branding/original/stores/google-play-512.png" alt=""/>
-    <strong>Vayad</strong><span>Tap to skip</span>
-  </button>;
+
+  // Skip on click, not pointerdown, so the same tap cannot reach a control on the next page.
+  return <main className="boot intro" onClick={onDone}>
+    <Suspense fallback={null}><IntroScene/></Suspense>
+    <Brand flight/>
+    <button className="intro-skip" type="button" aria-label="Skip opening animation">Skip</button>
+  </main>;
 }

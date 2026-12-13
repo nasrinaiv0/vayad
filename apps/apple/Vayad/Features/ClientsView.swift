@@ -6,7 +6,7 @@ struct ClientsView: View {
     @State private var query = ""
 
     var body: some View {
-        StateView(state: store.state, retry: { await store.load() }) { data in
+        StateView(state: store.state, loadingLabel: "Loading clients…", retry: { await store.load() }) { data in
             List {
                 Section { FictionalTag() }
                 ForEach(data.clients.filter { query.isEmpty || ($0.name + " " + $0.email).localizedCaseInsensitiveContains(query) }) { client in

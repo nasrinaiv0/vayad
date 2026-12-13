@@ -1,27 +1,48 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState, type RefObject} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {ArrowDownUp, Copy, EllipsisVertical, Eye, FilePen, FileText, Plus, Share2} from 'lucide-react';
-import {Chips, EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, SearchField} from '../../components/ui/primitives';
-import {addDays, useDraft, type Draft} from '../../lib/draft';
+import {ArrowDownUp, ChevronDown, Copy, EllipsisVertical, Eye, FileText, Plus, Share2} from 'lucide-react';
+import {EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, SearchField} from '../../components/ui/primitives';
+import {addDays, type Draft} from '../../lib/draft';
 import {draftFailure, loadLatestDraft} from '../../lib/cloudDrafts';
 import {displayLocale} from '../../lib/preferences';
 import {formatDate, formatMinor, minorToDecimal} from '../../lib/format';
 import {useMediaQuery, WIDE} from '../../lib/media';
 import {usePreferences, type InvoiceRange} from '../../lib/preferences';
-import type {Route} from '../../lib/router';
-import {useWorkspaceData, type DemoInvoice, type InvoiceStatus} from '../../lib/workspace';
+import {navigate, type InvoiceFilter, type Route} from '../../lib/router';
+import {useWorkspaceData, type DemoInvoice} from '../../lib/workspace';
 import {useSavedDrafts, type SavedDraft} from '../account/privateWorkspace';
 import {ShareDialog} from '../share/ShareDialog';
 import {useToast} from '../../components/ui/Toast';
 import {invoiceShareText, paperFor} from './InvoiceDetail';
 import {InvoicePaper} from './InvoicePaper';
+import {DraftInProgress} from './DraftInProgress';
 import {InvoiceRow} from './InvoiceRow';
 import {ListSkeleton, RowsSkeleton} from '../../components/ui/Skeletons';
 
-type Filter = 'all' | InvoiceStatus;
+type Filter = 'all' | InvoiceFilter;
+export interface InvoiceListPosition {
+  range: InvoiceRange;
+  query: string;
+  sort: 'recent' | 'amount' | 'due';
+  selectedId: string;
+}
+interface ListNavigation {
+  filter: Filter | undefined;
+  position: RefObject<InvoiceListPosition | null>;
+}
+
+function matches(invoice: DemoInvoice, filter: Filter) {
+  if (filter === 'issued') return invoice.lifecycle === 'issued';
+  if (filter === 'partially_paid') return invoice.lifecycle === 'issued' && invoice.payment_status === 'partially_paid';
+  if (filter === 'overdue') return invoice.lifecycle === 'issued' && invoice.overdue;
+  if (filter === 'outstanding') return invoice.lifecycle === 'issued' && invoice.outstanding_minor > 0;
+  return filter === 'all' || invoice.status === filter;
+}
+
 const FILTERS: ReadonlyArray<{value: Filter; label: string}> = [
-  {value: 'all', label: 'All'}, {value: 'draft', label: 'Drafts'}, {value: 'ready', label: 'Ready'}, {value: 'sent', label: 'Sent'},
-  {value: 'partially_paid', label: 'Partial'}, {value: 'overdue', label: 'Overdue'}, {value: 'paid', label: 'Paid'},
+  {value: 'all', label: 'All statuses'}, {value: 'overdue', label: 'Overdue'}, {value: 'outstanding', label: 'Outstanding'},
+  {value: 'draft', label: 'Drafts'}, {value: 'paid', label: 'Paid'}, {value: 'sent', label: 'Sent'},
+  {value: 'partially_paid', label: 'Partly paid'}, {value: 'ready', label: 'Ready'}, {value: 'issued', label: 'Issued'}, {value: 'void', label: 'Void'},
 ];
 
 /** What works today, stated plainly (no promise of features that are not enabled). */
@@ -31,13 +52,13 @@ const INVOICE_TIPS = [
   'Numbered invoices and payments arrive once issuance is enabled.',
 ] as const;
 
-export function InvoiceList({demoActive, user, onNewInvoice, onOpen, onOpenSaved}: {
+export function InvoiceList({demoActive, user, onNewInvoice, onOpen, onOpenSaved, filter, position}: ListNavigation & {
   demoActive: boolean; user: User | null; onNewInvoice: () => void; onOpen: (route: Route) => void; onOpenSaved: (draft: SavedDraft, complete: Draft | null) => void;
 }) {
   const {state, retry} = useWorkspaceData();
   const newButton = <button type="button" className="button primary" onClick={onNewInvoice}><Icon as={Plus} size={18}/>New invoice</button>;
   return <section className="invoices" aria-labelledby="invoices-heading">
-    <PageHeader title="Invoices" subtitle="All invoices and documents" action={newButton} meta={demoActive && state.status === 'ready' ? <FictionalLabel/> : undefined}/>
+    <PageHeader title="Invoices" subtitle={demoActive ? undefined : 'Drafts and documents'} action={newButton} meta={demoActive && state.status === 'ready' ? <FictionalLabel/> : undefined}/>
     <h2 id="invoices-heading" className="visually-hidden">Invoice list</h2>
     <DraftInProgress onOpen={() => onOpen({view: 'invoice-editor'})}/>
     {user && <SavedDrafts user={user} onOpenSaved={onOpenSaved}/>}
@@ -45,18 +66,8 @@ export function InvoiceList({demoActive, user, onNewInvoice, onOpen, onOpenSaved
       ? <EmptyState art="curious" title="No issued invoices yet" tips={INVOICE_TIPS}>Start a draft with New invoice. Issued invoices will appear here once issuance is enabled for your workspace.</EmptyState>
       : state.status === 'loading' ? <ListSkeleton label="Loading invoices" rows={6} shape="tile"/>
       : state.status === 'error' ? <ErrorState message={state.message} onRetry={retry}/>
-      : <DemoInvoices invoices={state.data.invoices} asOf={state.data.as_of} seller={state.data.workspace_name} onOpen={onOpen}/>}
+      : <DemoInvoices filter={filter} position={position} invoices={state.data.invoices} asOf={state.data.as_of} seller={state.data.workspace_name} onOpen={onOpen}/>}
   </section>;
-}
-
-function DraftInProgress({onOpen}: {onOpen: () => void}) {
-  const {draft, dirty} = useDraft();
-  if (!dirty) return null;
-  return <button type="button" className="card resume" onClick={onOpen}>
-    <span className="row-icon accent"><Icon as={FilePen} size={18}/></span>
-    <span className="row-main"><strong>Continue your draft</strong><small>{draft.clientName || 'No client yet'} · {draft.lines.length} {draft.lines.length === 1 ? 'item' : 'items'} · {draft.currency}</small></span>
-    <span className="chevron" aria-hidden="true"/>
-  </button>;
 }
 
 function SavedDrafts({user, onOpenSaved}: {user: User; onOpenSaved: (draft: SavedDraft, complete: Draft | null) => void}) {
@@ -108,14 +119,20 @@ function SavedDrafts({user, onOpenSaved}: {user: User; onOpenSaved: (draft: Save
   </section>;
 }
 
-function DemoInvoices({invoices, asOf, seller, onOpen}: {invoices: DemoInvoice[]; asOf: string; seller: string; onOpen: (route: Route) => void}) {
+function DemoInvoices({invoices, asOf, seller, onOpen, filter = 'all', position}: ListNavigation & {invoices: DemoInvoice[]; asOf: string; seller: string; onOpen: (route: Route) => void}) {
   const [preferences] = usePreferences();
-  const [range, setRange] = useState(preferences.invoiceRange);
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
-  const [sort, setSort] = useState<'recent' | 'amount' | 'due'>('recent');
+  const [range, setRange] = useState(position.current?.range ?? (filter === 'all' ? preferences.invoiceRange : 'all'));
+  const [query, setQuery] = useState(position.current?.query ?? '');
+  const [sort, setSort] = useState<InvoiceListPosition['sort']>(position.current?.sort ?? 'recent');
   const [sortOpen, setSortOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(position.current?.selectedId ?? null);
+  function openInvoice(id: string) {
+    position.current = {range, query, sort, selectedId: id};
+    onOpen({view: 'invoice', id});
+  }
+  function setFilter(value: Filter) {
+    navigate({view: 'invoices', filter: value === 'all' ? undefined : value}, {replace: true});
+  }
   const [menu, setMenu] = useState<string | null>(null);
   const [sharing, setSharing] = useState<DemoInvoice | null>(null);
   const [notice, setNotice] = useState('');
@@ -125,18 +142,20 @@ function DemoInvoices({invoices, asOf, seller, onOpen}: {invoices: DemoInvoice[]
   const earliest = range === 'all' ? null : addDays(asOfDate, 1 - Number(range));
   const inRange = useMemo(() => earliest ? invoices.filter(i => i.issue_date >= earliest && i.issue_date <= asOfDate) : invoices,
     [invoices, earliest, asOfDate]);
-  const counts = useMemo(() => {
-    const result: Record<string, number> = {all: inRange.length};
-    inRange.forEach(i => { result[i.status] = (result[i.status] ?? 0) + 1; });
-    return result;
-  }, [inRange]);
+  const options = FILTERS.filter(option => option.value === 'all' || option.value === filter ||
+    invoices.some(invoice => matches(invoice, option.value)));
   const term = query.trim().toLocaleLowerCase();
-  const visible = inRange.filter(i => (filter === 'all' || i.status === filter) &&
+  const visible = inRange.filter(i => matches(i, filter) &&
     (!term || [i.client_name, i.number, formatMinor(i.currency, i.total_minor), minorToDecimal(i.currency, i.total_minor)].some(v => v.toLocaleLowerCase().includes(term))));
   if (sort === 'amount') visible.sort((a, b) => b.total_minor - a.total_minor);
   if (sort === 'due') visible.sort((a, b) => a.due_date.localeCompare(b.due_date));
   const selected = visible.find(i => i.id === selectedId) ?? visible[0] ?? null;
-  const options = FILTERS.filter(f => f.value === 'all' || (counts[f.value] ?? 0) > 0).map(f => ({...f, count: counts[f.value] ?? 0}));
+
+  function clearFilters() {
+    setQuery('');
+    setFilter('all');
+    setRange('all');
+  }
 
   async function copyNumber(invoice: DemoInvoice) {
     setMenu(null);
@@ -146,7 +165,7 @@ function DemoInvoices({invoices, asOf, seller, onOpen}: {invoices: DemoInvoice[]
   return <>
     <div className="toolbar">
       <div className="search-row">
-        <SearchField label="Search invoices" value={query} onChange={setQuery} placeholder="Search invoices, clients, or amount…"/>
+        <SearchField label="Search invoices" value={query} onChange={setQuery} placeholder="Find invoices"/>
         <div className="row-menu">
           <button type="button" className="square-button" aria-label="Sort invoices" aria-haspopup="menu" aria-expanded={sortOpen} onClick={() => setSortOpen(o => !o)}><Icon as={ArrowDownUp} size={19}/></button>
           {sortOpen && <div className="menu" role="menu" aria-label="Sort by" onKeyDown={e => { if (e.key === 'Escape') setSortOpen(false); }}>
@@ -155,25 +174,38 @@ function DemoInvoices({invoices, asOf, seller, onOpen}: {invoices: DemoInvoice[]
           </div>}
         </div>
       </div>
-      <label className="period invoice-date-filter"><span className="visually-hidden">Invoice date range</span>
-        <select value={range} onChange={event => { setRange(event.target.value as InvoiceRange); setFilter('all'); }}>
-          <option value="all">All time</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
-        </select></label>
-      <Chips label="Filter invoices" options={options} value={filter} onChange={setFilter}/>
+      <div className="invoice-filters">
+        <label className="period filter-select">
+          <span className="visually-hidden">Invoice status</span>
+          <select value={filter} onChange={event => setFilter(event.target.value as Filter)}>
+            {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select><Icon as={ChevronDown} size={15}/>
+        </label>
+        <label className="period filter-select">
+          <span className="visually-hidden">Invoice date range</span>
+          <select value={range} onChange={event => setRange(event.target.value as InvoiceRange)}>
+            <option value="all">All time</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
+          </select><Icon as={ChevronDown} size={15}/>
+        </label>
+      </div>
+      <div className="invoice-results">
+        <span role="status">{visible.length} {visible.length === 1 ? 'invoice' : 'invoices'}{notice && <span className="visually-hidden">. {notice}</span>}</span>
+        {visible.length > 0 && (filter !== 'all' || range !== 'all' || query) &&
+          <button type="button" className="link-button" onClick={clearFilters}>Clear filters</button>}
+      </div>
     </div>
-    <p className="visually-hidden" role="status">{visible.length} {visible.length === 1 ? 'invoice' : 'invoices'}{notice ? '. ' + notice : ''}</p>
     {visible.length === 0
-      ? <EmptyState title="No matching invoices" action={<button type="button" className="button secondary" onClick={() => { setQuery(''); setFilter('all'); setRange('all'); }}>Clear filters</button>}>Try another client name, number or date range.</EmptyState>
+      ? <EmptyState title="No matching invoices" action={<button type="button" className="button secondary" onClick={clearFilters}>Clear filters</button>}>Try another client name, number or date range.</EmptyState>
       : <div className="split">
         <section className="card list-card" aria-label="Invoices">
-          <p className="block-title wide-only-block">Recent invoices</p>
+          <p className="block-title wide-only-block">{sort === 'due' ? 'Due soonest' : sort === 'amount' ? 'Highest amount' : 'Most recent'}</p>
           <ul className="rows">{visible.map(invoice => <InvoiceRow key={invoice.id} invoice={invoice} showOutstanding={preferences.showOutstanding}
             selected={wide && selected?.id === invoice.id}
-            onOpen={() => wide ? setSelectedId(invoice.id) : onOpen({view: 'invoice', id: invoice.id})}
+            onOpen={() => wide ? setSelectedId(invoice.id) : openInvoice(invoice.id)}
             trailing={<div className="row-menu">
               <button type="button" className="icon-button" aria-label={'More actions for ' + invoice.number} aria-expanded={menu === invoice.id} onClick={() => setMenu(m => m === invoice.id ? null : invoice.id)}><Icon as={EllipsisVertical} size={18}/></button>
               {menu === invoice.id && <div className="menu" role="menu" onKeyDown={e => { if (e.key === 'Escape') setMenu(null); }}>
-                <button type="button" role="menuitem" onClick={() => { setMenu(null); onOpen({view: 'invoice', id: invoice.id}); }}><Icon as={Eye} size={16}/>Open</button>
+                <button type="button" role="menuitem" onClick={() => { setMenu(null); openInvoice(invoice.id); }}><Icon as={Eye} size={16}/>Open</button>
                 <button type="button" role="menuitem" onClick={() => { setMenu(null); setSharing(invoice); }}><Icon as={Share2} size={16}/>Share</button>
                 <button type="button" role="menuitem" onClick={() => void copyNumber(invoice)}><Icon as={Copy} size={16}/>Copy number</button>
               </div>}
@@ -183,10 +215,10 @@ function DemoInvoices({invoices, asOf, seller, onOpen}: {invoices: DemoInvoice[]
           <p className="block-title">Invoice preview</p>
           <InvoicePaper {...paperFor(selected, seller)}/>
           <div className="preview-meta"><small>Selected invoice</small><strong>{selected.client_name}</strong><span className="muted-note">Due {formatDate(selected.due_date)}</span></div>
-          <button type="button" className="button secondary block" onClick={() => onOpen({view: 'invoice', id: selected.id})}>Open invoice</button>
+          <button type="button" className="button secondary block" onClick={() => openInvoice(selected.id)}>Open invoice</button>
         </aside>}
       </div>}
     {sharing && <ShareDialog open onClose={() => setSharing(null)} fileName={sharing.number} subtitle={sharing.client_name + ' · Fictional sample'}
-      subject={'Invoice ' + sharing.number} text={invoiceShareText(sharing, seller)} onOpenDocument={() => onOpen({view: 'invoice', id: sharing.id})}/>}
+      subject={'Invoice ' + sharing.number} text={invoiceShareText(sharing, seller)} onOpenDocument={() => openInvoice(sharing.id)}/>}
   </>;
 }

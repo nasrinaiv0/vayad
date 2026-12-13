@@ -11,7 +11,7 @@ struct TemplatesView: View {
 
     var body: some View {
         ScrollView {
-            StateView(state: state, retry: load) { catalog in
+            StateView(state: state, loadingLabel: "Loading templates…", retry: load) { catalog in
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("CATALOG TARGET").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)

@@ -1,8 +1,9 @@
+import {DispatchMark} from '../components/ui/DispatchMark';
 import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode} from 'react';
-import {FileText, LayoutGrid, ScanLine, Search, Settings, UserPlus} from 'lucide-react';
+import {FileText, LayoutGrid, Search, Settings, UserPlus, Users} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
 import {AriesGlyph} from '../components/ui/AriesBotIcon';
-import {FlowSoft, CardsSoft, HomeSoft, MicSoft, PeopleSoft, PlusSoft, SendSoft, StackSoft} from '../components/ui/SoftIcons';
+import {FlowSoft, CardsSoft, HomeSoft, PeopleSoft, PlusSoft, StackSoft} from '../components/ui/SoftIcons';
 import {avatarHue, initials} from '../lib/format';
 import {TABS, type Tab} from '../lib/router';
 
@@ -17,7 +18,7 @@ export function Header({identity, onAccount, onSearch, onSettings}: {identity: I
   return <header className="app-header">
     <button type="button" className="profile" onClick={onAccount} aria-haspopup="dialog" aria-label={`${identity.title}, ${identity.subtitle}. Switch account`}>
       <span className="profile-avatar" aria-hidden="true" style={{'--hue': avatarHue(identity.title)} as CSSProperties}>
-        {identity.brand ? <img src="/branding/original/stores/google-play-512.png" alt="" width={40} height={40}/> : <span>{initials(identity.title)}</span>}
+        {identity.brand ? <img src="/vayad-dispatch.svg" alt="" width={40} height={40}/> : <span>{initials(identity.title)}</span>}
       </span>
       {identity.synced && <span className="profile-dot" aria-hidden="true"/>}
     </button>
@@ -30,7 +31,7 @@ export function Header({identity, onAccount, onSearch, onSettings}: {identity: I
 
 export type QuickAction = 'invoice' | 'client' | 'templates';
 
-export function Composer({onSubmit, onQuick}: {onSubmit: (prompt: string) => void; onQuick: (action: QuickAction) => void}) {
+export function Composer({demoActive, onSubmit, onQuick}: {demoActive: boolean; onSubmit: (prompt: string) => void; onQuick: (action: QuickAction) => void}) {
   const [value, setValue] = useState('');
   const [focused, setFocused] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -81,21 +82,18 @@ export function Composer({onSubmit, onQuick}: {onSubmit: (prompt: string) => voi
     }}>
     {menu && <div className="quick-menu" role="menu" aria-label="Create">
       {item('New invoice', FileText, 'invoice')}
-      {item('Add client', UserPlus, 'client')}
+      {demoActive ? item('Find a client', Users, 'client') : item('Add client', UserPlus, 'client')}
       {item('Browse templates', LayoutGrid, 'templates')}
-      <button type="button" role="menuitem" disabled aria-describedby="scan-soon"><span className="quick-icon"><Icon as={ScanLine} size={18}/></span>Scan document<span className="soon" id="scan-soon">Soon</span></button>
     </div>}
     <form className={'composer' + (expanded ? ' expanded' : touched ? ' settled' : '')} onSubmit={submit} aria-label="Assistant">
       <label className="visually-hidden" htmlFor="composer-input">Ask AI or create an invoice</label>
       <textarea id="composer-input" className="composer-field" rows={1} value={value} onChange={event => setValue(event.target.value)} onKeyDown={onKeyDown}
-        placeholder="Ask AI or create an invoice…" maxLength={500} autoComplete="off" enterKeyHint="send" spellCheck/>
+        placeholder="Ask Aries…" maxLength={500} autoComplete="off" enterKeyHint="send" spellCheck/>
       <button ref={plus} type="button" className="composer-plus" aria-label="Create" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(open => !open)}>
         <PlusSoft/>
       </button>
       <span className="composer-mode" aria-hidden={!expanded}><Icon as={AriesGlyph} size={20}/>Assistant <b>Offline</b></span>
-      {empty
-        ? <button type="button" className="composer-round composer-mic" disabled aria-label="Voice input" title="Voice input isn't available yet"><MicSoft/></button>
-        : <button type="submit" className="composer-round composer-send" aria-label="Send"><SendSoft/></button>}
+      {!empty && <button type="submit" className="composer-round composer-send" aria-label="Send"><DispatchMark mode="plane"/></button>}
     </form>
   </div>;
 }

@@ -9,7 +9,7 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            StateView(state: store.state, retry: { await store.load() }) { data in
+            StateView(state: store.state, loadingLabel: "Loading workspace…", retry: { await store.load() }) { data in
                 if let totals = data.totals.first { overview(data, totals) }
             }
             .padding(.horizontal)
@@ -60,13 +60,8 @@ struct HomeView: View {
                 KPICard(title: "Active clients", value: "\(data.activeClients)", symbol: "person.2")
             }
 
-            HStack(spacing: 10) {
-                Button(action: onNewInvoice) { Label("New invoice", systemImage: "plus").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).controlSize(.large).foregroundStyle(.black)
-                Button {} label: { Label("Scan document", systemImage: "doc.viewfinder").frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered).controlSize(.large).disabled(true)
-                    .accessibilityHint("Document scanning isn't available yet.")
-            }
+            Button(action: onNewInvoice) { Label("New invoice", systemImage: "plus").frame(maxWidth: .infinity) }
+                .buttonStyle(.borderedProminent).controlSize(.large).foregroundStyle(.black)
 
             Text("Recent invoices").font(.title3.bold())
             VStack(spacing: 0) {

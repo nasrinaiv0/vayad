@@ -68,3 +68,23 @@ test('device export and storage panel never include another account’s draft', 
   await expect(page.getByText('Nothing about clients or payments is stored on this device.')).toHaveCount(0);
   await expect(page.getByText(/removed when you sign out/)).toBeVisible();
 });
+
+test('the share menu offers More only when the browser can share', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 568});
+  await page.addInitScript(() => Object.defineProperty(navigator, 'share', {value: undefined, configurable: true}));
+  await page.goto('/#invoices/i44');
+  const open = page.getByRole('button', {name: 'Share invoice'});
+  const dialog = page.getByRole('dialog', {name: 'Share invoice'});
+  const more = dialog.getByRole('button', {name: 'More', exact: true});
+  await open.click();
+  await expect(dialog.getByRole('button', {name: 'Copy summary'})).toBeEnabled();
+  await expect(more).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => Object.defineProperty(navigator, 'share', {
+    value: async ({text}: ShareData) => { document.body.dataset.shared = text; },
+  }));
+  await open.click();
+  await more.click();
+  await expect(page.locator('body')).toHaveAttribute('data-shared', /INV-0044/);
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});

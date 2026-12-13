@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
+import './automation.css';
 import {CalendarClock, FlaskConical, GitBranch, Lock, Plus, Trash} from 'lucide-react';
 import type {components} from '../../schema';
 import {Badge, Icon, Segmented, Toggle} from '../../components/ui/primitives';
@@ -17,20 +18,20 @@ type Policy = NonNullable<RuleInput['policy']>;
 
 export const ACTIONS: ReadonlyArray<{value: Action; label: string}> = [
   {value: 'send_invoice', label: 'Send invoice'}, {value: 'send_reminder', label: 'Send reminder'},
-  {value: 'send_due_notice', label: 'Send due-date notice'}, {value: 'send_final_notice', label: 'Send final notice'},
+  {value: 'send_due_notice', label: 'Send due notice'}, {value: 'send_final_notice', label: 'Send final notice'},
   {value: 'notify_owner', label: 'Notify me'}, {value: 'request_review', label: 'Ask me to review'},
-  {value: 'record_activity', label: 'Record on client page'}, {value: 'stop', label: 'Stop workflow'},
+  {value: 'record_activity', label: 'Log client activity'}, {value: 'stop', label: 'Stop workflow'},
 ];
 
 const PRESETS: ReadonlyArray<{id: string; label: string; condition: Condition}> = [
-  {id: 'unpaid', label: 'Unpaid or partially paid, and contact is valid', condition: {all: [{fact: 'payment_status', any_of: ['unpaid', 'partially_paid']}, {fact: 'recipient_valid', equals: true}]}},
-  {id: 'disputed', label: 'Payment is disputed', condition: {fact: 'disputed', equals: true}},
+  {id: 'unpaid', label: 'Balance due', condition: {all: [{fact: 'payment_status', any_of: ['unpaid', 'partially_paid']}, {fact: 'recipient_valid', equals: true}]}},
+  {id: 'disputed', label: 'Payment disputed', condition: {fact: 'disputed', equals: true}},
   {id: 'partial', label: 'Partially paid', condition: {fact: 'payment_status', any_of: ['partially_paid']}},
-  {id: 'overdue', label: 'Invoice is overdue', condition: {fact: 'overdue', equals: true}},
+  {id: 'overdue', label: 'Overdue invoice', condition: {fact: 'overdue', equals: true}},
   {id: 'reply', label: 'Client replied', condition: {fact: 'reply_observed', equals: true}},
-  {id: 'proof', label: 'Payment proof awaiting review', condition: {fact: 'proof_pending', equals: true}},
-  {id: 'extension', label: 'Client asked for more time', condition: {fact: 'extension_requested', equals: true}},
-  {id: 'large', label: 'Outstanding above 10,000', condition: {fact: 'outstanding_minor', op: 'gt', value: 1000000}},
+  {id: 'proof', label: 'Proof pending', condition: {fact: 'proof_pending', equals: true}},
+  {id: 'extension', label: 'Extension request', condition: {fact: 'extension_requested', equals: true}},
+  {id: 'large', label: 'Over 10,000 due', condition: {fact: 'outstanding_minor', op: 'gt', value: 1000000}},
 ];
 
 function canonical(value: unknown): string {
@@ -101,7 +102,12 @@ export function AutomationStudio() {
   return <div className="studio">
     <div className="studio-intro">
       <Badge tone="accent">Preview only</Badge>
-      <p>Choose when to follow up and test what happens next. Nothing will be sent. Each step runs at a local time and picks one action with IF / ELSE IF / ELSE rules. Reminders always stop once payment is verified.</p>
+      <p>Choose a local time and an action for each step. The first matching rule wins. Verified payment stops reminders. This preview sends nothing.</p>
+      <button type="button" className="link-button" onClick={() => {
+        const preview = document.getElementById('preview-title');
+        preview?.focus({preventScroll: true});
+        preview?.scrollIntoView({block: 'start'});
+      }}>Jump to schedule and dry run</button>
     </div>
     <div className="field-row two">
       <label className="field"><span className="field-label">Workflow name</span><input value={rule.name} maxLength={80} onChange={e => setRule({...rule, name: e.target.value})}/></label>
@@ -128,8 +134,9 @@ export function AutomationStudio() {
         <ol className="clauses">
           {step.clauses.map((clause, ci) => <li key={clause.key} className="clause">
             <span className="clause-kw">{ci === 0 ? 'IF' : 'ELSE IF'}</span>
-            <select aria-label={`Step ${index + 1} condition ${ci + 1}`} value={clause.preset} onChange={e => setStep(step.key, {clauses: step.clauses.map(c => c.key === clause.key ? {...c, preset: e.target.value} : c)})}>
+            <select aria-label={`Step ${index + 1} condition ${ci + 1}`} aria-describedby={clause.preset === 'unpaid' ? 'balance-rule-' + clause.key : undefined} value={clause.preset} onChange={e => setStep(step.key, {clauses: step.clauses.map(c => c.key === clause.key ? {...c, preset: e.target.value} : c)})}>
               {PRESETS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
+            {clause.preset === 'unpaid' && <small className="rule-detail" id={'balance-rule-' + clause.key}>The invoice is unpaid or partly paid and the contact is valid.</small>}
             <span className="clause-kw">THEN</span>
             <select aria-label={`Step ${index + 1} action ${ci + 1}`} value={clause.then} onChange={e => setStep(step.key, {clauses: step.clauses.map(c => c.key === clause.key ? {...c, then: toAction(e.target.value, c.then)} : c)})}>
               {ACTIONS.map(a => <option key={a.value} value={a.value}>{a.label}</option>)}</select>
@@ -169,7 +176,7 @@ export function AutomationStudio() {
 
     <div className="card gate">
       <Icon as={Lock} size={18}/>
-      <div><strong>Approve &amp; enable</strong><p>Connect an email account first. Live sending is off in this build, so nothing is sent to clients.</p></div>
+      <div><strong>Approve &amp; enable</strong><p>Live sending is unavailable. Clients won’t receive messages from this preview.</p></div>
       <button type="button" className="button primary" disabled>Approve &amp; enable</button>
     </div>
   </div>;
@@ -191,7 +198,7 @@ export function SchedulePreview({rule, titleId = 'preview-title'}: {rule: RuleIn
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [body, issue, due]);
   return <section className="card" aria-labelledby={titleId} aria-busy={state.status === 'loading'}>
-    <div className="section-header"><h3 id={titleId}><Icon as={CalendarClock} size={18}/>Schedule preview</h3>{state.status === 'ready' && <span className="mono muted-note">v{state.preview.digest.slice(0, 8)}</span>}</div>
+    <div className="section-header"><h3 id={titleId} tabIndex={-1}><Icon as={CalendarClock} size={18}/>Schedule preview</h3>{state.status === 'ready' && <span className="mono muted-note">v{state.preview.digest.slice(0, 8)}</span>}</div>
     <div className="field-row two">
       <label className="field"><span className="field-label">Sample issue date</span><input type="date" value={issue} onChange={e => e.target.value && setIssue(e.target.value)}/></label>
       <label className="field"><span className="field-label">Sample due date</span><input type="date" value={due} onChange={e => e.target.value && setDue(e.target.value)}/></label>

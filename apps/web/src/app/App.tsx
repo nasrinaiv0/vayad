@@ -10,11 +10,12 @@ import {blankDraft, useDraft, type Draft} from '../lib/draft';
 import {usePreferences} from '../lib/preferences';
 import {navigate, parseRoute, routeHash, tabFor, TABS, useHash, type Route, type Tab} from '../lib/router';
 import {useWorkspaceData} from '../lib/workspace';
-import {Intro} from '../features/intro/Intro';
+import {Boot, Intro, useIntro} from '../features/intro/Intro';
 import {useKeyboardInset} from '../lib/useKeyboardInset';
 import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
 import type {WorkspaceChoice} from '../features/account/AccountDialog';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
+import type {InvoiceListPosition} from '../features/invoices/InvoiceList';
 import type {DraftProposal} from '../features/assistant/proposal';
 import {RouteSkeleton} from '../components/ui/Skeletons';
 
@@ -96,6 +97,16 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   useLayoutEffect(() => {
     if (user && route.view === 'signin') navigate({view:'home'}, {replace:true});
   }, [user, route.view]);
+  // Only retain list context for a trip to an invoice. Never put searches in browser storage.
+  const [recurringSourceId, setRecurringSourceId] = useState<string>();
+  useEffect(() => {
+    if (route.view !== 'settings' || route.section !== 'recurring') setRecurringSourceId(undefined);
+  }, [hash]);
+  const [listVisit, setListVisit] = useState(0);
+  const invoiceList = useRef<InvoiceListPosition | null>(null);
+  useEffect(() => {
+    if (route.view !== 'invoice' && route.view !== 'invoices') invoiceList.current = null;
+  }, [route.view]);
   const lastTab = useRef<Tab>('Home');
   const tab = tabFor(route, lastTab.current);
   lastTab.current = tab;
@@ -112,28 +123,18 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
   const [prompt, setPrompt] = useState<string | null>(null);
   const [pending, setPending] = useState<Draft | 'blank' | null>(null);
-  const content = useRef<HTMLElement>(null);
-  const bottom = useRef<HTMLDivElement>(null);
-
   useKeyboardInset();
-  useLayoutEffect(() => {
-    const main = content.current;
-    const controls = bottom.current;
-    if (!main || !controls) return;
-    const measure = () => main.style.setProperty('--bottom-clearance', `${controls.offsetHeight}px`);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(controls);
-    return () => observer.disconnect();
-  }, []);
+  const starting = !hash && !user && state.status === 'loading';
+  const {playing, done} = useIntro(!publicPage && !starting);
 
   // Move focus to the new view only when the route actually changes (not on mount or StrictMode re-runs).
-  const lastHash = useRef(hash);
+  const pageHash = hash.split('?')[0];
+  const lastHash = useRef(pageHash);
   useEffect(() => {
-    if (lastHash.current === hash) return;
-    lastHash.current = hash;
+    if (lastHash.current === pageHash) return;
+    lastHash.current = pageHash;
     focusContent();
-  }, [hash]);
+  }, [pageHash]);
 
   // Direction of travel along the dock, recorded at navigation time (Back/Forward simply crossfade).
   const travel = useRef<{hash: string; dir: number}>({hash: '', dir: 0});
@@ -141,6 +142,12 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   const beforeWelcome = useRef<Route>({view: 'home'});
   const beforePremium = useRef<Route>({view: 'home'});
   const open = (next: Route) => {
+    // A global destination starts a new list. In-list chips use replace, and Back restores the prior visit.
+    if (next.view === 'invoices') {
+      invoiceList.current = null;
+      setListVisit(n => n + 1);
+      if (route.view === 'invoices') focusContent();
+    }
     if (next.view === 'welcome' && route.view !== 'welcome') beforeWelcome.current = route;
     if (next.view === 'premium' && route.view !== 'premium') beforePremium.current = route;
     travel.current = {hash: routeHash(next), dir: Math.sign(TABS.indexOf(tabFor(next, tab)) - TABS.indexOf(tab))};
@@ -151,11 +158,11 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!publicPage && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchOpen(true); }
+      if (!publicPage && !playing && !starting && !document.querySelector('dialog[open]') && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchOpen(true); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [publicPage]);
+  }, [publicPage, playing, starting]);
   const sellerName = data?.workspace_name ?? (draftSender || 'Your business');
   const clientNames = data?.clients.map(c => c.name) ?? [];
 
@@ -175,6 +182,9 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
     if (next === 'blank') reset(); else replace(next);
     setPending(null);
     open({view: 'invoice-editor'});
+  }
+  function invoiceClient(name: string) {
+    startDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), clientName: name});
   }
   function fromProposal(p: DraftProposal) {
     setPrompt(null);
@@ -197,7 +207,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   function quick(action: QuickAction) {
     if (action === 'invoice') startDraft('blank');
     else if (action === 'templates') open({view: 'templates'});
-    else if (user) open({view: 'clients'});
+    else if (demoActive || user) open({view: 'clients'});
     else setAccount('signin');
   }
 
@@ -205,24 +215,29 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   // dock; their own pinned title row carries the way back.
   useFirstRunOnboarding(user, route.view === 'welcome', () => open({view: 'welcome'}));
   useSignInRedirectNotice();
-  const starting = !hash && !user && state.status === 'loading';
-  const fullScreen = starting || publicPage || route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
+  if (starting) return <Boot/>;
+  if (playing) return <Intro onDone={done}/>;
+  const fullScreen = publicPage || route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
 
   let view;
-  if (starting) view = <div className="boot" role="status"><img src="/branding/original/stores/google-play-512.png" width="64" height="64" alt=""/>Opening Vayad</div>;
-  else switch (route.view) {
+  switch (route.view) {
     case 'start': case 'signin':
       view = <Landing signIn={route.view === 'signin'} signedIn={!!user} onNewInvoice={() => startDraft('blank')}/>;
       break;
     case 'automation': view = <Automation owner={demoActive ? null : user?.id ?? null} onOpen={open}/>; break;
-    case 'home': view = <Home demoActive={demoActive} workspaceLabel={workspaceLabel} onSwitchWorkspace={() => setAccount('switch')} onNewInvoice={() => startDraft('blank')} onOpen={open} onAsk={() => document.getElementById('composer-input')?.focus()}/>; break;
-    case 'invoices': view = <InvoiceList demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
-    case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={!demoActive}/>; break;
-    case 'invoice': view = <InvoiceDetail id={route.id} onOpen={open}/>; break;
-    case 'templates': view = <TemplateLibrary/>; break;
-    case 'clients': view = <Clients demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
-    case 'client': view = <ClientDetail id={route.id} onOpen={open}/>; break;
-    case 'settings': view = <Settings allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}
+    case 'home': view = <Home personal={!!user && !demoActive} demoActive={demoActive} workspaceLabel={workspaceLabel} onSwitchWorkspace={() => setAccount('switch')} onNewInvoice={() => startDraft('blank')} onOpen={open}/>; break;
+    case 'invoices': view = <InvoiceList key={listVisit} filter={route.filter} position={invoiceList} demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
+    case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={!demoActive}
+      onRecurring={id => { setRecurringSourceId(id); open({view:'settings', section:'recurring'}); }}/>; break;
+    case 'invoice': view = <InvoiceDetail demoActive={demoActive} id={route.id} onOpen={open}/>; break;
+    case 'templates': view = <TemplateLibrary onSetup={() => open({view: 'welcome'})}
+      owner={demoActive ? null : user?.id ?? null}
+      accessLabel={user ? 'Switch to personal workspace' : 'Sign in to use for invoice'}
+      onAccess={() => user ? switchWorkspace('personal') : setAccount('signin')}
+      onUse={catalogTemplate => startDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), catalogTemplate})}/>; break;
+    case 'clients': view = <Clients onInvoiceClient={invoiceClient} demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
+    case 'client': view = <ClientDetail demoActive={demoActive} onInvoiceClient={invoiceClient} id={route.id} onOpen={open}/>; break;
+    case 'settings': view = <Settings recurringSourceId={recurringSourceId} allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}
       onExit={() => open(TAB_ROUTE[tab])} onSignIn={() => setAccount('signin')}/>; break;
     case 'help': view = <Help onOpen={open}/>; break;
     case 'welcome': view = <Onboarding user={user} onDone={() => open(beforeWelcome.current)}/>; break;
@@ -230,22 +245,20 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   }
 
   return <>
-    {!publicPage && (hash || state.status !== 'loading') && <Intro/>}
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
     {!fullScreen && <Header identity={identity} onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
-    {state.status === 'loading' && <div className="progress" aria-hidden="true"/>}
     {!online && <div className="offline" role="status"><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
-    <main ref={content} id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
+    <main id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}><Suspense fallback={<RouteSkeleton/>}>{view}</Suspense></div>
     </main>
     {/* Kept mounted while hidden so text typed in the composer survives a visit to Settings. */}
-    <div ref={bottom} className="bottom" hidden={fullScreen} inert={fullScreen}>
-      <Composer onSubmit={setPrompt} onQuick={quick}/>
+    <div className="bottom" hidden={fullScreen} inert={fullScreen}>
+      <Composer demoActive={demoActive} onSubmit={setPrompt} onQuick={quick}/>
       <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
     </div>
 
     <Suspense fallback={<div role="status" className="dialog-wait">Opening…</div>}>
-    {searchOpen && <SearchDialog open onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>}
+    {searchOpen && <SearchDialog open dirty={dirty} onNewInvoice={() => startDraft('blank')} onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>}
     {account !== 'closed' && <AccountDialog key={account === 'signin' ? 'signin' : 'switch'} open startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
       user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={switchWorkspace}/>}
     {prompt !== null && <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}

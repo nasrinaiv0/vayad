@@ -1,36 +1,26 @@
-import {useEffect, useId, useState, type CSSProperties} from 'react';
-import {Bot, CalendarClock, Check, FileText, Globe, Layers, Palette, ShieldCheck, Sparkles, Wand2, X} from 'lucide-react';
+import {useEffect, useState} from 'react';
+import {Bot, CalendarClock, Check, Palette, ShieldCheck, X} from 'lucide-react';
 import {Aries} from '../../Aries';
 import {Bone} from '../../components/ui/Skeletons';
-import {Icon, Toggle, type IconType} from '../../components/ui/primitives';
+import {Icon, type IconType} from '../../components/ui/primitives';
 import {getJson, isObject} from '../../lib/api';
 import type {Route} from '../../lib/router';
 import {PremiumInvoice, type PremiumContent} from '../design/PremiumInvoice';
 import {isTemplateSpec, type TemplateSpec} from '../design/spec';
+import {PlanGlass, PremiumLight} from './PremiumLight';
 import './premium.css';
 
-/*
- * Vayad Premium. Billing (App Store, Google Play or web payments) and entitlements are not connected,
- * so this screen previews the offer: plans can be compared, but nothing can be bought, started or
- * charged here. Prices are set by the owner below; until then each plan says so plainly.
- */
-
-/** Owner-set prices. Fill `price` (and optionally `note`) when billing is approved; null shows "Price announced soon". */
+// Comparison only. Prices, trial rules and purchasing require a configured billing service.
 const PLANS = [
-  {id: 'annual', name: 'Annual', price: null as string | null, period: 'per year', note: null as string | null, badge: 'Best value'},
-  {id: 'monthly', name: 'Monthly', price: null as string | null, period: 'per month', note: 'Cancel anytime', badge: null as string | null},
+  {id: 'annual', name: 'Annual', period: 'Every 12 months'},
+  {id: 'monthly', name: 'Monthly', period: 'Every month'},
 ] as const;
 type PlanId = typeof PLANS[number]['id'];
 
-const CHIPS: ReadonlyArray<readonly [IconType, string]> = [
-  [Palette, 'Premium invoice designs'], [Wand2, 'Your own AI design'], [Bot, 'Aries AI'], [Layers, 'Unlimited drafts'],
-  [Globe, '160+ currencies'], [CalendarClock, 'Recurring drafts'], [FileText, 'Multi-page PDFs'], [Sparkles, 'Brand colours'],
-];
-
 const INCLUDED: ReadonlyArray<readonly [IconType, string, string]> = [
-  [Palette, 'Every premium design', 'Luxury, corporate and creative invoice designs, with your logo and colours.'],
-  [Wand2, 'A design made for you', 'Answer a few questions and Vayad creates an invoice design for your brand.'],
-  [Bot, 'Aries AI', 'Draft on your device and choose whether to use optional AI help for preset questions.'],
+  [Palette, 'Your brand on every page', 'Choose a layout and pair it with your logo and colours.'],
+  [CalendarClock, 'Recurring drafts', 'Set a schedule and review each draft before sharing it.'],
+  [Bot, 'Help from Aries', 'Start with a brief description and check the suggested line items.'],
 ];
 
 /** Fictional sample business shown inside every preview. */
@@ -64,87 +54,59 @@ function useDesignCollection(): Collection {
 
 export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route: Route) => void}) {
   const [plan, setPlan] = useState<PlanId>('annual');
-  const plansLabel = useId();
   const collection = useDesignCollection();
-  const designs = collection.status === 'ready' ? collection.designs : [];
-  return <section className="premium" aria-labelledby="premium-title">
-    <div className="premium-hero">
-      <button type="button" className="icon-button premium-close" aria-label="Close" onClick={onClose}><Icon as={X} size={20}/></button>
-      {/* Real premium designs drift behind the title and fade into the page. Decorative: the gallery below is the accessible preview. */}
-      <div className="premium-backdrop" aria-hidden="true" inert>
-        {designs.length >= 3 ? designs.slice(0, 3).map((design, i) => <div className="premium-float" key={design.name} style={{'--i': i} as CSSProperties}>
-          <PremiumInvoice design={design} content={SAMPLE} label={design.name}/>
-        </div>) : [0, 1, 2].map(i => <div className="premium-float is-placeholder" key={i} style={{'--i': i} as CSSProperties}/>)}
+  return <section className="premium" aria-labelledby="premium-title" data-plan={plan}>
+    <header className="premium-hero">
+      <PremiumLight/>
+      <div className="premium-stage">
+        <button type="button" className="icon-button premium-close" aria-label="Close" onClick={onClose}><Icon as={X} size={20}/></button>
+        <Aries className="premium-aries" motion="tease"/>
       </div>
-      <Aries className="premium-aries" motion="tease"/>
-      <div className="premium-brand">
-        <img src="/branding/original/stores/google-play-512.png" alt="" width={44} height={44}/>
-        <h1 id="premium-title">Vayad <span className="premium-pill">Premium</span></h1>
-      </div>
-      <p className="premium-lead">Invoices that look as good as your work, made faster with Aries.</p>
-    </div>
-
-    <div className="premium-marquee" aria-label="Included features">
-      {[0, 1].map(row => <div className="premium-track" data-row={row} key={row}>
-        {/* The list is repeated once so the scroll loops seamlessly; the copy is hidden from assistive technology. */}
-        {[0, 1].map(copy => <ul key={copy} aria-hidden={copy === 1 || undefined}>
-          {CHIPS.slice(row * 4, row * 4 + 4).map(([glyph, label]) =>
-            <li key={label} className="premium-chip"><Icon as={glyph} size={15}/>{label}</li>)}
-        </ul>)}
-      </div>)}
-    </div>
-
-    <section className="premium-gallery" aria-labelledby="premium-gallery-title">
-      <div className="premium-gallery-head">
-        <h2 id="premium-gallery-title" className="premium-section">Premium invoice designs</h2>
-        {collection.status === 'ready' && <span className="premium-count">{designs.length} designs</span>}
-      </div>
-      {collection.status === 'unavailable'
-        ? <p className="muted-note">Design previews are unavailable right now. You can still browse designs in Templates.</p>
-        : <ul className="premium-gallery-row" tabIndex={0} aria-label="Premium invoice designs, scroll sideways for more">
-          {collection.status === 'loading'
-            ? [0, 1, 2].map(i => <li key={i} className="premium-design" aria-hidden="true"><span className="premium-design-paper skeleton-paper"><Bone h={260} r={10}/></span><Bone w="60%" h={12}/></li>)
-            : designs.map(design => <li key={design.name} className="premium-design">
-              <span className="premium-design-paper"><PremiumInvoice design={design} content={SAMPLE} label={`${design.name} invoice design, sample`}/></span>
-              <strong>{design.name}</strong>
-              <small>{design.layout.charAt(0).toUpperCase() + design.layout.slice(1)} layout</small>
-            </li>)}
-        </ul>}
-      <p className="fine-print">Previews use a fictional business. Your logo, colours and details appear on your own invoices.</p>
-    </section>
-
-    <div className="premium-body">
-      <h2 className="premium-section">Everything in Vayad Premium</h2>
-      <ul className="premium-included">{INCLUDED.map(([glyph, title, text]) => <li key={title}>
-        <span className="premium-included-icon"><Icon as={glyph} size={18}/></span>
-        <span><strong>{title}</strong><small>{text}</small></span>
-      </li>)}</ul>
-
-      <div className="card premium-reminder">
-        <span><strong>Free trial reminder</strong><small>We’ll remind you before a trial ends, once subscriptions open.</small></span>
-        <Toggle label="Free trial reminder" checked={false} disabled onChange={() => undefined}/>
-      </div>
-
-      <p className="visually-hidden" id={plansLabel}>Choose a plan</p>
-      <div className="premium-plans" role="radiogroup" aria-labelledby={plansLabel}>
-        {PLANS.map(p => <button type="button" role="radio" key={p.id} aria-checked={plan === p.id} className="premium-plan" onClick={() => setPlan(p.id)}>
-          {p.badge && <span className="premium-badge">{p.badge}</span>}
+      <h1 id="premium-title">Vayad <span>Premium</span></h1>
+      <p className="premium-lead">Make each invoice yours. Plan the next one before it’s due.</p>
+      <fieldset className="premium-plans" role="radiogroup" aria-label="Choose a plan">
+        <legend className="visually-hidden">Choose a plan</legend>
+        {PLANS.map(p => <label key={p.id} className="premium-plan">
+          <input type="radio" name="billing-period" value={p.id}
+            checked={plan === p.id} onChange={() => setPlan(p.id)}/>
+          <PlanGlass/>
           <span className="premium-plan-name">{p.name}</span>
-          <span className={'premium-plan-price' + (p.price ? '' : ' is-pending')}>{p.price ?? 'Price announced soon'}</span>
-          {p.price && <span className="premium-plan-period">{p.period}</span>}
-          {p.note && <span className="premium-plan-note">{p.note}</span>}
-          <span className="premium-check" aria-hidden="true"><Icon as={Check} size={14}/></span>
-        </button>)}
-      </div>
-
-      <button type="button" className="button primary block premium-cta" disabled>Subscriptions open soon</button>
-      <p className="premium-safe"><Icon as={ShieldCheck} size={16}/>No payment is taken. Nothing can be bought in this version.</p>
-      <p className="premium-fine">Plans, prices and any free trial will be shown here before you can subscribe. Subscriptions will renew until cancelled, and you can cancel in your store or account settings.</p>
-      <p className="premium-links">
+          <span className="premium-check" aria-hidden="true">{plan === p.id && <Icon as={Check} size={14}/>}</span>
+          <span className="premium-period">{p.period}</span>
+        </label>)}
+      </fieldset>
+      <p className="premium-safe"><Icon as={ShieldCheck} size={16}/><span>Plan preview only. No payment is taken.</span></p>
+      <p className="premium-fine">Prices will appear here when subscriptions open.</p>
+    </header>
+    <div className="premium-body">
+      <section aria-labelledby="premium-features">
+        <h2 id="premium-features" className="premium-section">Inside Premium</h2>
+        <ul className="premium-included">{INCLUDED.map(([glyph, title, text]) => <li key={title}>
+          <span className="premium-included-icon"><Icon as={glyph} size={20}/></span>
+          <span><strong>{title}</strong><small>{text}</small></span>
+        </li>)}</ul>
+      </section>
+      <section className="premium-gallery" aria-labelledby="premium-gallery-title">
+        <div className="premium-gallery-head">
+          <h2 id="premium-gallery-title" className="premium-section">Premium invoice designs</h2>
+          {collection.status === 'ready' && <span>{collection.designs.length} designs</span>}
+        </div>
+        {collection.status === 'unavailable'
+          ? <p className="muted-note">Design previews are unavailable right now. You can still browse designs in Templates.</p>
+          : <ul className="premium-gallery-row" aria-label="Invoice designs" aria-busy={collection.status === 'loading'}>
+            {collection.status === 'loading'
+              ? [0, 1, 2, 3].map(i => <li key={i} aria-hidden="true"><Bone w="100%" h={180} r={10}/></li>)
+              : collection.designs.map(design => <li key={design.name}>
+                <PremiumInvoice design={design} content={SAMPLE} label={`${design.name} invoice design, sample`}/>
+                <strong>{design.name}</strong>
+              </li>)}
+          </ul>}
+        <p className="fine-print">Previews use a fictional business.</p>
+      </section>
+      <footer className="premium-links">
         <button type="button" className="link-button" onClick={() => onOpen({view: 'settings', section: 'terms-of-service'})}>Terms</button>
-        <span aria-hidden="true">·</span>
         <button type="button" className="link-button" onClick={() => onOpen({view: 'settings', section: 'privacy-policy'})}>Privacy</button>
-      </p>
+      </footer>
     </div>
   </section>;
 }

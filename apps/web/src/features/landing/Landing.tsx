@@ -7,8 +7,8 @@ import {navigate} from '../../lib/router';
 import './landing.css';
 
 const actions: Array<[string, LucideIcon, string, string]> = [
-  ['#templates', Layers, 'Make it yours', 'Browse designs and preview your invoice on paper.'],
-  ['#invoices/new', FilePenLine, 'Check every line', 'Review items, discounts and taxes before you print.'],
+  ['#templates', Layers, 'Compare templates', 'Start an invoice and plan when to email it.'],
+  ['#invoices/new', FilePenLine, 'Review a draft', 'Check line items, discounts and taxes before printing.'],
   ['#automation', Workflow, 'Plan follow-ups', 'Test a reminder schedule without emailing a client.'],
 ];
 
@@ -41,7 +41,7 @@ export function Landing({signIn, signedIn, onNewInvoice}: {signIn:boolean; signe
   const [busy, setBusy] = useState(false);
   return <div className={'arrival' + (signIn ? ' access' : '')}>
     <header className="arrival-head">
-      <a className="wordmark" href="#start"><img src="/branding/original/stores/google-play-512.png" alt="" width="40" height="40"/>Vayad</a>
+      <a className="wordmark" href="#start"><img src="/vayad-dispatch.svg" alt="" width="40" height="40"/>Vayad</a>
       {signIn ? <a className="arrival-back" href="#start"><ArrowLeft size={17}/>Back</a> :
         <nav aria-label="Explore">
           <a className="arrival-nav" href="#templates">Templates</a>
@@ -66,12 +66,12 @@ export function Landing({signIn, signedIn, onNewInvoice}: {signIn:boolean; signe
           <h1>Invoicing,<br/>minus the <span>fuss.<svg viewBox="0 0 200 23" preserveAspectRatio="none" aria-hidden="true">
             <path d="M3 16Q81 -6 197 11L193 20Q115 9 6 23Z" fill="currentColor"/>
           </svg></span></h1>
-          <p>Turn your work into a polished invoice. Add your client, check the totals and save a PDF in one place.</p>
+          <p>Choose a design, add your client and review the totals. Preview when a follow-up email would go out.</p>
           <div className="arrival-actions">
             <button type="button" onClick={onNewInvoice}>Create an invoice <ArrowRight size={20}/></button>
             <a href="#templates">Browse templates</a>
           </div>
-          <small>Start a draft without an account.</small>
+          {!signedIn && <small>Start a draft without an account.</small>}
         </div>
         <ExampleInvoice/>
       </section>

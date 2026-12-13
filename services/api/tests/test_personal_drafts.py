@@ -46,6 +46,31 @@ def test_personal_drafts_fail_closed(
     connect.assert_not_called()
 
 
+def test_only_free_catalog_references_survive_an_authenticated_save(
+    api: tuple[TestClient, dict[str, str], Mock], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, headers, connect = api
+    choice = {"id": "VAY-001", "orientation": "landscape"}
+    for invalid in (
+        choice | {"id": "VAY-006"},  # premium
+        choice | {"id": "VAY-008"},  # unreleased
+        choice | {"id": "VAY-999"},
+        choice | {"orientation": "wide"},
+        choice | {"tier": "free"},
+        {"id": "VAY-001"},
+    ):
+        body = payload() | {"presentation": {"catalog_template": invalid}}
+        assert client.post(PATH, json=body, headers=headers).status_code == 422
+    body = payload() | {"presentation": {"catalog_template": choice}}
+    assert client.post(PATH, json=body).status_code == 401
+    connect.assert_not_called()
+    save = Mock(side_effect=lambda _db, *, principal, draft_id, content: create_snapshot(content))
+    monkeypatch.setattr(personal_drafts, "save_personal_draft", save)
+    response = client.post(PATH, json=body, headers=headers)
+    assert response.status_code == 200
+    assert response.json()["snapshot"]["content"]["presentation"]["catalog_template"] == choice
+
+
 def test_snapshot_body_limit_is_scoped_to_the_draft_boundary() -> None:
     client = TestClient(app, base_url="https://localhost")
     headers = {"content-type": "application/json"}

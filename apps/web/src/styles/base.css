@@ -7,14 +7,23 @@ body {
   text-rendering: optimizeLegibility; font-optical-sizing: auto; font-kerning: normal;
   font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
 }
-#root { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; height: 100dvh; min-height: 0; }
+#root { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+  height: 100vh; height: calc(100dvh - var(--keyboard-inset, 0px)); min-height: 0; }
+/* Status messages take real space and collapse to zero when there is nothing to announce. */
+#root > .app-header { grid-row: 1; }
+#root > .offline { grid-row: 2; }
+#root > .toasts { grid-row: 3; }
+#root > :is(.signin-celebration, .dialog-wait) { grid-row: 4; }
+#root > main { grid-row: 5; min-width: 0; min-height: 0; }
+#root > .bottom { grid-row: 6; }
+#root > .auth-challenge { overflow-y: auto; }
 h1, h2, h3, p, dl, dd, ol, ul, figure { margin: 0; }
 ol, ul { padding: 0; list-style: none; }
-h1 { font-size: 2.125rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; text-wrap: balance; }
+h1 { font-size: var(--page-title); line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; text-wrap: balance; }
 h2 { font-size: 1.125rem; line-height: 1.3; font-weight: 600; letter-spacing: -0.012em; text-wrap: balance; }
 h3 { font-size: 1rem; line-height: 1.35; font-weight: 600; letter-spacing: -0.008em; text-wrap: balance; }
 p, dd, small { text-wrap: pretty; }
-small { font-size: 0.75rem; }
+small { font-size: var(--caption-size); }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 /* iOS Safari zooms the page when a focused field's text is under 16px. On touch screens every text
    field is at least 16px, so typing never zooms; pinch-zoom stays available (no maximum-scale). */

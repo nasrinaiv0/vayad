@@ -303,3 +303,151 @@ and with a simulated provider. The latter retained a partial code while
 reading Terms. An additional local test with an intercepted sandbox API
 verified cancellation and distinct command IDs for approval, pause, resume
 and stop. Hosted behavior and independent acceptance remain open.
+
+## 12 December 2026 · Customer journey follow-up
+
+The owner asked Codex (GPT-6) to improve feature placement across Vayad. Continue
+on the existing draft PR #26, starting from verified head
+`3b2d189e03069d2336cc92d1511cd9e4e4f3921d`. Both baseline CI workflows passed.
+All 94 local reference files were verified. Git deployments remain disabled.
+
+1. Audit the rendered phone and desktop views. Keep the five destinations, the
+   composer and the established visual system. Focus on starting or continuing
+   invoices, following up on balances and finding common tools.
+2. Add journey tests and improve Home, list and detail navigation, global
+   search, client-to-invoice entry, the template gallery and preview placement.
+   Preserve server totals, account isolation, explicit draft replacement,
+   template access and disabled live actions. The initial UI work left the API
+   and database unchanged. See below for the later draft contract extension.
+3. Check narrow, landscape and wide views, both themes, keyboard and touch
+   use, browser history, account changes, production builds and exact-head CI.
+   Use isolated fixtures only. Keep rendered evidence outside Git. Separate
+   release review, owner approval and native validation remain outstanding.
+
+The owner also requested an improved startup and no clipped, overlapping or
+overlaid content. Replace the old dock-behind-content and layered startup
+visual requirements. Check initial HTML, waiting, motion, reduced motion,
+keyboard, enlarged text, onboarding, form actions, sign-in feedback, menus,
+template previews and active document screens. Separate chrome from the
+scrollable document. Keep accessible focus boundaries for explicit actions.
+
+### Web implementation and review
+
+- Home prioritizes starting an invoice, returning to the current draft and
+  finding clients. The sample balance cards open issued, outstanding and
+  overdue records. The server supplies amounts and payment facts. Partial
+  and overdue can both apply. Active clients opens the sample directory.
+- Only allowlisted statuses go into the route. Search text, range, selection
+  and sorting stay in memory for the return from invoice detail. A global
+  shortcut starts fresh. Saved contact actions populate the client name only.
+  Draft replacement still needs confirmation. Personal and sample views are
+  separate, including direct URLs.
+- The opening state replaces the app while it is active. The logo, mascot,
+  progress indicator and Skip button have separate space. The illustration is
+  optional and cannot delay dismissal. Device or app reduced motion skips it.
+  The composer, dock, menus, onboarding controls and sign-in feedback now
+  occupy layout space. Explicit dialogs still use native focus management and
+  Escape with an opaque canvas. Content scrolls inside the available height.
+- Phone previews, template navigation, landing, sign-in, settings categories,
+  policy navigation and reminder setup adapt to smaller windows and larger
+  text. Tall and compact layouts trade some first-screen density for readable
+  labels and complete controls. No authentication, payment, legal document
+  substance, infrastructure or database contracts changed.
+
+An independent code pass identified stale filters, workspace navigation,
+action feedback and short-screen layout issues. These were addressed before
+handoff. Local checks included the production build and strict TypeScript,
+the 13 pose tracks, a clean npm audit, 47 focused browser checks, and four
+follow-up checks for the final layout changes. The full run exposed an
+incorrect overlap assertion against a hidden element, corrected to measure
+visible rectangles, and a timing issue during concurrent capture. The local
+verification record below supersedes the earlier test counts.
+Physical devices, hosted identity verification, qualified policy review and
+owner release approval remain separate.
+
+### Typography and control density
+
+The owner subsequently requested smaller responsive type, fewer buttons and
+consistent actions. Keep legibility floors, browser zoom, explicit text-size
+preferences and touch targets. Test short and narrow screens, invoice
+filtering, keyboard use, navigation and loading again. Consolidate secondary
+controls and keep a single primary task on each screen. The intended handoff
+is now local, with a patch based on the existing draft head. Automatic review
+stopped publication during Git tree preparation. No GitHub commit, branch
+update, PR update, CI result or deployment is claimed for this work.
+
+On 13 December the resumed review confirmed the same draft head. The first
+full run had 197 passes. Extend the button cleanup to Templates and Share.
+Use one tier selector, explain premium preview access inline and show native
+sharing only on supported devices. Verify the filter, sample downloads,
+preview-only access, both sharing capabilities, keyboard use and wrapping
+with local fixtures. No change to entitlements or delivery behavior.
+
+### 13 December owner extensions
+
+Codex owns this local update to Premium, Templates, draft snapshots, web and
+native app materials. Bring plan choices into the first screen, fade the
+decorative background independently of text, respect motion and transparency
+preferences, and keep billing unavailable. Use local glass on web and the
+Capacitor build and native iOS materials on Apple systems. Remove unnecessary
+borders and cap needed custom UI lines at 0.25 while preserving focus cues.
+Preserve original assets. Keep the concept sheet outside Git.
+
+The primary free template action now targets an invoice and a schedule. Test
+verified workspace authorization, draft replacement, the optional free catalog
+reference on saved drafts, preview and print, the email timing preview and
+existing recurring draft workflow. The product remains draft-only. This
+change does not authorize live email, issuance, billing, repository publication
+or deployment. Use local mock identities, API tests and browser captures.
+
+The owner subsequently chose Dispatch (02) and supplied the hard offset
+reference. Use a solid white paper plane over an offset yellow copy on a
+dark ground for the web and packaged Android interface. Keep the original
+store kit intact. Add finite flight and folding feedback for startup, draft
+storage, draft resumption and the composer. Use system motion preferences
+on Apple platforms. Never treat an animation as evidence of email delivery.
+
+
+### Local verification and release decision
+
+**Hold production.** Codex prepared a local follow-up to draft PR #26.
+The work covers the web UI, the packaged web assets for Android, Apple
+source and a compatible draft contract extension. The release review and
+screen gallery identify the exact local revision. No hosted CI run or
+deployment covers this revision. The earlier attempt to publish stopped
+during Git tree preparation. Some code and test objects reached GitHub
+without a commit or branch update.
+
+- A verified customer can choose **Use for invoice** on a free design.
+  The optional `presentation.catalog_template` field holds a validated free
+  ID and orientation. It cannot coexist with a custom design. The API,
+  OpenAPI contract and web types changed together. No migration was needed.
+  Existing drafts remain readable. Deploy compatible readers before writers
+  and preserve that support on rollback after saving the new field.
+- The email panel sends only timing inputs to the preview service. It
+  cannot enqueue or send mail. Recurring work uses a complete draft saved
+  in the private workspace when the service is configured. Copies need
+  review. No change to server totals, issuance, payments or entitlements.
+- On web and Android the selected plan uses the requested glass settings
+  with local SVG and CSS. The page keeps its existing content security
+  policy and loads no third-party demo script. Apple uses system materials.
+  The Dispatch icon uses a hard yellow offset. Reduced motion preserves
+  status text and a static folder. Storage errors remove save confirmation.
+- The production web build and strict TypeScript passed. All 122 original
+  files and 13 mascot animation tracks passed verification. The packaged
+  Android web icon matched the web build byte for byte. The original
+  Android launcher image also matched its source. Native app compilation
+  and physical device testing remain outstanding.
+- Local checks passed for 292 API tests, 11 project tests, Ruff, strict
+  mypy, contract regeneration, isolated database migrations, restore,
+  tenant boundaries and concurrency. Two workers generated a single
+  recurring copy with the correct template, orientation and amount.
+  These checks used disposable data and simulated providers.
+- The Chromium review covered 33 screens and states at three viewport
+  sizes in both themes. All 198 captures passed the horizontal overflow
+  check. A separate phone recording shows the mocked sign-in, invoice,
+  schedule preview and plan selection. Visual evidence is outside Git.
+- The complete browser run passed all 204 checks on this first revision.
+  This is the baseline for the owner's subsequent request for softer
+  typography, refreshed icons and motion. A further pass will check the
+  revised design, accessibility preferences and phone layouts.

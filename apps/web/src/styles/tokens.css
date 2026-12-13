@@ -5,12 +5,23 @@
   --font-sans: 'Nunito Variable', ui-rounded, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 
+  /* Use the shorter side in portrait and landscape. Percent limits respect browser text settings.
+     Keep the explicit large and larger options below independent of this compact default. */
+  font-size: clamp(87.5%, 75% + .625vmin, 93.75%);
+  --page-title: clamp(1.7rem, 1.33rem + 1.65vmin, 2.2rem);
+  --action-size: max(13px, .9375rem);
+  --caption-size: max(11px, .75rem);
+  --label-size: max(12px, .8125rem);
+
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
   --radius-xs: 8px; --radius-sm: 12px; --radius-md: 16px; --radius-lg: 22px; --radius-xl: 28px; --radius-pill: 999px;
   --gutter: clamp(16px, 4vw, 40px);
   --content-max: 1360px;
   --control: 44px;
-  --line: 0.5px; /* every border in Vayad is a half-pixel hairline */
+  /* Sibling surfaces separate by colour. Only inputs and data dividers need a hairline.
+     Browsers snap borders to device pixels, so use translucent colours for those strokes. */
+  --line: 0.25px;
+  --selected-surface: color-mix(in srgb, var(--accent) 14%, var(--surface));
 
   --ease-out: cubic-bezier(.16, 1, .3, 1);
   --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
@@ -90,6 +101,9 @@
   --scrim: rgba(0, 0, 0, .58);
 }
 
+@media (max-aspect-ratio: 1/2) and (max-width: 500px), (min-aspect-ratio: 2/1) and (max-height: 500px) {
+  :root { font-size: clamp(87.5%, 75% + .55vmin, 92%); }
+}
 :root[data-text-size='large'] { font-size: 112.5%; }
 :root[data-text-size='larger'] { font-size: 125%; }
 :root[data-font='system'] { --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }

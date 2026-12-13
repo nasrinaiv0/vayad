@@ -1570,6 +1570,31 @@
         "title": "DesignSet",
         "type": "object"
       },
+      "DraftCatalogTemplate": {
+        "additionalProperties": false,
+        "description": "Only the catalog identity and page orientation belong to a saved draft.",
+        "properties": {
+          "id": {
+            "pattern": "^VAY-[0-9]{3}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "orientation": {
+            "enum": [
+              "portrait",
+              "landscape"
+            ],
+            "title": "Orientation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "orientation"
+        ],
+        "title": "DraftCatalogTemplate",
+        "type": "object"
+      },
       "DraftContent": {
         "additionalProperties": false,
         "properties": {
@@ -1860,6 +1885,16 @@
       "DraftPresentation": {
         "additionalProperties": false,
         "properties": {
+          "catalog_template": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftCatalogTemplate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "design": {
             "anyOf": [
               {

@@ -34,8 +34,9 @@ const groupId = (title: string) => 'settings-' + title.toLowerCase().replace(/[^
 
 type HelpPreferences = {allowHelp:boolean;setAllowHelp:(state:boolean)=>void};
 
-export function Settings({allowHelp, setAllowHelp, section, user, demoActive, draftOwner, onOpen, onExit, onSignIn}: HelpPreferences & {
+export function Settings({allowHelp, setAllowHelp, section, user, demoActive, draftOwner, recurringSourceId, onOpen, onExit, onSignIn}: HelpPreferences & {
   section: string | null; user: User | null; demoActive: boolean; draftOwner: string;
+  recurringSourceId?: string | undefined;
   onOpen: (route: Route) => void; onExit: () => void; onSignIn: () => void;
 }) {
   const [query, setQuery] = useState('');
@@ -47,32 +48,36 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
         <BackButton label="Back to settings" onClick={() => onOpen({view: 'settings', section: null})}/>
         <h1 id="panel-title">{panel ? PANEL_TITLE[panel] : unavailable?.label}</h1>
       </div>
-      <div className="panel-body">{panel ? <Panel allowHelp={allowHelp} setAllowHelp={setAllowHelp} id={panel} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={onOpen} onSignIn={onSignIn}/>
-        : unavailable?.kind.type === 'soon' && <div className="card panel-card"><div><Badge>Unavailable</Badge></div><p>{unavailable.kind.note}</p></div>}</div>
+      <div className="settings-scroll" tabIndex={0}>
+        <div className="panel-body">{panel ? <Panel allowHelp={allowHelp} setAllowHelp={setAllowHelp} id={panel} user={user} demoActive={demoActive} draftOwner={draftOwner} recurringSourceId={recurringSourceId} onOpen={onOpen} onSignIn={onSignIn}/>
+          : unavailable?.kind.type === 'soon' && <div className="card panel-card"><div><Badge>Unavailable</Badge></div><p>{unavailable.kind.note}</p></div>}</div>
+      </div>
     </section>;
   }
   const term = query.trim().toLocaleLowerCase();
   const sections = SETTINGS.map(s => ({...s, rows: s.rows.filter(r => !term || (s.title + ' ' + r.label + ' ' + (r.keywords ?? '')).toLocaleLowerCase().includes(term))}))
     .filter(s => s.rows.length);
   return <section className="settings settings-index" aria-labelledby="settings-title">
-    <div className="settings-header">
-      <div className="back-header"><BackButton label="Close settings" onClick={onExit}/><h1 id="settings-title">Settings</h1></div>
-      <SearchField label="Search settings" value={query} onChange={setQuery} placeholder="Search settings"/>
-    </div>
-    {!term && <nav className="settings-jump" aria-label="Jump to category">
-      {([['Appearance','Display'], ['Security & Privacy','Privacy'], ['Automation & AI','Rules'], ['Legal','Legal']] as const).map(([title,label]) =>
-        <button type="button" key={title} onClick={() => {
-          const target = document.getElementById(groupId(title));
-          target?.focus({preventScroll:true});
-          target?.scrollIntoView({block:'start'});
-        }}>{label}</button>)}
-    </nav>}
-    {sections.length === 0 && <p className="muted-note" role="status">No settings match “{query}”.</p>}
-    <div className="settings-columns">
-      {sections.map(s => <section key={s.title} className="settings-group" aria-labelledby={groupId(s.title)}>
-        <h2 tabIndex={-1} id={groupId(s.title)}>{s.title}</h2>
-        <ul className="card grouped">{s.rows.map(row => <SettingItem key={row.id} row={row} onOpen={onOpen}/>)}</ul>
-      </section>)}
+    <div className="back-header"><BackButton label="Close settings" onClick={onExit}/><h1 id="settings-title">Settings</h1></div>
+    <div className="settings-scroll" tabIndex={0}>
+      <div className="settings-header">
+        <SearchField label="Search settings" value={query} onChange={setQuery} placeholder="Search settings"/>
+      </div>
+      {!term && <nav className="settings-jump" aria-label="Jump to category">
+        {([['Appearance','Display'], ['Security & Privacy','Privacy'], ['Automation & AI','Rules'], ['Legal','Legal']] as const).map(([title,label]) =>
+          <button type="button" key={title} onClick={() => {
+            const target = document.getElementById(groupId(title));
+            target?.focus({preventScroll:true});
+            target?.scrollIntoView({block:'start'});
+          }}>{label}</button>)}
+      </nav>}
+      {sections.length === 0 && <p className="muted-note" role="status">No settings match “{query}”.</p>}
+      <div className="settings-columns">
+        {sections.map(s => <section key={s.title} className="settings-group" aria-labelledby={groupId(s.title)}>
+          <h2 tabIndex={-1} id={groupId(s.title)}>{s.title}</h2>
+          <ul className="card grouped">{s.rows.map(row => <SettingItem key={row.id} row={row} onOpen={onOpen}/>)}</ul>
+        </section>)}
+      </div>
     </div>
   </section>;
 }
@@ -83,14 +88,16 @@ function BackButton({label, onClick}: {label: string; onClick: () => void}) {
 
 function SettingItem({row, onOpen}: {row: SettingRow; onOpen: (route: Route) => void}) {
   const [prefs, setPref] = usePreferences();
-  const content = <><span className="grouped-icon"><Icon as={row.icon} size={19}/></span><span className="grouped-label">{row.label}</span></>;
   const kind = row.kind;
+  const note = kind.type === 'locked' || kind.type === 'soon' ? kind.note : kind.type === 'toggle' ? kind.description : undefined;
+  const content = <><span className="grouped-icon"><Icon as={row.icon} size={19}/></span>
+    <span className="grouped-label">{row.label}{note && <small aria-hidden="true">{note}</small>}</span></>;
   if (kind.type === 'toggle') {
-    return <li className="grouped-row" title={kind.description}>{content}<Toggle label={row.label} {...(kind.description ? {description: kind.description} : {})}
+    return <li className="grouped-row">{content}<Toggle label={row.label} {...(kind.description ? {description: kind.description} : {})}
       checked={prefs[kind.pref]} onChange={v => setPref(kind.pref, v)}/></li>;
   }
   if (kind.type === 'locked') {
-    return <li className="grouped-row" title={kind.note}>{content}
+    return <li className="grouped-row">{content}
       <Toggle label={row.label} description={kind.note} checked={false} disabled onChange={() => undefined}/></li>;
   }
   const go = () => row.id === 'automation' ? onOpen({view:'automation'}) : kind.type === 'link' ? onOpen({view: kind.to})
@@ -98,8 +105,9 @@ function SettingItem({row, onOpen}: {row: SettingRow; onOpen: (route: Route) => 
   return <li className="grouped-row-wrap"><button type="button" className={'grouped-row' + (row.danger ? ' danger' : '')} onClick={go}>{content}<Icon as={ChevronRight} size={18}/></button></li>;
 }
 
-function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, onOpen, onSignIn}: HelpPreferences & {
+function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recurringSourceId, onOpen, onSignIn}: HelpPreferences & {
   id: PanelId; user: User | null; demoActive: boolean; draftOwner: string; onOpen: (route: Route) => void; onSignIn: () => void;
+  recurringSourceId?: string | undefined;
 }) {
   const [prefs, setPref] = usePreferences();
   const {capabilities} = useWorkspaceData();
@@ -118,7 +126,7 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, onOpe
       <li><span>Reduce motion</span><Toggle label="Reduce motion" checked={prefs.reduceMotion} onChange={v=>setPref('reduceMotion',v)}/></li>
       <li><span>Startup animation</span><Toggle label="Startup animation" disabled={prefs.reduceMotion} checked={prefs.intro && !prefs.reduceMotion} onChange={v => setPref('intro', v)}/></li>
       <li><span>Sound effects</span><Toggle label="Sound effects" checked={prefs.sounds} onChange={v => setPref('sounds', v)}/></li></ul>
-      <p className="fine-print">Reduce motion skips the startup animation and transitions. Your device’s motion preference also applies. Sounds are quiet, made on this device and never play until you interact.</p></div>;
+      <p className="fine-print">Reduce motion skips the opening animation and transitions. Vayad also respects your device settings. Sounds play only after you interact.</p></div>;
     case 'currency': return <MarketPreferences field="homeCurrency"/>;
     case 'terms': return <Choice<string> label="Default payment terms" value={String(prefs.paymentTermsDays)} onChange={v => setPref('paymentTermsDays', parseTerms(v))}
       options={[{value: '7', label: '7 days'}, {value: '14', label: '14 days'}, {value: '30', label: '30 days'}, {value: '60', label: '60 days'}]} note="Applied to new drafts."/>;
@@ -173,9 +181,13 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, onOpe
     case 'delete': return <PrivacyRequests user={user} onSignIn={onSignIn} deletionOnly/>;
     case 'terms-of-service': case 'privacy-policy': case 'retention': return <Policy id={id}/>;
     case 'contact': return <ContactSupport onOpen={onOpen}/>;
-    case 'template': return <div className="card panel-card"><p>Browse draft previews and download free samples. Applying a saved default to new invoices requires template entitlement support.</p>
+    case 'template': return <div className="card panel-card"><p>Use a free design for an invoice, preview email timing or download a sample.</p>
       <div><button type="button" className="button secondary" onClick={() => onOpen({view: 'templates'})}>Browse templates</button></div></div>;
-    case 'recurring': return <RecurringDrafts key={user?.id} user={user} onSignIn={onSignIn}/>;
+    case 'recurring':
+      if (user && (demoActive || draftOwner !== user.id)) {
+        return <p className="card panel-card">Switch to your personal workspace to manage recurring drafts.</p>;
+      }
+      return <RecurringDrafts key={`${user?.id}:${recurringSourceId ?? ''}`} user={user} recurringSourceId={recurringSourceId} onSignIn={onSignIn}/>;
   }
 }
 

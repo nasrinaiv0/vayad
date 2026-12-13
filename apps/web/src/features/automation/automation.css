@@ -1,20 +1,23 @@
-.automation-page { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; max-width: 74rem; margin: 8px auto; }
+.automation-page { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; max-width: 74rem; margin: 8px auto; }
 .automation-head, .flow-title { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-.automation-head h1 { font-weight: 750; }
+.automation-head h1 { font-weight: 650; }
+.automation-head .button-row { gap: 16px; }
+.automation-head .link-button { color: var(--text-2); }
+.automation-head { row-gap: 0; }
 .automation-page > .segmented { width: min(100%, 25rem); }
 .automation-page > .field, .automation-page .studio { max-width: 60rem; margin-inline: auto; }
 .automation-page .field:has(+ .collection-layout) { margin-bottom: 16px; }
 .collection-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; align-items: start; }
 .flow-preview { display: grid; gap: 16px; grid-template-columns: minmax(0,1fr); }
-.flow-preview > section { display: grid; gap: 16px; }
+.flow-preview > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .flow-preview summary { cursor: pointer; padding-block: 12px; }
-.automation-page .flow-preview .segmented { display: flex; flex-wrap: wrap; border-radius: 16px; }
-.automation-page .flow-preview .segmented button { flex: 1 1 auto; border-radius: 14px; min-height: 42px; }
-.automation-page .flow-preview .segmented-thumb { display: none; }
-.automation-page .flow-preview .segmented button[aria-checked=true] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px var(--hairline-strong); }
+:is(.flow-preview, .studio) .segmented { display: flex; flex-wrap: wrap; border-radius: 16px; }
+:is(.flow-preview, .studio) .segmented button { flex: 1 1 auto; border-radius: 14px; min-height: 44px; padding-block: 6px; }
+:is(.flow-preview, .studio) .segmented-thumb { display: none; }
+:is(.flow-preview, .studio) .segmented button[aria-checked=true] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px var(--hairline-strong); }
 .flow-canvas {
   --connector: color-mix(in srgb,var(--text-2) 34%,transparent);
-  padding: clamp(14px,2vw,28px); background: var(--surface-2); border: 1px solid var(--hairline);
+  padding: clamp(14px,2vw,28px); background: var(--surface-2);
   border-radius: var(--radius-lg); background-image: radial-gradient(var(--hairline-strong) .8px, transparent .9px); background-size: 16px 16px;
 }
 .flow-title h2 { font-weight: 800; font-size: 1.25rem; overflow-wrap: anywhere; }
@@ -22,7 +25,7 @@
 .flow-path, .flow-branches > div { display: grid; justify-items: center; align-content: start; gap: 20px; grid-template-columns: minmax(0,1fr); }
 .flow-node {
   position: relative; text-align: start; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; width: min(100%,25rem);
-  background: var(--surface); border-radius: 16px; border: 1px solid var(--hairline-strong); padding: 13px 14px;
+  background: var(--surface); border-radius: 16px; border: 0; padding: 13px 14px;
   box-shadow: 0 2px 4px var(--hairline); transition: transform var(--dur-fast), box-shadow var(--dur-fast);
 }
 .flow-node:hover { box-shadow: 0 4px 12px var(--hairline-strong); transform: translateY(-1px); }
@@ -35,7 +38,7 @@
 .flow-node small { font-size: .8125rem; margin-top: 2px; color: var(--muted); }
 .flow-node > svg { color: var(--muted); }
 .flow-node + .flow-node::before, .flow-branches::before, .flow-branches b::after {
-  content: ''; position: absolute; top: -21px; left: 50%; width: 2px; height: 20px; background: var(--connector);
+  content: ''; position: absolute; top: -20px; left: 50%; width: 1px; height: 20px; background: var(--connector);
 }
 .flow-branches { position: relative; width: 100%; display: grid; gap: 16px; }
 .flow-branches b { position: relative; font-size: .825rem; color: var(--text-2); }
@@ -49,19 +52,44 @@
 @media (min-width: 650px) {
   .flow-branches { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .flow-branches > div { padding-top: 14px; position: relative; }
-  .flow-branches > div::before { content: ''; position: absolute; inset: 0 -8px auto 50%; height: 12px; border-top: 2px solid var(--connector); border-left: 2px solid var(--connector); border-radius: 8px 0 0; }
+  .flow-branches > div::before { content: ''; position: absolute; inset: 0 -8px auto 50%; height: 12px; border-top: var(--line) solid var(--connector); border-left: var(--line) solid var(--connector); border-radius: 8px 0 0; }
   .flow-branches > div + div::before { inset: 0 50% auto -8px; transform: scaleX(-1); }
 }
 @media (max-width: 649px) {
   .automation-head .button-row { gap: 6px; }
-  .automation-head .button { font-size: .84rem; padding-inline: 10px; }
+  .automation-head .button-row { gap: 14px; }
   .flow-node { padding: 12px; gap: 8px; }
   .flow-node > span:first-child { padding: 8px; }
   .flow-preview .field-row.two { grid-template-columns: minmax(0,1fr); }
-  .flow-branches > div + div { border-top: 1px dashed var(--connector); padding-top: 14px; }
+  .flow-branches > div + div { border-top: var(--line) dashed var(--connector); padding-top: 14px; }
 }
 
 .jump-to-preview { margin-block: -8px 12px; }
 @media (min-width: 1024px) { .jump-to-preview { display: none; } }
-.automation-page .flow-preview .segmented button { min-height: 44px; }
 .automation-page .segmented > button { min-height: 44px; }
+
+/* Shared by the Automation tab and the custom rules panel in Settings. */
+:is(.automation-page, .studio, .node-fields) { overflow-wrap: anywhere; }
+:is(.automation-page, .studio) .button { white-space: normal; max-width: 100%; padding-block: 6px; }
+:is(.automation-page, .studio) .link-button { min-height: var(--control); justify-self: start; text-align: start; }
+:is(.flow-preview, .studio) .section-header { flex-wrap: wrap; }
+:is(.flow-preview, .studio) .sim-list li { flex-wrap: wrap; gap: 6px 12px; }
+:is(.flow-preview, .studio) .sim-list .row-main { flex: 1 1 11rem; }
+:is(.flow-preview, .studio) .sim-list .badge { white-space: normal; max-width: 100%; }
+.studio .clause select { min-height: var(--control); }
+.studio .rule-detail { grid-column: 2 / -1; color: var(--muted); }
+.studio .field-row { align-items: end; }
+@media (max-width: 679px) {
+  .studio .field-row.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .studio .clauses > .clause { grid-template-columns: minmax(0, 1fr) auto; }
+  .studio .clauses > .clause > select, .studio .rule-detail { grid-column: 1 / -1; }
+  .studio .clause > .icon-button { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 479px) {
+  .studio .field-row.two, .node-fields, .flow-preview .field-row.two { grid-template-columns: minmax(0, 1fr); }
+  .flow-title h2 { font-size: 1.125rem; }
+}
+@media (max-width: 359px) {
+  .studio .field-row.four { grid-template-columns: .8fr 1.2fr; }
+  .studio .field-row.four > :nth-child(n+3) { grid-column: 1 / -1; }
+}

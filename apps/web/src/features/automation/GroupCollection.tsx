@@ -86,7 +86,7 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   return <div className="collection-layout">
     <div className="flow-canvas">
       <div className="flow-title"><h2>{rule.name}</h2><Badge tone="accent">{!member?'Practice':!writable?'Read only':sandbox?'Sandbox':'Preview only'}</Badge></div>
-      <p>{!member?'Select a step to try a change. Edits last until you leave this page.':member.name+' · '+(dirty?'Unsaved edits':'Review the schedule below.')} No live messages are sent.</p>
+      <p>{!member?'Choose a step to edit. Practice changes reset when you leave.':member.name+' · '+(dirty?'Unsaved edits':'Review the schedule below.')} No live messages are sent.</p>
       {failure && <ErrorState message={failure} onRetry={()=>retry(attempt+1)}/>}
       <div className="jump-to-preview"><button type="button" className="link-button" onClick={()=>{
         document.getElementById('group-preview')?.focus();
@@ -159,7 +159,7 @@ function NodeEditor({item,draft,options,member,close,save}:{
           </>}
         </>}
         {item.kind==='schedule' && <>
-          <p>Look for invoices due in three days. The schedule preview uses local time, including daylight saving changes.</p>
+          <p>Preview the reminder in local time. Daylight saving changes are included.</p>
           <label className="field">Workflow name<input required maxLength={80} pattern=".*\S.*" value={rule.name} onChange={e=>setRule({name:e.target.value})}/></label>
           <label className="field">Time zone<select value={rule.timezone} onChange={e=>setRule({timezone:e.target.value})}>
             {Array.from(new Set([...ZONES,rule.timezone,...(Intl.supportedValuesOf?.('timeZone') ?? [])])).map(z=><option key={z}>{z}</option>)}
@@ -192,7 +192,7 @@ function NodeEditor({item,draft,options,member,close,save}:{
         {item.kind==='finish' && <p>Verified settlement closes the balance. A reply goes to review while an amount remains unpaid. Delivery, payments and collection history stay separate.</p>}
         {item.kind==='sms' && <><p>The courtesy message is excluded. Attempts fall on the due date, day 7 and day 30. Owner SMS requires a verified phone, confirmed policy and an approved provider.</p><Toggle label="Notify by SMS" checked={false} disabled onChange={()=>undefined}/></>}
       </fieldset>
-      {editable && <><p className="fine-print">Changes apply to this draft only. Nothing is scheduled.</p>
+      {editable && <><p className="fine-print">This changes the draft only. Nothing is scheduled.</p>
         <div className="button-row stretch"><button type="button" className="button secondary" onClick={close}>Cancel</button>
           <button type="submit" className="button primary">Save changes</button></div></>}
     </form>

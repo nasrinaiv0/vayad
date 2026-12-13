@@ -4,7 +4,6 @@ import {Icon, Segmented} from '../../components/ui/primitives';
 import type {Route} from '../../lib/router';
 import {AutomationStudio} from './AutomationStudio';
 import {GroupCollection} from './GroupCollection';
-import './automation.css';
 
 export function Automation({owner, onOpen}: {owner: string | null; onOpen: (next:Route) => void}) {
   const [mode, setMode] = useState<'collection'|'custom'>('collection');
@@ -12,8 +11,8 @@ export function Automation({owner, onOpen}: {owner: string | null; onOpen: (next
     <div className="automation-head">
       <h1 id="automation-title">Automation</h1>
       <div className="button-row">
-        <button type="button" className="button secondary" onClick={() => onOpen({view:'settings', section:'recurring'})}><Icon as={CalendarClock} size={17}/>Recurring invoices</button>
-        <button type="button" className="button secondary" onClick={() => onOpen({view:'settings', section:'automation-history'})}><Icon as={History} size={17}/>History</button>
+        <button type="button" className="link-button" onClick={() => onOpen({view:'settings', section:'recurring'})}><Icon as={CalendarClock} size={17}/>Recurring invoices</button>
+        <button type="button" className="link-button" onClick={() => onOpen({view:'settings', section:'automation-history'})}><Icon as={History} size={17}/>History</button>
       </div>
     </div>
     <Segmented label="Workflow type" value={mode} onChange={setMode} options={[{value:'collection',label:'Group collection'},{value:'custom',label:'Custom rules'}]}/>

@@ -3,12 +3,15 @@ import {useSyncExternalStore} from 'react';
 export type Tab = 'Home' | 'Invoices' | 'Templates' | 'Automation' | 'Clients';
 export const TABS: readonly Tab[] = ['Home', 'Invoices', 'Templates', 'Automation', 'Clients'];
 
+const INVOICE_FILTERS = ['issued', 'outstanding', 'overdue', 'draft', 'ready', 'sent', 'partially_paid', 'paid', 'void'] as const;
+export type InvoiceFilter = typeof INVOICE_FILTERS[number];
+
 export type Route =
   | {view: 'home'}
   | {view: 'start'}
   | {view: 'signin'}
   | {view: 'automation'}
-  | {view: 'invoices'}
+  | {view: 'invoices'; filter?: InvoiceFilter | undefined}
   | {view: 'invoice-editor'}
   | {view: 'invoice'; id: string}
   | {view: 'templates'}
@@ -22,12 +25,16 @@ export type Route =
 const SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 
 export function parseRoute(hash: string): Route {
-  const [head = '', id = ''] = hash.replace(/^#\/?/, '').toLowerCase().split('/');
+  const [path = '', query] = hash.replace(/^#\/?/, '').toLowerCase().split('?');
+  const [head = '', id = ''] = path.split('/');
   const safe = SEGMENT.test(id) ? id : '';
   switch (head) {
-    case 'invoices':
+    case 'invoices': {
       if (safe === 'new') return {view: 'invoice-editor'};
-      return safe ? {view: 'invoice', id: safe} : {view: 'invoices'};
+      if (safe) return {view: 'invoice', id: safe};
+      const status = new URLSearchParams(query).get('status');
+      return {view: 'invoices', filter: INVOICE_FILTERS.find(value => value === status)};
+    }
     case 'templates': return {view: 'templates'};
     case 'start': return {view: 'start'};
     case 'signin': return {view: 'signin'};
@@ -47,7 +54,7 @@ export function routeHash(route: Route): string {
     case 'start': return '#start';
     case 'signin': return '#signin';
     case 'automation': return '#automation';
-    case 'invoices': return '#invoices';
+    case 'invoices': return route.filter ? '#invoices?status=' + route.filter : '#invoices';
     case 'invoice-editor': return '#invoices/new';
     case 'invoice': return '#invoices/' + route.id;
     case 'templates': return '#templates';
@@ -89,6 +96,9 @@ export function navigate(route: Route, options: {replace?: boolean} = {}): void 
   const hash = routeHash(route);
   if (window.location.hash === hash) return;
   if (options.replace) window.history.replaceState(null, '', hash);
-  else window.history.pushState(null, '', hash);
+  else {
+    const fromList = route.view === 'invoice' && parseRoute(window.location.hash).view === 'invoices';
+    window.history.pushState(fromList ? {fromInvoices: true} : null, '', hash);
+  }
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
