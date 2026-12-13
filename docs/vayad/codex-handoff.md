@@ -50,6 +50,23 @@ and stored revisions to return a bounded, currency-separated draft summary.
 | CX11 | P2 | Open (C9) | **Supabase browser client size:** agree a deferral or slimmer client without weakening sessions (entry chunk 675 kB, auth-js dominant). | Claude measures LCP before and after. | Smaller entry chunk, unchanged session security. |
 | CX12 | P0 | Owner/Codex (C1, C2, C11, C8) | Migration rollout incl. complete-draft storage; hosted identity acceptance (OTP, Google/Apple, MFA); production email delivery ("We can't send sign-in emails right now" on the owner's phone); `main` branch protection. | UI ready and gated by capabilities. | As in the completion record. |
 
+### From the 13 December PR audit ([full report](pr-audit-2026-12-13.md))
+
+| ID | Priority | Status | What Codex implements | Where | Acceptance |
+| --- | --- | --- | --- | --- | --- |
+| CX13 | P0 | Open | Move the functions and tables that migration 019 calls (`require_collection_manager`, `approve_collection_rule`, `invoice_receivable`, `invoice_corrections`, `group_collection_discovery_exceptions`) into tracked migrations ordered before 019, or keep 019 a proposal. | PR #24 `supabase/migrations/202612090019_group_collection_workflows.sql:227` | A clean `db push` of tracked migrations makes every Group Collection RPC callable. |
+| CX14 | P0 | Open | Isolate group discovery from the collection batch and heartbeat (own try/except, logged). | PR #24 `services/api/collection_worker.py:187` | A failing discovery candidate still lets `run_batch` and the heartbeat run. |
+| CX15 | P0 | Open | Error boundary with retry around route and dialog `Suspense`, or keep dock tabs and the offline dialogs eager. | PR #26 `apps/web/src/app/App.tsx:21-33, 247` | Offline or stale-chunk navigation shows a recoverable error, never a blank page; the on-device assistant opens offline. |
+| CX16 | P1 | Open | Discovery and preview match a window (`due_date` up to `today + 3`, not equal), routing late candidates to review. | PR #24 `group-collection-discovery.sql:128`, migration 018 `:106` | Missed worker days and late-issued invoices are enrolled or flagged. |
+| CX17 | P1 | Open | Do not record "no client reply" checkpoints for disputed, payment-pending or proof-under-review invoices (SQL and engine). | PR #24 `collection_worker.py:123`, migration 017 `:144` | Profile timeline never misstates a client with an open dispute or pending proof. |
+| CX18 | P1 | Open | Skip the intro after a public page is shown (or only on the first route of the session) and never swallow the first keystroke. | PR #26 `App.tsx:233`, `IntroScene.tsx:23` | Landing → "Create an invoice" opens the editor immediately with input intact. |
+| CX19 | P1 | Open | Treat unresolved identity as part of the boot state before choosing the public landing route. | PR #26 `App.tsx:94` | Returning signed-in users never see the landing page flash. |
+| CX20 | P1 | Open | Do not abort mutating Automation requests on `Activity` hide, or disable the mode switch while saving and re-read after an aborted write. | PR #26 `features/automation/WorkspaceControls.tsx:18` | No silent lost saves or self-inflicted 409s. |
+| CX21 | P1 | Decision | Aries scope: either serve the three help topics statically (no provider call) or adopt consented free text with redaction. | PR #22 `services/api/assistant.py` | Owner decision recorded; UI copy matches. |
+| CX22 | P2 | Open | Per-client buckets for the public portal lookup rate limit. | PR #22 `payment_portal.py`, `payment-portal.sql` | Token spraying cannot exhaust lookups for genuine recipients. |
+| CX23 | P2 | Open | Minors: preview uses the rule time zone (B5); recurring-draft backlog beyond 50/day (B6); 409/503 → 422 mapping (B7); intro `pointer-events` during fade (A6). | PR #24, PR #26 | As in the audit report. |
+| CX24 | P2 | Owner/Codex | Align AGENTS.md §1 and CLAUDE.md role text with the 12 December reassignment; protect `main` (required checks + review); close #23; confirm production should stay on `main` (`835fd04`, Aries off). | Repository | Charter consistent; protection on; owner confirmation recorded. |
+
 ## Mail integration boundary
 
 The [mail credential foundation](collection-worker.md#private-mail-credentials)
@@ -90,3 +107,5 @@ The runtime enable flags default off. Keep the deployment, database and external
 provider approvals separate. The current source and production inventory,
 checksums and outstanding tests are recorded in the [release checklist](master-release-checklist.md)
 and [production runbook](production-runbook.md).
+
+- **13 Dec:** PR audit (all PRs, release state, governance) added CX13–CX24; see [pr-audit-2026-12-13.md](pr-audit-2026-12-13.md).
