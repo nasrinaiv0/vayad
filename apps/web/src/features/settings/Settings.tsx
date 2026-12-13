@@ -1,4 +1,4 @@
-import {lazy, useEffect, useRef, useState} from 'react';
+import {lazy, Suspense, useEffect, useRef, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
@@ -27,6 +27,7 @@ import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {FilePicker} from '../../components/ui/FilePicker';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
+const MailAccounts = lazy(() => import('../mail/MailAccounts').then(m => ({default: m.MailAccounts})));
 const AutomationStudio = lazy(() => import('../automation/AutomationStudio').then(m => ({default:m.AutomationStudio})));
 
 const SETTING_ROWS = SETTINGS.flatMap(group => group.rows);
@@ -124,8 +125,8 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, onOpe
       options={[{value: '7', label: '7 days'}, {value: '14', label: '14 days'}, {value: '30', label: '30 days'}, {value: '60', label: '60 days'}]} note="Applied to new drafts."/>;
     case 'automation': return <><button type="button" className="button secondary" onClick={() => onOpen({view:'automation'})}>Open Automation</button><AutomationStudio/></>;
     case 'automation-history': return demoActive ? <DemoAutomationHistory/> : <RecurringDraftHistory key={user?.id} user={user} onSignIn={onSignIn}/>;
-    case 'connected': return <Connected/>;
-    case 'methods': return <Connected paymentsOnly/>;
+    case 'connected': return <Connected user={demoActive ? null : user} onSignIn={onSignIn} onOpen={onOpen}/>;
+    case 'methods': return <Connected paymentsOnly user={null} onSignIn={onSignIn} onOpen={onOpen}/>;
     case 'status': return <ServiceStatus/>;
     case 'report': return <Report/>;
     case 'clear': return <ClearData onClear={()=>setAllowHelp(false)}/>;
@@ -202,7 +203,8 @@ const PROVIDERS: Record<Provider['id'], string> = {
 
 function isProvider(value: unknown): value is Provider {
   return isObject(value) && typeof value.id === 'string' && Object.hasOwn(PROVIDERS, value.id) &&
-    (value.kind === 'email' || value.kind === 'payment') && value.connection_available === false;
+    (value.kind === 'email' || value.kind === 'payment') && typeof value.connection_available === 'boolean' &&
+    (value.kind === 'email' || value.connection_available === false);
 }
 
 function isSettingsStatus(value: unknown): value is SettingsStatus {
@@ -224,16 +226,28 @@ function useSettingsStatus() {
   return {state, retry: () => setAttempt(n => n + 1)};
 }
 
-function Connected({paymentsOnly = false}: {paymentsOnly?: boolean}) {
+function Connected({paymentsOnly = false, user, onSignIn, onOpen}: {paymentsOnly?: boolean; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
   const {state, retry} = useSettingsStatus();
   if (state.failed) return <StatusUnavailable retry={retry}/>;
   if (!state.data) return <PanelSkeleton label="Checking provider availability"/>;
+  const providers = state.data.providers;
+  const available = {gmail: false, outlook: false};
+  for (const p of providers) if (p.id === 'gmail' || p.id === 'outlook') available[p.id] = p.connection_available;
   return <div className="panel-stack">
-    <ul className="card grouped">{state.data.providers.filter(provider => !paymentsOnly || provider.kind === 'payment').map(provider => <li key={provider.id} className="grouped-row">
-      <span className="grouped-label"><strong>{PROVIDERS[provider.id]}</strong><small>{provider.kind === 'email' ? 'Email' : 'Payments'}</small></span>
-      <Badge>{provider.kind === 'payment' ? 'Pending' : 'Unavailable'}</Badge>
-    </li>)}</ul>
-    <p className="fine-print">Live connections require provider setup and approval.</p>
+    {!paymentsOnly && <section className="settings-group" aria-labelledby="connected-email">
+      <h2 id="connected-email">Email</h2>
+      {user ? <Suspense fallback={<PanelSkeleton label="Loading email accounts" rows={2}/>}>
+        <MailAccounts owner={user.id} available={available} onOpenAutomation={() => onOpen({view: 'automation'})}/></Suspense>
+        : <SignInPrompt title="Connect your email" onSignIn={onSignIn} available={!!workspace}>Sign in to connect Gmail or Outlook so reminders send from your own address.</SignInPrompt>}
+    </section>}
+    <section className="settings-group" aria-labelledby="connected-payments">
+      <h2 id="connected-payments">Payments</h2>
+      <ul className="card grouped">{providers.filter(provider => provider.kind === 'payment').map(provider => <li key={provider.id} className="grouped-row">
+        <span className="grouped-label"><strong>{PROVIDERS[provider.id]}</strong><small>Payments</small></span>
+        <Badge>Pending</Badge>
+      </li>)}</ul>
+      <p className="fine-print">Payment connections require provider setup and approval.</p>
+    </section>
   </div>;
 }
 

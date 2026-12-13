@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import {MailPrompt} from '../mail/MailPrompt';
 import {CalendarClock, CheckCheck, ChevronRight, FolderOpen, GitBranch, Mail, Phone, ReceiptText, Users, type LucideIcon} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, ErrorState, Toggle} from '../../components/ui/primitives';
@@ -111,6 +112,7 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
       </div>
     </div>
     <aside id="group-preview" tabIndex={-1} className="flow-preview" aria-label="Test this workflow">
+      {member?.manage && <MailPrompt member={member}/>}
       {member?.manage && sandbox && <SavedWorkflows onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
       {member?.manage && <Matches member={member} scope={scope} zone={rule.timezone} key={JSON.stringify(scope)+rule.timezone}/>}
       <SchedulePreview titleId="group-schedule" rule={rule}/>

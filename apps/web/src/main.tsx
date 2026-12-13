@@ -19,6 +19,7 @@ import {demoDraftOwner, DraftProvider} from './lib/draft';
 import {ProfileProvider} from './lib/profile';
 import {useApplyPreferences} from './lib/preferences';
 import {useWorkspaceData, WorkspaceDataProvider} from './lib/workspace';
+import {captureMailReturn} from './features/mail/mailReturn';
 
 function AccountWorkspace({owner, user, identityResolved}: {owner: string; user: User | null; identityResolved: boolean}) {
   const {state} = useWorkspaceData();
@@ -47,6 +48,9 @@ function Root() {
     <SignInCelebration/>
   </ToastProvider>;
 }
+
+// Remove a provider's one-time code from the address bar before anything renders.
+captureMailReturn();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
