@@ -329,6 +329,11 @@
             "title": "Issuance",
             "type": "boolean"
           },
+          "mail_connections_configured": {
+            "default": false,
+            "title": "Mail Connections Configured",
+            "type": "boolean"
+          },
           "mode": {
             "const": "draft-only",
             "title": "Mode",
@@ -2875,6 +2880,142 @@
         "title": "Lookup",
         "type": "object"
       },
+      "MailAuthorization": {
+        "additionalProperties": false,
+        "properties": {
+          "authorization_url": {
+            "maxLength": 4096,
+            "title": "Authorization Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url"
+        ],
+        "title": "MailAuthorization",
+        "type": "object"
+      },
+      "MailCompletion": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[\\x21-\\x7e]{1,4096}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "state": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "state"
+        ],
+        "title": "MailCompletion",
+        "type": "object"
+      },
+      "MailConnectionView": {
+        "additionalProperties": false,
+        "properties": {
+          "connected_at": {
+            "format": "date-time",
+            "title": "Connected At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "gmail",
+              "outlook"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "sender": {
+            "maxLength": 254,
+            "title": "Sender",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "connected",
+              "expired",
+              "error",
+              "revoked"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "sender",
+          "status",
+          "ready",
+          "connected_at"
+        ],
+        "title": "MailConnectionView",
+        "type": "object"
+      },
+      "MailConnections": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MailConnectionView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/MailProviderStatus"
+            },
+            "title": "Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers",
+          "items"
+        ],
+        "title": "MailConnections",
+        "type": "object"
+      },
+      "MailProviderStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "gmail",
+              "outlook"
+            ],
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "available"
+        ],
+        "title": "MailProviderStatus",
+        "type": "object"
+      },
       "MarketReview": {
         "additionalProperties": false,
         "properties": {
@@ -4042,7 +4183,6 @@
         "additionalProperties": false,
         "properties": {
           "connection_available": {
-            "const": false,
             "default": false,
             "title": "Connection Available",
             "type": "boolean"
@@ -5381,6 +5521,232 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/v1/mail/connections": {
+      "get": {
+        "operationId": "listMailConnections",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailConnections"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "Active workspace owner or admin required"
+          },
+          "404": {
+            "description": "Mailbox connection unavailable"
+          },
+          "409": {
+            "description": "Authorization expired or was already used"
+          },
+          "502": {
+            "description": "The mail provider did not confirm the connection"
+          },
+          "503": {
+            "description": "Mail connections are not set up on this deployment"
+          }
+        },
+        "summary": "Get Mail Connections"
+      }
+    },
+    "/api/v1/mail/connections/{connection_id}/disconnect": {
+      "post": {
+        "operationId": "disconnectMailConnection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailConnectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "Active workspace owner or admin required"
+          },
+          "404": {
+            "description": "Mailbox connection unavailable"
+          },
+          "409": {
+            "description": "Authorization expired or was already used"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The mail provider did not confirm the connection"
+          },
+          "503": {
+            "description": "Mail connections are not set up on this deployment"
+          }
+        },
+        "summary": "Disconnect Mail Connection"
+      }
+    },
+    "/api/v1/mail/connections/{provider}/authorize": {
+      "post": {
+        "operationId": "authorizeMailConnection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gmail",
+                "outlook"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailAuthorization"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "Active workspace owner or admin required"
+          },
+          "404": {
+            "description": "Mailbox connection unavailable"
+          },
+          "409": {
+            "description": "Authorization expired or was already used"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The mail provider did not confirm the connection"
+          },
+          "503": {
+            "description": "Mail connections are not set up on this deployment"
+          }
+        },
+        "summary": "Authorize Mail Connection"
+      }
+    },
+    "/api/v1/mail/connections/{provider}/complete": {
+      "post": {
+        "operationId": "completeMailConnection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gmail",
+                "outlook"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailCompletion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailConnectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "Active workspace owner or admin required"
+          },
+          "404": {
+            "description": "Mailbox connection unavailable"
+          },
+          "409": {
+            "description": "Authorization expired or was already used"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The mail provider did not confirm the connection"
+          },
+          "503": {
+            "description": "Mail connections are not set up on this deployment"
+          }
+        },
+        "summary": "Complete Mail Connection"
       }
     },
     "/api/v1/payment-portal/invoices/{invoice_id}/link": {

@@ -17,17 +17,22 @@ function hasSecondFactor(session: Session): boolean {
   } catch { return false; }
 }
 
+/**
+ * The signed-in identity. `resolved` stays false until Supabase reports the stored session (its
+ * first auth event), so the app never decides "signed out" from the initial empty state.
+ */
 export function useWorkspaceIdentity() {
   const [session, setSession] = useState<Session | null>(null);
+  const [resolved, setResolved] = useState(workspace === null);
   useEffect(() => {
-    const subscription = workspace?.auth.onAuthStateChange((_event, next) => setSession(next));
+    const subscription = workspace?.auth.onAuthStateChange((_event, next) => { setSession(next); setResolved(true); });
     return () => subscription?.data.subscription.unsubscribe();
   }, []);
   const user = session?.user ?? null;
   if (session && user?.factors?.some(factor => factor.status === 'verified') && !hasSecondFactor(session)) {
-    return {user: null, challengeFor: user.id};
+    return {user: null, challengeFor: user.id, resolved};
   }
-  return {user, challengeFor: null};
+  return {user, challengeFor: null, resolved};
 }
 
 export const privateStorageConfigured = workspace !== null;

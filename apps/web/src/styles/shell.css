@@ -243,3 +243,15 @@
 .intro-cover strong { font-size: 1.5rem; font-weight: 850; letter-spacing: -.05em; }
 .intro-cover span { font-size: .875rem; color: var(--muted); }
 .dialog-wait { position: fixed; inset: 0; display: grid; place-items: center; background: var(--scrim); z-index: 80; }
+
+/* A screen or chunk that failed to load: centred, calm, one recovery action. */
+.load-failed {
+  display: grid; justify-items: center; gap: 8px; max-width: 40ch; margin: clamp(32px, 12vh, 96px) auto 0;
+  padding: 24px 16px; text-align: center;
+}
+.load-failed-icon {
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px;
+  background: var(--surface-2, var(--surface)); border: 1px solid var(--line); color: var(--muted);
+}
+.load-failed h2 { margin: 8px 0 0; font-size: 1.125rem; letter-spacing: -.02em; }
+.load-failed p { margin: 0 0 8px; color: var(--muted); line-height: 1.5; }

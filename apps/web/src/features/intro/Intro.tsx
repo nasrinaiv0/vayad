@@ -10,6 +10,19 @@ const IntroScene = lazy(() => import('./IntroScene').catch(() => ({default: Skip
 const SEEN_KEY = 'vayad.intro.seen';
 let shownThisLoad = false;
 
+function markSeen() {
+  shownThisLoad = true;
+  try { sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* the in-memory flag still applies */ }
+}
+
+/**
+ * The intro greets people arriving in the app. Someone who first lands on the public page has
+ * already seen Vayad, so entering the app from there must not cover it (or eat their first key).
+ */
+export function suppressIntro() {
+  markSeen();
+}
+
 function alreadySeen(): boolean {
   if (shownThisLoad) return true;
   try { return sessionStorage.getItem(SEEN_KEY) === '1'; } catch { return false; }
@@ -22,10 +35,7 @@ export function Intro() {
   const done = useCallback(() => setPlaying(false), []);
 
   // The session's first load decides; later loads in the same session never play it.
-  useEffect(() => {
-    shownThisLoad = true;
-    try { sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* the in-memory flag still applies */ }
-  }, []);
+  useEffect(markSeen, []);
 
   if (!playing) return null;
   return <Suspense fallback={<Cover onDone={done}/>}><IntroScene onDone={done}/></Suspense>;

@@ -10,7 +10,8 @@ import {blankDraft, useDraft, type Draft} from '../lib/draft';
 import {usePreferences} from '../lib/preferences';
 import {navigate, parseRoute, routeHash, tabFor, TABS, useHash, type Route, type Tab} from '../lib/router';
 import {useWorkspaceData} from '../lib/workspace';
-import {Intro} from '../features/intro/Intro';
+import {Intro, suppressIntro} from '../features/intro/Intro';
+import {LoadBoundary} from '../components/ui/LoadBoundary';
 import {useKeyboardInset} from '../lib/useKeyboardInset';
 import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
 import type {WorkspaceChoice} from '../features/account/AccountDialog';
@@ -86,13 +87,15 @@ function useFirstRunOnboarding(user: User | null, onWelcome: boolean, start: () 
   }, [user, missing, onWelcome, start]);
 }
 
-export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
-  user: User | null; demoActive: boolean; demoAvailable: boolean; draftOwner: string; onSwitch: (choice: WorkspaceChoice) => void;
+export function App({user, identityResolved, demoActive, demoAvailable, draftOwner, onSwitch}: {
+  user: User | null; identityResolved: boolean; demoActive: boolean; demoAvailable: boolean; draftOwner: string; onSwitch: (choice: WorkspaceChoice) => void;
 }) {
   const hash = useHash();
   const {state, capabilities} = useWorkspaceData();
-  const route: Route = !hash && !user && state.status === 'empty' ? {view: 'start'} : parseRoute(hash);
+  // The public page is for signed-out visitors only, so wait for the stored session before choosing it.
+  const route: Route = !hash && identityResolved && !user && state.status === 'empty' ? {view: 'start'} : parseRoute(hash);
   const publicPage = route.view === 'start' || route.view === 'signin';
+  useLayoutEffect(() => { if (publicPage) suppressIntro(); }, [publicPage]);
   useLayoutEffect(() => {
     if (user && route.view === 'signin') navigate({view:'home'}, {replace:true});
   }, [user, route.view]);
@@ -205,7 +208,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   // dock; their own pinned title row carries the way back.
   useFirstRunOnboarding(user, route.view === 'welcome', () => open({view: 'welcome'}));
   useSignInRedirectNotice();
-  const starting = !hash && !user && state.status === 'loading';
+  const starting = !hash && !user && (state.status === 'loading' || !identityResolved);
   const fullScreen = starting || publicPage || route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
 
   let view;
@@ -230,13 +233,13 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   }
 
   return <>
-    {!publicPage && (hash || state.status !== 'loading') && <Intro/>}
+    {!publicPage && !starting && (hash || state.status !== 'loading') && <Intro/>}
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
     {!fullScreen && <Header identity={identity} onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
     {state.status === 'loading' && <div className="progress" aria-hidden="true"/>}
     {!online && <div className="offline" role="status"><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
     <main ref={content} id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
-      <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}><Suspense fallback={<RouteSkeleton/>}>{view}</Suspense></div>
+      <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}><LoadBoundary area={route.view} kind="view"><Suspense fallback={<RouteSkeleton/>}>{view}</Suspense></LoadBoundary></div>
     </main>
     {/* Kept mounted while hidden so text typed in the composer survives a visit to Settings. */}
     <div ref={bottom} className="bottom" hidden={fullScreen} inert={fullScreen}>
@@ -244,6 +247,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
       <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
     </div>
 
+    <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setAccount('closed'); setPrompt(null); }}>
     <Suspense fallback={<div role="status" className="dialog-wait">Opening…</div>}>
     {searchOpen && <SearchDialog open onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>}
     {account !== 'closed' && <AccountDialog key={account === 'signin' ? 'signin' : 'switch'} open startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
@@ -252,6 +256,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
       allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} liveOwner={helpAvailable ? user.id : null}
       onNavigate={target => { setPrompt(null); open(target === 'automation' ? {view: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates']); }}/> }
     </Suspense>
+    </LoadBoundary>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"
       description="This replaces the current editor contents. Your saved workspace drafts stay available.">
       <div className="button-row stretch">

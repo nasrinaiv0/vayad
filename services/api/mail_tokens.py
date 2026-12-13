@@ -34,6 +34,7 @@ class ProviderTokens(BaseModel):
     expires_in: Annotated[int, Field(gt=0, le=86400)]
     token_type: str
     scope: Annotated[str, Field(max_length=2048)] | None = None
+    id_token: Opaque | None = None
 
     @field_validator("token_type")
     @classmethod
@@ -50,6 +51,8 @@ class MailTokens:
     refresh: str = field(repr=False)
     expires_at: datetime
     scopes: frozenset[str]
+    # Only present right after a code exchange; never sealed into the vault.
+    identity_token: str | None = field(default=None, repr=False)
 
 
 def approved_mail_scopes(provider: Provider, scopes: frozenset[str]) -> frozenset[str]:
@@ -102,7 +105,8 @@ def _exchange(
     refresh = response.refresh_token or (previous.refresh if previous is not None else None)
     if refresh is None:
         raise TokenExchangeError("Mail provider did not grant offline access")
-    return MailTokens(cfg.name, response.access_token, refresh, now + timedelta(seconds=response.expires_in), scopes)
+    return MailTokens(cfg.name, response.access_token, refresh, now + timedelta(seconds=response.expires_in), scopes,
+                      response.id_token if previous is None else None)
 
 
 def exchange_mail_code(

@@ -125,7 +125,7 @@ jobs:
           select format('create role %I login', :'runner')
           where not exists (select from pg_roles where rolname=:'runner') \gexec
           grant vayad_draft_api to :"runner";
-          grant vayad_group_collection_api, vayad_collection_runner, vayad_group_sandbox_settlement to :"runner";
+          grant vayad_group_collection_api, vayad_collection_runner, vayad_group_sandbox_settlement, vayad_mail_oauth, vayad_mail_delivery to :"runner";
           SQL
           uv run --locked python -m tools.verify_draft_storage
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/complete-draft-storage.sql
@@ -138,6 +138,10 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/mail-oauth-state.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/mail-credential-vault.sql
           sudo -u postgres bash supabase/tests/mail-credential-vault-race.sh vayad_snapshot_rehearsal
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/mail-connections.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/mail-connections.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/mail-connections-fixture.sql
+          uv run --locked python -m tools.verify_mail_connections
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/collection-enrollment.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-runtime.sql
           uv run --locked python -m tools.verify_group_collection

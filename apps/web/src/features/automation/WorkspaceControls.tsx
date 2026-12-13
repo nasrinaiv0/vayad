@@ -7,25 +7,30 @@ import {clientPage, memberships, collectionPath, completeScope, groupRequest, is
   message, metrics, workflows, type Candidate, type Checkpoint, type Choice, type Command, type Membership,
   type Overview, type Scope, type Summary, type Workflow} from './collection';
 
-// One request at a time per control. A workspace change unmounts the control and aborts its work.
+// One request at a time per control. Reads are aborted when the control unmounts or React
+// Activity hides its tab. Writes are never aborted: the server may already have applied them, so
+// the control stays busy until the answer arrives and then shows the real outcome.
+type Operation = {controller: AbortController; write: boolean};
 function useOperation() {
-  const current = useRef<AbortController|null>(null);
+  const current = useRef<Operation|null>(null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   useEffect(() => {
-    // React Activity can restore a hidden tab after aborting an in-flight request.
-    setBusy(false);
-    return () => { current.current?.abort(); current.current=null; };
+    // Activity re-runs this when a hidden tab is shown again: an aborted read has ended, a write may still be running.
+    if (!current.current) setBusy(false);
+    return () => {
+      if (current.current && !current.current.write) { current.current.controller.abort(); current.current=null; }
+    };
   }, []);
-  async function run(fn:(signal:AbortSignal)=>Promise<void>) {
+  async function run(fn:(signal:AbortSignal)=>Promise<void>, kind:'read'|'write'='read') {
     if (current.current) return;
-    const controller = new AbortController();
-    current.current=controller;
+    const operation:Operation = {controller:new AbortController(), write:kind==='write'};
+    current.current=operation;
     setBusy(true);
     setError('');
-    try { await fn(controller.signal); }
-    catch(e) { if (!controller.signal.aborted) setError(message(e)); }
-    finally { if (current.current===controller) { current.current=null; setBusy(false); } }
+    try { await fn(operation.controller.signal); }
+    catch(e) { if (!operation.controller.signal.aborted) setError(message(e)); }
+    finally { if (current.current===operation) { current.current=null; setBusy(false); } }
   }
   return {busy,error,run};
 }
@@ -179,7 +184,7 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy}:{onBusy:(busy:bo
       if (e instanceof ApiError && e.status===409) setConflict(await read(id,signal));
       throw e;
     }
-  });
+  }, 'write');
   const control=(action:Action)=>current && confirm({command_id:crypto.randomUUID(),action,expected_revision:current.revision,expected_status:current.status});
   const execute=()=>run(async signal=>{
     if (!command || !current || dirty) return;
@@ -191,7 +196,7 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy}:{onBusy:(busy:bo
       if (e instanceof ApiError && e.status===409) {confirm(undefined);setConflict(await read(id,signal));}
       throw e;
     }
-  });
+  }, 'write');
   return <section className="card panel-card" aria-label="Sandbox workflows">
     <h3>Sandbox workflows</h3>
     {listError && <p role="alert">{listError} <button className="link-button" onClick={()=>setRefresh(n=>n+1)}>Retry</button></p>}
