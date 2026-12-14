@@ -16,7 +16,6 @@
 .arrival-head nav { flex-wrap: wrap; gap: 8px clamp(16px,3vw,40px); }
 .arrival-head a, .arrival-back, .arrival-foot a { min-height: 44px; }
 .arrival-head .wordmark { letter-spacing: var(--tracking-display); font-size: 1.8rem; font-weight: var(--weight-brand); }
-.wordmark img { border-radius: 28%; }
 .arrival-enter, .access .arrival-head .arrival-back {
   justify-content: center; padding: 8px 22px; border-radius: var(--radius-pill);
   transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);

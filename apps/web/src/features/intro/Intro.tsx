@@ -1,3 +1,4 @@
+import {BrandMark} from '../../components/ui/BrandMark';
 import {DispatchMark} from '../../components/ui/DispatchMark';
 import {lazy, Suspense, useCallback, useEffect, useState} from 'react';
 import {useMediaQuery} from '../../lib/media';
@@ -43,7 +44,7 @@ export function useIntro(enabled: boolean, skip = false) {
 function Brand({flight = false}: {flight?: boolean}) {
   return <div className="boot-brand" role="status">
     <div className="boot-name">
-      <img className="boot-logo" src="/vayad-dispatch.svg" width="64" height="64" alt=""/>
+      <BrandMark size={64} className="boot-logo"/>
       <strong><span className="visually-hidden">Opening </span>Vayad</strong>
     </div>
     <span className="boot-track" aria-hidden="true">{flight && <DispatchMark mode="flight"/>}</span>

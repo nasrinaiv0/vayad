@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {FilePenLine, Layers, Workflow, type LucideIcon} from 'lucide-react';
+import {BrandMark} from '../../components/ui/BrandMark';
 import {Icon} from '../../components/ui/primitives';
 import {SignInForm} from '../account/AccountDialog';
 import {privateStorageConfigured} from '../account/privateWorkspace';
@@ -42,7 +43,7 @@ export function Landing({signIn, signedIn, onNewInvoice}: {signIn:boolean; signe
   const [busy, setBusy] = useState(false);
   return <div className={'arrival' + (signIn ? ' access' : '')}>
     <header className="arrival-head">
-      <a className="wordmark" href="#start"><img src="/vayad-dispatch.svg" alt="" width="40" height="40"/>Vayad</a>
+      <a className="wordmark" href="#start"><BrandMark size={40}/>Vayad</a>
       {signIn ? <a className="arrival-back" href="#start">Back</a> :
         <nav aria-label="Explore">
           <a className="arrival-nav" href="#templates">Templates</a>

@@ -1,3 +1,4 @@
+import {BrandMark} from '../components/ui/BrandMark';
 import {DispatchMark} from '../components/ui/DispatchMark';
 import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode} from 'react';
 import {FileText, LayoutGrid, Search, Settings, UserPlus, Users} from 'lucide-react';
@@ -17,8 +18,8 @@ export interface Identity {
 export function Header({identity, onAccount, onSearch, onSettings}: {identity: Identity; onAccount: () => void; onSearch: () => void; onSettings: () => void}) {
   return <header className="app-header">
     <button type="button" className="profile" onClick={onAccount} aria-haspopup="dialog" aria-label={`${identity.title}, ${identity.subtitle}. Switch account`}>
-      <span className="profile-avatar" aria-hidden="true" style={{'--hue': avatarHue(identity.title)} as CSSProperties}>
-        {identity.brand ? <img src="/vayad-dispatch.svg" alt="" width={40} height={40}/> : <span>{initials(identity.title)}</span>}
+      <span className={identity.brand ? 'profile-avatar brand' : 'profile-avatar'} aria-hidden="true" style={{'--hue': avatarHue(identity.title)} as CSSProperties}>
+        {identity.brand ? <BrandMark size={34}/> : <span>{initials(identity.title)}</span>}
       </span>
       {identity.synced && <span className="profile-dot" aria-hidden="true"/>}
     </button>

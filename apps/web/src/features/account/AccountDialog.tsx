@@ -1,6 +1,7 @@
 import {useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {Mail, Building, LogOut, Plus, UserPlus, CircleAlert} from 'lucide-react';
+import {BrandMark} from '../../components/ui/BrandMark';
 import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, Badge, Icon, Segmented} from '../../components/ui/primitives';
 import {privateStorageConfigured, sendEmailCode, signInWithProvider, signOut, verifyEmailCode, type EmailAuthFailure, type EmailAuthResult, type OAuthProvider} from './privateWorkspace';
@@ -74,7 +75,7 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
         {user && <li><button type="button" className="account-action danger" disabled={busy} onClick={() => void logout()}><Icon as={LogOut} size={18}/>Log out</button></li>}
       </ul>
       {!privateStorageConfigured && <p className="fine-print">Sign-in isn't configured in this build.</p>}
-      <div className="account-brand"><img src="/vayad-dispatch.svg" alt="Vayad app icon" width={28} height={28}/><span>Vayad · draft workspace</span></div>
+      <div className="account-brand"><BrandMark size={28} label="Vayad"/><span>Vayad · draft workspace</span></div>
     </>}
     {!signingIn && <p role="status" className="field-hint">{message}</p>}
   </Dialog>;

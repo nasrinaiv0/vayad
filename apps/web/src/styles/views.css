@@ -234,7 +234,7 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .account-action:hover { background: var(--surface-2); }
 .account-action.danger { color: var(--danger); }
 .account-brand { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.75rem; padding-top: 6px; border-top: var(--line) solid var(--hairline); }
-.account-brand img { border-radius: var(--radius-xs); }
+.account-brand .brand-mark { color: var(--text); flex: none; }
 
 .assistant { display: grid; gap: 12px; }
 .bubble.user { justify-self: end; max-width: 88%; padding: 10px 14px; border-radius: 18px 18px 6px 18px; background: var(--surface-2); font-size: 0.9rem; overflow-wrap: anywhere; }

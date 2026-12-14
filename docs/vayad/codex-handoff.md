@@ -182,6 +182,11 @@ stack. Merge only on green exact-head CI. Reconciliation choices:
   320, 390, 834 and 1440px. Preserve this in any restyle. Claude's other style
   additions: `.load-failed` (new load-error screen), the full-screen `.offline` position fix, and `mail.css` for the
   email screens, which #26 has no design for. Codex may restyle any of them.
+- **Logo (owner, 14 Dec):** in the UI the paper plane stands alone, with no tile, circle or border. Use
+  `components/ui/BrandMark.tsx` (header, account dialog, landing, intro) and the matching inline SVG in
+  `index.html`. The front wing follows the text colour and the back wing stays gold `#d1b939`. Favicons and app
+  icons (`/vayad-dispatch.svg`, `public/logo/*`) keep their dark tile because home screens need a filled square.
+  `branding.spec.ts` checks for no tile and no background or border on the header mark.
 
 Still open after the merge: CX25, CX22, CX27, production backup and restore rehearsal, provider keys. No production
 SQL or migration has been applied.
