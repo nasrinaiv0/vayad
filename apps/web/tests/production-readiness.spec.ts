@@ -7,7 +7,9 @@ test('a screen whose code fails to load shows a recoverable message instead of a
   await page.goto('/#home');
   await expect(page.getByRole('main')).toBeVisible();
   await page.evaluate(() => { location.hash = '#help'; });
-  const failure = page.getByRole('alert').filter({hasText: 'This didn’t load'});
+  // CI runs in a loopback-only network namespace, where the browser reports itself offline and
+  // the boundary correctly uses its offline wording.
+  const failure = page.getByRole('alert').filter({hasText: /This didn’t load|You’re offline/});
   await expect(failure).toBeVisible();
   await expect(failure.getByRole('button', {name: 'Reload'})).toBeVisible();
   blocked = false;
