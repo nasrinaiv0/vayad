@@ -1,0 +1,3 @@
+# PR #26 stack reconciliation — 2026-12-14
+
+Before candidate commit: preserve original PR #26 head 3b2d189e03069d2336cc92d1511cd9e4e4f3921d and adopt the documentation-only reconciliation from PR #24 9383d48f41285b2632ef3fc32d90dbb4148c0e50. The exact comparison from their common ancestor 553aa135f4dd13eb7843d98300debe6fba663c9c identifies only the three audit documents. The #26 handoff is byte-identical to the old #24 version, so import the merged handoff and both audit records unchanged. Preserve all source, test, workflow and SQL blobs. First parent is original #26, second parent is current #24. No force-push, no live deployment or production database changes. Fresh CI and existing CX13/CX25/CX27 and backup/review gates still required before merging.
