@@ -17,6 +17,12 @@ const chromeShown = async (page: Page) => {
 const scrollToEnd = (page: Page) => page.locator('#content').evaluate(main => main.scrollTo(0, main.scrollHeight));
 const pinnedTop = async (page: Page, name: string) => {
   const back = page.getByRole('button', {name});
+  await expect(back).toBeVisible();
+  await back.evaluate(async button => {
+    for (let el: Element | null = button; el; el = el.parentElement) {
+      await Promise.allSettled(el.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished));
+    }
+  });
   const box = await back.boundingBox();
   expect(box, name).not.toBeNull();
   expect(box!.y).toBeGreaterThanOrEqual(0);
