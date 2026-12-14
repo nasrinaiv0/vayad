@@ -45,8 +45,6 @@
 
 .bottom {
   --icon-gap: var(--canvas);
-  /* The composer and the dock share one width so they read as a single control (owner direction). */
-  --bottom-width: min(100%, 460px);
   position: relative; isolation: isolate; background: var(--canvas); min-width: 0;
   display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px;
   padding: 6px max(12px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
@@ -57,7 +55,7 @@
 :root[data-keyboard='open'] .bottom:not(:focus-within) { display: none; }
 
 /* ---- Composer: pill that morphs into a card on focus or typing ------------------------------------ */
-.composer-wrap { position: relative; width: var(--bottom-width, min(100%, 460px)); }
+.composer-wrap { position: relative; width: min(100%, 680px); }
 .composer {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'plus field action';
   box-sizing: border-box; align-items: center; column-gap: 4px; min-height: 48px; padding: 3px 4px;
@@ -131,7 +129,7 @@
 
 /* ---- Dock: soft filled icons, sliding pill, tactile motion --------------------------------------- */
 .dock {
-  position: relative; width: var(--bottom-width, min(100%, 460px)); display: grid; grid-template-columns: repeat(var(--tabs), minmax(0, 1fr));
+  position: relative; width: min(100%, 460px); display: grid; grid-template-columns: repeat(var(--tabs), minmax(0, 1fr));
   padding: 2px 0; isolation: isolate;
 }
 .dock-thumb {

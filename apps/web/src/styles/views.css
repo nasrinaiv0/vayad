@@ -246,7 +246,7 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .proposal .tone-warning { color: var(--warning); }
 .proposal-line { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-top: 6px; font-size: 0.8125rem; color: var(--text-2); }
 .proposal-line strong { font-size: 1.25rem; color: var(--text); }
-.follow-up { display: flex; align-items: center; gap: 8px; min-height: var(--control); padding: 0 14px; border-radius: var(--radius-pill); border: var(--line) solid transparent; background: var(--surface-2); color: var(--muted); }
+.follow-up { display: flex; align-items: center; gap: 8px; min-height: var(--control); padding: 0 14px; border-radius: var(--radius-pill); border: var(--line) solid var(--hairline-strong); color: var(--muted); }
 .follow-up:focus-within { border-color: var(--text-2); }
 .follow-up input { flex: 1; border: 0; background: transparent; outline: none; min-height: 40px; color: var(--text); }
 

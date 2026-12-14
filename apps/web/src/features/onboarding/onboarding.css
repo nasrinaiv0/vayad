@@ -90,7 +90,7 @@
 @media (min-width: 340px) { .ob-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ob-form .field textarea { min-height: 72px; resize: none; }
 .logo-field { display: flex; align-items: center; gap: var(--space-3); }
-.logo-field img, .logo-empty { width: 60px; height: 60px; border-radius: var(--radius-md); object-fit: contain; background: var(--surface); border: var(--line) solid transparent; }
+.logo-field img, .logo-empty { width: 60px; height: 60px; border-radius: var(--radius-md); object-fit: contain; background: var(--surface); border: var(--line) solid var(--hairline-strong); }
 .logo-field img { animation: logo-pop 420ms cubic-bezier(.2, 1.5, .35, 1) both; }
 @keyframes logo-pop { from { transform: scale(.5); opacity: 0; } }
 .logo-empty { display: grid; place-items: center; color: var(--muted); }
@@ -103,7 +103,7 @@
 .client-rows { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .client-rows li { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); animation: rise-in 320ms var(--ease-out) both; }
 .client-rows input {
-  width: 100%; min-height: 46px; padding: 0 12px; border-radius: var(--radius-md); border: var(--line) solid transparent; background: var(--surface-2); color: var(--text);
+  width: 100%; min-height: 46px; padding: 0 12px; border-radius: var(--radius-md); border: var(--line) solid var(--hairline-strong); background: var(--surface); color: var(--text);
 }
 .client-rows input:focus-visible { border-color: var(--text-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 22%, transparent); outline: none; }
 .ob-add { align-self: start; }
