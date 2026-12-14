@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 
-export const prefersReducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const prefersReducedMotion = () => document.documentElement.dataset.motion === 'reduce' || typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const easeOutExpo = (t: number) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t));
 
@@ -9,7 +9,7 @@ const easeOutExpo = (t: number) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t));
  * Intermediate values are integers, so formatting stays exact, and the last frame is
  * always exactly `target`. Reduced motion jumps straight to the value.
  */
-export function useCountUp(target: number, duration = 900): number {
+export function useCountUp(target: number, duration = 350): number {
   const [value, setValue] = useState(() => (prefersReducedMotion() ? target : 0));
   const from = useRef(value);
   useEffect(() => {

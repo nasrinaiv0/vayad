@@ -6,6 +6,7 @@ import {isDraftLogo} from './draftLogo';
 import {profileKey} from './profile';
 import {currencyDigits, isDraftCurrency, LEGACY_DRAFT_CURRENCIES} from './markets';
 import {isSnapshotFields, snapshotFields, type SnapshotFields} from './snapshotFields';
+import {isCatalogTemplate, type CatalogTemplate} from './catalogTemplate';
 
 export type Totals = components['schemas']['InvoiceTotals'];
 export type DraftCurrency = HomeCurrency;
@@ -29,6 +30,7 @@ export interface Draft {
   termsDays: number;
   notes: string;
   lines: DraftLine[];
+  catalogTemplate?: CatalogTemplate;
   snapshot?: SnapshotFields;
   cloud?: {id: string; savedContent: string};
   pendingSave?: PendingDraftSave;
@@ -56,6 +58,18 @@ export function addDays(iso: string, days: number): string {
   return value.toISOString().slice(0, 10);
 }
 
+/** True when the draft holds only the untouched starter line, which an import should replace. */
+export function isBlankDraftLine(lines: readonly DraftLine[]): boolean {
+  const [only] = lines;
+  return lines.length === 1 && !!only && !only.description && only.quantity === '1' && !only.unit &&
+    /^0(\.0+)?$/.test(only.unit_price) && only.discount_percent === '0' && only.tax_percent === '0' && !only.discount_amount && !only.tax_inclusive;
+}
+
+/** Room left for imported lines, counting a lone blank starter line as free. */
+export function importRoom(lines: readonly DraftLine[]): number {
+  return MAX_LINES - (isBlankDraftLine(lines) ? 0 : lines.length);
+}
+
 function blankLine(id: number, currency: DraftCurrency): DraftLine {
   const digits = currencyDigits(currency) ?? 2;
   const unit_price = digits ? '0.' + '0'.repeat(digits) : '0';
@@ -68,7 +82,7 @@ export function blankDraft(currency: DraftCurrency, termsDays: number): Draft {
 
 function isDraftDirty(draft: Draft, currency: DraftCurrency, termsDays: number): boolean {
   const [first] = draft.lines;
-  return Boolean(draft.snapshot || draft.cloud || draft.pendingSave || draft.legacy) || draft.currency !== currency || draft.clientName !== '' || draft.notes !== '' ||
+  return Boolean(draft.catalogTemplate || draft.snapshot || draft.cloud || draft.pendingSave || draft.legacy) || draft.currency !== currency || draft.clientName !== '' || draft.notes !== '' ||
     draft.issueDate !== today() || draft.termsDays !== termsDays || draft.lines.length !== 1 ||
     !first || first.description !== '' || first.quantity !== '1' || !/^0(?:\.0+)?$/.test(first.unit_price) || first.unit !== '' || Boolean(first.discount_amount || first.tax_inclusive) ||
     first.discount_percent !== '0' || first.tax_percent !== '0';
@@ -112,6 +126,7 @@ export function parseDraft(value: unknown): Draft | null {
     termsDays: typeof value.termsDays === 'number' && [0, ...PAYMENT_TERMS].includes(value.termsDays) ? value.termsDays : 30,
     notes: typeof value.notes === 'string' ? limitCharacters(value.notes, 1000) : '',
     lines,
+    ...(isCatalogTemplate(value.catalogTemplate) ? {catalogTemplate: value.catalogTemplate} : {}),
     ...(isSnapshotFields(value.snapshot) ? {snapshot: snapshotFields(value.snapshot)} : {}),
     ...(value.legacy === true ? {legacy: true} : {}),
     ...(typeof value.printedTerms === 'string' ? {printedTerms: limitCharacters(value.printedTerms, 1000)} : {}),
@@ -161,6 +176,8 @@ interface DraftContextValue {
   update: (patch: Partial<Omit<Draft, 'lines'>>) => void;
   updateLine: (id: number, patch: Partial<Omit<DraftLine, 'id'>>) => void;
   addLine: () => number;
+  /** Adds imported lines, replacing a single untouched blank line, up to the line limit. */
+  importLines: (lines: ReadonlyArray<Omit<DraftLine, 'id'>>) => void;
   removeLine: (id: number) => void;
   replace: (next: Draft) => void;
   remember: (next: Draft) => boolean;
@@ -193,20 +210,39 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   const timer = useRef<number>(0);
   const cleared = useRef<Draft | null>(null);
 
-  // Persisting to device storage is a side effect on an external system, debounced.
+  // Persisting to device storage is a side effect on an external system, debounced. A write that
+  // is still waiting is finished, never dropped, when the page hides or the provider unmounts, so
+  // an edit made just before a reload, tab close or workspace switch is kept.
+  const pending = useRef<{owner: string; draft: Draft} | null>(null);
+  const flush = useCallback(() => {
+    window.clearTimeout(timer.current);
+    const write = pending.current;
+    if (!write) return;
+    pending.current = null;
+    try {
+      localStorage.setItem(storageKey(write.owner), JSON.stringify(write.draft));
+      setSaveState('saved');
+    } catch {
+      setSaveState('unavailable');
+    }
+  }, []);
   useEffect(() => {
     if (draft === initial.current || draft === cleared.current) return undefined;
+    pending.current = {owner, draft};
     setSaveState('saving');
-    timer.current = window.setTimeout(() => {
-      try {
-        localStorage.setItem(storageKey(owner), JSON.stringify(draft));
-        setSaveState('saved');
-      } catch {
-        setSaveState('unavailable');
-      }
-    }, 400);
+    timer.current = window.setTimeout(flush, 400);
     return () => window.clearTimeout(timer.current);
-  }, [draft, owner]);
+  }, [draft, owner, flush]);
+  useEffect(() => {
+    const hidden = () => { if (document.visibilityState === 'hidden') flush(); };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', hidden);
+      flush();
+    };
+  }, [flush]);
 
   const update = useCallback((patch: Partial<Omit<Draft, 'lines'>>) => setDraft(old => ({...old, ...patch})), []);
   const updateLine = useCallback((id: number, patch: Partial<Omit<DraftLine, 'id'>>) =>
@@ -216,11 +252,17 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     setDraft(old => old.lines.length >= MAX_LINES ? old : {...old, lines: [...old.lines, blankLine(id, old.currency)]});
     return id;
   }, []);
+  const importLines = useCallback((incoming: ReadonlyArray<Omit<DraftLine, 'id'>>) => setDraft(old => {
+    const kept = isBlankDraftLine(old.lines) ? [] : old.lines;
+    const fresh = incoming.slice(0, MAX_LINES - kept.length).map(line => ({...line, id: nextId.current++}));
+    return fresh.length ? {...old, lines: [...kept, ...fresh]} : old;
+  }), []);
   const removeLine = useCallback((id: number) => setDraft(old => old.lines.length <= 1 ? old : {...old, lines: old.lines.filter(line => line.id !== id)}), []);
   const replace = useCallback((next: Draft) => setDraft({...next, lines: next.lines.map(line => ({...line, id: nextId.current++}))}), []);
   const reset = useCallback(() => setDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), lines: [blankLine(nextId.current++, prefs.homeCurrency)]}), [prefs.homeCurrency, prefs.paymentTermsDays]);
   const remember = useCallback((next: Draft) => {
     window.clearTimeout(timer.current);
+    pending.current = null;
     setDraft(next);
     try {
       localStorage.setItem(storageKey(owner), JSON.stringify(next));
@@ -234,6 +276,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [owner]);
   const forgetCurrentDraft = useCallback(() => {
     window.clearTimeout(timer.current);
+    pending.current = null;
     const next = blankDraft(prefs.homeCurrency, prefs.paymentTermsDays);
     cleared.current = next;
     setDraft(next);
@@ -284,9 +327,9 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
-    draft, dirty: isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, removeLine, replace, remember, forgetCurrentDraft, reset,
+    draft, dirty: isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, replace, remember, forgetCurrentDraft, reset,
     clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo,
-  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, removeLine, replace, remember, forgetCurrentDraft, reset, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
+  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, replace, remember, forgetCurrentDraft, reset, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 

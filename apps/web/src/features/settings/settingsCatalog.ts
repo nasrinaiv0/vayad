@@ -16,7 +16,8 @@ export type RowKind =
 export type PanelId = 'profile' | 'plan' | 'connected' | 'export' | 'theme' | 'glass' | 'motion' | 'text' | 'currency' | 'numbering' |
   'tax' | 'terms' | 'corners' | 'automation' | 'automation-history' | 'status' | 'report' | 'storage' | 'clear' | 'licenses' | 'sync' |
   'business' | 'range' | 'offline' | 'privacy' | 'backup' | 'ai' | 'region' | 'language' | 'layout' | 'branding' | 'sessions' |
-  'delete' | 'terms-of-service' | 'privacy-policy' | 'retention' | 'contact' | 'methods' | 'template' | 'recurring' | 'mfa';
+  'delete' | 'terms-of-service' | 'privacy-policy' | 'retention' | 'contact' | 'methods' | 'template' | 'recurring' | 'mfa' |
+  'email-gmail' | 'email-outlook';
 
 export interface SettingRow { id: string; label: string; icon: IconType; kind: RowKind; danger?: boolean; keywords?: string }
 export interface SettingSection { title: string; rows: SettingRow[] }
@@ -35,7 +36,7 @@ export const SETTINGS: readonly SettingSection[] = [
   {title: 'Appearance', rows: [
     {id: 'theme', label: 'Theme', icon: Palette, kind: {type: 'panel', panel: 'theme'}, keywords: 'dark light mode corners squircle rounded'},
     {id: 'glass', label: 'Liquid Glass', icon: Droplet, kind: {type: 'panel', panel: 'glass'}, keywords: 'transparency blur'},
-    {id: 'motion', label: 'Motion & sound', icon: Sparkles, kind: {type: 'panel', panel: 'motion'}, keywords: 'animation startup intro splash sound effects audio'},
+    {id: 'motion', label: 'Motion & sound', icon: Sparkles, kind: {type: 'panel', panel: 'motion'}, keywords: 'animation startup intro splash sound effects audio reduce motion'},
     {id: 'text', label: 'Text size & font', icon: Type, kind: {type: 'panel', panel: 'text'}, keywords: 'accessibility large'},
     {id: 'region', label: 'Country or region', icon: MapPin, kind: {type: 'panel', panel: 'region'}},
     {id: 'language', label: 'Language', icon: Globe, kind: {type: 'panel', panel: 'language'}},
@@ -52,10 +53,10 @@ export const SETTINGS: readonly SettingSection[] = [
     {id: 'methods', label: 'Payment methods', icon: Wallet, kind: {type: 'panel', panel: 'methods'}, keywords: 'qr link paymongo maya'},
   ]},
   {title: 'Notifications', rows: [
-    {id: 'push', label: 'Push notifications', icon: Bell, kind: {type: 'locked', note: 'Push delivery is unavailable in this release.'}},
-    {id: 'email-notify', label: 'Email notifications', icon: Mail, kind: {type: 'locked', note: 'Email delivery requires an approved provider connection.'}},
-    {id: 'alerts', label: 'In-App Alerts', icon: MessageCircle, kind: {type: 'toggle', pref: 'inAppAlerts', description: 'Show the Upcoming section on Home.'}},
-    {id: 'reminders', label: 'Payment reminders', icon: BellRing, kind: {type: 'toggle', pref: 'paymentReminders', description: 'Show scheduled reminders on Home when in-app alerts are on. This does not send reminders.'}},
+    {id: 'push', label: 'Push notifications', icon: Bell, kind: {type: 'locked', note: 'Push alerts are unavailable.'}},
+    {id: 'email-notify', label: 'Email notifications', icon: Mail, kind: {type: 'locked', note: 'Requires a connected email provider.'}},
+    {id: 'alerts', label: 'In-App Alerts', icon: MessageCircle, kind: {type: 'toggle', pref: 'inAppAlerts', description: 'Show follow-ups on Home.'}},
+    {id: 'reminders', label: 'Payment reminders', icon: BellRing, kind: {type: 'toggle', pref: 'paymentReminders', description: 'Show scheduled reminders in Home alerts. No messages are sent.'}},
   ]},
   {title: 'Security & Privacy', rows: [
     {id: 'lock', label: 'App lock', icon: Lock, kind: soon('Requires the mobile app')},
@@ -63,7 +64,7 @@ export const SETTINGS: readonly SettingSection[] = [
     {id: 'privacy', label: 'Security & privacy', icon: ShieldCheck, kind: {type: 'panel', panel: 'privacy'}},
     {id: 'mfa', label: 'Two-factor authentication', icon: KeyRound, kind: {type: 'panel', panel: 'mfa'}},
     {id: 'sessions', label: 'Active sessions', icon: Smartphone, kind: {type: 'panel', panel: 'sessions'}},
-    {id: 'ai-share', label: 'AI data sharing', icon: AriesGlyph, kind: {type: 'locked', note: 'Off: no AI provider is connected and no data is shared'}},
+    {id: 'ai-share', label: 'AI data sharing', icon: AriesGlyph, kind: {type: 'panel', panel:'ai'}},
     {id: 'clear', label: 'Clear records', icon: Trash, kind: {type: 'panel', panel: 'clear'}, danger: true, keywords: 'delete clear data on this device'},
     {id: 'delete', label: 'Delete Account', icon: UserX, kind: {type: 'panel', panel: 'delete'}, danger: true},
   ]},
@@ -107,8 +108,11 @@ export const PANEL_TITLE: Record<PanelId, string> = {
   region: 'Country or region', language: 'Language', layout: 'Display & layout', branding: 'Branding & logo', sessions: 'Active sessions',
   delete: 'Delete Account', 'terms-of-service': 'Terms of Service', 'privacy-policy': 'Privacy Policy', retention: 'Data retention policy',
   contact: 'Contact support', methods: 'Payment methods', template: 'Default invoice template', recurring: 'Recurring invoices',
-  mfa: 'Two-factor authentication',
+  mfa: 'Two-factor authentication', 'email-gmail': 'Gmail', 'email-outlook': 'Outlook',
 };
+
+/** Pages opened from another settings page go back there, not to the Settings index. */
+export const PANEL_PARENT: Partial<Record<PanelId, PanelId>> = {'email-gmail': 'connected', 'email-outlook': 'connected'};
 
 export function isPanel(value: string | null): value is PanelId {
   return value !== null && Object.hasOwn(PANEL_TITLE, value);

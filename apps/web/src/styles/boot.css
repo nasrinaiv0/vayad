@@ -1,0 +1,68 @@
+/* Loaded before the application bundle. Match the app's adaptive canvas on first paint. */
+body { margin: 0; }
+.boot {
+  --boot-bg: #f4f4f4;
+  --boot-ink: #0a0a0a;
+  --boot-gap: clamp(8px, 2.5dvh, 20px);
+  display: grid;
+  grid-template: minmax(max-content, 1fr) auto minmax(max-content, 1fr) / minmax(0, 1fr);
+  justify-items: center;
+  gap: var(--boot-gap);
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
+  overflow: auto;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: var(--canvas, var(--boot-bg));
+  color: var(--text, var(--boot-ink));
+  font: 600 1rem/1.3 var(--font-sans, ui-rounded, system-ui, sans-serif);
+}
+/* Mount into the available row, respecting any sign-in notice or on-screen keyboard. */
+#root > main.boot { height: auto; align-self: stretch; }
+.boot noscript { grid-row: 3; align-self: start; }
+.boot-note { max-width: 34ch; margin: 0; text-align: center; }
+.boot:has(.boot-note) .boot-track { display: none; }
+@media (prefers-color-scheme: dark) {
+  .boot { --boot-bg: #000000; --boot-ink: #f5f5f5; }
+}
+.boot-brand { grid-row: 2; display: grid; justify-items: center; gap: clamp(14px, 3dvh, 24px); max-width: 100%; }
+.boot-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+.boot-logo {
+  width: clamp(44px, min(16vw, 16dvh), 68px);
+  height: auto;
+}
+.boot-name strong { font-size: clamp(1.65rem, min(8.6vw, 10dvh), 2.4rem); line-height: 1.1; letter-spacing: -.032em; font-weight: var(--weight-brand, 750); }
+.boot-track {
+  display: flex;
+  width: 68%;
+  height: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.boot-track::before {
+  content: '';
+  width: 40%;
+  border-radius: inherit;
+  background: var(--accent, #f2ea4e);
+  transform: translateX(75%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .boot-track::before { animation: boot-load 740ms ease-in-out infinite alternate; }
+}
+@keyframes boot-load { from { transform: translateX(0); } to { transform: translateX(150%); } }
+
+.intro { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.intro-skip {
+  grid-row: 3;
+  align-self: start;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--radius-pill);
+  border: 0;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: .875rem;
+  font-weight: var(--weight-action, 610);
+}
+.intro-skip:hover, .intro-skip:active { background: var(--surface-2); }

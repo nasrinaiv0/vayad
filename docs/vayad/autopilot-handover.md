@@ -1,5 +1,15 @@
 # CLAUDE.md — Vayad Autopilot implementation handover
 
+> **Owner decision, 13 December 2026.** Codex owns all Vayad implementation,
+> including every responsibility previously assigned to Claude. This covers
+> web, Apple and Android UI, design, motion, performance, testing, debugging,
+> engineering, documentation and remaining work. No Claude or Opus session
+> is required. Historical assignments and model requirements are superseded.
+> Independent review, security and release approvals remain separate.
+> See the [responsibility charter](../../AGENTS.md) and [current work record](claude-completion-record.md#13-december--codex-implementation-ownership).
+
+Earlier branch names, role assignments and verification results below are historical. Retain the feature requirements and acceptance checks.
+
 **Handoff date:** 2026-12-07  
 **Project:** Vayad (not MOVO)  
 **Assigned to:** Claude Code / Claude Opus, acting as implementation lead  

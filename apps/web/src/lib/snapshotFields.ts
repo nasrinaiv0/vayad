@@ -1,6 +1,7 @@
 import type {components} from '../schema';
 import {isTemplateSpec} from '../features/design/spec';
 import {isObject} from './api';
+import {catalogTemplateFromReference} from './catalogTemplate';
 import {isDraftLogo} from './draftLogo';
 
 type Content = components['schemas']['DraftContent'];
@@ -18,7 +19,10 @@ export function isParty(value: unknown): value is Party {
 function isPresentation(value: unknown): value is NonNullable<Content['presentation']> {
   return isObject(value) && stringWithin(120)(value.sender_label) && stringWithin(80)(value.tagline) &&
     optional(value.logo_png, (logo): logo is string => typeof logo === 'string' && isDraftLogo(logo)) &&
-    optional(value.design, isTemplateSpec);
+    optional(value.design, isTemplateSpec) &&
+    (value.catalog_template == null || (value.design == null && isObject(value.catalog_template) &&
+      Object.keys(value.catalog_template).length === 2 &&
+      catalogTemplateFromReference(value.catalog_template) !== undefined));
 }
 
 function isCustomFields(value: unknown): value is Record<string, string> {

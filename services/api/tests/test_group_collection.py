@@ -109,3 +109,18 @@ def test_group_preview_uses_verified_workspace_and_returns_a_cursor(
     assert sent[1] == "/rest/v1/rpc/preview_collection_scope"
     assert json.loads(sent[2])["p_workspace"] == workspace
     assert sent[3]["Authorization"] == "Bearer synthetic"
+
+
+@pytest.mark.parametrize("open_item", ["disputed", "payment_pending", "proof_pending"])
+def test_open_items_never_record_no_reply_checkpoints(open_item: str) -> None:
+    w = build(group_collection_rule())
+    with w.store.transaction() as state:
+        if open_item == "disputed":
+            state.invoices["inv_48"] = replace(state.invoices["inv_48"], disputed=True)
+        elif open_item == "payment_pending":
+            state.payments["pending"] = {"invoice_id": "inv_48", "status": "pending"}
+        else:
+            state.proofs["proof"] = {"invoice_id": "inv_48", "status": "pending_review"}
+    for at in (manila(2027, 1, 17, 9), manila(2027, 1, 20, 9), manila(2027, 1, 27, 9), manila(2027, 2, 19, 9)):
+        w.engine.run_due("collection", at)
+    assert not [e for e in w.store.state.activity if e.kind == "collection.no_response"]

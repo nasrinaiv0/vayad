@@ -1,0 +1,36 @@
+/* Line-item import: two source rows, a quiet "connected spreadsheets" list, then a compact review. */
+.import-choose { gap: var(--space-4); }
+.import-sources { padding: 0; list-style: none; margin: 0; }
+.import-source {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 14px;
+  border: 0; background: transparent; color: var(--text); text-align: start; font: inherit; cursor: pointer;
+  border-radius: inherit; transition: background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
+}
+.import-source:hover:not(:disabled, .is-busy) { background: var(--surface-2); }
+.import-source:active:not(:disabled, .is-busy) { transform: scale(.99); }
+.import-source:has(input:focus-visible), .import-source:focus-visible {
+  outline: 2px solid var(--focus-ring); outline-offset: -2px;
+}
+.import-source.is-busy, .import-source:disabled { cursor: progress; opacity: .7; }
+.import-source-text { display: grid; gap: 2px; min-width: 0; }
+.import-source-text strong { font-weight: var(--weight-heading); overflow-wrap: anywhere; }
+.import-source-text small { color: var(--muted); font-size: var(--label-size); }
+.import-connect { display: grid; gap: var(--space-2); }
+.import-connect .grouped-row[aria-disabled='true'] .grouped-label strong { color: var(--text-2); }
+.import-connect .fine-print, .import-choose > .fine-print { margin: 0; }
+.import-choose a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+
+.import-paste { font-family: var(--font-mono); font-size: .8125rem; line-height: 1.5; white-space: pre; overflow-x: auto; }
+
+.check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: var(--weight-label); }
+.check-row input { width: 20px; height: 20px; accent-color: var(--text); margin: 0; }
+.import-mapping { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: var(--space-3); }
+.import-summary { margin: 0; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.import-summary strong { color: var(--text); }
+.import-preview { margin: 0; padding: 4px 0; list-style: none; }
+.import-preview li { padding: 8px 14px; }
+.import-preview-text { display: grid; gap: 2px; min-width: 0; }
+.import-preview-text strong { font-weight: var(--weight-label); overflow-wrap: anywhere; }
+.import-preview-text small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.import-more { color: var(--muted); font-size: var(--label-size); }
+.import-skipped { margin: 8px 0 0; padding-inline-start: 18px; color: var(--text-2); font-size: var(--label-size); display: grid; gap: 4px; }

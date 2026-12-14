@@ -1,0 +1,57 @@
+/* Mailbox connections: provider rows, consent explainer and return notices. */
+.mail-mark { display: grid; place-items: center; width: 24px; height: 24px; }
+.mail-mark svg { width: 100%; height: 100%; }
+.mail-connect .mail-mark { width: 44px; height: 44px; padding: 8px; border-radius: var(--radius-sm); background: var(--surface-2); }
+
+.mail-note { margin: 0; color: var(--muted); line-height: 1.5; max-width: 60ch; }
+.mail-error { margin: 0; color: var(--danger); line-height: 1.5; }
+.mail-notice {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 10px 12px;
+  border-radius: var(--radius-sm); font-size: .875rem; line-height: 1.4;
+  animation: mail-notice-in 320ms cubic-bezier(.16, 1, .3, 1) both;
+}
+.mail-notice > span { flex: 1 1 16ch; }
+.mail-notice-positive { background: var(--positive-bg); color: var(--positive); }
+.mail-notice-danger { background: var(--danger-bg); color: var(--danger); }
+@keyframes mail-notice-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .mail-notice { animation: none; } }
+
+.mail-connect { display: grid; justify-items: start; gap: 16px; }
+.mail-promises { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.mail-promises li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; line-height: 1.45; }
+.mail-promises svg { margin-top: 2px; color: var(--text-2); }
+.mail-connect .button-row { width: 100%; }
+
+/* Automation: the prompt to connect a sender, shown once per business workspace. */
+.mail-prompt { display: grid; gap: 12px; }
+.mail-prompt h3 { margin: 0; font-size: 1rem; letter-spacing: -.01em; }
+.mail-prompt p { margin: 0; color: var(--text-2); line-height: 1.5; }
+.mail-prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mail-prompt-actions .button { gap: 8px; }
+.mail-prompt-actions .mail-mark { width: 18px; height: 18px; }
+
+/* ---- Provider list and provider page (list → detail, like the app's plugin screens) ---------- */
+.mail-tile { width: 32px; height: 32px; padding: 5px; border-radius: 9px; background: var(--surface-2); box-sizing: border-box; }
+.mail-list .grouped-row, .mail-accounts .grouped-row { grid-template-columns: 32px minmax(0, 1fr) auto; min-height: 60px; }
+.mail-page { display: grid; gap: var(--space-5, 20px); }
+.mail-hero { display: grid; justify-items: start; gap: 4px; padding: 20px; }
+.mail-hero-mark { width: 64px; height: 64px; padding: 12px; margin-bottom: 10px; box-sizing: border-box;
+  border-radius: 18px; background: var(--surface-2); }
+.mail-hero h2 { margin: 0; font-size: 1.5rem; letter-spacing: -.03em; line-height: 1.1; }
+.mail-hero p { margin: 0; color: var(--text-2); line-height: 1.45; max-width: 52ch; }
+.mail-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.mail-section-head h2 { margin: 0; }
+.mail-avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface-3, var(--surface-2)); color: var(--text); font-weight: 650; font-size: .875rem; }
+.mail-add { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); }
+.mail-address { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-accounts button.grouped-row:disabled { color: var(--muted); cursor: not-allowed; }
+.mail-permission { font-size: .8125rem; font-weight: 600; color: var(--positive); }
+.mail-permission.never { color: var(--muted); }
+.mail-setting { grid-template-columns: minmax(0, 1fr) auto; min-height: 60px; }
+.mail-setting-value { color: var(--text-2); font-size: .875rem; }
+.mail-setting select { max-width: 14rem; min-height: 40px; }
+.mail-facts { margin: 0 0 8px; }
+.mail-more { position: relative; }
+.mail-menu { left: auto; right: 0; bottom: auto; top: calc(100% + 6px); transform-origin: top right; }
+.mail-menu .danger { color: var(--danger); }

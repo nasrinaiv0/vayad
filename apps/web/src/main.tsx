@@ -19,8 +19,9 @@ import {demoDraftOwner, DraftProvider} from './lib/draft';
 import {ProfileProvider} from './lib/profile';
 import {useApplyPreferences} from './lib/preferences';
 import {useWorkspaceData, WorkspaceDataProvider} from './lib/workspace';
+import {captureMailReturn} from './features/mail/mailReturn';
 
-function AccountWorkspace({owner, user}: {owner: string; user: User | null}) {
+function AccountWorkspace({owner, user, identityResolved}: {owner: string; user: User | null; identityResolved: boolean}) {
   const {state} = useWorkspaceData();
   const demoAvailable = state.status !== 'empty';
   const [choice, setChoice] = useState<WorkspaceChoice>(user ? 'personal' : 'demo');
@@ -28,7 +29,7 @@ function AccountWorkspace({owner, user}: {owner: string; user: User | null}) {
   const draftOwner = user && demoActive ? demoDraftOwner(owner) : owner;
   return <ProfileProvider owner={owner} user={user}>
     <DraftProvider key={draftOwner} owner={draftOwner}>
-      <App user={user} demoActive={demoActive} demoAvailable={demoAvailable} draftOwner={draftOwner} onSwitch={setChoice}/>
+      <App user={user} identityResolved={identityResolved} demoActive={demoActive} demoAvailable={demoAvailable} draftOwner={draftOwner} onSwitch={setChoice}/>
     </DraftProvider>
   </ProfileProvider>;
 }
@@ -36,17 +37,20 @@ function AccountWorkspace({owner, user}: {owner: string; user: User | null}) {
 /** Remounts all private state when the signed-in account changes, so nothing leaks across accounts. */
 function Root() {
   useApplyPreferences();
-  const {user, challengeFor} = useWorkspaceIdentity();
+  const {user, challengeFor, resolved} = useWorkspaceIdentity();
   if (challengeFor) return <AuthenticatorChallenge key={challengeFor}/>;
   const owner = user?.id ?? 'guest';
   return <ToastProvider>
     <WorkspaceDataProvider>
-      <AccountWorkspace key={owner} owner={owner} user={user}/>
+      <AccountWorkspace key={owner} owner={owner} user={user} identityResolved={resolved}/>
     </WorkspaceDataProvider>
     {/* Outside the per-account remount, so the sign-in success moment survives it. */}
     <SignInCelebration/>
   </ToastProvider>;
 }
+
+// Remove a provider's one-time code from the address bar before anything renders.
+captureMailReturn();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');

@@ -1,7 +1,17 @@
-# Claude frontend completion record
+# Vayad implementation and verification record
+
+> **Owner decision, 13 December 2026.** Codex owns all Vayad implementation,
+> including every responsibility previously assigned to Claude. This covers
+> web, Apple and Android UI, design, motion, performance, testing, debugging,
+> engineering, documentation and remaining work. No Claude or Opus session
+> is required. Historical assignments and model requirements are superseded.
+> Independent review, security and release approvals remain separate.
+> See the [responsibility charter](../../AGENTS.md) and [current work record](claude-completion-record.md#13-december--codex-implementation-ownership).
+
+The following baseline records earlier implementation and test evidence.
 
 Owner directive "Master frontend engineering, completion and production readiness" (8 December 2026).
-This is the living execution register for Claude's lane. It records what is verified, what is only
+This section preserves the original Claude execution record. It records what is verified, what is only
 implemented, and what is blocked, with the accountable owner. A requirement is **not** complete because
 code exists: each "verified" row names its evidence.
 
@@ -228,3 +238,312 @@ The existing Claude Opus code remains the UI baseline. Implement five-tab alignm
 direct and legacy Settings routing, and the existing Automation Studio integration
 using the [execution handoff](claude-execution-handoff.md#p1--group-invoice-collection).
 An authorized Claude Opus session and separate visual acceptance are pending.
+
+## 12 December 2026 · Owner reassignment and implementation plan
+
+The owner reassigned all Claude responsibilities for this work to Codex (GPT-6).
+This takes precedence over the earlier Opus requirement. Use branch
+`codex/vayad-experience` from #24 `553aa135f4dd13eb7843d98300debe6fba663c9c`,
+which includes #22 `79fb55508b52341fb4ccb055209fa92fb84686cd` and the required
+generated group API types. Keep #22 and #24 independently reviewable. Git deployments
+are disabled. Independent visual, security and qualified Philippine legal review are pending.
+
+1. Reproduce the intro race and check baseline screens in isolated Chromium.
+2. Improve guest landing, passwordless sign-in, motion and loading in apps/web.
+3. Connect policy navigation and Settings, promote Automation into the shell,
+   add contextual workflow editing, and preserve existing preview and dry run.
+4. Measure production bundles. Run strict type checking, browser journeys,
+   keyboard, accessibility, narrow and wide, light and dark screenshot checks.
+   Keep private references out of Git. Verify server contracts with synthetic data.
+5. Guard against stale sessions, unintended provider activity, incorrect claims
+   about legal status, and lost draft state. No live action or release.
+
+## Experience checkpoint
+
+Codex (GPT-6) implemented the owner’s 12 December request in the existing React
+app. The PR records the exact pushed commit, check results and CI links. This
+entry supersedes older status rows for the paths below. #24 supplies the group
+API and contains the #22 UI baseline. Neither ancestor was rewritten.
+
+| Area | Implementation and local evidence | Remaining acceptance and owner |
+| --- | --- | --- |
+| Entry and sign-in | `#start` for a guest with demo disabled, direct `#signin`, guarded draft replacement, account sheet and standalone passwordless form. `experience.spec.ts` checks legal reading without losing form data. `onboarding.spec.ts` covers provider redirect construction and email code through onboarding. | Owner and Codex need a configured staging identity for real provider returns. Fixtures send no email. |
+| Settings and policy reader | Search, four category shortcuts, wider two-column layout, section anchors and links from the public pages. Terms, Privacy and Retention display the server version and review status. | Owner, privacy officer and Philippine counsel must verify operator details, contacts, retention and disclosures under the [market review](settings-ph-release.md). Keep review labels and existing market restrictions until then. |
+| Aries | `features/assistant` and Settings limit optional remote help to three generic topics with opt-in for the current signed-in session. Draft parsing stays local. Authoritative totals still use the totals service. `assistant-live.spec.ts` covers consent, model response shape and fallback. | Separate security reviewer to verify account boundaries and provider policy. No new provider configuration. |
+| Navigation and Automation | Five tabs, deep links, legacy Settings editor, group steps, schedule, dry run, filtered business matches and history, role-aware sandbox controls and revision conflicts. `group-collection.spec.ts` uses synthetic identities and intercepted workspace requests. `experience.spec.ts` covers keyboard use and focus restoration. | Codex and owner must verify the [#24 service](group-invoice-collection.md) against a cleared staging workspace. The builder selects existing folders, client groups and sandbox senders. Creating folders or groups and connecting new providers remain separate. No live email or SMS activation. |
+| Loading and motion | HTML loading state, route fallbacks, skippable cover during a delayed import, motion controls and deferred mascot rendering. `startup-and-onboarding-layout.spec.ts` holds the scene request open for tap and keyboard dismissal. | Independent reviewer to check motion, focus and contrast on real devices and compare runtime captures to the private references. |
+| Apple and Android | `RootView.swift` adds the fifth destination. `SettingsView.swift` uses the group template in the existing native schedule preview. Android consumes the web shell. | Codex still needs Xcode and device validation for Apple, Android back and safe-area tests, and separate native parity work for the full group editor. This checkpoint has no signed build or native approval. |
+
+### Local verification
+
+- Production build and strict TypeScript passed. With the same build inputs,
+  JavaScript in the entry and every module preload dropped from 680,717 to
+  558,775 bytes. Gzip level 6 per file dropped from 197,282 to 165,832 bytes.
+  This count excludes later route imports, fonts and images. It measures bundle
+  size, not a device load time.
+- Regenerated OpenAPI, web types and template tokens without drift. API tests
+  passed (289), as did the 11 Python asset checks, 13 pose tracks, Ruff and mypy
+  (69 files). npm audit reported zero vulnerabilities.
+- Verified all 90 approved references and all 94 inventory files. Private artwork
+  stays outside the commit. Review browser results and screenshots separately
+  from human sign-off. The pull request is the current check log.
+- No merge, deployment, provider activation, database migration, real sign-in,
+  notification, payment, signing or store submission was performed.
+
+### Follow-up from screenshot review
+
+The 144 Chromium captures on `692f23c998897a4dbee5a62496ca575b7006e96d`
+showed the email resend timer starting at `0:60`. Codex corrected the
+minutes and seconds in `features/account/EmailCode.tsx` without changing the
+60-second interval. The new fixed-clock test in `onboarding-hardening.spec.ts`
+passes at 1:00, 0:59, 0:01 and expiry. The existing paste and sign-in test
+also passed. The first browser run passed 174 tests. The PR records the
+expanded suite and updated screenshots for the revised commit.
+
+Local compiled builds with demo fixtures off passed guest entry, editor,
+four-step schedule and legal navigation checks, both with sign-in disabled
+and with a simulated provider. The latter retained a partial code while
+reading Terms. An additional local test with an intercepted sandbox API
+verified cancellation and distinct command IDs for approval, pause, resume
+and stop. Hosted behavior and independent acceptance remain open.
+
+## 12 December 2026 · Customer journey follow-up
+
+The owner asked Codex (GPT-6) to improve feature placement across Vayad. Continue
+on the existing draft PR #26, starting from verified head
+`3b2d189e03069d2336cc92d1511cd9e4e4f3921d`. Both baseline CI workflows passed.
+All 94 local reference files were verified. Git deployments remain disabled.
+
+1. Audit the rendered phone and desktop views. Keep the five destinations, the
+   composer and the established visual system. Focus on starting or continuing
+   invoices, following up on balances and finding common tools.
+2. Add journey tests and improve Home, list and detail navigation, global
+   search, client-to-invoice entry, the template gallery and preview placement.
+   Preserve server totals, account isolation, explicit draft replacement,
+   template access and disabled live actions. The initial UI work left the API
+   and database unchanged. See below for the later draft contract extension.
+3. Check narrow, landscape and wide views, both themes, keyboard and touch
+   use, browser history, account changes, production builds and exact-head CI.
+   Use isolated fixtures only. Keep rendered evidence outside Git. Separate
+   release review, owner approval and native validation remain outstanding.
+
+The owner also requested an improved startup and no clipped, overlapping or
+overlaid content. Replace the old dock-behind-content and layered startup
+visual requirements. Check initial HTML, waiting, motion, reduced motion,
+keyboard, enlarged text, onboarding, form actions, sign-in feedback, menus,
+template previews and active document screens. Separate chrome from the
+scrollable document. Keep accessible focus boundaries for explicit actions.
+
+### Web implementation and review
+
+- Home prioritizes starting an invoice, returning to the current draft and
+  finding clients. The sample balance cards open issued, outstanding and
+  overdue records. The server supplies amounts and payment facts. Partial
+  and overdue can both apply. Active clients opens the sample directory.
+- Only allowlisted statuses go into the route. Search text, range, selection
+  and sorting stay in memory for the return from invoice detail. A global
+  shortcut starts fresh. Saved contact actions populate the client name only.
+  Draft replacement still needs confirmation. Personal and sample views are
+  separate, including direct URLs.
+- The opening state replaces the app while it is active. The logo, mascot,
+  progress indicator and Skip button have separate space. The illustration is
+  optional and cannot delay dismissal. Device or app reduced motion skips it.
+  The composer, dock, menus, onboarding controls and sign-in feedback now
+  occupy layout space. Explicit dialogs still use native focus management and
+  Escape with an opaque canvas. Content scrolls inside the available height.
+- Phone previews, template navigation, landing, sign-in, settings categories,
+  policy navigation and reminder setup adapt to smaller windows and larger
+  text. Tall and compact layouts trade some first-screen density for readable
+  labels and complete controls. No authentication, payment, legal document
+  substance, infrastructure or database contracts changed.
+
+An independent code pass identified stale filters, workspace navigation,
+action feedback and short-screen layout issues. These were addressed before
+handoff. Local checks included the production build and strict TypeScript,
+the 13 pose tracks, a clean npm audit, 47 focused browser checks, and four
+follow-up checks for the final layout changes. The full run exposed an
+incorrect overlap assertion against a hidden element, corrected to measure
+visible rectangles, and a timing issue during concurrent capture. The local
+verification record below supersedes the earlier test counts.
+Physical devices, hosted identity verification, qualified policy review and
+owner release approval remain separate.
+
+### Typography and control density
+
+The owner subsequently requested smaller responsive type, fewer buttons and
+consistent actions. Keep legibility floors, browser zoom, explicit text-size
+preferences and touch targets. Test short and narrow screens, invoice
+filtering, keyboard use, navigation and loading again. Consolidate secondary
+controls and keep a single primary task on each screen. The intended handoff
+is now local, with a patch based on the existing draft head. Automatic review
+stopped publication during Git tree preparation. No GitHub commit, branch
+update, PR update, CI result or deployment is claimed for this work.
+
+On 13 December the resumed review confirmed the same draft head. The first
+full run had 197 passes. Extend the button cleanup to Templates and Share.
+Use one tier selector, explain premium preview access inline and show native
+sharing only on supported devices. Verify the filter, sample downloads,
+preview-only access, both sharing capabilities, keyboard use and wrapping
+with local fixtures. No change to entitlements or delivery behavior.
+
+### 13 December owner extensions
+
+Codex owns this local update to Premium, Templates, draft snapshots, web and
+native app materials. Bring plan choices into the first screen, fade the
+decorative background independently of text, respect motion and transparency
+preferences, and keep billing unavailable. Use local glass on web and the
+Capacitor build and native iOS materials on Apple systems. Remove unnecessary
+borders and cap needed custom UI lines at 0.25 while preserving focus cues.
+Preserve original assets. Keep the concept sheet outside Git.
+
+The primary free template action now targets an invoice and a schedule. Test
+verified workspace authorization, draft replacement, the optional free catalog
+reference on saved drafts, preview and print, the email timing preview and
+existing recurring draft workflow. The product remains draft-only. This
+change does not authorize live email, issuance, billing, repository publication
+or deployment. Use local mock identities, API tests and browser captures.
+
+The owner subsequently chose Dispatch (02) and supplied the hard offset
+reference. Use a solid white paper plane over an offset yellow copy on a
+dark ground for the web and packaged Android interface. Keep the original
+store kit intact. Add finite flight and folding feedback for startup, draft
+storage, draft resumption and the composer. Use system motion preferences
+on Apple platforms. Never treat an animation as evidence of email delivery.
+
+
+### Local verification and release decision
+
+**Hold production.** Codex prepared a local follow-up to draft PR #26.
+The work covers the web UI, the packaged web assets for Android, Apple
+source and a compatible draft contract extension. The release review and
+screen gallery identify the exact local revision. No hosted CI run or
+deployment covers this revision. The earlier attempt to publish stopped
+during Git tree preparation. Some code and test objects reached GitHub
+without a commit or branch update.
+
+- A verified customer can choose **Use for invoice** on a free design.
+  The optional `presentation.catalog_template` field holds a validated free
+  ID and orientation. It cannot coexist with a custom design. The API,
+  OpenAPI contract and web types changed together. No migration was needed.
+  Existing drafts remain readable. Deploy compatible readers before writers
+  and preserve that support on rollback after saving the new field.
+- The email panel sends only timing inputs to the preview service. It
+  cannot enqueue or send mail. Recurring work uses a complete draft saved
+  in the private workspace when the service is configured. Copies need
+  review. No change to server totals, issuance, payments or entitlements.
+- On web and Android the selected plan uses the requested glass settings
+  with local SVG and CSS. The page keeps its existing content security
+  policy and loads no third-party demo script. Apple uses system materials.
+  The Dispatch icon uses a hard yellow offset. Reduced motion preserves
+  status text and a static folder. Storage errors remove save confirmation.
+- The production web build and strict TypeScript passed. All 122 original
+  files and 13 mascot animation tracks passed verification. The packaged
+  Android web icon matched the web build byte for byte. The original
+  Android launcher image also matched its source. Native app compilation
+  and physical device testing remain outstanding.
+- Local checks passed for 292 API tests, 11 project tests, Ruff, strict
+  mypy, contract regeneration, isolated database migrations, restore,
+  tenant boundaries and concurrency. Two workers generated a single
+  recurring copy with the correct template, orientation and amount.
+  These checks used disposable data and simulated providers.
+- The Chromium review covered 33 screens and states at three viewport
+  sizes in both themes. All 198 captures passed the horizontal overflow
+  check. A separate phone recording shows the mocked sign-in, invoice,
+  schedule preview and plan selection. Visual evidence is outside Git.
+- The complete browser run passed all 204 checks on this first revision.
+  This is the baseline for the owner's subsequent request for softer
+  typography, refreshed icons and motion. A further pass will check the
+  revised design, accessibility preferences and phone layouts.
+
+### 13 December · Type, icons and motion
+
+The owner asked Codex to soften typography and improve icons, effects and
+interactions throughout Vayad. Start from local revision `58e515b`.
+Retain Nunito and system font choice, readable financial amounts, the
+Dispatch offset, touch targets and visible focus. Keep the original
+icon-only dock and add distinct motion for each destination, as the
+owner clarified in the latest screenshot. Tune motion in
+the shell, controls and state changes. Respect system and app accessibility
+preferences. Check phone and tablet layouts, both themes and native source.
+No new network assets, business logic or deployment changes are planned.
+
+
+The owner additionally requested simpler buttons, fewer arrows, a new
+sign-in layout and a looping automation illustration in place of the OTP
+envelope. Preserve provider choices, verification, resend limits, one-time
+code autofill and draft isolation. Verify keyboard focus after editing an
+address, pause and reduced motion, label fit and the original dock shape.
+
+The owner has since requested Three.js for a continuously looping paper
+plane. Use a locally bundled renderer only on the email code step. Keep
+the explanation, pause control, an explicit play choice for reduced
+motion, and an independent sign-in form. Test the actual trajectory
+through the four stops, its return and the form at multiple sizes.
+
+### 13 December · Codex implementation ownership
+
+The owner assigned all remaining Claude responsibilities to Codex. Keep the
+historical filenames and earlier evidence. Align the active charter, README,
+execution instructions, frontend quality rules and handoff queue with this
+decision. Independent review and production approvals remain separate.
+
+The local base is `58e515b` on `codex/vayad-experience`. In addition to the
+motion and control work above, complete the following against existing contracts.
+
+- Recover unsaved invoice edits after a revision conflict for the same owner.
+  Require explicit review before a new write. Test stale sessions and recovery.
+- Read provisional personal totals in Home when the verified account has the
+  summary capability. Test separate currencies and switching accounts.
+- Offer the supported draft PDF as a secondary web option. Keep print available.
+  Check media type, authorization and unsupported layouts with synthetic data.
+- Move the Apple sample PDF behind a template detail view. Keep design use and
+  live actions subject to the existing session and entitlement boundaries.
+- Test startup interception with both development and packaged JavaScript names.
+  Rerun the affected browser, build, type and packaging checks locally.
+
+Work stays local. These changes require no new provider access, schema migration
+or elevation of a live capability. Hosted, native-device and release checks
+remain open.
+
+#### Implementation and evidence
+
+Codex completed the local changes. The original five icon-only destinations
+retain their shape and use separate tab animations. The sign-in form keeps
+the email address when going back. Verification runs independently of the
+paper plane and retains code autofill, resend timing and guest access.
+
+The web and packaged Android code screen now loads Three.js on demand.
+A folded white and gold mesh banks over Schedule, Invoice template, Client
+and Email preview. The return curve closes the path. The renderer pauses
+off screen and in hidden tabs, honors the app and device motion settings,
+and supports manual playback. The four labels and the form work even if
+the illustration cannot load. This demonstration never sends an invoice.
+
+The draft comparison preserves local edits while showing the latest revision.
+Both choices return keyboard focus to the result message. Restoring requires
+a separate save against the latest predecessor. The Home summary uses the
+private session and existing capability. Personal currency totals stay
+separate. Supported signed-in web drafts offer an optional PDF under Share.
+Closing Share cancels an outstanding request. Browser print remains available.
+Apple template details use native layout sketches and offer a standard draft
+without clearing edits. Applying a catalog design still needs web sign-in.
+
+The production build, strict TypeScript and Android web asset comparison
+passed. The entry and deferred flight scripts measured 86.33 and 45.97 kB
+compressed. npm audit reported zero known vulnerabilities. The reference
+verifier matched 90 approved originals and the full 94-file inventory.
+Private originals stay outside Git.
+
+Chromium passed all 215 tests in the main run. Two additional tests covered a
+failed Three.js import and PDF cancellation. After the focus adjustment all
+11 targeted tests passed, including both of those additions, for 217 distinct
+tests across runs. The flight returned to Schedule after visiting all four
+stops on a phone. All seven tested widths from 320 to 1440 pixels fit. The standalone
+recording produced 304 distinct frames before returning to its first pose.
+Local tests use simulated authentication and sample accounts.
+
+The active charter and frontend instructions now cover all implementation.
+No separate Claude session is needed. Native builds, hosted identity,
+approved legal copy, live providers, billing, independent acceptance and
+release authorization remain outstanding. The service still runs in
+draft-only mode. The local release review records the commit and artifacts.

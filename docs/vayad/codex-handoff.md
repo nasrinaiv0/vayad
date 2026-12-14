@@ -1,10 +1,28 @@
-# Codex implementation queue (from Claude)
+# Vayad implementation queue
 
-**Living file.** Claude updates it in the same commit as any change that needs Codex: a new contract,
-a backend gap, a security or financial question, an environment fix or a review request. Codex marks
-items **In progress**, **Done (commit)** or **Declined (reason)** here, so both agents and the owner read
-one list. Ownership follows [AGENTS.md](../../AGENTS.md): Codex owns backend, security, billing,
-financial correctness, migrations and native builds; Claude owns the web and native UI that consumes them.
+> **Owner decision, 13 December 2026.** Codex owns all Vayad implementation,
+> including every responsibility previously assigned to Claude. This covers
+> web, Apple and Android UI, design, motion, performance, testing, debugging,
+> engineering, documentation and remaining work. No Claude or Opus session
+> is required. Historical assignments and model requirements are superseded.
+> Independent review, security and release approvals remain separate.
+> See the [responsibility charter](../../AGENTS.md) and [current work record](claude-completion-record.md#13-december--codex-implementation-ownership).
+
+## Current work
+
+Codex maintains this queue and the [work record](claude-completion-record.md) together. Local work on `codex/vayad-experience` starts from draft PR #26 at `3b2d189`. The first local revision is `58e515b`. Check the exact local commit and hosted status separately.
+
+| Area | Integration point | Acceptance |
+| --- | --- | --- |
+| Sign-in and motion | `AutomationFlight`, `threeFlight`, `EmailCode` | The folded plane visits all four steps and returns continuously. Code entry stays available. Motion can be paused or started manually. |
+| Draft conflict | `InvoiceEditor` | Keep unsaved edits private to the active owner and recover them against the current revision for explicit review. |
+| Personal Home | `Home` and the existing summary contract | Separate provisional currency totals and clear stale responses on account change. |
+| Optional export | Draft review and Apple template details | Keep download secondary. Honor authentication, layout support and entitlement restrictions. |
+| Release | [Release checklist](master-release-checklist.md) | Confirm native builds, hosted provider behavior, independent verification and authorizations before release. |
+
+## Historical dependencies
+
+The earlier queue below records original branch context, owners and provider dependencies. Reconcile its statuses with the work record and current source.
 
 - **Source branch:** `claude/final-frontend-production-readiness` (draft PR #22). Each item names the exact
   Claude commit it refers to.
@@ -12,7 +30,7 @@ financial correctness, migrations and native builds; Claude owns the web and nat
   `GET /api/v1/capabilities` for what is switched on.
 - **Detail and evidence:** [Claude completion record](claude-completion-record.md) (dependency IDs C1–C14).
 
-## Current Codex slice
+## Earlier Codex slice
 
 Base: PR #22 at `01410f0a2b33c5d3d168d1b06cf8ffcb4c26c265`. CX2 and CX3 change
 `services/api/assistant.py`, its isolated tests, and the server configuration example. Restrict
@@ -21,7 +39,7 @@ Use synthetic inputs and a captured transport to verify privacy, disabled admiss
 quotas, closed output validation and redacted logs. Record live activation and provider budget
 acceptance separately. Keep the frontend contract and on-device flow available.
 
-## Current Codex work
+## Earlier Codex work
 
 Base: PR #22 at `955baa946e2d4795e80de5b285ac9d05e97a063a`. CX7 adds a
 complete-draft export through the existing template renderer, sharing the
@@ -35,17 +53,17 @@ and stored revisions to return a bounded, currency-separated draft summary.
 
 ## Queue
 
-| ID | Priority | Status | What Codex implements | Frontend hook (Claude) | Acceptance |
+| ID | Priority | Status | What Codex implements | Frontend integration | Acceptance |
 | --- | --- | --- | --- | --- | --- |
-| CX1 | P1 | Open | **Vayad Premium billing and entitlements.** Monthly and Annual plans (owner sets prices and any trial). App Store and Google Play subscriptions (StoreKit / Play Billing, server-side receipt and purchase-token verification) and, if approved, web checkout. `GET /api/v1/entitlements` → `{premium: bool, plan: 'monthly'\|'annual'\|null, status, renews_at, trial_ends_at}`; restore purchases; trial-ending reminder (opt-in); store-compliant renewal disclosure. | `features/premium/Premium.tsx`: `PLANS` config (prices), disabled CTA "Subscriptions open soon", disabled trial-reminder toggle. Claude enables purchase, restore and reminder once the contract exists. Templates premium gating follows CX6. | No client-side unlocks; entitlement only from verified store or web receipts; refunds and expiry revoke access; App Store / Play review checklist. Screen added `60a8ddc`, live previews `fcf1f48`. |
+| CX1 | P1 | Open | **Vayad Premium billing and entitlements.** Monthly and Annual plans (owner sets prices and any trial). App Store and Google Play subscriptions (StoreKit / Play Billing, server-side receipt and purchase-token verification) and, if approved, web checkout. `GET /api/v1/entitlements` → `{premium: bool, plan: 'monthly'\|'annual'\|null, status, renews_at, trial_ends_at}`; restore purchases; trial-ending reminder (opt-in); store-compliant renewal disclosure. | `features/premium/Premium.tsx`: `PLANS` config (prices), disabled CTA "Subscriptions open soon", disabled trial-reminder toggle. Codex enables purchase, restore and reminder once the contract exists. Templates premium gating follows CX6. | No client-side unlocks; entitlement only from verified store or web receipts; refunds and expiry revoke access; App Store / Play review checklist. Screen added `60a8ddc`, live previews `fcf1f48`. |
 | CX2 | P0 | Implemented; independent and live acceptance pending (C13) | Aries sends only static help topics, using explicitly enabled, approved zero-retention routing. Free text, dates, currency and financial draft inputs stay out of the provider request. | Keep financial prompts in the on-device path and align disclosure, opt-in and tests with the [Claude execution handoff](claude-execution-handoff.md). | Review the static payload and outbound guard independently. Verify the approved source on production before marking C13 closed. |
 | CX3 | P1 | Implemented; operator budget and monitoring pending (C12) | Aries now shares the design account/hour and global daily reservations and provider circuit. A disabled or unavailable durable quota blocks provider transport. | Retain on-device fallback for 429/503 and use hourly limit text. | Receipt-backed quota race passed locally. Calculate the approved cost ceiling, verify provider budget alerts and record live acceptance. |
 | CX4 | P1 | Source reviewed | `GET /api/v1/designs/collection` returns the checked-in `BUILT_IN` values. The public handler performs no database or provider calls. Web premium access and applying a design remain covered by CX6. | The Premium hero and gallery consume the read-only preview catalog. | Preserve the public catalog response and verify featured previews on the release candidate. |
 | CX5 | P1 | Owner/Codex (C14) | **Environment.** Set `VAYAD_SUPABASE_PUBLISHABLE_KEY` to the `sb_publishable_…` key (it holds an image URL); rename `VAYAD_OPENROUTER_MODEL` to `VAYAD_OPENROUTER_MODELS` or remove it. | None; the same-project fallback in `auth.py` (`ca92449`) covers identity until fixed. | Variable corrected; fallback can then be removed or kept by Codex decision. |
 | CX6 | P2 | Open (C6) | **Template entitlements.** Server check for premium templates (preview vs. use). | `TemplateLibrary.tsx` shows previews and free samples only. | Premium use gated server-side by CX1. |
-| CX7 | P1 | Complete-draft PDF API implemented; app integration pending (C3) | The existing `exportDraftPdf` handles canonical `DraftContent`, preserves the legacy input, and uses server totals. Supports authorized catalog styles and the embedded font's scripts. Browser print covers custom vector designs and additional scripts. | In the share panel, consume typed PDF bytes for web download or native file share. | 50-line Unicode and exact totals verified locally; validate real share paths and visual fidelity on supported devices. [Contract](complete-draft-handoff.md#complete-draft-pdf-download) |
+| CX7 | P1 | Web download implemented. Native sharing requires a verified device flow (C3) | The existing `exportDraftPdf` handles canonical `DraftContent`, preserves the legacy input, and uses server totals. Supports authorized catalog styles and the embedded font's scripts. Browser print covers custom vector designs and additional scripts. | In the share panel, consume typed PDF bytes for web download or native file share. | 50-line Unicode and exact totals verified locally; validate real share paths and visual fidelity on supported devices. [Contract](complete-draft-handoff.md#complete-draft-pdf-download) |
 | CX8 | P1 | Sandbox invoice portal candidate implemented; providers pending (C4) | Existing ledger and portal table back manager-only link issuance, expiry, revocation and a read-only lookup. Keep live payments off. | Consume typed [sandbox link and QR contracts](collection-worker.md#sandbox-payment-portal-contract) after acceptance. | Validate the receiving route and verified recipient, then require separate checkout, provider reconciliation and live release evidence. |
-| CX9 | P2 | Implemented candidate; database and UI acceptance pending (C5) | `GET /api/v1/personal/summary` derives current provisional drafts and counts by currency under verified personal session/MFA. The capability defaults off. | Use the [personal summary contract](complete-draft-handoff.md#personal-home-summary) in Home. | Synthetic restore and two-account isolation passed. Approve the private SQL, configuration, and accurate UI labels before enabling. |
+| CX9 | P2 | Web summary implemented and tested locally. Hosted acceptance pending (C5) | `GET /api/v1/personal/summary` derives current provisional drafts and counts by currency under verified personal session/MFA. The capability defaults off. | Use the [personal summary contract](complete-draft-handoff.md#personal-home-summary) in Home. | Synthetic restore and two-account isolation passed. Approve the private SQL, configuration, and accurate UI labels before enabling. |
 | CX10 | P3 | Implemented and tested (C10) | `services/api/engine.py` labels sample email acceptance as the sample email service. | Keep `activityText()` in `lib/format.ts` while historical summaries may still use the older adapter label. | Synthetic collection test confirms the label and existing delivery semantics. |
 | CX11 | P2 | Open (C9) | **Supabase browser client size:** agree a deferral or slimmer client without weakening sessions (entry chunk 675 kB, auth-js dominant). | Claude measures LCP before and after. | Smaller entry chunk, unchanged session security. |
 | CX12 | P0 | Owner/Codex (C1, C2, C11, C8) | Migration rollout incl. complete-draft storage; hosted identity acceptance (OTP, Google/Apple, MFA); production email delivery ("We can't send sign-in emails right now" on the owner's phone); `main` branch protection. | UI ready and gated by capabilities. | As in the completion record. |
@@ -54,42 +72,59 @@ and stored revisions to return a bounded, currency-separated draft summary.
 
 | ID | Priority | Status | What Codex implements | Where | Acceptance |
 | --- | --- | --- | --- | --- | --- |
-| CX13 | P0 | Open | Move the functions and tables that migration 019 calls (`require_collection_manager`, `approve_collection_rule`, `invoice_receivable`, `invoice_corrections`, `group_collection_discovery_exceptions`) into tracked migrations ordered before 019, or keep 019 a proposal. | PR #24 `supabase/migrations/202612090019_group_collection_workflows.sql:227` | A clean `db push` of tracked migrations makes every Group Collection RPC callable. |
-| CX14 | P0 | Open | Isolate group discovery from the collection batch and heartbeat (own try/except, logged). | PR #24 `services/api/collection_worker.py:187` | A failing discovery candidate still lets `run_batch` and the heartbeat run. |
-| CX15 | P0 | Open | Error boundary with retry around route and dialog `Suspense`, or keep dock tabs and the offline dialogs eager. | PR #26 `apps/web/src/app/App.tsx:21-33, 247` | Offline or stale-chunk navigation shows a recoverable error, never a blank page; the on-device assistant opens offline. |
-| CX16 | P1 | Open | Discovery and preview match a window (`due_date` up to `today + 3`, not equal), routing late candidates to review. | PR #24 `group-collection-discovery.sql:128`, migration 018 `:106` | Missed worker days and late-issued invoices are enrolled or flagged. |
-| CX17 | P1 | Open | Do not record "no client reply" checkpoints for disputed, payment-pending or proof-under-review invoices (SQL and engine). | PR #24 `collection_worker.py:123`, migration 017 `:144` | Profile timeline never misstates a client with an open dispute or pending proof. |
-| CX18 | P1 | Open | Skip the intro after a public page is shown (or only on the first route of the session) and never swallow the first keystroke. | PR #26 `App.tsx:233`, `IntroScene.tsx:23` | Landing → "Create an invoice" opens the editor immediately with input intact. |
-| CX19 | P1 | Open | Treat unresolved identity as part of the boot state before choosing the public landing route. | PR #26 `App.tsx:94` | Returning signed-in users never see the landing page flash. |
-| CX20 | P1 | Open | Do not abort mutating Automation requests on `Activity` hide, or disable the mode switch while saving and re-read after an aborted write. | PR #26 `features/automation/WorkspaceControls.tsx:18` | No silent lost saves or self-inflicted 409s. |
+| CX13 | P0 | Tracked development candidate; review pending | Move the functions and tables that migration 019 calls (`require_collection_manager`, `approve_collection_rule`, `invoice_receivable`, `invoice_corrections`, `group_collection_discovery_exceptions`) into tracked forward migrations after 023 without rewriting 019. | PR #24 `supabase/migrations/202612090019_group_collection_workflows.sql:227` | Numbered-only clean install and synthetic 019 upgrade; independent review and production recovery remain required. |
+| CX14 | P0 | Done by Claude `edc5791`; review requested | Isolate group discovery from the collection batch and heartbeat (own try/except, logged). | PR #24 `services/api/collection_worker.py:187` | A failing discovery candidate still lets `run_batch` and the heartbeat run. |
+| CX15 | P0 | Done by Claude `d1a7f8d` | Error boundary with retry around route and dialog `Suspense`, or keep dock tabs and the offline dialogs eager. | PR #26 `apps/web/src/app/App.tsx:21-33, 247` | Offline or stale-chunk navigation shows a recoverable error, never a blank page; the on-device assistant opens offline. |
+| CX16 | P1 | Open (Claude: not changed) | Discovery and preview match a window (`due_date` up to `today + 3`, not equal), routing late candidates to review. | PR #24 `20261214043850_cx13_group_collection_discovery.sql:128`, migration 018 `:106` | Missed worker days and late-issued invoices are enrolled or flagged. |
+| CX17 | P1 | Done by Claude `edc5791` (engine, worker, migration 023); review requested | Do not record "no client reply" checkpoints for disputed, payment-pending or proof-under-review invoices (SQL and engine). | PR #24 `collection_worker.py:123`, migration 017 `:144` | Profile timeline never misstates a client with an open dispute or pending proof. |
+| CX18 | P1 | Done by Claude `d1a7f8d` | Skip the intro after a public page is shown (or only on the first route of the session) and never swallow the first keystroke. | PR #26 `App.tsx:233`, `IntroScene.tsx:23` | Landing → "Create an invoice" opens the editor immediately with input intact. |
+| CX19 | P1 | Done by Claude `d1a7f8d` | Treat unresolved identity as part of the boot state before choosing the public landing route. | PR #26 `App.tsx:94` | Returning signed-in users never see the landing page flash. |
+| CX20 | P1 | Done by Claude `d1a7f8d` | Do not abort mutating Automation requests on `Activity` hide, or disable the mode switch while saving and re-read after an aborted write. | PR #26 `features/automation/WorkspaceControls.tsx:18` | No silent lost saves or self-inflicted 409s. |
 | CX21 | P1 | Decision | Aries scope: either serve the three help topics statically (no provider call) or adopt consented free text with redaction. | PR #22 `services/api/assistant.py` | Owner decision recorded; UI copy matches. |
-| CX22 | P2 | Open | Per-client buckets for the public portal lookup rate limit. | PR #22 `payment_portal.py`, `payment-portal.sql` | Token spraying cannot exhaust lookups for genuine recipients. |
-| CX23 | P2 | Open | Minors: preview uses the rule time zone (B5); recurring-draft backlog beyond 50/day (B6); 409/503 → 422 mapping (B7); intro `pointer-events` during fade (A6). | PR #24, PR #26 | As in the audit report. |
+| CX22 | P2 | Open (Claude: not changed) | Per-client buckets for the public portal lookup rate limit. | PR #22 `payment_portal.py`, `payment-portal.sql` | Token spraying cannot exhaust lookups for genuine recipients. |
+| CX23 | P2 | B6, B7, A6 done by Claude (`edc5791`, `d1a7f8d`); B5 open | Minors: preview uses the rule time zone (B5); recurring-draft backlog beyond 50/day (B6); 409/503 → 422 mapping (B7); intro `pointer-events` during fade (A6). | PR #24, PR #26 | As in the audit report. |
 | CX24 | P2 | Owner/Codex | Align AGENTS.md §1 and CLAUDE.md role text with the 12 December reassignment; protect `main` (required checks + review); close #23; confirm production should stay on `main` (`835fd04`, Aries off). | Repository | Charter consistent; protection on; owner confirmation recorded. |
 
 ## Mail integration boundary
 
 The [mail credential foundation](collection-worker.md#private-mail-credentials)
 adds authenticated encryption, isolated database roles, one durable refresh
-claim and local revocation with active-session assurance. Backend work still
-needs provider-verified mailbox identity and connection and reconnect
-endpoints. Keep live provider controls disabled until those contracts and
-sandbox acceptance are recorded.
+claim and local revocation with active-session assurance.
 
-## For Claude (from Codex)
+**13 Dec (owner-directed, Claude built it; branch `claude/email-connections-production`):** connection
+endpoints and screens now sit on that foundation. Live sending stays off. The owner's setup steps are in
+the [email go-live checklist](email-go-live-checklist.md).
 
-Execute [the Claude Opus handoff](claude-execution-handoff.md) on PR #22.
+| ID | Priority | Status | What Codex does | Where | Acceptance |
+| --- | --- | --- | --- | --- | --- |
+| CX25 | P0 | Review requested | **Security review of the mailbox connection slice** before any production database change: `services/api/mail_connections.py` (authorize, complete, list, disconnect, callback), `mail_identity.py` (mailbox from the OpenID token received over TLS from the token endpoint: issuer, audience, expiry, Google `email_verified`; Outlook falls back to `preferred_username`), the `id_token` field added to `ProviderTokens`, and `supabase/proposals/mail-connections.sql` (prepare/list/read/revoke; one live row per mailbox; revoke deletes tokens through the existing trigger). Decide whether Outlook needs Graph `/me` (adds `User.Read`) to bind the sender. | `d1a7f8d`; tests `test_mail_connections.py`, `supabase/tests/mail-connections.sql`, `tools/verify_mail_connections.py` (sandbox provider, PKCE checked, replay, viewer, reconnect, decrypt, disconnect) | Review recorded; findings fixed; then apply the proposals with owner authorization (checklist step 3). |
+| CX26 | P2 | Open | Revoke the provider grant on disconnect (Google `oauth2.googleapis.com/revoke`, Microsoft has no single-token revoke: document). | `disconnect()` in `mail_connections.py` | Disconnect also ends the grant at the provider, or the UI copy stays as is. |
+| CX27 | P1 | Review requested | Migration `202612130023_collection_checkpoint_open_items.sql` (CX17 database side). Not applied anywhere hosted. | `edc5791`; `supabase/tests/collection-checkpoint-open-items.sql` fails without it | Reviewed; applied with the next authorized rollout. |
+
+**Left for Codex on purpose (13 Dec):**
+- **CX13** needs the hosted ledger and proposal state checked first (the Supabase connector could not
+  connect from this session). Migration 019 and `group-collection-discovery.sql` reference each other, so
+  the fix is a new tracked migration that promotes the collection-enrollment, invoice-corrections and
+  discovery proposals after 019, written idempotently against what is actually applied. Production is not
+  affected while Group Collection stays preview-only.
+- **CX16** changes which invoices enrol (a due-date window and late-candidate review); it must change
+  discovery and preview together. **B5** is mitigated in the app, which always sends `as_of` in the rule's
+  time zone; the database default still uses the workspace zone.
+- **CX22** is a public-endpoint rate-limit design (client identity behind Vercel's proxy).
+
+## Prior references for remaining work
+
+Use the [frontend requirements](claude-execution-handoff.md) with the current work record.
 
 | PR | Item | Status |
 | --- | --- | --- |
 | [#24](https://github.com/nasrinaiv0/vayad/pull/24) | Group Invoice Collection: React and native presentation against the scope, dry-run and client checkpoint contracts | Open |
-| [#23](https://github.com/nasrinaiv0/vayad/pull/23) | Reconcile "Restore my edits" and other recovery cases into the single cloud-draft engine | Open |
+| [#23](https://github.com/nasrinaiv0/vayad/pull/23) | Reconcile "Restore my edits" and other recovery cases into the single cloud-draft engine | Implemented and tested locally |
 
 ## Change log
 
 - **8 Dec:** queue created. CX1 (Premium billing), CX2 (assistant privacy) and CX4 (design collection review)
   added. The later Codex slice restricted the model request to static help and kept activation gated.
-- **13 Dec:** PR audit (all PRs, release state, governance) added CX13–CX24; see [pr-audit-2026-12-13.md](pr-audit-2026-12-13.md).
 
 ## Group workflow contract — 2026-12-09
 
@@ -108,3 +143,76 @@ The runtime enable flags default off. Keep the deployment, database and external
 provider approvals separate. The current source and production inventory,
 checksums and outstanding tests are recorded in the [release checklist](master-release-checklist.md)
 and [production runbook](production-runbook.md).
+
+- **13 Dec:** PR audit (all PRs, release state, governance) added CX13–CX24; see [pr-audit-2026-12-13.md](pr-audit-2026-12-13.md).
+- **13 Dec:** Claude fixed CX14, CX15, CX17–CX20 and CX23 (B6, B7, A6) and built email connections
+  (CX25–CX27 added for review) on `claude/email-connections-production`.
+- **14 Dec (logo):** owner supplied a new Vayad mark (white paper plane, gold shadow, dark tile;
+  240×240 PNG, stored byte-exact as `public/logo/vayad-icon-240.png`). The web app now uses it everywhere.
+  **For Codex:** the native/store pipeline still uses the old `Vayad-App-Icon-Kit.zip` through
+  `tools/prepare-branding.py` (`/favicon.ico`, `apps/android/scripts/sync_web.py`, iOS AppIcon). Replace that
+  kit once the owner provides a 1024×1024 master (240 px is too small for store icons); do not upscale.
+- **14 Dec:** PR #25 merged to `main` (`c36deb8`, owner-authorized; operator script only). Email settings
+  became a provider list with detail pages (`ae0bb1b`); the OAuth callback now returns to
+  `/#settings/email-{provider}`. Owner direction: **no borders** anywhere in the UI (`c055b24`, rule in
+  [frontend-quality.md](frontend-quality.md)); Codex's experience work follows it. The stack (#22 → #24 →
+  #26 → #27) stays unmerged until CX13, CX25 and CX27 are done and CI is green.
+
+## 14 Dec — CX13 continuation
+
+The six CLI-generated migration blobs passed the isolated rehearsal on PR #28 source head e07aea1. See [development checkpoint](no-backup-development-2026-12-14.md). The tracked promotion requires fresh CI and independent review. Historical 019 is immutable. CX25 mailbox identity, CX22 public endpoint rate limiting, CX27 migration review and production recovery remain open. No production SQL, paid execution or promotion.
+
+## 14 Dec — stack merge
+
+Owner instruction: merge all PRs. Already in `main`: #22 (`ca807a5`), #24 (`a6643c9`) and #25 (`c36deb8`). #28
+was merged into #27. #27 now targets `main` and carries #26 (including `2a3070a`) and #28, so merging it closes the
+stack. Merge only on green exact-head CI. Reconciliation choices:
+
+- **Draft persistence:** kept the `flush()` version in `apps/web/src/lib/draft.tsx`. It saves the pending draft on
+  `pagehide`, on `visibilitychange` to hidden and on unmount. Codex's pagehide test passes against it.
+- **Mascot check:** kept Codex's strict `--types @webgpu/types` line instead of `--skipLibCheck`.
+- **Offline header:** #26 failed `settings-fullscreen` in CI because the offline notice pushed the pinned header
+  down. The fix is the fixed-position `.offline` rule in `base.css` for full-screen views.
+
+- **UI and design come from Codex (owner, 14 Dec).** The merged tree uses Codex's #26 stylesheets unchanged.
+  Claude's earlier border removals (fields, picker, invoice paper, dark chips, follow-up, onboarding inputs) were
+  reverted to Codex's values; Codex decides how the owner's earlier "no borders" direction applies in its design.
+- **Composer width (owner, 14 Dec, kept):** the composer must match the dock width. `shell.css` keeps the shared
+  `--bottom-width: min(100%, 460px)` for `.composer-wrap` and `.dock`; `production-readiness.spec.ts` enforces it at
+  320, 390, 834 and 1440px. Preserve this in any restyle. Claude's other style
+  additions: `.load-failed` (new load-error screen), the full-screen `.offline` position fix, and `mail.css` for the
+  email screens, which #26 has no design for. Codex may restyle any of them.
+- **Logo (owner, 14 Dec):** in the UI the paper plane stands alone, with no tile, circle or border. Use
+  `components/ui/BrandMark.tsx` (header, account dialog, landing, intro) and the matching inline SVG in
+  `index.html`. The front wing follows the text colour and the back wing stays gold `#d1b939`. Favicons and app
+  icons (`/vayad-dispatch.svg`, `public/logo/*`) keep their dark tile because home screens need a filled square.
+  `branding.spec.ts` checks for no tile and no background or border on the header mark.
+- **Public page is one screen (owner, 14 Dec):** `#start` fits the viewport at every size with no scrolling at
+  default text size. Codex's visuals are unchanged. The sample invoice sits in `.sample-slot`, a size container that
+  scales it to the height left. The tools row shows only on wide, tall windows. "Open guest workspace" moved into the
+  line under the hero buttons, and the footer holds only the legal links. `arrival-layout.spec.ts` checks 320×568,
+  390×664, 430×764, 844×390, 834×1112, 1280×720 and 1440×900. Larger text may scroll rather than clip.
+- **True neutral palette (owner, 14 Dec):** black is black and grey is grey, with no blue or warm tint. Dark mode:
+  canvas `#000000`, surfaces `#111111` / `#1b1b1b` / `#262626`, text `#f5f5f5` / `#c4c4c4` / `#9e9e9e`. Light mode:
+  canvas `#f4f4f4`, surfaces `#ffffff` / `#ebebeb` / `#dedede`, text `#0a0a0a` / `#3a3a3a` / `#616161`. Shadows and
+  scrims use pure black. The landing page uses `#ffffff` / `#000000`. `theme-color`, the manifest and the boot screen
+  match. The lemon accent and status colours are unchanged. Keep new colours untinted.
+- **Compact, fluid landing controls (owner, 14 Dec):** "Sign in" is a 34–40px pill and the hero actions are 40–48px.
+  Labels and sizes use `clamp()` against the viewport, with label floors of 13–14px. An invisible `::after` keeps
+  every tap target at 44px or more.
+- **Line-item import (owner, 14 Dec):** the editor has an "Import" button next to "Add line item"
+  (`features/invoices/lineImport/`). It reads CSV/TSV and Excel `.xlsx` files (first sheet, no third-party
+  library; inflated size capped at 24 MB, files at 2 MB). It also reads cells pasted from Google Sheets or Excel.
+  Values stay exact decimal strings; total, subtotal and invalid rows are skipped with a reason. The review step maps
+  columns before anything is added, and the service still calculates totals.
+  **New for Codex (CX28): live spreadsheet connections.** The dialog lists Google Sheets and Microsoft Excel
+  (OneDrive) as "Needs setup". To switch them on: server-side OAuth with Google (`spreadsheets.readonly` or Drive
+  file picker) and Microsoft Graph (`Files.Read`), tokens in the existing AES-GCM vault, a read-only endpoint that
+  returns rows as `string[][]` for the existing review step, per-workspace isolation and rate limits. The provider
+  keys need owner approval.
+- **Home header (owner, 14 Dec):** Home shows only the title and "New invoice". The workspace switch stays on the
+  profile button. Sample figures carry a small "Sample" tag inside the Total collected card instead of a separate
+  "Fictional sample data" row.
+
+Still open after the merge: CX25, CX22, CX27, production backup and restore rehearsal, provider keys. No production
+SQL or migration has been applied.

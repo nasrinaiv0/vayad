@@ -45,6 +45,9 @@ def main() -> None:
     parser.add_argument("iso_dir", type=Path)
     parser.add_argument("cldr_en", type=Path)
     parser.add_argument("six_file", type=Path)
+    parser.add_argument("--currency-migration", type=Path, default=Path(__file__).resolve().parents[1] /
+                        "supabase/migrations/20261214043844_cx13_draft_market_currencies.sql",
+                        help="Reviewed SQL defining currency precision; read only")
     args = parser.parse_args()
     currency_date, currencies = currency_catalog(args.six_file)
     catalog = {
@@ -55,16 +58,17 @@ def main() -> None:
         "currencies": currencies,
     }
     target = Path(__file__).resolve().parents[1] / "contracts" / "markets" / "catalog.json"
-    target.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    sql = Path(__file__).resolve().parents[1] / "supabase" / "proposals" / "draft-market-currencies.sql"
+    sql = args.currency_migration
     start = "    -- BEGIN GENERATED CURRENCIES\n"
     end = "    -- END GENERATED CURRENCIES\n"
     original = sql.read_text(encoding="utf-8")
-    before, suffix = original.split(start, 1)
-    _, after = suffix.split(end, 1)
+    _, suffix = original.split(start, 1)
+    previous_rows, _ = suffix.split(end, 1)
     rows = [f"      ('{item['code']}', {item['minor_units']})" for item in currencies
             if item["minor_units"] is not None]
-    sql.write_text(before + start + ",\n".join(rows) + "\n" + end + after, encoding="utf-8")
+    if previous_rows != ",\n".join(rows) + "\n":
+        raise ValueError("Currency precision changed. Author and review a new forward migration; never edit historical SQL.")
+    target.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

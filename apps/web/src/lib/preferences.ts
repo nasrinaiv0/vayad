@@ -28,11 +28,12 @@ export interface Preferences {
   corners: Corners;
   /** Startup animation when Vayad opens (once per browser session). */
   intro: boolean;
+  reduceMotion: boolean;
   /** Soft interface sounds (onboarding, celebrations). Synthesised on the device; nothing is downloaded. */
   sounds: boolean;
 }
 
-const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', font: 'nunito', glass: true, homeCurrency: 'PHP', country: 'PH', language: 'en', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, corners: 'default', intro: true, sounds: true};
+const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', font: 'nunito', glass: true, homeCurrency: 'PHP', country: 'PH', language: 'en', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, corners: 'default', intro: true, reduceMotion:false, sounds: true};
 const THEME_KEY = 'vayad.appearance'; // kept from the previous release so saved themes survive
 const KEY = 'vayad.preferences';
 const listeners = new Set<() => void>();
@@ -62,6 +63,7 @@ function read(): Preferences {
         if (typeof s.showOutstanding === 'boolean') result.showOutstanding = s.showOutstanding;
         if (s.corners === 'squircle' || s.corners === 'default') result.corners = s.corners;
         if (typeof s.intro === 'boolean') result.intro = s.intro;
+        if (typeof s.reduceMotion === 'boolean') result.reduceMotion = s.reduceMotion;
         if (typeof s.sounds === 'boolean') result.sounds = s.sounds;
       }
     }
@@ -117,6 +119,7 @@ export function useApplyPreferences(): void {
     root.dataset.textSize = prefs.textSize;
     root.dataset.font = prefs.font;
     root.dataset.glass = prefs.glass ? 'on' : 'off';
+    root.dataset.motion = prefs.reduceMotion ? 'reduce' : 'system';
     root.dataset.corners = prefs.corners;
-  }, [prefs.theme, prefs.textSize, prefs.font, prefs.glass, prefs.corners]);
+  }, [prefs.theme, prefs.textSize, prefs.font, prefs.glass, prefs.corners, prefs.reduceMotion]);
 }

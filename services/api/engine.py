@@ -454,10 +454,12 @@ class Engine:
 
     def _record_profile_checkpoint(self, s: State, job: Job, now: datetime, facts: Facts,
                                    day: int) -> None:
-        if not facts["outstanding_minor"] or facts["reply_observed"] or any(
+        # A dispute, pending payment or proof under review is the client responding: never "no reply".
+        if (not facts["outstanding_minor"] or facts["reply_observed"] or facts["disputed"]
+                or facts["payment_pending"] or facts["proof_pending"] or any(
             event.kind == "collection.no_response" and event.data.get("job") == job.id
             for event in s.activity
-        ):
+        )):
             return
         inv = s.invoices[job.invoice_id]
         delivered = any(

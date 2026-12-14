@@ -189,10 +189,12 @@ test('an expired code says so and offers a new one', async ({page}) => {
 
 test('the code step auto-submits, accepts a pasted code, and celebrates before closing', async ({page}) => {
   let verified = 0;
+  let completeVerification!: () => void;
+  const pending = new Promise<void>(resolve => { completeVerification = resolve; });
   await page.route(`${SUPABASE}/**`, async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/v1/otp') return route.fulfill({json: {}});
-    if (path === '/auth/v1/verify') { verified++; await new Promise(r => setTimeout(r, 300)); return route.fulfill({json: session}); }
+    if (path === '/auth/v1/verify') { verified++; await pending; return route.fulfill({json: session}); }
     if (path === '/auth/v1/token') return route.fulfill({json: session});
     if (path === '/auth/v1/user') return route.fulfill({json: user});
     return route.fulfill({json: []});
@@ -205,15 +207,38 @@ test('the code step auto-submits, accepts a pasted code, and celebrates before c
   await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
   const code = page.getByLabel('Sign-in code');
   await expect(code).toBeFocused();
-  await expect(page.getByRole('button', {name: /Resend code in 0:\d\d/})).toBeDisabled();
+  await expect(page.getByRole('button', {name: /^Resend code in (1:00|0:[0-5]\d)$/})).toBeDisabled();
   // Pasted with spaces, as some mail apps copy it: digits only, six cells filled, submitted once.
   await code.fill('12 34 56');
-  await expect(page.locator('.otp-cell.filled')).toHaveCount(6);
-  await expect(page.getByRole('button', {name: 'Signing in…'})).toBeDisabled();
+  try {
+    await expect(page.locator('.otp-cell.filled')).toHaveCount(6);
+    await expect(page.locator('.otp-step [role=status]')).toHaveText('Signing you in…');
+    await expect(code).toHaveJSProperty('readOnly', true);
+    await expect(page.getByRole('button', {name: 'Use a different email'})).toBeDisabled();
+    await expect(page.getByRole('button', {name: /^Resend code/})).toBeDisabled();
+  } finally {
+    completeVerification();
+  }
   // The session starts and the app remounts for the account; the success moment plays at the root.
   const celebration = page.locator('.signin-celebration');
   await expect(celebration).toContainText("You're signed in");
   await expect(page.getByRole('dialog')).toHaveCount(0, {timeout: 3000});
   await expect(celebration).toHaveClass(/leaving/, {timeout: 3000});
   expect(verified).toBe(1);
+});
+
+test('the resend countdown displays one minute and enables only after the full interval', async ({page}) => {
+  await mockSupabase(page, () => []);
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
+  await page.goto('/#signin');
+  await page.getByLabel('Email address').fill('owner@example.test');
+  await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
+  await expect(page.getByRole('button', {name: 'Resend code in 1:00'})).toBeDisabled();
+  await page.clock.setFixedTime(start + 1000);
+  await expect(page.getByRole('button', {name: 'Resend code in 0:59'})).toBeDisabled();
+  await page.clock.setFixedTime(start + 59000);
+  await expect(page.getByRole('button', {name: 'Resend code in 0:01'})).toBeDisabled();
+  await page.clock.setFixedTime(start + 60000);
+  await expect(page.getByRole('button', {name: 'Resend code', exact: true})).toBeEnabled();
 });

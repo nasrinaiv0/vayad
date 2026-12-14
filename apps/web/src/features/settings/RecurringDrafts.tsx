@@ -10,6 +10,8 @@ import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 const CADENCES = {daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly'};
+// The shared loader refetches earlier pages. Bound automatic lookups and leave older pages on demand.
+const AUTO_SOURCE_PAGES = 4;
 type Cadence = keyof typeof CADENCES;
 const COLUMNS = 'id,source_draft_id,cadence,timezone,next_run_at,last_generated_at,enabled';
 type Rule = {id: string; source_draft_id: string; cadence: Cadence; timezone: string;
@@ -31,7 +33,7 @@ function isDraftRun(value: unknown): value is DraftRun {
 
 function describeDraft(draft?: SavedDraft) {
   if (!draft) return 'Saved draft';
-  return `${draft.currency} · ${new Date(draft.created_at).toLocaleString()} · ${draft.items.length} line(s)`;
+  return `${draft.currency} · ${new Date(draft.created_at).toLocaleString()} · ${draft.items.length} ${draft.items.length === 1 ? 'line' : 'lines'}`;
 }
 
 function formatRunDate(instant: string, timeZone: string) {
@@ -74,13 +76,16 @@ export function RecurringDraftHistory({user, onSignIn}: {user: User | null; onSi
   </section>;
 }
 
-export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: () => void}) {
+export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
+  user: User | null; recurringSourceId?: string | undefined; onSignIn: () => void;
+}) {
   const {capabilities} = useWorkspaceData();
   const completeEnabled = capabilities?.complete_drafts_configured === true;
   const [pages, setPages] = useState(1);
   const drafts = useSavedDrafts(capabilities ? user : null, 0, completeEnabled, pages);
   const [state, setState] = useState<{rules: Rule[]; active: boolean} | 'error' | null>(null);
-  const [selected, setSelected] = useState('');
+  // A manual choice, including clearing the field, always takes precedence over the editor.
+  const [choice, setChoice] = useState<string | null>(null);
   const [cadence, setCadence] = useState<Cadence>('monthly');
   const [date, setDate] = useState('');
   const [zone, setZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
@@ -89,6 +94,17 @@ export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: 
   const [message, setMessage] = useState('');
   const [cancelRule, setCancelRule] = useState<Rule | null>(null);
   const owner = user?.id;
+  const saved = drafts.status === 'ready' ? drafts.rows : [];
+  const rules = state && state !== 'error' ? state.rules : null;
+  const editorScheduled = rules?.some(rule => rule.source_draft_id === recurringSourceId);
+  const missingSource = completeEnabled && !!rules && choice === null && !!recurringSourceId && !editorScheduled &&
+    drafts.status === 'ready' && !saved.some(draft => draft.id === recurringSourceId);
+
+  useEffect(() => {
+    if (missingSource && drafts.status === 'ready' && drafts.hasMore) {
+      setPages(n => n < AUTO_SOURCE_PAGES ? Math.min(n * 2, AUTO_SOURCE_PAGES) : n);
+    }
+  }, [drafts, missingSource]);
 
   useEffect(() => {
     if (!workspace || !owner) return;
@@ -117,7 +133,7 @@ export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: 
       if (error) setMessage(error.code === '23505' ? 'This draft already has a schedule.' : error.code === '22023'
         ? 'Check the time zone and choose a start date from today through the next two years.' : 'Could not save the schedule.');
       else {
-        setSelected('');
+        setChoice('');
         setMessage('Schedule saved.');
         setAttempt(n => n + 1);
       }
@@ -141,30 +157,41 @@ export function RecurringDrafts({user, onSignIn}: {user: User | null; onSignIn: 
   }
 
   if (!user || !workspace) return <SignInPrompt title="Sign in to schedule recurring drafts" onSignIn={onSignIn} available={workspace !== null}>
-    Vayad copies a saved draft on your schedule for you to review. Nothing is sent automatically.</SignInPrompt>;
+    Vayad prepares copies of saved drafts for review. Automatic email is not enabled.</SignInPrompt>;
   if (state === 'error') return <ErrorState message="Recurring draft schedules could not be loaded." onRetry={() => { setState(null); setAttempt(n => n + 1); }}/>;
   if (!state) return <PanelSkeleton label="Loading schedules" rows={3}/>;
-  const saved = drafts.status === 'ready' ? drafts.rows : [];
   const eligible = saved.filter(draft => completeEnabled && draft.complete && !state.rules.some(rule => rule.source_draft_id === draft.id));
+  const source = eligible.find(draft => draft.id === (choice ?? recurringSourceId));
+  const selected = source?.id ?? '';
+  let sourceHint = '';
+  if (completeEnabled && recurringSourceId && choice === null && !source && drafts.status === 'ready') {
+    if (editorScheduled) sourceHint = 'The draft from the invoice editor already has a schedule. See Saved schedules below.';
+    else if (missingSource && drafts.hasMore) sourceHint = pages < AUTO_SOURCE_PAGES
+      ? 'Looking for the saved draft…' : 'Load older drafts to look for the draft from the invoice editor.';
+    else sourceHint = 'The draft from the invoice editor is unavailable. Check that you saved the latest version in this workspace.';
+  }
 
   return <>
     <section className="card panel-card" aria-label="Schedule copies of a draft">
-      <p>Schedule a copy of a complete saved draft. Vayad prepares it for your review with new dates.</p>
+      <p>Vayad prepares a copy of your saved draft with new dates for you to review.</p>
+      <p className="fine-print">Only drafts recur. Automatic email is not enabled.</p>
       <p className="fine-print">{state.active ? 'Draft runner is available.' : 'Draft runner is offline. Saved schedules will wait until it returns.'}</p>
+      {sourceHint && <p role="status">{sourceHint}</p>}
       {!completeEnabled ? <p>New schedules require complete cloud draft storage. Existing schedules can be paused or cancelled.</p>
         : eligible.length ? <form className="panel-card" onSubmit={event => void create(event)}>
-        <label className="field"><span className="field-label">Source draft</span><select required value={selected} onChange={event => setSelected(event.target.value)}>
+        <label className="field"><span className="field-label">Source draft</span><select required value={selected} disabled={busy} onChange={event => setChoice(event.target.value)}>
           <option value="">Choose a saved draft</option>
-          {eligible.map(draft => <option key={draft.id} value={draft.id}>{describeDraft(draft)}</option>)}
+          {eligible.map(draft => <option key={draft.id} value={draft.id}>{draft.id === recurringSourceId ? 'From invoice editor' : describeDraft(draft)}</option>)}
         </select></label>
+        {source && selected === recurringSourceId && <p className="field-hint">{describeDraft(source)}</p>}
         <label className="field"><span className="field-label">Repeats</span><select value={cadence} onChange={event => setCadence(event.target.value as Cadence)}>
           {(Object.keys(CADENCES) as Cadence[]).map(option => <option value={option} key={option}>{CADENCES[option]}</option>)}
         </select></label>
         <label className="field"><span className="field-label">First run date</span><input type="date" value={date} required onChange={event => setDate(event.target.value)}/></label>
         <label className="field"><span className="field-label">Time zone</span><input value={zone} required maxLength={64} onChange={event => setZone(event.target.value)}/></label>
         <p className="fine-print">Runs after midnight in the selected time zone. After an outage, Vayad creates one catch-up draft per schedule.</p>
-        <div><button type="submit" className="button primary" disabled={busy}>Save schedule</button></div>
-      </form> : <p>{drafts.status === 'loading' ? 'Loading saved drafts…' : drafts.status === 'error'
+        <div><button type="submit" className="button primary" disabled={busy || !selected}>Save schedule</button></div>
+      </form> : !sourceHint && <p>{drafts.status === 'loading' ? 'Loading saved drafts…' : drafts.status === 'error'
         ? 'Saved drafts could not be loaded.' : 'Save a complete unscheduled personal draft in Invoices to create a new schedule.'}</p>}
     {drafts.status === 'ready' && drafts.hasMore && <div><button type="button" className="button secondary" onClick={() => setPages(n => n + 1)}>Load older drafts</button></div>}
     </section>

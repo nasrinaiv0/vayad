@@ -1,11 +1,17 @@
 import {useSyncExternalStore} from 'react';
 
-export type Tab = 'Home' | 'Invoices' | 'Templates' | 'Clients';
-export const TABS: readonly Tab[] = ['Home', 'Invoices', 'Templates', 'Clients'];
+export type Tab = 'Home' | 'Invoices' | 'Templates' | 'Automation' | 'Clients';
+export const TABS: readonly Tab[] = ['Home', 'Invoices', 'Templates', 'Automation', 'Clients'];
+
+const INVOICE_FILTERS = ['issued', 'outstanding', 'overdue', 'draft', 'ready', 'sent', 'partially_paid', 'paid', 'void'] as const;
+export type InvoiceFilter = typeof INVOICE_FILTERS[number];
 
 export type Route =
   | {view: 'home'}
-  | {view: 'invoices'}
+  | {view: 'start'}
+  | {view: 'signin'}
+  | {view: 'automation'}
+  | {view: 'invoices'; filter?: InvoiceFilter | undefined}
   | {view: 'invoice-editor'}
   | {view: 'invoice'; id: string}
   | {view: 'templates'}
@@ -19,13 +25,20 @@ export type Route =
 const SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 
 export function parseRoute(hash: string): Route {
-  const [head = '', id = ''] = hash.replace(/^#\/?/, '').toLowerCase().split('/');
+  const [path = '', query] = hash.replace(/^#\/?/, '').toLowerCase().split('?');
+  const [head = '', id = ''] = path.split('/');
   const safe = SEGMENT.test(id) ? id : '';
   switch (head) {
-    case 'invoices':
+    case 'invoices': {
       if (safe === 'new') return {view: 'invoice-editor'};
-      return safe ? {view: 'invoice', id: safe} : {view: 'invoices'};
+      if (safe) return {view: 'invoice', id: safe};
+      const status = new URLSearchParams(query).get('status');
+      return {view: 'invoices', filter: INVOICE_FILTERS.find(value => value === status)};
+    }
     case 'templates': return {view: 'templates'};
+    case 'start': return {view: 'start'};
+    case 'signin': return {view: 'signin'};
+    case 'automation': return {view: 'automation'};
     case 'clients': return safe ? {view: 'client', id: safe} : {view: 'clients'};
     case 'settings': return {view: 'settings', section: safe || null};
     case 'help': return {view: 'help'};
@@ -38,7 +51,10 @@ export function parseRoute(hash: string): Route {
 export function routeHash(route: Route): string {
   switch (route.view) {
     case 'home': return '#home';
-    case 'invoices': return '#invoices';
+    case 'start': return '#start';
+    case 'signin': return '#signin';
+    case 'automation': return '#automation';
+    case 'invoices': return route.filter ? '#invoices?status=' + route.filter : '#invoices';
     case 'invoice-editor': return '#invoices/new';
     case 'invoice': return '#invoices/' + route.id;
     case 'templates': return '#templates';
@@ -55,6 +71,7 @@ export function routeHash(route: Route): string {
 export function tabFor(route: Route, previous: Tab): Tab {
   switch (route.view) {
     case 'home': return 'Home';
+    case 'automation': return 'Automation';
     case 'invoices': case 'invoice-editor': case 'invoice': return 'Invoices';
     case 'templates': return 'Templates';
     case 'clients': case 'client': return 'Clients';
@@ -79,6 +96,9 @@ export function navigate(route: Route, options: {replace?: boolean} = {}): void 
   const hash = routeHash(route);
   if (window.location.hash === hash) return;
   if (options.replace) window.history.replaceState(null, '', hash);
-  else window.history.pushState(null, '', hash);
+  else {
+    const fromList = route.view === 'invoice' && parseRoute(window.location.hash).view === 'invoices';
+    window.history.pushState(fromList ? {fromInvoices: true} : null, '', hash);
+  }
   window.dispatchEvent(new PopStateEvent('popstate'));
 }

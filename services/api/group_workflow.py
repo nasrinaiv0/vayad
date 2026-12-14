@@ -11,7 +11,12 @@ from uuid import UUID
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import Connection
-from psycopg.errors import CheckViolation, InsufficientPrivilege, UniqueViolation
+from psycopg.errors import (
+    CheckViolation,
+    InsufficientPrivilege,
+    InvalidParameterValue,
+    UniqueViolation,
+)
 from psycopg.types.json import Jsonb
 from pydantic import Field, Strict, TypeAdapter, model_validator
 
@@ -76,6 +81,7 @@ GROUP_PAGE = TypeAdapter(list[GroupSummary])
 ERRORS: dict[int | str, dict[str, Any]] = {401: {"description": "Verified session required"},
           403: {"description": "Active workspace manager and authorized scope required"},
           409: {"description": "Workflow revision, lifecycle or command changed"},
+          422: {"description": "Workflow definition, scope or command is invalid"},
           503: {"description": "Isolated workflow storage unavailable"}}
 
 
@@ -126,6 +132,9 @@ def group_database() -> Iterator[Connection[tuple[object, ...]]]:
         raise HTTPException(403, "Collection workflow or scope unavailable") from None
     except (UniqueViolation, CheckViolation):
         raise HTTPException(409, "Collection workflow changed") from None
+    except InvalidParameterValue:
+        # Invalid drafts, commands and time zones the database rejects are the caller's to fix.
+        raise HTTPException(422, "Collection workflow is invalid") from None
     except (psycopg.Error, OSError, ValueError) as error:
         log.warning("Collection configuration failed (%s)", type(error).__name__)
         raise HTTPException(503, "Isolated workflow storage unavailable") from None

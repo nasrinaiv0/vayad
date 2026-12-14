@@ -1,11 +1,13 @@
 import {useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {Building, LogOut, Plus, UserPlus, CircleAlert} from 'lucide-react';
+import {Mail, Building, LogOut, Plus, UserPlus, CircleAlert} from 'lucide-react';
+import {BrandMark} from '../../components/ui/BrandMark';
 import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, Badge, Icon, Segmented} from '../../components/ui/primitives';
 import {privateStorageConfigured, sendEmailCode, signInWithProvider, signOut, verifyEmailCode, type EmailAuthFailure, type EmailAuthResult, type OAuthProvider} from './privateWorkspace';
 import {AppleMark, GoogleMark} from './ProviderMarks';
 import {useSound} from '../../lib/sound';
+import {PolicyLinks} from '../settings/Policies';
 import {EmailCode} from './EmailCode';
 import {clearDraft} from '../../lib/draft';
 import {clearProfile} from '../../lib/profile';
@@ -38,6 +40,51 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   const [signingIn, setSigningIn] = useState(startWithSignIn);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  async function logout() {
+    setBusy(true);
+    const ok = await signOut().catch(() => false);
+    setBusy(false);
+    if (!ok) { setMessage('Sign-out failed. Try again.'); return; }
+    // Shared devices: the next person must not find this account's unsaved draft.
+    if (user) { clearDraft(user.id); clearProfile(user.id); }
+    onClose();
+  }
+
+  return <Dialog open={open} onClose={() => { setMessage(''); setSigningIn(startWithSignIn); onClose(); }} title={signingIn ? 'Sign in to Vayad' : 'Switch account'} busy={busy} size="sm">
+    {signingIn ? <SignInForm busy={busy} setBusy={setBusy} onExit={() => { onSwitch('personal'); onClose(); }} onBack={startWithSignIn ? null : () => setSigningIn(false)}/> : <>
+      <Segmented label="Account type" value={tab} onChange={setTab} options={[{value: 'personal', label: 'Personal'}, {value: 'business', label: 'Business'}]}/>
+      <ul className="account-list">
+        {tab === 'personal' ? <li>
+          <button type="button" className="account-row" disabled={!user} aria-current={user && active === 'personal' ? 'true' : undefined} onClick={() => { onSwitch('personal'); onClose(); }}>
+            <Avatar name={user?.email ?? 'P'} size="sm"/>
+            <span className="row-main"><strong>Personal workspace</strong><small>{user?.email ?? 'Not signed in'}</small></span>
+            {user && active === 'personal' && <Badge tone="positive">Active</Badge>}
+          </button>
+        </li> : <>
+          {demoAvailable && <li><button type="button" className="account-row" aria-current={active === 'demo' ? 'true' : undefined} onClick={() => { onSwitch('demo'); onClose(); }}>
+            <Avatar name="Horizon" size="sm"/>
+            <span className="row-main"><strong>Horizon</strong><small>Business workspace · fictional sample</small></span>
+            {active === 'demo' && <Badge tone="positive">Active</Badge>}
+          </button></li>}
+          <li className="account-row muted" aria-disabled="true"><span className="row-icon ghost"><Icon as={Building} size={18}/></span>
+            <span className="row-main"><strong>Create business workspace</strong><small>Teams and roles need server-side setup</small></span><Badge>Soon</Badge></li>
+        </>}
+      </ul>
+      <ul className="account-actions">
+        {privateStorageConfigured && <li><button type="button" className="account-action" onClick={() => { setMessage(''); setSigningIn(true); }}><Icon as={user ? UserPlus : Plus} size={18}/>{user ? 'Use another account' : 'Sign in'}</button></li>}
+        {user && <li><button type="button" className="account-action danger" disabled={busy} onClick={() => void logout()}><Icon as={LogOut} size={18}/>Log out</button></li>}
+      </ul>
+      {!privateStorageConfigured && <p className="fine-print">Sign-in isn't configured in this build.</p>}
+      <div className="account-brand"><BrandMark size={28} label="Vayad"/><span>Vayad · draft workspace</span></div>
+    </>}
+    {!signingIn && <p role="status" className="field-hint">{message}</p>}
+  </Dialog>;
+}
+
+export function SignInForm({busy, setBusy, onExit, onBack}: {
+  busy: boolean; setBusy: (value:boolean) => void; onExit: () => void; onBack: (() => void) | null;
+}) {
+  const [message, setMessage] = useState('');
   /** Which control a sign-in failure belongs to; only an invalid address marks the email field invalid. */
   const [failure, setFailure] = useState<{source: 'provider' | 'email'; invalidAddress: boolean}>({source: 'email', invalidAddress: false});
 
@@ -49,6 +96,7 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   async function attempt(action: () => Promise<boolean | EmailAuthResult>, fallback: string, onSuccess: () => void, source: 'provider' | 'email' = 'email') {
     if (busy) return;
     setBusy(true);
+    setFailure({source, invalidAddress:false});
     setMessage('');
     try {
       const outcome = await action();
@@ -70,27 +118,16 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
     setLastEmail(email);
     void attempt(() => sendEmailCode(email), 'We could not send a code right now. Try again.', () => { sound('advance'); setStepBack(false); setCodeSentTo(email); });
   }
-  async function logout() {
-    setBusy(true);
-    const ok = await signOut().catch(() => false);
-    setBusy(false);
-    if (!ok) { setMessage('Sign-out failed. Try again.'); return; }
-    // Shared devices: the next person must not find this account's unsaved draft.
-    if (user) { clearDraft(user.id); clearProfile(user.id); }
-    onClose();
-  }
-
-  return <Dialog open={open} onClose={() => { setMessage(''); setSigningIn(startWithSignIn); onClose(); }} title={signingIn ? 'Sign in to Vayad' : 'Switch account'} busy={busy} size="sm">
-    {signingIn ? <div className="signin form-stack">
+  return <div className="signin form-stack">
       {codeSentTo === null ? <div className="signin-step" key="email" data-direction={stepBack ? 'back' : 'forward'}>
         <button type="button" className="button provider provider-apple block" disabled={busy} onClick={() => provider('apple')}><AppleMark/>Continue with Apple</button>
         <button type="button" className="button provider provider-google block" disabled={busy} onClick={() => provider('google')}><GoogleMark/>Continue with Google</button>
         {message && failure.source === 'provider' && <p role="alert" className="signin-error"><Icon as={CircleAlert} size={17}/><span>{message}</span></p>}
-        <p className="signin-divider"><span>or use your email</span></p>
+        <p className="signin-divider"><span>or</span></p>
         <form onSubmit={sendCode} className="form-stack">
-          <label className="field"><span className="field-label">Email address</span><input required name="email" type="email" autoComplete="email" inputMode="email" defaultValue={lastEmail}
+          <label className="field"><span className="field-label">Email address</span><span className="signin-email"><Icon as={Mail} size={18}/><input autoCapitalize="none" spellCheck={false} autoFocus={stepBack} required name="email" placeholder="you@example.com" type="email" autoComplete="email" inputMode="email" defaultValue={lastEmail}
             aria-invalid={(message !== '' && failure.source === 'email' && failure.invalidAddress) || undefined}
-            aria-describedby={message && failure.source === 'email' ? 'signin-error' : undefined} onInput={() => { if (message) setMessage(''); }}/></label>
+            aria-describedby={message && failure.source === 'email' ? 'signin-error' : undefined} onInput={() => { if (message) setMessage(''); }}/></span></label>
           {/* The reason sits with the field and button it belongs to, not at the bottom of the sheet. */}
           {message && failure.source === 'email' && <p role="alert" id="signin-error" className="signin-error"><Icon as={CircleAlert} size={17}/><span>{message}</span></p>}
           <button className={'button primary block' + (busy ? ' is-sending' : '')} disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in code'}</button>
@@ -99,36 +136,10 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
         <EmailCode email={codeSentTo} verify={code => verifyEmailCode(codeSentTo, code)} resend={() => sendEmailCode(codeSentTo)}
           messageFor={result => result.ok ? '' : EMAIL_FAILURE[result.reason]}
           onDifferentEmail={() => { setStepBack(true); setCodeSentTo(null); setMessage(''); }}
-          onSignedIn={() => { onSwitch('personal'); setSigningIn(false); setCodeSentTo(null); onClose(); }}/>
+          onSignedIn={onExit}/>
       </div>}
-      <p className="field-hint signin-fine">No password needed. New to Vayad? The same steps create your account.</p>
-      {!startWithSignIn && codeSentTo === null && <button type="button" className="button ghost block" onClick={() => setSigningIn(false)}>Back</button>}
-    </div> : <>
-      <Segmented label="Account type" value={tab} onChange={setTab} options={[{value: 'personal', label: 'Personal'}, {value: 'business', label: 'Business'}]}/>
-      <ul className="account-list">
-        {tab === 'personal' ? <li>
-          <button type="button" className="account-row" disabled={!user} aria-current={user && active === 'personal' ? 'true' : undefined} onClick={() => { onSwitch('personal'); onClose(); }}>
-            <Avatar name={user?.email ?? 'P'} size="sm"/>
-            <span className="row-main"><strong>Personal workspace</strong><small>{user?.email ?? 'Not signed in'}</small></span>
-            {user && active === 'personal' && <Badge tone="positive">Active</Badge>}
-          </button>
-        </li> : <>
-          {demoAvailable && <li><button type="button" className="account-row" aria-current={active === 'demo' ? 'true' : undefined} onClick={() => { onSwitch('demo'); onClose(); }}>
-            <Avatar name="Horizon" size="sm"/>
-            <span className="row-main"><strong>Horizon</strong><small>Business workspace · fictional sample</small></span>
-            {active === 'demo' && <Badge tone="positive">Active</Badge>}
-          </button></li>}
-          <li className="account-row muted" aria-disabled="true"><span className="row-icon ghost"><Icon as={Building} size={18}/></span>
-            <span className="row-main"><strong>Create business workspace</strong><small>Teams and roles need server-side setup</small></span><Badge>Soon</Badge></li>
-        </>}
-      </ul>
-      <ul className="account-actions">
-        {privateStorageConfigured && <li><button type="button" className="account-action" onClick={() => setSigningIn(true)}><Icon as={user ? UserPlus : Plus} size={18}/>{user ? 'Use another account' : 'Sign in'}</button></li>}
-        {user && <li><button type="button" className="account-action danger" disabled={busy} onClick={() => void logout()}><Icon as={LogOut} size={18}/>Log out</button></li>}
-      </ul>
-      {!privateStorageConfigured && <p className="fine-print">Sign-in isn't configured in this build.</p>}
-      <div className="account-brand"><img src="/branding/original/stores/google-play-512.png" alt="Vayad app icon" width={28} height={28}/><span>Vayad · draft workspace</span></div>
-    </>}
-    {!(signingIn && codeSentTo === null) && <p role="status" className="field-hint">{message}</p>}
-  </Dialog>;
+      {codeSentTo === null && <p className="field-hint signin-fine">New here? Signing in creates your account.</p>}
+      <PolicyLinks compact/>
+      {onBack && codeSentTo === null && <button type="button" className="button ghost block" onClick={onBack}>Back</button>}
+    </div>;
 }

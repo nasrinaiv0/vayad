@@ -6,7 +6,7 @@ test('catalog access policy, orientations and PDF download',async({page})=>{
   await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:'Templates'}).click();
   await expect(page.getByRole('article',{name:'Fictional invoice preview'})).toBeVisible();
   await expect(page.locator('.template-tile')).toHaveCount(30);
-  await page.getByRole('button',{name:'Free 10',exact:true}).click();
+  await page.getByRole('combobox',{name:'Template type'}).selectOption('free');
   await expect(page.locator('.template-tile')).toHaveCount(10);
   await page.getByLabel('Page layout').selectOption('landscape');
   await expect(page.locator('.invoice-paper.landscape')).toBeVisible();
@@ -17,11 +17,12 @@ test('catalog access policy, orientations and PDF download',async({page})=>{
   const [download]=await Promise.all([page.waitForEvent('download'),sampleLink.click()]);
   expect(download.suggestedFilename()).toBe('vayad-draft.pdf');
   expect(await download.failure()).toBeNull();
-  await page.getByRole('button',{name:'Premium 20',exact:true}).click();
+  await page.getByRole('combobox',{name:'Template type'}).selectOption('premium');
   await expect(page.locator('.template-tile')).toHaveCount(20);
   await page.getByRole('button',{name:/^Preview Black and gold luxury VAY-006 · Premium$/}).click();
   await expect(page.locator('.invoice-paper.luxury')).toBeVisible();
-  await expect(page.getByRole('button',{name:'Premium locked',exact:true})).toBeDisabled();
+  await expect(page.getByText('Premium design · Preview only')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Premium locked'})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Download sample PDF'})).toHaveCount(0);
   expect((await page.request.get('/api/v1/templates/VAY-008/preview')).status()).toBe(404);
   expect((await page.request.post('/api/v1/templates/VAY-006/apply',{data:{},headers:{'X-Premium':'true'}})).status()).toBe(401);
@@ -35,11 +36,11 @@ for(const width of [320,390,834,1440]){
       await page.goto('/');
       await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:'Templates'}).click();
       await expect(page.getByRole('article',{name:'Fictional invoice preview'})).toBeVisible();
-      await page.getByRole('button',{name:'Free 10',exact:true}).click();
+      await page.getByRole('combobox',{name:'Template type'}).selectOption('free');
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
       expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
       await page.screenshot({path:info.outputPath('catalog-free.png')});
-      await page.getByRole('button',{name:'Premium 20',exact:true}).click();
+      await page.getByRole('combobox',{name:'Template type'}).selectOption('premium');
       await page.getByRole('button',{name:/^Preview Black and gold luxury VAY-006 · Premium$/}).click();
       await page.getByLabel('Page layout').selectOption('landscape');
       await expect(page.locator('.invoice-paper.luxury.landscape')).toBeVisible();
@@ -61,11 +62,18 @@ test('search, tier filters and preview navigation stay in sync',async({page})=>{
   const tile=page.getByRole('button',{name:/^Preview Black and gold luxury VAY-006 · Premium$/});
   await expect(page.locator('.template-tile')).toHaveCount(1);
   await expect(tile).toHaveAttribute('aria-pressed','true');
+  // The borderless selected tile must still show a keyboard focus indicator.
+  await page.keyboard.press('Tab');
+  await tile.focus();
+  await expect(tile).toBeFocused();
+  await expect.poll(()=>tile.evaluate(el=>el.matches(':focus-visible'))).toBe(true);
+  await expect(tile).toHaveCSS('outline-style','solid');
+  await expect(tile).toHaveCSS('outline-width','3px');
   await tile.click();
   await expect(page.getByRole('heading',{name:'Black and gold luxury',exact:true})).toBeFocused();
   await page.getByRole('button',{name:'Back to templates'}).click();
   await expect(tile).toBeFocused();
-  await page.getByRole('button',{name:'Free 10',exact:true}).click();
+  await page.getByRole('combobox',{name:'Template type'}).selectOption('free');
   await expect(page.getByText('No matching templates')).toBeVisible();
   await expect(page.getByRole('article',{name:'Fictional invoice preview'})).toHaveCount(0);
   await page.getByRole('button',{name:'Clear search'}).click();
@@ -74,7 +82,7 @@ test('search, tier filters and preview navigation stay in sync',async({page})=>{
   await expect(page.getByRole('link',{name:'Download sample PDF'})).toBeVisible();
 });
 
-test('draft library offers only previews and free samples even when apply is authorized',async({page})=>{
+test('public catalog flags cannot bypass sign-in or grant access to premium designs',async({page})=>{
   await page.route('**/api/v1/templates',async route=>{
     const response=await route.fetch();
     const catalog=await response.json();
@@ -84,10 +92,11 @@ test('draft library offers only previews and free samples even when apply is aut
   await page.goto('/');
   await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:'Templates'}).click();
   await expect(page.getByRole('article',{name:'Fictional invoice preview'})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Apply template',exact:true})).toHaveCount(0,{timeout:1000});
+  await expect(page.getByRole('button',{name:'Sign in to use for invoice'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Use for invoice',exact:true})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Download sample PDF'})).toBeVisible();
-  await page.getByRole('button',{name:'Premium 20',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Premium locked',exact:true})).toBeDisabled();
-  await expect(page.getByRole('button',{name:'Premium locked',exact:true})).toHaveAccessibleDescription('This design is available for preview only.');
+  await page.getByRole('combobox',{name:'Template type'}).selectOption('premium');
+  await expect(page.getByText('Premium design · Preview only')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Premium locked'})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Download sample PDF'})).toHaveCount(0);
 });

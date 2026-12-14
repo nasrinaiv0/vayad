@@ -18,6 +18,11 @@ for (const [route, label] of [
     await expect(region).toHaveCount(1);
     await expect(region).toHaveAttribute('aria-busy', 'true');
     expect(await region.locator('.bone').count()).toBeGreaterThan(3);
+    if (route === '#home') {
+      const gaps = await region.locator('.skel-total .bone').evaluateAll(bones => bones.slice(1).map((bone, i) =>
+        bone.getBoundingClientRect().top - bones[i]!.getBoundingClientRect().bottom));
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(8);
+    }
     await expect(page.locator('p[role="status"]').filter({hasText: /^(Loading|Checking)/})).toHaveCount(0);
   });
 }

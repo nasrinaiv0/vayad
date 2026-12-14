@@ -68,7 +68,8 @@ def test_blank_credentials_and_untrusted_requests_never_open_database(
     connect.assert_not_called()
 
 
-@pytest.mark.parametrize("drafts_created", [0, 2, 50])
+# A full batch of 50 starts another batch: see test_a_backlog_is_drained_in_independent_batches.
+@pytest.mark.parametrize("drafts_created", [0, 2, 49])
 def test_authorized_run_uses_only_the_fixed_database_operation(
     monkeypatch: pytest.MonkeyPatch, drafts_created: int,
 ) -> None:
@@ -120,3 +121,32 @@ def test_database_failure_does_not_disclose_credentials(
     assert response.status_code == 503
     assert "fictional-password" not in response.text + caplog.text
     assert "postgres.example.test" not in response.text + caplog.text
+
+
+def test_a_backlog_is_drained_in_independent_batches(monkeypatch: pytest.MonkeyPatch) -> None:
+    from services.api import recurring_runtime
+
+    monkeypatch.setenv("CRON_SECRET", SECRET)
+    monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", DB)
+    batches = iter([50, 50, 7])
+    run = MagicMock(side_effect=lambda _url: next(batches))
+    monkeypatch.setattr(recurring_runtime, "run_due_drafts", run)
+    with TestClient(app, base_url="http://localhost") as client:
+        assert client.get(PATH, headers=HEADERS).json() == {"drafts_created": 107}
+    assert run.call_count == 3
+
+    # A later batch failing keeps what earlier batches committed.
+    calls = iter(range(2))
+
+    def flaky(_url: str) -> int:
+        if next(calls):
+            raise psycopg.OperationalError("lost")
+        return 50
+
+    monkeypatch.setattr(recurring_runtime, "run_due_drafts", flaky)
+    with TestClient(app, base_url="http://localhost") as client:
+        assert client.get(PATH, headers=HEADERS).json() == {"drafts_created": 50}
+
+    monkeypatch.setattr(recurring_runtime, "run_due_drafts", MagicMock(return_value=50))
+    with TestClient(app, base_url="http://localhost") as client:
+        assert client.get(PATH, headers=HEADERS).json() == {"drafts_created": 50 * recurring_runtime.MAX_BATCHES}

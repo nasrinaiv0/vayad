@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "source_commit": "91720e124b067c34042d24ba20d31be14359873a",
+  "source_workflow": {
+    "path": ".github/workflows/invoice-foundation.yml",
+    "git_blob": "7ebaa674edf4d990978a5506e30aa3bab23f1325"
+  },
+  "purpose": "Read-only release inventory. Not an executable migration, SQL approval, or production rollout.",
+  "hosted_ledger": {
+    "last": "20261209025840",
+    "last_name": "202612090019_group_collection_workflows",
+    "postgres": "17.12",
+    "reconciled": false
+  },
+  "numbered_pending": [
+    {
+      "path": "supabase/migrations/202612090020_collection_worker_heartbeat.sql",
+      "git_blob": "63e96013e48811323e1925f027e8d360a5abb7af"
+    },
+    {
+      "path": "supabase/migrations/202612090021_design_recovery_circuit.sql",
+      "git_blob": "4267372726ab1bdecd5ca10ab0d5866edc528097"
+    },
+    {
+      "path": "supabase/migrations/202612090022_advisor_hardening.sql",
+      "git_blob": "f75b26bbb8a94f113f48cddfe052cf4c868dfb4f"
+    },
+    {
+      "path": "supabase/migrations/202612130023_collection_checkpoint_open_items.sql",
+      "git_blob": "efb75bf06a3d117ee6836f16d52ed7177a656a52"
+    }
+  ],
+  "synthetic_proposal_order": [
+    {
+      "position": 1,
+      "path": "supabase/proposals/draft-market-currencies.sql",
+      "git_blob": "a5fe5c6ef5a72f2b890e412c730fb0b7dfe783c0",
+      "scope": "CX13 dependency candidate"
+    },
+    {
+      "position": 2,
+      "path": "supabase/proposals/complete-draft-storage.sql",
+      "git_blob": "5e98cc865770489db136abbe46812e43a6addb34",
+      "scope": "CX13 dependency candidate"
+    },
+    {
+      "position": 3,
+      "path": "supabase/proposals/settings-session-assurance.sql",
+      "git_blob": "2283f034589e20ebd7a00beebfca88e11aa28843",
+      "scope": "separate settings/privacy acceptance"
+    },
+    {
+      "position": 4,
+      "path": "supabase/proposals/personal-records-privacy.sql",
+      "git_blob": "77c51dc95d863e808d3ee3123a5114d8990b0403",
+      "scope": "separate settings/privacy acceptance"
+    },
+    {
+      "position": 5,
+      "path": "supabase/proposals/personal-summary.sql",
+      "git_blob": "da87586ea46cdedbf56201eaed78ea6b8dfb9edd",
+      "scope": "separate settings/privacy acceptance"
+    },
+    {
+      "position": 6,
+      "path": "supabase/proposals/invoice-corrections.sql",
+      "git_blob": "2e50928ec7203d556a77a73bcb7fb84a0e9f17c2",
+      "scope": "CX13 dependency candidate"
+    },
+    {
+      "position": 7,
+      "path": "supabase/proposals/collection-controls.sql",
+      "git_blob": "50eb8e831c6e9ef9b521b9252dee0d572f5a8e80",
+      "scope": "CX13 dependency candidate"
+    },
+    {
+      "position": 8,
+      "path": "supabase/proposals/mail-oauth-state.sql",
+      "git_blob": "94aa8a0733223e3a41ce1f8e8c667583d7f26acd",
+      "scope": "separate mail security acceptance"
+    },
+    {
+      "position": 9,
+      "path": "supabase/proposals/mail-credential-vault.sql",
+      "git_blob": "dce49d2c5913afe288d1dc59994d9d08a428e42c",
+      "scope": "separate mail security acceptance"
+    },
+    {
+      "position": 10,
+      "path": "supabase/proposals/collection-enrollment.sql",
+      "git_blob": "5db04f94080ccc0e365d7cd0f18da6946d41ac5f",
+      "scope": "CX13 dependency candidate"
+    },
+    {
+      "position": 11,
+      "path": "supabase/proposals/group-collection-discovery.sql",
+      "git_blob": "61306368daf85e32892a741ce137742037ecaf6f",
+      "scope": "CX13 dependency candidate"
+    },
+    {
+      "position": 12,
+      "path": "supabase/proposals/payment-portal.sql",
+      "git_blob": "107cc1b9c16e241d943646c12bdf1db44b495ce9",
+      "scope": "separate sandbox/payment acceptance"
+    },
+    {
+      "position": 13,
+      "path": "supabase/proposals/group-collection-sandbox-settlement.sql",
+      "git_blob": "9754b0dbd8718614a285b5e43c3c2407aa7cd8e9",
+      "scope": "separate sandbox/payment acceptance"
+    },
+    {
+      "position": 14,
+      "path": "supabase/proposals/mail-connections.sql",
+      "git_blob": "e5fe7402c954d9087060b65e1be4f403f794fc28",
+      "scope": "separate mail security acceptance"
+    }
+  ],
+  "gates": [
+    "authorized fresh production backup restored into isolated protected PostgreSQL 17 instance",
+    "reconcile migration ledger with actual schema and compare object definitions, ACLs, RLS, constraints and indexes",
+    "CLI-generated tracked forward migrations after 023, independently reviewed; keep applied files immutable",
+    "test numbered-only clean install and hosted-ledger-shaped upgrade; replace proposal execution in CI when promoted",
+    "CX13 RPC, session and tenant tests; no automatic live provider, payment or email activation",
+    "exact-head independent review and branch protection; no unauthorized promotion"
+  ]
+}

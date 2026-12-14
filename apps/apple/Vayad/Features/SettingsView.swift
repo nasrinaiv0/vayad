@@ -58,7 +58,7 @@ struct SettingsView: View {
             Row("Text size & font", "textformat", "Text size follows your device’s Dynamic Type settings."),
             Row("Country or region", "mappin.circle", "The Philippines is the first planned region for issuance."),
             Row("Language", "globe", "English is available in this build."),
-            Row("Home currency", "coins")
+            Row("Home currency", "banknote")
         ]),
         Group("Invoice Preferences", [
             Row("Default invoice template", "doc.text", "Browse available previews in Templates. Draft template selection is unavailable in this build."),
@@ -89,7 +89,7 @@ struct SettingsView: View {
             Row("Default date range", "calendar", "Invoice history preferences are available on the web.")
         ]),
         Group("Data & Sync", [
-            Row("Cloud sync", "arrow.trianglehead.clockwise.rotate.90", "Account sync is unavailable in this native build."),
+            Row("Cloud sync", "arrow.triangle.2.circlepath", "Account sync is unavailable in this native build."),
             Row("Backup & restore", "icloud.and.arrow.down", "Draft backups are available on the web."),
             Row("Storage management", "internaldrive", "Device settings are stored on this device."),
             Row("Offline access", "externaldrive", "Draft editing works offline. Calculating totals requires the service.")
@@ -126,6 +126,7 @@ struct SettingsView: View {
                             detail(row).navigationTitle(row.title)
                         } label: {
                             Label(row.title, systemImage: row.icon)
+                                .symbolRenderingMode(.hierarchical)
                                 .foregroundStyle(row.title == "Clear records" || row.title == "Delete Account" ? Color.red : Color.primary)
                         }
                     }
@@ -138,7 +139,7 @@ struct SettingsView: View {
         .toolbar {
             #if os(iOS)
             ToolbarItem(placement: .cancellationAction) {
-                Button { dismiss() } label: { Label("Close settings", systemImage: "chevron.left") }
+                Button { dismiss() } label: { Label("Close settings", systemImage: "xmark") }
             }
             #endif
         }
@@ -200,7 +201,9 @@ struct SettingsView: View {
                 Text("Require your device’s authentication before opening Vayad after it moves to the background. The system may use biometrics or a device credential.")
                 Button(appLock.enabled ? "Turn off App Lock" : "Turn on App Lock") {
                     Task { await appLock.changeEnabled(to: !appLock.enabled) }
-                }.disabled(appLock.authenticating)
+                }
+                .buttonStyle(VayadActionStyle())
+                .disabled(appLock.authenticating)
                 if let message = appLock.message { Text(message).foregroundStyle(.secondary) }
             }.formStyle(.grouped)
         case "Terms of Service": PolicyDraftView(document: .terms)
@@ -218,6 +221,7 @@ struct SettingsView: View {
             case .failed(let message):
                 Text(message)
                 Button("Try again") { statusAttempt += 1 }
+                    .buttonStyle(VayadActionStyle())
             case .empty: Text("Service status is unavailable.")
             case .ready(let info):
                 if title == "Connected Accounts" || title == "Payment methods" {
@@ -287,7 +291,7 @@ struct ReminderPreviewView: View {
         .navigationTitle("Automated reminders")
         .task {
             do {
-                let raw = try await APIClient.live.getRaw("/api/v1/automation/example-rule")
+                let raw = try await APIClient.live.getRaw("/api/v1/automation/group-collection/template")
                 let rule = try JSONDecoder().decode(AnyCodable.self, from: raw)
                 let preview: Preview = try await APIClient.live.post("/api/v1/automation/preview", body: PreviewRequest(rule: rule))
                 state = .ready(preview)

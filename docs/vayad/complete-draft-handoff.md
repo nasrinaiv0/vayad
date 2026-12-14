@@ -1,6 +1,6 @@
-# Complete personal draft integration for Claude Opus
+# Complete personal draft integration
 
-The owner assigned Codex to implement the web integration on draft PR #20.
+Codex owns the complete web and native draft workflows. The initial browser integration shipped in PR #20. See the [work record](claude-completion-record.md#13-december--codex-implementation-ownership) for current verification.
 The browser embeds the same checked-in locale catalog consumed by FastAPI so
 preferences work offline. The public catalog endpoint remains available to
 other clients. Independent visual and engineering acceptance is pending. Use the generated interfaces in

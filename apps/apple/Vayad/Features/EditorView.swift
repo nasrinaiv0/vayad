@@ -26,12 +26,13 @@ struct EditorView: View {
                     NavigationLink { LineEditor(line: $line) } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(line.description.isEmpty ? "Untitled item" : line.description)
-                            Text("\(line.quantity)\(line.unit.isEmpty ? "" : " " + line.unit) × \(line.unitPrice)").font(.caption).foregroundStyle(.secondary)
+                            Text("\(line.quantity)\(line.unit.isEmpty ? "" : " " + line.unit) × \(line.unitPrice)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
                     }
                 }
                 .onDelete { offsets in if draft.lines.count > offsets.count { draft.lines.remove(atOffsets: offsets) } }
-                Button("Add line item", systemImage: "plus") { draft.lines.append(DraftLine()) }
+                Button("Add line item", systemImage: "plus.circle.fill") { draft.lines.append(DraftLine()) }
+                    .buttonStyle(VayadActionStyle())
                     .disabled(draft.lines.count >= 50)
             }
             Section {
@@ -43,10 +44,11 @@ struct EditorView: View {
                     LabeledContent("Subtotal", value: Money.format(string: totals.subtotal, currency: totals.currency))
                     if totals.discountTotal != "0.00" { LabeledContent("Discounts", value: "−" + Money.format(string: totals.discountTotal, currency: totals.currency)) }
                     LabeledContent("Tax", value: totals.taxTotal == "0.00" ? "Not configured" : Money.format(string: totals.taxTotal, currency: totals.currency))
-                    LabeledContent { Text(Money.format(string: totals.total, currency: totals.currency)).font(.title3.bold().monospacedDigit()) }
-                        label: { Text("Draft total").bold() }
+                    LabeledContent { Text(Money.format(string: totals.total, currency: totals.currency)).font(.title3.weight(.semibold).monospacedDigit()) }
+                        label: { Text("Draft total").font(.headline) }
                 }
             } footer: { Text("Totals are calculated by the Vayad service. Issuing numbered invoices isn't enabled yet.") }
+            .monospacedDigit()
         }
         .formStyle(.grouped)
         .navigationTitle("New invoice")

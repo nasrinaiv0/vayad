@@ -1,0 +1,80 @@
+name: CX13 isolated forward migration
+on:
+  pull_request:
+    branches: [main, claude/email-connections-production]
+    paths:
+      - 'tools/verify_cx13_migrations.py'
+      - 'services/api/**'
+      - 'supabase/**'
+      - '.github/workflows/cx13-forward-migration.yml'
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: cx13-forward-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  isolated-forward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify immutable tracked CX13 migration identities
+        run: python3 tools/verify_cx13_migrations.py
+      - name: Clean install and synthetic 019 backup upgrade
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres -c 'show server_version'
+          sql() { sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d "$1" < "$2"; }
+          sudo -u postgres createdb vayad_cx13_clean
+          sql vayad_cx13_clean supabase/tests/bootstrap.sql
+          for file in supabase/migrations/*.sql; do
+            sql vayad_cx13_clean "$file"
+          done
+          sql vayad_cx13_clean supabase/tests/cx13-forward-objects.sql
+          sudo -u postgres createdb vayad_cx13_baseline
+          sql vayad_cx13_baseline supabase/tests/bootstrap.sql
+          for file in supabase/migrations/20261206*.sql supabase/migrations/20261207000[1-9]_*.sql supabase/tests/complete-draft-fixture.sql supabase/migrations/20261207001[0-8]_*.sql supabase/migrations/202612090019_*.sql; do
+            sql vayad_cx13_baseline "$file"
+          done
+          umask 077
+          sudo -u postgres pg_dump -Fc -d vayad_cx13_baseline > "$RUNNER_TEMP/cx13-synthetic.dump"
+          sha256sum "$RUNNER_TEMP/cx13-synthetic.dump"
+          sudo -u postgres createdb vayad_snapshot_rehearsal
+          sudo -u postgres pg_restore --exit-on-error -d vayad_snapshot_rehearsal < "$RUNNER_TEMP/cx13-synthetic.dump"
+          for file in supabase/migrations/20261209002[0-2]_*.sql supabase/migrations/202612130023_*.sql supabase/migrations/*_cx13_*.sql; do
+            sql vayad_snapshot_rehearsal "$file"
+          done
+          sql vayad_snapshot_rehearsal supabase/tests/cx13-forward-objects.sql
+          sql vayad_snapshot_rehearsal supabase/tests/invoice-corrections.sql
+          sql vayad_snapshot_rehearsal supabase/tests/collection-controls.sql
+          sql vayad_snapshot_rehearsal supabase/tests/collection-enrollment.sql
+          sql vayad_snapshot_rehearsal supabase/tests/group-collection-runtime.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -v runner="$(id -un)" <<'SQL'
+          select format('create role %I login', :'runner')
+          where not exists (select from pg_roles where rolname=:'runner') \gexec
+          grant vayad_group_collection_api, vayad_collection_runner to :"runner";
+          SQL
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+        with:
+          version: '0.13.12'
+          enable-cache: false
+      - run: uv python install 3.14.4
+      - run: uv sync --locked --python 3.14.4
+      - name: Verify real RPCs, concurrent workers and replay with synthetic data
+        run: |
+          set -euo pipefail
+          uv run --locked python -m tools.verify_group_collection
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-reassignment.sql
+          uv run --locked python -m tools.verify_group_collection --controls
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-result.sql
+      - name: Verify tracked SQL identities after all checks
+        run: |
+          set -euo pipefail
+          python3 tools/verify_cx13_migrations.py

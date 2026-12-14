@@ -1,8 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import {completeEmailSignIn} from './helpers';
 
-/* Aries AI: the live path sends only the message, currency and date with the signed-in session; a
-   model draft is shown for review; any failure falls back to the on-device suggestion, labelled. */
 const uid = '11111111-1111-4111-8111-111111111111';
 const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: uid, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
 
@@ -37,37 +35,53 @@ async function ask(page: Page, text: string) {
   return page.getByRole('dialog', {name: 'Aries assistant'});
 }
 
-test('a signed-in request goes to Aries AI with only the message, and the draft waits for review', async ({page}) => {
+test('only preset questions with consent can reach the model, never a draft', async ({page}) => {
   await liveWorkspace(page);
-  const sent: Array<{body: unknown; auth: string | undefined; workspace: string | undefined}> = [];
+  const sent: unknown[] = [];
   await page.route('**/api/v1/assistant/propose', route => {
     const request = route.request();
-    sent.push({body: request.postDataJSON(), auth: request.headers().authorization, workspace: request.headers()['x-vayad-workspace']});
-    return route.fulfill({json: {source: 'model', proposal: {kind: 'draft', client: 'Atlas Hotel', description: 'Brand Workshop', quantity: '2', unit: 'day', unit_price: '9500'}}});
+    expect(request.headers().authorization).toBe('Bearer '+token);
+    expect(request.headers()['x-vayad-workspace']).toBe('personal');
+    sent.push(request.postDataJSON());
+    return route.fulfill({json:{source:'model',proposal:{kind:'answer',text:'Open the invoice editor.'}}});
   });
   await signIn(page);
-  const dialog = await ask(page, 'bill atlas for the two-day brand workshop, 9.5k a day');
-  await expect(dialog.getByText('I prepared a draft for your review.')).toBeVisible();
-  await expect(dialog.locator('.proposal')).toContainText('Atlas Hotel · Brand Workshop');
-  await expect(dialog.locator('.proposal')).toContainText('₱19,000.00');
-  await expect(dialog.getByText(/Aries AI via OpenRouter with zero data retention/)).toBeVisible();
+  const dialog = await ask(page, 'How do I make a draft?');
+  await expect(dialog.getByText('Optional AI help')).toBeVisible();
+  expect(sent).toEqual([]);
+  await dialog.getByRole('button',{name:'Allow generic help'}).click();
+  await expect(dialog.getByText('Open the invoice editor.')).toBeVisible();
+  expect(sent).toEqual([{message:'How do I make a draft?',currency:'PHP',today:expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)}]);
+  const follow = dialog.getByLabel('Ask a follow-up');
+  await follow.fill('Create a consulting invoice for Horizon Studio, 3 hours x 1500');
+  await follow.press('Enter');
+  await expect(dialog.locator('.proposal')).toContainText('₱4,500.00');
+  await follow.fill('Bank reference X-1234 for Atlas Hotel');
+  await follow.press('Enter');
+  await expect(dialog.getByText(/can’t answer that offline/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.goto('/#settings/ai');
+  const choice=page.getByRole('switch',{name:'Allow generic AI help'});
+  await expect(choice).toBeChecked();
+  await choice.click();
+  await page.goto('/#home');
+  await ask(page,'How do I print a draft?');
+  await expect(dialog.getByText('Optional AI help')).toBeVisible();
   expect(sent).toHaveLength(1);
-  expect(sent[0]).toEqual({body: {message: 'bill atlas for the two-day brand workshop, 9.5k a day', currency: 'PHP', today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)},
-    auth: 'Bearer ' + token, workspace: 'personal'});
-  // Nothing is created until the owner chooses to review it.
-  await dialog.getByRole('button', {name: 'Review draft'}).click();
-  await expect(page.getByRole('button', {name: /^Edit line 1: Brand Workshop/})).toBeVisible();
 });
 
-test('when Aries AI is unavailable the on-device suggestion is shown and labelled', async ({page}) => {
-  await liveWorkspace(page);
-  await page.route('**/api/v1/assistant/propose', route => route.fulfill({status: 503, json: {detail: 'The assistant is unavailable'}}));
-  await signIn(page);
-  const dialog = await ask(page, 'Create a consulting invoice for Horizon Studio, 3 hours x 1500');
-  await expect(dialog.getByText('Aries AI is unavailable right now. Here is the on-device suggestion.')).toBeVisible();
-  await expect(dialog.locator('.proposal')).toContainText('Horizon Studio');
-  await expect(dialog.getByText(/On-device assistant: rule-based/)).toBeVisible();
-});
+for (const [status,label] of [[401,'Sign in again'],[429,'hourly help limit'],[503,'unavailable right now'],[200,'unavailable right now']] as const) {
+  test('on-device help survives invalid responses and status '+status,async({page})=>{
+    await liveWorkspace(page);
+    await page.route('**/api/v1/assistant/propose',route=>route.fulfill({status,json:{source:'model',proposal:{kind:'navigate',target:'clients'}}}));
+    await signIn(page);
+    const dialog=await ask(page,'How do I preview a template?');
+    await dialog.getByRole('button',{name:'Allow generic help'}).click();
+    await expect(dialog).toContainText(label);
+    await expect(dialog).toContainText('Open Templates and select a design');
+    await expect(dialog.getByRole('button',{name:'Show clients'})).toHaveCount(0);
+  });
+}
 
 test('signed out, nothing is sent to the AI service', async ({page}) => {
   await liveWorkspace(page);

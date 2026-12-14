@@ -23,7 +23,7 @@ The web app serves the approved draft-only build. Consult the current [Codex rel
 5. For recovery, stop worker schedules, disable affected paths and preserve recorded data. Use a reviewed forward fix or an authorized restore after assessing writes made after the backup. Keep an MFA-capable web build available.
 
 Rehearse `settings-session-assurance.sql` after migrations 011 and 014 and
-the complete-draft proposal. The proposal checks the active Supabase session
+the tracked complete-draft migration. The proposal checks the active Supabase session
 for browser Settings data access and gives profile writes a server timestamp.
 With two approved test accounts, check profile editing, business defaults,
 personal export, request intake and cancellation, draft history, and recurring
@@ -48,24 +48,32 @@ read policy. It adds covering indexes with a three-second lock timeout. Verify
 privileges, table access and advisors after rollout. Rehearse on a fresh backup
 if an isolated database already contains standalone versions of these proposals.
 
-The disposable CI restore applies the following proposals after numbered
-migrations. These continue to require their separate schema and user-flow acceptance.
+The six CX13 prerequisites are tracked forward migrations after 023. Apply
+these exact numbered files once, in filename order, on an approved isolated
+database. This is not permission to change hosted SQL. See the
+[immutable migration inventory](../../supabase/operations/cx13-tracked-migrations.json).
 
-| Step | SQL proposal |
+| Order | Tracked migration |
 | --- | --- |
-| 1 | [Draft market currencies](../../supabase/proposals/draft-market-currencies.sql) |
-| 2 | [Complete draft storage](../../supabase/proposals/complete-draft-storage.sql) |
-| 3 | [Settings session assurance](../../supabase/proposals/settings-session-assurance.sql) |
-| 4 | [Personal records privacy](../../supabase/proposals/personal-records-privacy.sql) |
-| 5 | [Personal Home summary](../../supabase/proposals/personal-summary.sql) |
-| 6 | [Invoice corrections and balances](../../supabase/proposals/invoice-corrections.sql) |
-| 7 | [Collection controls](../../supabase/proposals/collection-controls.sql) |
-| 8 | [Mail OAuth state](../../supabase/proposals/mail-oauth-state.sql) |
-| 9 | [Encrypted mail credentials](../../supabase/proposals/mail-credential-vault.sql) |
-| 10 | [Collection enrollment](../../supabase/proposals/collection-enrollment.sql) |
-| 11 | [Group collection discovery](../../supabase/proposals/group-collection-discovery.sql) |
-| 12 | [Sandbox payment portal](../../supabase/proposals/payment-portal.sql) |
-| 13 | [Group sandbox settlement](../../supabase/proposals/group-collection-sandbox-settlement.sql) |
+| 1 | [20261214043844_cx13_draft_market_currencies.sql](../../supabase/migrations/20261214043844_cx13_draft_market_currencies.sql) |
+| 2 | [20261214043845_cx13_complete_draft_storage.sql](../../supabase/migrations/20261214043845_cx13_complete_draft_storage.sql) |
+| 3 | [20261214043846_cx13_invoice_corrections.sql](../../supabase/migrations/20261214043846_cx13_invoice_corrections.sql) |
+| 4 | [20261214043847_cx13_collection_controls.sql](../../supabase/migrations/20261214043847_cx13_collection_controls.sql) |
+| 5 | [20261214043848_cx13_collection_enrollment.sql](../../supabase/migrations/20261214043848_cx13_collection_enrollment.sql) |
+| 6 | [20261214043850_cx13_group_collection_discovery.sql](../../supabase/migrations/20261214043850_cx13_group_collection_discovery.sql) |
+
+The full disposable CI restore rehearses the remaining proposals separately:
+
+| Order | Unpromoted proposal |
+| --- | --- |
+| 1 | [settings-session-assurance](../../supabase/proposals/settings-session-assurance.sql) |
+| 2 | [personal-records-privacy](../../supabase/proposals/personal-records-privacy.sql) |
+| 3 | [personal-summary](../../supabase/proposals/personal-summary.sql) |
+| 4 | [mail-oauth-state](../../supabase/proposals/mail-oauth-state.sql) |
+| 5 | [mail-credential-vault](../../supabase/proposals/mail-credential-vault.sql) |
+| 6 | [payment-portal](../../supabase/proposals/payment-portal.sql) |
+| 7 | [group-collection-sandbox-settlement](../../supabase/proposals/group-collection-sandbox-settlement.sql) |
+| 8 | [mail-connections](../../supabase/proposals/mail-connections.sql) |
 
 The mail credentials proposal SHA-256 is
 `f25a1579db8bdd95ddf132f4974b33bd0475cdf1cbf94ef5dd8db85955c7bc1c`.
@@ -80,8 +88,8 @@ ambiguous provider exchange.
 ### Group Collection isolated runtime
 
 On the PR #24 stack, rehearse migration 019 and
-[group discovery](../../supabase/proposals/group-collection-discovery.sql) after
-the collection-enrollment proposal. Use only the fictional provider connection.
+[group discovery](../../supabase/migrations/20261214043850_cx13_group_collection_discovery.sql) after
+the tracked collection-enrollment migration. Use only the fictional provider connection.
 Review the [scoped configuration and suspension procedure](group-invoice-collection.md#scheduling-and-operator-checks)
 before starting a host scheduler. The worker uses the existing heartbeat. The
 workspace overview reports backlog, due jobs, failed and dead-letter jobs,
@@ -111,8 +119,8 @@ hosting require separate acceptance.
 
 After the migration and backup gates, verify that `vayad_draft_login` has no application table access and can assume only `vayad_draft_api`. Avoid granting the API role to browser or provider roles. Confirm the database endpoint supports certificate and hostname verification with the API runtime's trust store.
 
-Apply `draft-market-currencies.sql` before the complete-draft storage
-proposal. The old partial save remains limited to PHP, USD and EUR. Enable
+Apply the tracked currency migration before the complete-draft storage
+migration. The old partial save remains limited to PHP, USD and EUR. Enable
 complete save with expanded currencies only after the client can list,
 reopen and display them, including their official precision. A recovery
 build must preserve access to any expanded-currency drafts already saved.
@@ -155,7 +163,7 @@ to zero to disable the HTTP feature during recovery.
 
 ### Invoice corrections ★
 
-Rehearse `invoice-corrections.sql` after the complete draft storage and
+Rehearse the tracked invoice-corrections migration after the complete draft storage and
 invoice issuance release SQL. Leave each workspace's `corrections_enabled`
 flag off until the financial workflow and its market clearance are approved.
 The private issuer call records internal credits against the open amount and
@@ -244,7 +252,7 @@ on the hosted database.
 ### Sandbox invoice portal ★
 
 Apply the reviewed `payment-portal.sql` only to an approved isolated
-staging database after the corrections and collection enrollment proposals.
+staging database after the tracked corrections and collection enrollment migrations.
 The verified SQL checksum is
 `d5cb9891f03f257e8d032523a2ec822b56f42e9d66d8c1548d319bf1ac0e752f`.
 Configure `vayad_portal_login` to assume only `vayad_payment_portal_api`

@@ -89,6 +89,11 @@ def decide(job: DecisionInput) -> tuple[str, str]:
     return branches.pop() if len(branches) == 1 else ("missing_facts", "")
 
 
+def open_item(job: DecisionInput) -> bool:
+    """A dispute, pending payment or proof under review means the client did respond."""
+    return job.disputed or job.payment_pending or job.proof_pending
+
+
 def run_batch(db: psycopg.Connection[tuple[object, ...]]) -> dict[str, int]:
     """Use one transaction per job so a crash rolls back both the claim and effects."""
     if not db.autocommit:
@@ -118,7 +123,7 @@ def run_batch(db: psycopg.Connection[tuple[object, ...]]) -> dict[str, int]:
                 else:
                     if (branch or action == "missed_run") and (
                         decision.rule.steps[decision.step_index].profile_checkpoint is not None
-                    ):
+                    ) and not open_item(decision):
                         db.execute(
                             "select vayad_private.record_collection_checkpoint(%s, %s)",
                             (worker, job_id),
@@ -182,9 +187,15 @@ def main(*, health_check: bool = False) -> int:
                 ).fetchone()
                 if available != (True,):
                     raise ValueError("Collection worker heartbeat is unavailable")
+            discovery_failed = False
             if (os.getenv("VAYAD_GROUP_COLLECTION_SCAN") == "1"
                     and os.getenv("VERCEL_ENV") in ("preview", "development")):
-                log.info("Group discovery outcomes %s", discover_due_invoices(db))
+                # Discovery is isolated: a failing candidate must not stop due reminders or the heartbeat.
+                try:
+                    log.info("Group discovery outcomes %s", discover_due_invoices(db))
+                except (psycopg.Error, ValueError) as exc:
+                    discovery_failed = True
+                    log.error("Group discovery failed (%s); continuing with due jobs", type(exc).__name__)
             outcomes = run_batch(db)
             with db.transaction():
                 db.execute("set local statement_timeout = '8s'")
@@ -196,7 +207,7 @@ def main(*, health_check: bool = False) -> int:
         log.error("Collection worker failed (%s)", type(exc).__name__)
         return 1
     log.info("Collection worker outcomes %s", outcomes)
-    return 0
+    return 1 if discovery_failed else 0
 
 
 if __name__ == "__main__":

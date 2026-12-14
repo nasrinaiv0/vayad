@@ -129,3 +129,29 @@ def test_health_check_uses_separate_role_and_alerts_on_unhealthy_state(
     assert "synthetic" not in caplog.text
     if status in ("stale", "missing"):
         assert f"Collection worker heartbeat is {status}" in caplog.text
+
+
+def test_a_failing_discovery_still_runs_due_jobs_and_the_heartbeat(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VAYAD_COLLECTION_DATABASE_URL", "postgresql://worker@database.example.test/vayad")
+    monkeypatch.setenv("VAYAD_GROUP_COLLECTION_SCAN", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
+    connect = MagicMock()
+    db = connect.return_value.__enter__.return_value
+    db.execute.return_value.fetchone.side_effect = [(True,), (True,)]
+    run = MagicMock(return_value={"delivered": 2})
+    monkeypatch.setattr(psycopg, "connect", connect)
+    monkeypatch.setattr(collection_worker, "run_batch", run)
+    monkeypatch.setattr(collection_worker, "discover_due_invoices",
+                        MagicMock(side_effect=psycopg.errors.CheckViolation("poison candidate")))
+    assert collection_worker.main() == 1
+    run.assert_called_once_with(db)
+    db.execute.assert_any_call("select vayad_private.record_collection_heartbeat(%s)", (2,))
+
+
+def test_open_items_are_flagged_for_checkpoint_skipping() -> None:
+    rule = RuleDefinition(name="Collections", timezone="UTC", steps=[Step(
+        name="Day 7", schedule=Schedule(anchor="due_date", offset_days=0, local_time="09:00"),
+        otherwise="record_activity")], policy=Policy())
+    assert not collection_worker.open_item(input_for(rule))
+    for fact in ("disputed", "payment_pending", "proof_pending"):
+        assert collection_worker.open_item(input_for(rule, **{fact: True}))

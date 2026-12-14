@@ -1,0 +1,133 @@
+import {ApiError, isInt, isObject, privateJson, type Guard} from '../../lib/api';
+import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
+import {isDraftCurrency} from '../../lib/markets';
+import type {components} from '../../schema';
+import {workspace} from '../../utils/supabase/client';
+import {ACTIONS} from './AutomationStudio';
+
+type Schema = components['schemas'];
+export type Rule = Schema['RuleDefinition-Input'];
+export type Scope = Schema['GroupSelection'];
+export type Workflow = Schema['GroupWorkflow'];
+export type Command = Schema['GroupCommand'];
+export type Summary = Schema['GroupSummary'];
+export type Overview = Schema['GroupOverview'];
+export type Candidate = Schema['EligibleInvoice'];
+export type Checkpoint = Schema['CollectionActivity'];
+export type Choice = {id: string; name: string};
+export type Membership = Choice & {manage:boolean; owner:string};
+export const collectionPath = '/api/v1/automation/group-collection';
+export const workflows = collectionPath + '/workflows';
+export const emptyScope: Scope = {all_folders:false, all_clients:false};
+export const completeScope = (scope:Scope) => (scope.all_folders || !!scope.folder_ids?.length) &&
+  (scope.all_clients || !!scope.client_ids?.length || !!scope.client_group_ids?.length);
+
+const action = (v:unknown) => ACTIONS.some(a => a.value === v);
+export function isRule(value:unknown): value is Rule {
+  if (!isObject(value) || typeof value.name !== 'string' || typeof value.timezone !== 'string' ||
+    !isObject(value.policy) || !isInt(value.policy.max_sends) || !Array.isArray(value.steps) || value.steps.length !== 4) return false;
+  try { new Intl.DateTimeFormat('en',{timeZone:value.timezone}); } catch { return false; }
+  return value.steps.every((s,i) => isObject(s) && typeof s.name === 'string' && isObject(s.schedule) &&
+    s.schedule.anchor === 'due_date' && s.schedule.offset_days === [-3,0,7,30][i] &&
+    (s.profile_checkpoint ?? null) === [null,null,7,30][i] && typeof s.schedule.local_time === 'string' &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(s.schedule.local_time) && action(s.otherwise) &&
+    (s.clauses === undefined || (Array.isArray(s.clauses) && s.clauses.every(c => isObject(c) && action(c.then) && isObject(c.when)))));
+}
+
+const page = (v:unknown, item:(r:unknown) => boolean) => isObject(v) && Array.isArray(v.items) &&
+  v.items.length <= 25 && v.items.every(item) && (v.next_after === null || (isUuid(v.next_after) && v.items.length > 0));
+export const isCandidates: Guard<Schema['CollectionScopePage']> = (v):v is Schema['CollectionScopePage'] =>
+  page(v, row => isObject(row) && isUuid(row.invoice_id) && isUuid(row.client_id) && typeof row.invoice_number === 'string' &&
+    typeof row.due_date === 'string' && typeof row.currency === 'string' && isDraftCurrency(row.currency) && isInt(row.outstanding_minor));
+export const isCheckpoints: Guard<Schema['CollectionProfilePage']> = (v):v is Schema['CollectionProfilePage'] =>
+  isObject(v) && Array.isArray(v.items) && v.items.length <= 25 &&
+  (v.next_before === null || (typeof v.next_before === 'string' && /^[1-9]\d{0,18}$/.test(v.next_before) && v.items.length > 0)) &&
+  v.items.every(r => isObject(r) && typeof r.id === 'string' && typeof r.observed_at === 'string' && isObject(r.data) &&
+    (r.data.days_overdue_checkpoint === 7 || r.data.days_overdue_checkpoint === 30) && typeof r.data.invoice_number === 'string' &&
+    typeof r.data.due_date === 'string' && typeof r.data.currency === 'string' && isDraftCurrency(r.data.currency) &&
+    isInt(r.data.original_minor) && isInt(r.data.outstanding_minor) && typeof r.data.prior_delivery_confirmed === 'boolean');
+
+export const isState = (v:unknown):v is Schema['GroupState'] => isObject(v) && isUuid(v.id) && isInt(v.revision) &&
+  v.revision > 0 && (v.active_revision === null || isInt(v.active_revision)) &&
+  ['draft','active','paused','stopped'].some(status => v.status === status);
+export const isList: Guard<Schema['GroupWorkflowPage']> = (v):v is Schema['GroupWorkflowPage'] =>
+  page(v, row => isObject(row) && typeof row.name === 'string' && isState(row));
+export const isWorkflow = (v:unknown):v is Workflow => isObject(v) && typeof v.name === 'string' &&
+  (v.connection_id === null || isUuid(v.connection_id)) && isRule(v.rule) && isObject(v.scope) &&
+  typeof v.scope.all_clients === 'boolean' && typeof v.scope.all_folders === 'boolean' &&
+  [v.scope.folder_ids,v.scope.client_ids,v.scope.client_group_ids].every(ids=> ids === undefined || (Array.isArray(ids) && ids.every(isUuid))) && isState(v);
+export const metrics: Record<keyof Overview,string> = {
+  active_workflows:'Active', paused_workflows:'Paused', upcoming_jobs:'Upcoming', due_jobs:'Due', running_jobs:'Running',
+  awaiting_payment:'Awaiting payment', completed_collections:'Completed', failed_jobs:'Failed', dead_letter_jobs:'Retries exhausted',
+  unknown_jobs:'Unknown outcome', review_required_jobs:'Needs review', discovery_holds:'Discovery on hold',
+};
+export const isOverview = (v:unknown):v is Overview => isObject(v) && Object.keys(metrics).every(k => isInt(v[k]) && v[k] >= 0);
+
+export async function groupRequest<T>(member:Membership, url:string, guard:Guard<T>, signal:AbortSignal,
+  method:'GET'|'POST'|'PUT'='GET', body?:unknown): Promise<T> {
+  if (!isUuid(member.id) || !url.startsWith('/api/v1/automation/')) throw new ApiError('Invalid workspace',403);
+  const token = await assertPersonalSession(member.owner, signal);
+  const response = await privateJson(url,token,method,guard,signal,body,member.id);
+  await assertPersonalSession(member.owner,signal);
+  return response;
+}
+
+export async function memberships(owner:string, signal:AbortSignal):Promise<Membership[]> {
+  if (!workspace) throw new ApiError('Unavailable',503);
+  const token=await assertPersonalSession(owner,signal);
+  const {data,error} = await workspace.from('workspaces').select('id,name,workspace_members!inner(role)')
+    .eq('workspace_members.user_id',owner).setHeader('Authorization','Bearer '+token).order('name').abortSignal(signal);
+  await assertPersonalSession(owner,signal);
+  if (error || !data) throw new ApiError('Unavailable',503);
+  return data.flatMap(row => {
+    const role = row.workspace_members[0]?.role;
+    if (!isUuid(row.id) || typeof row.name !== 'string' || !['owner','admin','viewer','member'].includes(role)) return [];
+    return [{id:row.id, name:row.name, owner, manage:role === 'owner' || role === 'admin'}];
+  });
+}
+
+export async function clientPage(member:Membership, offset:number, signal:AbortSignal) {
+  if (!workspace) throw new ApiError('Unavailable',503);
+  const token=await assertPersonalSession(member.owner,signal);
+  const {data,error}=await workspace.from('workspace_clients').select('id,name').eq('workspace_id',member.id)
+    .setHeader('Authorization','Bearer '+token).order('name').order('id').range(offset,offset+100).abortSignal(signal);
+  await assertPersonalSession(member.owner,signal);
+  if (error || !data || !data.every(row=>isUuid(row.id) && typeof row.name==='string')) throw new ApiError('Unavailable',503);
+  return {items:data.slice(0,100),more:data.length>100};
+}
+
+export type Options = {folders:Choice[]; groups:Choice[]; clients:Choice[]; connections:Choice[]};
+export const emptyOptions:Options = {folders:[],groups:[],clients:[],connections:[]};
+export async function loadOptions(member:Membership, signal:AbortSignal, sandbox:boolean):Promise<Options> {
+  const client = workspace;
+  if (!client) throw new ApiError('Unavailable',503);
+  const token=await assertPersonalSession(member.owner, signal);
+  const read = async (table:string) => {
+    const mail = table === 'email_connections';
+    const query = client.from(table).select(mail ? 'id,name:sender' : 'id,name').eq('workspace_id',member.id).setHeader('Authorization','Bearer '+token);
+    if (mail) query.eq('provider','fake').eq('status','connected');
+    const {data,error} = await query.order(mail?'sender':'name').limit(100).abortSignal(signal);
+    if (error || !data) throw new ApiError('Unavailable',503);
+    return data.flatMap((r:unknown) => isObject(r) && isUuid(r.id) && typeof r.name === 'string' ? [{id:r.id,name:r.name}] : []);
+  };
+  const [folders,groups,clients,connections] = await Promise.all([
+    read('invoice_folders'),read('collection_client_groups'),read('workspace_clients'),
+    sandbox && member.manage ? read('email_connections') : [],
+  ]);
+  await assertPersonalSession(member.owner,signal);
+  return {folders,groups,clients,connections};
+}
+
+export function message(error:unknown):string {
+  if (error instanceof ApiError) {
+    switch(error.status) {
+      case 401: return 'Your session expired. Sign in again to continue.';
+      case 403: return 'This workspace or action is unavailable. Check your role and workspace clearance.';
+      case 404: return 'This workflow is no longer available.';
+      case 409: return 'Another change was saved. Your edits are still here. Review the latest version before saving.';
+      case 422: return 'Check the schedule, time zone and selected clients and folders.';
+      case 503: return 'Collection storage is unavailable. Try again later.';
+    }
+  }
+  return 'Could not verify the result. Check your connection and try again.';
+}

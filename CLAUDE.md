@@ -2,6 +2,13 @@
 
 @AGENTS.md
 
+> **Owner update, 12 December 2026.** Codex takes over all responsibilities previously
+> assigned to Claude for the Vayad experience work, including web and native UI,
+> layouts, motion, accessibility, performance and testing. This assignment supersedes
+> the earlier Opus requirement for this work. Keep the design references, security and
+> release gates. Independent review still requires a different reviewer.
+> See the [active register](docs/vayad/claude-completion-record.md#experience-checkpoint) for evidence and outstanding work.
+
 **Read [AGENTS.md](AGENTS.md) first, before any implementation.** It governs agent responsibilities and shared execution rules. If the import is unavailable, explicitly open and read the file. This document adds frontend-specific guidance; it does not duplicate or override the shared charter.
 
 ## Authority and role
@@ -41,3 +48,7 @@ The shared root AGENTS.md is mandatory first reading. Claude owns all frontend a
 
 ## Native build and migration boundary — 2026-12-07
 Codex is accountable for all migration planning, implementation, isolated verification and authorized execution, and native iOS/iPadOS and Android build engineering (Xcode, Gradle, Capacitor/native configuration, APK/AAB and authorized IPA/archive packaging, signing readiness and build debugging). Claude owns native UI/UX, motion, frontend optimization, assets and visual/interaction acceptance. Coordinate on shared native bridges and contracts. Read AGENTS.md for required migration/build evidence. Do not perform production migrations, live signing, store publication or paid execution without separate owner authorization.
+
+## Independent review handoff — CX13 (2026-12-14)
+
+Review PR #28 at its actual remote head, not an earlier passing commit. Check the six unchanged SQL blobs, 25 historical migration hashes, single execution order, role and RLS boundaries, restored synthetic baseline, worker concurrency and full CI. Separately review CX25 mailbox identity (issuer, audience, nonce, verified mailbox binding, provider permissions) and CX22 public endpoint rate limiting (trusted proxy identity, durable atomic limits, fail-closed behavior). Record findings against the exact head; do not self-approve. For frontend acceptance inspect responsive layouts, padding, buttons, typography, dark mode, keyboard focus, reduced motion and browser screenshots. No live provider calls, hosted SQL, paid execution or production promotion. Do not claim production readiness from synthetic tests.

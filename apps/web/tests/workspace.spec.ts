@@ -34,7 +34,7 @@ for (const width of [320, 390, 834, 1440]) {
       await page.setViewportSize({width, height: width === 834 ? 1194 : width === 1440 ? 1024 : 844});
       await page.emulateMedia({colorScheme: theme, reducedMotion: 'reduce'});
       await page.goto('/');
-      await expect(page.getByRole('navigation', {name: 'Primary'}).getByRole('button')).toHaveCount(4);
+      await expect(page.getByRole('navigation', {name: 'Primary'}).getByRole('button')).toHaveCount(5);
       await expect(page.getByText('Total collected').first()).toBeVisible();
       expect(await noHorizontalOverflow(page)).toBeTruthy();
       const axe = () => new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();

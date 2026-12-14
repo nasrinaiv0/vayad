@@ -6,7 +6,7 @@ import {Icon} from '../../components/ui/primitives';
 import {isAbort, isObject, postJson} from '../../lib/api';
 import type {DraftCurrency} from '../../lib/draft';
 import {formatDecimal} from '../../lib/format';
-import {askAries, failureOf, type LiveFailure} from './liveAssistant';
+import {askAries, failureOf, helpTopic, type LiveFailure} from './liveAssistant';
 import {parseRequest, type DraftProposal, type NavigateTarget, type Proposal} from './proposal';
 
 interface AssistantDialogProps {
@@ -18,6 +18,8 @@ interface AssistantDialogProps {
   onNavigate: (target: NavigateTarget) => void;
   /** Signed-in account that may use Aries AI, when the service offers it; otherwise on-device only. */
   liveOwner: string | null;
+  allowHelp: boolean;
+  setAllowHelp: (state:boolean)=>void;
 }
 
 type Answer =
@@ -26,11 +28,11 @@ type Answer =
 
 const FALLBACK_NOTE: Record<LiveFailure, string> = {
   session: 'Sign in again to use Aries AI. Here is the on-device suggestion.',
-  limit: 'You’ve asked Aries AI a lot in a short time. Here is the on-device suggestion; try again in a few minutes.',
+  limit: 'You’ve reached the hourly help limit. Here is the on-device suggestion.',
   unavailable: 'Aries AI is unavailable right now. Here is the on-device suggestion.',
 };
 
-export function AssistantDialog({prompt, onClose, currency, knownClients, onApprove, onNavigate, liveOwner}: AssistantDialogProps) {
+export function AssistantDialog({prompt, onClose, currency, knownClients, onApprove, onNavigate, liveOwner, allowHelp, setAllowHelp}: AssistantDialogProps) {
   const [question, setQuestion] = useState(prompt ?? '');
   const [followUp, setFollowUp] = useState('');
   const [declined, setDeclined] = useState(false);
@@ -38,22 +40,23 @@ export function AssistantDialog({prompt, onClose, currency, knownClients, onAppr
   const [answer, setAnswer] = useState<Answer>({status: 'thinking'});
   useEffect(() => { if (prompt) { setQuestion(prompt); setDeclined(false); } }, [prompt]);
 
-  // Ask Aries AI when available; the rule-based parser answers offline or if the service can't.
+  const [dismissed,setDismissed] = useState(false);
+  const topic = helpTopic(question);
   useEffect(() => {
     if (!question) return undefined;
-    const device = (): Proposal => parseRequest(question, knownClients);
-    if (!liveOwner) { setAnswer({status: 'ready', proposal: device(), source: 'device'}); return undefined; }
+    const device = (): Proposal => topic ? {kind:'answer',text:topic[1]} : parseRequest(question, knownClients);
+    if (!liveOwner || !allowHelp || !topic) { setAnswer({status: 'ready', proposal: device(), source: 'device'}); return undefined; }
     const controller = new AbortController();
     setAnswer({status: 'thinking'});
-    askAries(liveOwner, question, currency, knownClients, controller.signal)
-      .then(proposal => setAnswer({status: 'ready', proposal, source: 'model'}))
+    askAries(liveOwner, question, currency, controller.signal)
+      .then(proposal => { if (!controller.signal.aborted) setAnswer({status: 'ready', proposal, source: 'model'}); })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isAbort(error)) return;
         setAnswer({status: 'ready', proposal: device(), source: 'device', failure: failureOf(error)});
       });
     return () => controller.abort();
     // knownClients only refines matching; asking again when it changes would repeat a paid request.
-  }, [question, liveOwner, currency]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [question, liveOwner, currency, allowHelp, topic]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const proposal = answer.status === 'ready' ? answer.proposal : null;
 
@@ -107,14 +110,22 @@ export function AssistantDialog({prompt, onClose, currency, knownClients, onAppr
             : 'I can’t answer that offline yet. Try “Create a consulting invoice for Horizon Studio, 3 hours × ₱1,500” or “Set up payment reminders”.'}</p>}
         </div>
       </div>
+      {live && topic && !allowHelp && !dismissed && <div className="card panel-card">
+        <h3>Optional AI help</h3>
+        <p>For this visit, send only preset questions about drafting, templates and printing to OpenRouter through its configured zero-retention route. Drafts and free-form requests stay out of the model.</p>
+        <div className="button-row">
+          <button className="button secondary" type="button" onClick={()=>setDismissed(true)}>Keep on device</button>
+          <button className="button primary" type="button" onClick={()=>setAllowHelp(true)}>Allow generic help</button>
+        </div>
+      </div>}
       <form className="follow-up" onSubmit={ask}>
         <Icon as={Search} size={17}/>
         <label className="visually-hidden" htmlFor="assistant-follow">Ask a follow-up</label>
         <input id="assistant-follow" value={followUp} onChange={e => setFollowUp(e.target.value)} placeholder="Ask a follow-up…" maxLength={500} autoComplete="off"/>
       </form>
       {live && answer.status === 'ready' && answer.source === 'model'
-        ? <p className="fine-print assistant-source"><Icon as={Sparkles} size={13}/>Aries AI via OpenRouter with zero data retention. What you type here is sent to the AI model, so leave out anything you would not share; your saved clients, invoices and profile are never sent. AI can be wrong; nothing is created without your review.</p>
-        : <p className="fine-print">On-device assistant: rule-based, no AI model and no data sharing. Nothing is issued or sent without your review.</p>}
+        ? <p className="fine-print assistant-source"><Icon as={Sparkles} size={13}/>AI help via OpenRouter. Only the preset question goes to the model. Check its answer. Turn this off in Settings under AI preferences.</p>
+        : <p className="fine-print">On-device assistant: rule-based. No draft goes to an AI model. Vayad checks totals on the server.</p>}
     </div>
   </Dialog>;
 }

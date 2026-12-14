@@ -70,11 +70,11 @@ export function PanelSkeleton({label, rows = 4}: {label: string; rows?: number})
   </div>)}</LoadingRegion>;
 }
 
-/** Templates: search, filter chips, tile grid and a sheet preview. */
+/** Templates: search, type selector, tile grid and a sheet preview. */
 export function TemplatesSkeleton() {
   return <LoadingRegion label="Loading templates" className="skel-stack">
     <Bone h={46} r={14}/>
-    <div className="skel-chips">{[72, 82, 104].map(w => <Bone key={w} w={w} h={40} r={999}/>)}</div>
+    <Bone w={120} h={18}/>
     <div className="skel-tiles">{[0, 1, 2, 3].map(i => <div className="card skel-tile" key={i}><span className="skel-sheet"><Bone h={10} w="40%"/><Bone h={6}/><Bone h={6} w="80%"/></span><Bone w="64%" h={13}/><Bone w="40%" h={10}/></div>)}</div>
   </LoadingRegion>;
 }

@@ -35,6 +35,8 @@ from .draft_snapshots import MAX_SNAPSHOT_BYTES
 from .group_workflow import group_configured_database_url
 from .group_workflow import router as group_workflow_router
 from .invoicing import InvoiceDraftInput, InvoiceTotals, TotalsError, compute_totals
+from .mail_connections import configured_providers
+from .mail_connections import router as mail_connections_router
 from .payment_portal import configured as portal_configured
 from .payment_portal import router as payment_portal_router
 from .personal_drafts import (
@@ -244,12 +246,13 @@ class Capabilities(StrictModel):
     personal_summary_configured: bool = False
     payment_portal_sandbox: bool = False
     group_collection_sandbox_configured: bool = False
+    mail_connections_configured: bool = False
 
 
 class SettingsProvider(StrictModel):
     id: Literal["gmail", "outlook", "paymongo", "maya"]
     kind: Literal["email", "payment"]
-    connection_available: Literal[False] = False
+    connection_available: bool = False
 
 
 class SettingsStatus(StrictModel):
@@ -273,18 +276,20 @@ def capabilities(request: Request) -> Capabilities:
                         draft_privacy_configured=verified_identity and privacy_configured(),
                         personal_summary_configured=verified_identity and summary_configured(),
                         payment_portal_sandbox=verified_identity and portal_configured() is not None,
-                        group_collection_sandbox_configured=verified_identity and bool(group_configured_database_url()))
+                        group_collection_sandbox_configured=verified_identity and bool(group_configured_database_url()),
+                        mail_connections_configured=verified_identity and bool(configured_providers()))
 
 
 @app.get("/api/v1/settings/status", operation_id="getSettingsStatus")
 def settings_status(request: Request) -> SettingsStatus:
     """Report deployment availability. Account connection records are private."""
+    mail = configured_providers() if request.app.state.jwt_config is not None else frozenset()
     return SettingsStatus(
         capabilities=capabilities(request),
         automation_mode="preview-only",
         providers=[
-            SettingsProvider(id="gmail", kind="email"),
-            SettingsProvider(id="outlook", kind="email"),
+            SettingsProvider(id="gmail", kind="email", connection_available="gmail" in mail),
+            SettingsProvider(id="outlook", kind="email", connection_available="outlook" in mail),
             SettingsProvider(id="paymongo", kind="payment"),
             SettingsProvider(id="maya", kind="payment"),
         ],
@@ -388,3 +393,4 @@ app.include_router(assistant_router)
 app.include_router(settings_policy_router)
 app.include_router(personal_drafts_router)
 app.include_router(payment_portal_router)
+app.include_router(mail_connections_router)
