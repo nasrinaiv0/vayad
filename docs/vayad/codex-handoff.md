@@ -129,3 +129,8 @@ and [production runbook](production-runbook.md).
 - **13 Dec:** PR audit (all PRs, release state, governance) added CX13–CX24; see [pr-audit-2026-12-13.md](pr-audit-2026-12-13.md).
 - **13 Dec:** Claude fixed CX14, CX15, CX17–CX20 and CX23 (B6, B7, A6) and built email connections
   (CX25–CX27 added for review) on `claude/email-connections-production`.
+- **14 Dec:** PR #25 merged to `main` (`c36deb8`, owner-authorized; operator script only). Email settings
+  became a provider list with detail pages (`ae0bb1b`); the OAuth callback now returns to
+  `/#settings/email-{provider}`. Owner direction: **no borders** anywhere in the UI (`c055b24`, rule in
+  [frontend-quality.md](frontend-quality.md)); Codex's experience work follows it. The stack (#22 → #24 →
+  #26 → #27) stays unmerged until CX13, CX25 and CX27 are done and CI is green.
