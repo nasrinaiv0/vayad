@@ -17,6 +17,27 @@ The Philippines remains the first jurisdiction for qualified review. The tax, pr
 
 For an authorized design staging rehearsal, enable login on the exact scoped `vayad_design_api` role and provision its credential in the deployment secret store. The server checks the session's login name. The role is `NOLOGIN` until provisioning, and its budget starts unset. Set the reviewed daily limit in `vayad_private.design_generation_budget` and use a single-host TLS-verified PostgreSQL URI. Unset the limit or the OpenRouter API key to stop new provider attempts. Committed reservations can finish in flight.
 
+## Dedicated database logins
+
+Codex prepared the [operator script](../../supabase/operations/vayad-database-logins.psql)
+for `vayad_recurring_login`, `vayad_collection_login`, and `vayad_design_api`.
+Each worker login can assume its assigned runner for a transaction. The design
+API connects directly as its existing scoped role. Run the script interactively
+with PostgreSQL 17 `psql`, and store the connection URIs in the server-side
+secret store using the variable names in the script.
+
+On 9 December 2026, all three logins authenticated with SCRAM passwords in
+an isolated PostgreSQL 17.12 rehearsal with synthetic data. The test verified
+the allowed role switches, denied cross-role and direct table access, and
+confirmed that rerunning the script leaves existing credentials intact.
+
+The hosted catalog check found that collection still needs the
+[worker heartbeat routine](../../supabase/proposals/collection-worker-heartbeat.sql)
+and that the design API's quota calls need the routines defined in the
+[design recovery proposal](../../supabase/proposals/design-recovery-circuit.sql).
+Recheck those dependencies in staging before activating either service.
+Hosted provisioning is pending separate owner authorization.
+
 ## Production database baseline
 
 Supabase project `zeuvupohuhhmlwhcomnb` records the following versions. The recorded SQL was checked against the corresponding repository migrations. Retain the platform history and reconcile it before a future `supabase db push`.
