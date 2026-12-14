@@ -98,6 +98,11 @@ test('export errors leave the draft intact, allow retry and keep browser print a
 });
 
 test('custom vectors use browser print without sending the draft for PDF rendering', async ({page}) => {
+  // A custom vector design reaches the draft only on a plan that includes premium designs.
+  await page.route('**/api/v1/capabilities', async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...(await response.json()), premium_designs: true}});
+  });
   const panel = await openShare(page, 'custom');
   await expect(panel.getByRole('button', {name: 'Download draft PDF'})).toHaveCount(0);
 });
