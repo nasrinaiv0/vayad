@@ -1,12 +1,11 @@
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
 import {Bot, CalendarClock, Check, Palette, ShieldCheck, X} from 'lucide-react';
 import {Aries} from '../../Aries';
 import {Bone} from '../../components/ui/Skeletons';
 import {Icon, type IconType} from '../../components/ui/primitives';
-import {getJson, isObject} from '../../lib/api';
 import type {Route} from '../../lib/router';
-import {PremiumInvoice, type PremiumContent} from '../design/PremiumInvoice';
-import {isTemplateSpec, type TemplateSpec} from '../design/spec';
+import {SAMPLE, useDesignCollection} from '../design/collection';
+import {PremiumInvoice} from '../design/PremiumInvoice';
 import {PlanGlass, PremiumLight} from './PremiumLight';
 import './premium.css';
 
@@ -22,35 +21,6 @@ const INCLUDED: ReadonlyArray<readonly [IconType, string, string]> = [
   [CalendarClock, 'Recurring drafts', 'Set a schedule and review each draft before sharing it.'],
   [Bot, 'Help from Aries', 'Start with a brief description and check the suggested line items.'],
 ];
-
-/** Fictional sample business shown inside every preview. */
-const SAMPLE: PremiumContent = {
-  seller: {name: 'Lumen Studio', tagline: 'Design & brand', category: 'Creative studio', email: 'hello@lumen.example', phone: '',
-    address: 'Makati City', website: '', taxId: '', logo: null, bankName: '', accountName: '', accountNumber: ''},
-  client: 'Harbor & Co.', number: 'INV-0142', issueDate: 'Dec 8, 2026', dueDate: 'Jan 7, 2027', terms: 'Net 30 days', currency: 'PHP',
-  lines: [
-    {description: 'Brand identity', detail: 'Logo, palette and type', quantity: '1', unitPrice: '₱48,000.00', amount: '₱48,000.00'},
-    {description: 'Website design', detail: 'Five pages', quantity: '5', unitPrice: '₱6,500.00', amount: '₱32,500.00'},
-    {description: 'Strategy session', detail: 'Half day', quantity: '2', unitPrice: '₱4,000.00', amount: '₱8,000.00'},
-  ],
-  subtotal: '₱88,500.00', discount: null, tax: null, total: '₱88,500.00', notes: '', draft: false,
-};
-
-type Collection = {status: 'loading'} | {status: 'ready'; designs: TemplateSpec[]} | {status: 'unavailable'};
-const isCollection = (v: unknown): v is {designs: TemplateSpec[]} =>
-  isObject(v) && Array.isArray(v.designs) && v.designs.length > 0 && v.designs.every(isTemplateSpec);
-
-function useDesignCollection(): Collection {
-  const [state, setState] = useState<Collection>({status: 'loading'});
-  useEffect(() => {
-    const controller = new AbortController();
-    getJson('/api/v1/designs/collection', isCollection, controller.signal)
-      .then(r => setState({status: 'ready', designs: r.designs}))
-      .catch(() => { if (!controller.signal.aborted) setState({status: 'unavailable'}); });
-    return () => controller.abort();
-  }, []);
-  return state;
-}
 
 export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route: Route) => void}) {
   const [plan, setPlan] = useState<PlanId>('annual');

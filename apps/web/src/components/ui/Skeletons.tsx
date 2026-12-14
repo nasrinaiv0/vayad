@@ -79,6 +79,13 @@ export function TemplatesSkeleton() {
   </LoadingRegion>;
 }
 
+/** Templates: paper-shaped tiles matching the design gallery, so nothing shifts when designs arrive. */
+export function DesignsSkeleton() {
+  return <LoadingRegion label="Loading templates" className="designs-grid skel-designs">
+    {[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="skel-design"><Bone h={200} r={14}/><Bone w="60%" h={14}/></div>)}
+  </LoadingRegion>;
+}
+
 /** A sheet of paper being prepared (document previews). */
 export function PaperSkeleton({label}: {label: string}) {
   return <LoadingRegion label={label} className="skel-paper"><Bone w="34%" h={12}/><Bone w="58%" h={26} r={8}/><Bone h={8}/><Bone h={8} w="86%"/><Bone h={8} w="70%"/><span className="skel-gap"/><Bone h={30} r={8}/><Bone h={8} w="92%"/><Bone h={8} w="76%"/><Bone h={36} w="48%" r={8}/></LoadingRegion>;

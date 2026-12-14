@@ -21,6 +21,7 @@ import {printDocument, ShareDialog} from '../share/ShareDialog';
 import {useToast} from '../../components/ui/Toast';
 import {type PaperLine} from './InvoicePaper';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
+import {usePremiumDesigns} from '../../lib/entitlement';
 import {DesignedPaper} from '../design/DesignedPaper';
 
 const TERMS = [0, 7, 14, 30, 60] as const;
@@ -56,6 +57,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   user: User | null; clientNames: readonly string[]; sellerName: string; personalBranding: boolean; onRecurring: (id: string) => void;
 }) {
   const {draft, addLine, importLines, replace, saveState, draftLogo} = useDraft();
+  const premium = usePremiumDesigns();
   const toast = useToast();
   const [importing, setImporting] = useState(false);
   const {capabilities} = useWorkspaceData();
@@ -66,7 +68,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     sender: {...emptyParty, name: profile?.name || sellerName, address: profile?.address ?? '',
       email: profile?.email ?? '', phone: profile?.phone ?? '', tax_id: profile?.taxId ?? '', website: profile?.website ?? ''},
     presentation: {sender_label: profile?.name || sellerName, tagline: profile?.tagline ?? '',
-      logo_png: personalBranding ? profile?.logo || draftLogo || null : null, design: profile?.design ?? null},
+      logo_png: personalBranding ? profile?.logo || draftLogo || null : null, design: premium ? profile?.design ?? null : null},
     payment_instructions: profile ? [
       profile.bankName && 'Bank: ' + profile.bankName, profile.accountName && 'Account name: ' + profile.accountName,
       profile.accountNumber && 'Account no.: ' + profile.accountNumber,
@@ -155,8 +157,9 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
           {totals.status === 'invalid' && <p role="alert" className="inline-error">{totals.message}</p>}
           {totals.status === 'error' && <p role="alert" className="inline-error">{totals.message} <button type="button" className="link-button" onClick={retry}>Retry</button></p>}
         </div>
-        {template && <InvoiceSchedule draft={draft} due={due} templateName={template.name}
-          {...(savedSource ? {onRecurring: () => onRecurring(savedSource)} : {})}/>}
+        {/* Follow-up scheduling works for every draft; the label names the design the invoice uses. */}
+        <InvoiceSchedule draft={draft} due={due} templateName={template?.name ?? fields.presentation?.design?.name ?? 'Standard design'}
+          {...(savedSource ? {onRecurring: () => onRecurring(savedSource)} : {})}/>
         <button type="button" className="button primary block" disabled={!ready} onClick={() => setReview(true)}>Review &amp; finalize</button>
         {user && draft.cloud && capabilities?.draft_privacy_configured === true && !ready &&
           <button type="button" className="button secondary block" onClick={() => setReview(true)}>Manage saved draft</button>}

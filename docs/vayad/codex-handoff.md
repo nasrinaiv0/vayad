@@ -240,3 +240,32 @@ table. Built on branch `claude/ecstatic-maxwell-bxz9xv` from `main` at `9002f74`
   - consent wording and zero-data-retention routing;
   - structured output validated against the same `DraftedInvoice` shape;
   - per-workspace quotas, and no automatic creation without review.
+
+## 14 Dec — Templates: catalog retired, premium designs locked by plan (Claude)
+
+Owner decisions:
+- Remove the 30 catalog templates from the app.
+- Show every premium design in Templates, unlocked only by a plan.
+- Free accounts get the standard invoice only.
+- Onboarding designs become a locked preview.
+
+Frontend (this branch):
+- **Templates page:** `features/templates/DesignGallery.tsx` replaces `TemplateLibrary.tsx`, which is deleted
+  along with `templates.css`. It shows the free Standard invoice and all premium designs from
+  `/api/v1/designs/collection`. Each premium design carries a lock and opens a preview with "Unlock with Premium",
+  which goes to `#premium`.
+- **Entitlement:** `lib/entitlement.ts` (`usePremiumDesigns`) reads `capabilities.premium_designs`. That field is
+  absent today, so every account is locked; this matches `VerifiedPrincipal.premium=False`.
+- **Applying designs:** `DesignedPaper` and the editor apply a profile or snapshot `presentation.design` only when
+  entitled. Otherwise the standard paper is used.
+- **Onboarding:** the design step is a preview with a Premium chip. A chosen design is kept as a favourite.
+- **Follow-up scheduling** (`InvoiceSchedule`) now shows on every draft. It was only on catalog drafts before.
+- **Legacy drafts:** drafts that already reference a catalog template (`catalog_template`) still render.
+
+**New for Codex (CX30), needed before plans go on sale:**
+1. Report `premium_designs: boolean` in `/api/v1/capabilities` from the verified plan.
+2. Enforce it server-side: reject or strip `presentation.design` in draft saves, snapshots and PDF rendering for
+   accounts without it. The client gate is presentation only.
+3. Retire the catalog API (`/api/v1/templates*`, `designs.json`, manifest policy) with a compatible path for
+   drafts that hold `catalog_template`, including migration and PDF fallback.
+4. Billing and entitlement (CX1) decide who is premium.
