@@ -13,7 +13,8 @@ export type Route =
   | {view: 'client'; id: string}
   | {view: 'settings'; section: string | null}
   | {view: 'help'}
-  | {view: 'welcome'};
+  | {view: 'welcome'}
+  | {view: 'premium'};
 
 const SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -29,6 +30,7 @@ export function parseRoute(hash: string): Route {
     case 'settings': return {view: 'settings', section: safe || null};
     case 'help': return {view: 'help'};
     case 'welcome': return {view: 'welcome'};
+    case 'premium': return {view: 'premium'};
     default: return {view: 'home'};
   }
 }
@@ -45,6 +47,7 @@ export function routeHash(route: Route): string {
     case 'settings': return route.section ? '#settings/' + route.section : '#settings';
     case 'help': return '#help';
     case 'welcome': return '#welcome';
+    case 'premium': return '#premium';
   }
 }
 

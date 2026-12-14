@@ -19,7 +19,7 @@ test('catalog access policy, orientations and PDF download',async({page})=>{
   expect(await download.failure()).toBeNull();
   await page.getByRole('button',{name:'Premium 20',exact:true}).click();
   await expect(page.locator('.template-tile')).toHaveCount(20);
-  await page.getByRole('button',{name:'Preview Black and gold luxury (premium)',exact:true}).click();
+  await page.getByRole('button',{name:/^Preview Black and gold luxury VAY-006 · Premium$/}).click();
   await expect(page.locator('.invoice-paper.luxury')).toBeVisible();
   await expect(page.getByRole('button',{name:'Premium locked',exact:true})).toBeDisabled();
   await expect(page.getByRole('link',{name:'Download sample PDF'})).toHaveCount(0);
@@ -40,7 +40,7 @@ for(const width of [320,390,834,1440]){
       expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
       await page.screenshot({path:info.outputPath('catalog-free.png')});
       await page.getByRole('button',{name:'Premium 20',exact:true}).click();
-      await page.getByRole('button',{name:'Preview Black and gold luxury (premium)',exact:true}).click();
+      await page.getByRole('button',{name:/^Preview Black and gold luxury VAY-006 · Premium$/}).click();
       await page.getByLabel('Page layout').selectOption('landscape');
       await expect(page.locator('.invoice-paper.luxury.landscape')).toBeVisible();
       await page.getByRole('heading',{name:'Templates',exact:true}).scrollIntoViewIfNeeded();
@@ -58,7 +58,7 @@ test('search, tier filters and preview navigation stay in sync',async({page})=>{
   await expect(page.locator('.template-tile')).toHaveCount(30);
   const search=page.getByRole('searchbox',{name:'Search templates'});
   await search.fill('vay-006',{timeout:2500});
-  const tile=page.getByRole('button',{name:'Preview Black and gold luxury (premium)'});
+  const tile=page.getByRole('button',{name:/^Preview Black and gold luxury VAY-006 · Premium$/});
   await expect(page.locator('.template-tile')).toHaveCount(1);
   await expect(tile).toHaveAttribute('aria-pressed','true');
   await tile.click();

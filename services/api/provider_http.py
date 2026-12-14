@@ -1,0 +1,88 @@
+"""Fixed HTTPS transport for the existing mail and Maya sandbox adapters."""
+
+import re
+from contextlib import closing
+from http.client import HTTPException, HTTPSConnection
+from ssl import create_default_context
+from typing import Literal
+from urllib.parse import urlsplit
+
+from .mail import GmailAdapter, OutlookAdapter
+from .mail_oauth import PROVIDERS
+from .mail_tokens import MAX_TOKEN_RESPONSE_BYTES
+from .maya import MAYA_SANDBOX_PAYMENTS
+from .payments import MAX_EVENT_BYTES
+
+TIMEOUT_SECONDS = 5.0
+MAX_MAIL_RESPONSE_BYTES = 65_536
+MAX_REQUEST_BYTES = 131_072
+
+MAIL_POSTS = {
+    PROVIDERS["gmail"][1]: MAX_TOKEN_RESPONSE_BYTES,
+    PROVIDERS["outlook"][1]: MAX_TOKEN_RESPONSE_BYTES,
+    GmailAdapter.endpoint: MAX_MAIL_RESPONSE_BYTES,
+    OutlookAdapter.endpoint: MAX_MAIL_RESPONSE_BYTES,
+}
+MAYA_PAYMENT = re.compile(
+    re.escape(MAYA_SANDBOX_PAYMENTS)
+    + r"/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+)
+RETRY_AFTER_SECONDS = re.compile(r"[0-9]{1,5}")
+
+
+class ProviderTransportError(OSError):
+    """A transport failure with an operator-safe message."""
+
+
+def _exchange(
+    method: Literal["GET", "POST"], url: str, headers: dict[str, str], body: bytes | None,
+    *, response_limit: int,
+) -> tuple[int, dict[str, str], bytes]:
+    # The caller checks the exact provider URL before this function sends credentials.
+    endpoint = urlsplit(url)
+    if endpoint.hostname is None:
+        raise ProviderTransportError("Unknown provider host")
+    if body is not None and len(body) > MAX_REQUEST_BYTES:
+        raise ProviderTransportError("Provider request exceeds its size limit")
+    try:
+        with closing(HTTPSConnection(
+            endpoint.hostname, timeout=TIMEOUT_SECONDS, context=create_default_context(),
+        )) as connection:
+            connection.request(method, endpoint.path, body=body, headers=headers)
+            with connection.getresponse() as response:
+                if response.status == 429:
+                    retry = response.getheader("Retry-After", "").strip()
+                    hint = {"Retry-After": retry} if RETRY_AFTER_SECONDS.fullmatch(retry) else {}
+                    return response.status, hint, b""
+                if not 200 <= response.status < 300:
+                    # Never follow redirects or expose provider error bodies or headers.
+                    return response.status, {}, b""
+                declared = response.length
+                if declared is not None and declared > response_limit:
+                    raise ProviderTransportError("Provider response exceeds its size limit")
+                data = response.read(response_limit + 1)
+                if declared is not None and len(data) != declared:
+                    raise ProviderTransportError("Provider response was incomplete")
+                if len(data) > response_limit:
+                    raise ProviderTransportError("Provider response exceeds its size limit")
+                return response.status, {}, data
+    except ProviderTransportError:
+        raise
+    except (HTTPException, OSError, ValueError):
+        raise ProviderTransportError("Provider response could not be verified") from None
+
+
+class ProviderHttpTransport:
+    """An explicitly constructed transport. No provider operation runs on import."""
+
+    def post(self, url: str, *, headers: dict[str, str], body: bytes) -> tuple[int, dict[str, str], bytes]:
+        limit = MAIL_POSTS.get(url)
+        if limit is None:
+            raise ProviderTransportError("URL is outside the approved provider endpoints")
+        return _exchange("POST", url, headers, body, response_limit=limit)
+
+    def get(self, url: str, *, headers: dict[str, str]) -> tuple[int, bytes]:
+        if not MAYA_PAYMENT.fullmatch(url):
+            raise ProviderTransportError("URL is outside the approved provider endpoints")
+        status, _, data = _exchange("GET", url, headers, None, response_limit=MAX_EVENT_BYTES)
+        return status, data

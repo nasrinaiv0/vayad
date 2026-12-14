@@ -189,8 +189,19 @@ class Transport(Protocol):
     def post(self, url: str, *, headers: dict[str, str], body: bytes) -> tuple[int, dict[str, str], bytes]: ...
 
 
+Provider = Literal["gmail", "outlook"]
+
+
+class MailCredentialUnavailable(RuntimeError):
+    """The bound credential cannot be used and no provider request was made."""
+
+
+class MailVaultUnavailable(MailCredentialUnavailable):
+    """The vault read failed before any provider send could start."""
+
+
 class TokenVault(Protocol):
-    def access_token(self, token_ref: str) -> str: ...
+    def access_token(self, token_ref: str, *, provider: Provider, sender: str) -> str: ...
 
 
 @dataclass
@@ -204,8 +215,14 @@ class GmailAdapter:
     def send(self, message: Message, token_ref: str) -> SendResult:
         if not LIVE_PROVIDERS_VERIFIED:
             return Permanent("Live Gmail sending is disabled until provider review")
+        try:
+            token = self.vault.access_token(token_ref, provider="gmail", sender=message.sender)
+        except MailVaultUnavailable:
+            return Transient("Mail vault temporarily unavailable")
+        except MailCredentialUnavailable:
+            return Permanent("Gmail connection requires review")
         raw = base64.urlsafe_b64encode(message.mime(message.sender)).decode().rstrip("=")
-        return _http_result(self.transport, self.endpoint, self.vault.access_token(token_ref),
+        return _http_result(self.transport, self.endpoint, token,
                             json.dumps({"raw": raw}).encode(), expected_status=200, returns_id=True)
 
     def lookup(self, idempotency_key: str, token_ref: str) -> tuple[Lookup, str | None]:
@@ -223,13 +240,19 @@ class OutlookAdapter:
     def send(self, message: Message, token_ref: str) -> SendResult:
         if not LIVE_PROVIDERS_VERIFIED:
             return Permanent("Live Outlook sending is disabled until provider review")
+        try:
+            token = self.vault.access_token(token_ref, provider="outlook", sender=message.sender)
+        except MailVaultUnavailable:
+            return Transient("Mail vault temporarily unavailable")
+        except MailCredentialUnavailable:
+            return Permanent("Outlook connection requires review")
         body = json.dumps({"message": {
             "subject": message.subject, "body": {"contentType": "Text", "content": message.text},
             "toRecipients": [{"emailAddress": {"address": message.recipient}}],
             "internetMessageHeaders": [{"name": "X-Vayad-Idempotency",
                                         "value": message.idempotency_key}]},
             "saveToSentItems": True}).encode()
-        return _http_result(self.transport, self.endpoint, self.vault.access_token(token_ref),
+        return _http_result(self.transport, self.endpoint, token,
                             body, expected_status=202, returns_id=False)
 
     def lookup(self, idempotency_key: str, token_ref: str) -> tuple[Lookup, str | None]:
@@ -251,13 +274,13 @@ def _http_result(transport: Transport, url: str, token: str, body: bytes,
             pid = response.get("id") if isinstance(response, dict) else None
             if isinstance(pid, str) and pid:
                 return Accepted(pid)
-        except ValueError:
+        except (ValueError, RecursionError):
             pass
         return Ambiguous("provider acknowledgement did not include a message identifier")
     if status == 429:
         retry = next((v.strip() for k, v in headers.items() if k.lower() == "retry-after"), "")
         return Transient(f"provider {status}", int(retry) if retry.isdigit() else None)
-    if status == 408 or status >= 500 or 200 <= status < 300:
+    if status == 408 or status >= 500 or 200 <= status < 400:
         return Ambiguous(f"provider response did not confirm the outcome ({status})")
     if status in (401, 403):
         return Permanent("authorization revoked or insufficient", bounce=False)
@@ -268,7 +291,7 @@ def _http_result(transport: Transport, url: str, token: str, body: bytes,
 
 @dataclass(frozen=True)
 class OAuthProviderConfig:
-    name: Literal["gmail", "outlook"]
+    name: Provider
     authorize_url: str
     token_url: str
     scopes: tuple[str, ...]

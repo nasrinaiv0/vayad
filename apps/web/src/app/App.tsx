@@ -27,6 +27,7 @@ import {SearchDialog} from '../features/search/SearchDialog';
 import {RouteSkeleton} from '../components/ui/Skeletons';
 
 // Less-visited, heavier views load on demand to keep the first paint small.
+const Premium = lazy(() => import('../features/premium/Premium').then(m => ({default: m.Premium})));
 const Settings = lazy(() => import('../features/settings/Settings').then(m => ({default: m.Settings})));
 const Help = lazy(() => import('../features/help/Help').then(m => ({default: m.Help})));
 const Onboarding = lazy(() => import('../features/onboarding/Onboarding').then(m => ({default: m.Onboarding})));
@@ -90,7 +91,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   const tab = tabFor(route, lastTab.current);
   lastTab.current = tab;
 
-  const {state} = useWorkspaceData();
+  const {state, capabilities} = useWorkspaceData();
   const data = demoActive && state.status === 'ready' ? state.data : null;
 
   const {draft, dirty, replace, remember, reset, draftSender} = useDraft();
@@ -127,8 +128,10 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   const travel = useRef<{hash: string; dir: number}>({hash: '', dir: 0});
   // Where onboarding returns to when it is finished, skipped or closed.
   const beforeWelcome = useRef<Route>({view: 'home'});
+  const beforePremium = useRef<Route>({view: 'home'});
   const open = (next: Route) => {
     if (next.view === 'welcome' && route.view !== 'welcome') beforeWelcome.current = route;
+    if (next.view === 'premium' && route.view !== 'premium') beforePremium.current = route;
     travel.current = {hash: routeHash(next), dir: Math.sign(TABS.indexOf(tabFor(next, tab)) - TABS.indexOf(tab))};
     navigate(next);
   };
@@ -191,7 +194,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
   // dock; their own pinned title row carries the way back.
   useFirstRunOnboarding(user, route.view === 'welcome', () => open({view: 'welcome'}));
   useSignInRedirectNotice();
-  const fullScreen = route.view === 'settings' || route.view === 'welcome';
+  const fullScreen = route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
 
   let view;
   switch (route.view) {
@@ -206,6 +209,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
       onExit={() => open(TAB_ROUTE[tab])} onSignIn={() => setAccount('signin')}/>; break;
     case 'help': view = <Help onOpen={open}/>; break;
     case 'welcome': view = <Onboarding user={user} onDone={() => open(beforeWelcome.current)}/>; break;
+    case 'premium': view = <Premium onClose={() => open(beforePremium.current)} onOpen={open}/>; break;
   }
 
   return <>
@@ -227,6 +231,7 @@ export function App({user, demoActive, demoAvailable, draftOwner, onSwitch}: {
     <AccountDialog key={account === 'signin' ? 'signin' : 'switch'} open={account !== 'closed'} startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
       user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={switchWorkspace}/>
     <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}
+      liveOwner={user && capabilities?.ai_assistant === true ? user.id : null}
       onNavigate={target => { setPrompt(null); open(target === 'automation' ? {view: 'settings', section: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates']); }}/>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"
       description="This replaces the current editor contents. Your saved workspace drafts stay available.">

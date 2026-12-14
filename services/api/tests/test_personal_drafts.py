@@ -5,6 +5,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from psycopg.errors import ForeignKeyViolation, InsufficientPrivilege, UniqueViolation
+from pydantic import ValidationError
 from starlette.datastructures import State
 
 from services.api import auth, draft_persistence, personal_drafts
@@ -159,3 +160,52 @@ def test_paged_records_require_verified_identity_and_validate_the_cursor(
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     assert response.json() == {"version": 2, "section": "drafts", "records": [], "next_after": None}
+
+
+def test_personal_summary_is_scoped_bounded_and_fail_closed(
+    api: tuple[TestClient, dict[str, str], Mock], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, headers, connect = api
+    summary = "/api/v1/personal/summary"
+    assert client.get(summary).status_code == 401
+    assert client.get(summary, headers=headers | {"X-Vayad-Workspace": WORKSPACE_ID}).status_code == 403
+    assert client.get(summary, headers=headers).status_code == 503
+    connect.assert_not_called()
+
+    monkeypatch.setenv("VAYAD_PERSONAL_SUMMARY_ENABLED", "1")
+    assert client.get("/api/v1/capabilities").json()["personal_summary_configured"] is True
+    assert client.get(summary, headers=headers, params={"period": "4d"}).status_code == 422
+    connect.assert_not_called()
+
+    database = connect.return_value.enter_result
+    database.execute.return_value.fetchone.return_value = (
+        ('{"as_of":"2026-12-08T12:00:00Z","starts_at":"2026-11-08T12:00:00Z",'
+        '"personal_client_count":1,"currencies":['
+        '{"currency":"KWD","complete_count":1,"legacy_count":0,"provisional_total":"2.468"},'
+        '{"currency":"PHP","complete_count":0,"legacy_count":2,"provisional_total":null}]}'),
+    )
+    response = client.get(summary, headers=headers)
+    assert response.status_code == 200
+    assert response.json()["currencies"][0]["provisional_total"] == "2.468"
+    assert response.json()["currencies"][1]["provisional_total"] is None
+    assert response.headers["cache-control"] == "no-store"
+    statement, query_args = database.execute.call_args.args
+    assert "read_personal_summary" in statement
+    assert len(query_args) == 4 and query_args[-1] == 30
+
+    database.execute.side_effect = psycopg.errors.ProgramLimitExceeded("private schema detail")
+    unavailable = client.get(summary, headers=headers)
+    assert unavailable.status_code == 422 and "private schema detail" not in unavailable.text
+
+
+def test_personal_summary_rejects_corrupt_and_double_counted_amounts() -> None:
+    base: dict[str, object] = {"currency": "KWD", "complete_count": 1, "legacy_count": 0,
+                              "provisional_total": "1.234"}
+    for data in (
+        base | {"provisional_total": "1.23"},
+        base | {"provisional_total": None},
+        base | {"complete_count": 0, "legacy_count": 1},
+        base | {"currency": "XXX"},
+    ):
+        with pytest.raises(ValidationError):
+            draft_persistence.PersonalCurrencySummary.model_validate(data)

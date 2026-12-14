@@ -41,6 +41,10 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
 
 
+class ApiErrorDetail(StrictModel):
+    detail: str
+
+
 class Line(StrictModel):
     quantity: Quantity
     unit_price: Money

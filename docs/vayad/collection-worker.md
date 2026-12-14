@@ -47,3 +47,90 @@ approved server secret store. Commit state before returning the authorization
 URL, and commit consumption before exchanging the provider's code. The tables
 hold state digests and expiry only. Authorize the provider app, reviewed token
 storage and connection callbacks separately before offering live connection.
+
+
+### Checked provider HTTPS transport
+
+Use `services.api.provider_http.ProviderHttpTransport` with the existing
+mail token and delivery adapters and the Maya sandbox inquiry adapter.
+It accepts only the configured-in-source Gmail and Outlook token/send
+URLs and the fixed Maya sandbox payment inquiry path with a UUID. It
+verifies the TLS certificate and host, bounds request and response
+sizes, rejects incomplete response frames, uses a five-second socket inactivity
+timeout, closes the connection, and never follows redirects or returns provider error bodies. Mail treats an unreadable acknowledgment as
+ambiguous. A recognized HTTP 429 can preserve a bounded numeric retry hint.
+
+Use the checked transport for isolated operator rehearsals. Mail and payment
+activation require separate provider and workspace acceptance.
+
+### Private mail credentials
+
+Apply [the mail credential proposal](../../supabase/proposals/mail-credential-vault.sql)
+after the OAuth state proposal in a disposable rehearsal. Two dedicated logins
+assume the existing `vayad_mail_oauth` installer role and the proposed
+`vayad_mail_delivery` reader and refresh role respectively. Each connection
+must be checked out exclusively in idle autocommit mode. Installation requires
+a current workspace manager and a server-approved connection. Verify the
+mailbox with the provider before installing anything.
+
+The database stores bounded authenticated ciphertext and an expiration.
+Provision versioned random 32-byte AES-GCM keys in the approved secret
+store, separately from the database and backups. Bind each envelope to its
+workspace, connection, provider and confirmed sender. Keep the old key
+available until every connection has refreshed under the new key or been
+reconnected, and handle retention of encryption keys for approved restores.
+Keep request bodies, keys, references, and provider responses out of logs.
+
+A refresh may claim a credential within five minutes of expiry. The shared
+database commits the claim before the provider request. A matching response
+can replace the envelope once. A provider error, process crash, or uncertain
+persistence leaves the connection held for review. Never replay the grant.
+Local revocation removes the active envelope. Recovery requires an
+authenticated disconnect and fresh provider authorization on a new
+server-approved connection. Reconcile provider-side grants separately.
+An operation already sent to the provider may still complete during disconnect.
+
+The sandbox tests use fictional credentials. Provider mailbox identity,
+remote grant revocation, the connection/reconnect endpoints, approved worker
+credentials, and managed sandbox delivery and reconciliation remain release
+dependencies. Keep customer email disabled.
+
+
+### Sandbox payment portal contract
+
+The default-off sandbox portal creates durable links for eligible issued,
+unpaid invoices in a verified manager's workspace. The existing ledger
+provides the outstanding balance after verified allocations. The correction
+policy blocks share links for corrected invoices pending their separate
+review and distribution workflow.
+No link can activate provider checkout or mutate payment state.
+
+| Operation | Contract |
+| --- | --- |
+| `POST /api/v1/payment-portal/invoices/{invoice_id}/link` | Verified owner/admin bearer and workspace header. Send `{"request_id":"<UUID>"}`. Return `url`, `expires_at`, and `qr_modules`. Reuse the same UUID for an exact retry. An eligible invoice with a retired ID or changed key returns 409. An ineligible invoice returns 404. |
+| `DELETE /api/v1/payment-portal/invoices/{invoice_id}/link/{request_id}` | Verified owner/admin bearer and workspace header. A 204 is safe to replay. |
+| `POST /api/v1/payment-portal/lookup` | Send a JSON body with `token`. No account is required to read the bearer link. Return business name, invoice number, currency, due date, exact outstanding minor-unit string and expiry. An unknown, expired, revoked, fully settled, corrected, disputed or disabled link returns 404. A throttled lookup returns 429 with a bounded `Retry-After` header. |
+
+Web/Capacitor must open a clean `/pay#<token>` browser route and read the
+fragment without sending it as a path or query parameter. Format amounts
+with the server currency. Never cache the token, include it in a breadcrumb,
+pass it to analytics, or use the QR as payment confirmation. Treat the
+URL as a bearer document capability and share it only with the intended
+recipient. Use a QR quiet zone around the server matrix. Pending and
+confirmed payment statuses remain ledger-controlled and require a separate
+checkout/reconciliation contract.
+
+Use the generated `LinkRequest`, `Link`, `Lookup` and `PortalInvoice`
+schemas. Display actions only with `payment_portal_sandbox` and an
+authorized workspace. `payments_live` remains false. Verify altered,
+expired and revoked links, wrong-workspace writes, anonymous lookup,
+regenerating after revocation, and refusal in production mode.
+
+
+Portal lookups share an atomic budget across API instances. Each minute
+admits at most 600 requests across the environment and 30 per recognized
+link. Missing and throttled attempts consume the shared admission when
+available. Unrecognized tokens create no per-link rows. On 429, preserve
+the last known view only for the same token, stop automatic retries, and
+offer retry after the indicated delay. These database limits complement
+staging access protection and the approved edge abuse configuration.

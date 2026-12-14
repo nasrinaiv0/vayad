@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {BadgeCheck, CircleDot, FileText, Mail, ShieldQuestionMark, Wallet} from 'lucide-react';
 import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, Segmented, StatusChip, type IconType} from '../../components/ui/primitives';
-import {formatDate, formatInstant, formatMinor} from '../../lib/format';
+import {formatDate, formatInstant, formatMinor, activityText} from '../../lib/format';
 import type {Route} from '../../lib/router';
 import {useWorkspaceData, type DemoClient, type DemoWorkspace} from '../../lib/workspace';
 import {MonthAxis, TrendChart} from '../home/TrendChart';
@@ -98,7 +98,7 @@ function Timeline({items, timezone}: {items: DemoClient['activity']; timezone: s
   return <ol className="timeline">{items.map((item, i) => <li key={i} className={'certainty-' + item.certainty}>
     <span className="timeline-dot"><Icon as={activityIcon(item.kind)} size={16}/></span>
     <span className="timeline-body">
-      <strong>{item.summary}</strong>
+      <strong>{activityText(item.summary)}</strong>
       <small>{item.invoice_number ? item.invoice_number + ' · ' : ''}{formatInstant(item.at, timezone)} · <span className="certainty">{CERTAINTY[item.certainty] ?? item.certainty}</span></small>
     </span>
   </li>)}</ol>;

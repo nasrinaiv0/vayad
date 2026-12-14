@@ -34,7 +34,7 @@ def test_market_review_and_policy_drafts_do_not_enable_regulated_actions() -> No
         response = client.get(f"/api/v1/settings/policies/{key}")
         assert response.status_code == 200
         policy = response.json()
-        assert policy["status"] == "review-draft" and policy["version"] == "2026-12-07-review.4"
+        assert policy["status"] == "review-draft" and policy["version"] == "2026-12-08-review.5"
         assert all(section["body"] for section in policy["sections"])
     assert client.get("/api/v1/settings/policies/unsupported").status_code == 422
 
@@ -54,3 +54,25 @@ def test_market_catalog_separates_locale_choices_and_available_capabilities() ->
     assert [currencies[code]["minor_units"] for code in ("JPY", "PHP", "KWD", "CLF", "XAU")] == [
         0, 2, 3, 4, None,
     ]
+
+
+
+def test_review_policies_disclose_actual_draft_and_provider_boundaries() -> None:
+    client = TestClient(app, base_url="http://localhost")
+
+    def sections(document: str) -> dict[str, str]:
+        response = client.get("/api/v1/settings/policies/" + document)
+        assert response.status_code == 200
+        assert response.json()["status"] == "review-draft"
+        return {section["heading"]: section["body"] for section in response.json()["sections"]}
+
+    privacy = sections("privacy-policy")
+    terms = sections("terms-of-service")
+    retention = sections("retention")
+    assert "fixed, generic help topic" in privacy["Assistant and AI providers"]
+    assert "does not send your typed message" in privacy["Assistant and AI providers"]
+    assert "Browser print" in privacy["PDF export and sharing"]
+    assert "provisional" in privacy["Personal dashboard"]
+    assert "no payment is collected" in terms["Plans and charges"]
+    assert "does not delete the account immediately" in retention["Recurring drafts and request history"]
+    assert "no promise of immediate backup erasure" in retention["Backups and signed-out devices"]

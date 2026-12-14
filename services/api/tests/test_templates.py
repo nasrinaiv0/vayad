@@ -8,10 +8,10 @@ from fastapi.testclient import TestClient
 
 from services.api.auth import VerifiedPrincipal, principal
 from services.api.main import app
+from services.api.pdf_document import Orientation
 from services.api.templates import (
     AVAILABLE,
     InvoiceDraft,
-    Orientation,
     fictional_draft,
     make_preview,
     render_pdf,

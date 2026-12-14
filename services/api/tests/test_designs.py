@@ -229,3 +229,14 @@ def test_transport_failures_fall_back_to_the_built_in_collection(
     quota_db.__enter__.return_value.execute.assert_any_call(
         "select vayad_private.record_design_generation(%s, %s)", (ATTEMPT, False),
     )
+
+
+def test_collection_lists_every_built_in_design_without_calling_a_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi.testclient import TestClient
+
+    from services.api.main import app
+    monkeypatch.setattr("services.api.designs._default_post", MagicMock(side_effect=AssertionError("no provider call")))
+    response = TestClient(app, base_url="https://localhost").get("/api/v1/designs/collection")
+    assert response.status_code == 200
+    names = [TemplateSpec.model_validate(d).name for d in response.json()["designs"]]
+    assert names == [spec.name for spec in BUILT_IN.values()]

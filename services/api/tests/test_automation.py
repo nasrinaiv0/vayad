@@ -89,6 +89,8 @@ def test_no_payment_follows_schedule_and_stops_at_limit() -> None:
     assert a.status == "stopped" and a.stop_reason == "schedule complete; unpaid"
     kinds = [e.kind for e in w.store.state.activity]
     assert kinds.count("email.accepted") == 5 and "automation.review" in kinds
+    assert all("accepted by the sample email service" in entry.summary
+               for entry in w.store.state.activity if entry.kind == "email.accepted")
     # Running again sends nothing more.
     w.engine.run_due("w1", manila(2027, 2, 15, 9))
     assert len(w.mail.sent) == 5

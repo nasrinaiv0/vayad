@@ -187,6 +187,6 @@ function DemoInvoices({invoices, asOf, seller, onOpen}: {invoices: DemoInvoice[]
         </aside>}
       </div>}
     {sharing && <ShareDialog open onClose={() => setSharing(null)} fileName={sharing.number} subtitle={sharing.client_name + ' · Fictional sample'}
-      subject={'Invoice ' + sharing.number} text={invoiceShareText(sharing, seller)}/>}
+      subject={'Invoice ' + sharing.number} text={invoiceShareText(sharing, seller)} onOpenDocument={() => onOpen({view: 'invoice', id: sharing.id})}/>}
   </>;
 }

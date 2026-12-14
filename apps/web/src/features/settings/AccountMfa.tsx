@@ -4,6 +4,7 @@ import {Dialog} from '../../components/ui/Dialog';
 import {ErrorState} from '../../components/ui/primitives';
 import {AuthenticatorCode} from '../account/AuthenticatorChallenge';
 import {workspace} from '../../utils/supabase/client';
+import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 type Setup = {factorId: string; key: string};
@@ -31,8 +32,8 @@ export function AccountMfa({user, onSignIn}: {user: User | null; onSignIn: () =>
     return () => controller.abort();
   }, [userId, attempt]);
 
-  if (!user || !workspace) return <div className="card panel-card"><p>Sign in to manage two-factor authentication.</p>
-    {workspace && <div><button type="button" className="button secondary" onClick={onSignIn}>Sign in</button></div>}</div>;
+  if (!user || !workspace) return <SignInPrompt title="Sign in to manage two-factor authentication" onSignIn={onSignIn} available={workspace !== null}>
+    Add an authenticator app so a code from your phone is needed too, even if someone gets into your email.</SignInPrompt>;
   if (failed) return <ErrorState message="Your authenticators could not be loaded." onRetry={() => setAttempt(n => n + 1)}/>;
   if (!data) return <PanelSkeleton label="Checking your authenticators" rows={2}/>;
 
