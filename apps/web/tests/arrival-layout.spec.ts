@@ -48,3 +48,20 @@ test('larger text fits the public pages, sample sheet and email code step', asyn
     await expect(page.getByRole('link', {name: 'Continue as a guest'})).toBeInViewport({ratio: 1});
   }
 });
+
+// Owner direction (14 December): the public page is one screen. Nothing scrolls at default text size.
+for (const [width, height] of [[320, 568], [390, 664], [430, 764], [844, 390], [834, 1112], [1280, 720], [1440, 900]] as const) {
+  test(`the public page fits one screen at ${width}×${height}`, async ({page}) => {
+    await page.setViewportSize({width, height});
+    await page.route('**/api/v1/demo/workspace', route => route.fulfill({status: 404, body: '{}'}));
+    await page.goto('/#start');
+    await page.locator('.sample-sheet').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const overflow = await page.locator('main').evaluate(main => ({y: main.scrollHeight - main.clientHeight, x: document.documentElement.scrollWidth - innerWidth}));
+    expect(overflow).toEqual({y: 0, x: 0});
+    for (const name of ['Create an invoice', 'Browse templates', 'Open guest workspace', 'Privacy Policy']) {
+      await expect(page.getByRole(name === 'Create an invoice' || name === 'Privacy Policy' ? 'button' : 'link', {name, exact: true})).toBeInViewport({ratio: 1});
+    }
+    await expect(page.locator('.sample-sheet')).toBeInViewport({ratio: 1});
+  });
+}

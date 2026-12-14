@@ -187,6 +187,11 @@ stack. Merge only on green exact-head CI. Reconciliation choices:
   `index.html`. The front wing follows the text colour and the back wing stays gold `#d1b939`. Favicons and app
   icons (`/vayad-dispatch.svg`, `public/logo/*`) keep their dark tile because home screens need a filled square.
   `branding.spec.ts` checks for no tile and no background or border on the header mark.
+- **Public page is one screen (owner, 14 Dec):** `#start` fits the viewport at every size with no scrolling at
+  default text size. Codex's visuals are unchanged. The sample invoice sits in `.sample-slot`, a size container that
+  scales it to the height left. The tools row shows only on wide, tall windows. "Open guest workspace" moved into the
+  line under the hero buttons, and the footer holds only the legal links. `arrival-layout.spec.ts` checks 320×568,
+  390×664, 430×764, 844×390, 834×1112, 1280×720 and 1440×900. Larger text may scroll rather than clip.
 
 Still open after the merge: CX25, CX22, CX27, production backup and restore rehearsal, provider keys. No production
 SQL or migration has been applied.

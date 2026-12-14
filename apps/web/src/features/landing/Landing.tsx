@@ -88,9 +88,10 @@ export function Landing({signIn, signedIn, onNewInvoice}: {signIn:boolean; signe
             <button type="button" onClick={onNewInvoice}>Create an invoice</button>
             <a href="#templates">Browse templates</a>
           </div>
-          {!signedIn && <small>Start a draft without an account.</small>}
+          {!signedIn && <small>No account needed · <a href="#home">Open guest workspace</a></small>}
         </div>
-        <ExampleInvoice/>
+        {/* The illustration takes whatever height is left, so the page stays one screen. */}
+        <div className="sample-slot"><ExampleInvoice/></div>
       </section>
       <section aria-labelledby="arrival-tools" className="arrival-tools">
         <h2 id="arrival-tools" className="visually-hidden">Your invoices, organised</h2>
@@ -99,7 +100,7 @@ export function Landing({signIn, signedIn, onNewInvoice}: {signIn:boolean; signe
           <div><h3>{title}</h3><p>{body}</p></div>
         </a>)}
       </section>
-      <footer className="arrival-foot"><a href="#home">{signedIn?'Open workspace':'Open guest workspace'}</a><PolicyLinks/></footer>
+      <footer className="arrival-foot"><PolicyLinks/></footer>
     </>}
   </div>;
 }
