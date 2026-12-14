@@ -59,3 +59,7 @@ after-deploy measurement goes in the change log below. Lab numbers are not field
 ## Change log
 
 - 14 Dec: checklist created; caching, link preview, manifest and robots added (Claude).
+- 14 Dec: deployed `8f715f7` (`dpl_Ab4zufhGVmKvrVa21MyEp1n2gjik`) with the owner's new logo. Live checks:
+  `/assets/*` returns `max-age=31536000, immutable`; logo files return 1 day plus SWR; the manifest is
+  served as `application/manifest+json`; robots returns 200. Same lab profile: first visit LCP 2.59 s
+  (was 2.62 s), repeat visit LCP 0.83 s (was 1.41 s) and network idle 1.35 s (was 2.70 s). CLS 0.
