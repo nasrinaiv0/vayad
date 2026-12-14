@@ -269,7 +269,8 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .template-library .library-filters button:active { transform: scale(.96); }
 .template-library .library-filters button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
 .template-library .template-tile { border-radius: var(--radius-lg); border-color: transparent; padding: 8px; }
-.template-library .template-tile[aria-pressed='true'] { outline: none; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.template-library .template-tile[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.template-library .template-tile[aria-pressed='true']:not(:focus-visible) { outline: none; }
 .template-library .tile-art { background: var(--surface-2); border-radius: var(--radius-md); }
 .template-library .tile-mini { border-radius: 6px; }
 .template-library .invoice-paper { border-radius: var(--radius-lg); overflow: hidden; }
@@ -429,5 +430,6 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 /* No borders (owner direction): the library's own controls are filled, not outlined. Invoice
    designs inside the preview keep their template styling. */
 .template-library .preview-toolbar select { border-color: transparent; background: var(--surface-2); padding-inline: 10px; }
-.template-library .sample-link, .template-library .preview-actions button:disabled { border-color: transparent; background: var(--surface-2); }
+.template-library .sample-link { border-color: transparent; background: var(--surface-2); color: var(--text); }
+.template-library .preview-actions button:disabled { border-color: transparent; background: var(--surface-2); }
 .template-library .library-notice { border-color: transparent; }

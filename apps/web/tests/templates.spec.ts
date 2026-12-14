@@ -61,6 +61,13 @@ test('search, tier filters and preview navigation stay in sync',async({page})=>{
   const tile=page.getByRole('button',{name:/^Preview Black and gold luxury VAY-006 · Premium$/});
   await expect(page.locator('.template-tile')).toHaveCount(1);
   await expect(tile).toHaveAttribute('aria-pressed','true');
+  // The borderless selected tile must still show a keyboard focus indicator.
+  await page.keyboard.press('Tab');
+  await tile.focus();
+  await expect(tile).toBeFocused();
+  await expect.poll(()=>tile.evaluate(el=>el.matches(':focus-visible'))).toBe(true);
+  await expect(tile).toHaveCSS('outline-style','solid');
+  await expect(tile).toHaveCSS('outline-width','3px');
   await tile.click();
   await expect(page.getByRole('heading',{name:'Black and gold luxury',exact:true})).toBeFocused();
   await page.getByRole('button',{name:'Back to templates'}).click();
