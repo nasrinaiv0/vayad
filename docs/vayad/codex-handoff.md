@@ -129,6 +129,11 @@ and [production runbook](production-runbook.md).
 - **13 Dec:** PR audit (all PRs, release state, governance) added CX13–CX24; see [pr-audit-2026-12-13.md](pr-audit-2026-12-13.md).
 - **13 Dec:** Claude fixed CX14, CX15, CX17–CX20 and CX23 (B6, B7, A6) and built email connections
   (CX25–CX27 added for review) on `claude/email-connections-production`.
+- **14 Dec (logo):** owner supplied a new Vayad mark (white paper plane, gold shadow, dark tile;
+  240×240 PNG, stored byte-exact as `public/logo/vayad-icon-240.png`). The web app now uses it everywhere.
+  **For Codex:** the native/store pipeline still uses the old `Vayad-App-Icon-Kit.zip` through
+  `tools/prepare-branding.py` (`/favicon.ico`, `apps/android/scripts/sync_web.py`, iOS AppIcon). Replace that
+  kit once the owner provides a 1024×1024 master (240 px is too small for store icons); do not upscale.
 - **14 Dec:** PR #25 merged to `main` (`c36deb8`, owner-authorized; operator script only). Email settings
   became a provider list with detail pages (`ae0bb1b`); the OAuth callback now returns to
   `/#settings/email-{provider}`. Owner direction: **no borders** anywhere in the UI (`c055b24`, rule in

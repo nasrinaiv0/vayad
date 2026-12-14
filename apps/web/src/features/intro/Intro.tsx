@@ -53,7 +53,7 @@ function Cover({onDone}: {onDone: () => void}) {
     return () => { window.removeEventListener('keydown', skip, true); window.clearTimeout(timeout); };
   }, [onDone]);
   return <button className="intro-cover" type="button" onClick={onDone} aria-label="Skip opening animation">
-    <img width="64" height="64" src="/branding/original/stores/google-play-512.png" alt=""/>
+    <img width="64" height="64" src="/logo/vayad-icon-240.png" alt=""/>
     <strong>Vayad</strong><span>Tap to skip</span>
   </button>;
 }

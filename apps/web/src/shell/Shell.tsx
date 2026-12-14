@@ -17,7 +17,7 @@ export function Header({identity, onAccount, onSearch, onSettings}: {identity: I
   return <header className="app-header">
     <button type="button" className="profile" onClick={onAccount} aria-haspopup="dialog" aria-label={`${identity.title}, ${identity.subtitle}. Switch account`}>
       <span className="profile-avatar" aria-hidden="true" style={{'--hue': avatarHue(identity.title)} as CSSProperties}>
-        {identity.brand ? <img src="/branding/original/stores/google-play-512.png" alt="" width={40} height={40}/> : <span>{initials(identity.title)}</span>}
+        {identity.brand ? <img src="/logo/vayad-icon-240.png" alt="" width={40} height={40}/> : <span>{initials(identity.title)}</span>}
       </span>
       {identity.synced && <span className="profile-dot" aria-hidden="true"/>}
     </button>

@@ -212,7 +212,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const fullScreen = starting || publicPage || route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
 
   let view;
-  if (starting) view = <div className="boot" role="status"><img src="/branding/original/stores/google-play-512.png" width="64" height="64" alt=""/>Opening Vayad</div>;
+  if (starting) view = <div className="boot" role="status"><img src="/logo/vayad-icon-240.png" width="64" height="64" alt=""/>Opening Vayad</div>;
   else switch (route.view) {
     case 'start': case 'signin':
       view = <Landing signIn={route.view === 'signin'} signedIn={!!user} onNewInvoice={() => startDraft('blank')}/>;

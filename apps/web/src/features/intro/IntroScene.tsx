@@ -43,7 +43,7 @@ export default function IntroScene({onDone}: {onDone: () => void}) {
             <span className="intro-chip"><ChannelMark channel={channel} size={22}/></span>
           </li>)}
         </ul>
-        <img className="intro-logo" src="/branding/original/stores/google-play-512.png" alt="" width={168} height={168} decoding="async"/>
+        <img className="intro-logo" src="/logo/vayad-icon-240.png" alt="" width={168} height={168} decoding="async"/>
         <img className="intro-mascot" src="./mascots/aries/assets/expressions/cheerful.webp" alt="" width={156} height={156} decoding="async"/>
       </div>
       <div className="intro-brand">

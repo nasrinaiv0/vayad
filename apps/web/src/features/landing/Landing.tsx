@@ -41,7 +41,7 @@ export function Landing({signIn, signedIn, onNewInvoice}: {signIn:boolean; signe
   const [busy, setBusy] = useState(false);
   return <div className={'arrival' + (signIn ? ' access' : '')}>
     <header className="arrival-head">
-      <a className="wordmark" href="#start"><img src="/branding/original/stores/google-play-512.png" alt="" width="40" height="40"/>Vayad</a>
+      <a className="wordmark" href="#start"><img src="/logo/vayad-icon-240.png" alt="" width="40" height="40"/>Vayad</a>
       {signIn ? <a className="arrival-back" href="#start"><ArrowLeft size={17}/>Back</a> :
         <nav aria-label="Explore">
           <a className="arrival-nav" href="#templates">Templates</a>

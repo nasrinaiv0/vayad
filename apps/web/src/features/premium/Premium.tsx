@@ -78,7 +78,7 @@ export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route:
       </div>
       <Aries className="premium-aries" motion="tease"/>
       <div className="premium-brand">
-        <img src="/branding/original/stores/google-play-512.png" alt="" width={44} height={44}/>
+        <img src="/logo/vayad-icon-240.png" alt="" width={44} height={44}/>
         <h1 id="premium-title">Vayad <span className="premium-pill">Premium</span></h1>
       </div>
       <p className="premium-lead">Invoices that look as good as your work, made faster with Aries.</p>
