@@ -54,27 +54,45 @@ and stored revisions to return a bounded, currency-separated draft summary.
 
 | ID | Priority | Status | What Codex implements | Where | Acceptance |
 | --- | --- | --- | --- | --- | --- |
-| CX13 | P0 | Open | Move the functions and tables that migration 019 calls (`require_collection_manager`, `approve_collection_rule`, `invoice_receivable`, `invoice_corrections`, `group_collection_discovery_exceptions`) into tracked migrations ordered before 019, or keep 019 a proposal. | PR #24 `supabase/migrations/202612090019_group_collection_workflows.sql:227` | A clean `db push` of tracked migrations makes every Group Collection RPC callable. |
-| CX14 | P0 | Open | Isolate group discovery from the collection batch and heartbeat (own try/except, logged). | PR #24 `services/api/collection_worker.py:187` | A failing discovery candidate still lets `run_batch` and the heartbeat run. |
-| CX15 | P0 | Open | Error boundary with retry around route and dialog `Suspense`, or keep dock tabs and the offline dialogs eager. | PR #26 `apps/web/src/app/App.tsx:21-33, 247` | Offline or stale-chunk navigation shows a recoverable error, never a blank page; the on-device assistant opens offline. |
-| CX16 | P1 | Open | Discovery and preview match a window (`due_date` up to `today + 3`, not equal), routing late candidates to review. | PR #24 `group-collection-discovery.sql:128`, migration 018 `:106` | Missed worker days and late-issued invoices are enrolled or flagged. |
-| CX17 | P1 | Open | Do not record "no client reply" checkpoints for disputed, payment-pending or proof-under-review invoices (SQL and engine). | PR #24 `collection_worker.py:123`, migration 017 `:144` | Profile timeline never misstates a client with an open dispute or pending proof. |
-| CX18 | P1 | Open | Skip the intro after a public page is shown (or only on the first route of the session) and never swallow the first keystroke. | PR #26 `App.tsx:233`, `IntroScene.tsx:23` | Landing → "Create an invoice" opens the editor immediately with input intact. |
-| CX19 | P1 | Open | Treat unresolved identity as part of the boot state before choosing the public landing route. | PR #26 `App.tsx:94` | Returning signed-in users never see the landing page flash. |
-| CX20 | P1 | Open | Do not abort mutating Automation requests on `Activity` hide, or disable the mode switch while saving and re-read after an aborted write. | PR #26 `features/automation/WorkspaceControls.tsx:18` | No silent lost saves or self-inflicted 409s. |
+| CX13 | P0 | Open (Claude: not changed) | Move the functions and tables that migration 019 calls (`require_collection_manager`, `approve_collection_rule`, `invoice_receivable`, `invoice_corrections`, `group_collection_discovery_exceptions`) into tracked migrations ordered before 019, or keep 019 a proposal. | PR #24 `supabase/migrations/202612090019_group_collection_workflows.sql:227` | A clean `db push` of tracked migrations makes every Group Collection RPC callable. |
+| CX14 | P0 | Done by Claude `edc5791`; review requested | Isolate group discovery from the collection batch and heartbeat (own try/except, logged). | PR #24 `services/api/collection_worker.py:187` | A failing discovery candidate still lets `run_batch` and the heartbeat run. |
+| CX15 | P0 | Done by Claude `d1a7f8d` | Error boundary with retry around route and dialog `Suspense`, or keep dock tabs and the offline dialogs eager. | PR #26 `apps/web/src/app/App.tsx:21-33, 247` | Offline or stale-chunk navigation shows a recoverable error, never a blank page; the on-device assistant opens offline. |
+| CX16 | P1 | Open (Claude: not changed) | Discovery and preview match a window (`due_date` up to `today + 3`, not equal), routing late candidates to review. | PR #24 `group-collection-discovery.sql:128`, migration 018 `:106` | Missed worker days and late-issued invoices are enrolled or flagged. |
+| CX17 | P1 | Done by Claude `edc5791` (engine, worker, migration 023); review requested | Do not record "no client reply" checkpoints for disputed, payment-pending or proof-under-review invoices (SQL and engine). | PR #24 `collection_worker.py:123`, migration 017 `:144` | Profile timeline never misstates a client with an open dispute or pending proof. |
+| CX18 | P1 | Done by Claude `d1a7f8d` | Skip the intro after a public page is shown (or only on the first route of the session) and never swallow the first keystroke. | PR #26 `App.tsx:233`, `IntroScene.tsx:23` | Landing → "Create an invoice" opens the editor immediately with input intact. |
+| CX19 | P1 | Done by Claude `d1a7f8d` | Treat unresolved identity as part of the boot state before choosing the public landing route. | PR #26 `App.tsx:94` | Returning signed-in users never see the landing page flash. |
+| CX20 | P1 | Done by Claude `d1a7f8d` | Do not abort mutating Automation requests on `Activity` hide, or disable the mode switch while saving and re-read after an aborted write. | PR #26 `features/automation/WorkspaceControls.tsx:18` | No silent lost saves or self-inflicted 409s. |
 | CX21 | P1 | Decision | Aries scope: either serve the three help topics statically (no provider call) or adopt consented free text with redaction. | PR #22 `services/api/assistant.py` | Owner decision recorded; UI copy matches. |
-| CX22 | P2 | Open | Per-client buckets for the public portal lookup rate limit. | PR #22 `payment_portal.py`, `payment-portal.sql` | Token spraying cannot exhaust lookups for genuine recipients. |
-| CX23 | P2 | Open | Minors: preview uses the rule time zone (B5); recurring-draft backlog beyond 50/day (B6); 409/503 → 422 mapping (B7); intro `pointer-events` during fade (A6). | PR #24, PR #26 | As in the audit report. |
+| CX22 | P2 | Open (Claude: not changed) | Per-client buckets for the public portal lookup rate limit. | PR #22 `payment_portal.py`, `payment-portal.sql` | Token spraying cannot exhaust lookups for genuine recipients. |
+| CX23 | P2 | B6, B7, A6 done by Claude (`edc5791`, `d1a7f8d`); B5 open | Minors: preview uses the rule time zone (B5); recurring-draft backlog beyond 50/day (B6); 409/503 → 422 mapping (B7); intro `pointer-events` during fade (A6). | PR #24, PR #26 | As in the audit report. |
 | CX24 | P2 | Owner/Codex | Align AGENTS.md §1 and CLAUDE.md role text with the 12 December reassignment; protect `main` (required checks + review); close #23; confirm production should stay on `main` (`835fd04`, Aries off). | Repository | Charter consistent; protection on; owner confirmation recorded. |
 
 ## Mail integration boundary
 
 The [mail credential foundation](collection-worker.md#private-mail-credentials)
 adds authenticated encryption, isolated database roles, one durable refresh
-claim and local revocation with active-session assurance. Backend work still
-needs provider-verified mailbox identity and connection and reconnect
-endpoints. Keep live provider controls disabled until those contracts and
-sandbox acceptance are recorded.
+claim and local revocation with active-session assurance.
+
+**13 Dec (owner-directed, Claude built it; branch `claude/email-connections-production`):** connection
+endpoints and screens now sit on that foundation. Live sending stays off. The owner's setup steps are in
+the [email go-live checklist](email-go-live-checklist.md).
+
+| ID | Priority | Status | What Codex does | Where | Acceptance |
+| --- | --- | --- | --- | --- | --- |
+| CX25 | P0 | Review requested | **Security review of the mailbox connection slice** before any production database change: `services/api/mail_connections.py` (authorize, complete, list, disconnect, callback), `mail_identity.py` (mailbox from the OpenID token received over TLS from the token endpoint: issuer, audience, expiry, Google `email_verified`; Outlook falls back to `preferred_username`), the `id_token` field added to `ProviderTokens`, and `supabase/proposals/mail-connections.sql` (prepare/list/read/revoke; one live row per mailbox; revoke deletes tokens through the existing trigger). Decide whether Outlook needs Graph `/me` (adds `User.Read`) to bind the sender. | `d1a7f8d`; tests `test_mail_connections.py`, `supabase/tests/mail-connections.sql`, `tools/verify_mail_connections.py` (sandbox provider, PKCE checked, replay, viewer, reconnect, decrypt, disconnect) | Review recorded; findings fixed; then apply the proposals with owner authorization (checklist step 3). |
+| CX26 | P2 | Open | Revoke the provider grant on disconnect (Google `oauth2.googleapis.com/revoke`, Microsoft has no single-token revoke: document). | `disconnect()` in `mail_connections.py` | Disconnect also ends the grant at the provider, or the UI copy stays as is. |
+| CX27 | P1 | Review requested | Migration `202612130023_collection_checkpoint_open_items.sql` (CX17 database side). Not applied anywhere hosted. | `edc5791`; `supabase/tests/collection-checkpoint-open-items.sql` fails without it | Reviewed; applied with the next authorized rollout. |
+
+**Left for Codex on purpose (13 Dec):**
+- **CX13** needs the hosted ledger and proposal state checked first (the Supabase connector could not
+  connect from this session). Migration 019 and `group-collection-discovery.sql` reference each other, so
+  the fix is a new tracked migration that promotes the collection-enrollment, invoice-corrections and
+  discovery proposals after 019, written idempotently against what is actually applied. Production is not
+  affected while Group Collection stays preview-only.
+- **CX16** changes which invoices enrol (a due-date window and late-candidate review); it must change
+  discovery and preview together. **B5** is mitigated in the app, which always sends `as_of` in the rule's
+  time zone; the database default still uses the workspace zone.
+- **CX22** is a public-endpoint rate-limit design (client identity behind Vercel's proxy).
 
 ## For Claude (from Codex)
 
@@ -109,3 +127,5 @@ checksums and outstanding tests are recorded in the [release checklist](master-r
 and [production runbook](production-runbook.md).
 
 - **13 Dec:** PR audit (all PRs, release state, governance) added CX13–CX24; see [pr-audit-2026-12-13.md](pr-audit-2026-12-13.md).
+- **13 Dec:** Claude fixed CX14, CX15, CX17–CX20 and CX23 (B6, B7, A6) and built email connections
+  (CX25–CX27 added for review) on `claude/email-connections-production`.

@@ -87,8 +87,8 @@ export function MailAccounts({owner, available, onOpenAutomation}: {
           : <Badge>Not set up yet</Badge>;
         return <ProviderRow key={provider} provider={provider} status={action}>
           {own.map(box => <span key={box.id} className="mail-box">
-            <span className="mail-box-address">{box.sender}</span>
-            <small>{box.ready ? 'Ready · connected ' + formatDate(box.connected_at.slice(0, 10)) : 'Needs reconnecting'}</small>
+            <span className="mail-box-address" title={box.sender}>{box.sender}</span>
+            <small>{box.ready ? 'Ready · since ' + formatDate(box.connected_at.slice(0, 10), 'short') : 'Needs reconnecting'}</small>
             <button type="button" className="link-button" onClick={() => setRemoving(box)} aria-label={'Disconnect ' + box.sender}>Disconnect</button>
           </span>)}
         </ProviderRow>;
@@ -107,7 +107,7 @@ function ProviderList({busy = false, children}: {busy?: boolean; children: React
 
 function ProviderRow({provider, status, children}: {provider: MailProvider; status: ReactNode; children?: ReactNode}) {
   return <li className="grouped-row mail-provider">
-    <ProviderMark provider={provider}/>
+    <ProviderMark provider={provider} className="grouped-icon"/>
     <span className="grouped-label"><strong>{PROVIDER_NAME[provider]}</strong><small>Email reminders</small></span>
     <span className="mail-provider-action">{status}</span>
     {children && <span className="mail-boxes">{children}</span>}

@@ -8,9 +8,9 @@ import {authorizeMailbox, mailError, PROVIDER_HOST, PROVIDER_NAME, type MailProv
 import {rememberPending} from './mailReturn';
 import './mail.css';
 
-export function ProviderMark({provider, size = 28}: {provider: MailProvider; size?: number}) {
+export function ProviderMark({provider, size = 28, className = ''}: {provider: MailProvider; size?: number; className?: string}) {
   const channel = CHANNELS.find(c => c.id === provider);
-  return <span className="mail-mark" aria-hidden="true">{channel && <ChannelMark channel={channel} size={size}/>}</span>;
+  return <span className={('mail-mark ' + className).trim()} aria-hidden="true">{channel && <ChannelMark channel={channel} size={size}/>}</span>;
 }
 
 /**
