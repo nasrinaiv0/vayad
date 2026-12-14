@@ -9,7 +9,12 @@ export type Field = 'description' | 'quantity' | 'unit' | 'unit_price' | 'discou
 /** Column index for each field, or -1 when the file has no such column. */
 export type Mapping = Record<Field, number>;
 export interface Skipped {row: number; reason: string}
-export interface ImportResult {lines: ImportedLine[]; skipped: Skipped[]; truncated: number}
+/** One source row and what became of it, in sheet order, for the table preview. */
+export type RowOutcome =
+  | {row: number; status: 'ready'; line: ImportedLine}
+  | {row: number; status: 'skipped'; reason: string; cells: readonly string[]}
+  | {row: number; status: 'over-limit'; line: ImportedLine};
+export interface ImportResult {lines: ImportedLine[]; skipped: Skipped[]; truncated: number; rows: RowOutcome[]}
 
 export const FIELDS: ReadonlyArray<{field: Field; label: string; required: boolean}> = [
   {field: 'description', label: 'Description', required: false},
@@ -21,6 +26,11 @@ export const FIELDS: ReadonlyArray<{field: Field; label: string; required: boole
 ];
 
 export const MAX_SOURCE_ROWS = 1000;
+/** Summary rows ("Total", "Subtotal", "VAT", "Amount due") report results rather than billed items. */
+export const TOTAL_ROW = /^(sub[\s-]?total|grand total|total|total amount|total due|balance due|amount due|vat|tax|sales tax|gst)\s*(\([^)]*\))?\s*[:：]?$/i;
+/** Labelled invoice details ("Client: Haven Coffee", "Notes"), which belong to the invoice, not a line.
+ *  Only a whole label cell matches, so an item such as "Date night package" is still an item. */
+export const DETAIL_ROW = /^(bill(ed)? to|invoice (to|for)|prepared for|client|customer|company|invoice date|issue date|date|due date|due|payment terms|terms|notes?|memo|remarks|currency)\s*([:：].*)?$/i;
 const MAX_CELL = 400;
 
 /** RFC 4180 parsing with the delimiter guessed from the first line (tab, comma or semicolon). */
@@ -130,41 +140,49 @@ export function decimal(raw: string): string | null {
 const cellAt = (row: readonly string[], index: number) => index >= 0 ? row[index] ?? '' : '';
 
 /** Build draft lines; rows that cannot become a valid line are listed, never silently guessed. */
-export function toLines(rows: readonly string[][], mapping: Mapping, hasHeader: boolean, room: number): ImportResult {
+export function toLines(rows: readonly string[][], mapping: Mapping, hasHeader: boolean, room: number, firstRow = 1): ImportResult {
   const lines: ImportedLine[] = [];
   const skipped: Skipped[] = [];
+  const outcomes: RowOutcome[] = [];
   let truncated = 0;
   rows.slice(hasHeader ? 1 : 0).forEach((row, i) => {
-    const rowNumber = i + (hasHeader ? 2 : 1);
+    const rowNumber = i + (hasHeader ? 1 : 0) + firstRow;
+    const skip = (reason: string) => { skipped.push({row: rowNumber, reason}); outcomes.push({row: rowNumber, status: 'skipped', reason, cells: row}); };
     const description = cellAt(row, mapping.description).slice(0, 200);
     // Sheets often end with summary rows; those are results, not things being billed.
-    if (/^(sub[\s-]?total|grand total|total|balance due|amount due|total due)\b/i.test(description)) {
-      skipped.push({row: rowNumber, reason: 'looks like a total row'});
+    if (TOTAL_ROW.test(description || (row.find(Boolean) ?? ''))) {
+      skip('summary row (total or tax)');
+      return;
+    }
+    if (DETAIL_ROW.test(description || (row.find(Boolean) ?? ''))) {
+      skip('invoice detail, not an item');
       return;
     }
     const priceCell = cellAt(row, mapping.unit_price);
     const price = decimal(priceCell);
     if (price === null) {
       // A total or subtotal row with no description is not a line item; say so plainly.
-      skipped.push({row: rowNumber, reason: priceCell ? `“${priceCell.slice(0, 24)}” is not a price` : 'no unit price'});
+      skip(priceCell ? `“${priceCell.slice(0, 24)}” is not a price` : 'no unit price');
       return;
     }
     const quantityCell = cellAt(row, mapping.quantity);
     const quantity = quantityCell ? decimal(quantityCell) : '1';
-    if (quantity === null || quantity === '0') { skipped.push({row: rowNumber, reason: 'quantity must be more than 0'}); return; }
+    if (quantity === null || quantity === '0') { skip('quantity must be more than 0'); return; }
     const percent = (field: 'discount_percent' | 'tax_percent', label: string): string | null => {
       const cell = cellAt(row, mapping[field]);
       if (!cell) return '0';
       const value = decimal(cell);
-      if (value === null || Number(value) > 100) { skipped.push({row: rowNumber, reason: `${label} must be 0–100`}); return null; }
+      if (value === null || Number(value) > 100) { skip(`${label} must be 0–100`); return null; }
       return value;
     };
     const discount = percent('discount_percent', 'discount');
     if (discount === null) return;
     const tax = percent('tax_percent', 'tax');
     if (tax === null) return;
-    if (lines.length >= room) { truncated++; return; }
-    lines.push({description, quantity, unit: cellAt(row, mapping.unit).slice(0, 16), unit_price: price, discount_percent: discount, tax_percent: tax});
+    const line: ImportedLine = {description, quantity, unit: cellAt(row, mapping.unit).slice(0, 16), unit_price: price, discount_percent: discount, tax_percent: tax};
+    if (lines.length >= room) { truncated++; outcomes.push({row: rowNumber, status: 'over-limit', line}); return; }
+    lines.push(line);
+    outcomes.push({row: rowNumber, status: 'ready', line});
   });
-  return {lines, skipped, truncated};
+  return {lines, skipped, truncated, rows: outcomes};
 }

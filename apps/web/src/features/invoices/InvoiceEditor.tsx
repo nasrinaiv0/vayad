@@ -6,7 +6,7 @@ import type {User} from '@supabase/supabase-js';
 import {CloudUpload, FileSpreadsheet, FileText, Pencil, Plus, Printer, Share2, Trash} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, PageHeader} from '../../components/ui/primitives';
-import {addDays, importRoom, priceAtCurrencyPrecision, termsLabel, useDraft, useDraftTotals, type Draft, type DraftLine, type TotalsState} from '../../lib/draft';
+import {addDays, importRoom, isBlankDraftLine, priceAtCurrencyPrecision, termsLabel, useDraft, useDraftTotals, type Draft, type DraftLine, type TotalsState} from '../../lib/draft';
 import {formatDate, formatDecimal, symbolFor} from '../../lib/format';
 import {currencies, currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {ApiError} from '../../lib/api';
@@ -55,7 +55,7 @@ export function draftPaperLines(draft: Draft, totals: TotalsState): PaperLine[] 
 export function InvoiceEditor({user, clientNames, sellerName, personalBranding, onRecurring}: {
   user: User | null; clientNames: readonly string[]; sellerName: string; personalBranding: boolean; onRecurring: (id: string) => void;
 }) {
-  const {draft, addLine, importLines, saveState, draftLogo} = useDraft();
+  const {draft, addLine, importLines, replace, saveState, draftLogo} = useDraft();
   const toast = useToast();
   const [importing, setImporting] = useState(false);
   const {capabilities} = useWorkspaceData();
@@ -132,6 +132,15 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
               aria-haspopup="dialog" aria-label="Import line items from a spreadsheet"><Icon as={FileSpreadsheet} size={18}/><span>Import</span></button>
           </div>
           {importing && <Suspense fallback={null}><LineImportDialog currency={draft.currency} room={importRoom(draft.lines)} onClose={() => setImporting(false)}
+            current={draft} replacing={!isBlankDraftLine(draft.lines) || !!draft.clientName.trim()}
+            onCreate={invoice => {
+              if (!isDraftCurrency(invoice.currency)) return;
+              // NasrinAI drafts the whole invoice from the sheet; the person reviewed every field first.
+              replace({...draft, clientName: invoice.clientName, currency: invoice.currency, issueDate: invoice.issueDate,
+                termsDays: invoice.termsDays, printedTerms: termsLabel(invoice.termsDays), notes: invoice.notes,
+                lines: invoice.lines.map((line, id) => ({...line, id, unit_price: priceAtCurrencyPrecision(line.unit_price, invoice.currency)}))});
+              toast(`Invoice drafted with ${invoice.lines.length} ${invoice.lines.length === 1 ? 'item' : 'items'}`, 'success');
+            }}
             onImport={lines => { const added = Math.min(lines.length, importRoom(draft.lines)); importLines(lines); toast(`Added ${added} ${added === 1 ? 'line item' : 'line items'}`, 'success'); }}/></Suspense>}
         </section>
 

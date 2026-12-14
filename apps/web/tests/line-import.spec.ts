@@ -1,5 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import {decimal, guessMapping, looksLikeHeader, parseDelimited, toLines} from '../src/features/invoices/lineImport/table';
+import {analyzeSheet, findTableStart, isoDate, sameAmount} from '../src/features/invoices/lineImport/analyze';
 
 // Spreadsheet numbers become exact decimal strings; nothing is rounded or converted to money here.
 test('spreadsheet numbers are read exactly, in either thousands style', () => {
@@ -43,9 +44,13 @@ test('a CSV file replaces the blank starter line after review', async ({page}) =
     'Description,Qty,Unit,Unit price,Discount %,Tax %\nBrand identity,1,project,"12,000.00",0,12\nMenu design,2,page,1750,10,12\nTotal,,,15500,,\n')});
   const review = page.getByRole('dialog', {name: 'Review import'});
   await expect(review.getByRole('status')).toHaveText('2 items ready · 1 row skipped');
+  await review.getByText('Columns').click();
   await expect(review.getByRole('combobox', {name: 'Unit price', exact: true})).toHaveValue('3');
-  await review.getByText('Why rows were skipped').click();
-  await expect(review.getByText('Row 4: looks like a total row')).toBeVisible();
+  // The table shows every row in sheet order, including why a row was left out.
+  const table = review.getByRole('region', {name: 'Imported rows'});
+  await expect(table.getByRole('row')).toHaveCount(4);
+  await expect(table.getByRole('row').nth(3)).toContainText('summary row (total or tax)');
+  await expect(table.getByRole('row').nth(1)).toContainText('₱12,000.00');
   await review.getByRole('button', {name: 'Add 2 items'}).click();
   await expect(page.getByText('Added 2 line items')).toBeVisible();
   const lines = page.locator('.lines .row-item');
@@ -63,7 +68,8 @@ test('cells pasted from Google Sheets or Excel are previewed before they are add
   await paste.getByRole('button', {name: 'Preview'}).click();
   const review = page.getByRole('dialog', {name: 'Review import'});
   await expect(review.getByRole('status')).toHaveText('1 item ready');
-  await expect(review.getByRole('list', {name: 'Preview'})).toContainText('Research');
+  await expect(review.getByRole('region', {name: 'Imported rows'})).toContainText('Research');
+  await expect(review.getByRole('region', {name: 'Imported rows'})).toContainText('₱1,250.00');
   await review.getByRole('button', {name: 'Add 1 item'}).click();
   await expect(page.locator('.lines .row-item')).toHaveCount(1);
   await expect(page.locator('.lines .row-item').first()).toContainText('Research');
@@ -76,8 +82,9 @@ test('an Excel workbook is read from its first sheet, skipping the total row', a
   await expect(review).toContainText('line-items.xlsx · Quote');
   await expect(review.getByRole('status')).toHaveText('2 items ready · 1 row skipped');
   // Excel's binary float 0.30000000000000004 is shown the way Excel shows it.
-  await expect(review.getByRole('list', {name: 'Preview'})).toContainText('3 × ₱0.30');
-  await expect(review.getByRole('list', {name: 'Preview'})).toContainText('tax 12%');
+  const table = review.getByRole('region', {name: 'Imported rows'});
+  await expect(table.getByRole('row').filter({hasText: 'Website build'})).toContainText('₱0.30');
+  await expect(table.getByRole('row').filter({hasText: 'Website build'})).toContainText('12%');
 });
 
 test('live spreadsheet connections are shown as not yet available, and bad files are explained', async ({page}) => {
@@ -93,4 +100,73 @@ test('live spreadsheet connections are shown as not yet available, and bad files
   await dialog.locator('input[type=file]').setInputFiles({name: 'fake.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('not a zip')});
   await expect(dialog.getByRole('alert')).toContainText('not an Excel workbook');
   await expect(dialog.getByRole('link', {name: 'Download a sample CSV'})).toHaveAttribute('download', 'vayad-line-items-sample.csv');
+});
+
+// ---- NasrinAI analysis (runs on the device) ----------------------------------------------------
+const QUOTE = [
+  'Invoice for,Haven Coffee', 'Invoice date,14 Dec 2026', 'Due date,13 Jan 2027', '',
+  'Description,Qty,Unit,Unit price,Tax %',
+  'Brand identity,1,project,"₱12,000.00",12', 'Menu design,2,page,"₱1,750.00",12',
+  'Subtotal,,,"₱15,500.00",', 'VAT (12%),,,"₱1,860.00",', 'Total,,,"₱17,360.00",', 'Notes,Thank you for your business',
+].join('\n');
+
+test('analysis finds the table, client, dates, currency and the sheet total without guessing', () => {
+  const rows = parseDelimited(QUOTE);
+  const start = findTableStart(rows);
+  expect(rows[start]?.[0]).toBe('Description');
+  const table = rows.slice(start);
+  const result = toLines(table, guessMapping(table, true), true, 50, start + 1);
+  expect(result.lines).toHaveLength(2);
+  expect(result.skipped.map(s => s.reason)).toEqual(['summary row (total or tax)', 'summary row (total or tax)', 'summary row (total or tax)', 'invoice detail, not an item']);
+  const facts = analyzeSheet(rows, start, result.lines, 3, code => ['PHP', 'USD', 'EUR'].includes(code));
+  expect(facts).toMatchObject({client: 'Haven Coffee', currency: 'PHP', issueDate: '2026-12-14', termsDays: 30, notes: 'Thank you for your business',
+    sheetSubtotal: '15500', sheetTotal: '17360', duplicates: []});
+  const repeated = [...result.lines, result.lines[1]!];
+  expect(analyzeSheet(rows, start, repeated, 3, () => true).duplicates).toEqual(['menu design']);
+  expect(isoDate('03/04/2026')).toBe('');
+  expect(isoDate('13/04/2026')).toBe('2026-04-13');
+  expect(isoDate('46005')).toBe('2025-12-14');
+  expect(sameAmount('17,360.00', '17360')).toBe(true);
+  expect(sameAmount('17,360.01', '17360')).toBe(false);
+});
+
+async function analyze(page: Page, csv: string) {
+  const dialog = await openImport(page);
+  await dialog.locator('input[type=file]').setInputFiles({name: 'quote.csv', mimeType: 'text/csv', buffer: Buffer.from(csv)});
+  await page.getByRole('dialog', {name: 'Review import'}).getByRole('button', {name: /Analyze with NasrinAI/}).click();
+  return page.getByRole('dialog', {name: 'NasrinAI analysis'});
+}
+
+test('NasrinAI drafts the whole invoice from a quote sheet after review', async ({page}) => {
+  const analysis = await analyze(page, QUOTE.replace('Invoice for,Haven Coffee', 'Bill to,Haven Coffee'));
+  await expect(analysis.getByText('Read on this device. Nothing from your sheet is sent anywhere.')).toBeVisible();
+  const findings = analysis.getByRole('list', {name: 'What NasrinAI found'});
+  await expect(findings).toContainText('2 line items ready');
+  await expect(findings).toContainText('Client found: Haven Coffee');
+  await expect(findings).toContainText('Prices are in PHP');
+  // The sheet's own total is compared with the service's calculation, not with browser arithmetic.
+  await expect(findings).toContainText('The sheet’s total, ₱17,360.00, matches Vayad’s calculation.');
+  await expect(analysis.getByLabel('Bill to')).toHaveValue('Haven Coffee');
+  await expect(analysis.getByLabel('Invoice date')).toHaveValue('2026-12-14');
+  await expect(analysis.getByLabel('Payment terms')).toHaveValue('30');
+  await analysis.getByLabel('Bill to').fill('Haven Coffee Co.');
+  await analysis.getByRole('button', {name: 'Create invoice'}).click();
+  await expect(page.getByText('Invoice drafted with 2 items')).toBeVisible();
+  await expect(page.locator('.bill-to')).toContainText('Haven Coffee Co.');
+  await expect(page.locator('.lines .row-item')).toHaveCount(2);
+  await expect(page.getByTestId('quote-total')).toHaveText('₱17,360.00');
+});
+
+test('NasrinAI flags a sheet total that does not match the lines', async ({page}) => {
+  const analysis = await analyze(page, 'Description,Qty,Unit price\nLogo,1,500\nTotal,,900');
+  const findings = analysis.getByRole('list', {name: 'What NasrinAI found'});
+  await expect(findings).toContainText('The sheet says ₱900.00, but these lines total ₱500.00');
+  await expect(findings).toContainText('doesn’t name a client');
+});
+
+test('NasrinAI points out repeated rows that make the totals disagree', async ({page}) => {
+  const analysis = await analyze(page, 'Description,Qty,Unit price\nMenu design,2,1750\nMenu design,2,1750\nTotal,,3500');
+  const findings = analysis.getByRole('list', {name: 'What NasrinAI found'});
+  await expect(findings).toContainText('“menu design” appears more than once at the same price');
+  await expect(findings).toContainText('The sheet says ₱3,500.00, but these lines total ₱7,000.00');
 });

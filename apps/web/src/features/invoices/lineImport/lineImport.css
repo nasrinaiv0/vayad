@@ -34,3 +34,58 @@
 .import-preview-text small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .import-more { color: var(--muted); font-size: var(--label-size); }
 .import-skipped { margin: 8px 0 0; padding-inline-start: 18px; color: var(--text-2); font-size: var(--label-size); display: grid; gap: 4px; }
+
+/* ---- Table view of every imported row ---------------------------------------------------------- */
+.import-table-wrap {
+  max-height: min(42dvh, 320px); overflow: auto; border-radius: var(--radius-md); background: var(--surface);
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+.import-table-wrap:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.import-table { width: 100%; min-width: 600px; border-collapse: separate; border-spacing: 0; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.import-table th {
+  position: sticky; top: 0; z-index: 1; background: var(--surface-2); color: var(--text-2); text-align: start;
+  font-weight: var(--weight-label); font-size: .75rem; padding: 8px 10px; white-space: nowrap;
+}
+.import-table td { padding: 8px 10px; vertical-align: top; border-top: var(--line) solid var(--hairline); color: var(--text); }
+.import-table tbody tr:first-child td { border-top: 0; }
+.import-table .num { text-align: end; white-space: nowrap; }
+.import-table .desc { min-width: 140px; overflow-wrap: anywhere; font-weight: var(--weight-label); }
+.import-table .row-state { width: 28px; text-align: center; color: var(--positive); }
+.import-table .muted { color: var(--muted); font-weight: 400; }
+.import-table tr.is-skipped td { color: var(--muted); }
+.import-table tr.is-skipped .row-state { color: var(--muted); }
+.import-table tr.is-skipped small { display: block; margin-top: 2px; color: var(--warning); font-size: .75rem; }
+.import-table .skipped-cells { display: block; overflow-wrap: anywhere; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.import-table tr.is-over td { color: var(--muted); }
+.import-table tr.is-over .row-state small { color: var(--warning); white-space: nowrap; }
+.import-columns summary { font-weight: var(--weight-label); }
+
+/* ---- NasrinAI entry and analysis ------------------------------------------------------------- */
+.nasrin-card {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 14px; border: 0;
+  border-radius: var(--radius-md); background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--text);
+  font: inherit; text-align: start; cursor: pointer;
+  transition: background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
+}
+.nasrin-card:hover { background: color-mix(in srgb, var(--accent) 26%, var(--surface)); }
+.nasrin-card:active { transform: scale(.99); }
+.nasrin-card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.nasrin-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 12px; background: var(--accent); color: var(--on-accent); }
+.nasrin-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.nasrin-text strong { font-weight: var(--weight-heading); }
+.nasrin-text small { color: var(--text-2); font-size: var(--label-size); line-height: 1.4; }
+
+.analysis-privacy { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-2); font-size: var(--label-size); }
+.analysis-privacy svg { color: var(--accent-text); flex: none; }
+.findings { display: grid; gap: 8px; margin: 0; padding: 12px 14px; list-style: none; border-radius: var(--radius-md); background: var(--surface); }
+.finding { display: flex; align-items: flex-start; gap: 10px; font-size: .875rem; line-height: 1.45; }
+.finding svg { flex: none; margin-top: 2px; }
+.finding.is-positive svg { color: var(--positive); }
+.finding.is-warning svg { color: var(--warning); }
+.finding.is-info svg { color: var(--muted); }
+.finding strong { font-weight: var(--weight-heading); }
+.analysis-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.analysis-fields .span-2 { grid-column: 1 / -1; }
+.analysis-total { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface); font-variant-numeric: tabular-nums; }
+.analysis-total strong { font-size: 1.125rem; font-weight: var(--weight-display); }
+@media (prefers-reduced-motion: reduce) { .nasrin-card, .import-source { transition: none; } }

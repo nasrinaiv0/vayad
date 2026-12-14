@@ -216,3 +216,27 @@ stack. Merge only on green exact-head CI. Reconciliation choices:
 
 Still open after the merge: CX25, CX22, CX27, production backup and restore rehearsal, provider keys. No production
 SQL or migration has been applied.
+
+## 14 Dec — NasrinAI import analysis (Claude)
+
+Owner request: let NasrinAI analyse imported spreadsheet data, create the invoice, and preview the import as a
+table. Built on branch `claude/ecstatic-maxwell-bxz9xv` from `main` at `9002f74`.
+
+- **Table view:** the review step lists every source row in sheet order. Ready rows show description, quantity,
+  unit, unit price, discount and tax; skipped rows show their cells and the reason. Row numbers match the sheet.
+  Column mapping sits under "Columns", open automatically when no price column is found.
+- **NasrinAI analysis** (`lineImport/analyze.ts`, `ImportAnalysis.tsx`) runs only on the device: no sheet data
+  leaves the browser. It finds:
+  - the line-item table below any title rows;
+  - the client ("Bill to", "Invoice for", "Client" …), invoice date, due date or terms, notes and currency;
+  - duplicates, missing descriptions and zero prices.
+
+  It never guesses an ambiguous date such as 03/04/2026. The sheet's own Total or Subtotal row is compared with the
+  `/api/v1/draft/invoice-totals` result by exact decimal equality; the browser does no money arithmetic. The person
+  edits every field, then "Create invoice" replaces the draft's details and items.
+- **New for Codex (CX29): model-powered analysis.** The assistant backend deliberately sends only static help topics
+  to the model (CX2). Sending customer spreadsheets to a model needs your design and owner approval:
+  - data minimisation (for example, column titles plus a few redacted sample rows);
+  - consent wording and zero-data-retention routing;
+  - structured output validated against the same `DraftedInvoice` shape;
+  - per-workspace quotas, and no automatic creation without review.
