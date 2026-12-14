@@ -1,13 +1,14 @@
 name: CX13 isolated forward migration
 on:
   pull_request:
-    branches: [claude/email-connections-production]
+    branches: [main, claude/email-connections-production]
     paths:
-      - 'tools/prepare_cx13_migrations.py'
+      - 'tools/verify_cx13_migrations.py'
+      - 'services/api/**'
       - 'supabase/**'
       - '.github/workflows/cx13-forward-migration.yml'
   push:
-    branches: [codex/cx13-forward-development]
+    branches: [main]
 permissions:
   contents: read
 concurrency:
@@ -22,18 +23,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Install checksum-pinned CLI without linking to a project
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location --proto '=https' --max-time 90 -o "$RUNNER_TEMP/supabase-cli.tar.gz" https://github.com/supabase/cli/releases/download/v2.81.3/supabase_linux_amd64.tar.gz
-          printf '%s  %s\n' 2938de97c4ee1d15de4affe9bfdac3dd665bc57d264f69101482133798f40e0a "$RUNNER_TEMP/supabase-cli.tar.gz" | sha256sum -c -
-          mkdir "$RUNNER_TEMP/cx13-cli"
-          tar -xzf "$RUNNER_TEMP/supabase-cli.tar.gz" -C "$RUNNER_TEMP/cx13-cli" supabase
-          "$RUNNER_TEMP/cx13-cli/supabase" --version
-          "$RUNNER_TEMP/cx13-cli/supabase" migration new --help
-      - name: Generate exact migration candidates in a disposable directory
-        run: python3 tools/prepare_cx13_migrations.py --cli "$RUNNER_TEMP/cx13-cli/supabase" --output "$RUNNER_TEMP/cx13-generated"
+      - name: Verify immutable tracked CX13 migration identities
+        run: python3 tools/verify_cx13_migrations.py
       - name: Clean install and synthetic 019 backup upgrade
         shell: bash
         run: |
@@ -43,7 +34,7 @@ jobs:
           sql() { sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d "$1" < "$2"; }
           sudo -u postgres createdb vayad_cx13_clean
           sql vayad_cx13_clean supabase/tests/bootstrap.sql
-          for file in supabase/migrations/*.sql "$RUNNER_TEMP/cx13-generated"/supabase/migrations/*.sql; do
+          for file in supabase/migrations/*.sql; do
             sql vayad_cx13_clean "$file"
           done
           sql vayad_cx13_clean supabase/tests/cx13-forward-objects.sql
@@ -57,7 +48,7 @@ jobs:
           sha256sum "$RUNNER_TEMP/cx13-synthetic.dump"
           sudo -u postgres createdb vayad_snapshot_rehearsal
           sudo -u postgres pg_restore --exit-on-error -d vayad_snapshot_rehearsal < "$RUNNER_TEMP/cx13-synthetic.dump"
-          for file in supabase/migrations/20261209002[0-2]_*.sql supabase/migrations/202612130023_*.sql "$RUNNER_TEMP/cx13-generated"/supabase/migrations/*.sql; do
+          for file in supabase/migrations/20261209002[0-2]_*.sql supabase/migrations/202612130023_*.sql supabase/migrations/*_cx13_*.sql; do
             sql vayad_snapshot_rehearsal "$file"
           done
           sql vayad_snapshot_rehearsal supabase/tests/cx13-forward-objects.sql
@@ -83,9 +74,7 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-reassignment.sql
           uv run --locked python -m tools.verify_group_collection --controls
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-result.sql
-      - name: Record candidate SQL identities after all checks
+      - name: Verify tracked SQL identities after all checks
         run: |
           set -euo pipefail
-          for file in "$RUNNER_TEMP/cx13-generated"/supabase/migrations/*.sql; do
-            printf 'CX13_GENERATED %s %s\n' "$(basename "$file")" "$(git hash-object "$file")"
-          done
+          python3 tools/verify_cx13_migrations.py

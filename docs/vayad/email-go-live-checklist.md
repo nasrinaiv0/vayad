@@ -48,7 +48,7 @@ Production database changes need your explicit authorization. Codex applies, in 
 Supabase project only:
 
 1. Pending prerequisites the mail proposals rely on: `vayad_private.require_draft_session` comes from
-   `supabase/proposals/complete-draft-storage.sql` (with `draft-market-currencies.sql` before it), applied
+   `supabase/migrations/20261214043845_cx13_complete_draft_storage.sql` (with the preceding tracked currency migration), applied
    in the CI rehearsal order in `.github/workflows/invoice-foundation.yml`.
 2. `supabase/proposals/mail-oauth-state.sql`, then `supabase/proposals/mail-credential-vault.sql`, then
    `supabase/proposals/mail-connections.sql`.

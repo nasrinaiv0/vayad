@@ -225,7 +225,7 @@ approval, scheduling, delivery and settled balances.
 
 Apply 019 after 017 and 018 on a disposable or separately authorized database.
 Apply the existing complete-draft session helper, invoice corrections, and collection
-enrollment proposals before group-collection-discovery.sql. That proposal shares the
+enrollment migrations before the tracked group discovery migration. That migration shares the
 same assignment and queue writer with manual enrollment. It adds a mandatory check at
 the existing database claim boundary, including for older collection worker binaries.
 
@@ -266,7 +266,7 @@ changes. Preserve approvals, jobs and timeline records during recovery.
 Migration 019 and the dependent proposal SHA-256:
 
     d226945069be41d798ccff128d7fae69a79efbae1276a72367d1b1e596d1d02c  202612090019_group_collection_workflows.sql
-    92dc5305f6e5cef6932f398c58d932eb7f70f3d81491d45a8298fe74c43175fb  group-collection-discovery.sql
+    92dc5305f6e5cef6932f398c58d932eb7f70f3d81491d45a8298fe74c43175fb  20261214043850_cx13_group_collection_discovery.sql
 
 ### Isolated settlement
 
