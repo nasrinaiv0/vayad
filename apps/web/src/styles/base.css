@@ -12,11 +12,12 @@ body {
 /* Status messages take real space and collapse to zero when there is nothing to announce. */
 #root > .app-header { grid-row: 1; }
 #root > .offline { grid-row: 2; }
-/* Full-screen pages pin their own title row at the top, so the offline notice floats above the
-   bottom edge there instead of pushing that row down. */
-#root:has(> main.full-screen) > .offline {
+/* Settings pins its back row at the top, so there the offline notice floats above the bottom edge
+   instead of pushing that row down. It is a status, not a control: taps pass through to the page.
+   Onboarding keeps the notice in flow so it never covers the floating Continue button. */
+#root:has(> main.full-screen .settings) > .offline {
   position: fixed; z-index: 40; inset-inline: 0; margin-inline: auto; width: max-content; max-width: calc(100% - 24px);
-  bottom: calc(12px + env(safe-area-inset-bottom));
+  bottom: calc(12px + env(safe-area-inset-bottom)); pointer-events: none;
 }
 #root > .toasts { grid-row: 3; }
 #root > :is(.signin-celebration, .dialog-wait) { grid-row: 4; }
