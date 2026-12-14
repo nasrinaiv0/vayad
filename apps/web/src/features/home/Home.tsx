@@ -2,7 +2,7 @@ import type {CSSProperties, ReactNode} from 'react';
 import {useState} from 'react';
 import {CalendarClock, ChevronDown, Clock, FileText, LayoutGrid, Layers, Palette, Plus, TrendingDown, TrendingUp, Users} from 'lucide-react';
 import {Aries} from '../../Aries';
-import {EmptyState, ErrorState, FictionalLabel, Icon, Kpi, PageHeader, SectionHeader} from '../../components/ui/primitives';
+import {EmptyState, ErrorState, Icon, Kpi, PageHeader, SectionHeader} from '../../components/ui/primitives';
 import {formatBasisPoints, formatInstant, formatMinor, formatToday} from '../../lib/format';
 import type {Route} from '../../lib/router';
 import {primaryTotals, useWorkspaceData, type DemoWorkspace} from '../../lib/workspace';
@@ -18,21 +18,20 @@ interface HomeProps {
   owner: string | null;
   onSignIn: () => void;
   demoActive: boolean;
-  workspaceLabel: string;
-  onSwitchWorkspace: () => void;
   onNewInvoice: () => void;
   onOpen: (route: Route) => void;
 }
 
-export function Home({owner, onSignIn, demoActive, workspaceLabel, onSwitchWorkspace, onNewInvoice, onOpen}: HomeProps) {
-  const switcher = <button type="button" className="workspace-switch" onClick={onSwitchWorkspace} aria-haspopup="dialog">{workspaceLabel}<Icon as={ChevronDown} size={16}/></button>;
+// Home keeps its header to the title and one action (owner direction): the workspace is switched from
+// the profile button, and sample data is marked inside the totals card instead of a separate row.
+export function Home({owner, onSignIn, demoActive, onNewInvoice, onOpen}: HomeProps) {
   const {state, retry, capabilities} = useWorkspaceData();
   const personal = !!owner && !demoActive;
   const newButton = <button type="button" className="button primary" onClick={onNewInvoice}><Icon as={Plus} size={18}/>New invoice</button>;
   const resume = <DraftInProgress onOpen={() => onOpen({view: 'invoice-editor'})}/>;
   if (personal && capabilities?.personal_summary_configured === true) {
     return <section className="home">
-      <PageHeader title="Home" subtitle={switcher} action={newButton}/>
+      <PageHeader title="Home" action={newButton}/>
       {resume}
       <DraftSummary owner={owner} onSignIn={onSignIn} onSaved={() => onOpen({view: 'invoices'})}/>
       <QuickStart personal onOpen={onOpen}/>
@@ -40,7 +39,7 @@ export function Home({owner, onSignIn, demoActive, workspaceLabel, onSwitchWorks
   }
   if (!demoActive || state.status === 'empty') {
     return <section aria-labelledby="home-title" className="home">
-      <PageHeader title="Home" subtitle={switcher}/>
+      <PageHeader title="Home"/>
       {resume}
       <div className="card welcome">
         <div className="welcome-copy">
@@ -57,15 +56,15 @@ export function Home({owner, onSignIn, demoActive, workspaceLabel, onSwitchWorks
   }
   if (state.status === 'loading') {
     return <section aria-label="Overview loading" className="home">
-      <PageHeader title="Home" subtitle={switcher}/>
+      <PageHeader title="Home"/>
       <HomeSkeleton/>
     </section>;
   }
-  if (state.status === 'error') return <section className="home"><PageHeader title="Home" subtitle={switcher}/><ErrorState message={state.message} onRetry={retry}/></section>;
-  return <Overview data={state.data} switcher={switcher} newButton={newButton} resume={resume} onOpen={onOpen}/>;
+  if (state.status === 'error') return <section className="home"><PageHeader title="Home"/><ErrorState message={state.message} onRetry={retry}/></section>;
+  return <Overview data={state.data} newButton={newButton} resume={resume} onOpen={onOpen}/>;
 }
 
-function Overview({data, switcher, newButton, resume, onOpen}: {data: DemoWorkspace; switcher: ReactNode; newButton: ReactNode; resume: ReactNode; onOpen: (route: Route) => void}) {
+function Overview({data, newButton, resume, onOpen}: {data: DemoWorkspace; newButton: ReactNode; resume: ReactNode; onOpen: (route: Route) => void}) {
   const totals = primaryTotals(data);
   const [period, setPeriod] = useState<'all' | '30d'>('all');
   const [preferences] = usePreferences();
@@ -77,14 +76,14 @@ function Overview({data, switcher, newButton, resume, onOpen}: {data: DemoWorksp
   const currency = totals.currency;
   const trend = totals.trend_bp;
   return <section aria-labelledby="overview-title" className="home">
-    <PageHeader title="Home" subtitle={switcher} meta={<FictionalLabel/>} action={newButton}/>
+    <PageHeader title="Home" action={newButton}/>
     <p className="visually-hidden">As of {formatToday(data.as_of, data.timezone)}</p>
     <h2 id="overview-title" className="visually-hidden">Workspace summary</h2>
     {resume}
     <div className="home-grid">
       <article className="card total" aria-label="Total collected">
         <div className="total-head">
-          <span className="kpi-label">Total collected</span>
+          <span className="kpi-label">Total collected <span className="sample-tag" title="Values come from the demo engine with fictional clients">Sample<span className="visually-hidden"> · fictional sample data</span></span></span>
           <label className="period"><span className="visually-hidden">Period</span>
             <select value={period} onChange={e => setPeriod(e.target.value === '30d' ? '30d' : 'all')}>
               <option value="all">All time</option><option value="30d">Last 30 days</option>

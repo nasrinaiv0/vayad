@@ -205,7 +205,6 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     ? {title: data?.workspace_name ?? 'Horizon', subtitle: 'Business workspace', brand: false, synced: false}
     : user ? {title: profileName || user.email || 'Personal', subtitle: 'Personal workspace', brand: false, synced: true}
     : {title: 'Vayad', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
-  const workspaceLabel = demoActive ? 'Business workspace' : user ? 'Personal workspace' : 'Guest workspace';
 
   function quick(action: QuickAction) {
     if (action === 'invoice') startDraft('blank');
@@ -228,7 +227,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       view = <Landing signIn={route.view === 'signin'} signedIn={!!user} onNewInvoice={() => startDraft('blank')}/>;
       break;
     case 'automation': view = <Automation owner={demoActive ? null : user?.id ?? null} onOpen={open}/>; break;
-    case 'home': view = <Home owner={demoActive ? null : user?.id ?? null} onSignIn={() => setAccount('signin')} demoActive={demoActive} workspaceLabel={workspaceLabel} onSwitchWorkspace={() => setAccount('switch')} onNewInvoice={() => startDraft('blank')} onOpen={open}/>; break;
+    case 'home': view = <Home owner={demoActive ? null : user?.id ?? null} onSignIn={() => setAccount('signin')} demoActive={demoActive} onNewInvoice={() => startDraft('blank')} onOpen={open}/>; break;
     case 'invoices': view = <InvoiceList key={listVisit} filter={route.filter} position={invoiceList} demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
     case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={!demoActive}
       onRecurring={id => { setRecurringSourceId(id); open({view:'settings', section:'recurring'}); }}/>; break;

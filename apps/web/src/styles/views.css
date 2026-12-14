@@ -308,6 +308,11 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .bill-to-text span { color: var(--muted); font-size: 0.75rem; }
 .lines-block { display: grid; gap: 8px; }
 .lines-block .block-title { margin: 6px 0 0; }
+/* "Add line item" stays the main action; Import sits beside it as a quieter companion. */
+.line-actions { display: flex; gap: var(--space-2); }
+.line-actions > .button.dashed { flex: 1; }
+.line-actions > .button.import { flex: none; }
+@media (max-width: 359px) { .line-actions > .button.import span { display: none; } }
 .lines { padding: 4px 14px; }
 .lines .row { min-height: 56px; }
 .line-total-row { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-2); }

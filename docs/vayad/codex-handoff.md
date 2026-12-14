@@ -200,6 +200,19 @@ stack. Merge only on green exact-head CI. Reconciliation choices:
 - **Compact, fluid landing controls (owner, 14 Dec):** "Sign in" is a 34–40px pill and the hero actions are 40–48px.
   Labels and sizes use `clamp()` against the viewport, with label floors of 13–14px. An invisible `::after` keeps
   every tap target at 44px or more.
+- **Line-item import (owner, 14 Dec):** the editor has an "Import" button next to "Add line item"
+  (`features/invoices/lineImport/`). It reads CSV/TSV and Excel `.xlsx` files (first sheet, no third-party
+  library; inflated size capped at 24 MB, files at 2 MB). It also reads cells pasted from Google Sheets or Excel.
+  Values stay exact decimal strings; total, subtotal and invalid rows are skipped with a reason. The review step maps
+  columns before anything is added, and the service still calculates totals.
+  **New for Codex (CX28): live spreadsheet connections.** The dialog lists Google Sheets and Microsoft Excel
+  (OneDrive) as "Needs setup". To switch them on: server-side OAuth with Google (`spreadsheets.readonly` or Drive
+  file picker) and Microsoft Graph (`Files.Read`), tokens in the existing AES-GCM vault, a read-only endpoint that
+  returns rows as `string[][]` for the existing review step, per-workspace isolation and rate limits. The provider
+  keys need owner approval.
+- **Home header (owner, 14 Dec):** Home shows only the title and "New invoice". The workspace switch stays on the
+  profile button. Sample figures carry a small "Sample" tag inside the Total collected card instead of a separate
+  "Fictional sample data" row.
 
 Still open after the merge: CX25, CX22, CX27, production backup and restore rehearsal, provider keys. No production
 SQL or migration has been applied.

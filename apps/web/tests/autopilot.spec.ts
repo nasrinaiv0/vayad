@@ -39,7 +39,9 @@ test('overview figures come from the API, not the design mock-ups', async ({page
   const card = page.getByRole('article', {name: 'Total collected'});
   await expect(card).toBeVisible();
   await expect(card).not.toContainText('128,450');
-  await expect(page.getByText('Fictional sample data').first()).toBeVisible();
+  // Demo figures stay marked as sample data, inside the card rather than in a header row.
+  await expect(card.locator('.sample-tag')).toHaveText(/Sample/);
+  await expect(card.locator('.sample-tag')).toBeVisible();
   const api = await (await page.request.get('/api/v1/demo/workspace')).json();
   const collected = api.totals[0].collected_minor / 100;
   await expect(card).toContainText('₱' + collected.toLocaleString('en-US', {minimumFractionDigits: 2}));

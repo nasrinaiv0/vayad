@@ -58,6 +58,18 @@ export function addDays(iso: string, days: number): string {
   return value.toISOString().slice(0, 10);
 }
 
+/** True when the draft holds only the untouched starter line, which an import should replace. */
+export function isBlankDraftLine(lines: readonly DraftLine[]): boolean {
+  const [only] = lines;
+  return lines.length === 1 && !!only && !only.description && only.quantity === '1' && !only.unit &&
+    /^0(\.0+)?$/.test(only.unit_price) && only.discount_percent === '0' && only.tax_percent === '0' && !only.discount_amount && !only.tax_inclusive;
+}
+
+/** Room left for imported lines, counting a lone blank starter line as free. */
+export function importRoom(lines: readonly DraftLine[]): number {
+  return MAX_LINES - (isBlankDraftLine(lines) ? 0 : lines.length);
+}
+
 function blankLine(id: number, currency: DraftCurrency): DraftLine {
   const digits = currencyDigits(currency) ?? 2;
   const unit_price = digits ? '0.' + '0'.repeat(digits) : '0';
@@ -164,6 +176,8 @@ interface DraftContextValue {
   update: (patch: Partial<Omit<Draft, 'lines'>>) => void;
   updateLine: (id: number, patch: Partial<Omit<DraftLine, 'id'>>) => void;
   addLine: () => number;
+  /** Adds imported lines, replacing a single untouched blank line, up to the line limit. */
+  importLines: (lines: ReadonlyArray<Omit<DraftLine, 'id'>>) => void;
   removeLine: (id: number) => void;
   replace: (next: Draft) => void;
   remember: (next: Draft) => boolean;
@@ -238,6 +252,11 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     setDraft(old => old.lines.length >= MAX_LINES ? old : {...old, lines: [...old.lines, blankLine(id, old.currency)]});
     return id;
   }, []);
+  const importLines = useCallback((incoming: ReadonlyArray<Omit<DraftLine, 'id'>>) => setDraft(old => {
+    const kept = isBlankDraftLine(old.lines) ? [] : old.lines;
+    const fresh = incoming.slice(0, MAX_LINES - kept.length).map(line => ({...line, id: nextId.current++}));
+    return fresh.length ? {...old, lines: [...kept, ...fresh]} : old;
+  }), []);
   const removeLine = useCallback((id: number) => setDraft(old => old.lines.length <= 1 ? old : {...old, lines: old.lines.filter(line => line.id !== id)}), []);
   const replace = useCallback((next: Draft) => setDraft({...next, lines: next.lines.map(line => ({...line, id: nextId.current++}))}), []);
   const reset = useCallback(() => setDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), lines: [blankLine(nextId.current++, prefs.homeCurrency)]}), [prefs.homeCurrency, prefs.paymentTermsDays]);
@@ -308,9 +327,9 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
-    draft, dirty: isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, removeLine, replace, remember, forgetCurrentDraft, reset,
+    draft, dirty: isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, replace, remember, forgetCurrentDraft, reset,
     clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo,
-  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, removeLine, replace, remember, forgetCurrentDraft, reset, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
+  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, replace, remember, forgetCurrentDraft, reset, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 

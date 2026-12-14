@@ -59,6 +59,11 @@
   display: inline-flex; width: fit-content; align-items: center; gap: 6px; margin-top: 2px; padding: 2px 8px;
   border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-2); font-size: max(11px, .6875rem); font-weight: 600;
 }
+/* Marks demo figures inside their own card, so Home needs no separate disclosure row. */
+.sample-tag {
+  display: inline-block; margin-inline-start: 6px; padding: 1px 7px; border-radius: var(--radius-pill); vertical-align: 1px;
+  background: var(--surface-2); color: var(--text-2); font-size: max(10.5px, .65625rem); font-weight: 650; letter-spacing: .01em;
+}
 .notice-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .notice-card p { color: var(--text-2); font-size: 0.875rem; max-width: 60ch; }
 
