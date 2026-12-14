@@ -46,7 +46,7 @@
 }
 .intro-chip, .intro-halo { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; border-radius: 13px; }
 .intro-chip {
-  display: grid; place-items: center; background: var(--surface); border: var(--line) solid var(--hairline-strong); box-shadow: var(--shadow-float);
+  display: grid; place-items: center; background: var(--surface); border: var(--line) solid transparent; box-shadow: var(--shadow-float);
   color: var(--text); opacity: 0; scale: 0;
   animation: chip-zoom 560ms cubic-bezier(.2, 1.55, .35, 1) var(--at) forwards, chip-counter 4s cubic-bezier(.3, .1, .3, 1) 900ms both;
 }

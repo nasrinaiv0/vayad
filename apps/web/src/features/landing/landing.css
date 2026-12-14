@@ -69,7 +69,7 @@
 .access-main { display: grid; justify-items: center; align-content: center; gap: 16px; min-height: calc(100dvh - 100px); padding: 30px 0; }
 .access-panel {
   box-sizing: border-box; width: min(100%, 430px); background: var(--surface); color: var(--text); text-align: start; padding: 0 clamp(16px, 4vw, 36px) 16px;
-  border: 1px solid var(--hairline); box-shadow: var(--shadow-float); border-radius: 28px;
+  border: 1px solid transparent; box-shadow: var(--shadow-float); border-radius: 28px;
 }
 .access-panel h1 { text-align: center; margin: 0 0 24px; font-size: 1.75rem; font-weight: 850; letter-spacing: -.045em; }
 .access-aries { margin: -38px auto 12px; object-fit: contain; }

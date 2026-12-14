@@ -43,7 +43,7 @@
 .premium-track { display: flex; width: max-content; animation: premium-drift 36s linear infinite; }
 .premium-track[data-row='1'] { animation-direction: reverse; animation-duration: 42s; }
 .premium-track ul { display: flex; gap: 8px; padding-inline-end: 8px; }
-.premium-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; border: var(--line) solid var(--hairline-strong); background: var(--surface); color: var(--text); font-size: 0.8125rem; font-weight: 500; white-space: nowrap; }
+.premium-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; border: var(--line) solid transparent; background: var(--surface); color: var(--text); font-size: 0.8125rem; font-weight: 500; white-space: nowrap; }
 .premium-chip svg { color: var(--accent-text); }
 @keyframes premium-drift { to { transform: translateX(-50%); } }
 .premium-marquee:hover .premium-track { animation-play-state: paused; }
@@ -62,7 +62,7 @@
 .premium-design { display: grid; gap: 4px; scroll-snap-align: start; }
 .premium-design-paper {
   display: block; border-radius: 8px; overflow: hidden; background: #fbfaf6;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .16), 0 0 0 0.5px var(--hairline-strong);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .16);
   transition: transform .25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .premium-design:hover .premium-design-paper { transform: translateY(-4px); }
@@ -86,7 +86,7 @@
 .premium-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 10px; }
 .premium-plan {
   position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 96px; padding: 20px 10px 14px;
-  border: 1.5px solid var(--hairline-strong); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); text-align: center; cursor: pointer;
+  border: 1.5px solid transparent; border-radius: var(--radius-lg); background: var(--surface); color: var(--text); text-align: center; cursor: pointer;
   transition: border-color .18s ease, transform .18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .premium-plan:active { transform: scale(0.98); }

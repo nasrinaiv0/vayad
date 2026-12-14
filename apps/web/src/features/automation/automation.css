@@ -14,7 +14,7 @@
 .automation-page .flow-preview .segmented button[aria-checked=true] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px var(--hairline-strong); }
 .flow-canvas {
   --connector: color-mix(in srgb,var(--text-2) 34%,transparent);
-  padding: clamp(14px,2vw,28px); background: var(--surface-2); border: 1px solid var(--hairline);
+  padding: clamp(14px,2vw,28px); background: var(--surface-2); border: 1px solid transparent;
   border-radius: var(--radius-lg); background-image: radial-gradient(var(--hairline-strong) .8px, transparent .9px); background-size: 16px 16px;
 }
 .flow-title h2 { font-weight: 800; font-size: 1.25rem; overflow-wrap: anywhere; }
@@ -22,7 +22,7 @@
 .flow-path, .flow-branches > div { display: grid; justify-items: center; align-content: start; gap: 20px; grid-template-columns: minmax(0,1fr); }
 .flow-node {
   position: relative; text-align: start; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; width: min(100%,25rem);
-  background: var(--surface); border-radius: 16px; border: 1px solid var(--hairline-strong); padding: 13px 14px;
+  background: var(--surface); border-radius: 16px; border: 1px solid transparent; padding: 13px 14px;
   box-shadow: 0 2px 4px var(--hairline); transition: transform var(--dur-fast), box-shadow var(--dur-fast);
 }
 .flow-node:hover { box-shadow: 0 4px 12px var(--hairline-strong); transform: translateY(-1px); }

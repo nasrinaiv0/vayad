@@ -1,14 +1,16 @@
 import {test, expect} from '@playwright/test';
 
 test('a screen whose code fails to load shows a recoverable message instead of a blank page', async ({page}) => {
+  // Block the Help screen's code from the first request, so no earlier fetch can satisfy it.
+  let blocked = true;
+  await page.route(url => url.pathname.includes('/features/help/'), route => blocked ? route.abort() : route.continue());
   await page.goto('/#home');
   await expect(page.getByRole('main')).toBeVisible();
-  await page.route('**/features/help/Help.tsx*', route => route.abort());
   await page.evaluate(() => { location.hash = '#help'; });
   const failure = page.getByRole('alert').filter({hasText: 'This didn’t load'});
   await expect(failure).toBeVisible();
   await expect(failure.getByRole('button', {name: 'Reload'})).toBeVisible();
-  await page.unroute('**/features/help/Help.tsx*');
+  blocked = false;
   await failure.getByRole('button', {name: 'Reload'}).click();
   await expect(page.getByRole('heading', {level: 1}).first()).toBeVisible();
 });

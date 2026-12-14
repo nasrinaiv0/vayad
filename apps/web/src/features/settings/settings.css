@@ -3,17 +3,17 @@
   --bar-bleed: var(--gutter); margin-block-start: -2px; background: var(--canvas); border-radius: 0;
 }
 .settings-index { max-width: 68rem; }
-.settings-header .search-field { background: var(--surface); column-gap: 10px; border: 1px solid var(--hairline); }
+.settings-header .search-field { background: var(--surface); column-gap: 10px; border: 1px solid transparent; }
 .settings-header .search-field > svg { display: block; }
 .settings-index .settings-group { align-content: start; min-width: 0; }
 .settings-index .settings-group h2 { font-weight: 750; scroll-margin-block: 5.5rem; }
-.settings-index .grouped { border-color: var(--hairline); }
+.settings-index .grouped { border-color: transparent; }
 .settings-index .grouped-row { gap: 12px; }
 .settings-index .grouped-icon { color: var(--text-2); }
 .settings-index .grouped li + li { border-top: 1px solid var(--hairline); }
 .settings-jump { display: flex; flex-wrap: wrap; gap: 8px; }
 .settings-jump button {
-  border: 1px solid var(--hairline); background: var(--surface); color: var(--text-2);
+  border: 1px solid transparent; background: var(--surface); color: var(--text-2);
   border-radius: var(--radius-pill); padding: 8px 14px; font-size: .875rem; font-weight: 700; min-height: 44px;
 }
 .settings-jump button:hover { background: var(--surface-2); }
