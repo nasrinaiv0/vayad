@@ -175,9 +175,11 @@ stack. Merge only on green exact-head CI. Reconciliation choices:
   down. The fix is the fixed-position `.offline` rule in `base.css` for full-screen views.
 
 - **UI and design come from Codex (owner, 14 Dec).** The merged tree uses Codex's #26 stylesheets unchanged.
-  Claude's earlier border removals (fields, picker, invoice paper, dark chips, follow-up, onboarding inputs) and the
-  460px composer width were reverted to Codex's values, and the composer-width test was removed. Codex decides how
-  the owner's earlier "no borders" and composer-width directions apply in its design. Claude's only remaining style
+  Claude's earlier border removals (fields, picker, invoice paper, dark chips, follow-up, onboarding inputs) were
+  reverted to Codex's values; Codex decides how the owner's earlier "no borders" direction applies in its design.
+- **Composer width (owner, 14 Dec, kept):** the composer must match the dock width. `shell.css` keeps the shared
+  `--bottom-width: min(100%, 460px)` for `.composer-wrap` and `.dock`; `production-readiness.spec.ts` enforces it at
+  320, 390, 834 and 1440px. Preserve this in any restyle. Claude's other style
   additions: `.load-failed` (new load-error screen), the full-screen `.offline` position fix, and `mail.css` for the
   email screens, which #26 has no design for. Codex may restyle any of them.
 
