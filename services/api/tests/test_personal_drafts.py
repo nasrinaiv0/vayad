@@ -234,3 +234,44 @@ def test_personal_summary_rejects_corrupt_and_double_counted_amounts() -> None:
     ):
         with pytest.raises(ValidationError):
             draft_persistence.PersonalCurrencySummary.model_validate(data)
+
+
+def _principal(premium: bool) -> auth.VerifiedPrincipal:
+    return auth.VerifiedPrincipal(subject="11111111-1111-4111-8111-111111111111",
+                                  workspace="personal:11111111-1111-4111-8111-111111111111", premium=premium,
+                                  role="owner", session_id="22222222-2222-4222-8222-222222222222", assurance="aal1")
+
+
+def test_premium_designs_are_saved_only_for_a_plan_that_includes_them(
+    api: tuple[TestClient, dict[str, str], Mock], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from services.api.designs import BUILT_IN
+    client, headers, _ = api
+    body = payload() | {"presentation": {"design": BUILT_IN["minimal"].model_dump(mode="json")}}
+    save = Mock(side_effect=lambda _db, *, principal, draft_id, content: create_snapshot(content))
+    monkeypatch.setattr(personal_drafts, "save_personal_draft", save)
+    # Today no verified account has a plan: the design is refused before storage is touched.
+    refused = client.post(PATH, json=body, headers=headers)
+    assert refused.status_code == 403
+    assert refused.json() == {"detail": "Active premium subscription required for the selected design"}
+    save.assert_not_called()
+    # The standard invoice (no design) still saves.
+    assert client.post(PATH, json=payload(), headers=headers).status_code == 200
+    # A plan that includes premium designs can save one.
+    app.dependency_overrides[personal_drafts.require_owner] = lambda: _principal(premium=True)
+    try:
+        allowed = client.post(PATH, json=body, headers=headers)
+    finally:
+        app.dependency_overrides.pop(personal_drafts.require_owner, None)
+    assert allowed.status_code == 200
+    assert allowed.json()["snapshot"]["content"]["presentation"]["design"]["name"] == "Minimal Luxe"
+
+
+def test_capabilities_report_premium_designs_only_from_a_verified_plan(
+    api: tuple[TestClient, dict[str, str], Mock], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, headers, _ = api
+    assert client.get("/api/v1/capabilities").json()["premium_designs"] is False
+    assert client.get("/api/v1/capabilities", headers=headers).json()["premium_designs"] is False
+    monkeypatch.setattr(auth, "principal", lambda _request: _principal(premium=True))
+    assert client.get("/api/v1/capabilities", headers=headers).json()["premium_designs"] is True

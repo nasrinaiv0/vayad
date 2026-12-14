@@ -269,3 +269,24 @@ Frontend (this branch):
 3. Retire the catalog API (`/api/v1/templates*`, `designs.json`, manifest policy) with a compatible path for
    drafts that hold `catalog_template`, including migration and PDF fallback.
 4. Billing and entitlement (CX1) decide who is premium.
+
+## 14 Dec — Owner override: Claude covers Codex's lane for CX30 (temporary)
+
+Owner instruction: "override codex responsibility for now only". For this PR, Claude implemented the CX30 server parts
+normally owned by Codex. This is a temporary reassignment, not a change to the charter. Codex should review these
+changes independently.
+
+- `GET /api/v1/capabilities` reports `premium_designs` from the caller's verified principal (`VerifiedPrincipal.premium`).
+  Anonymous callers and accounts without a plan get `false`. `auth.verify` still sets `premium=False` for everyone until
+  billing (CX1) exists.
+- `POST /api/v1/personal/drafts/{id}` refuses `presentation.design` with 403 ("Active premium subscription required for
+  the selected design") unless the principal is premium. This check runs before storage. PDF export already refused it.
+- The editor drops a locked design from snapshots before save and export, so earlier drafts are not rejected.
+- OpenAPI contract and TS types are regenerated. Tests are in `services/api/tests/test_personal_drafts.py`.
+
+Still open for Codex:
+- Send the bearer token on the capabilities request once plans exist. The browser fetch is anonymous today, which is
+  correct while no account is premium.
+- Retire the catalog API with a compatible path for drafts that hold `catalog_template`.
+- Billing.
+- Independent review of this server change.

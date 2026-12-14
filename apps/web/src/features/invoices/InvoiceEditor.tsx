@@ -64,7 +64,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const {state: profileState} = useProfile();
   const profile = personalBranding && profileState.status === 'ready' ? profileState.profile : null;
   const template = catalogTemplateFor(draft);
-  const sourceFields: SnapshotFields = draft.snapshot ?? {
+  const baseFields: SnapshotFields = draft.snapshot ?? {
     sender: {...emptyParty, name: profile?.name || sellerName, address: profile?.address ?? '',
       email: profile?.email ?? '', phone: profile?.phone ?? '', tax_id: profile?.taxId ?? '', website: profile?.website ?? ''},
     presentation: {sender_label: profile?.name || sellerName, tagline: profile?.tagline ?? '',
@@ -74,6 +74,10 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
       profile.accountNumber && 'Account no.: ' + profile.accountNumber,
     ].filter(Boolean).join('\n') || null : null,
   };
+  // A premium design is shown, saved and exported only on a plan that includes it; the service refuses
+  // it otherwise, so a design captured earlier in a saved snapshot is dropped here rather than rejected.
+  const sourceFields: SnapshotFields = !premium && baseFields.presentation?.design
+    ? {...baseFields, presentation: {...baseFields.presentation, design: null}} : baseFields;
   const fields: SnapshotFields = template ? {...sourceFields, presentation: {
     sender_label: sellerName, tagline: '', ...sourceFields.presentation, design: null,
     catalog_template: {id: template.id, orientation: template.orientation},

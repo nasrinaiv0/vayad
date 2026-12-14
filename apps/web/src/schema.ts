@@ -205,7 +205,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Capabilities */
+        /**
+         * Capabilities
+         * @description Report deployment availability; premium_designs reflects the caller's verified plan, if any.
+         */
         get: operations["getCapabilities"];
         put?: never;
         post?: never;
@@ -816,6 +819,11 @@ export interface components {
              * @default false
              */
             personal_summary_configured: boolean;
+            /**
+             * Premium Designs
+             * @default false
+             */
+            premium_designs: boolean;
             /** Verified Identity */
             verified_identity: boolean;
             /**
@@ -3940,7 +3948,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description An active personal owner session with required MFA is required */
+            /** @description A premium design needs a plan that includes premium designs */
             403: {
                 headers: {
                     [name: string]: unknown;

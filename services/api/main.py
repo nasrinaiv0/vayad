@@ -247,6 +247,8 @@ class Capabilities(StrictModel):
     payment_portal_sandbox: bool = False
     group_collection_sandbox_configured: bool = False
     mail_connections_configured: bool = False
+    # Premium invoice designs, from the verified plan (VerifiedPrincipal.premium). False without one.
+    premium_designs: bool = False
 
 
 class SettingsProvider(StrictModel):
@@ -265,8 +267,15 @@ def demo_enabled() -> bool:
     return os.getenv("VAYAD_DEMO_FIXTURES") == "1" and os.getenv("VERCEL_ENV") != "production"
 
 
+def _premium(request: Request) -> bool:
+    """Only a verified principal's plan unlocks premium designs; anonymous callers never do."""
+    user = auth.principal(request)
+    return bool(user and user.premium)
+
+
 @app.get("/api/v1/capabilities", operation_id="getCapabilities")
 def capabilities(request: Request) -> Capabilities:
+    """Report deployment availability; premium_designs reflects the caller's verified plan, if any."""
     verified_identity = (request.app.state.jwt_config is not None
                          and request.app.state.membership_resolver is not None)
     return Capabilities(mode="draft-only", issuance=False, email_live=False, payments_live=False,
@@ -277,7 +286,8 @@ def capabilities(request: Request) -> Capabilities:
                         personal_summary_configured=verified_identity and summary_configured(),
                         payment_portal_sandbox=verified_identity and portal_configured() is not None,
                         group_collection_sandbox_configured=verified_identity and bool(group_configured_database_url()),
-                        mail_connections_configured=verified_identity and bool(configured_providers()))
+                        mail_connections_configured=verified_identity and bool(configured_providers()),
+                        premium_designs=_premium(request))
 
 
 @app.get("/api/v1/settings/status", operation_id="getSettingsStatus")
