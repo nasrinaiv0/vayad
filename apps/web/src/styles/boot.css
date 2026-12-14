@@ -1,8 +1,8 @@
 /* Loaded before the application bundle. Match the app's adaptive canvas on first paint. */
 body { margin: 0; }
 .boot {
-  --boot-bg: #f2f4f7;
-  --boot-ink: #1c1f24;
+  --boot-bg: #f4f4f4;
+  --boot-ink: #0a0a0a;
   --boot-gap: clamp(8px, 2.5dvh, 20px);
   display: grid;
   grid-template: minmax(max-content, 1fr) auto minmax(max-content, 1fr) / minmax(0, 1fr);
@@ -24,7 +24,7 @@ body { margin: 0; }
 .boot-note { max-width: 34ch; margin: 0; text-align: center; }
 .boot:has(.boot-note) .boot-track { display: none; }
 @media (prefers-color-scheme: dark) {
-  .boot { --boot-bg: #0e0f11; --boot-ink: #eceef2; }
+  .boot { --boot-bg: #000000; --boot-ink: #f5f5f5; }
 }
 .boot-brand { grid-row: 2; display: grid; justify-items: center; gap: clamp(14px, 3dvh, 24px); max-width: 100%; }
 .boot-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }

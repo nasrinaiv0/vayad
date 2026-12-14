@@ -1,10 +1,10 @@
 .content:has(.arrival) {
-  --landing-bg: #fcfbf6; --landing-ink: #1b1b18;
+  --landing-bg: #ffffff; --landing-ink: #0a0a0a;
   background: var(--landing-bg); color: var(--landing-ink);
 }
-:root[data-theme='dark'] .content:has(.arrival) { --landing-bg: #131415; --landing-ink: #f8f8f3; }
+:root[data-theme='dark'] .content:has(.arrival) { --landing-bg: #000000; --landing-ink: #fafafa; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .content:has(.arrival) { --landing-bg: #131415; --landing-ink: #f8f8f3; }
+  :root:not([data-theme='light']) .content:has(.arrival) { --landing-bg: #000000; --landing-ink: #fafafa; }
 }
 .view:has(.arrival) { animation: none; padding-block-end: 0; }
 .arrival { max-width: 1180px; margin: auto; overflow-wrap: anywhere; padding-top: env(safe-area-inset-top); }
@@ -43,7 +43,7 @@
 /* Leave the left quarter of the illustration for Aries so the whole invoice stays visible. */
 .sample-sheet, .sample-backing {
   position: absolute; inset: 5% 8% 5% 31%; border-radius: 3cqw; transform: rotate(4deg);
-  background: #fff; color: #1b1b18; box-shadow: 0 1px 2px #201b1314, 0 12px 28px #3b2e1412, 0 28px 65px #3b2e1414;
+  background: #fff; color: #0a0a0a; box-shadow: 0 1px 2px #201b1314, 0 12px 28px #3b2e1412, 0 28px 65px #3b2e1414;
 }
 .sample-backing { background: #ffda3d; transform: translateX(-11%) rotate(-6deg); }
 .sample-sheet { padding: 4cqw; font-size: 2.5cqw; line-height: 1.35; font-weight: 600; }
@@ -54,7 +54,7 @@
 .sample-heading { margin-top: 4.2cqw; font-size: 5.7cqw; font-weight: var(--weight-brand); letter-spacing: var(--tracking-display); }
 .sample-heading span { font-size: 2.15cqw; letter-spacing: 0; color: #6b6b68; }
 .sample-meta { margin-block: 2cqw 4cqw; color: #686860; font-size: 2cqw; }
-.sample-meta b { display: block; font-size: 2.4cqw; color: #1b1b18; }
+.sample-meta b { display: block; font-size: 2.4cqw; color: #0a0a0a; }
 .sample-line { border-bottom: var(--line) solid #eae9e4; padding-block: 1.45cqw; }
 .sample-meta + .sample-line { font-size: 1.95cqw; color: #686860; }
 .sample-total { margin-block: 3cqw 3.8cqw; background: #fff5b1; padding: 1.4cqw 2cqw; border-radius: 1.35cqw; font-weight: var(--weight-display); }
@@ -223,5 +223,30 @@
 @media (max-width: 367px) {
   .arrival:not(.access) .arrival-actions { gap: 4px 10px; }
   .arrival:not(.access) .arrival-actions button { width: auto; padding-inline: 16px; }
-  .arrival:not(.access) .arrival-actions > * { min-height: 46px; font-size: .9rem; white-space: nowrap; }
+  .arrival:not(.access) .arrival-actions > * { white-space: nowrap; }
 }
+
+/* ---- Compact, fluid controls and type (owner direction, 14 December) ---------------------------
+   Buttons read smaller, especially on phones, and every size scales smoothly with the viewport
+   instead of jumping at breakpoints. Hit areas stay at least 44px (the visual pill is shorter and an
+   invisible ::after extends it). */
+.arrival-head .wordmark { font-size: clamp(1.3rem, 1.05rem + 1.1vw, 1.75rem); gap: clamp(6px, 1.2vw, 10px); }
+.arrival-head .wordmark .brand-mark { width: clamp(28px, 1.4rem + 1.2vw, 38px); height: auto; }
+.arrival-head .arrival-enter {
+  position: relative; min-height: 0; min-width: 0; height: clamp(34px, 30px + .8vw, 40px);
+  padding: 0 clamp(14px, 10px + 1vw, 20px); font-size: clamp(13px, 12px + .25vw, 15px);
+}
+/* Visual pills are 34-48px; these invisible extensions keep every tap target at 44px or more. */
+.arrival-head .arrival-enter::after { content: ''; position: absolute; inset: -5px 0; }
+.arrival:not(.access) .arrival-actions > *::after { content: ''; position: absolute; inset: -2px 0; }
+.arrival-head .arrival-nav { font-size: clamp(14px, 13px + .2vw, 15px); }
+.arrival:not(.access) .arrival-actions > * {
+  position: relative; min-height: 0; height: clamp(40px, 36px + 1vw, 48px);
+  font-size: clamp(14px, 13px + .25vw, 16px);
+}
+.arrival:not(.access) .arrival-actions button { padding: 0 clamp(16px, 12px + 1.2vw, 24px); }
+.arrival-copy > p { font-size: clamp(.9375rem, .88rem + .35vw, 1.125rem); }
+.arrival-copy > small { font-size: clamp(12.5px, 12px + .15vw, 13.5px); }
+.arrival-tools h3 { font-size: clamp(1rem, .92rem + .3vw, 1.12rem); }
+.arrival-tools p { font-size: clamp(.875rem, .84rem + .15vw, .95rem); }
+.arrival-tools a > span { padding: clamp(10px, 8px + .4vw, 13px); }

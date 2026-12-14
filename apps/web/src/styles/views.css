@@ -286,7 +286,7 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .explore-banner .banner-cta { justify-self: start; margin-top: 10px; text-decoration: none; }
 .banner-art { position: absolute; right: 14px; top: 50%; width: 140px; height: 110px; transform: translateY(-50%); }
 .banner-sheet {
-  position: absolute; width: 64px; height: 84px; padding: 8px; border-radius: 10px; background: #fff; box-shadow: 0 8px 22px rgba(16, 24, 40, .18);
+  position: absolute; width: 64px; height: 84px; padding: 8px; border-radius: 10px; background: #fff; box-shadow: 0 8px 22px rgba(0, 0, 0, .18);
   display: grid; align-content: start; gap: 5px;
 }
 .banner-sheet i { display: block; height: 3px; border-radius: 3px; background: #d9dee7; }

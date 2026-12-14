@@ -120,7 +120,8 @@ test('without demo fixtures the app shows honest empty states', async ({page}) =
     await route.fulfill({response, json: {...(await response.json()), demo_fixtures: false}});
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', {name: 'Your invoices, organised'})).toBeVisible();
+  // Without sample data a guest lands on the one-screen public page.
+  await expect(page.getByRole('heading', {level: 1, name: /Invoicing,\s*minus the fuss/})).toBeVisible();
   await expect(page.getByText('Total collected')).toHaveCount(0);
   await page.goto('/#invoices');
   await expect(page.getByText('No issued invoices yet')).toBeVisible();

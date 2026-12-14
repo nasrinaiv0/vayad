@@ -6,8 +6,8 @@
   "start_url": "/#home",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f2f4f7",
-  "theme_color": "#0e0f11",
+  "background_color": "#f4f4f4",
+  "theme_color": "#000000",
   "icons": [
     {
       "src": "/logo/vayad-icon-192.png",

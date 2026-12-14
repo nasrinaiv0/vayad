@@ -51,7 +51,7 @@
     transition: transform var(--dur) var(--ease-spring), background-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
   }
   :is(button.kpi, .topic, .resume, .bill-to, .template-tile):hover:not(:disabled) {
-    transform: translateY(-1px); box-shadow: 0 4px 12px rgb(16 24 40 / .07);
+    transform: translateY(-1px); box-shadow: 0 4px 12px rgb(0 0 0 / .07);
   }
   .header-actions .icon-button:first-child:hover svg, .button:not(:disabled):hover > svg:not(.provider-mark),
   .link-button:hover svg, .quick-menu button:hover .quick-icon,

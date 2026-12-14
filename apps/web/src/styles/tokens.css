@@ -1,4 +1,5 @@
-/* Vayad design tokens: adaptive minimalism, ivory/obsidian surfaces, one lemon accent. */
+/* Vayad design tokens: true neutrals (pure black, untinted greys, near-black ink), one lemon accent.
+   Owner direction, 14 December: black is black and grey is grey, with no blue or warm tint. */
 :root {
   /* Nunito (owner choice): rounded terminals for soft, friendly text; equal-width digits keep
      amounts aligned. Geist Mono stays for codes and metadata. */
@@ -37,15 +38,15 @@
   --dur-fast: 135ms; --dur: 190ms; --dur-slow: 260ms;
 
   color-scheme: light;
-  --canvas: #f2f4f7;
+  --canvas: #f4f4f4;
   --surface: #ffffff;
-  --surface-2: #e9ecf1;
-  --surface-3: #dde1e8;
-  --text: #1c1f24;
-  --text-2: #424955;
-  --muted: #5b6270;
-  --hairline: rgba(16, 24, 40, .07);
-  --hairline-strong: rgba(16, 24, 40, .16);
+  --surface-2: #ebebeb;
+  --surface-3: #dedede;
+  --text: #0a0a0a;
+  --text-2: #3a3a3a;
+  --muted: #616161;
+  --hairline: rgba(0, 0, 0, .07);
+  --hairline-strong: rgba(0, 0, 0, .16);
   --accent: #f2ea4e;
   --accent-press: #e6dc2e;
   --on-accent: #1c1a03;
@@ -56,15 +57,15 @@
   --info: #2356b5; --info-bg: rgba(35, 86, 181, .09);
   --chart: #8e8a10;
   --toggle-on: #2fa557;
-  --focus-ring: #15171a;
+  --focus-ring: #0a0a0a;
   --dock-thumb: var(--accent);
   --dock-active: var(--on-accent);
   /* Veil under the frosted, transparent bottom bar (Glass on). */
-  --glass-veil: rgba(244, 245, 247, .42);
+  --glass-veil: rgba(244, 244, 244, .42);
   --pill-lens: rgba(255, 255, 255, .22); --pill-rim: rgba(255, 255, 255, .4); --pill-rim-low: rgba(0, 0, 0, .05);
-  --shadow-float: 0 1px 2px rgba(16, 24, 40, .05), 0 10px 28px rgba(16, 24, 40, .08);
-  --shadow-sheet: 0 24px 64px rgba(16, 24, 40, .22);
-  --scrim: rgba(18, 20, 24, .36);
+  --shadow-float: 0 1px 2px rgba(0, 0, 0, .05), 0 10px 28px rgba(0, 0, 0, .08);
+  --shadow-sheet: 0 24px 64px rgba(0, 0, 0, .22);
+  --scrim: rgba(0, 0, 0, .36);
   --paper-ink: #1d2433;
   --paper-accent: #4c6a92;
 
@@ -75,8 +76,8 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --canvas: #0e0f11; --surface: #18191c; --surface-2: #222429; --surface-3: #2c2f35;
-    --text: #eceef2; --text-2: #c6cad1; --muted: #9ca2ac;
+    --canvas: #000000; --surface: #111111; --surface-2: #1b1b1b; --surface-3: #262626;
+    --text: #f5f5f5; --text-2: #c4c4c4; --muted: #9e9e9e;
     --hairline: rgba(255, 255, 255, .06); --hairline-strong: rgba(255, 255, 255, .13);
     --accent-text: #f2ea4e;
     --positive: #5fcf8e; --positive-bg: rgba(95, 207, 142, .12);
@@ -84,8 +85,8 @@
     --danger: #f38b7f; --danger-bg: rgba(243, 139, 127, .12);
     --info: #94b6f7; --info-bg: rgba(148, 182, 247, .12);
     --chart: #f2ea4e; --toggle-on: #34c35f; --focus-ring: #f2ea4e;
-    --dock-thumb: #2a2d33; --dock-active: #f2ea4e;
-    --glass-veil: rgba(14, 15, 17, .34);
+    --dock-thumb: #262626; --dock-active: #f2ea4e;
+    --glass-veil: rgba(0, 0, 0, .34);
     --pill-lens: rgba(255, 255, 255, .06); --pill-rim: rgba(255, 255, 255, .1); --pill-rim-low: rgba(0, 0, 0, .2);
     --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 28px 72px rgba(0, 0, 0, .6);
     --scrim: rgba(0, 0, 0, .58);
@@ -94,8 +95,8 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --canvas: #0e0f11; --surface: #18191c; --surface-2: #222429; --surface-3: #2c2f35;
-  --text: #eceef2; --text-2: #c6cad1; --muted: #9ca2ac;
+  --canvas: #000000; --surface: #111111; --surface-2: #1b1b1b; --surface-3: #262626;
+  --text: #f5f5f5; --text-2: #c4c4c4; --muted: #9e9e9e;
   --hairline: rgba(255, 255, 255, .06); --hairline-strong: rgba(255, 255, 255, .13);
   --accent-text: #f2ea4e;
   --positive: #5fcf8e; --positive-bg: rgba(95, 207, 142, .12);
@@ -103,8 +104,8 @@
   --danger: #f38b7f; --danger-bg: rgba(243, 139, 127, .12);
   --info: #94b6f7; --info-bg: rgba(148, 182, 247, .12);
   --chart: #f2ea4e; --toggle-on: #34c35f; --focus-ring: #f2ea4e;
-  --dock-thumb: #2a2d33; --dock-active: #f2ea4e;
-  --glass-veil: rgba(14, 15, 17, .34);
+  --dock-thumb: #262626; --dock-active: #f2ea4e;
+  --glass-veil: rgba(0, 0, 0, .34);
   --pill-lens: rgba(255, 255, 255, .06); --pill-rim: rgba(255, 255, 255, .1); --pill-rim-low: rgba(0, 0, 0, .2);
   --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 28px 72px rgba(0, 0, 0, .6);
   --scrim: rgba(0, 0, 0, .58);
@@ -118,5 +119,5 @@
 :root[data-font='system'] { --weight-body: 400; --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
 
 @media (prefers-contrast: more) {
-  :root { --hairline: rgba(16, 24, 40, .3); --hairline-strong: rgba(16, 24, 40, .5); --muted: #3f4652; }
+  :root { --hairline: rgba(0, 0, 0, .3); --hairline-strong: rgba(0, 0, 0, .5); --muted: #3a3a3a; }
 }

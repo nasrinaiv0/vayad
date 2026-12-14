@@ -192,6 +192,14 @@ stack. Merge only on green exact-head CI. Reconciliation choices:
   scales it to the height left. The tools row shows only on wide, tall windows. "Open guest workspace" moved into the
   line under the hero buttons, and the footer holds only the legal links. `arrival-layout.spec.ts` checks 320×568,
   390×664, 430×764, 844×390, 834×1112, 1280×720 and 1440×900. Larger text may scroll rather than clip.
+- **True neutral palette (owner, 14 Dec):** black is black and grey is grey, with no blue or warm tint. Dark mode:
+  canvas `#000000`, surfaces `#111111` / `#1b1b1b` / `#262626`, text `#f5f5f5` / `#c4c4c4` / `#9e9e9e`. Light mode:
+  canvas `#f4f4f4`, surfaces `#ffffff` / `#ebebeb` / `#dedede`, text `#0a0a0a` / `#3a3a3a` / `#616161`. Shadows and
+  scrims use pure black. The landing page uses `#ffffff` / `#000000`. `theme-color`, the manifest and the boot screen
+  match. The lemon accent and status colours are unchanged. Keep new colours untinted.
+- **Compact, fluid landing controls (owner, 14 Dec):** "Sign in" is a 34–40px pill and the hero actions are 40–48px.
+  Labels and sizes use `clamp()` against the viewport, with label floors of 13–14px. An invisible `::after` keeps
+  every tap target at 44px or more.
 
 Still open after the merge: CX25, CX22, CX27, production backup and restore rehearsal, provider keys. No production
 SQL or migration has been applied.
