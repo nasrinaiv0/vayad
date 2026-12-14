@@ -2,6 +2,11 @@ import {expect, test} from '@playwright/test';
 import type {components} from '../src/schema';
 
 test('standard and premium estimates paginate without printing editor controls', async ({page}) => {
+  // The premium estimate is the entitled path: simulate a plan that includes premium designs.
+  await page.route('**/api/v1/capabilities', async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...(await response.json()), premium_designs: true}});
+  });
   const result = await page.request.post('/api/v1/designs/generate', {data: {
     use: 'business', category: 'consulting', style: 'classic', palette_hint: [], count: 1,
   }});
