@@ -7,7 +7,7 @@ from psycopg import Connection, sql
 from psycopg.conninfo import conninfo_to_dict
 from psycopg.pq import TransactionStatus
 
-WorkerRole = Literal["vayad_collection_runner", "vayad_recurring_runner"]
+WorkerRole = Literal["vayad_collection_runner", "vayad_collection_monitor", "vayad_recurring_runner"]
 URI_PARAMETERS = frozenset({"host", "port", "user", "password", "dbname", "sslmode"})
 HOSTNAME = re.compile(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*")
 

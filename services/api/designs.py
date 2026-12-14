@@ -353,7 +353,7 @@ def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default
              env: dict[str, str] | None = None) -> DesignSet:
     settings = os.environ if env is None else env
     key = settings.get("VAYAD_OPENROUTER_API_KEY", "")
-    if not key:
+    if settings.get("VAYAD_DESIGN_GENERATION_ENABLED") != "1" or not key:
         return DesignSet(source="built_in", designs=built_in(brief), note="Vayad premium collection")
     if requester is None:
         return DesignSet(source="built_in", designs=built_in(brief),

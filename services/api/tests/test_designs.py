@@ -22,7 +22,7 @@ from services.api.designs import (
     openrouter_designs,
 )
 
-ENV = {"VAYAD_OPENROUTER_API_KEY": "sk-or-test"}
+ENV = {"VAYAD_OPENROUTER_API_KEY": "sk-or-test", "VAYAD_DESIGN_GENERATION_ENABLED": "1"}
 DB = "postgresql://vayad_design_api@quota.example.test/postgres"
 QUOTA_ENV = ENV | {"VAYAD_DESIGN_QUOTA_DATABASE_URL": DB}
 BRIEF = DesignBrief(use="business", category="consulting", style="classic", palette_hint=["#0A2540", "#E8C25A"], count=2)
@@ -58,6 +58,22 @@ def test_provider_configuration_alone_cannot_run_a_paid_attempt() -> None:
 
     result = generate(BRIEF, requester=REQUESTER, post=post, env=ENV)
     assert result.source == "built_in" and result.designs == built_in(BRIEF)
+
+
+@pytest.mark.parametrize("flag", [None, "0", "true"])
+def test_provider_key_and_database_still_require_explicit_design_enablement(
+    quota_db: MagicMock, flag: str | None,
+) -> None:
+    env = QUOTA_ENV.copy()
+    if flag is None:
+        del env["VAYAD_DESIGN_GENERATION_ENABLED"]
+    else:
+        env["VAYAD_DESIGN_GENERATION_ENABLED"] = flag
+    post = MagicMock(return_value=reply([good_design()]))
+    result = generate(BRIEF, requester=REQUESTER, post=post, env=env)
+    assert result.source == "built_in" and result.designs == built_in(BRIEF)
+    quota_db.__enter__.assert_not_called()
+    post.assert_not_called()
 
 
 def test_invalid_quota_connection_never_contacts_database_or_provider(quota_db: MagicMock) -> None:

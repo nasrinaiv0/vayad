@@ -1,0 +1,111 @@
+import json
+from dataclasses import replace
+from unittest.mock import MagicMock
+
+import pytest
+from fastapi.testclient import TestClient
+from starlette.datastructures import State
+
+from services.api import auth, collection_api
+from services.api.automation import example_rule, group_collection_rule
+from services.api.main import app
+from services.api.payments import create_portal_link
+
+from .fixtures import OWNER, build, manila
+from .test_automation import pay
+
+
+def test_group_template_contract_preserves_the_existing_example() -> None:
+    client = TestClient(app, base_url="http://localhost")
+    response = client.get("/api/v1/automation/group-collection/template")
+    assert response.status_code == 200
+    steps = response.json()["steps"]
+    assert [step["schedule"]["offset_days"] for step in steps] == [-3, 0, 7, 30]
+    assert [step.get("profile_checkpoint") for step in steps] == [None, None, 7, 30]
+    assert example_rule().digest() == "013085a302e01002ca9e72fefe43ab4251d4cc8e5706f766d64e59b808377802"
+
+    assert client.get(
+        "/api/v1/automation/clients/83100000-0000-4000-8000-000000000001/collection-profile"
+    ).status_code == 401
+
+
+def test_three_clients_run_independently_through_default_sandbox_schedule() -> None:
+    w = build(group_collection_rule())
+    original = w.store.state.invoices["inv_48"]
+    approved = manila(2027, 1, 10, 10)
+    with w.store.transaction() as state:
+        for n in (2, 3):
+            client_id = f"fixture_client_{n}"
+            invoice_id = f"fixture_invoice_{n}"
+            state.clients[client_id] = replace(state.clients["cl_atlas"], id=client_id,
+                                               email=f"client-{n}@example.test")
+            state.invoices[invoice_id] = replace(original, id=invoice_id, client_id=client_id,
+                                                 number=f"GROUP-{n}")
+    tokens = []
+    for n in (2, 3):
+        invoice_id = f"fixture_invoice_{n}"
+        token = create_portal_link(w.store, workspace_id="ws_horizon", invoice_id=invoice_id,
+                                   now=approved, actor=OWNER)
+        tokens.append(token)
+        w.engine.portal_tokens[invoice_id] = token
+        w.engine.assign("ws_horizon", invoice_id, w.version, "conn_1", actor=OWNER, now=approved)
+
+    w.engine.run_due("courtesy", manila(2027, 1, 17, 9))
+    assert pay(w, "group-full", 2_500_000, manila(2027, 1, 18), payment_id="full") == "applied"
+    assert pay(replace(w, token=tokens[0]), "group-partial", 1_000_000,
+               manila(2027, 1, 20, 8), payment_id="partial") == "applied"
+    for at in (manila(2027, 1, 20, 9), manila(2027, 1, 27, 9), manila(2027, 2, 19, 9)):
+        w.engine.run_due("collection", at)
+        w.engine.run_due("restarted", at)
+
+    entries = [e for e in w.store.state.activity if e.kind == "collection.no_response"]
+    assert {(e.client_id, e.at, e.data["outstanding_minor"]) for e in entries} == {
+        (client, at, amount)
+        for client, amount in (("fixture_client_2", 1_500_000), ("fixture_client_3", 2_500_000))
+        for at in (manila(2027, 1, 27, 9), manila(2027, 2, 19, 9))
+    }
+    assert len(entries) == 4
+    assert all(e.data["prior_delivery_confirmed"] is False for e in entries)
+    reminders = list(w.mail.sent.values())
+    assert sum(m.recipient == "ap@atlas.example" for m in reminders) == 1
+    assert sum(m.recipient == "client-3@example.test" for m in reminders) == 4
+    assert sum(m.recipient == "client-2@example.test" and "₱15,000.00" in m.text
+               for m in reminders) == 3
+
+
+def test_group_preview_uses_verified_workspace_and_returns_a_cursor(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    workspace = "13200000-0000-4000-8000-000000000001"
+    client_id = "13300000-0000-4000-8000-000000000001"
+    invoice_id = "13400000-0000-4000-8000-000000000001"
+    folder_id = "13500000-0000-4000-8000-000000000001"
+    identity = auth.VerifiedPrincipal(subject="synthetic", workspace=workspace,
+                                      premium=False, role="owner")
+    monkeypatch.setattr(auth, "verify", lambda *_: identity)
+    resolver = auth.SupabaseMembershipResolver("example.test", "synthetic")
+    monkeypatch.setattr(app, "state", State({"jwt_config": None, "membership_resolver": resolver}))
+    connect = MagicMock()
+    monkeypatch.setattr(collection_api, "HTTPSConnection", connect)
+    reply = connect.return_value.getresponse.return_value.__enter__.return_value
+    reply.status = 200
+    reply.headers.get_content_type.return_value = "application/json"
+    entry = {"invoice_id": invoice_id, "client_id": client_id, "invoice_number": "FIXTURE-1",
+             "due_date": "2027-01-20", "currency": "PHP", "outstanding_minor": 1000}
+    reply.read.return_value = json.dumps([
+        entry, {**entry, "invoice_id": "13400000-0000-4000-8000-000000000002"},
+    ]).encode()
+    client = TestClient(app, base_url="http://localhost", headers={
+        "Authorization": "Bearer synthetic", "X-Vayad-Workspace": workspace,
+    })
+    path = "/api/v1/automation/group-collection/preview"
+    assert client.post(path, json={}).status_code == 422
+    response = client.post(path, json={"as_of": "2027-01-17", "client_ids": [client_id],
+                                      "folder_ids": [folder_id], "limit": 1})
+    assert response.status_code == 200, response.json()
+    assert response.json()["next_after"] == invoice_id
+    assert response.json()["items"][0]["outstanding_minor"] == 1000
+    sent = connect.return_value.request.call_args.args
+    assert sent[1] == "/rest/v1/rpc/preview_collection_scope"
+    assert json.loads(sent[2])["p_workspace"] == workspace
+    assert sent[3]["Authorization"] == "Bearer synthetic"

@@ -1,4 +1,4 @@
--- ISOLATED PROPOSAL. Rehearse after the durable quota migration.
+-- Add shared provider recovery without resetting the budget or existing reservations.
 begin;
 
 create table vayad_private.design_provider_circuit (

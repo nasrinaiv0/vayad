@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import psycopg
@@ -10,6 +12,34 @@ PATH = "/api/v1/automation/internal/recurring-drafts"
 SECRET = "fixture" * 6
 DB = "postgresql://runner:fictional-password@postgres.example.test/vayad?sslmode=disable"
 HEADERS = {"Authorization": f"Bearer {SECRET}"}
+
+
+@pytest.fixture(autouse=True)
+def scheduled_runner(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_ENABLED", "1")
+
+
+def test_cron_configuration_uses_daily_schedule_with_git_deployment_disabled() -> None:
+    config = json.loads((Path(__file__).resolve().parents[3] / "vercel.json").read_text())
+    assert config["git"]["deploymentEnabled"] is False
+    assert [entry["schedule"] for entry in config["crons"] if entry["path"] == PATH] == ["0 17 * * *"]
+
+
+@pytest.mark.parametrize("flag", [None, "0", "true"])
+def test_configured_runner_requires_explicit_enablement(
+    monkeypatch: pytest.MonkeyPatch, flag: str | None,
+) -> None:
+    monkeypatch.setenv("CRON_SECRET", SECRET)
+    monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", DB)
+    if flag is None:
+        monkeypatch.delenv("VAYAD_RECURRING_DRAFTS_ENABLED")
+    else:
+        monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_ENABLED", flag)
+    connect = MagicMock()
+    monkeypatch.setattr(psycopg, "connect", connect)
+    with TestClient(app, base_url="http://localhost") as client:
+        assert client.get(PATH, headers=HEADERS).status_code == 503
+    connect.assert_not_called()
 
 
 def test_blank_credentials_and_untrusted_requests_never_open_database(
@@ -38,18 +68,21 @@ def test_blank_credentials_and_untrusted_requests_never_open_database(
     connect.assert_not_called()
 
 
-def test_authorized_run_uses_only_the_fixed_database_operation(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("drafts_created", [0, 2, 50])
+def test_authorized_run_uses_only_the_fixed_database_operation(
+    monkeypatch: pytest.MonkeyPatch, drafts_created: int,
+) -> None:
     monkeypatch.setenv("CRON_SECRET", SECRET)
     monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", DB)
     connect = MagicMock()
     db = connect.return_value.__enter__.return_value
-    db.execute.return_value.fetchone.side_effect = [(True,), (2,)]
+    db.execute.return_value.fetchone.side_effect = [(True,), (drafts_created,)]
     monkeypatch.setattr(psycopg, "connect", connect)
     with TestClient(app, base_url="http://localhost") as client:
         response = client.get(PATH + "?at=9999-01-01", headers=HEADERS)
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
-    assert response.json() == {"drafts_created": 2}
+    assert response.json() == {"drafts_created": drafts_created}
     connect.assert_called_once_with(DB, sslmode="verify-full", sslrootcert="system",
                                     gssencmode="disable", connect_timeout=5, prepare_threshold=None,
                                     application_name="vayad-recurring-scheduler")

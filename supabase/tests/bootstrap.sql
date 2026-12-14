@@ -32,3 +32,22 @@ create function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb)
 $$;
 grant usage on schema auth to authenticated;
+
+-- Model the hosted ensure_rls trigger and the function's pre-remediation grants.
+create function public.rls_auto_enable() returns event_trigger
+language plpgsql security definer set search_path = pg_catalog as $$
+declare
+  cmd record;
+begin
+  for cmd in
+    select c.relname
+    from pg_event_trigger_ddl_commands() ddl join pg_class c on c.oid = ddl.objid
+    where ddl.schema_name = 'public' and ddl.object_type in ('table', 'partitioned table')
+  loop
+    execute format('alter table public.%I enable row level security', cmd.relname);
+  end loop;
+end $$;
+grant execute on function public.rls_auto_enable() to anon, authenticated;
+create event trigger ensure_rls on ddl_command_end
+  when tag in ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
+  execute function public.rls_auto_enable();

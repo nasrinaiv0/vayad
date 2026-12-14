@@ -18,11 +18,22 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from . import auth
 from .assistant import configured as assistant_configured
 from .assistant import router as assistant_router
-from .automation import Action, Occurrence, RuleDefinition, choose, example_rule, schedule
+from .automation import (
+    Action,
+    Occurrence,
+    RuleDefinition,
+    choose,
+    example_rule,
+    group_collection_rule,
+    schedule,
+)
+from .collection_api import router as collection_router
 from .demo import DemoWorkspace, demo_workspace
 from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
 from .draft_snapshots import MAX_SNAPSHOT_BYTES
+from .group_workflow import group_configured_database_url
+from .group_workflow import router as group_workflow_router
 from .invoicing import InvoiceDraftInput, InvoiceTotals, TotalsError, compute_totals
 from .payment_portal import configured as portal_configured
 from .payment_portal import router as payment_portal_router
@@ -107,7 +118,7 @@ class BoundedRequests:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["method"] != "POST":
+        if scope["type"] != "http" or scope["method"] not in ("POST", "PUT"):
             await self.app(scope, receive, send)
             return
 
@@ -120,6 +131,8 @@ class BoundedRequests:
         path = scope["path"]
         limit = (MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
                  or DRAFT_PDF_PATH.fullmatch(path) else 16_384)
+        if scope["method"] == "PUT" and path.startswith(f"{group_workflow_router.prefix}/"):
+            limit = 48 * 1024
         body = bytearray()
         while True:
             message = await receive()
@@ -148,6 +161,8 @@ app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
               redoc_url=None, openapi_url=None, redirect_slashes=False)
 app.include_router(recurring_runtime_router)
 app.include_router(records_router)
+app.include_router(collection_router)
+app.include_router(group_workflow_router)
 app.include_router(summary_router)
 allowed_hosts = ["localhost", "127.0.0.1"]
 if os.getenv("VERCEL") == "1":
@@ -228,6 +243,7 @@ class Capabilities(StrictModel):
     draft_privacy_configured: bool
     personal_summary_configured: bool = False
     payment_portal_sandbox: bool = False
+    group_collection_sandbox_configured: bool = False
 
 
 class SettingsProvider(StrictModel):
@@ -256,7 +272,8 @@ def capabilities(request: Request) -> Capabilities:
                         complete_drafts_configured=verified_identity and bool(configured_database_url()),
                         draft_privacy_configured=verified_identity and privacy_configured(),
                         personal_summary_configured=verified_identity and summary_configured(),
-                        payment_portal_sandbox=verified_identity and portal_configured() is not None)
+                        payment_portal_sandbox=verified_identity and portal_configured() is not None,
+                        group_collection_sandbox_configured=verified_identity and bool(group_configured_database_url()))
 
 
 @app.get("/api/v1/settings/status", operation_id="getSettingsStatus")
@@ -351,6 +368,11 @@ def simulate(body: SimulationRequest) -> list[SimulatedStep]:
 @app.get("/api/v1/automation/example-rule", operation_id="exampleRule")
 def get_example_rule() -> RuleDefinition:
     return example_rule()
+
+
+@app.get("/api/v1/automation/group-collection/template", operation_id="groupCollectionTemplate")
+def get_group_collection_template() -> RuleDefinition:
+    return group_collection_rule()
 
 
 @app.get("/api/v1/demo/workspace", operation_id="demoWorkspace")

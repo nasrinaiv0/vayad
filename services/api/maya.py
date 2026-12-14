@@ -111,4 +111,4 @@ class MayaSandbox:
         event_id = hashlib.sha256(f"{self._merchant_id}:{payment_id}:paid".encode()).hexdigest()
         return ProviderEvent(self.name, event_id, "payment.paid", str(payment_id),
                              registration.portal_reference, minor, verified.currency,
-                             verified.updated_at, self._merchant_id)
+                             verified.updated_at, self._merchant_id, str(payment_id), verified.reference)

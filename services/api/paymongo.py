@@ -161,4 +161,5 @@ class PayMongoSandbox:
             raise SignatureError("PayMongo payment did not match the registered amount or intent")
         return ProviderEvent(self.name, event.id, "payment.paid", payment.id, registered.portal_reference,
                              payment.attributes.amount, payment.attributes.currency,
-                             datetime.fromtimestamp(event.attributes.created_at, UTC), self._merchant_id)
+                             datetime.fromtimestamp(event.attributes.created_at, UTC), self._merchant_id,
+                             checkout.id, attributes.reference_number)

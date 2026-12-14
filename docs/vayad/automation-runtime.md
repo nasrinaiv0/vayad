@@ -11,10 +11,11 @@ Codex is implementing the server and configuration work in the Settings draft PR
 
 ## Vercel Preview configuration
 
-Vayad's Vercel project has two blank, sensitive variables for `codex/workspace-settings` only. Each new deployment receives its environment at build time. The endpoint remains unavailable if either value is missing.
+The earlier `codex/workspace-settings` Preview has branch-scoped credential slots. For an approved rehearsal, scope all three settings to the exact candidate Preview. Each deployment receives its environment at build time. The route requires explicit enablement and both credentials.
 
 | Key | Staging value |
 | --- | --- |
+| `VAYAD_RECURRING_DRAFTS_ENABLED` | Set to `1` for the approved manual Preview rehearsal only. |
 | `CRON_SECRET` | A dedicated random bearer secret using 32–128 letters, digits, underscores or hyphens. |
 | `VAYAD_RECURRING_DRAFTS_DATABASE_URL` | An isolated staging PostgreSQL URI with one hostname, an explicit database and a dedicated login able to `SET ROLE vayad_recurring_runner`. Use a session pooler when a direct database connection is unavailable. |
 
@@ -22,7 +23,7 @@ After staging has been approved, reconcile the migration history and apply `2026
 
 Exercise `GET /api/v1/automation/internal/recurring-drafts` on the authorized Preview with the bearer secret supplied from a secret store. A successful response contains only a count of drafts created. Verify a due fictional draft, a second call returning zero, an updated heartbeat, and denial without the secret. For a protected Preview, supply both scheduler authentication and Vercel deployment protection through the approved operator tooling. [Vercel cron authentication](https://vercel.com/docs/cron-jobs/manage-cron-jobs)
 
-Activate only one scheduling path for an environment. The existing Supabase Cron option runs inside PostgreSQL. The Vercel endpoint can be called by an approved scheduler where database scheduling is unsuitable. Git-triggered deployment is disabled for this draft and no Vercel cron schedule is declared. For recovery, stop scheduling first and revoke the dedicated role grant or rotate the scheduler secret. Leave generated drafts and history intact. This migration adds only a role and function and can be recovered without reversing a data migration. [Production baseline and release gates](settings-production-readiness.md)
+Activate only one scheduling path for an environment. The existing Supabase Cron option runs inside PostgreSQL. The Vercel endpoint can be called by an approved scheduler where database scheduling is unsuitable. The Vercel config declares `0 17 * * *` (17:00 UTC, 01:00 Philippine time) for the recurring endpoint. This meets Vercel Hobby's daily limit and may run at any point in the scheduled hour. It uses the deployment's production `CRON_SECRET` bearer header. Keep `VAYAD_RECURRING_DRAFTS_ENABLED=0` until separate activation approval, then choose exactly one scheduler. Preview rehearsals use authenticated manual calls. If an invocation reaches the 50-rule batch limit or misses its window, check the recurring heartbeat and backlog before an approved replay. The database serializes each occurrence. This path creates drafts only. For recovery, stop scheduling first and revoke the dedicated role grant or rotate the scheduler secret. Leave generated drafts and history intact. This migration adds only a role and function and can be recovered without reversing a data migration. [Production baseline and release gates](settings-production-readiness.md)
 
 ## Verification
 
