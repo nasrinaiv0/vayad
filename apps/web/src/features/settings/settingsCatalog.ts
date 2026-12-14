@@ -16,7 +16,8 @@ export type RowKind =
 export type PanelId = 'profile' | 'plan' | 'connected' | 'export' | 'theme' | 'glass' | 'motion' | 'text' | 'currency' | 'numbering' |
   'tax' | 'terms' | 'corners' | 'automation' | 'automation-history' | 'status' | 'report' | 'storage' | 'clear' | 'licenses' | 'sync' |
   'business' | 'range' | 'offline' | 'privacy' | 'backup' | 'ai' | 'region' | 'language' | 'layout' | 'branding' | 'sessions' |
-  'delete' | 'terms-of-service' | 'privacy-policy' | 'retention' | 'contact' | 'methods' | 'template' | 'recurring' | 'mfa';
+  'delete' | 'terms-of-service' | 'privacy-policy' | 'retention' | 'contact' | 'methods' | 'template' | 'recurring' | 'mfa' |
+  'email-gmail' | 'email-outlook';
 
 export interface SettingRow { id: string; label: string; icon: IconType; kind: RowKind; danger?: boolean; keywords?: string }
 export interface SettingSection { title: string; rows: SettingRow[] }
@@ -107,8 +108,11 @@ export const PANEL_TITLE: Record<PanelId, string> = {
   region: 'Country or region', language: 'Language', layout: 'Display & layout', branding: 'Branding & logo', sessions: 'Active sessions',
   delete: 'Delete Account', 'terms-of-service': 'Terms of Service', 'privacy-policy': 'Privacy Policy', retention: 'Data retention policy',
   contact: 'Contact support', methods: 'Payment methods', template: 'Default invoice template', recurring: 'Recurring invoices',
-  mfa: 'Two-factor authentication',
+  mfa: 'Two-factor authentication', 'email-gmail': 'Gmail', 'email-outlook': 'Outlook',
 };
+
+/** Pages opened from another settings page go back there, not to the Settings index. */
+export const PANEL_PARENT: Partial<Record<PanelId, PanelId>> = {'email-gmail': 'connected', 'email-outlook': 'connected'};
 
 export function isPanel(value: string | null): value is PanelId {
   return value !== null && Object.hasOwn(PANEL_TITLE, value);

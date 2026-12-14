@@ -51,7 +51,6 @@ PROVIDER_ENV: Mapping[Provider, str] = {"gmail": "GMAIL", "outlook": "OUTLOOK"}
 ORIGIN = re.compile(r"https://[a-z0-9.-]{1,253}")
 CODE = re.compile(r"[\x21-\x7e]{1,4096}")
 RETURN_PATH = "/"
-RETURN_SECTION = "#settings/connected"
 
 # The one network client for token exchange. Tests replace it with a sandbox transport.
 transport: Transport = ProviderHttpTransport()
@@ -324,7 +323,8 @@ def disconnect_mail_connection(connection_id: UUID, principal: Manager) -> MailC
 
 def _back_to_app(provider: ProviderId, **values: str) -> RedirectResponse:
     query = urlencode({"mail_provider": provider, **values})
-    return RedirectResponse(f"{RETURN_PATH}?{query}{RETURN_SECTION}", status_code=303,
+    # Lands on the provider's own settings page, which finishes the connection.
+    return RedirectResponse(f"{RETURN_PATH}?{query}#settings/email-{provider}", status_code=303,
                             headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 

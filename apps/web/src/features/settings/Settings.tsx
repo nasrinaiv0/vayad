@@ -22,12 +22,13 @@ import {PrivacyRequests} from './PrivacyRequests';
 import {MarketPreferences} from './MarketPreferences';
 import {Markets, Policy} from './Policies';
 import {RecurringDraftHistory, RecurringDrafts} from './RecurringDrafts';
-import {PANEL_TITLE, SETTINGS, isPanel, type PanelId, type SettingRow} from './settingsCatalog';
+import {PANEL_PARENT, PANEL_TITLE, SETTINGS, isPanel, type PanelId, type SettingRow} from './settingsCatalog';
 import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {FilePicker} from '../../components/ui/FilePicker';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
-const MailAccounts = lazy(() => import('../mail/MailAccounts').then(m => ({default: m.MailAccounts})));
+const MailProviderList = lazy(() => import('../mail/MailProviderList').then(m => ({default: m.MailProviderList})));
+const MailProviderPage = lazy(() => import('../mail/MailProviderPage').then(m => ({default: m.MailProviderPage})));
 const AutomationStudio = lazy(() => import('../automation/AutomationStudio').then(m => ({default:m.AutomationStudio})));
 
 const SETTING_ROWS = SETTINGS.flatMap(group => group.rows);
@@ -42,11 +43,13 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
   const [query, setQuery] = useState('');
   const panel = isPanel(section) ? section : null;
   const unavailable = SETTING_ROWS.find(row => row.id === section && row.kind.type === 'soon');
+  const parent = panel ? PANEL_PARENT[panel] : undefined;
   if (panel || unavailable) {
     return <section className={'settings' + (panel === 'automation' ? ' settings-wide' : '')} aria-labelledby="panel-title">
       <div className="back-header">
-        <BackButton label="Back to settings" onClick={() => onOpen({view: 'settings', section: null})}/>
-        <h1 id="panel-title">{panel ? PANEL_TITLE[panel] : unavailable?.label}</h1>
+        <BackButton label={parent ? 'Back to ' + PANEL_TITLE[parent] : 'Back to settings'} onClick={() => onOpen({view: 'settings', section: parent ?? null})}/>
+        {/* Provider pages carry their name in a hero card, like the app's other detail pages. */}
+        <h1 id="panel-title" className={parent ? 'visually-hidden' : undefined}>{panel ? PANEL_TITLE[panel] : unavailable?.label}</h1>
       </div>
       <div className="panel-body">{panel ? <Panel allowHelp={allowHelp} setAllowHelp={setAllowHelp} id={panel} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={onOpen} onSignIn={onSignIn}/>
         : unavailable?.kind.type === 'soon' && <div className="card panel-card"><div><Badge>Unavailable</Badge></div><p>{unavailable.kind.note}</p></div>}</div>
@@ -126,6 +129,8 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, onOpe
     case 'automation': return <><button type="button" className="button secondary" onClick={() => onOpen({view:'automation'})}>Open Automation</button><AutomationStudio/></>;
     case 'automation-history': return demoActive ? <DemoAutomationHistory/> : <RecurringDraftHistory key={user?.id} user={user} onSignIn={onSignIn}/>;
     case 'connected': return <Connected user={demoActive ? null : user} onSignIn={onSignIn} onOpen={onOpen}/>;
+    case 'email-gmail': case 'email-outlook': return <EmailProvider provider={id === 'email-gmail' ? 'gmail' : 'outlook'}
+      user={demoActive ? null : user} onSignIn={onSignIn} onOpen={onOpen}/>;
     case 'methods': return <Connected paymentsOnly user={null} onSignIn={onSignIn} onOpen={onOpen}/>;
     case 'status': return <ServiceStatus/>;
     case 'report': return <Report/>;
@@ -236,9 +241,8 @@ function Connected({paymentsOnly = false, user, onSignIn, onOpen}: {paymentsOnly
   return <div className="panel-stack">
     {!paymentsOnly && <section className="settings-group" aria-labelledby="connected-email">
       <h2 id="connected-email">Email</h2>
-      {user ? <Suspense fallback={<PanelSkeleton label="Loading email accounts" rows={2}/>}>
-        <MailAccounts owner={user.id} available={available} onOpenAutomation={() => onOpen({view: 'automation'})}/></Suspense>
-        : <SignInPrompt title="Connect your email" onSignIn={onSignIn} available={!!workspace}>Sign in to connect Gmail or Outlook so reminders send from your own address.</SignInPrompt>}
+      <Suspense fallback={<PanelSkeleton label="Loading email accounts" rows={2}/>}>
+        <MailProviderList owner={user?.id ?? null} available={available} onOpen={onOpen}/></Suspense>
     </section>}
     <section className="settings-group" aria-labelledby="connected-payments">
       <h2 id="connected-payments">Payments</h2>
@@ -249,6 +253,15 @@ function Connected({paymentsOnly = false, user, onSignIn, onOpen}: {paymentsOnly
       <p className="fine-print">Payment connections require provider setup and approval.</p>
     </section>
   </div>;
+}
+
+function EmailProvider({provider, user, onSignIn, onOpen}: {provider: 'gmail' | 'outlook'; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
+  const {state, retry} = useSettingsStatus();
+  if (state.failed) return <StatusUnavailable retry={retry}/>;
+  if (!state.data) return <PanelSkeleton label={'Loading ' + (provider === 'gmail' ? 'Gmail' : 'Outlook')}/>;
+  const available = state.data.providers.some(p => p.id === provider && p.connection_available);
+  return <Suspense fallback={<PanelSkeleton label="Loading email accounts"/>}>
+    <MailProviderPage provider={provider} owner={user?.id ?? null} available={available} onSignIn={onSignIn} onOpen={onOpen}/></Suspense>;
 }
 
 function DemoAutomationHistory() {

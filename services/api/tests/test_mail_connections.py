@@ -160,7 +160,7 @@ def test_callback_only_forwards_the_answer_to_the_app() -> None:
     assert response.status_code == 303
     assert response.headers["cache-control"] == "no-store"
     location = urlsplit(response.headers["location"])
-    assert location.path == "/" and location.fragment == "settings/connected"
+    assert location.path == "/" and location.fragment == "settings/email-gmail"
     assert parse_qs(location.query) == {"mail_provider": ["gmail"], "mail_code": ["4/0Abc-def"], "mail_state": [state]}
     denied = plain.get("/api/v1/mail/oauth/outlook/callback", params={"error": "access_denied"})
     assert parse_qs(urlsplit(denied.headers["location"]).query)["mail_result"] == ["denied"]

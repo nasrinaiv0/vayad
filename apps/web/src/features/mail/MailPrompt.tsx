@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import type {Membership} from '../automation/collection';
 import {ConnectMailDialog, ProviderMark} from './MailConnect';
-import {useMailboxes} from './MailAccounts';
+import {useMailboxes} from './mailHooks';
 import {MAIL_PROVIDERS, PROVIDER_NAME, type MailProvider} from './mailApi';
 import './mail.css';
 

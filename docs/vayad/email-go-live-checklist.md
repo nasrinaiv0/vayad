@@ -10,9 +10,10 @@ in Google Cloud, Microsoft Entra, Supabase and Vercel.
 
 ## What users will see
 
-- **Settings › Connected Accounts › Email:** Gmail and Outlook rows. With setup done: **Connect** opens a
-  pop-up that explains the permission (send only, never reads the inbox, disconnect anytime), then hands
-  over to Google or Microsoft. On return the mailbox appears as *Ready* with a **Disconnect** link.
+- **Settings › Connected Accounts:** Gmail and Outlook rows that open each provider's page: connected
+  accounts, **Connect another account**, permissions and settings. **Connect** opens a pop-up that explains
+  the permission (send only, never reads the inbox, disconnect anytime), then hands over to Google or
+  Microsoft. Tapping an account opens its details with **Reconnect** and **Disconnect**.
 - **Automation:** a workspace owner or admin sees *Connect an email account to send reminders* until a
   mailbox is ready.
 - Email connects to a **business workspace**. Only its owners and admins can connect or disconnect.
