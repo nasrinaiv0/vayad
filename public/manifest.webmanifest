@@ -1,0 +1,14 @@
+{
+  "name": "Vayad",
+  "short_name": "Vayad",
+  "description": "Create itemised invoice drafts, preview templates and plan payment reminders.",
+  "id": "/",
+  "start_url": "/#home",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f2f4f7",
+  "theme_color": "#0e0f11",
+  "icons": [
+    {"src": "/branding/original/stores/google-play-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}

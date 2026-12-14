@@ -40,3 +40,15 @@ for (const width of [320, 390, 834, 1440]) {
     expect(Math.abs(composer!.x - dock!.x)).toBeLessThan(1);
   });
 }
+
+test('the app is installable and shares a proper link preview', async ({page, request}) => {
+  await page.goto('/#home');
+  for (const [selector, attr] of [['link[rel="manifest"]', 'href'], ['link[rel="apple-touch-icon"]', 'href'],
+    ['meta[property="og:title"]', 'content'], ['meta[property="og:image"]', 'content'], ['meta[name="theme-color"]', 'content']] as const) {
+    await expect(page.locator(selector).first()).toHaveAttribute(attr, /\S/);
+  }
+  const manifest = await (await request.get('/manifest.webmanifest')).json();
+  expect(manifest).toMatchObject({name: 'Vayad', display: 'standalone', start_url: '/#home'});
+  const robots = await (await request.get('/robots.txt')).text();
+  expect(robots).toContain('Disallow: /api/');
+});
