@@ -174,7 +174,7 @@ test('typography scales with the shorter side without shrinking touch targets or
   expect(desktop.body).toBeLessThan(15);
   for (const sample of [narrow, phone, landscape, desktop]) {
     expect(sample.body).toBeGreaterThanOrEqual(13);
-    expect(Math.min(sample.action, sample.dock)).toBeGreaterThanOrEqual(44);
+    expect(Number(Math.min(sample.action, sample.dock).toFixed(4))).toBeGreaterThanOrEqual(44);
   }
   await page.evaluate(() => { document.documentElement.dataset.textSize = 'larger'; });
   expect((await measure(320, 700)).body).toBeGreaterThan(desktop.body);

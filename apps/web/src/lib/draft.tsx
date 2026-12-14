@@ -200,15 +200,23 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   useEffect(() => {
     if (draft === initial.current || draft === cleared.current) return undefined;
     setSaveState('saving');
-    timer.current = window.setTimeout(() => {
+    const persist = () => {
+      window.removeEventListener('pagehide', persist);
+      window.clearTimeout(timer.current);
+      if (draft === cleared.current) return;
       try {
         localStorage.setItem(storageKey(owner), JSON.stringify(draft));
         setSaveState('saved');
       } catch {
         setSaveState('unavailable');
       }
-    }, 400);
-    return () => window.clearTimeout(timer.current);
+    };
+    timer.current = window.setTimeout(persist, 400);
+    window.addEventListener('pagehide', persist);
+    return () => {
+      window.removeEventListener('pagehide', persist);
+      window.clearTimeout(timer.current);
+    };
   }, [draft, owner]);
 
   const update = useCallback((patch: Partial<Omit<Draft, 'lines'>>) => setDraft(old => ({...old, ...patch})), []);

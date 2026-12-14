@@ -64,3 +64,14 @@ test('corner style is a user choice and defaults to rounded corners', async ({pa
   await page.reload();
   await expect(page.getByRole('radio', {name: 'Squircle'})).toHaveAttribute('aria-checked', 'true');
 });
+
+test('pagehide flushes the pending draft before the debounce expires', async ({page}) => {
+  await page.goto('/#invoices/new');
+  await editLine(page, 1, {quantity: '7'});
+  const saved = await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    return Object.keys(localStorage).filter(key => key.startsWith('vayad.draft.'))
+      .map(key => JSON.parse(localStorage.getItem(key)!).lines[0].quantity);
+  });
+  expect(saved).toContain('7');
+});
