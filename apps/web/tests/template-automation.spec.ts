@@ -5,28 +5,17 @@ import {completeEmailSignIn, editLine, setDetails} from './helpers';
 type Content = components['schemas']['DraftContent'];
 const owner = '11111111-1111-4111-8111-111111111111';
 const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: owner, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
-const applyPath = '/api/v1/templates/VAY-001/apply';
 const previewPath = '/api/v1/automation/preview';
 test.use({viewport: {width: 1440, height: 960}, timezoneId: 'UTC', reducedMotion: 'reduce'});
 
-async function personalWorkspace(page: Page, applyStatus: 200 | 401 | 403) {
+async function personalWorkspace(page: Page) {
   const saves: {id: string; content: Content}[] = [];
   const writes: string[] = [];
   // Put the editor's revision beyond the first page of otherwise eligible drafts.
   const newerIds = Array.from({length: 50}, (_, i) => '81111111-1111-4111-8111-' + String(i).padStart(12, '0'));
-  const catalog: components['schemas']['Catalog'] = await (await page.request.get('/api/v1/templates')).json();
-  const free = catalog.templates.find(item => item.id === 'VAY-001')!;
-  expect(free.tier).toBe('free');
   await page.route('**/api/v1/capabilities', async route => {
     const response = await route.fetch();
     await route.fulfill({response, json: {...await response.json(), complete_drafts_configured: true}});
-  });
-  await page.route('**' + applyPath, async route => {
-    const request = route.request();
-    expect(request.method()).toBe('POST');
-    expect(request.headers().authorization).toBe('Bearer ' + token);
-    expect(request.postDataJSON()).toEqual({});
-    await route.fulfill({status: applyStatus, json: applyStatus === 200 ? {...free, can_apply: true} : {detail: 'Unavailable'}});
   });
   await page.route('**/api/v1/personal/drafts/*', async route => {
     const request = route.request();
@@ -80,32 +69,10 @@ async function personalWorkspace(page: Page, applyStatus: 200 | 401 | 403) {
   return {saves, writes};
 }
 
-for (const status of [401, 403] as const) {
-  test(`template permission failure ${status} leaves the current invoice untouched`, async ({page}) => {
-    const {saves, writes} = await personalWorkspace(page, status);
-    await page.goto('/#invoices/new');
-    await editLine(page, 1, {description: 'Keep this draft', unit_price: '175.00'});
-    await page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Templates'}).click();
-    await page.getByRole('button', {name: 'Use for invoice'}).click();
-    await expect(page.locator('.preview-actions').getByRole('alert')).toBeVisible();
-    await expect(page).toHaveURL(/#templates$/);
-    await page.goBack();
-    await expect(page.getByRole('button', {name: /Edit line 1: Keep this draft/})).toBeVisible();
-    await expect(page.locator('.editor-preview .paper[data-template]')).toHaveCount(0);
-    expect(saves).toEqual([]);
-    expect(writes).toEqual([]);
-  });
-}
-
-test('an authorized template reaches the invoice, timing preview and exact saved recurring source', async ({page}) => {
-  const {saves, writes} = await personalWorkspace(page, 200);
-  await page.goto('/#templates');
-  await page.getByLabel('Page layout').selectOption('landscape');
-  await page.getByRole('button', {name: 'Use for invoice'}).click();
-  await expect(page).toHaveURL(/#invoices\/new$/);
-  const paper = page.locator('.editor-preview .paper[data-template="VAY-001"]');
-  await expect(paper).toBeVisible();
-  await expect(paper).toHaveAttribute('data-orientation', 'landscape');
+// The catalog is retired (owner, 14 December): follow-up timing works on every draft.
+test('any draft reaches the timing preview and the exact saved recurring source', async ({page}) => {
+  const {saves, writes} = await personalWorkspace(page);
+  await page.goto('/#invoices/new');
   await setDetails(page, {client: 'Sample Studio', currency: 'PHP'});
   await editLine(page, 1, {description: 'Private consultation', quantity: '1', unit_price: '175.00'});
   const schedule = page.locator('.invoice-schedule');
@@ -120,7 +87,7 @@ test('an authorized template reaches the invoice, timing preview and exact saved
   expect(response.ok()).toBe(true);
   const payload: components['schemas']['SchedulePreviewRequest'] = response.request().postDataJSON();
   expect(payload.rule.steps[0]?.schedule).toMatchObject({anchor: 'due_date', local_time: '15:30'});
-  expect(JSON.stringify(payload)).not.toMatch(/Private consultation|Sample Studio|VAY-001/);
+  expect(JSON.stringify(payload)).not.toMatch(/Private consultation|Sample Studio/);
   const result: components['schemas']['SchedulePreview'] = await response.json();
   const utc = result.occurrences[0]!.utc;
   expect(Date.parse(utc)).toBe(Date.parse(payload.due_date + 'T15:30:00+08:00'));
@@ -134,7 +101,8 @@ test('an authorized template reaches the invoice, timing preview and exact saved
   await expect(page.getByRole('status').filter({hasText: 'Draft saved to your workspace'})).toBeVisible();
   expect(saves).toHaveLength(1);
   const saved = saves[0]!;
-  expect(saved.content.presentation).toMatchObject({catalog_template: {id: 'VAY-001', orientation: 'landscape'}, design: null});
+  expect(saved.content.presentation).toMatchObject({design: null});
+  expect(saved.content.presentation?.catalog_template ?? null).toBeNull();
   await page.keyboard.press('Escape');
   await expect(review).toBeHidden();
   await schedule.getByRole('button', {name: 'Schedule recurring drafts'}).click();

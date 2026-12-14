@@ -6,7 +6,7 @@ import type {User} from '@supabase/supabase-js';
 import {CloudUpload, FileSpreadsheet, FileText, Pencil, Plus, Printer, Share2, Trash} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, PageHeader} from '../../components/ui/primitives';
-import {addDays, importRoom, priceAtCurrencyPrecision, termsLabel, useDraft, useDraftTotals, type Draft, type DraftLine, type TotalsState} from '../../lib/draft';
+import {addDays, importRoom, isBlankDraftLine, priceAtCurrencyPrecision, termsLabel, useDraft, useDraftTotals, type Draft, type DraftLine, type TotalsState} from '../../lib/draft';
 import {formatDate, formatDecimal, symbolFor} from '../../lib/format';
 import {currencies, currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {ApiError} from '../../lib/api';
@@ -21,6 +21,7 @@ import {printDocument, ShareDialog} from '../share/ShareDialog';
 import {useToast} from '../../components/ui/Toast';
 import {type PaperLine} from './InvoicePaper';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
+import {usePremiumDesigns} from '../../lib/entitlement';
 import {DesignedPaper} from '../design/DesignedPaper';
 
 const TERMS = [0, 7, 14, 30, 60] as const;
@@ -55,23 +56,28 @@ export function draftPaperLines(draft: Draft, totals: TotalsState): PaperLine[] 
 export function InvoiceEditor({user, clientNames, sellerName, personalBranding, onRecurring}: {
   user: User | null; clientNames: readonly string[]; sellerName: string; personalBranding: boolean; onRecurring: (id: string) => void;
 }) {
-  const {draft, addLine, importLines, saveState, draftLogo} = useDraft();
+  const {draft, addLine, importLines, replace, saveState, draftLogo} = useDraft();
+  const premium = usePremiumDesigns();
   const toast = useToast();
   const [importing, setImporting] = useState(false);
   const {capabilities} = useWorkspaceData();
   const {state: profileState} = useProfile();
   const profile = personalBranding && profileState.status === 'ready' ? profileState.profile : null;
   const template = catalogTemplateFor(draft);
-  const sourceFields: SnapshotFields = draft.snapshot ?? {
+  const baseFields: SnapshotFields = draft.snapshot ?? {
     sender: {...emptyParty, name: profile?.name || sellerName, address: profile?.address ?? '',
       email: profile?.email ?? '', phone: profile?.phone ?? '', tax_id: profile?.taxId ?? '', website: profile?.website ?? ''},
     presentation: {sender_label: profile?.name || sellerName, tagline: profile?.tagline ?? '',
-      logo_png: personalBranding ? profile?.logo || draftLogo || null : null, design: profile?.design ?? null},
+      logo_png: personalBranding ? profile?.logo || draftLogo || null : null, design: premium ? profile?.design ?? null : null},
     payment_instructions: profile ? [
       profile.bankName && 'Bank: ' + profile.bankName, profile.accountName && 'Account name: ' + profile.accountName,
       profile.accountNumber && 'Account no.: ' + profile.accountNumber,
     ].filter(Boolean).join('\n') || null : null,
   };
+  // A premium design is shown, saved and exported only on a plan that includes it; the service refuses
+  // it otherwise, so a design captured earlier in a saved snapshot is dropped here rather than rejected.
+  const sourceFields: SnapshotFields = !premium && baseFields.presentation?.design
+    ? {...baseFields, presentation: {...baseFields.presentation, design: null}} : baseFields;
   const fields: SnapshotFields = template ? {...sourceFields, presentation: {
     sender_label: sellerName, tagline: '', ...sourceFields.presentation, design: null,
     catalog_template: {id: template.id, orientation: template.orientation},
@@ -132,6 +138,15 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
               aria-haspopup="dialog" aria-label="Import line items from a spreadsheet"><Icon as={FileSpreadsheet} size={18}/><span>Import</span></button>
           </div>
           {importing && <Suspense fallback={null}><LineImportDialog currency={draft.currency} room={importRoom(draft.lines)} onClose={() => setImporting(false)}
+            current={draft} replacing={!isBlankDraftLine(draft.lines) || !!draft.clientName.trim()}
+            onCreate={invoice => {
+              if (!isDraftCurrency(invoice.currency)) return;
+              // NasrinAI drafts the whole invoice from the sheet; the person reviewed every field first.
+              replace({...draft, clientName: invoice.clientName, currency: invoice.currency, issueDate: invoice.issueDate,
+                termsDays: invoice.termsDays, printedTerms: termsLabel(invoice.termsDays), notes: invoice.notes,
+                lines: invoice.lines.map((line, id) => ({...line, id, unit_price: priceAtCurrencyPrecision(line.unit_price, invoice.currency)}))});
+              toast(`Invoice drafted with ${invoice.lines.length} ${invoice.lines.length === 1 ? 'item' : 'items'}`, 'success');
+            }}
             onImport={lines => { const added = Math.min(lines.length, importRoom(draft.lines)); importLines(lines); toast(`Added ${added} ${added === 1 ? 'line item' : 'line items'}`, 'success'); }}/></Suspense>}
         </section>
 
@@ -146,8 +161,9 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
           {totals.status === 'invalid' && <p role="alert" className="inline-error">{totals.message}</p>}
           {totals.status === 'error' && <p role="alert" className="inline-error">{totals.message} <button type="button" className="link-button" onClick={retry}>Retry</button></p>}
         </div>
-        {template && <InvoiceSchedule draft={draft} due={due} templateName={template.name}
-          {...(savedSource ? {onRecurring: () => onRecurring(savedSource)} : {})}/>}
+        {/* Follow-up scheduling works for every draft; the label names the design the invoice uses. */}
+        <InvoiceSchedule draft={draft} due={due} templateName={template?.name ?? fields.presentation?.design?.name ?? 'Standard design'}
+          {...(savedSource ? {onRecurring: () => onRecurring(savedSource)} : {})}/>
         <button type="button" className="button primary block" disabled={!ready} onClick={() => setReview(true)}>Review &amp; finalize</button>
         {user && draft.cloud && capabilities?.draft_privacy_configured === true && !ready &&
           <button type="button" className="button secondary block" onClick={() => setReview(true)}>Manage saved draft</button>}

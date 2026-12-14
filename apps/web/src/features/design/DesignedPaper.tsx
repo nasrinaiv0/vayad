@@ -1,3 +1,4 @@
+import {usePremiumDesigns} from '../../lib/entitlement';
 import {lazy, Suspense} from 'react';
 import {termsLabel, type Draft} from '../../lib/draft';
 import {catalogTemplateFor} from '../../lib/catalogTemplate';
@@ -19,7 +20,9 @@ export function DesignedPaper({source: draft, branded, ...paper}: PaperProps & {
   const snapshot = draft.snapshot;
   const presentation = snapshot?.presentation;
   const capturedLogo = useDraftLogoUrl((snapshot ? presentation?.logo_png : profile?.logo) ?? '');
-  const design = snapshot ? presentation?.design : profile?.design;
+  // Premium designs render only on a plan that includes them; otherwise the standard paper is used.
+  const premium = usePremiumDesigns();
+  const design = premium ? (snapshot ? presentation?.design : profile?.design) : null;
   const party = snapshot?.sender;
   const number = snapshot?.draft_number || paper.number;
   const seller = snapshot ? party?.name || presentation?.sender_label || 'Your business' : paper.seller;

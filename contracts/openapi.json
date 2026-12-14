@@ -354,6 +354,11 @@
             "title": "Personal Summary Configured",
             "type": "boolean"
           },
+          "premium_designs": {
+            "default": false,
+            "title": "Premium Designs",
+            "type": "boolean"
+          },
           "verified_identity": {
             "title": "Verified Identity",
             "type": "boolean"
@@ -5348,6 +5353,7 @@
     },
     "/api/v1/capabilities": {
       "get": {
+        "description": "Report deployment availability; premium_designs reflects the caller's verified plan, if any.",
         "operationId": "getCapabilities",
         "responses": {
           "200": {
@@ -6193,7 +6199,7 @@
             "description": "A verified bearer session is required"
           },
           "403": {
-            "description": "An active personal owner session with required MFA is required"
+            "description": "A premium design needs a plan that includes premium designs"
           },
           "404": {
             "description": "Previous complete draft is unavailable in the active account"

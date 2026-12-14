@@ -127,7 +127,16 @@ test('clearing device data removes the business profile and storage reports it',
   expect(await page.evaluate(() => localStorage.getItem('vayad.profile.guest'))).toBeNull();
 });
 
+// Simulates a plan that includes premium designs; the service reports it in capabilities.
+async function premiumPlan(page: import('@playwright/test').Page) {
+  await page.route('**/api/v1/capabilities', async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...(await response.json()), premium_designs: true}});
+  });
+}
+
 test('an invoice due on receipt says so on the premium design', async ({page}) => {
+  await premiumPlan(page);
   const design = await builtInDesign(page);
   await mockSupabase(page, () => [{profile: {use: 'business', name: 'Altavera Consulting Group', category: 'consulting', design}}]);
   await page.goto('/#home');
@@ -241,4 +250,20 @@ test('the resend countdown displays one minute and enables only after the full i
   await expect(page.getByRole('button', {name: 'Resend code in 0:01'})).toBeDisabled();
   await page.clock.setFixedTime(start + 60000);
   await expect(page.getByRole('button', {name: 'Resend code', exact: true})).toBeEnabled();
+});
+
+test('without a plan that includes it, a saved premium design is not applied to invoices', async ({page}) => {
+  const design = await builtInDesign(page);
+  await mockSupabase(page, () => [{profile: {use: 'business', name: 'Altavera Consulting Group', category: 'consulting', design}}]);
+  await page.goto('/#home');
+  await page.getByRole('banner').getByRole('button', {name: /Switch account/}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
+  await page.getByLabel('Email address').fill('owner@example.test');
+  await completeEmailSignIn(page, {onboarding: false});
+  await sessionStored(page);
+  await page.setViewportSize({width: 1440, height: 1000});
+  await page.goto('/#invoices/new');
+  const preview = page.getByRole('complementary', {name: 'Live preview'});
+  await expect(preview.locator('article.paper, .paper').first()).toBeVisible();
+  await expect(preview.locator('article.pi')).toHaveCount(0);
 });

@@ -37,7 +37,7 @@ const Premium = lazy(() => import('../features/premium/Premium').then(m => ({def
 const Settings = lazy(() => import('../features/settings/Settings').then(m => ({default: m.Settings})));
 const Help = lazy(() => import('../features/help/Help').then(m => ({default: m.Help})));
 const Onboarding = lazy(() => import('../features/onboarding/Onboarding').then(m => ({default: m.Onboarding})));
-const TemplateLibrary = lazy(() => import('../TemplateLibrary').then(m => ({default: m.TemplateLibrary})));
+const DesignGallery = lazy(() => import('../features/templates/DesignGallery').then(m => ({default: m.DesignGallery})));
 
 const TAB_ROUTE: Record<Tab, Route> = {Home: {view: 'home'}, Invoices: {view: 'invoices'}, Templates: {view: 'templates'}, Automation: {view: 'automation'}, Clients: {view: 'clients'}};
 
@@ -232,11 +232,10 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={!demoActive}
       onRecurring={id => { setRecurringSourceId(id); open({view:'settings', section:'recurring'}); }}/>; break;
     case 'invoice': view = <InvoiceDetail demoActive={demoActive} id={route.id} onOpen={open}/>; break;
-    case 'templates': view = <TemplateLibrary onSetup={() => open({view: 'welcome'})}
-      owner={demoActive ? null : user?.id ?? null}
-      accessLabel={user ? 'Switch to personal workspace' : 'Sign in to use for invoice'}
-      onAccess={() => user ? switchWorkspace('personal') : setAccount('signin')}
-      onUse={catalogTemplate => startDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), catalogTemplate})}/>; break;
+    // Owner direction (14 December): the 30-template catalog is retired from the app. Templates shows the
+    // free standard invoice and every premium design; only a plan that includes them can apply one.
+    case 'templates': view = <DesignGallery onSetup={() => open({view: 'welcome'})} onNewInvoice={() => startDraft('blank')}
+      onUnlock={() => open({view: 'premium'})}/>; break;
     case 'clients': view = <Clients onInvoiceClient={invoiceClient} demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
     case 'client': view = <ClientDetail demoActive={demoActive} onInvoiceClient={invoiceClient} id={route.id} onOpen={open}/>; break;
     case 'settings': view = <Settings recurringSourceId={recurringSourceId} allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}

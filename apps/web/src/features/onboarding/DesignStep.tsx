@@ -1,5 +1,6 @@
+import {usePremiumDesigns} from '../../lib/entitlement';
 import {useEffect, useRef, useState, type KeyboardEvent} from 'react';
-import {RefreshCw} from 'lucide-react';
+import {LockKeyhole, RefreshCw} from 'lucide-react';
 import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {Icon} from '../../components/ui/primitives';
 import type {BusinessProfile} from '../../lib/profile';
@@ -22,9 +23,14 @@ export function DesignStep({profile, logoUrl, designs, chosen, onChoose, onMore,
   onChoose: (design: TemplateSpec) => void; onMore: () => void; onRetry: () => void;
 }) {
   const gallery = useRef<HTMLDivElement>(null);
+  // Premium designs are a preview unless the plan includes them (owner direction, 14 December).
+  const premium = usePremiumDesigns();
+  const made = <>Made for your category{profile.brandColours.length ? ' and logo colours' : ''}.</>;
   return <>
     <div className="ob-heading-row">
-      <StepHeading title="Your premium design" lead={<>Created from your category{profile.brandColours.length ? ' and logo colours' : ''}. The design stays locked; Vayad fills in your details.</>}/>
+      <StepHeading title={premium ? 'Your premium design' : 'Premium designs'} lead={premium
+        ? <>{made} The design stays locked; Vayad fills in your details.</>
+        : <>{made} They unlock with Premium. Until then your invoices use the standard Vayad design; pick a favourite to keep for later.</>}/>
       <button type="button" className="button ghost ob-more" disabled={designs.status === 'loading'} onClick={onMore}><Icon as={RefreshCw} size={16}/>More styles</button>
     </div>
     {designs.status === 'loading' && <DesignsLoading/>}
@@ -36,8 +42,8 @@ export function DesignStep({profile, logoUrl, designs, chosen, onChoose, onMore,
           // A div, not a button: the preview is block content, which buttons may not contain.
           return <div role="radio" key={`${i}-${d.name}`} aria-checked={i === selected} tabIndex={i === Math.max(0, selected) ? 0 : -1} className="design-card"
             style={{animationDelay: `${i * 70}ms`}} onClick={() => onChoose(d)} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onChoose(d); } }}>
-            <PremiumInvoice design={d} content={previewContent(profile, logoUrl)} label={`${d.name} design preview`}/>
-            <span className="design-name">{d.name}</span></div>;
+            <PremiumInvoice design={d} content={previewContent(profile, logoUrl)} label={`${d.name} design preview${premium ? '' : ', Premium'}`}/>
+            <span className="design-meta-row"><span className="design-name">{d.name}</span>{!premium && <span className="design-premium"><Icon as={LockKeyhole} size={12}/>Premium</span>}</span></div>;
         })}
       </div>
       <p className="design-source"><AriesGlyph size={16}/>{designs.set.note}</p>

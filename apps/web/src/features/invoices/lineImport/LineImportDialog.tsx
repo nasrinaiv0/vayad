@@ -1,12 +1,16 @@
 import {useMemo, useState, type ReactNode} from 'react';
-import {ChevronLeft, ClipboardPaste, FileSpreadsheet, Link2} from 'lucide-react';
+import {ChevronLeft, ChevronRight, ClipboardPaste, FileSpreadsheet, Link2, Sparkles} from 'lucide-react';
 import {Dialog} from '../../../components/ui/Dialog';
 import {Badge, Icon} from '../../../components/ui/primitives';
-import {formatDecimal} from '../../../lib/format';
+import type {Draft} from '../../../lib/draft';
+import {findTableStart} from './analyze';
+import {ImportAnalysis, type DraftedInvoice} from './ImportAnalysis';
+import {ImportTable} from './ImportTable';
 import {FIELDS, guessMapping, looksLikeHeader, parseDelimited, toLines, type Field, type ImportedLine, type Mapping} from './table';
 import './lineImport.css';
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_DRAFT_LINES = 50;
 const SAMPLE_CSV = 'Description,Quantity,Unit,Unit price,Discount %,Tax %\nBrand identity,1,project,12000,0,12\nMenu design,2,page,1750,10,12\n';
 
 type Stage =
@@ -16,8 +20,9 @@ type Stage =
   | {step: 'review'; source: string; rows: string[][]};
 
 /** Import line items from a CSV or Excel file, or cells pasted from Google Sheets or Excel. */
-export function LineImportDialog({currency, room, onImport, onClose}: {
-  currency: string; room: number; onImport: (lines: ImportedLine[]) => void; onClose: () => void;
+export function LineImportDialog({currency, room, current, replacing, onImport, onCreate, onClose}: {
+  currency: string; room: number; current: Draft; replacing: boolean;
+  onImport: (lines: ImportedLine[]) => void; onCreate: (invoice: DraftedInvoice) => void; onClose: () => void;
 }) {
   const [stage, setStage] = useState<Stage>({step: 'choose', error: ''});
 
@@ -45,7 +50,8 @@ export function LineImportDialog({currency, room, onImport, onClose}: {
 
   const back = <button type="button" className="button ghost" onClick={() => setStage({step: 'choose', error: ''})}><Icon as={ChevronLeft} size={17}/>Back</button>;
 
-  if (stage.step === 'review') return <Review stage={stage} currency={currency} room={room} back={back} onClose={onClose} onImport={onImport}/>;
+  if (stage.step === 'review') return <Review stage={stage} currency={currency} room={room} back={back} onClose={onClose} onImport={onImport}
+    current={current} replacing={replacing} onCreate={onCreate}/>;
 
   if (stage.step === 'paste') return <Dialog open onClose={onClose} title="Paste from a spreadsheet" size="sm"
     footer={<div className="button-row stretch">{back}
@@ -104,52 +110,63 @@ export function LineImportDialog({currency, room, onImport, onClose}: {
   </Dialog>;
 }
 
-function Review({stage, currency, room, back, onClose, onImport}: {
-  stage: Extract<Stage, {step: 'review'}>; currency: string; room: number; back: ReactNode; onClose: () => void; onImport: (lines: ImportedLine[]) => void;
+function Review({stage, currency, room, back, onClose, onImport, current, replacing, onCreate}: {
+  stage: Extract<Stage, {step: 'review'}>; currency: string; room: number; back: ReactNode; onClose: () => void;
+  onImport: (lines: ImportedLine[]) => void; current: Draft; replacing: boolean; onCreate: (invoice: DraftedInvoice) => void;
 }) {
-  const [hasHeader, setHasHeader] = useState(() => looksLikeHeader(stage.rows[0] ?? []));
-  const [mapping, setMapping] = useState<Mapping>(() => guessMapping(stage.rows, looksLikeHeader(stage.rows[0] ?? [])));
-  const width = Math.max(...stage.rows.map(r => r.length));
-  const columns = Array.from({length: width}, (_, i) => hasHeader && stage.rows[0]?.[i] ? stage.rows[0][i] : 'Column ' + String.fromCharCode(65 + (i % 26)));
-  const result = useMemo(() => toLines(stage.rows, mapping, hasHeader, room), [stage.rows, mapping, hasHeader, room]);
+  // Title rows above the table ("Invoice for Haven Coffee") are invoice details, not items.
+  const start = useMemo(() => findTableStart(stage.rows), [stage.rows]);
+  const table = useMemo(() => stage.rows.slice(start), [stage.rows, start]);
+  const [hasHeader, setHasHeader] = useState(() => looksLikeHeader(table[0] ?? []));
+  const [mapping, setMapping] = useState<Mapping>(() => guessMapping(table, looksLikeHeader(table[0] ?? [])));
+  const [analyzing, setAnalyzing] = useState(false);
+  const width = Math.max(...table.map(r => r.length));
+  const columns = Array.from({length: width}, (_, i) => hasHeader && table[0]?.[i] ? table[0][i] : 'Column ' + String.fromCharCode(65 + (i % 26)));
+  const result = useMemo(() => toLines(table, mapping, hasHeader, room, start + 1), [table, mapping, hasHeader, room, start]);
+  // A new invoice replaces the draft, so it can use the full line limit.
+  const whole = useMemo(() => toLines(table, mapping, hasHeader, MAX_DRAFT_LINES, start + 1), [table, mapping, hasHeader, start]);
   const count = result.lines.length;
   const set = (field: Field, index: number) => setMapping(old => ({...old, [field]: index}));
-  const money = (value: string) => /^\d+(\.\d+)?$/.test(value) ? formatDecimal(currency, value) : value;
 
-  return <Dialog open onClose={onClose} title="Review import" description={stage.source} size="sm"
+  if (analyzing) return <ImportAnalysis rows={stage.rows} start={start} lines={whole.lines} skipped={whole.skipped.length + whole.truncated}
+    unitPriceColumn={mapping.unit_price} source={stage.source} current={current} replacing={replacing} onClose={onClose} onCreate={onCreate}
+    back={<button type="button" className="button ghost" onClick={() => setAnalyzing(false)}><Icon as={ChevronLeft} size={17}/>Back</button>}/>;
+
+  return <Dialog open onClose={onClose} title="Review import" description={stage.source} size="lg"
     footer={<div className="button-row stretch">{back}
       <button type="button" className="button primary" disabled={!count} onClick={() => { onImport(result.lines); onClose(); }}>
         {count ? `Add ${count} ${count === 1 ? 'item' : 'items'}` : 'Nothing to add'}</button></div>}>
     <div className="form-stack">
-      <label className="check-row"><input type="checkbox" checked={hasHeader} onChange={e => {
-        setHasHeader(e.target.checked);
-        setMapping(guessMapping(stage.rows, e.target.checked));
-      }}/>First row has column titles</label>
-      <div className="import-mapping">
-        {FIELDS.map(({field, label, required}) => <label key={field} className="field">
-          <span className="field-label">{label}{required ? '' : ' (optional)'}</span>
-          <select aria-label={label} value={mapping[field]} onChange={e => set(field, Number(e.target.value))}>
-            <option value={-1}>{required ? 'Choose a column' : 'Not in this sheet'}</option>
-            {columns.map((name, i) => <option key={i} value={i}>{name}</option>)}
-          </select>
-        </label>)}
-      </div>
+      {whole.lines.length > 0 && <button type="button" className="nasrin-card" onClick={() => setAnalyzing(true)}>
+        <span className="nasrin-icon"><Icon as={Sparkles} size={18}/></span>
+        <span className="nasrin-text"><strong>Analyze with NasrinAI</strong>
+          <small>Find the client, currency and dates, check the totals and draft the whole invoice.</small></span>
+        <Icon as={ChevronRight} size={18}/>
+      </button>}
       <p role="status" className="import-summary">
         <strong>{count} {count === 1 ? 'item' : 'items'} ready</strong>
         {result.skipped.length ? ` · ${result.skipped.length} ${result.skipped.length === 1 ? 'row' : 'rows'} skipped` : ''}
         {result.truncated ? ` · ${result.truncated} over the 50-item limit` : ''}
       </p>
-      {count > 0 && <ol className="card list-card import-preview" aria-label="Preview">
-        {result.lines.slice(0, 5).map((line, i) => <li key={i}>
-          <span className="import-preview-text"><strong>{line.description || 'Item ' + (i + 1)}</strong>
-            <small>{line.quantity}{line.unit ? ' ' + line.unit : ''} × {money(line.unit_price)}{line.discount_percent !== '0' ? ` · −${line.discount_percent}%` : ''}{line.tax_percent !== '0' ? ` · tax ${line.tax_percent}%` : ''}</small></span>
-        </li>)}
-        {count > 5 && <li className="import-more">and {count - 5} more</li>}
-      </ol>}
-      {result.skipped.length > 0 && <details className="draft-extra">
-        <summary>Why rows were skipped</summary>
-        <ul className="import-skipped">{result.skipped.slice(0, 20).map(s => <li key={s.row}>Row {s.row}: {s.reason}</li>)}</ul>
-      </details>}
+      <ImportTable rows={result.rows} currency={currency}/>
+      <details className="draft-extra import-columns" open={mapping.unit_price < 0}>
+        <summary>Columns</summary>
+        <div className="form-stack">
+          <label className="check-row"><input type="checkbox" checked={hasHeader} onChange={e => {
+            setHasHeader(e.target.checked);
+            setMapping(guessMapping(table, e.target.checked));
+          }}/>First row has column titles</label>
+          <div className="import-mapping">
+            {FIELDS.map(({field, label, required}) => <label key={field} className="field">
+              <span className="field-label">{label}{required ? '' : ' (optional)'}</span>
+              <select aria-label={label} value={mapping[field]} onChange={e => set(field, Number(e.target.value))}>
+                <option value={-1}>{required ? 'Choose a column' : 'Not in this sheet'}</option>
+                {columns.map((name, i) => <option key={i} value={i}>{name}</option>)}
+              </select>
+            </label>)}
+          </div>
+        </div>
+      </details>
       <p className="fine-print">Totals are calculated by the Vayad service after you add the items.</p>
     </div>
   </Dialog>;

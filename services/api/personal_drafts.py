@@ -104,6 +104,7 @@ def storage() -> Iterator[Connection[tuple[object, ...]]]:
 @router.post("/{draft_id}", operation_id="saveCompletePersonalDraft",
              responses={
                  404: {"description": "Previous complete draft is unavailable in the active account"},
+                 403: {"description": "A premium design needs a plan that includes premium designs"},
                  409: {"description": "Draft identifier conflicts or the prior revision changed"},
              })
 def save(draft_id: UUID, content: DraftContent, actor: PersonalOwner) -> CompleteDraft:
@@ -111,6 +112,9 @@ def save(draft_id: UUID, content: DraftContent, actor: PersonalOwner) -> Complet
 
     Send a bearer access token and set X-Vayad-Workspace to personal.
     """
+    # Premium designs are unlocked only by a plan; the browser gate is presentation only.
+    if content.presentation is not None and content.presentation.design is not None and not actor.premium:
+        raise HTTPException(403, "Active premium subscription required for the selected design")
     with storage() as db:
         snapshot = save_personal_draft(db, principal=actor, draft_id=draft_id, content=content)
     return CompleteDraft(snapshot=snapshot)

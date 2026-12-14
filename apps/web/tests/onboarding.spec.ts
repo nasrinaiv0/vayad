@@ -58,6 +58,11 @@ test('a failed sign-in return is reported and the code is removed from the addre
 });
 
 test('email sign-in leads into business onboarding; only category and colours reach the designer', async ({page}) => {
+  // The chosen design reaching the invoice is the entitled path: simulate a plan that includes it.
+  await page.route('**/api/v1/capabilities', async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...(await response.json()), premium_designs: true}});
+  });
   const sent: {otp?: unknown; clients?: unknown; profile?: unknown; brief?: string} = {};
   await page.route(`${SUPABASE}/**`, async route => {
     const request = route.request();

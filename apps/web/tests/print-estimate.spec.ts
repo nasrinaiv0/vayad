@@ -16,7 +16,8 @@ test('standard and premium estimates paginate without printing editor controls',
   }));
   await page.route('**/api/v1/capabilities', async route => {
     const response = await route.fetch();
-    await route.fulfill({response, json: {...await response.json(), demo_fixtures: false}});
+    // The premium estimate is the entitled path: simulate a plan that includes premium designs.
+    await route.fulfill({response, json: {...await response.json(), demo_fixtures: false, premium_designs: true}});
   });
   await page.setViewportSize({width: 390, height: 844});
   await page.addInitScript(draft => localStorage.setItem('vayad.draft.guest', JSON.stringify(draft)), {
