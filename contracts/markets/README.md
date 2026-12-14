@@ -30,3 +30,5 @@ same review. The generator does not access the network.
 python3 tools/generate_market_catalog.py /usr/share/iso-codes/json \
   /path/to/cldr/main/en /path/to/six-list-one.xml
 ```
+
+The generator validates precision against the immutable tracked currency migration before writing the catalog. For a precision change, author and review a new forward migration and pass its path with `--currency-migration`. Never rewrite historical SQL.

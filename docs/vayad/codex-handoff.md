@@ -72,10 +72,10 @@ and stored revisions to return a bounded, currency-separated draft summary.
 
 | ID | Priority | Status | What Codex implements | Where | Acceptance |
 | --- | --- | --- | --- | --- | --- |
-| CX13 | P0 | Open (Claude: not changed) | Move the functions and tables that migration 019 calls (`require_collection_manager`, `approve_collection_rule`, `invoice_receivable`, `invoice_corrections`, `group_collection_discovery_exceptions`) into tracked migrations ordered before 019, or keep 019 a proposal. | PR #24 `supabase/migrations/202612090019_group_collection_workflows.sql:227` | A clean `db push` of tracked migrations makes every Group Collection RPC callable. |
+| CX13 | P0 | Tracked development candidate; review pending | Move the functions and tables that migration 019 calls (`require_collection_manager`, `approve_collection_rule`, `invoice_receivable`, `invoice_corrections`, `group_collection_discovery_exceptions`) into tracked forward migrations after 023 without rewriting 019. | PR #24 `supabase/migrations/202612090019_group_collection_workflows.sql:227` | Numbered-only clean install and synthetic 019 upgrade; independent review and production recovery remain required. |
 | CX14 | P0 | Done by Claude `edc5791`; review requested | Isolate group discovery from the collection batch and heartbeat (own try/except, logged). | PR #24 `services/api/collection_worker.py:187` | A failing discovery candidate still lets `run_batch` and the heartbeat run. |
 | CX15 | P0 | Done by Claude `d1a7f8d` | Error boundary with retry around route and dialog `Suspense`, or keep dock tabs and the offline dialogs eager. | PR #26 `apps/web/src/app/App.tsx:21-33, 247` | Offline or stale-chunk navigation shows a recoverable error, never a blank page; the on-device assistant opens offline. |
-| CX16 | P1 | Open (Claude: not changed) | Discovery and preview match a window (`due_date` up to `today + 3`, not equal), routing late candidates to review. | PR #24 `group-collection-discovery.sql:128`, migration 018 `:106` | Missed worker days and late-issued invoices are enrolled or flagged. |
+| CX16 | P1 | Open (Claude: not changed) | Discovery and preview match a window (`due_date` up to `today + 3`, not equal), routing late candidates to review. | PR #24 `20261214043850_cx13_group_collection_discovery.sql:128`, migration 018 `:106` | Missed worker days and late-issued invoices are enrolled or flagged. |
 | CX17 | P1 | Done by Claude `edc5791` (engine, worker, migration 023); review requested | Do not record "no client reply" checkpoints for disputed, payment-pending or proof-under-review invoices (SQL and engine). | PR #24 `collection_worker.py:123`, migration 017 `:144` | Profile timeline never misstates a client with an open dispute or pending proof. |
 | CX18 | P1 | Done by Claude `d1a7f8d` | Skip the intro after a public page is shown (or only on the first route of the session) and never swallow the first keystroke. | PR #26 `App.tsx:233`, `IntroScene.tsx:23` | Landing → "Create an invoice" opens the editor immediately with input intact. |
 | CX19 | P1 | Done by Claude `d1a7f8d` | Treat unresolved identity as part of the boot state before choosing the public landing route. | PR #26 `App.tsx:94` | Returning signed-in users never see the landing page flash. |
@@ -157,3 +157,7 @@ and [production runbook](production-runbook.md).
   `/#settings/email-{provider}`. Owner direction: **no borders** anywhere in the UI (`c055b24`, rule in
   [frontend-quality.md](frontend-quality.md)); Codex's experience work follows it. The stack (#22 → #24 →
   #26 → #27) stays unmerged until CX13, CX25 and CX27 are done and CI is green.
+
+## 14 Dec — CX13 continuation
+
+The six CLI-generated migration blobs passed the isolated rehearsal on PR #28 source head e07aea1. See [development checkpoint](no-backup-development-2026-12-14.md). The tracked promotion requires fresh CI and independent review. Historical 019 is immutable. CX25 mailbox identity, CX22 public endpoint rate limiting, CX27 migration review and production recovery remain open. No production SQL, paid execution or promotion.

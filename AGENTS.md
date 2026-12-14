@@ -55,6 +55,8 @@ Record the actual executor and evidence for each change. Keep earlier authorship
 6. Validate the actual candidate: typecheck, lint, strict Python checks, unit/integration/contract and adversarial tests, accounting/concurrency/idempotency/tenant tests, dependency/secret/license/SBOM checks, and browser/native/accessibility/performance tests as relevant. Document results and inspect exact-head CI and Vercel status. Missing, skipped or stale checks are not passes. Fix confirmed defects, rerun affected checks and obtain independent review.
 7. Handoff with concise objective, owner, exact SHA and PR, changed paths, contract/decision changes, test evidence, failures, remaining blockers, assumptions and manual steps. Recheck remote state when resuming. Present actual rendered screenshots for UI changes, not conceptual mockups; do not fabricate evidence. Include recommendations with advantages/disadvantages and unresolved risks.
 
+8. Follow the [Git workflow and change records](MEMORY.md) for every checkpoint. Commit and push task changes to the appropriate PR, verify its remote head, and update the existing progress record and Claude handoff whenever the work or its status changes.
+
 ## 4. Non-negotiable acceptance boundaries
 
 - Preserve the approved modular TypeScript/Python architecture, exact calculations, authoritative server state, least privilege, private workspace isolation, immutable issued records, authenticated and idempotent payment events, and fail-closed capability gating.
