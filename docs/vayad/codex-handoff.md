@@ -161,3 +161,18 @@ and [production runbook](production-runbook.md).
 ## 14 Dec — CX13 continuation
 
 The six CLI-generated migration blobs passed the isolated rehearsal on PR #28 source head e07aea1. See [development checkpoint](no-backup-development-2026-12-14.md). The tracked promotion requires fresh CI and independent review. Historical 019 is immutable. CX25 mailbox identity, CX22 public endpoint rate limiting, CX27 migration review and production recovery remain open. No production SQL, paid execution or promotion.
+
+## 14 Dec — stack merge
+
+Owner instruction: merge all PRs. Already in `main`: #22 (`ca807a5`), #24 (`a6643c9`) and #25 (`c36deb8`). #28
+was merged into #27. #27 now targets `main` and carries #26 (including `2a3070a`) and #28, so merging it closes the
+stack. Merge only on green exact-head CI. Reconciliation choices:
+
+- **Draft persistence:** kept the `flush()` version in `apps/web/src/lib/draft.tsx`. It saves the pending draft on
+  `pagehide`, on `visibilitychange` to hidden and on unmount. Codex's pagehide test passes against it.
+- **Mascot check:** kept Codex's strict `--types @webgpu/types` line instead of `--skipLibCheck`.
+- **Offline header:** #26 failed `settings-fullscreen` in CI because the offline notice pushed the pinned header
+  down. The fix is the fixed-position `.offline` rule in `base.css` for full-screen views.
+
+Still open after the merge: CX25, CX22, CX27, production backup and restore rehearsal, provider keys. No production
+SQL or migration has been applied.
