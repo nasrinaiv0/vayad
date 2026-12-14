@@ -1,6 +1,6 @@
 import {useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {Building, LogOut, Plus, UserPlus, CircleAlert} from 'lucide-react';
+import {Mail, Building, LogOut, Plus, UserPlus, CircleAlert} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, Badge, Icon, Segmented} from '../../components/ui/primitives';
 import {privateStorageConfigured, sendEmailCode, signInWithProvider, signOut, verifyEmailCode, type EmailAuthFailure, type EmailAuthResult, type OAuthProvider} from './privateWorkspace';
@@ -74,7 +74,7 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
         {user && <li><button type="button" className="account-action danger" disabled={busy} onClick={() => void logout()}><Icon as={LogOut} size={18}/>Log out</button></li>}
       </ul>
       {!privateStorageConfigured && <p className="fine-print">Sign-in isn't configured in this build.</p>}
-      <div className="account-brand"><img src="/logo/vayad-icon-240.png" alt="Vayad app icon" width={28} height={28}/><span>Vayad · draft workspace</span></div>
+      <div className="account-brand"><img src="/vayad-dispatch.svg" alt="Vayad app icon" width={28} height={28}/><span>Vayad · draft workspace</span></div>
     </>}
     {!signingIn && <p role="status" className="field-hint">{message}</p>}
   </Dialog>;
@@ -122,11 +122,11 @@ export function SignInForm({busy, setBusy, onExit, onBack}: {
         <button type="button" className="button provider provider-apple block" disabled={busy} onClick={() => provider('apple')}><AppleMark/>Continue with Apple</button>
         <button type="button" className="button provider provider-google block" disabled={busy} onClick={() => provider('google')}><GoogleMark/>Continue with Google</button>
         {message && failure.source === 'provider' && <p role="alert" className="signin-error"><Icon as={CircleAlert} size={17}/><span>{message}</span></p>}
-        <p className="signin-divider"><span>or use your email</span></p>
+        <p className="signin-divider"><span>or</span></p>
         <form onSubmit={sendCode} className="form-stack">
-          <label className="field"><span className="field-label">Email address</span><input required name="email" placeholder="you@example.com" type="email" autoComplete="email" inputMode="email" defaultValue={lastEmail}
+          <label className="field"><span className="field-label">Email address</span><span className="signin-email"><Icon as={Mail} size={18}/><input autoCapitalize="none" spellCheck={false} autoFocus={stepBack} required name="email" placeholder="you@example.com" type="email" autoComplete="email" inputMode="email" defaultValue={lastEmail}
             aria-invalid={(message !== '' && failure.source === 'email' && failure.invalidAddress) || undefined}
-            aria-describedby={message && failure.source === 'email' ? 'signin-error' : undefined} onInput={() => { if (message) setMessage(''); }}/></label>
+            aria-describedby={message && failure.source === 'email' ? 'signin-error' : undefined} onInput={() => { if (message) setMessage(''); }}/></span></label>
           {/* The reason sits with the field and button it belongs to, not at the bottom of the sheet. */}
           {message && failure.source === 'email' && <p role="alert" id="signin-error" className="signin-error"><Icon as={CircleAlert} size={17}/><span>{message}</span></p>}
           <button className={'button primary block' + (busy ? ' is-sending' : '')} disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in code'}</button>
@@ -137,7 +137,7 @@ export function SignInForm({busy, setBusy, onExit, onBack}: {
           onDifferentEmail={() => { setStepBack(true); setCodeSentTo(null); setMessage(''); }}
           onSignedIn={onExit}/>
       </div>}
-      <p className="field-hint signin-fine">No password needed. New to Vayad? The same steps create your account.</p>
+      {codeSentTo === null && <p className="field-hint signin-fine">New here? Signing in creates your account.</p>}
       <PolicyLinks compact/>
       {onBack && codeSentTo === null && <button type="button" className="button ghost block" onClick={onBack}>Back</button>}
     </div>;

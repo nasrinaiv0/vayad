@@ -37,6 +37,7 @@ struct PolicyDraftView: View {
             case .failed(let message):
                 Text(message)
                 Button("Try again") { attempt += 1 }
+                    .buttonStyle(VayadActionStyle())
             case .empty:
                 Text("This policy draft is unavailable.")
             }

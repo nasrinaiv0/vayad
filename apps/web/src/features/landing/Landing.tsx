@@ -1,5 +1,6 @@
 import {useState} from 'react';
-import {ArrowLeft, ArrowRight, ArrowUpRight, FilePenLine, Layers, Workflow, type LucideIcon} from 'lucide-react';
+import {FilePenLine, Layers, Workflow, type LucideIcon} from 'lucide-react';
+import {Icon} from '../../components/ui/primitives';
 import {SignInForm} from '../account/AccountDialog';
 import {privateStorageConfigured} from '../account/privateWorkspace';
 import {PolicyLinks} from '../settings/Policies';
@@ -7,8 +8,8 @@ import {navigate} from '../../lib/router';
 import './landing.css';
 
 const actions: Array<[string, LucideIcon, string, string]> = [
-  ['#templates', Layers, 'Make it yours', 'Browse designs and preview your invoice on paper.'],
-  ['#invoices/new', FilePenLine, 'Check every line', 'Review items, discounts and taxes before you print.'],
+  ['#templates', Layers, 'Compare templates', 'Start an invoice and plan when to email it.'],
+  ['#invoices/new', FilePenLine, 'Review a draft', 'Check line items, discounts and taxes before printing.'],
   ['#automation', Workflow, 'Plan follow-ups', 'Test a reminder schedule without emailing a client.'],
 ];
 
@@ -41,48 +42,63 @@ export function Landing({signIn, signedIn, onNewInvoice}: {signIn:boolean; signe
   const [busy, setBusy] = useState(false);
   return <div className={'arrival' + (signIn ? ' access' : '')}>
     <header className="arrival-head">
-      <a className="wordmark" href="#start"><img src="/logo/vayad-icon-240.png" alt="" width="40" height="40"/>Vayad</a>
-      {signIn ? <a className="arrival-back" href="#start"><ArrowLeft size={17}/>Back</a> :
+      <a className="wordmark" href="#start"><img src="/vayad-dispatch.svg" alt="" width="40" height="40"/>Vayad</a>
+      {signIn ? <a className="arrival-back" href="#start">Back</a> :
         <nav aria-label="Explore">
           <a className="arrival-nav" href="#templates">Templates</a>
           <a className="arrival-nav" href="#automation">Automation</a>
           <a className="arrival-nav" href="#help">Help</a>
           <a className="arrival-enter" href={signedIn || !privateStorageConfigured ? '#home' : '#signin'}>
-            {signedIn || !privateStorageConfigured ? 'Open workspace' : 'Sign in'}<ArrowUpRight size={18}/>
+            {signedIn || !privateStorageConfigured ? 'Open workspace' : 'Sign in'}
           </a>
         </nav>}
     </header>
     {signIn ? <section className="access-main">
       <div className="access-panel">
-        <img className="access-aries" width="90" height="90" alt="" src="/mascots/aries/assets/expressions/happy.webp"/>
-        <h1>Sign in to Vayad</h1>
-        {privateStorageConfigured ? <SignInForm busy={busy} setBusy={setBusy} onExit={() => navigate({view:'home'}, {replace:true})} onBack={null}/>
-          : <p role="status">Sign-in is unavailable here. You can still work on a draft on this device.</p>}
+        <div className="access-art" aria-hidden="true">
+          <div className="access-sky">
+            <svg className="access-flight" viewBox="0 0 400 340" fill="none">
+              <path className="flight-trail" d="M8 164Q17 85 100 87C174 87 175 20 134 30S114 99 197 96Q262 94 305 50" stroke="currentColor" strokeLinecap="round" strokeDasharray="3 7" strokeWidth="2"/>
+              <g className="access-plane">
+                <path fill="#b19121" d="M309 49 367 26 346 84 333 62Z"/>
+                <path fill="#fff" d="M305 43 365 20 323 53Z"/>
+                <path fill="#fff" d="M365 20 343 79 328 58Z"/>
+              </g>
+              <path fill="currentColor" d="M66 175q1 14 13 15-12 1-13 16-2-15-14-16 12-1 14-15m268-60q1 19 17 20-16 1-17 19-2-18-17-19 15-1 17-20m-16 44q1 9 8 10-7 1-8 9-1-8-8-9 7-1 8-10"/>
+            </svg>
+            <img className="access-aries" width="320" height="320" alt="" src="/mascots/aries/assets/expressions/happy.webp"/>
+          </div>
+        </div>
+        <div className="access-form">
+          <h1>Sign in to Vayad</h1>
+          {privateStorageConfigured ? <SignInForm busy={busy} setBusy={setBusy} onExit={() => navigate({view:'home'}, {replace:true})} onBack={null}/>
+            : <p role="status">Sign-in is unavailable here. You can still work on a draft on this device.</p>}
+          <a className="arrival-back" href="#home">Continue as a guest</a>
+        </div>
       </div>
-      <a className="arrival-back" href="#home">Continue as a guest <ArrowRight size={17}/></a>
     </section> : <>
       <section className="arrival-hero">
         <div className="arrival-copy">
           <h1>Invoicing,<br/>minus the <span>fuss.<svg viewBox="0 0 200 23" preserveAspectRatio="none" aria-hidden="true">
             <path d="M3 16Q81 -6 197 11L193 20Q115 9 6 23Z" fill="currentColor"/>
           </svg></span></h1>
-          <p>Turn your work into a polished invoice. Add your client, check the totals and save a PDF in one place.</p>
+          <p>Choose a design, add your client and review the totals. Preview when a follow-up email would go out.</p>
           <div className="arrival-actions">
-            <button type="button" onClick={onNewInvoice}>Create an invoice <ArrowRight size={20}/></button>
+            <button type="button" onClick={onNewInvoice}>Create an invoice</button>
             <a href="#templates">Browse templates</a>
           </div>
-          <small>Start a draft without an account.</small>
+          {!signedIn && <small>Start a draft without an account.</small>}
         </div>
         <ExampleInvoice/>
       </section>
       <section aria-labelledby="arrival-tools" className="arrival-tools">
         <h2 id="arrival-tools" className="visually-hidden">Your invoices, organised</h2>
-        {actions.map(([href, Icon, title, body]) => <a key={title} href={href}>
-          <span><Icon size={22} strokeWidth={1.85}/></span>
-          <div><h3>{title} <ArrowUpRight size={16}/></h3><p>{body}</p></div>
+        {actions.map(([href, glyph, title, body]) => <a key={title} href={href}>
+          <span><Icon as={glyph} size={22}/></span>
+          <div><h3>{title}</h3><p>{body}</p></div>
         </a>)}
       </section>
-      <footer className="arrival-foot"><a href="#home">{signedIn?'Open workspace':'Open guest workspace'} <ArrowRight size={16}/></a><PolicyLinks/></footer>
+      <footer className="arrival-foot"><a href="#home">{signedIn?'Open workspace':'Open guest workspace'}</a><PolicyLinks/></footer>
     </>}
   </div>;
 }

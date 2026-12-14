@@ -1,5 +1,8 @@
 import type {Party, SnapshotFields} from '../../lib/snapshotFields';
+import type {CatalogTemplate} from '../../lib/catalogTemplate';
 import {formatDate, formatDecimal, groupDecimal} from '../../lib/format';
+import '../../template-tokens.css';
+import './catalogPaper.css';
 
 export interface PaperLine {
   description: string;
@@ -26,6 +29,7 @@ export interface PaperProps {
   notes?: string;
   terms?: string;
   fields?: SnapshotFields;
+  catalogTemplate?: CatalogTemplate;
 }
 
 export function PaperContact({party}: {party: Party | null | undefined}) {
@@ -48,7 +52,10 @@ export function PaperFields({fields, notes, terms}: {fields: SnapshotFields | un
 /** Invoice document preview. Paper stays light in both themes, like a printed page. */
 export function InvoicePaper(props: PaperProps) {
   const money = (value: string | null) => value === null ? '—' : formatDecimal(props.currency, value);
-  return <article className="paper print-area" aria-label={(props.draft ? 'Draft estimate preview ' : 'Invoice preview ') + props.number}>
+  const template = props.catalogTemplate;
+  return <article className={'paper print-area' + (template ? ' catalog-paper ' + template.id : '')}
+    data-template={template?.id} data-layout={template?.layout} data-orientation={template?.orientation}
+    aria-label={(props.draft ? 'Draft estimate preview ' : 'Invoice preview ') + props.number}>
     <div className="paper-top">
       <div><span className="paper-rule" aria-hidden="true"/><h3>{props.draft ? 'ESTIMATE' : 'INVOICE'}</h3></div>
       <span className="paper-number">{props.number}</span>

@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {BadgeCheck, CircleDot, FileText, Mail, ShieldQuestionMark, Wallet} from 'lucide-react';
+import {ArrowLeft, BadgeCheck, CircleDot, FileText, Mail, Plus, ShieldQuestionMark, Wallet} from 'lucide-react';
 import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, Segmented, StatusChip, type IconType} from '../../components/ui/primitives';
 import {formatDate, formatInstant, formatMinor, activityText} from '../../lib/format';
 import type {Route} from '../../lib/router';
@@ -7,6 +7,7 @@ import {useWorkspaceData, type DemoClient, type DemoWorkspace} from '../../lib/w
 import {MonthAxis, TrendChart} from '../home/TrendChart';
 import {InvoiceRow} from '../invoices/InvoiceRow';
 import {DetailSkeleton} from '../../components/ui/Skeletons';
+import './clients.css';
 
 const CERTAINTY: Record<string, string> = {
   verified: 'Verified', provider_reported: 'Provider reported', owner_recorded: 'Recorded by owner', observed: 'Observed', unverified: 'Unverified',
@@ -20,7 +21,9 @@ function activityIcon(kind: string): IconType {
   return BadgeCheck;
 }
 
-export function ClientSummary({client, currency, compact = false}: {client: DemoClient; currency: string; compact?: boolean}) {
+type ClientActions = {onOpen: (route: Route) => void; onInvoiceClient: (name: string) => void};
+
+export function ClientSummary({client, currency, compact = false, onOpen, onInvoiceClient}: ClientActions & {client: DemoClient; currency: string; compact?: boolean}) {
   return <div className="client-summary">
     <div className="client-hero">
       <Avatar name={client.name} size="lg"/>
@@ -29,6 +32,14 @@ export function ClientSummary({client, currency, compact = false}: {client: Demo
         <p>Business customer · Since {formatDate(client.since)}{compact ? '' : ' · '}{!compact && <FictionalLabel/>}</p>
         <p className={client.outstanding_minor > 0 ? 'tone-warning' : 'tone-positive'}>{client.outstanding_minor > 0 ? 'Balance outstanding' : 'Active customer · settled'}</p>
       </div>
+    </div>
+    <div className="client-actions">
+      {compact
+        ? <button type="button" className="button secondary small" onClick={() => onOpen({view: 'client', id: client.id})}>Open client</button>
+        : <button type="button" className="link-button" onClick={() => onOpen({view: 'clients'})}><Icon as={ArrowLeft} size={18}/>Back to clients</button>}
+      <button type="button" className="button primary small" aria-label={'New invoice for ' + client.name} onClick={() => onInvoiceClient(client.name)}>
+        <Icon as={Plus} size={16}/>New invoice
+      </button>
     </div>
     <div className="kpis">
       <Kpi label="Total invoiced" value={formatMinor(currency, client.invoiced_minor)}/>
@@ -46,12 +57,12 @@ export function ClientSummary({client, currency, compact = false}: {client: Demo
 
 type Tab = 'overview' | 'invoices' | 'payments' | 'activity';
 
-export function ClientDetail({id, onOpen}: {id: string; onOpen: (route: Route) => void}) {
+export function ClientDetail({id, demoActive, onOpen, onInvoiceClient}: ClientActions & {id: string; demoActive: boolean}) {
   const {state, retry} = useWorkspaceData();
   const [tab, setTab] = useState<Tab>('overview');
-  if (state.status === 'loading') return <DetailSkeleton label="Loading client"/>;
-  if (state.status === 'error') return <ErrorState message={state.message} onRetry={retry}/>;
-  const client = state.status === 'ready' ? state.data.clients.find(c => c.id === id) : undefined;
+  if (demoActive && state.status === 'loading') return <DetailSkeleton label="Loading client"/>;
+  if (demoActive && state.status === 'error') return <ErrorState message={state.message} onRetry={retry}/>;
+  const client = demoActive && state.status === 'ready' ? state.data.clients.find(c => c.id === id) : undefined;
   if (state.status !== 'ready' || !client) {
     return <EmptyState title="Client not found" action={<button type="button" className="button secondary" onClick={() => onOpen({view: 'clients'})}>Back to clients</button>}>
       This client may belong to another workspace.
@@ -60,7 +71,7 @@ export function ClientDetail({id, onOpen}: {id: string; onOpen: (route: Route) =
   const currency = state.data.totals[0]?.currency ?? 'PHP';
   return <section className="client-detail" aria-label={client.name}>
     <div className="detail-grid">
-      <ClientSummary client={client} currency={currency}/>
+      <ClientSummary client={client} currency={currency} onOpen={onOpen} onInvoiceClient={onInvoiceClient}/>
       <div className="detail-side">
         <Segmented label="Client sections" value={tab} onChange={setTab} options={[
           {value: 'overview', label: 'Overview'}, {value: 'invoices', label: 'Invoices'}, {value: 'payments', label: 'Payments'}, {value: 'activity', label: 'Activity'}]}/>

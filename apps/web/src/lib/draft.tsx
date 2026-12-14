@@ -6,6 +6,7 @@ import {isDraftLogo} from './draftLogo';
 import {profileKey} from './profile';
 import {currencyDigits, isDraftCurrency, LEGACY_DRAFT_CURRENCIES} from './markets';
 import {isSnapshotFields, snapshotFields, type SnapshotFields} from './snapshotFields';
+import {isCatalogTemplate, type CatalogTemplate} from './catalogTemplate';
 
 export type Totals = components['schemas']['InvoiceTotals'];
 export type DraftCurrency = HomeCurrency;
@@ -29,6 +30,7 @@ export interface Draft {
   termsDays: number;
   notes: string;
   lines: DraftLine[];
+  catalogTemplate?: CatalogTemplate;
   snapshot?: SnapshotFields;
   cloud?: {id: string; savedContent: string};
   pendingSave?: PendingDraftSave;
@@ -68,7 +70,7 @@ export function blankDraft(currency: DraftCurrency, termsDays: number): Draft {
 
 function isDraftDirty(draft: Draft, currency: DraftCurrency, termsDays: number): boolean {
   const [first] = draft.lines;
-  return Boolean(draft.snapshot || draft.cloud || draft.pendingSave || draft.legacy) || draft.currency !== currency || draft.clientName !== '' || draft.notes !== '' ||
+  return Boolean(draft.catalogTemplate || draft.snapshot || draft.cloud || draft.pendingSave || draft.legacy) || draft.currency !== currency || draft.clientName !== '' || draft.notes !== '' ||
     draft.issueDate !== today() || draft.termsDays !== termsDays || draft.lines.length !== 1 ||
     !first || first.description !== '' || first.quantity !== '1' || !/^0(?:\.0+)?$/.test(first.unit_price) || first.unit !== '' || Boolean(first.discount_amount || first.tax_inclusive) ||
     first.discount_percent !== '0' || first.tax_percent !== '0';
@@ -112,6 +114,7 @@ export function parseDraft(value: unknown): Draft | null {
     termsDays: typeof value.termsDays === 'number' && [0, ...PAYMENT_TERMS].includes(value.termsDays) ? value.termsDays : 30,
     notes: typeof value.notes === 'string' ? limitCharacters(value.notes, 1000) : '',
     lines,
+    ...(isCatalogTemplate(value.catalogTemplate) ? {catalogTemplate: value.catalogTemplate} : {}),
     ...(isSnapshotFields(value.snapshot) ? {snapshot: snapshotFields(value.snapshot)} : {}),
     ...(value.legacy === true ? {legacy: true} : {}),
     ...(typeof value.printedTerms === 'string' ? {printedTerms: limitCharacters(value.printedTerms, 1000)} : {}),
@@ -193,20 +196,39 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   const timer = useRef<number>(0);
   const cleared = useRef<Draft | null>(null);
 
-  // Persisting to device storage is a side effect on an external system, debounced.
+  // Persisting to device storage is a side effect on an external system, debounced. A write that
+  // is still waiting is finished, never dropped, when the page hides or the provider unmounts, so
+  // an edit made just before a reload, tab close or workspace switch is kept.
+  const pending = useRef<{owner: string; draft: Draft} | null>(null);
+  const flush = useCallback(() => {
+    window.clearTimeout(timer.current);
+    const write = pending.current;
+    if (!write) return;
+    pending.current = null;
+    try {
+      localStorage.setItem(storageKey(write.owner), JSON.stringify(write.draft));
+      setSaveState('saved');
+    } catch {
+      setSaveState('unavailable');
+    }
+  }, []);
   useEffect(() => {
     if (draft === initial.current || draft === cleared.current) return undefined;
+    pending.current = {owner, draft};
     setSaveState('saving');
-    timer.current = window.setTimeout(() => {
-      try {
-        localStorage.setItem(storageKey(owner), JSON.stringify(draft));
-        setSaveState('saved');
-      } catch {
-        setSaveState('unavailable');
-      }
-    }, 400);
+    timer.current = window.setTimeout(flush, 400);
     return () => window.clearTimeout(timer.current);
-  }, [draft, owner]);
+  }, [draft, owner, flush]);
+  useEffect(() => {
+    const hidden = () => { if (document.visibilityState === 'hidden') flush(); };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', hidden);
+      flush();
+    };
+  }, [flush]);
 
   const update = useCallback((patch: Partial<Omit<Draft, 'lines'>>) => setDraft(old => ({...old, ...patch})), []);
   const updateLine = useCallback((id: number, patch: Partial<Omit<DraftLine, 'id'>>) =>
@@ -221,6 +243,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   const reset = useCallback(() => setDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), lines: [blankLine(nextId.current++, prefs.homeCurrency)]}), [prefs.homeCurrency, prefs.paymentTermsDays]);
   const remember = useCallback((next: Draft) => {
     window.clearTimeout(timer.current);
+    pending.current = null;
     setDraft(next);
     try {
       localStorage.setItem(storageKey(owner), JSON.stringify(next));
@@ -234,6 +257,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [owner]);
   const forgetCurrentDraft = useCallback(() => {
     window.clearTimeout(timer.current);
+    pending.current = null;
     const next = blankDraft(prefs.homeCurrency, prefs.paymentTermsDays);
     cleared.current = next;
     setDraft(next);

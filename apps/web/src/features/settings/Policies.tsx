@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Dialog} from '../../components/ui/Dialog';
 import './policies.css';
 import {Badge, ErrorState} from '../../components/ui/primitives';
@@ -49,12 +49,16 @@ export function Markets() {
 }
 
 export function Policy({id}: {id: PolicyId}) {
+  const indexTitle = useRef<HTMLElement>(null);
   const {state, retry} = useContent('/api/v1/settings/policies/' + id, isPolicy);
   if (state.failed) return <ErrorState message="This policy draft could not be loaded." onRetry={retry}/>;
   if (!state.data) return <PanelSkeleton label="Loading policy draft" rows={5}/>;
   return <article className="card panel-card policy-reader" aria-label={state.data.title}>
-    <div><Badge>Draft for review</Badge></div><p className="fine-print">Version {state.data.version}. Pending approval.</p>
-    <details className="policy-index"><summary>On this page</summary>
+    <div className="policy-version">
+      <Badge>Draft for review</Badge>
+      <p className="fine-print">Version {state.data.version}. Pending approval.</p>
+    </div>
+    <details className="policy-index"><summary ref={indexTitle}>On this page</summary>
       {state.data.sections.map((section, index) => <button type="button" key={index} onClick={() => {
         const heading = document.getElementById(id + '-section-' + index);
         heading?.focus({preventScroll: true});
@@ -62,6 +66,10 @@ export function Policy({id}: {id: PolicyId}) {
       }}>{section.heading}</button>)}
     </details>
     {state.data.sections.map((section,index) => <section key={section.heading} className="panel-card"><h2 id={id + '-section-' + index} tabIndex={-1}>{section.heading}</h2><p>{section.body}</p></section>)}
+    <button className="link-button" type="button" onClick={() => {
+      indexTitle.current?.focus({preventScroll: true});
+      indexTitle.current?.scrollIntoView({block: 'start'});
+    }}>Back to contents</button>
   </article>;
 }
 

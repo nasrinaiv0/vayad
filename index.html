@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="light dark">
     <meta name="description" content="Create itemised invoice drafts, preview templates and plan payment reminders with Vayad.">
     <title>Vayad · Invoicing, minus the fuss</title>
+    <link rel="icon" type="image/svg+xml" href="/vayad-dispatch.svg">
     <link rel="icon" type="image/png" sizes="48x48" href="/logo/vayad-icon-48.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/logo/vayad-icon-32.png">
     <link rel="shortcut icon" href="/logo/favicon.ico">
@@ -27,8 +28,16 @@
   </head>
   <body>
     <div id="root">
-      <div class="boot" role="status"><img src="/logo/vayad-icon-240.png" width="64" height="64" alt="">Opening Vayad</div>
-      <noscript>Enable JavaScript to use the invoice workspace.</noscript>
+      <div class="boot">
+        <div class="boot-brand" role="status" aria-label="Opening Vayad">
+          <div class="boot-name">
+            <img class="boot-logo" src="/vayad-dispatch.svg" width="64" height="64" alt="">
+            <strong>Vayad</strong>
+          </div>
+          <span class="boot-track" aria-hidden="true"></span>
+        </div>
+        <noscript><p class="boot-note">Enable JavaScript to use the invoice workspace.</p></noscript>
+      </div>
     </div>
     <script type="module" src="/apps/web/src/main.tsx"></script>
   </body>

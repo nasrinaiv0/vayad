@@ -80,7 +80,7 @@ struct ProtectedAppScene<Content: View>: View {
                     Image(systemName: "lock.shield").font(.largeTitle).accessibilityHidden(true)
                     Text("Vayad is locked").font(.headline)
                     Button(lock.authenticating ? "Unlocking…" : "Unlock Vayad") { Task { await lock.unlock() } }
-                        .buttonStyle(.borderedProminent).disabled(lock.authenticating)
+                        .buttonStyle(VayadActionStyle(primary: true)).disabled(lock.authenticating)
                     if let message = lock.message { Text(message).font(.callout).foregroundStyle(.secondary) }
                 }
                 .padding(24)

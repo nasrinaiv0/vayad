@@ -1,6 +1,10 @@
 import {test, expect, type Page} from '@playwright/test';
 import {continueSteps} from './helpers';
 
+// Intercept the same modules both on the Vite dev server and in a production build.
+const entryModule = /\/(?:main\.tsx|assets\/index-[\w-]+\.js)(?:\?.*)?$/;
+const introModule = /\/(?:IntroScene\.tsx|assets\/IntroScene-[\w-]+\.js)(?:\?.*)?$/;
+
 // The startup intro is a preference the default storage state turns off; these tests turn it on.
 const withIntro = (page: Page) => page.addInitScript(() => {
   if (!sessionStorage.getItem('vayad.test.prefs')) {
@@ -9,33 +13,91 @@ const withIntro = (page: Page) => page.addInitScript(() => {
   }
 });
 
-test('the startup intro centres Aries on the Vayad logo and pops in every channel, then hands off', async ({page}) => {
-  await withIntro(page);
-  await page.setViewportSize({width: 390, height: 844});
-  await page.goto('/#home');
-  const intro = page.locator('.intro');
-  await expect(intro).toBeVisible();
-  await expect(page.getByRole('status').filter({hasText: 'Opening Vayad'})).toHaveCount(1);
-  await expect(intro.locator('.intro-ring')).toHaveCount(0);
-  await expect(intro.locator('.intro-chip svg')).toHaveCount(10);
-  const centre = await intro.evaluate(el => {
-    const box = (s: string) => el.querySelector(s)!.getBoundingClientRect();
-    const hero = box('.intro-hero'), logo = box('.intro-logo'), mascot = box('.intro-mascot');
-    return {hero: hero.x + hero.width / 2, logo: logo.x + logo.width / 2, mascot: mascot.x + mascot.width / 2};
+for (const [width, height] of [[390, 844], [568, 320]] as const) {
+  test(`startup at ${width}×${height} keeps the brand, mascot and skip action separate`, async ({page}) => {
+    await withIntro(page);
+    await page.setViewportSize({width, height});
+    await page.goto('/#home', {waitUntil: 'domcontentloaded'});
+    const intro = page.locator('.intro');
+    await expect(intro.locator('.intro-mascot')).toBeVisible();
+    const layout = await intro.evaluate(el => {
+      document.documentElement.dataset.textSize = 'larger';
+      const box = (s: string) => el.querySelector(s)!.getBoundingClientRect();
+      const mascot = box('.intro-mascot'), logo = box('.boot-logo'), wordmark = box('strong');
+      const track = box('.boot-track'), skip = box('button');
+      return {
+        singleScreen: !document.querySelector('.app-header, .bottom, .content'),
+        visible: [mascot, logo, wordmark, track, skip].every(r =>
+          r.width > 0 && r.height > 0 && r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight),
+        separate: mascot.bottom <= Math.min(logo.top, wordmark.top) && logo.right <= wordmark.left &&
+          Math.max(logo.bottom, wordmark.bottom) <= track.top && track.bottom <= skip.top,
+        centred: Math.abs(mascot.x + mascot.width / 2 - innerWidth / 2) < 1.5,
+        scroll: el.scrollHeight - el.clientHeight,
+      };
+    });
+    expect(layout).toEqual({singleScreen: true, visible: true, separate: true, centred: true, scroll: 0});
+    await expect(page.getByRole('status').filter({hasText: 'Opening Vayad'})).toHaveCount(1);
+    await expect(intro).toHaveCount(0, {timeout: 6000});
+    await expect(page.getByRole('heading', {name: 'Home'})).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', {name: 'Home'})).toBeVisible();
+    await expect(page.locator('.intro')).toHaveCount(0);
   });
-  expect(Math.abs(centre.logo - centre.hero)).toBeLessThan(1.5);
-  expect(Math.abs(centre.mascot - centre.hero)).toBeLessThan(1.5);
-  await expect(intro).toHaveCount(0, {timeout: 6000});
-  // Once per session: a reload goes straight to the app.
-  await page.reload();
-  await expect(page.locator('.intro')).toHaveCount(0);
+}
+
+test('a slow app launch shows the same readable brand before and after React starts', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 568});
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  await page.route(entryModule, async route => { await hold; await route.continue(); });
+  let releaseApi!: () => void;
+  const delayed = new Promise<void>(resolve => { releaseApi = resolve; });
+  await page.route('**/api/v1/capabilities', async route => { await delayed; await route.continue(); });
+  await page.goto('/', {waitUntil: 'commit'});
+  const startup = page.locator('.boot');
+  try {
+    await expect(startup.locator('.boot-logo')).toBeInViewport({ratio: 1});
+    await expect(startup.locator('strong')).toHaveText('Vayad');
+    const initial = await startup.locator('.boot-track').boundingBox();
+    const ready = page.waitForRequest('**/api/v1/capabilities');
+    release();
+    await ready;
+    await expect(startup.locator('.boot-track')).toBeInViewport({ratio: 1});
+    const mounted = await startup.locator('.boot-track').boundingBox();
+    expect(Math.abs(initial!.y - mounted!.y)).toBeLessThan(2);
+    expect(await startup.evaluate(el => el.getAnimations({subtree:true}).length)).toBe(0);
+  } finally { release(); releaseApi(); }
+  await expect(page.getByRole('heading', {name: 'Home'})).toBeVisible();
+});
+
+test.describe('script-free startup', () => {
+  test.use({javaScriptEnabled: false});
+  test('explains the requirement in view without a perpetual loading state', async ({page}) => {
+    await page.setViewportSize({width: 320, height: 568});
+    await page.goto('/');
+    await expect(page.locator('.boot-note')).toHaveText('Enable JavaScript to use the invoice workspace.');
+    await expect(page.locator('.boot-note')).toBeInViewport({ratio: 1});
+    await expect(page.locator('.boot-track')).toBeHidden();
+  });
+});
+
+test('system reduced motion bypasses optional startup art', async ({page}) => {
+  await withIntro(page);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const scenes: string[] = [];
+  page.on('request', request => { if (introModule.test(request.url())) scenes.push(request.url()); });
+  await page.goto('/#home');
+  await expect(page.getByRole('heading', {name:'Home'})).toBeVisible();
+  expect(scenes).toEqual([]);
 });
 
 test('a tap skips the intro, and Settings can turn it off', async ({page}) => {
   await withIntro(page);
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/#home');
-  // Tap where a Home control sits underneath: it must only skip the intro, never reach the app.
+  // A tap anywhere on the intro must only skip it, never reach the next screen.
+  await expect(page.locator('.intro')).toBeVisible();
   await page.mouse.click(195, 300);
   await expect(page.locator('.intro')).toHaveCount(0, {timeout: 1500});
   await expect(page).toHaveURL(/#home$/);
@@ -57,7 +119,13 @@ for (const [width, height] of [[320, 568], [390, 844], [834, 1194], [1440, 900]]
     await page.goto('/#welcome');
     const seen: Array<{y: number; h: number}> = [];
     const check = async (label: string) => {
-      await page.waitForTimeout(450); // let the step's entrance settle
+      // A cold route may still be loading on a busy worker. Measure only the mounted step.
+      await expect(page.locator('.ob-continue')).toBeVisible();
+      await page.locator('.ob-stage').evaluate(async stage => {
+        await Promise.all(stage.getAnimations({subtree: true})
+          .filter(animation => animation.effect?.getTiming().iterations === 1)
+          .map(animation => animation.finished.catch(() => undefined)));
+      });
       const m = await page.evaluate(() => {
         const stage = document.querySelector('.ob-stage')!;
         const button = document.querySelector('.ob-continue')!.getBoundingClientRect();
@@ -101,17 +169,19 @@ for (const input of ['tap', 'keyboard']) {
     await withIntro(page);
     let release!: () => void;
     const deferred = new Promise<void>(resolve => { release = resolve; });
-    await page.route('**/IntroScene.tsx*', async route => { await deferred; await route.continue(); });
+    await page.route(introModule, async route => { await deferred; await route.continue(); });
     await page.goto('/#home', {waitUntil:'domcontentloaded'});
-    const cover = page.locator('.intro-cover');
+    const cover = page.getByRole('button', {name: 'Skip opening animation'});
     try {
-      await expect(cover).toBeVisible();
+      await expect(cover).toBeInViewport({ratio: 1});
+      await expect(page.locator('.intro .boot-logo')).toBeInViewport({ratio: 1});
+      await expect(page.locator('.intro-mascot, .app-header, .bottom')).toHaveCount(0);
       if (input === 'tap') await page.mouse.click(195,300);
       else await page.keyboard.press('Enter');
       await expect(cover).toHaveCount(0,{timeout:1500});
     } finally { release(); }
     await page.waitForLoadState('networkidle');
-    await expect(page.locator('.intro, .intro-cover, dialog[open]')).toHaveCount(0);
+    await expect(page.locator('.intro, dialog[open]')).toHaveCount(0);
     await expect(page).toHaveURL(/#home$/);
   });
 }

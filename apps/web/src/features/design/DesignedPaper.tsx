@@ -1,5 +1,6 @@
 import {lazy, Suspense} from 'react';
 import {termsLabel, type Draft} from '../../lib/draft';
+import {catalogTemplateFor} from '../../lib/catalogTemplate';
 import {formatDate, formatDecimal} from '../../lib/format';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
 import {categorySubtitle, useProfile} from '../../lib/profile';
@@ -11,7 +12,7 @@ const PremiumInvoice = lazy(() => import('./PremiumInvoice').then(m => ({default
 const money = (currency: string, value: string | null) => value === null || value === '' ? null : formatDecimal(currency, value);
 const nonZero = (currency: string, value: string | null) => value && Number(value) !== 0 ? money(currency, value) : null;
 
-/** The chosen premium design for the signed-in owner's own invoices; the standard paper otherwise. */
+/** A draft's explicit catalog choice takes precedence over the default business design. */
 export function DesignedPaper({source: draft, branded, ...paper}: PaperProps & {source: Draft; branded: boolean}) {
   const {state} = useProfile();
   const profile = state.status === 'ready' ? state.profile : null;
@@ -23,6 +24,14 @@ export function DesignedPaper({source: draft, branded, ...paper}: PaperProps & {
   const number = snapshot?.draft_number || paper.number;
   const seller = snapshot ? party?.name || presentation?.sender_label || 'Your business' : paper.seller;
   const terms = draft.printedTerms ?? termsLabel(draft.termsDays);
+  const template = catalogTemplateFor(draft);
+  if (template) {
+    const fields = snapshot ?? paper.fields;
+    const sender = fields?.sender?.name || fields?.presentation?.sender_label || (branded && !snapshot && profile?.name) || seller;
+    const logo = snapshot ? capturedLogo : (branded ? capturedLogo : null) ?? paper.logo ?? null;
+    return <InvoicePaper {...paper} catalogTemplate={template} number={number} seller={sender} logo={logo}
+      notes={draft.notes} terms={terms} {...(fields ? {fields} : {})}/>;
+  }
   const standard = <InvoicePaper {...paper} number={number} seller={seller} notes={draft.notes} terms={terms}
     {...(snapshot ? {fields: snapshot, logo: capturedLogo} : {})}/>;
   if (!branded || !design) return standard;

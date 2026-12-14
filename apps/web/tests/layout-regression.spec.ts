@@ -7,30 +7,31 @@ const geometry = (page: import('@playwright/test').Page) => page.evaluate(() => 
 }));
 
 for (const width of [320, 390]) {
-  test(`content passes behind the dock and the last action clears it at ${width}px`, async ({page}) => {
+  test(`content and the last action stay above the dock at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 844});
     await page.goto('/');
+    await page.getByRole('article', {name: 'Total collected'}).waitFor();
     const home = await geometry(page);
-    expect(home.mainBottom).toBeGreaterThan(home.dockTop + 90);
+    expect(home.mainBottom).toBeLessThanOrEqual(home.dockTop);
     await page.getByRole('button', {name: 'New invoice'}).first().click();
     const review = page.getByRole('button', {name: 'Review & finalize'});
     await review.evaluate(el => el.scrollIntoView({block: 'end'}));
     const bounds = await review.boundingBox();
     const editor = await geometry(page);
-    expect(editor.mainBottom).toBeGreaterThan(editor.dockTop + 90);
+    expect(editor.mainBottom).toBeLessThanOrEqual(editor.dockTop);
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(editor.dockTop + 1);
     await expect(page.getByTestId('quote-total')).toHaveText('₱0.00');
   });
 }
 
-test('the overlay uses progressive frost and respects reduced transparency', async ({page}) => {
+test('the separate dock uses progressive frost and respects reduced transparency', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'no-preference'}]});
   await page.goto('/#settings');
-  const overlay = page.locator('.bottom');
+  const dock = page.locator('.bottom');
   // Two stacked frost layers (transparent bar, owner direction): a light blur, then a stronger one lower down.
-  const frost = () => overlay.evaluate(el => (['::before', '::after'] as const).map(part => {
+  const frost = () => dock.evaluate(el => (['::before', '::after'] as const).map(part => {
     const style = getComputedStyle(el, part);
     return {filter: style.backdropFilter, mask: style.maskImage};
   }));
@@ -100,4 +101,82 @@ test('the active dock pill refracts lightly and turns solid without transparency
   expect(glass.colour).toMatch(/0\.8\)$/);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
   expect(await pill()).toEqual({filter: 'none', colour: expect.not.stringMatching(/0\.8\)$/)});
+});
+
+test('the composer and quick actions reserve space without covering invoices', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 640});
+  await page.goto('/#invoices');
+  const create = page.getByRole('button', {name: 'Create', exact: true});
+  await page.locator('#composer-input').fill('Please create an invoice '.repeat(12));
+  await create.click();
+  const menu = page.getByRole('menu', {name: 'Create'});
+  await expect(menu).toBeInViewport({ratio: 1});
+  const expanded = await geometry(page);
+  expect(expanded.mainBottom).toBeLessThanOrEqual(expanded.dockTop);
+  expect(expanded.dockTop).toBeGreaterThan(140);
+  await page.keyboard.press('Escape');
+  await page.locator('#composer-input').clear();
+  await page.getByRole('button', {name: 'More actions for INV-0047'}).click();
+  const row = page.locator('.row-item').filter({hasText:'INV-0047'});
+  const actions = row.getByRole('menu');
+  await expect(actions).toBeVisible();
+  const end = await row.locator('.row').evaluate(el => el.getBoundingClientRect().bottom);
+  expect((await actions.boundingBox())!.y).toBeGreaterThanOrEqual(end - 1);
+  expect(await noHorizontalOverflow(page)).toBeTruthy();
+});
+
+test('large text at phone width keeps titles, controls, client balances and status choices separate', async ({browser}) => {
+  const page = await browser.newPage({viewport: {width: 320, height: 568}, hasTouch: true, isMobile: true, reducedMotion: 'reduce'});
+  await page.addInitScript(() => localStorage.setItem('vayad.preferences', JSON.stringify({intro: false, textSize: 'larger'})));
+  for (const [hash, ready] of [['invoices', '.invoices .row-end'], ['clients', '.money-pair'], ['clients/atlas', '.tab-panel .row-end'], ['home', '.home .page-action button']] as const) {
+    await page.goto('/#' + hash);
+    await page.locator(ready).first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const issues = await page.evaluate(() => {
+      const main = document.querySelector('main')!;
+      const problems: string[] = [];
+      if (main.scrollWidth > main.clientWidth || document.documentElement.scrollWidth > innerWidth) problems.push('horizontal overflow');
+      for (const el of main.querySelectorAll('.page-title, .page-action, .kpi-value, .invoice-filters, .segmented button, .invoice-results, .row-end')) {
+        if (el.scrollWidth > el.clientWidth + 1) problems.push(el.className);
+      }
+      const heading = main.querySelector('h1')?.getBoundingClientRect();
+      const action = main.querySelector('.page-action button')?.getBoundingClientRect();
+      if (heading && action?.width && heading.bottom > action.top && action.bottom > heading.top && heading.right > action.left && action.right > heading.left) problems.push('header collision');
+      return problems;
+    });
+    expect(issues, hash).toEqual([]);
+  }
+  await page.close();
+});
+
+test('typography scales with the shorter side without shrinking touch targets or overriding large text', async ({page}) => {
+  await page.goto('/#home');
+  const title = page.getByRole('heading', {name: 'Home', exact: true});
+  await expect(page.getByRole('button', {name: 'New invoice', exact: true})).toBeVisible();
+  const measure = async (width: number, height: number) => {
+    await page.setViewportSize({width, height});
+    return title.evaluate(el => ({
+      heading: parseFloat(getComputedStyle(el).fontSize),
+      body: parseFloat(getComputedStyle(document.body).fontSize),
+      // Layout height: the entrance animation's transform can report a sub-pixel box for a moment.
+      action: (document.querySelector('.home .page-action .button') as HTMLElement).offsetHeight,
+      dock: (document.querySelector('.dock button') as HTMLElement).offsetHeight,
+    }));
+  };
+  const narrow = await measure(320, 700);
+  const phone = await measure(390, 844);
+  const landscape = await measure(844, 320);
+  const desktop = await measure(1440, 1024);
+  expect(narrow.heading).toBeLessThan(phone.heading);
+  expect(landscape.heading).toBeLessThan(phone.heading);
+  expect(phone.heading).toBeLessThan(desktop.heading);
+  expect(narrow.body).toBeLessThan(phone.body);
+  expect(phone.body).toBeLessThan(desktop.body);
+  expect(desktop.body).toBeLessThan(15);
+  for (const sample of [narrow, phone, landscape, desktop]) {
+    expect(sample.body).toBeGreaterThanOrEqual(13);
+    expect(Math.min(sample.action, sample.dock)).toBeGreaterThanOrEqual(44);
+  }
+  await page.evaluate(() => { document.documentElement.dataset.textSize = 'larger'; });
+  expect((await measure(320, 700)).body).toBeGreaterThan(desktop.body);
 });

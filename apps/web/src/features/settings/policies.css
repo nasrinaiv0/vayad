@@ -5,10 +5,13 @@
 }
 .policy-links button:hover, .policy-index button:hover { color: var(--text); }
 .policy-reader { line-height: 1.68; gap: 1.4rem; overflow-wrap: anywhere; }
-.policy-reader h2 { scroll-margin-block-start: 5rem; font-weight: 750; }
+.policy-version { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.policy-reader h2 { scroll-margin-block-start: 8px; font-weight: var(--weight-heading); }
+.policy-reader .link-button { justify-self: start; min-height: var(--control); }
+.policy-reader .policy-index button { padding-block: 8px; max-width: 100%; }
 .policy-reader section { gap: .4rem; }
 .policy-reader section p { color: var(--text-2); max-width: 66ch; }
-.policy-index { padding-block: 4px; border-block: 1px solid var(--hairline-strong); }
-.policy-index summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
+.policy-index { padding-block: 4px; }
+.policy-index summary { cursor: pointer; font-weight: var(--weight-action); padding: 10px 0; }
 .policy-index button { display: block; text-align: start; }
 .signin .policy-links { margin-block-start: -10px; }

@@ -18,7 +18,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=moderate
       - run: npm run typecheck
-      - run: npx --no-install tsc --noEmit --strict --target ES2022 --module ES2022 --moduleResolution Bundler --lib ES2022,DOM,DOM.Iterable src/mascot.ts
+      - run: npx --no-install tsc --noEmit --strict --skipLibCheck --target ES2022 --module ES2022 --moduleResolution Bundler --lib ES2022,DOM,DOM.Iterable src/mascot.ts
       - run: node tests/pose-test.mjs
   original-assets:
     runs-on: ubuntu-latest

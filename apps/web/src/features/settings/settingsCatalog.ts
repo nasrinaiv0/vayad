@@ -53,10 +53,10 @@ export const SETTINGS: readonly SettingSection[] = [
     {id: 'methods', label: 'Payment methods', icon: Wallet, kind: {type: 'panel', panel: 'methods'}, keywords: 'qr link paymongo maya'},
   ]},
   {title: 'Notifications', rows: [
-    {id: 'push', label: 'Push notifications', icon: Bell, kind: {type: 'locked', note: 'Push delivery is unavailable in this release.'}},
-    {id: 'email-notify', label: 'Email notifications', icon: Mail, kind: {type: 'locked', note: 'Email delivery requires an approved provider connection.'}},
-    {id: 'alerts', label: 'In-App Alerts', icon: MessageCircle, kind: {type: 'toggle', pref: 'inAppAlerts', description: 'Show the Upcoming section on Home.'}},
-    {id: 'reminders', label: 'Payment reminders', icon: BellRing, kind: {type: 'toggle', pref: 'paymentReminders', description: 'Show scheduled reminders on Home when in-app alerts are on. This does not send reminders.'}},
+    {id: 'push', label: 'Push notifications', icon: Bell, kind: {type: 'locked', note: 'Push alerts are unavailable.'}},
+    {id: 'email-notify', label: 'Email notifications', icon: Mail, kind: {type: 'locked', note: 'Requires a connected email provider.'}},
+    {id: 'alerts', label: 'In-App Alerts', icon: MessageCircle, kind: {type: 'toggle', pref: 'inAppAlerts', description: 'Show follow-ups on Home.'}},
+    {id: 'reminders', label: 'Payment reminders', icon: BellRing, kind: {type: 'toggle', pref: 'paymentReminders', description: 'Show scheduled reminders in Home alerts. No messages are sent.'}},
   ]},
   {title: 'Security & Privacy', rows: [
     {id: 'lock', label: 'App lock', icon: Lock, kind: soon('Requires the mobile app')},

@@ -1,0 +1,58 @@
+/* One short movement per event, contained in the icon's own layout slot. */
+.dispatch { display: inline-grid; flex: none; width: 24px; height: 24px; place-items: center; vertical-align: middle; }
+.dispatch svg { display: block; width: 100%; height: 100%; }
+.dispatch-plane, .dispatch-wing, .dispatch-file, .dispatch-flap { transform-box: fill-box; transform-origin: center; }
+/* A hard offset copy, shared with the two-layer app mark. The SVG scales the offset with the shape. */
+.dispatch-art { filter: drop-shadow(9px 8px 0 #d1b939); }
+.dispatch svg { background: #1b1b1d; border-radius: 24%; color: #f6f7fa; }
+.composer .composer-send, .composer .composer-send:hover { background: #1b1b1d !important; }
+.composer-send .dispatch { width: 28px; height: 28px; }
+.dispatch-fold .dispatch-plane { opacity: 0; }
+.dispatch-flap { transform-origin: center bottom; }
+.dispatch-wing { transform-origin: 75% 40%; }
+.dispatch-flight { width: 100%; height: 100%; }
+.dispatch-flight svg { width: 30px; height: 30px; }
+.boot.intro .boot-track { height: 30px; width: min(140px, 100%); background: transparent; }
+.boot.intro .boot-track::before { display: none; }
+.draft-save-state { display: inline-flex; align-items: center; gap: 6px; }
+.draft-save-state .dispatch { flex: none; width: 23px; height: 23px; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduce']) .dispatch-flight svg { animation: dispatch-flight 1180ms cubic-bezier(.36,.04,.35,1) both; }
+  .dispatch-plane { animation: dispatch-arrival 370ms var(--ease-out) backwards; }
+  .dispatch-fold .dispatch-plane { animation: dispatch-land 760ms ease-in-out both; }
+  .dispatch-fold .dispatch-wing { animation: dispatch-crease 760ms ease-in-out both; }
+  .dispatch-fold .dispatch-file { animation: dispatch-open 760ms var(--ease-out) both; }
+  .dispatch-fold .dispatch-flap { animation: dispatch-pocket 760ms ease-out both; }
+  .dispatch-folder .dispatch-flap { transition: transform var(--dur) var(--ease-out); }
+  .resume:is(:hover, :focus-visible) .dispatch-flap { transform: skewX(-8deg) scaleY(.78); }
+  .composer-send:is(:hover,:focus-visible) .dispatch-plane { transform: translate(4%, -5%) rotate(-6deg); }
+}
+@keyframes dispatch-flight {
+  0% { transform: translate(-46px, 3px) rotate(34deg) scale(.66); opacity: 0; }
+  16% { opacity: 1; }
+  45% { transform: translate(-12px, -2px) rotate(22deg); }
+  76% { transform: translate(25px, 2px) rotate(46deg); opacity: 1; }
+  100% { transform: translate(47px, -4px) rotate(10deg) scale(.82); opacity: .72; }
+}
+@keyframes dispatch-arrival { from { opacity: 0; transform: translate(-10%, 12%) rotate(-15deg) scale(.7); } }
+@keyframes dispatch-land {
+  0% { opacity: 1; transform: translate(-8%, 7%) rotate(5deg); }
+  35% { opacity: 1; transform: translate(6%, -6%) rotate(25deg); }
+  59% { opacity: 1; transform: translate(0, 10%) rotate(54deg) scale(.83, .59); }
+  72%, 100% { opacity: 0; transform: translate(0, 17%) rotate(54deg) scale(.6, .09); }
+}
+@keyframes dispatch-crease {
+  0%, 30% { transform: none; }
+  63%, 100% { transform: rotate(-38deg) scaleY(.08); }
+}
+@keyframes dispatch-open {
+  0%, 52% { opacity: 0; transform: translateY(10%) scale(.68, .05); }
+  66% { opacity: 1; }
+  86% { transform: translateY(-2%) scale(1.03); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes dispatch-pocket {
+  0%, 65% { transform: skewX(-12deg) scaleY(.1); }
+  90% { transform: skewX(3deg) scaleY(1.03); }
+  100% { transform: none; }
+}

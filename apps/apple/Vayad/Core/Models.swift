@@ -152,10 +152,16 @@ struct InvoiceTotals: Decodable, Sendable {
 }
 
 struct TemplateSelection: Decodable, Identifiable, Hashable, Sendable {
+    struct Design: Decodable, Hashable, Sendable {
+        let layout: String
+        let accent: String
+    }
+
     let id: String
     let name: String
     let tier: String
     let canApply: Bool
+    let design: Design?
 }
 
 struct TemplateCatalog: Decodable, Sendable {

@@ -45,14 +45,40 @@ class DraftParty(StrictModel):
     website: ContactValue = ""
 
 
+class DraftCatalogTemplate(StrictModel):
+    """Only the catalog identity and page orientation belong to a saved draft."""
+
+    id: Annotated[str, StringConstraints(pattern=r"^VAY-[0-9]{3}$")]
+    orientation: Literal["portrait", "landscape"]
+
+    @field_validator("id")
+    @classmethod
+    def available_free_design(cls, value: str) -> str:
+        # The catalog's PDF endpoint imports DraftContent. Resolve its verified
+        # registry at validation time so neither module depends on import order.
+        from .templates import AVAILABLE
+
+        entry = AVAILABLE.get(value)
+        if entry is None or entry.tier != "free":
+            raise ValueError("An available free invoice template is required")
+        return value
+
+
 class DraftPresentation(StrictModel):
     sender_label: ClientName = ""
     tagline: Reference = ""
     design: TemplateSpec | None = None
+    catalog_template: DraftCatalogTemplate | None = Field(default=None, exclude_if=is_missing)
     logo_png: Annotated[str, StringConstraints(max_length=MAX_LOGO_CHARS)] | None = Field(
         default=None, exclude_if=is_missing,
         description="Prepared PNG data URL. Private and embedded in this snapshot.",
     )
+
+    @model_validator(mode="after")
+    def single_design(self) -> DraftPresentation:
+        if self.design is not None and self.catalog_template is not None:
+            raise ValueError("Choose only one invoice design")
+        return self
 
     @field_validator("logo_png")
     @classmethod

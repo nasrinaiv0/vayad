@@ -6,24 +6,26 @@ struct ClientsView: View {
     @State private var query = ""
 
     var body: some View {
-        StateView(state: store.state, retry: { await store.load() }) { data in
+        StateView(state: store.state, loadingLabel: "Loading clients…", retry: { await store.load() }) { data in
             List {
                 Section { FictionalTag() }
                 ForEach(data.clients.filter { query.isEmpty || ($0.name + " " + $0.email).localizedCaseInsensitiveContains(query) }) { client in
                     NavigationLink(value: client) {
-                        HStack(spacing: 12) {
-                            Text(String(client.name.prefix(1))).font(.headline).foregroundStyle(.white)
-                                .frame(width: 40, height: 40).background(Color(hue: hue(client.name), saturation: 0.4, brightness: 0.55), in: Circle())
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(client.name).font(.body.weight(.semibold))
-                                Text("\(client.invoiceCount) invoices · Last \(Dates.short(client.lastInvoiceDate))").font(.footnote).foregroundStyle(.secondary)
+                        BalanceRow {
+                            HStack(spacing: 10) {
+                                Text(String(client.name.prefix(1))).font(.headline).foregroundStyle(.white)
+                                    .frame(minWidth: 40, minHeight: 40)
+                                    .background(Color(hue: hue(client.name), saturation: 0.4, brightness: 0.45), in: Circle())
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(client.name).font(.body.weight(.medium))
+                                    Text("\(client.invoiceCount) invoices · Last \(Dates.short(client.lastInvoiceDate))").font(.footnote).foregroundStyle(.secondary)
+                                }
                             }
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text(Money.format(minor: client.collectedMinor, currency: currency(data))).font(.subheadline.monospacedDigit()).foregroundStyle(.green)
-                                Text(client.outstandingMinor > 0 ? Money.format(minor: client.outstandingMinor, currency: currency(data)) + " due" : "Settled")
-                                    .font(.caption.monospacedDigit()).foregroundStyle(client.outstandingMinor > 0 ? .orange : .secondary)
-                            }
+                        } balance: {
+                            Text(Money.format(minor: client.collectedMinor, currency: currency(data))).font(.subheadline.weight(.semibold).monospacedDigit())
+                            Text(client.outstandingMinor > 0 ? Money.format(minor: client.outstandingMinor, currency: currency(data)) + " due" : "Settled")
+                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -47,15 +49,11 @@ struct ClientDetailView: View {
     var body: some View {
         List {
             Section {
-                Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-                    GridRow {
-                        KPICard(title: "Total invoiced", value: Money.format(minor: client.invoicedMinor, currency: currency), symbol: "doc.text")
-                        KPICard(title: "Collected", value: Money.format(minor: client.collectedMinor, currency: currency), symbol: "checkmark.circle", tint: .green)
-                    }
-                    GridRow {
-                        KPICard(title: "Outstanding", value: Money.format(minor: client.outstandingMinor, currency: currency), symbol: "clock", tint: client.outstandingMinor > 0 ? .orange : .secondary)
-                        KPICard(title: "Avg. payment", value: client.avgDaysToPay.map { "\($0) days" } ?? "—", symbol: "calendar")
-                    }
+                KPIGrid {
+                    KPICard(title: "Total invoiced", value: Money.format(minor: client.invoicedMinor, currency: currency), symbol: "doc.text")
+                    KPICard(title: "Collected", value: Money.format(minor: client.collectedMinor, currency: currency), symbol: "checkmark.circle", tint: .green)
+                    KPICard(title: "Outstanding", value: Money.format(minor: client.outstandingMinor, currency: currency), symbol: "clock", tint: client.outstandingMinor > 0 ? .orange : .secondary)
+                    KPICard(title: "Avg. payment", value: client.avgDaysToPay.map { "\($0) days" } ?? "—", symbol: "calendar")
                 }
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             }

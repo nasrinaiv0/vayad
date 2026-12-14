@@ -6,7 +6,8 @@ test('composer quick-create menu and tab motion are keyboard reachable', async (
   const create = page.getByRole('button', {name: 'Create', exact: true});
   await create.click();
   const menu = page.getByRole('menu', {name: 'Create'});
-  await expect(menu.getByRole('menuitem', {name: /Scan document/})).toBeDisabled();
+  await expect(menu.getByRole('menuitem', {name: /Scan document/})).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', {disabled: false})).toHaveCount(3);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(create).toBeFocused();

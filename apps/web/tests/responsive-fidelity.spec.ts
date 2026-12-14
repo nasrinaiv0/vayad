@@ -38,6 +38,7 @@ test('tablet shows list-and-preview splits like the original tablet layouts', as
 test('phones keep one column and open details on tap', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/#invoices');
+  await page.locator('.invoices .row-end').first().waitFor();
   await expect(page.getByRole('complementary', {name: 'Invoice preview'})).toBeHidden();
   await page.getByRole('button', {name: /Atlas Hotel/}).first().click();
   await expect(page).toHaveURL(/#invoices\/i47$/);

@@ -20,6 +20,8 @@ enum AppTab: String, CaseIterable, Identifiable {
 /// window tabs on Mac. No sidebar, matching the approved five-destination contract.
 struct RootView: View {
     @State private var tab: AppTab = .home
+    @State private var selections: [AppTab: Int] = [:]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showSettings = false
     @State private var showAccount = false
     @State private var showEditor = false
@@ -35,7 +37,7 @@ struct RootView: View {
                             AssistantComposer(onNewInvoice: { draft.reset(); showEditor = true }, onTemplates: { tab = .templates })
                         }
                 }
-                .tabItem { Label(item.title, systemImage: item.symbol) }
+                .tabItem { tabLabel(for: item) }
                 .tag(item)
             }
         }
@@ -43,13 +45,40 @@ struct RootView: View {
         .sheet(isPresented: $showAccount) { AccountSheet().modifier(AppLockPrivacyCover()) }
         .sheet(isPresented: $showEditor) { NavigationStack { EditorView() }.modifier(AppLockPrivacyCover()) }
         .sensoryFeedback(.selection, trigger: tab)
+        .onChange(of: tab) { _, selected in
+            if !reduceMotion { selections[selected, default: 0] += 1 }
+        }
+    }
+
+    // Keep native tab art and selection behavior. Only the newly selected symbol receives a pulse.
+    @ViewBuilder private func tabLabel(for item: AppTab) -> some View {
+        let label = Label(item.title, systemImage: item.symbol)
+        let event = selections[item, default: 0]
+        switch item {
+        case .invoices:
+            label.symbolEffect(.bounce.byLayer, value: event)
+        case .automation:
+            label.symbolEffect(.variableColor.iterative, options: .nonRepeating, value: event)
+        case .templates:
+            #if compiler(>=6.0)
+            if #available(iOS 18.0, macOS 15.0, *) {
+                label.symbolEffect(.wiggle.byLayer, value: event)
+            } else {
+                label.symbolEffect(.bounce.down.byLayer, value: event)
+            }
+            #else
+            label.symbolEffect(.bounce.down.byLayer, value: event)
+            #endif
+        case .home, .clients:
+            label.symbolEffect(.bounce.wholeSymbol, value: event)
+        }
     }
 
     @ViewBuilder private func screen(for item: AppTab) -> some View {
         switch item {
         case .home: HomeView(onNewInvoice: { draft.reset(); showEditor = true })
         case .invoices: InvoicesView(onNewInvoice: { draft.reset(); showEditor = true })
-        case .templates: TemplatesView()
+        case .templates: TemplatesView(onOpenDraft: { showEditor = true })
         case .automation: ReminderPreviewView()
         case .clients: ClientsView()
         }
@@ -57,11 +86,11 @@ struct RootView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            Button { showAccount = true } label: { Label("Switch account", systemImage: "person.crop.circle") }
+            Button { showAccount = true } label: { Label("Switch account", systemImage: "person.crop.circle.fill").symbolRenderingMode(.hierarchical) }
         }
         #if os(iOS)
         ToolbarItem(placement: .primaryAction) {
-            Button { showSettings = true } label: { Label("Settings", systemImage: "gearshape") }
+            Button { showSettings = true } label: { Label("Settings", systemImage: "gearshape.fill").symbolRenderingMode(.hierarchical) }
         }
         #endif
     }

@@ -1,6 +1,6 @@
 import {lazy, Suspense, useEffect, useRef, useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {ChevronRight, Clock, Layers, Plus, Users} from 'lucide-react';
+import {Clock, History, Layers, Pencil, Plus, Users} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, PageHeader, SearchField} from '../../components/ui/primitives';
 import {formatDate, formatMinor} from '../../lib/format';
@@ -20,18 +20,15 @@ const CLIENT_TIPS = [
   'Your client list is private to your account.',
 ] as const;
 
-export function Clients({demoActive, user, onSignIn, onOpen}: {demoActive: boolean; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
+export function Clients({demoActive, user, onSignIn, onOpen, onInvoiceClient}: {demoActive: boolean; onInvoiceClient: (name: string) => void; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
   const {state, retry} = useWorkspaceData();
-  if (user && workspace) return <PrivateDirectory key={user.id} owner={user.id}/>;
-  const signIn = workspace ? <button type="button" className="button secondary small" onClick={onSignIn}>Sign in to view clients</button> : null;
+  if (user && workspace && !demoActive) return <PrivateDirectory key={user.id} owner={user.id} onInvoiceClient={onInvoiceClient}/>;
+  const signIn = workspace && !user ? <button type="button" className="button secondary small" onClick={onSignIn}>Sign in to view clients</button> : null;
   const showsSample = demoActive && state.status !== 'empty';
   return <section className="clients" aria-labelledby="clients-heading">
-    {/* Signed out with nothing to show: the sign-in screen below carries the only action. */}
-    <PageHeader title="Clients" subtitle="Your customers and business contacts" meta={demoActive && state.status === 'ready' ? <FictionalLabel/> : undefined}
-      action={showsSample || !workspace ? <button type="button" className="button primary" disabled={!workspace} onClick={onSignIn} aria-describedby="add-client-note"><Icon as={Plus} size={18}/>Add client</button> : undefined}/>
+    <PageHeader title="Clients" subtitle={showsSample ? undefined : 'Your customers and business contacts'} meta={demoActive && state.status === 'ready' ? <FictionalLabel/> : undefined}
+      action={showsSample ? signIn : undefined}/>
     <h2 id="clients-heading" className="visually-hidden">Client list</h2>
-    <p id="add-client-note" className="visually-hidden">Sign in to add clients to your private workspace.</p>
-    {signIn && showsSample && <div className="card notice-card slim"><p>Sign in to manage your private clients. Below is fictional sample data.</p>{signIn}</div>}
     {!showsSample ? (workspace
       ? <EmptyState art="happy" title="All your clients in one place" tips={CLIENT_TIPS}
           action={<button type="button" className="button primary" onClick={onSignIn}>Sign in to view clients</button>}>
@@ -39,11 +36,11 @@ export function Clients({demoActive, user, onSignIn, onOpen}: {demoActive: boole
       : <EmptyState icon={Users} title="Client storage isn't connected">Client storage requires a connected workspace.</EmptyState>)
       : state.status === 'loading' ? <><KpisSkeleton/><ListSkeleton label="Loading clients" rows={6}/></>
       : state.status === 'error' ? <ErrorState message={state.message} onRetry={retry}/>
-      : <DemoClients clients={state.data.clients} currency={state.data.totals[0]?.currency ?? 'PHP'} activeCount={state.data.active_clients} onOpen={onOpen}/>}
+      : <DemoClients clients={state.data.clients} currency={state.data.totals[0]?.currency ?? 'PHP'} activeCount={state.data.active_clients} onOpen={onOpen} onInvoiceClient={onInvoiceClient}/>}
   </section>;
 }
 
-function DemoClients({clients, currency, activeCount, onOpen}: {clients: DemoClient[]; currency: string; activeCount: number; onOpen: (route: Route) => void}) {
+function DemoClients({clients, currency, activeCount, onOpen, onInvoiceClient}: {onInvoiceClient: (name: string) => void; clients: DemoClient[]; currency: string; activeCount: number; onOpen: (route: Route) => void}) {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [prefs] = usePreferences();
@@ -54,7 +51,7 @@ function DemoClients({clients, currency, activeCount, onOpen}: {clients: DemoCli
   const collected = clients.reduce((sum, c) => sum + c.collected_minor, 0);
   const outstanding = clients.reduce((sum, c) => sum + c.outstanding_minor, 0);
   return <>
-    <div className="toolbar"><SearchField label="Search clients" value={query} onChange={setQuery} placeholder="Search clients, companies or email"/></div>
+    <div className="toolbar"><SearchField label="Search clients" value={query} onChange={setQuery} placeholder="Search clients or email"/></div>
     <div className="kpis kpis-3">
       <Kpi icon={Users} label="Total clients" value={activeCount.toString()}/>
       <Kpi icon={Layers} label="Collected" value={formatMinor(currency, collected)} tone="positive"/>
@@ -73,13 +70,11 @@ function DemoClients({clients, currency, activeCount, onOpen}: {clients: DemoCli
                 <strong className="amount tone-positive">{formatMinor(currency, client.collected_minor, {cents: true})}</strong><small>Collected</small>
                 {prefs.showOutstanding && <><strong className={'amount' + (client.outstanding_minor ? ' tone-warning' : '')}>{formatMinor(currency, client.outstanding_minor, {cents: true})}</strong><small>Outstanding</small></>}
               </span>
-              <span className="chevron" aria-hidden="true"><Icon as={ChevronRight} size={18}/></span>
             </button>
           </li>)}</ul>
         </section>
         {selected && wide && <aside className="card side-panel" aria-label={selected.name + ' summary'}>
-          <ClientSummary client={selected} currency={currency} compact/>
-          <button type="button" className="button secondary block" onClick={() => onOpen({view: 'client', id: selected.id})}>Open client</button>
+          <ClientSummary client={selected} currency={currency} compact onInvoiceClient={onInvoiceClient} onOpen={onOpen}/>
         </aside>}
       </div>}
   </>;
@@ -92,7 +87,7 @@ const PAGE = 25;
 const isContact = (v: unknown): v is Contact => !!v && typeof v === 'object' &&
   typeof (v as Contact).id === 'string' && typeof (v as Contact).name === 'string' && typeof (v as Contact).email === 'string';
 
-function PrivateDirectory({owner}: {owner: string}) {
+function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceClient: (name: string) => void}) {
   const [activity, setActivity] = useState(false);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [search, setSearch] = useState('');
@@ -128,21 +123,26 @@ function PrivateDirectory({owner}: {owner: string}) {
     <PageHeader title="Clients" subtitle="Your private client directory"
       action={<button type="button" className="button primary" onClick={() => setEditing({id: crypto.randomUUID(), name: '', email: ''})}><Icon as={Plus} size={18}/>Add client</button>}/>
     <h2 id="private-clients" className="visually-hidden">Private clients</h2>
-    <div className="toolbar"><SearchField label="Find a client" value={search} onChange={value => { setSearch(value); setPage(0); }} placeholder="Search clients by name"/></div>
-    <div><button className="link-button" type="button" aria-haspopup="dialog" onClick={() => setActivity(true)}>Business collection history</button></div>
+    <div className="toolbar">
+      <SearchField label="Find a client" value={search} onChange={value => { setSearch(value); setPage(0); }} placeholder="Search clients by name"/>
+      <button className="button secondary small" type="button" aria-haspopup="dialog" onClick={() => setActivity(true)}><Icon as={History} size={16}/>Business collection history</button>
+    </div>
     {activity && <Dialog open title="Business collection history" onClose={() => setActivity(false)}>
       <Suspense fallback={<p role="status">Opening history…</p>}><BusinessActivity owner={owner}/></Suspense>
     </Dialog>}
     <section className="card list-card" aria-label="Client directory" aria-busy={state === 'loading'}>
       {state === 'loading' ? <LoadingRegion label="Loading clients…"><RowsSkeleton rows={4} end={false}/></LoadingRegion>
         : state === 'error' ? <ErrorState message="Your client directory could not be loaded." onRetry={() => setRefresh(n => n + 1)}/>
-        : contacts.length === 0 ? <EmptyState icon={Users} title={search ? 'No clients match your search' : 'No clients yet'}>{search ? 'Try a different name.' : 'Add your first client to get started.'}</EmptyState>
-        : <ul className="rows">{contacts.map(contact => <li key={contact.id} className="row-item">
-          <button type="button" className="row" onClick={() => setEditing(contact)}>
+        : contacts.length === 0 ? <EmptyState icon={Users} title={search ? 'No clients match your search' : 'No clients yet'}
+            action={search ? <button className="button secondary" type="button" onClick={() => { setSearch(''); setPage(0); }}>Clear search</button> : undefined}>
+            {search ? 'Try a different name.' : 'Add a client to reuse their name on future invoices.'}</EmptyState>
+        : <ul className="rows">{contacts.map(contact => <li key={contact.id} className="row-item private-contact">
+          <button type="button" className="row" aria-haspopup="dialog" onClick={() => setEditing(contact)}>
             <Avatar name={contact.name}/>
-            <span className="row-main"><strong>{contact.name}</strong><small>{contact.email || 'No email'}</small></span>
-            <span className="chevron" aria-hidden="true"><Icon as={ChevronRight} size={18}/></span>
+            <span className="row-main"><strong dir="auto" id={'contact-' + contact.id}>{contact.name}</strong><small>{contact.email || 'No email'}</small></span>
+            <span className="visually-hidden">Edit client</span><Icon as={Pencil} size={16}/>
           </button>
+          <button type="button" className="button secondary small" aria-describedby={'contact-' + contact.id} onClick={() => onInvoiceClient(contact.name)}>New invoice</button>
         </li>)}</ul>}
       {(page > 0 || more) && <div className="pager">
         <button type="button" className="button secondary" disabled={!page} onClick={() => setPage(n => n - 1)}>Previous</button>
