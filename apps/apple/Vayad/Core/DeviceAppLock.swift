@@ -87,7 +87,7 @@ struct ProtectedAppScene<Content: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.background)
             } else {
-                content()
+                content().scrollIndicators(.hidden, axes:.vertical)
             }
         }
         .modifier(AppLockPrivacyCover())

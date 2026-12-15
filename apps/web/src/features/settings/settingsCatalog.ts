@@ -34,7 +34,7 @@ export const SETTINGS: readonly SettingSection[] = [
     {id: 'connected', label: 'Connected Accounts', icon: Grid2X2, kind: {type: 'panel', panel: 'connected'}, keywords: 'email gmail outlook payment paymongo maya integrations'},
   ]},
   {title: 'Appearance', rows: [
-    {id: 'theme', label: 'Theme', icon: Palette, kind: {type: 'panel', panel: 'theme'}, keywords: 'dark light mode corners squircle rounded'},
+    {id: 'theme', label: 'Theme', icon: Palette, kind: {type: 'panel', panel: 'theme'}, keywords: 'dark light mode corners squircle rounded local weather background location'},
     {id: 'glass', label: 'Liquid Glass', icon: Droplet, kind: {type: 'panel', panel: 'glass'}, keywords: 'transparency blur'},
     {id: 'motion', label: 'Motion & sound', icon: Sparkles, kind: {type: 'panel', panel: 'motion'}, keywords: 'animation startup intro splash sound effects audio reduce motion'},
     {id: 'text', label: 'Text size & font', icon: Type, kind: {type: 'panel', panel: 'text'}, keywords: 'accessibility large'},

@@ -1,0 +1,290 @@
+import {expect, test, type Page} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
+const identity=(n:number)=>('00000000-0000-4000-8000-'+String(n).padStart(12,'0'));
+async function prepare(page:Page, paid=false) {
+  let number=1;
+  const requests:string[]=[];
+  await page.addInitScript(()=>localStorage.setItem('vayad.preferences', JSON.stringify({intro:false})));
+  await page.context().route('https://vayad-fixture.supabase.co/**',async r=>{
+    const path=new URL(r.request().url()).pathname;
+    const id=identity(number);
+    const user={id,email:'person'+number+'@example.test',role:'authenticated',aud:'authenticated',
+      app_metadata:{premium:true},user_metadata:{display_name:'River Lane',premium:true}};
+    const token=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:id,aal:'aal1',exp:2147483647})).toString('base64url'),'fixture'].join('.');
+    if(path==='/auth/v1/verify')return r.fulfill({json:{user,access_token:token,refresh_token:'test',token_type:'bearer',expires_in:3600}});
+    if(path==='/auth/v1/user')return r.fulfill({json:user});
+    if(path==='/auth/v1/logout')return r.fulfill({status:204,body:''});
+    if(path.startsWith('/rest/')) requests.push(path);
+    return r.fulfill({json:path.startsWith('/rest/')?[]:{}});
+  });
+  await page.context().route('**/api/v1/capabilities',async r=>{
+    const headers=r.request().headers();
+    expect(headers.authorization).toMatch(/^Bearer /);
+    expect(headers['x-vayad-workspace']).toBe('personal');
+    const response=await r.fetch();
+    await r.fulfill({response,json:{...await response.json(),premium_designs:paid,ai_assistant:true,complete_drafts_configured:true,personal_summary_configured:true}});
+  });
+  page.on('request',r=>{
+    const path=new URL(r.url()).pathname;
+    if(/^\/api\/v1\/(automation|personal|assistant|designs\/generate|mail|demo)\b/.test(path)) requests.push(path);
+  });
+  await page.goto('/');
+  return {requests, setPaid:(value:boolean)=>{paid=value;}, login:async (n=1)=>{
+    number=n;
+    await page.getByLabel('Email address').fill('person'+n+'@example.test');
+    await page.getByRole('button',{name:'Email me a sign-in code'}).click();
+    await page.getByLabel('Sign-in code').fill('123456');
+  }};
+}
+
+test('Free offers a personal walkthrough and blocks every paid workspace directly',async ({page})=>{
+  const {requests,login}=await prepare(page);
+  await login();
+  await expect(page.locator('.step-guide')).toBeVisible();
+  await expect(page.getByRole('radio',{name:/business/})).toHaveCount(0);
+  await page.getByText('Skip for now').click();
+  await expect(page.getByLabel('Ask AI or create an invoice')).toHaveCount(0);
+  await expect(page.getByRole('navigation',{name:'Primary'}).getByRole('button')).toHaveCount(5);
+  for(const target of ['automation','help','settings/automation','settings/ai','settings/sync','settings/business','settings/recurring','settings/automation-history','settings/contact','settings/branding','settings/connected','settings/backup']){
+    await page.goto('/#'+target);
+    await expect(page.getByRole('button',{name:'Compare plans'})).toBeVisible();
+    await expect(page.locator('.studio,.flow-path,.ob-form,.account-actions')).toHaveCount(0);
+  }
+  await page.goto('/#clients');
+  await page.getByRole('button',{name:'Add client'}).first().click();
+  await page.getByLabel('Client name').fill('Local contact');
+  await page.getByRole('button',{name:'Save client'}).click();
+  await expect(page.getByText('Local contact')).toBeVisible();
+  await page.getByRole('button',{name:'New invoice'}).first().click();
+  await expect(page.getByText('Local contact').first()).toBeVisible();
+  await expect(page.getByText(/Schedule an email|Schedule a follow-up/)).toHaveCount(0);
+  await page.getByRole('button',{name:'Review & finalize'}).click();
+  const review=page.getByRole('dialog',{name:'Review draft'});
+  await expect(review.getByRole('button',{name:'Download draft PDF'})).toBeVisible();
+  await expect(review.getByRole('button',{name:/Share|Print|Save private/})).toHaveCount(0);
+  expect(requests).toEqual([]);
+});
+
+test('Free can import spreadsheet rows without an AI analysis action', async ({page})=>{
+  const {login,requests}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await page.getByRole('button',{name:'Import line items from a spreadsheet'}).click();
+  await page.getByRole('dialog',{name:'Import line items'}).locator('input[type=file]').setInputFiles({
+    name:'quote.csv',mimeType:'text/csv',buffer:Buffer.from('Description,Qty,Unit price\nDesign,2,75\n'),
+  });
+  const review=page.getByRole('dialog',{name:'Review import'});
+  await expect(review.getByRole('region',{name:'Imported rows'})).toContainText('Design');
+  await expect(review.getByRole('button',{name:/Analyze with NasrinAI/})).toHaveCount(0);
+  await review.getByRole('button',{name:'Add 1 item'}).click();
+  await expect(page.locator('.lines .row-item')).toContainText('Design');
+  expect(requests).toEqual([]);
+});
+
+test('Free has one account slot, no switch action and no credentials after logout',async ({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.locator('.profile').click();
+  const panel=page.getByRole('dialog',{name:'Your account'});
+  await expect(panel.getByText('River Lane')).toBeVisible();
+  await expect(panel.getByText('Free', {exact:true})).toBeVisible();
+  await expect(panel.getByRole('button',{name:'Use another account'})).toHaveCount(0);
+  await expect(panel.getByRole('button',{name:'Security'})).toBeVisible();
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+  await panel.getByRole('button',{name:'Log out'}).click();
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  expect((await page.context().cookies()).some(cookie=>cookie.name.includes('auth-token'))).toBe(false);
+  expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('person1@');
+  await login(2);
+  await expect(page.getByText(/one account on this device/i)).toBeVisible();
+  await expect(page.locator('.signin-celebration')).toHaveCount(0);
+  await expect(page.locator('.app-header')).toHaveCount(0);
+});
+
+test('a second paid account cannot reuse that slot after downgrading to Free',async ({page})=>{
+  const {login,setPaid}=await prepare(page,true);
+  for (const n of [1,2]) {
+    await login(n);
+    await page.getByText('Skip for now').click();
+    await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
+    if (n===1) {
+      await page.locator('.profile').click();
+      await page.getByRole('button',{name:'Use another account'}).click();
+    }
+  }
+  setPaid(false);
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByText(/one account on this device/i)).toBeVisible();
+  await expect(page.locator('.app-header')).toHaveCount(0);
+  await page.getByRole('button',{name:'Return to sign-in'}).click();
+  await login(1);
+  await expect(page.locator('.app-header')).toBeVisible();
+  await expect(page.getByLabel('Ask AI or create an invoice')).toHaveCount(0);
+});
+
+test('a failed plan check never shows a paid account the Free device limit or closes an open workspace',async ({page})=>{
+  const {login}=await prepare(page,true);
+  for (const n of [1,2]) {
+    await login(n);
+    await page.getByText('Skip for now').click();
+    await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
+    if (n===1) {
+      await page.locator('.profile').click();
+      await page.getByRole('button',{name:'Use another account'}).click();
+    }
+  }
+  // Second account open; the background recheck fails (e.g. the phone returns without signal).
+  await page.route('**/api/v1/capabilities',r=>r.fulfill({status:503,json:{detail:'unavailable'}}));
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForTimeout(500);
+  await expect(page.locator('.app-header')).toBeVisible();
+  await expect(page.getByText(/Device limit reached/i)).toHaveCount(0);
+  // Starting up while the plan cannot be checked explains that, instead of claiming the Free limit.
+  await page.reload();
+  await expect(page.getByText('We couldn’t check your plan. Check your connection, then try again.')).toBeVisible();
+  await expect(page.getByText(/one account on this device/i)).toHaveCount(0);
+  await page.unroute('**/api/v1/capabilities');
+  await page.getByRole('button',{name:'Try again'}).click();
+  await expect(page.locator('.app-header')).toBeVisible();
+});
+
+test('paid generally allows three separate identities and never a fourth',async ({page})=>{
+  const {login}=await prepare(page,true);
+  for(const n of [1,2,3]){
+    await login(n);
+    await page.getByText('Skip for now').click();
+    await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
+    await page.locator('.profile').click();
+    await expect(page.getByText('person'+n+'@example.test',{exact:true})).toBeVisible();
+    await page.getByRole('button',{name:n===3?'Log out':'Use another account'}).click();
+  }
+  await login(4);
+  await expect(page.getByText(/three accounts on this device/i)).toBeVisible();
+  await expect(page.locator('.app-header')).toHaveCount(0);
+});
+
+test('Free setup applies currency and terms to a blank draft and keeps existing edits',async ({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByLabel('Your name').fill('River Lane');
+  await page.getByRole('button',{name:'Continue'}).click();
+  await page.getByRole('combobox',{name:'Currency',exact:true}).selectOption('JPY');
+  await page.getByRole('button',{name:'Continue'}).click();
+  await page.getByRole('button',{name:'14 days'}).click();
+  await page.getByRole('button',{name:'Finish setup'}).click();
+  await expect(page.getByText(/current draft stays unchanged/)).toHaveCount(0);
+  await page.getByRole('button',{name:'Start invoicing'}).click();
+  await expect(page.getByText(/JPY · Net 14/)).toBeVisible();
+  await page.getByRole('button',{name:/^Edit line 1:/}).click();
+  await page.getByLabel('Description 1').fill('Design services');
+  await page.getByRole('button',{name:'Done',exact:true}).click();
+  await page.goto('/#welcome');
+  await page.getByRole('button',{name:'Continue'}).click();
+  await page.getByRole('combobox',{name:'Currency',exact:true}).selectOption('EUR');
+  await page.getByRole('button',{name:'Continue'}).click();
+  await page.getByRole('button',{name:'Finish setup'}).click();
+  await expect(page.getByText(/current draft stays unchanged/)).toBeVisible();
+  await page.getByRole('button',{name:'Start invoicing'}).click();
+  await expect(page.getByText(/JPY · Net 14/)).toBeVisible();
+  await expect(page.getByRole('button',{name:/Edit line 1: Design services/})).toBeVisible();
+});
+
+test('the plane leads the fox in both directions and respects pause and reduced motion',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await prepare(page);
+  await page.locator('.fox-footfall').waitFor({state:'attached'});
+  const pause=page.getByRole('button',{name:'Pause background'});
+  await pause.click();
+  const chase=page.locator('.fox-chase');
+  const frames=await chase.evaluate(stage=>{
+    const animations=stage.getAnimations({subtree:true});
+    const positions=[.16,.25,.43,.57,.74,.84].map(fraction=>{
+      for(const anim of animations) anim.currentTime=5800*fraction;
+      const x=(name:string)=>{const box=stage.querySelector(name)!.getBoundingClientRect();return box.left+box.width/2};
+      const bounds=stage.getBoundingClientRect();
+      const glider=stage.querySelector('.fox-glider')!.getBoundingClientRect();
+      const runner=stage.querySelector('.fox-walk')!.getBoundingClientRect();
+      return {fox:x('.fox-walk'),plane:x('.fox-glider'),pose:getComputedStyle(stage.querySelector('.fox-footfall')!).backgroundPosition,
+        inside:[glider,runner].every(b=>b.left>=bounds.left-1 && b.right<=bounds.right+1 && b.top>=bounds.top-1)};
+    });
+    return {positions,paused:animations.length>=4 && animations.every(a=>a.playState==='paused')};
+  });
+  expect(frames.paused).toBeTruthy();
+  expect(frames.positions.every(p=>p.inside)).toBeTruthy();
+  expect(new Set(frames.positions.map(p=>p.pose)).size).toBeGreaterThan(2);
+  const [a,b,c,d,e,f]=frames.positions;
+  expect(b!.fox).toBeGreaterThan(a!.fox);
+  expect(c!.fox).toBeGreaterThan(d!.fox);
+  expect(f!.fox).toBeGreaterThan(e!.fox);
+  expect(a!.plane).toBeGreaterThan(a!.fox);
+  expect(d!.plane).toBeLessThan(d!.fox);
+  expect(f!.plane).toBeGreaterThan(f!.fox);
+  await page.getByRole('button',{name:'Play background'}).click();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(chase.locator('.fox-walk')).toBeHidden();
+  await expect(chase.locator('.fox-wave')).toBeVisible();
+  expect(await chase.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+});
+
+test('a Free Android download requires an explicit file selection, including after cancellation',async ({page})=>{
+  await page.addInitScript(()=>{
+    let choices=0;
+    const saved:unknown[]=[];
+    Object.assign(window, {saved,Capacitor:{Plugins:{VayadPDF:{
+      choose:async()=>++choices===1 ? {cancelled:true} : {ticket:'chosen-on-device'},
+      save:async(input:unknown)=>{saved.push(input);},
+    }}}});
+  });
+  const {login}=await prepare(page);
+  const pdf='%PDF-1.4\nexample\n%%EOF';
+  let count=0;
+  await page.route('**/templates/VAY-001/draft.pdf*',r=>{
+    expect(r.request().headers().authorization).toMatch(/^Bearer /);
+    count++;
+    return r.fulfill({contentType:'application/pdf',body:pdf});
+  });
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await page.getByRole('button',{name:'Review & finalize'}).click();
+  const download=page.getByRole('button',{name:'Download draft PDF'});
+  await expect(download).toBeVisible();
+  await download.click();
+  await expect(download).toBeEnabled();
+  const saved=()=>page.evaluate(()=>(window as unknown as {saved:unknown[]}).saved);
+  expect(await saved()).toEqual([]);
+  await download.click();
+  await expect.poll(saved).toEqual([{ticket:'chosen-on-device',base64:Buffer.from(pdf).toString('base64')}]);
+  expect(count).toBe(2);
+  await expect(page.getByRole('button',{name:/Share invoice/})).toHaveCount(0);
+});
+
+test('logging out while the file picker is open cancels access to the previous draft',async ({page})=>{
+  await page.addInitScript(()=>{
+    Object.assign(window, {saved:false,Capacitor:{Plugins:{VayadPDF:{
+      choose:()=>new Promise(resolve=>Object.assign(window,{selectFile:()=>resolve({ticket:'ticket'})})),
+      save:()=>Object.assign(window,{saved:true}),
+    }}}});
+  });
+  const {login}=await prepare(page);
+  await page.route('**/templates/VAY-001/draft.pdf*',r=>r.fulfill({contentType:'application/pdf',body:'%PDF-1.4\ncontent\n%%EOF'}));
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Download draft PDF'}).click();
+  await page.waitForFunction(()=> 'selectFile' in window);
+  const other=await page.context().newPage();
+  await other.goto('http://127.0.0.1:4174/#home');
+  await other.getByText('Skip for now').click();
+  await other.locator('.profile').click();
+  await other.getByRole('button',{name:'Log out'}).click();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await page.evaluate(()=>(window as unknown as {selectFile:()=>void}).selectFile());
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(()=>(window as unknown as {saved:boolean}).saved)).toBe(false);
+});

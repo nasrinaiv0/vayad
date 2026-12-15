@@ -100,7 +100,7 @@ test('live spreadsheet connections are shown as not yet available, and bad files
   await expect(dialog.getByRole('alert')).toContainText('save it as .xlsx or CSV');
   await dialog.locator('input[type=file]').setInputFiles({name: 'fake.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('not a zip')});
   await expect(dialog.getByRole('alert')).toContainText('not an Excel workbook');
-  await expect(dialog.getByRole('link', {name: 'Download a sample CSV'})).toHaveAttribute('download', 'vayad-line-items-sample.csv');
+  await expect(dialog.getByRole('link', {name: 'Download blank CSV'})).toHaveAttribute('download', 'vayad-line-items.csv');
 });
 
 // ---- NasrinAI analysis (runs on the device) ----------------------------------------------------

@@ -1,5 +1,10 @@
 /* Loaded before the application bundle. Match the app's adaptive canvas on first paint. */
 body { margin: 0; }
+/* Shared from the first paint through portalled sheets. Keep native scrolling, focus
+   reveal and momentum. Older Safari and Android WebView use the width fallback. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { width: 0; }
+
 .boot {
   --boot-bg: #f4f4f4;
   --boot-ink: #0a0a0a;

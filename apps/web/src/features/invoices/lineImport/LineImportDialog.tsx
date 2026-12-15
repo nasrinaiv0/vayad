@@ -3,6 +3,7 @@ import {ChevronLeft, ChevronRight, ClipboardPaste, FileSpreadsheet, Link2, Spark
 import {Dialog} from '../../../components/ui/Dialog';
 import {Badge, Icon} from '../../../components/ui/primitives';
 import type {Draft} from '../../../lib/draft';
+import {useSubscription} from '../../../lib/entitlement';
 import {findTableStart} from './analyze';
 import {ImportAnalysis, type DraftedInvoice} from './ImportAnalysis';
 import {ImportTable} from './ImportTable';
@@ -11,7 +12,7 @@ import './lineImport.css';
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_DRAFT_LINES = 50;
-const SAMPLE_CSV = 'Description,Quantity,Unit,Unit price,Discount %,Tax %\nBrand identity,1,project,12000,0,12\nMenu design,2,page,1750,10,12\n';
+const CSV_HEADER = 'Description,Quantity,Unit,Unit price,Discount %,Tax %\n';
 
 type Stage =
   | {step: 'choose'; error: string}
@@ -105,7 +106,7 @@ export function LineImportDialog({currency, room, current, replacing, onImport, 
         <p className="fine-print">Live connections need account approval and aren’t switched on yet. Until then, download the sheet as CSV or Excel, or paste its cells.</p>
       </section>
       <p className="fine-print">Columns Vayad reads: Description, Quantity, Unit, Unit price, Discount % and Tax %. <a
-        href={'data:text/csv;charset=utf-8,' + encodeURIComponent(SAMPLE_CSV)} download="vayad-line-items-sample.csv">Download a sample CSV</a></p>
+        href={'data:text/csv;charset=utf-8,' + encodeURIComponent(CSV_HEADER)} download="vayad-line-items.csv">Download blank CSV</a></p>
     </div>
   </Dialog>;
 }
@@ -119,6 +120,7 @@ function Review({stage, currency, room, back, onClose, onImport, current, replac
   const table = useMemo(() => stage.rows.slice(start), [stage.rows, start]);
   const [hasHeader, setHasHeader] = useState(() => looksLikeHeader(table[0] ?? []));
   const [mapping, setMapping] = useState<Mapping>(() => guessMapping(table, looksLikeHeader(table[0] ?? [])));
+  const paid = useSubscription();
   const [analyzing, setAnalyzing] = useState(false);
   const width = Math.max(...table.map(r => r.length));
   const columns = Array.from({length: width}, (_, i) => hasHeader && table[0]?.[i] ? table[0][i] : 'Column ' + String.fromCharCode(65 + (i % 26)));
@@ -128,7 +130,7 @@ function Review({stage, currency, room, back, onClose, onImport, current, replac
   const count = result.lines.length;
   const set = (field: Field, index: number) => setMapping(old => ({...old, [field]: index}));
 
-  if (analyzing) return <ImportAnalysis rows={stage.rows} start={start} lines={whole.lines} skipped={whole.skipped.length + whole.truncated}
+  if (paid && analyzing) return <ImportAnalysis rows={stage.rows} start={start} lines={whole.lines} skipped={whole.skipped.length + whole.truncated}
     unitPriceColumn={mapping.unit_price} source={stage.source} current={current} replacing={replacing} onClose={onClose} onCreate={onCreate}
     back={<button type="button" className="button ghost" onClick={() => setAnalyzing(false)}><Icon as={ChevronLeft} size={17}/>Back</button>}/>;
 
@@ -137,7 +139,7 @@ function Review({stage, currency, room, back, onClose, onImport, current, replac
       <button type="button" className="button primary" disabled={!count} onClick={() => { onImport(result.lines); onClose(); }}>
         {count ? `Add ${count} ${count === 1 ? 'item' : 'items'}` : 'Nothing to add'}</button></div>}>
     <div className="form-stack">
-      {whole.lines.length > 0 && <button type="button" className="nasrin-card" onClick={() => setAnalyzing(true)}>
+      {paid && whole.lines.length > 0 && <button type="button" className="nasrin-card" onClick={() => setAnalyzing(true)}>
         <span className="nasrin-icon"><Icon as={Sparkles} size={18}/></span>
         <span className="nasrin-text"><strong>Analyze with NasrinAI</strong>
           <small>Find the client, currency and dates, check the totals and draft the whole invoice.</small></span>

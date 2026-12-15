@@ -1,3 +1,5 @@
+import {personalRequest} from './personalRecords';
+import {fixtureWorkspace} from '../utils/supabase/client';
 import {createContext, useCallback, useContext, useEffect, useState, type ReactNode} from 'react';
 import type {components} from '../schema';
 import {ApiError, getJson, hasFields, isArrayOf, isDecimal, isInt, isObject, isString, nullable} from './api';
@@ -57,14 +59,15 @@ export type WorkspaceState =
   | {status: 'ready'; data: DemoWorkspace};
 
 interface WorkspaceContextValue {
+  owner:string|null;
   state: WorkspaceState;
   capabilities: Capabilities | null;
   retry: () => void;
 }
 
-const WorkspaceContext = createContext<WorkspaceContextValue>({state: {status: 'loading'}, capabilities: null, retry: () => undefined});
+const WorkspaceContext = createContext<WorkspaceContextValue>({owner:null, state: {status: 'loading'}, capabilities: null, retry: () => undefined});
 
-export function WorkspaceDataProvider({children}: {children: ReactNode}) {
+export function WorkspaceDataProvider({owner,children}: {owner:string|null;children: ReactNode}) {
   const [state, setState] = useState<WorkspaceState>({status: 'loading'});
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -73,11 +76,14 @@ export function WorkspaceDataProvider({children}: {children: ReactNode}) {
     const controller = new AbortController();
     setState({status: 'loading'});
     setCapabilities(null);
-    getJson('/api/v1/capabilities', isCapabilities, controller.signal)
+    const load = () => owner && !fixtureWorkspace
+      ? personalRequest(owner, '/api/v1/capabilities', 'GET', isCapabilities, controller.signal)
+      : getJson('/api/v1/capabilities', isCapabilities, controller.signal);
+    load()
       .then(caps => {
         if (controller.signal.aborted) return undefined;
         setCapabilities(caps);
-        if (!caps.demo_fixtures) {
+        if (!fixtureWorkspace || !caps.demo_fixtures) {
           setState({status: 'empty'});
           return undefined;
         }
@@ -88,11 +94,23 @@ export function WorkspaceDataProvider({children}: {children: ReactNode}) {
         if (error instanceof ApiError && error.status === 404) setState({status: 'empty'});
         else setState({status: 'error', message: error instanceof Error ? error.message : 'Workspace unavailable'});
       });
-    return () => controller.abort();
-  }, [attempt]);
+    // Recheck on return and while active. The service also checks every paid operation.
+    const refresh = () => {
+      if (document.hidden || !owner || fixtureWorkspace) return;
+      void load().then(next => { if (!controller.signal.aborted) setCapabilities(next); })
+        .catch(() => { if (!controller.signal.aborted) setCapabilities(null); });
+    };
+    if (!fixtureWorkspace) document.addEventListener('visibilitychange', refresh);
+    const interval = window.setInterval(refresh, 300000);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange',refresh);
+      controller.abort();
+    };
+  }, [attempt,owner]);
 
   const retry = useCallback(() => setAttempt(n => n + 1), []);
-  return <WorkspaceContext.Provider value={{state, capabilities, retry}}>{children}</WorkspaceContext.Provider>;
+  return <WorkspaceContext.Provider value={{owner,state, capabilities, retry}}>{children}</WorkspaceContext.Provider>;
 }
 
 export function useWorkspaceData(): WorkspaceContextValue {

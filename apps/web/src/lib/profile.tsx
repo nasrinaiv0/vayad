@@ -91,8 +91,8 @@ interface ProfileContextValue {
 const ProfileContext = createContext<ProfileContextValue | null>(null);
 
 /** Device copy per account, mirrored to the owner-only business_profiles table when signed in. */
-export function ProfileProvider({owner, user, children}: {owner: string; user: User | null; children: ReactNode}) {
-  const [state, setState] = useState<ProfileState>(() => user ? {status: 'loading'} : {status: 'ready', profile: readLocal(owner)});
+export function ProfileProvider({owner, user, children, available=true}: {owner: string; user: User | null; children: ReactNode; available?:boolean}) {
+  const [state, setState] = useState<ProfileState>(() => user ? {status: 'loading'} : {status: 'ready', profile: available ? readLocal(owner) : null});
 
   useEffect(() => {
     if (!user || !workspace) return undefined;
@@ -103,20 +103,21 @@ export function ProfileProvider({owner, user, children}: {owner: string; user: U
       setState({status: 'ready', profile: remote ?? readLocal(owner)});
     });
     return () => { live = false; };
-  }, [owner, user]);
+  }, [owner, user, available]);
 
   const save = useCallback(async (profile: BusinessProfile) => {
+    if (!available) return 'device-only' as const;
     try { localStorage.setItem(profileKey(owner), JSON.stringify(profile)); } catch { /* storage unavailable */ }
     setState({status: 'ready', profile});
     if (!user || !workspace) return 'device-only' as const;
     const {error} = await workspace.from('business_profiles').upsert({owner_id: user.id, profile, updated_at: new Date().toISOString()});
     return error ? 'device-only' as const : 'saved' as const;
-  }, [owner, user]);
+  }, [owner, user, available]);
 
   const forgetOnDevice = useCallback(() => {
     clearProfile(owner);
     if (!user) setState({status: 'ready', profile: null});
-  }, [owner, user]);
+  }, [owner, user, available]);
 
   const value = useMemo(() => ({state, save, forgetOnDevice}), [state, save, forgetOnDevice]);
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;

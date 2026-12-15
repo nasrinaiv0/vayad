@@ -2,10 +2,23 @@ import {defineConfig,loadEnv} from 'vite';
 
 export default defineConfig(({mode})=>{
   const env=loadEnv(mode,process.cwd(),['NEXT_PUBLIC_SUPABASE_','VITE_SUPABASE_']);
+  const url = env.VITE_SUPABASE_URL ?? env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+  const publishable = env.VITE_SUPABASE_PUBLISHABLE_KEY ?? env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '';
+  const publicKey = /^sb_publishable_[A-Za-z0-9_-]+$/.test(publishable) ? publishable : '';
   return {
+    // Native builds can discover only the same publishable value delivered to browsers.
+    plugins:[{
+      name:'vayad-public-auth',
+      generateBundle() {
+        if (publicKey && url === 'https://zeuvupohuhhmlwhcomnb.supabase.co') {
+          this.emitFile({type:'asset',fileName:'vayad-auth.json',source:JSON.stringify({publishable:publicKey})});
+        }
+      },
+    }],
+    cacheDir: mode === 'fixtures' ? 'node_modules/.vite-fixtures' : 'node_modules/.vite',
     define:{
-      'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(env.VITE_SUPABASE_URL??env.NEXT_PUBLIC_SUPABASE_URL??''),
-      'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY':JSON.stringify(env.VITE_SUPABASE_PUBLISHABLE_KEY??env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY??''),
+      'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(url),
+      'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY':JSON.stringify(publicKey),
     },
     server:{host:'127.0.0.1',proxy:{'/api':{target:'http://127.0.0.1:8765',changeOrigin:true}}},
     build:{

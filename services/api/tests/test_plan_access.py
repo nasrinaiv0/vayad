@@ -1,0 +1,80 @@
+"""Only a verified active subscription can reach paid operations."""
+from unittest.mock import MagicMock
+
+import pytest
+from fastapi.testclient import TestClient
+
+from services.api import auth
+from services.api.main import app
+from services.api.tests.test_domain_security import _keys, token
+
+
+@pytest.mark.parametrize("method,path", [
+    ("get", "/api/v1/automation/example-rule"),
+    ("get", "/api/v1/automation/group-collection/template"),
+    ("post", "/api/v1/automation/simulate"),
+    ("post", "/api/v1/automation/preview"),
+    ("post", "/api/v1/designs/generate"),
+    ("get", "/api/v1/personal/summary"),
+    ("get", "/api/v1/personal/drafts/11111111-1111-4111-8111-111111111111"),
+    ("get", "/api/v1/mail/connections"),
+    ("post", "/api/v1/assistant/propose"),
+])
+def test_required_plan_denies_free_before_processing(
+    method: str, path: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = TestClient(app, base_url="https://localhost")
+    monkeypatch.delenv("VAYAD_DEMO_FIXTURES", raising=False)
+    monkeypatch.setattr(auth, "verify", lambda *_: auth.VerifiedPrincipal("buyer", "personal:buyer", False, role="owner"))
+    body: dict[str, str] | None = {} if method == "post" else None
+    response = client.request(method, path, json=body, headers={
+        "Authorization": "Bearer test", "X-Vayad-Workspace": "personal", "X-Plan": "annual",
+    })
+    assert response.status_code == 403
+    assert client.request(method, path, json=body).status_code == 401
+
+
+def test_only_live_membership_can_grant_a_subscription(monkeypatch: pytest.MonkeyPatch) -> None:
+    private, config = _keys()
+    connect = MagicMock()
+    monkeypatch.setattr(auth, "HTTPSConnection", connect)
+    resolver = auth.SupabaseMembershipResolver("fixture.supabase.co", "sb_publishable_test")
+    reply = connect.return_value.getresponse.return_value.__enter__.return_value
+    reply.headers.get_content_type.return_value = "application/json"
+    reply.status = 200
+    reply.read.side_effect = [b'["owner",true]', b'["owner",false]', b'["owner","true"]']
+    access = token(private, app_metadata={"premium": True}, user_metadata={"plan": "annual"})
+    active = auth.verify(access, "personal", config, resolver)
+    assert active and active.premium
+    expired = auth.verify(access, "personal", config, resolver)
+    assert expired and not expired.premium
+    assert auth.verify(access, "personal", config, resolver) is None
+
+
+@pytest.mark.parametrize("status,payload,expected_calls,granted", [
+    (404, b'{"code":"PGRST202"}', 2, True),
+    (404, b'{"code":"other"}', 1, False),
+    (403, b'{"code":"PGRST202"}', 1, False),
+    (200, b'null', 1, False),
+])
+def test_unmigrated_identity_can_only_allow_free_personal_access(
+    monkeypatch: pytest.MonkeyPatch, status: int, payload: bytes, expected_calls: int, granted: bool,
+) -> None:
+    private, config = _keys()
+    connect = MagicMock()
+    monkeypatch.setattr(auth, "HTTPSConnection", connect)
+    resolver = auth.SupabaseMembershipResolver("fixture.supabase.co", "sb_publishable_test")
+    replies = [MagicMock(), MagicMock()]
+    connect.side_effect = replies
+    for connection, code, body in zip(replies, (status, 200), (payload, b'"owner"'), strict=True):
+        reply = connection.getresponse.return_value.__enter__.return_value
+        reply.status = code
+        reply.headers.get_content_type.return_value = "application/json"
+        reply.read.return_value = body
+    principal = auth.verify(token(private, user_metadata={"plan": "annual"}), "personal", config, resolver)
+    assert connect.call_count == expected_calls
+    if granted:
+        assert principal and principal.role == "owner" and not principal.premium
+        assert replies[1].request.call_args.args == ("POST", "/rest/v1/rpc/verify_workspace_identity")
+    else:
+        assert principal is None

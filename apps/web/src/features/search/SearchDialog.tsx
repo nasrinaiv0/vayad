@@ -1,3 +1,4 @@
+import {requiresSubscription,useSubscription} from '../../lib/entitlement';
 import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {useRef, useState, type KeyboardEvent} from 'react';
 import {Clock, FilePen, FileText, Layers, LayoutGrid, Plus, Settings, Users} from 'lucide-react';
@@ -25,6 +26,7 @@ const BALANCES: readonly Result[] = [
 ];
 
 export function SearchDialog({open, onClose, data, onOpen, dirty, onNewInvoice}: {dirty: boolean; onNewInvoice: () => void; open: boolean; onClose: () => void; data: DemoWorkspace | null; onOpen: (route: Route) => void}) {
+  const paid = useSubscription();
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
@@ -32,7 +34,7 @@ export function SearchDialog({open, onClose, data, onOpen, dirty, onNewInvoice}:
   const match = (...values: string[]) => !term || values.some(v => v.toLocaleLowerCase().includes(term));
   const actions: Result[] = [
     ...(dirty ? [{key: 'a-resume', group: 'Actions', label: 'Continue your draft', detail: 'Resume editing', icon: FilePen, route: {view: 'invoice-editor'} as const}] : []),
-    ...ACTIONS, ...(data ? BALANCES : []),
+    ...ACTIONS.filter(a=>paid || !['a-reminders','a-help'].includes(a.key)), ...(data ? BALANCES : []),
   ];
   const results: Result[] = [
     ...actions.filter(a => match(a.label, a.detail, a.key === 'a-reminders' ? 'schedule rules if else follow up due date automation' : '')),
@@ -41,7 +43,7 @@ export function SearchDialog({open, onClose, data, onOpen, dirty, onNewInvoice}:
       route: {view: 'invoice', id: i.id}, status: i.status})) : []),
     ...(term && data ? data.clients.filter(c => match(c.name, c.email)).slice(0, 5).map((c): Result => ({
       key: 'c-' + c.id, group: 'Clients · fictional', label: c.name, detail: c.invoice_count + ' invoices', icon: Users, route: {view: 'client', id: c.id}})) : []),
-    ...(term ? SETTINGS.flatMap(s => s.rows.flatMap((r): Result[] => r.kind.type === 'panel' && r.kind.panel !== 'automation' && match(r.label, r.keywords ?? '') ? [{
+    ...(term ? SETTINGS.flatMap(s => s.rows.flatMap((r): Result[] => r.kind.type === 'panel' && (paid || !requiresSubscription(r.kind.panel)) && r.kind.panel !== 'automation' && match(r.label, r.keywords ?? '') ? [{
       key: 's-' + r.id, group: 'Settings', label: r.label, detail: s.title, icon: Settings, route: {view: 'settings', section: r.kind.panel}}] : [])).slice(0, 5) : []),
   ];
   const groups = Array.from(new Set(results.map(r => r.group)));

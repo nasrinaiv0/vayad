@@ -3,22 +3,23 @@ import type {User} from '@supabase/supabase-js';
 import {ChevronLeft, X} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
 import {useToast} from '../../components/ui/Toast';
-import {postJson} from '../../lib/api';
+import {usePlanRequest} from '../../lib/planRequest';
 import {draftLogoBlob, prepareDraftLogo, useDraftLogoUrl} from '../../lib/draftLogo';
 import {emptyProfile, useProfile, type BusinessProfile, type UseType} from '../../lib/profile';
 import {useSound} from '../../lib/sound';
+import {assertPersonalSession} from '../../lib/personalRecords';
 import {workspace} from '../../utils/supabase/client';
 import {isDesignSet, logoColours, type DesignBrief, type TemplateSpec} from '../design/spec';
+import {StepGuide, type Step} from './StepGuide';
 import {DesignStep, DoneStep, type Designs} from './DesignStep';
 import {MascotHero, type Mood} from './MascotHero';
-import {ClientsStep, ContactStep, DetailsStep, FORM_ID, IdentityStep, MAX_CLIENT_ROWS, PaymentStep, UseStep, type ClientRow} from './steps';
+import {ClientsStep, ContactStep, DetailsStep, FORM_ID, IdentityStep, MAX_CLIENT_ROWS, newClient, PaymentStep, UseStep, type ClientRow} from './steps';
 import './onboarding.css';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 export {previewContent} from './preview';
 
-type Step = 'use' | 'identity' | 'contact' | 'details' | 'payment' | 'clients' | 'design' | 'done';
-/** One screen per step, never scrolled: anything that would not fit moved to a step of its own. */
+/** One screen per step, with an accessible scroll area on smaller screens. */
 const flowFor = (use: UseType): readonly Step[] => use === 'business'
   ? ['use', 'identity', 'contact', 'details', 'payment', 'clients', 'design', 'done']
   : ['use', 'identity', 'contact', 'payment', 'clients', 'design', 'done'];
@@ -36,6 +37,7 @@ export function Onboarding(props: FlowProps) {
 }
 
 function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: BusinessProfile | null}) {
+  const request = usePlanRequest();
   const {save} = useProfile();
   const toast = useToast();
   const sound = useSound();
@@ -43,7 +45,7 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
   const [step, setStep] = useState<Step>(existing ? 'identity' : 'use');
   const [direction, setDirection] = useState<1 | -1>(1);
   const [profile, setProfile] = useState<BusinessProfile>(existing ?? emptyProfile('business'));
-  const [clients, setClients] = useState<ClientRow[]>([{key: 0, name: '', email: ''}]);
+  const [clients, setClients] = useState<ClientRow[]>(() => [newClient()]);
   const [designs, setDesigns] = useState<Designs>({status: 'idle'});
   const [style, setStyle] = useState(0);
   const [chosen, setChosen] = useState<TemplateSpec | null>(existing?.design ?? null);
@@ -62,11 +64,11 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
     setDesigns({status: 'loading'});
     sound('loading');
     const brief: DesignBrief = {use: profile.use, category: profile.category, style: STYLES[style % STYLES.length] ?? 'classic', palette_hint: profile.brandColours, count: 3};
-    postJson('/api/v1/designs/generate', brief, isDesignSet, controller.signal)
-      .then(result => { setDesigns({status: 'ready', set: result}); setChosen(current => current ?? result.designs[0] ?? null); sound('pop'); })
+    request('/api/v1/designs/generate',isDesignSet,controller.signal,brief)
+      .then(result => { setDesigns({status: 'ready', set: result}); setChosen(current => result.designs.find(d => d.name === current?.name) ?? result.designs[0] ?? null); sound('pop'); })
       .catch((error: unknown) => { if (!controller.signal.aborted) setDesigns({status: 'error', message: error instanceof Error ? error.message : 'Designs are unavailable'}); });
     return () => controller.abort();
-  }, [step, style, profile.use, profile.category, profile.brandColours, sound]);
+  }, [step, style, profile.use, profile.category, profile.brandColours, sound, request]);
 
   function go(next: Step | undefined, dir: 1 | -1) {
     if (!next) return;
@@ -102,18 +104,31 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
     }
   }
 
-  const named = clients.filter(c => c.name.trim());
+  const pending = clients.filter(c => !c.saved && c.name.trim());
   async function saveClients() {
-    if (!named.length || !user || !workspace) { forward(); return; }
+    if (busy) return;
+    if (!pending.length || !user || !workspace) { forward(); return; }
     setBusy(true);
-    const {error} = await workspace.from('workspace_clients').insert(named.map(c => ({id: crypto.randomUUID(), name: c.name.trim().slice(0, 120), email: c.email.trim().slice(0, 254)})));
-    setBusy(false);
-    if (error) { react('concern'); setMessage('Clients could not be saved. You can add them later from Clients.'); return; }
-    forward();
+    setMessage('');
+    const signal = AbortSignal.timeout(15000);
+    try {
+      const token = await assertPersonalSession(user.id, signal);
+      const records = pending.map(c => ({id:c.id, name:c.name.trim(), email:c.email.trim()}));
+      const {error} = await workspace.from('workspace_clients')
+        .upsert(records, {onConflict:'id', ignoreDuplicates:true})
+        .setHeader('Authorization', 'Bearer ' + token).abortSignal(signal);
+      if (error) throw error;
+      await assertPersonalSession(user.id, signal);
+      setClients(rows => rows.map(c => records.some(row => row.id === c.id) ? {...c,saved:true} : c));
+      forward();
+    } catch {
+      react('concern');
+      setMessage('Clients could not be saved. Try again or continue setup.');
+    } finally { setBusy(false); }
   }
 
   async function finish() {
-    if (!chosen) return;
+    if (!chosen && designs.status !== 'error') return;
     setBusy(true);
     const result = await save({...profile, design: chosen});
     setBusy(false);
@@ -126,8 +141,10 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
   const footer = (() => {
     switch (step) {
       case 'use': return <button type="button" className="button primary ob-continue" disabled={!use} onClick={forward}>Continue</button>;
-      case 'clients': return <button type="button" className="button primary ob-continue" disabled={busy} onClick={() => void saveClients()}>{user && named.length ? 'Save clients' : 'Choose later'}</button>;
-      case 'design': return <button type="button" className="button primary ob-continue" disabled={!chosen || busy || designs.status !== 'ready'} onClick={() => void finish()}>Use this design</button>;
+      case 'clients': return <button type="submit" form={FORM_ID} className="button primary ob-continue" disabled={busy}>{busy ? 'Saving…' : user && pending.length ? 'Save clients' : user && clients.some(c => c.saved) ? 'Continue' : 'Choose later'}</button>;
+      case 'design': return designs.status === 'error'
+        ? <button type="button" className="button primary ob-continue" disabled={busy} onClick={() => void finish()}>Finish setup</button>
+        : <button type="button" className="button primary ob-continue" disabled={!chosen || busy || designs.status !== 'ready'} onClick={() => void finish()}>Use this design</button>;
       case 'done': return <button type="button" className="button primary ob-continue" onClick={() => { sound('advance'); onDone(); }}>Start invoicing</button>;
       default: return <button type="submit" form={FORM_ID} className="button primary ob-continue">Continue</button>;
     }
@@ -136,7 +153,7 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
 
   return <section className="onboarding" data-step={step} aria-labelledby="onboarding-title">
     <div className="ob-bar">
-      <button type="button" className="icon-button settings-back" aria-label={index > 0 && step !== 'done' ? 'Back' : 'Close'} onClick={back}><Icon as={index > 0 && step !== 'done' ? ChevronLeft : X} size={23}/></button>
+      <button type="button" className="icon-button settings-back" disabled={busy} aria-label={index > 0 && step !== 'done' ? 'Back' : 'Close'} onClick={back}><Icon as={index > 0 && step !== 'done' ? ChevronLeft : X} size={23}/></button>
       <ol className="onboarding-steps" aria-label={`Step ${Math.min(index + 1, flow.length - 1)} of ${flow.length - 1}`}>
         {flow.slice(0, -1).map((s, i) => <li key={s} className={i <= index ? 'done' : ''}/>)}
       </ol>
@@ -150,11 +167,15 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
       {step === 'contact' && <ContactStep profile={profile} set={set} onNext={forward}/>}
       {step === 'details' && <DetailsStep profile={profile} set={set} onNext={forward}/>}
       {step === 'payment' && <PaymentStep profile={profile} set={set} onNext={forward}/>}
-      {step === 'clients' && <ClientsStep signedIn={!!user} rows={clients} setRows={update => setClients(rows => update(rows).slice(0, MAX_CLIENT_ROWS))} message={message}/>}
+      {step === 'clients' && <ClientsStep signedIn={!!user} rows={clients} onNext={() => void saveClients()} onSkip={forward} busy={busy} setRows={update => setClients(rows => update(rows).slice(0, MAX_CLIENT_ROWS))} message={message}/>}
       {step === 'design' && <DesignStep profile={profile} logoUrl={logoUrl} designs={designs} chosen={chosen}
         onChoose={d => { sound('tap'); react('nod'); setChosen(d); }} onMore={() => { sound('tap'); setStyle(s => s + 1); }} onRetry={() => setStyle(s => s + STYLES.length)}/>}
       {step === 'done' && <DoneStep profile={profile} design={chosen} logoUrl={logoUrl}/>}
     </div>
-    <div className="ob-footer">{footer}</div>
+    <div className="ob-footer">
+      <StepGuide step={step} index={index} count={flow.length - 1} needsChoice={step === 'use' && !use} clientsSaved={clients.some(c=>!!c.saved) && pending.length === 0}
+        fallback={step === 'design' && designs.status === 'error'}/>
+      {footer}
+    </div>
   </section>;
 }

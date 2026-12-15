@@ -1,11 +1,20 @@
 import {useWorkspaceData} from './workspace';
+import {fixtureWorkspace} from '../utils/supabase/client';
 
-/**
- * Whether this account's plan unlocks premium invoice designs. The Vayad service is the authority
- * (`VerifiedPrincipal.premium`) and reports it as `premium_designs` in capabilities. No account has a plan
- * until billing exists, so this is false today; the service also refuses premium designs on save and PDF.
- */
+/** Current monthly and annual plans have the same access. A preview choice is never a grant. */
 export function usePremiumDesigns(): boolean {
-  const {capabilities} = useWorkspaceData();
-  return capabilities?.premium_designs === true;
+  return useWorkspaceData().capabilities?.premium_designs === true;
 }
+
+export function useSubscription(): boolean {
+  const entitled = usePremiumDesigns();
+  // The isolated fixture server exercises legacy workspace screens without customer credentials.
+  return entitled || fixtureWorkspace;
+}
+
+const paidSettings = new Set([
+  'automation','automation-history','recurring','history','reminders','ai','ai-share','business','design',
+  'sync','backup','connected','email-gmail','email-outlook','branding','report','help','contact','status',
+  'methods','email-notify','archive',
+]);
+export const requiresSubscription = (panel:string|null) => panel !== null && paidSettings.has(panel);

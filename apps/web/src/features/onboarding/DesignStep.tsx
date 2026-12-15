@@ -79,6 +79,6 @@ function DesignsLoading() {
 export function DoneStep({profile, design, logoUrl}: {profile: BusinessProfile; design: TemplateSpec | null; logoUrl: string | null}) {
   return <div className="ob-done">
     {design && <div className="ob-done-paper" aria-hidden="true"><PremiumInvoice design={design} content={previewContent(profile, logoUrl)} label=""/></div>}
-    <StepHeading title="You're all set!" lead={<>Your premium design is ready{profile.name ? <> for <strong>{profile.name}</strong></> : ''}. Every invoice you create will use it.</>}/>
+    <StepHeading title="You're all set!" lead={<>Your invoice profile is ready{profile.name ? <> for <strong>{profile.name}</strong></> : ''}. You can edit it any time in Settings.</>}/>
   </div>;
 }

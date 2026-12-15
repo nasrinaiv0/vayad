@@ -1,3 +1,6 @@
+import {useSubscription} from '../../lib/entitlement';
+import type {Route} from '../../lib/router';
+import {AccountPanel} from './AccountPanel';
 import {useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {Mail, Building, LogOut, Plus, UserPlus, CircleAlert} from 'lucide-react';
@@ -9,8 +12,7 @@ import {AppleMark, GoogleMark} from './ProviderMarks';
 import {useSound} from '../../lib/sound';
 import {PolicyLinks} from '../settings/Policies';
 import {EmailCode} from './EmailCode';
-import {clearDraft} from '../../lib/draft';
-import {clearProfile} from '../../lib/profile';
+import {fixtureWorkspace} from '../../utils/supabase/client';
 
 export type WorkspaceChoice = 'personal' | 'demo';
 
@@ -22,6 +24,7 @@ interface AccountDialogProps {
   active: WorkspaceChoice;
   onSwitch: (choice: WorkspaceChoice) => void;
   startWithSignIn?: boolean;
+  onOpen: (route: Route) => void;
 }
 
 /** What each email sign-in failure tells the person (the address is blamed only when it is invalid). */
@@ -35,7 +38,8 @@ const EMAIL_FAILURE: Record<EmailAuthFailure, string> = {
   unknown: 'We could not send a code right now. Try again.',
 };
 
-export function AccountDialog({open, onClose, user, demoAvailable, active, onSwitch, startWithSignIn = false}: AccountDialogProps) {
+export function AccountDialog({open, onClose, user, demoAvailable, active, onSwitch, onOpen, startWithSignIn = false}: AccountDialogProps) {
+  const paid = useSubscription();
   const [tab, setTab] = useState<'personal' | 'business'>(active === 'demo' ? 'business' : 'personal');
   const [signingIn, setSigningIn] = useState(startWithSignIn);
   const [busy, setBusy] = useState(false);
@@ -45,14 +49,15 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
     const ok = await signOut().catch(() => false);
     setBusy(false);
     if (!ok) { setMessage('Sign-out failed. Try again.'); return; }
-    // Shared devices: the next person must not find this account's unsaved draft.
-    if (user) { clearDraft(user.id); clearProfile(user.id); }
     onClose();
   }
 
+  if (user && !fixtureWorkspace) return <AccountPanel user={user} paid={paid} busy={busy} message={message}
+    logout={() => void logout()} close={onClose} open={route=>{onClose(); onOpen(route);}}/>;
+
   return <Dialog open={open} onClose={() => { setMessage(''); setSigningIn(startWithSignIn); onClose(); }} title={signingIn ? 'Sign in to Vayad' : 'Switch account'} busy={busy} size="sm">
     {signingIn ? <SignInForm busy={busy} setBusy={setBusy} onExit={() => { onSwitch('personal'); onClose(); }} onBack={startWithSignIn ? null : () => setSigningIn(false)}/> : <>
-      <Segmented label="Account type" value={tab} onChange={setTab} options={[{value: 'personal', label: 'Personal'}, {value: 'business', label: 'Business'}]}/>
+      {fixtureWorkspace && <Segmented label="Account type" value={tab} onChange={setTab} options={[{value: 'personal', label: 'Personal'}, {value: 'business', label: 'Business'}]}/>}
       <ul className="account-list">
         {tab === 'personal' ? <li>
           <button type="button" className="account-row" disabled={!user} aria-current={user && active === 'personal' ? 'true' : undefined} onClick={() => { onSwitch('personal'); onClose(); }}>
@@ -71,11 +76,14 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
         </>}
       </ul>
       <ul className="account-actions">
-        {privateStorageConfigured && <li><button type="button" className="account-action" onClick={() => { setMessage(''); setSigningIn(true); }}><Icon as={user ? UserPlus : Plus} size={18}/>{user ? 'Use another account' : 'Sign in'}</button></li>}
+        {privateStorageConfigured && <li><button type="button" className="account-action" disabled={busy} onClick={() => {
+          if (user && !fixtureWorkspace) void logout();
+          else { setMessage(''); setSigningIn(true); }
+        }}><Icon as={user ? UserPlus : Plus} size={18}/>{user ? 'Use another account' : 'Sign in'}</button></li>}
         {user && <li><button type="button" className="account-action danger" disabled={busy} onClick={() => void logout()}><Icon as={LogOut} size={18}/>Log out</button></li>}
       </ul>
       {!privateStorageConfigured && <p className="fine-print">Sign-in isn't configured in this build.</p>}
-      <div className="account-brand"><BrandMark size={28} label="Vayad"/><span>Vayad · draft workspace</span></div>
+      <div className="account-brand"><BrandMark size={28} label="Vayad"/><span>Vayad</span></div>
     </>}
     {!signingIn && <p role="status" className="field-hint">{message}</p>}
   </Dialog>;

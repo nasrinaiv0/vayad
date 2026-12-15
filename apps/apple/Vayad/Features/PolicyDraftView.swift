@@ -1,7 +1,8 @@
 import SwiftUI
 
 struct PolicyDraftView: View {
-    enum Document: String {
+    enum Document: String, Identifiable {
+        var id: String { rawValue }
         case terms = "terms-of-service"
         case privacy = "privacy-policy"
         case retention

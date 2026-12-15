@@ -26,26 +26,30 @@
 /* Aries stage: glow, soft floor shadow and a 3D tilt toward the pointer. */
 .ob-hero { position: relative; justify-self: center; width: var(--hero); height: var(--hero); perspective: 600px; display: grid; place-items: center; }
 .ob-hero > * { grid-area: 1 / 1; }
-.ob-hero-glow { width: 86%; height: 86%; border-radius: 50%; background: color-mix(in srgb, var(--accent) 30%, transparent); animation: glow-breathe 3.6s ease-in-out infinite alternate; }
+.ob-hero-glow { width: 86%; height: 86%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, transparent),transparent); animation: glow-breathe 3.6s ease-in-out infinite alternate; }
 .ob-hero-shadow { align-self: end; width: 46%; height: 7%; border-radius: 50%; background: rgb(0 0 0 / .14); filter: blur(3px); }
 .ob-hero-mascot {
   width: 100%; height: 100%; transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
   transition: transform 260ms cubic-bezier(.16, 1, .3, 1); transform-style: preserve-3d;
 }
 .ob-hero-mascot .aries { width: 100%; }
-.ob-hero.celebrating .ob-hero-mascot { animation: hero-cheer 700ms cubic-bezier(.2, 1.5, .35, 1) both; }
+.ob-hero .ob-chase { width:min(calc(100vw - 16px),var(--hero) * 2.2); height:100%; left:50%; translate:-50% 0; }
+.ob-chase .fox-chase { width:100%; height:100%; }
+.ob-chase .fox-chase .fox-wave { inset: auto auto 2px 50%; width:auto; height:min(78cqh,40cqw); }
+.ob-hero:has(.ob-chase) .ob-hero-shadow { display:none; }
+.ob-hero.celebrating .ob-hero-mascot { animation: hero-cheer 520ms var(--ease-out) both; }
 @keyframes glow-breathe { from { transform: scale(.92); opacity: .75; } to { transform: scale(1.04); opacity: 1; } }
-@keyframes hero-cheer { 0% { scale: .8; } 55% { scale: 1.18; } 100% { scale: 1.08; } }
+@keyframes hero-cheer { 0% { scale: .8; } 55% { scale: 1.06; } 100% { scale: 1; } }
 
 /* Step area: centred column, entering with a short directional 3D turn. */
 .ob-stage {
   width: min(100% - 2 * var(--gutter), var(--measure)); margin-inline: auto; min-height: 0; display: flex; flex-direction: column; gap: var(--space-4);
   padding-top: var(--space-2); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
-  animation: step-in-forward 420ms cubic-bezier(.16, 1, .3, 1) both;
+  animation: step-in-forward 280ms var(--ease-out) both;
 }
 .ob-stage[data-direction='back'] { animation-name: step-in-back; }
-@keyframes step-in-forward { from { opacity: 0; transform: perspective(900px) translateX(28px) rotateY(-10deg); } }
-@keyframes step-in-back { from { opacity: 0; transform: perspective(900px) translateX(-28px) rotateY(10deg); } }
+@keyframes step-in-forward { from { opacity: 0; transform: perspective(900px) translateX(14px) rotateY(-3deg); } }
+@keyframes step-in-back { from { opacity: 0; transform: perspective(900px) translateX(-14px) rotateY(3deg); } }
 .ob-heading { display: grid; gap: 6px; }
 .ob-heading h1 { font-size: clamp(1.45rem, 2.6dvh + 0.9rem, 2.1rem); letter-spacing: var(--tracking-heading); line-height: 1.14; }
 .onboarding-lead { color: var(--muted); max-width: 52ch; font-size: 0.9375rem; }
@@ -188,6 +192,13 @@
 
 @media (max-height: 600px) {
   .ob-stage { gap: 10px; }
+  /* Slack for the identity step on 320x568: the narration below can wrap to a third line with other font
+     metrics, so the form must not fill the stage to the last pixel. */
+  .ob-form { gap: var(--space-2); }
+  .logo-field img, .logo-empty { width: 48px; height: 48px; }
+  .onboarding:not([data-step='use']):not([data-step='done']) .ob-hero { --hero: 36px; }
+  .onboarding:not([data-step='use']):not([data-step='done']) .ob-stage { gap: 8px; padding-top: 4px; }
+  .ob-heading h1 { font-size: 1.375rem; }
   .use-choice { padding: 10px; gap: 8px; }
   .use-text { padding-inline-end: 10px; }
   .ob-hero { --hero: 44px; }
@@ -199,4 +210,54 @@
   display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 1px 7px;
   border-radius: var(--radius-pill); background: color-mix(in srgb, var(--accent) 30%, var(--surface-2));
   color: var(--text); font-size: .6875rem; font-weight: 700;
+}
+
+.ob-footer { flex-direction: column; align-items: center; padding-top: 2px; gap: 4px; }
+.step-guide {
+  display: flex; align-items: center; gap: 8px; width: min(100%,440px);
+  color: var(--text-2); font-size: .875rem; line-height: 1.35; min-height: 44px;
+}
+.step-guide > span { flex: 1; text-wrap: pretty; }
+.step-guide .icon-button { flex: none; background: var(--surface-2); }
+.step-guide .icon-button[aria-pressed=true] { background: var(--accent); color: #19170c; }
+.step-guide > svg { margin-inline-end: 12px; flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .step-guide > svg { animation: guide-point 1.6s ease-in-out 3; }
+}
+@keyframes guide-point { 50% { transform: translateY(3px); } }
+@media (max-height: 640px) {
+  .step-guide { font-size: .8125rem; line-height: 1.3; }
+}
+@media (max-height: 680px) {
+  .onboarding { --hero: 52px; }
+  .ob-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+@media (max-height: 480px) {
+  .onboarding { --hero: 0px; }
+  .ob-hero { visibility: hidden; }
+  .step-guide { font-size: .8125rem; }
+}
+
+/* Keep the coach adjacent to the choices it points to, even on tall phones. */
+.onboarding[data-step=use] {
+  grid-template-rows: auto minmax(var(--hero),1fr) minmax(0,max-content) auto;
+}
+.onboarding[data-step=use] .ob-hero { align-self: center; }
+.onboarding[data-step=use] .ob-stage { padding-block: 8px 6px; }
+.step-guide > svg, .name-pointer { color: var(--accent-text); }
+.name-pointer { vertical-align: middle; margin-inline-start: 8px; }
+@media (min-height: 700px) {
+  .onboarding[data-step=use] { --hero: clamp(142px,29dvh,260px); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .name-pointer { animation: guide-point 1.6s ease-in-out 3; }
+}
+
+.device-setup { grid-template-rows:auto minmax(100px,1fr) minmax(0, max-content) auto; }
+.device-setup .fox-chase { align-self:center; height:min(88%,29dvh); max-height:250px; width:min(100%,480px); }
+.device-setup .ob-stage { max-width:440px; padding-bottom:20px; }
+.terms-pick { display:grid; gap:8px; grid-template-columns:1fr 1fr; }
+@media (max-height:540px) {
+  .device-setup {grid-template-rows:auto 0 minmax(0,1fr) auto;}
+  .device-setup .fox-chase { display:none; }
 }

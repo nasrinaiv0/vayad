@@ -15,9 +15,12 @@ from .fixtures import OWNER, build, manila
 from .test_automation import pay
 
 
-def test_group_template_contract_preserves_the_existing_example() -> None:
+def test_group_template_contract_preserves_the_existing_example(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(auth, "verify", lambda *_: auth.VerifiedPrincipal("actor", "personal:actor", True))
     client = TestClient(app, base_url="http://localhost")
-    response = client.get("/api/v1/automation/group-collection/template")
+    response = client.get("/api/v1/automation/group-collection/template", headers={
+        "Authorization": "Bearer test", "X-Vayad-Workspace": "personal",
+    })
     assert response.status_code == 200
     steps = response.json()["steps"]
     assert [step["schedule"]["offset_days"] for step in steps] == [-3, 0, 7, 30]
@@ -81,7 +84,7 @@ def test_group_preview_uses_verified_workspace_and_returns_a_cursor(
     invoice_id = "13400000-0000-4000-8000-000000000001"
     folder_id = "13500000-0000-4000-8000-000000000001"
     identity = auth.VerifiedPrincipal(subject="synthetic", workspace=workspace,
-                                      premium=False, role="owner")
+                                      premium=True, role="owner")
     monkeypatch.setattr(auth, "verify", lambda *_: identity)
     resolver = auth.SupabaseMembershipResolver("example.test", "synthetic")
     monkeypatch.setattr(app, "state", State({"jwt_config": None, "membership_resolver": resolver}))

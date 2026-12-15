@@ -58,7 +58,7 @@
 .premium-hero .premium-close:hover { background: #ffffff30; }
 .premium-hero :focus-visible, .premium-plan:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 4px; }
 .premium-stage .premium-aries {
-  justify-self: center; width: clamp(90px, 18dvh, 164px);
+  justify-self: center; width: clamp(84px, 14dvh, 130px);
   filter: drop-shadow(0 12px 16px #06041675);
 }
 .premium-hero h1 { font-size: clamp(1.95rem, 1.45rem + 2.2vmin, 2.75rem); font-weight: var(--weight-display); letter-spacing: var(--tracking-display); }
@@ -127,3 +127,25 @@
   .premium-plan { border: var(--line) solid ButtonText; }
   .premium-plan:has(:checked) { background: Highlight; color: HighlightText; }
 }
+
+.plan-comparison table { width: 100%; table-layout: fixed; margin-top: 12px; border-spacing: 0;
+  border-radius: 20px; overflow: hidden; background: var(--surface); font-size: .875rem; }
+.plan-comparison :is(th,td) { padding: 12px clamp(6px,2vw,18px); text-align: center; overflow-wrap: anywhere; }
+.plan-comparison th:first-child { text-align: start; width: 37%; }
+.plan-comparison tbody th { font-weight: 600; }
+.plan-comparison tbody tr:nth-child(odd) { background: color-mix(in srgb,var(--text) 4%,transparent); }
+.plan-comparison tr > :last-child { background: color-mix(in srgb,var(--beam) 18%,transparent); font-weight: 700; transition: background-color .55s ease; }
+.plan-comparison thead th:last-child { background: var(--beam); color: #191721; }
+.plan-comparison small { display: block; }
+.premium-gallery-row li { position: relative; }
+.preview-layout { border: 0; background: none; color: var(--text); padding: 4px 0; min-height: 44px; font-size: .875rem; font-weight: 700; }
+.preview-layout::after { content:''; position: absolute; inset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .plan-comparison small { animation: plan-change .36s var(--ease-out); }
+  .premium-plan, .premium-gallery-row .pi { transition: transform .35s var(--ease-out); }
+  .premium-plan:has(:checked) { transform: translateY(-3px); }
+  .premium-gallery-row li:focus-within .pi, .premium-gallery-row li:hover .pi { transform: translateY(-4px); }
+  .premium-waves { animation: plan-shimmer 10s ease-in-out alternate infinite; }
+}
+@keyframes plan-change { from { opacity: 0; transform: translateY(5px); } }
+@keyframes plan-shimmer { to { opacity: .62; transform: scale(1.07) translateX(2%); } }

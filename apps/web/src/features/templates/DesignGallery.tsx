@@ -6,7 +6,7 @@ import {DesignsSkeleton} from '../../components/ui/Skeletons';
 import {useToast} from '../../components/ui/Toast';
 import {usePremiumDesigns} from '../../lib/entitlement';
 import {useProfile} from '../../lib/profile';
-import {SAMPLE, useDesignCollection} from '../design/collection';
+import {useDesignPreview, useDesignCollection} from '../design/collection';
 import {PremiumInvoice} from '../design/PremiumInvoice';
 import type {TemplateSpec} from '../design/spec';
 import {InvoicePaper} from '../invoices/InvoicePaper';
@@ -21,11 +21,12 @@ function LockLens() {
   return <>{defs}<span className="design-lock" ref={ref}><Icon as={LockKeyhole} size={15}/></span></>;
 }
 
-/** The free design every account gets: the standard Vayad invoice, shown with the same sample business. */
+/** The standard preview is empty until the account supplies invoice content. */
 function StandardPreview() {
-  return <InvoicePaper number={SAMPLE.number} status="Sample" seller={SAMPLE.seller.name} client={SAMPLE.client} currency="PHP"
-    issueDate="2026-12-08" dueDate="2027-01-07" draft={false} subtotal="88500.00" discount={null} tax={null} total="88500.00"
-    lines={SAMPLE.lines.map(line => ({description: line.description, detail: `${line.quantity} × ${line.unitPrice}`, amount: line.amount.replace(/[^\d.]/g, '')}))}/>;
+  const preview = useDesignPreview();
+  return <InvoicePaper number="" status="Preview" seller={preview.seller.name} client={preview.client} currency=""
+    issueDate={null} dueDate={null} draft={false} subtotal={null} discount={null} tax={null} total={null}
+    lines={[{description:'Your items', detail:'', amount:''}]}/>;
 }
 
 /**
@@ -35,6 +36,7 @@ function StandardPreview() {
 export function DesignGallery({onNewInvoice, onUnlock, onSetup}: {onNewInvoice: () => void; onUnlock: () => void; onSetup: () => void}) {
   const premium = usePremiumDesigns();
   const [attempt, setAttempt] = useState(0);
+  const preview = useDesignPreview();
   const collection = useDesignCollection(attempt);
   const [selected, setSelected] = useState<Selected | null>(null);
   const {state: profile, save} = useProfile();
@@ -70,14 +72,14 @@ export function DesignGallery({onNewInvoice, onUnlock, onSetup}: {onNewInvoice: 
         {collection.designs.map(design => <li key={design.name}>
             <button type="button" className="design-tile" onClick={() => setSelected({kind: 'premium', design})}>
               <span className="design-frame" aria-hidden="true">
-                <PremiumInvoice design={design} content={SAMPLE}/>
+                <PremiumInvoice design={design} content={preview}/>
                 {!premium && <LockLens/>}
               </span>
               <span className="design-meta"><strong>{design.name}</strong><span className="premium-chip">Premium{!premium && <span className="visually-hidden">, locked</span>}</span></span>
             </button>
           </li>)}
       </ul>}
-    <p className="fine-print designs-note">Previews use a fictional business. Your invoices use your own details.</p>
+    <p className="fine-print designs-note">Amounts appear when you add items. Your invoices use your own details.</p>
 
     {selected && <Dialog open onClose={() => setSelected(null)} size="lg"
       title={selected.kind === 'standard' ? 'Standard' : selected.design.name}
@@ -89,7 +91,7 @@ export function DesignGallery({onNewInvoice, onUnlock, onSetup}: {onNewInvoice: 
           : <button type="button" className="button primary block" onClick={() => { setSelected(null); onUnlock(); }}><Icon as={LockKeyhole} size={17}/>Unlock with Premium</button>}>
       <div className="design-large">
         {selected.kind === 'standard' ? <StandardPreview/>
-          : <PremiumInvoice design={selected.design} content={SAMPLE} label={`${selected.design.name} invoice design, sample`}/>}
+          : <PremiumInvoice design={selected.design} content={preview} label={`${selected.design.name} invoice design preview`}/>}
       </div>
     </Dialog>}
   </section>;

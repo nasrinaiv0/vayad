@@ -1,9 +1,11 @@
+import {usePlanRequest} from '../../lib/planRequest';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import './automation.css';
+import {addDays, useDraft} from '../../lib/draft';
 import {CalendarClock, FlaskConical, GitBranch, Lock, Plus, Trash} from 'lucide-react';
 import type {components} from '../../schema';
 import {Badge, Icon, Segmented, Toggle} from '../../components/ui/primitives';
-import {ApiError, getJson, isAbort, isArrayOf, isObject, postJson} from '../../lib/api';
+import {ApiError, isAbort, isArrayOf, isObject, isInt} from '../../lib/api';
 import {formatInstant} from '../../lib/format';
 import {LoadingRegion, PanelSkeleton, RowsSkeleton} from '../../components/ui/Skeletons';
 
@@ -31,7 +33,7 @@ const PRESETS: ReadonlyArray<{id: string; label: string; condition: Condition}> 
   {id: 'reply', label: 'Client replied', condition: {fact: 'reply_observed', equals: true}},
   {id: 'proof', label: 'Proof pending', condition: {fact: 'proof_pending', equals: true}},
   {id: 'extension', label: 'Extension request', condition: {fact: 'extension_requested', equals: true}},
-  {id: 'large', label: 'Over 10,000 due', condition: {fact: 'outstanding_minor', op: 'gt', value: 1000000}},
+  {id: 'large', label: 'Over 1,000,000 minor units due', condition: {fact: 'outstanding_minor', op: 'gt', value: 1000000}},
 ];
 
 function canonical(value: unknown): string {
@@ -42,13 +44,17 @@ function canonical(value: unknown): string {
 const ANCHORS: readonly Anchor[] = ['due_date', 'issue_date', 'approval'];
 const toAnchor = (v: string, fallback: Anchor): Anchor => ANCHORS.find(a => a === v) ?? fallback;
 const toAction = (v: string, fallback: Action): Action => ACTIONS.find(a => a.value === v)?.value ?? fallback;
-const presetFor = (condition: Condition) => PRESETS.find(p => canonical(p.condition) === canonical(condition))?.id ?? 'unpaid';
+function presetFor(condition: Condition) {
+  const preset = PRESETS.find(p => canonical(p.condition) === canonical(condition));
+  if (!preset) throw new Error('Unsupported condition');
+  return preset.id;
+}
 
 interface ClauseModel { key: number; preset: string; then: Action }
 interface StepModel { key: number; name: string; anchor: Anchor; offset: number; time: string; clauses: ClauseModel[]; otherwise: Action }
 
 export const ZONES = Array.from(new Set(['Asia/Manila', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney', 'Europe/London', 'America/New_York', 'America/Los_Angeles', 'UTC',
-  Intl.DateTimeFormat().resolvedOptions().timeZone]));
+  Intl.DateTimeFormat().resolvedOptions().timeZone, ...(Intl.supportedValuesOf?.('timeZone') ?? [])]));
 
 function facts(core: Pick<Facts, 'payment_status' | 'outstanding_minor' | 'overdue' | 'days_past_due'>, extra: Partial<Facts> = {}): Facts {
   return {disputed: false, extension_requested: false, payment_pending: false, proof_pending: false, recipient_valid: true,
@@ -64,27 +70,52 @@ const SCENARIOS: ReadonlyArray<{value: string; label: string; facts: Facts}> = [
   {value: 'optout', label: 'Opted out', facts: facts({payment_status: 'unpaid', outstanding_minor: 2500000, overdue: false, days_past_due: 0}, {recipient_valid: false})},
 ];
 
-function isRule(v: unknown): v is RuleInput {
-  return isObject(v) && typeof v.name === 'string' && typeof v.timezone === 'string' && Array.isArray(v.steps) && v.steps.every(s => isObject(s) && isObject(s.schedule));
+const action = (name:unknown) => ACTIONS.some(a=>a.value===name);
+const validTime = (input:unknown) => typeof input === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(input);
+function isRule(v:unknown):v is RuleInput {
+  if (!isObject(v) || typeof v.name!=='string' || typeof v.timezone!=='string' ||
+      !Array.isArray(v.steps) || !v.steps.length || v.steps.length>12 ||
+      (v.policy!==undefined && !isObject(v.policy))) return false;
+  try { new Intl.DateTimeFormat('en',{timeZone:v.timezone}); } catch { return false; }
+  return v.steps.every(s=>isObject(s) && typeof s.name==='string' && isObject(s.schedule) &&
+    ANCHORS.includes(s.schedule.anchor as Anchor) && isInt(s.schedule.offset_days) &&
+    s.schedule.offset_days>=-60 && s.schedule.offset_days<=120 && validTime(s.schedule.local_time) &&
+    (s.otherwise===undefined || action(s.otherwise)) && s.profile_checkpoint==null &&
+    (s.clauses===undefined || (Array.isArray(s.clauses) && s.clauses.length<=6 &&
+      s.clauses.every(c=>isObject(c) && isObject(c.when) && action(c.then)))));
 }
-const isPreview = (v: unknown): v is Preview => isObject(v) && typeof v.digest === 'string' && isArrayOf(v.occurrences, (o): o is Preview['occurrences'][number] => isObject(o) && typeof o.local === 'string' && typeof o.utc === 'string');
-const isSimulation = (v: unknown): v is Simulated[] => isArrayOf(v, (s): s is Simulated => isObject(s) && typeof s.action === 'string' && typeof s.branch === 'string');
+const isPreview = (v:unknown):v is Preview => isObject(v) && typeof v.digest==='string' &&
+  /^[a-f0-9]{64}$/.test(v.digest) && isArrayOf(v.occurrences, (o):o is Preview['occurrences'][number] =>
+    isObject(o) && isInt(o.step_index) && typeof o.step_name==='string' && typeof o.note==='string' &&
+    typeof o.local==='string' && typeof o.utc==='string' && /(?:Z|\+00:00)$/.test(o.utc) &&
+    Date.parse(o.local)===Date.parse(o.utc));
+const isSimulation = (v: unknown): v is Simulated[] => isArrayOf(v, (s): s is Simulated =>
+  isObject(s) && typeof s.step==='string' && action(s.action) && typeof s.branch==='string' &&
+  (s.blocked_by_safety===null || typeof s.blocked_by_safety==='string'));
 
 export function AutomationStudio() {
+  const request = usePlanRequest();
   const [rule, setRule] = useState<{name: string; timezone: string; steps: StepModel[]; policy: Policy} | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [attempt, retry] = useState(0);
   const key = useRef(1);
+  const [expanded,setExpanded] = useState<number | null>(null);
 
   useEffect(() => {
     if (rule) return;
+    setLoadError('');
     const controller = new AbortController();
-    getJson('/api/v1/automation/example-rule', isRule, controller.signal).then(r => setRule({
-      name: r.name, timezone: r.timezone, policy: r.policy ?? {},
+    request('/api/v1/automation/example-rule', isRule, controller.signal).then(r => {
+      if (controller.signal.aborted) return;
+      setExpanded(key.current);
+      setRule({
+        name: r.name, timezone: r.timezone, policy: r.policy ?? {},
       steps: r.steps.map(s => ({key: key.current++, name: s.name, anchor: s.schedule.anchor, offset: s.schedule.offset_days, time: s.schedule.local_time,
         otherwise: s.otherwise ?? 'record_activity', clauses: (s.clauses ?? []).map(c => ({key: key.current++, preset: presetFor(c.when), then: c.then}))})),
-    })).catch((e: unknown) => { if (!isAbort(e)) setLoadError(e instanceof Error ? e.message : 'Unavailable'); });
+      });
+    }).catch((e: unknown) => { if (!controller.signal.aborted && !isAbort(e)) setLoadError(e instanceof Error ? e.message : 'Unavailable'); });
     return () => controller.abort();
-  }, []);
+  }, [attempt,rule,request]);
 
   const payload = useMemo<RuleInput | null>(() => rule && {
     name: rule.name.trim() || 'Untitled workflow', timezone: rule.timezone, policy: rule.policy,
@@ -93,7 +124,7 @@ export function AutomationStudio() {
       clauses: s.clauses.map(c => ({when: (PRESETS.find(p => p.id === c.preset) ?? PRESETS[0]!).condition, then: c.then}))})),
   }, [rule]);
 
-  if (loadError) return <p role="alert">Automation templates are unavailable: {loadError}</p>;
+  if (loadError) return <p role="alert">Automation templates are unavailable. <button type="button" className="link-button" onClick={() => retry(n=>n+1)}>Try again</button></p>;
   if (!rule || !payload) return <PanelSkeleton label="Loading automation" rows={5}/>;
 
   const setStep = (k: number, patch: Partial<StepModel>) => setRule(r => r && {...r, steps: r.steps.map(s => s.key === k ? {...s, ...patch} : s)});
@@ -116,14 +147,21 @@ export function AutomationStudio() {
 
     <ol className="steps">
       {rule.steps.map((step, index) => <li key={step.key} className="card step">
-        <div className="step-head">
+        <button type="button" className="step-summary" aria-expanded={expanded === step.key}
+          aria-controls={'rule-' + step.key} onClick={() => setExpanded(expanded === step.key ? null : step.key)}>
           <span className="step-index" aria-hidden="true">{index + 1}</span>
+          <span><strong>{step.name || 'Untitled step'}</strong><small>
+            {step.offset ? Math.abs(step.offset) + (Math.abs(step.offset) === 1 ? ' day ' : ' days ') + (step.offset < 0 ? 'before' : 'after') : 'On'} {step.anchor.replace('_',' ')} · {step.time}
+          </small></span><span aria-hidden="true">{expanded === step.key ? '−' : '+'}</span>
+        </button>
+        <div id={'rule-' + step.key} className="step-fields" hidden={expanded !== step.key}>
+        <div className="step-head">
           <label className="field grow"><span className="visually-hidden">Step {index + 1} name</span><input aria-label={`Step ${index + 1} name`} value={step.name} maxLength={80} onChange={e => setStep(step.key, {name: e.target.value})}/></label>
           {rule.steps.length > 1 && <button type="button" className="icon-button danger" aria-label={`Remove step ${index + 1}`} onClick={() => setRule({...rule, steps: rule.steps.filter(s => s.key !== step.key)})}><Icon as={Trash} size={17}/></button>}
         </div>
         <div className="field-row four">
           <label className="field"><span className="field-label">Days</span><input type="number" min={0} max={step.offset < 0 ? 60 : 120} value={Math.abs(step.offset)} aria-label={`Step ${index + 1} days`}
-            onChange={e => { const n = Math.min(step.offset < 0 ? 60 : 120, Math.max(0, Number(e.target.value) || 0)); setStep(step.key, {offset: step.offset < 0 ? -n : n}); }}/></label>
+            onChange={e => { const n = Math.min(step.offset < 0 ? 60 : 120, Math.max(0, Math.trunc(e.target.valueAsNumber || 0))); setStep(step.key, {offset: step.offset < 0 ? -n : n}); }}/></label>
           <label className="field"><span className="field-label">When</span><select aria-label={`Step ${index + 1} before or after`} value={step.offset < 0 ? 'before' : step.offset > 0 ? 'after' : 'on'}
             onChange={e => { const n = Math.abs(step.offset) || 1; setStep(step.key, {offset: e.target.value === 'before' ? -Math.min(n, 60) : e.target.value === 'after' ? n : 0}); }}>
             <option value="before">before</option><option value="on">on</option><option value="after">after</option></select></label>
@@ -149,13 +187,14 @@ export function AutomationStudio() {
           </li>
         </ol>
         <button type="button" className="link-button" disabled={step.clauses.length >= 6} onClick={() => setStep(step.key, {clauses: [...step.clauses, {key: key.current++, preset: 'overdue', then: 'send_reminder'}]})}><Icon as={GitBranch} size={15}/>Add condition</button>
+        </div>
       </li>)}
     </ol>
-    <button type="button" className="button dashed" disabled={rule.steps.length >= 12} onClick={() => setRule({...rule, steps: [...rule.steps, {key: key.current++, name: 'Follow-up', anchor: 'due_date', offset: Math.min(120, (rule.steps.at(-1)?.offset ?? 0) + 7), time: '09:00', clauses: [{key: key.current++, preset: 'unpaid', then: 'send_reminder'}], otherwise: 'record_activity'}]})}>
+    <button type="button" className="button dashed" disabled={rule.steps.length >= 12} onClick={() => { setExpanded(key.current); setRule({...rule, steps: [...rule.steps, {key: key.current++, name: 'Follow-up', anchor: 'due_date', offset: Math.min(120, (rule.steps.at(-1)?.offset ?? 0) + 7), time: '09:00', clauses: [{key: key.current++, preset: 'unpaid', then: 'send_reminder'}], otherwise: 'record_activity'}]}); }}>
       <Icon as={Plus} size={18}/>Add step</button>
 
-    <section className="card" aria-labelledby="policy-title">
-      <h3 id="policy-title" className="block-title">Limits and contact details</h3>
+    <details className="card rule-limits">
+      <summary className="block-title">Limits and contact details</summary>
       <div className="field-row three">
         <label className="field"><span className="field-label">Maximum emails</span><input type="number" min={1} max={10} value={rule.policy.max_sends ?? 5} onChange={e => setPolicy({max_sends: Math.min(10, Math.max(1, Number(e.target.value) || 1))})}/></label>
         <label className="field"><span className="field-label">Minimum gap (hours)</span><input type="number" min={1} max={336} value={rule.policy.min_spacing_hours ?? 20} onChange={e => setPolicy({min_spacing_hours: Math.min(336, Math.max(1, Number(e.target.value) || 1))})}/></label>
@@ -169,10 +208,10 @@ export function AutomationStudio() {
         <li><span>Include secure payment link and QR</span><Toggle label="Include payment link" checked={rule.policy.include_payment_link ?? true} onChange={v => setPolicy({include_payment_link: v})}/></li>
         <li><span>Thank the client when paid</span><Toggle label="Payment acknowledgment" checked={rule.policy.acknowledge_payment ?? false} onChange={v => setPolicy({acknowledge_payment: v})}/></li>
       </ul>
-    </section>
+    </details>
 
     <SchedulePreview rule={payload}/>
-    <Simulation rule={payload}/>
+    <Simulation includeReplies rule={payload}/>
 
     <div className="card gate">
       <Icon as={Lock} size={18}/>
@@ -183,27 +222,43 @@ export function AutomationStudio() {
 }
 
 export function SchedulePreview({rule, titleId = 'preview-title'}: {rule: RuleInput; titleId?:string}) {
-  const [issue, setIssue] = useState('2027-01-06');
-  const [due, setDue] = useState('2027-01-20');
+  const {draft} = useDraft();
+  const request = usePlanRequest();
+  const [retry, tryAgain]=useState(0);
+  const [approval,setApproval] = useState(()=>new Date().toISOString().slice(0,16));
+  const [issue, setIssue] = useState(draft.issueDate);
+  const [due, setDue] = useState(() => addDays(draft.issueDate,draft.termsDays));
   const [state, setState] = useState<{status: 'loading'} | {status: 'error'; message: string} | {status: 'ready'; preview: Preview}>({status: 'loading'});
   const body = JSON.stringify(rule);
   useEffect(() => {
     const controller = new AbortController();
+    if (due < issue) {
+      setState({status:'error', message:'Due date must be on or after the issue date.'});
+      return;
+    }
     setState({status: 'loading'});
     const timer = window.setTimeout(() => {
-      postJson('/api/v1/automation/preview', {rule: JSON.parse(body) as unknown, issue_date: issue, due_date: due, approved_at: issue + 'T08:00:00+00:00'}, isPreview, controller.signal)
+      request('/api/v1/automation/preview', isPreview, controller.signal, {
+        rule: JSON.parse(body) as unknown, issue_date: issue, due_date: due, approved_at: approval + ':00Z',
+      })
         .then(preview => { if (!controller.signal.aborted) setState({status: 'ready', preview}); })
         .catch((e: unknown) => { if (!isAbort(e) && !controller.signal.aborted) setState({status: 'error', message: e instanceof ApiError && e.status === 422 ? (e.message === 'Invalid draft input' ? 'Check the steps: some values are out of range.' : e.message) : 'Preview unavailable'}); });
     }, 350);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [body, issue, due]);
+  }, [body, issue, due, request, approval, retry]);
   return <section className="card" aria-labelledby={titleId} aria-busy={state.status === 'loading'}>
     <div className="section-header"><h3 id={titleId} tabIndex={-1}><Icon as={CalendarClock} size={18}/>Schedule preview</h3>{state.status === 'ready' && <span className="mono muted-note">v{state.preview.digest.slice(0, 8)}</span>}</div>
     <div className="field-row two">
-      <label className="field"><span className="field-label">Sample issue date</span><input type="date" value={issue} onChange={e => e.target.value && setIssue(e.target.value)}/></label>
-      <label className="field"><span className="field-label">Sample due date</span><input type="date" value={due} onChange={e => e.target.value && setDue(e.target.value)}/></label>
+      <label className="field"><span className="field-label">Issue date</span><input type="date" value={issue} onChange={e => e.target.value && setIssue(e.target.value)}/></label>
+      <label className="field"><span className="field-label">Due date</span><input type="date" value={due} onChange={e => e.target.value && setDue(e.target.value)}/></label>
     </div>
-    {state.status === 'error' && <p role="alert" className="inline-error">{state.message}</p>}
+    {rule.steps.some(step => step.schedule.anchor==='approval') && <label className="field">
+      <span className="field-label">Approval time (UTC)</span>
+      <input type="datetime-local" value={approval} onChange={e=>e.target.value && setApproval(e.target.value.slice(0,16))}/>
+    </label>}
+    {state.status === 'error' && <p role="alert" className="inline-error">{state.message}
+      {state.message==='Preview unavailable' && <button type="button" className="link-button" onClick={()=>tryAgain(n=>n+1)}>Retry</button>}
+    </p>}
     {state.status === 'loading' && <LoadingRegion label="Preparing preview"><RowsSkeleton rows={2} shape="tile" end={false}/></LoadingRegion>}
     {state.status === 'ready' && <ol className="timeline">{state.preview.occurrences.map(o => <li key={o.step_index} className="tone-accent">
       <span className="timeline-dot"><Icon as={CalendarClock} size={16}/></span>
@@ -213,6 +268,7 @@ export function SchedulePreview({rule, titleId = 'preview-title'}: {rule: RuleIn
 }
 
 export function Simulation({rule, titleId = 'sim-title', includeReplies = false}: {rule: RuleInput; titleId?:string; includeReplies?:boolean}) {
+  const request = usePlanRequest();
   const [scenario, setScenario] = useState('unpaid');
   const [result, setResult] = useState<Simulated[] | null>(null);
   const [error, setError] = useState('');
@@ -223,11 +279,11 @@ export function Simulation({rule, titleId = 'sim-title', includeReplies = false}
     setResult(null);
     setError('');
     const timer = window.setTimeout(() => {
-      postJson('/api/v1/automation/simulate', {rule: JSON.parse(body) as unknown, facts: scenarioFacts}, isSimulation, controller.signal)
+      request('/api/v1/automation/simulate', isSimulation, controller.signal, {rule: JSON.parse(body) as unknown, facts: scenarioFacts})
         .then(next => { if (!controller.signal.aborted) setResult(next); }).catch((e: unknown) => { if (!isAbort(e) && !controller.signal.aborted) setError('Dry run unavailable'); });
     }, 350);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [body, scenario]);
+  }, [body, scenario, request]);
   return <section className="card" aria-labelledby={titleId}>
     <div className="section-header"><h3 id={titleId}><Icon as={FlaskConical} size={18}/>Dry run</h3><span className="muted-note">Sends nothing</span></div>
     <Segmented label="Test scenario" value={scenario} onChange={setScenario} options={SCENARIOS.filter(s => includeReplies || s.value !== 'reply').map(s => ({value: s.value, label: s.label}))}/>

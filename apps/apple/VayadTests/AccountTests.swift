@@ -1,0 +1,48 @@
+import XCTest
+@testable import Vayad
+
+final class AccountTests: XCTestCase {
+    func testOnlyPublicClientKeysAreAccepted() {
+        XCTAssertFalse(AccountService.accepts("sb_secret_fake"))
+        XCTAssertFalse(AccountService.accepts("$(VAYAD_AUTH_KEY)"))
+        XCTAssertTrue(AccountService.accepts("sb_publishable_test"))
+    }
+
+    func testUnverifiedFactorDoesNotBlockButEnrolledFactorRequiresChallenge() throws {
+        let data = Data(#"{"id":"11111111-1111-4111-8111-111111111111","factors":[{"status":"unverified","factor_type":"totp","id":"22222222-2222-4222-8222-222222222222"}]}"#.utf8)
+        let decoder = JSONDecoder()
+        XCTAssertNil(try decoder.decode(AccountService.Person.self, from:data).enrolled)
+        let enrolled = String(decoding:data, as:UTF8.self).replacingOccurrences(of:"unverified", with:"verified")
+        XCTAssertNotNil(try decoder.decode(AccountService.Person.self, from:Data(enrolled.utf8)).enrolled)
+    }
+}
+
+extension AccountTests {
+    func testSubscriptionAccessIsAnExplicitPersonalGrant() {
+        XCTAssertTrue(AccountService.subscriber(Data(#"["owner",true]"#.utf8)))
+        for invalid in [#"["owner",1]"#, #"["member",true]"#, #"["owner","true"]"#,
+                        #"["owner",true,0]"#, #"["owner",false]"#, #"{"premium":true}"#, "null"] {
+            XCTAssertFalse(AccountService.subscriber(Data(invalid.utf8)))
+        }
+    }
+
+    @MainActor func testDeviceSlotsHaveNoRecoverableIdentityOrCredential() throws {
+        let suite = "vayad-tests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName:suite))
+        defer { defaults.removePersistentDomain(forName:suite) }
+        let accounts = AccountSlots(defaults:defaults)
+        let first = UUID(), second = UUID(), third = UUID(), fourth = UUID()
+        XCTAssertTrue(accounts.reserve(first, paid:false))
+        XCTAssertTrue(accounts.reserve(first, paid:false))
+        XCTAssertFalse(accounts.reserve(second, paid:false))
+        XCTAssertTrue(accounts.reserve(second, paid:true))
+        XCTAssertTrue(accounts.reserve(third, paid:true))
+        XCTAssertFalse(accounts.reserve(fourth, paid:true))
+        XCTAssertFalse(accounts.reserve(second, paid:false))
+        XCTAssertFalse(String(describing:defaults.persistentDomain(forName:suite)).lowercased()
+                       .contains(first.uuidString.lowercased()))
+        accounts.remove(first)
+        XCTAssertTrue(accounts.reserve(second, paid:false))
+        XCTAssertTrue(accounts.reserve(fourth, paid:true))
+    }
+}

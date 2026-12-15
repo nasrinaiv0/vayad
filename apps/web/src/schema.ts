@@ -3948,7 +3948,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description A premium design needs a plan that includes premium designs */
+            /** @description Cloud storage requires an active subscription */
             403: {
                 headers: {
                     [name: string]: unknown;

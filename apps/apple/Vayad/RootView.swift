@@ -22,10 +22,13 @@ struct RootView: View {
     @State private var tab: AppTab = .home
     @State private var selections: [AppTab: Int] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showSetup = false
+    @State private var openAfterSetup = false
     @State private var showSettings = false
     @State private var showAccount = false
     @State private var showEditor = false
     @Environment(DraftStore.self) private var draft
+    @Environment(NativeAccount.self) private var account
 
     var body: some View {
         TabView(selection: $tab) {
@@ -34,12 +37,24 @@ struct RootView: View {
                     screen(for: item)
                         .toolbar { toolbar }
                         .safeAreaInset(edge: .bottom) {
-                            AssistantComposer(onNewInvoice: { draft.reset(); showEditor = true }, onTemplates: { tab = .templates })
+                            if account.premium {
+                                AssistantComposer(onNewInvoice: { showEditor = true }, onTemplates: { tab = .templates })
+                            }
                         }
                 }
                 .tabItem { tabLabel(for: item) }
                 .tag(item)
             }
+        }
+        .onAppear {
+            if !account.setupOffered { account.setupOffered = true; showSetup = true }
+        }
+        .sheet(isPresented:$showSetup, onDismiss:{
+            if openAfterSetup { openAfterSetup = false; showEditor = true }
+        }) {
+            SetupView { openAfterSetup = true }
+                .scrollIndicators(.hidden, axes:.vertical)
+                .modifier(AppLockPrivacyCover())
         }
         .sheet(isPresented: $showSettings) { NavigationStack { SettingsView() }.modifier(AppLockPrivacyCover()) }
         .sheet(isPresented: $showAccount) { AccountSheet().modifier(AppLockPrivacyCover()) }
@@ -76,17 +91,27 @@ struct RootView: View {
 
     @ViewBuilder private func screen(for item: AppTab) -> some View {
         switch item {
-        case .home: HomeView(onNewInvoice: { draft.reset(); showEditor = true })
-        case .invoices: InvoicesView(onNewInvoice: { draft.reset(); showEditor = true })
+        case .home: HomeView(onNewInvoice: { showEditor = true }, onSetup:{ showSetup = true })
+        case .invoices: InvoicesView(onNewInvoice: { showEditor = true })
         case .templates: TemplatesView(onOpenDraft: { showEditor = true })
-        case .automation: ReminderPreviewView()
+        case .automation:
+            if account.premium { ReminderPreviewView() }
+            else {
+                ContentUnavailableView {
+                    Label("Automation", systemImage:"calendar.badge.clock")
+                } description: {
+                    Text("Premium includes recurring invoices and reminders.")
+                } actions: {
+                    NavigationLink("Compare plans") { PlanView() }
+                }
+            }
         case .clients: ClientsView()
         }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            Button { showAccount = true } label: { Label("Switch account", systemImage: "person.crop.circle.fill").symbolRenderingMode(.hierarchical) }
+            Button { showAccount = true } label: { Label("Your account", systemImage: "person.crop.circle.fill").symbolRenderingMode(.hierarchical) }
         }
         #if os(iOS)
         ToolbarItem(placement: .primaryAction) {

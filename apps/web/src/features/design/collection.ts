@@ -3,18 +3,14 @@ import {getJson, isObject} from '../../lib/api';
 import type {PremiumContent} from './PremiumInvoice';
 import {isTemplateSpec, type TemplateSpec} from './spec';
 
-/** Fictional sample business shown inside every design preview. */
-export const SAMPLE: PremiumContent = {
-  seller: {name: 'Lumen Studio', tagline: 'Design & brand', category: 'Creative studio', email: 'hello@lumen.example', phone: '',
-    address: 'Makati City', website: '', taxId: '', logo: null, bankName: '', accountName: '', accountNumber: ''},
-  client: 'Harbor & Co.', number: 'INV-0142', issueDate: 'Dec 8, 2026', dueDate: 'Jan 7, 2027', terms: 'Net 30 days', currency: 'PHP',
-  lines: [
-    {description: 'Brand identity', detail: 'Logo, palette and type', quantity: '1', unitPrice: '₱48,000.00', amount: '₱48,000.00'},
-    {description: 'Website design', detail: 'Five pages', quantity: '5', unitPrice: '₱6,500.00', amount: '₱32,500.00'},
-    {description: 'Strategy session', detail: 'Half day', quantity: '2', unitPrice: '₱4,000.00', amount: '₱8,000.00'},
-  ],
-  subtotal: '₱88,500.00', discount: null, tax: null, total: '₱88,500.00', notes: '', draft: false,
-};
+import {emptyProfile, useProfile} from '../../lib/profile';
+import {previewContent} from '../onboarding/preview';
+
+/** Include the trading name only. Keep banking and contact fields out of the gallery. */
+export function useDesignPreview(): PremiumContent {
+  const {state} = useProfile();
+  return previewContent({...emptyProfile('personal'), name:(state.status === 'ready' && state.profile?.name) || 'Your business'}, null);
+}
 
 export type Collection = {status: 'loading'} | {status: 'ready'; designs: TemplateSpec[]} | {status: 'unavailable'};
 const isCollection = (v: unknown): v is {designs: TemplateSpec[]} =>

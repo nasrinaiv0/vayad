@@ -8,16 +8,12 @@ test('a guest can read policies during sign-in without losing their progress', a
     await route.fulfill({response, json: {...await response.json(), demo_fixtures: false}});
   });
   await page.goto('/');
-  await page.getByRole('link', {name: 'Sign in', exact: true}).click();
-  await expect(page).toHaveURL(/#signin$/);
   await page.getByLabel('Email address').fill('studio@example.test');
   await page.getByRole('button', {name: 'Privacy Policy'}).click();
   await expect(page.getByRole('dialog')).toContainText('Draft for review');
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('Email address')).toHaveValue('studio@example.test');
-  await page.goBack();
-  await page.getByRole('button', {name: 'Create an invoice'}).click();
-  await expect(page).toHaveURL(/#invoices\/new$/);
+  await expect(page.getByText(/guest workspace/i)).toHaveCount(0);
 });
 
 test('the dock opens the group flow and restores focus after a cancelled change', async ({page}) => {
