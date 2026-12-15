@@ -192,6 +192,13 @@
 
 @media (max-height: 600px) {
   .ob-stage { gap: 10px; }
+  /* Slack for the identity step on 320x568: the narration below can wrap to a third line with other font
+     metrics, so the form must not fill the stage to the last pixel. */
+  .ob-form { gap: var(--space-2); }
+  .logo-field img, .logo-empty { width: 48px; height: 48px; }
+  .onboarding:not([data-step='use']):not([data-step='done']) .ob-hero { --hero: 36px; }
+  .onboarding:not([data-step='use']):not([data-step='done']) .ob-stage { gap: 8px; padding-top: 4px; }
+  .ob-heading h1 { font-size: 1.375rem; }
   .use-choice { padding: 10px; gap: 8px; }
   .use-text { padding-inline-end: 10px; }
   .ob-hero { --hero: 44px; }
@@ -218,6 +225,9 @@
   .step-guide > svg { animation: guide-point 1.6s ease-in-out 3; }
 }
 @keyframes guide-point { 50% { transform: translateY(3px); } }
+@media (max-height: 640px) {
+  .step-guide { font-size: .8125rem; line-height: 1.3; }
+}
 @media (max-height: 680px) {
   .onboarding { --hero: 52px; }
   .ob-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }

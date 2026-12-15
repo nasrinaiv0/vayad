@@ -43,3 +43,17 @@ test('a quick tap still selects normally, and sliding off the end clamps to the 
   await page.mouse.up();
   await expect(dock.getByRole('button', {name: 'Clients'})).toHaveAttribute('aria-current', 'page');
 });
+
+test('a tap presses the icon in, but not while sliding', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/#invoices');
+  const home = page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Home'});
+  const scale = () => home.locator('.dock-icon').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a);
+  const box = (await home.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect.poll(scale).toBeLessThan(.95);                       // pressed in
+  await expect(page.locator('.dock')).toHaveAttribute('data-scrub', 'on');
+  await expect.poll(scale).toBeGreaterThanOrEqual(1);               // released into the slide
+  await page.mouse.up();
+});

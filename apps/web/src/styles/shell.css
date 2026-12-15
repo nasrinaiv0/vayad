@@ -162,6 +162,8 @@
   -webkit-tap-highlight-color: transparent; touch-action: none;
 }
 .dock-icon { display: grid; place-items: center; transition: transform var(--dur-fast) var(--ease-spring); }
+/* Tap feedback on touch screens; suppressed while sliding so it doesn't fight the growing pill. */
+.dock:not([data-scrub]) button:active .dock-icon { transform: scale(.86); }
 @media (hover:hover) and (pointer:fine) {
   .dock button:not([aria-current]) { position:relative; isolation:isolate; }
   .dock:not([data-scrub]) button:not([aria-current]):hover::before {
