@@ -3,6 +3,7 @@ import {ChevronLeft, ChevronRight, ClipboardPaste, FileSpreadsheet, Link2, Spark
 import {Dialog} from '../../../components/ui/Dialog';
 import {Badge, Icon} from '../../../components/ui/primitives';
 import type {Draft} from '../../../lib/draft';
+import {useSubscription} from '../../../lib/entitlement';
 import {findTableStart} from './analyze';
 import {ImportAnalysis, type DraftedInvoice} from './ImportAnalysis';
 import {ImportTable} from './ImportTable';
@@ -119,6 +120,7 @@ function Review({stage, currency, room, back, onClose, onImport, current, replac
   const table = useMemo(() => stage.rows.slice(start), [stage.rows, start]);
   const [hasHeader, setHasHeader] = useState(() => looksLikeHeader(table[0] ?? []));
   const [mapping, setMapping] = useState<Mapping>(() => guessMapping(table, looksLikeHeader(table[0] ?? [])));
+  const paid = useSubscription();
   const [analyzing, setAnalyzing] = useState(false);
   const width = Math.max(...table.map(r => r.length));
   const columns = Array.from({length: width}, (_, i) => hasHeader && table[0]?.[i] ? table[0][i] : 'Column ' + String.fromCharCode(65 + (i % 26)));
@@ -128,7 +130,7 @@ function Review({stage, currency, room, back, onClose, onImport, current, replac
   const count = result.lines.length;
   const set = (field: Field, index: number) => setMapping(old => ({...old, [field]: index}));
 
-  if (analyzing) return <ImportAnalysis rows={stage.rows} start={start} lines={whole.lines} skipped={whole.skipped.length + whole.truncated}
+  if (paid && analyzing) return <ImportAnalysis rows={stage.rows} start={start} lines={whole.lines} skipped={whole.skipped.length + whole.truncated}
     unitPriceColumn={mapping.unit_price} source={stage.source} current={current} replacing={replacing} onClose={onClose} onCreate={onCreate}
     back={<button type="button" className="button ghost" onClick={() => setAnalyzing(false)}><Icon as={ChevronLeft} size={17}/>Back</button>}/>;
 
@@ -137,7 +139,7 @@ function Review({stage, currency, room, back, onClose, onImport, current, replac
       <button type="button" className="button primary" disabled={!count} onClick={() => { onImport(result.lines); onClose(); }}>
         {count ? `Add ${count} ${count === 1 ? 'item' : 'items'}` : 'Nothing to add'}</button></div>}>
     <div className="form-stack">
-      {whole.lines.length > 0 && <button type="button" className="nasrin-card" onClick={() => setAnalyzing(true)}>
+      {paid && whole.lines.length > 0 && <button type="button" className="nasrin-card" onClick={() => setAnalyzing(true)}>
         <span className="nasrin-icon"><Icon as={Sparkles} size={18}/></span>
         <span className="nasrin-text"><strong>Analyze with NasrinAI</strong>
           <small>Find the client, currency and dates, check the totals and draft the whole invoice.</small></span>

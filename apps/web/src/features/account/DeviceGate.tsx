@@ -10,16 +10,18 @@ export function DeviceGate({owner,children}:{owner:string;children:ReactNode}) {
   const paid = useSubscription();
   const {state, retry} = useWorkspaceData();
   const ready = state.status !== 'loading';
-  const [status, setStatus] = useState<'waiting'|'ready'|'full'|'unavailable'>('waiting');
+  // A slot check only authorizes the identity and tier it actually checked.
+  const [check, setCheck] = useState<{owner:string; paid:boolean; status:'ready'|'full'|'unavailable'}>();
+  const status = ready && check?.owner===owner && check.paid===paid ? check.status : 'waiting';
   useEffect(()=>{
     if (!ready || fixtureWorkspace) return;
     let current=true;
-    void deviceSlot(owner,paid).then(ok=>{if(current) setStatus(ok?'ready':'full');})
-      .catch(()=>{if(current) setStatus('unavailable');});
+    void deviceSlot(owner,paid).then(ok=>{if(current) setCheck({owner,paid,status:ok?'ready':'full'});})
+      .catch(()=>{if(current) setCheck({owner,paid,status:'unavailable'});});
     return ()=>{current=false;};
   },[owner,paid,ready]);
   if (fixtureWorkspace || status==='ready') return children;
-  if (!ready || status==='waiting') return <Boot/>;
+  if (status==='waiting') return <Boot/>;
   return <main className="access-retry">
     <img src="/fox/working.webp" width="128" height="128" alt=""/>
     {status==='unavailable' ? <p role="alert">Allow browser storage to use your account on this device.</p> :

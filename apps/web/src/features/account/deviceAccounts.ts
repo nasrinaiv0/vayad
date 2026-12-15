@@ -16,8 +16,10 @@ async function updateSlots(owner:string, limit:number, remove:boolean) {
   const slots = readSlots();
   const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(slots.salt + owner));
   const id = Array.from(new Uint8Array(digest), byte=>byte.toString(16).padStart(2,'0')).join('');
+  const index = slots.ids.indexOf(id);
   if (remove) slots.ids = slots.ids.filter(entry=>entry !== id);
-  else if (!slots.ids.includes(id)) {
+  else if (index !== -1) return index < limit;
+  else {
     if (slots.ids.length >= limit) return false;
     slots.ids.push(id);
   }

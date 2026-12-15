@@ -31,7 +31,7 @@ async function prepare(page:Page, paid=false) {
     if(/^\/api\/v1\/(automation|personal|assistant|designs\/generate|mail|demo)\b/.test(path)) requests.push(path);
   });
   await page.goto('/');
-  return {requests,login:async (n=1)=>{
+  return {requests, setPaid:(value:boolean)=>{paid=value;}, login:async (n=1)=>{
     number=n;
     await page.getByLabel('Email address').fill('person'+n+'@example.test');
     await page.getByRole('button',{name:'Email me a sign-in code'}).click();
@@ -67,6 +67,23 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   expect(requests).toEqual([]);
 });
 
+test('Free can import spreadsheet rows without an AI analysis action', async ({page})=>{
+  const {login,requests}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await page.getByRole('button',{name:'Import line items from a spreadsheet'}).click();
+  await page.getByRole('dialog',{name:'Import line items'}).locator('input[type=file]').setInputFiles({
+    name:'quote.csv',mimeType:'text/csv',buffer:Buffer.from('Description,Qty,Unit price\nDesign,2,75\n'),
+  });
+  const review=page.getByRole('dialog',{name:'Review import'});
+  await expect(review.getByRole('region',{name:'Imported rows'})).toContainText('Design');
+  await expect(review.getByRole('button',{name:/Analyze with NasrinAI/})).toHaveCount(0);
+  await review.getByRole('button',{name:'Add 1 item'}).click();
+  await expect(page.locator('.lines .row-item')).toContainText('Design');
+  expect(requests).toEqual([]);
+});
+
 test('Free has one account slot, no switch action and no credentials after logout',async ({page})=>{
   const {login}=await prepare(page);
   await login();
@@ -84,7 +101,29 @@ test('Free has one account slot, no switch action and no credentials after logou
   expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('person1@');
   await login(2);
   await expect(page.getByText(/one account on this device/i)).toBeVisible();
+  await expect(page.locator('.signin-celebration')).toHaveCount(0);
   await expect(page.locator('.app-header')).toHaveCount(0);
+});
+
+test('a second paid account cannot reuse that slot after downgrading to Free',async ({page})=>{
+  const {login,setPaid}=await prepare(page,true);
+  for (const n of [1,2]) {
+    await login(n);
+    await page.getByText('Skip for now').click();
+    await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
+    if (n===1) {
+      await page.locator('.profile').click();
+      await page.getByRole('button',{name:'Use another account'}).click();
+    }
+  }
+  setPaid(false);
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByText(/one account on this device/i)).toBeVisible();
+  await expect(page.locator('.app-header')).toHaveCount(0);
+  await page.getByRole('button',{name:'Return to sign-in'}).click();
+  await login(1);
+  await expect(page.locator('.app-header')).toBeVisible();
+  await expect(page.getByLabel('Ask AI or create an invoice')).toHaveCount(0);
 });
 
 test('paid generally allows three separate identities and never a fourth',async ({page})=>{

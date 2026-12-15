@@ -72,10 +72,12 @@ function Root() {
   if (!user && !fixtureWorkspace) return <main className="content full-screen"><div className="view"><Landing/></div></main>;
   const owner = user?.id ?? 'guest';
   return <WorkspaceDataProvider key={owner} owner={user?.id ?? null}>
-    {user && showWelcome && <SignInCelebration/>}
-    <DeviceGate owner={owner}><ToastProvider><WeatherProvider>
-      <AccountWorkspace key={owner} owner={owner} user={user} identityResolved={resolved}/>
-    </WeatherProvider></ToastProvider></DeviceGate>
+    <DeviceGate owner={owner}>
+      {user && showWelcome && <SignInCelebration/>}
+      <ToastProvider><WeatherProvider>
+        <AccountWorkspace key={owner} owner={owner} user={user} identityResolved={resolved}/>
+      </WeatherProvider></ToastProvider>
+    </DeviceGate>
   </WorkspaceDataProvider>;
 }
 
