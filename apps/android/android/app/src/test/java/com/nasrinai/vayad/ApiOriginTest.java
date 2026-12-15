@@ -9,6 +9,10 @@ public class ApiOriginTest {
     public void onlyApprovedApiRequestsUseNetwork() {
         assertTrue(ApiOrigin.isApiRequest("https://vayad.nasrinai.com/api/v1/draft/quote"));
         assertTrue(ApiOrigin.isApiRequest("https://vayad.nasrinai.com:443/api/v1/personal/records/drafts?after=value"));
+        assertTrue(ApiOrigin.isApiRequest("https://vayad.nasrinai.com/api/v1/templates/VAY-001/draft.pdf?orientation=portrait"));
+        assertFalse(ApiOrigin.isApiRequest("https://vayad.nasrinai.com/api/v1/templates/VAY-001/draft.html"));
+        assertFalse(ApiOrigin.isApiRequest("https://vayad.nasrinai.com/api/v1/templates/../draft.pdf"));
+        assertFalse(ApiOrigin.isApiRequest("https://vayad.nasrinai.com/api/v1/files/draft.pdf"));
         assertFalse(ApiOrigin.isApiRequest("https://vayad.nasrinai.com/"));
         assertFalse(ApiOrigin.isApiRequest("http://vayad.nasrinai.com/api/v1/health"));
         assertFalse(ApiOrigin.isApiRequest("https://vayad.nasrinai.com:9999/api/v1/health"));

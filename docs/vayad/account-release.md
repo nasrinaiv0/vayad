@@ -1,0 +1,24 @@
+# Account and invoice update
+
+This review branch covers the sign-in gate, plan access, invoice setup, weather, navigation and the original fox and paper plane. Codex implemented the changes. Independent release review is pending.
+
+## Access
+
+An authenticated Free account gets a device draft, local contacts, standard invoice downloads and a single account slot. Paid accounts can use up to three device slots. Every identity signs in separately. A billing choice in the preview does not change access. Slots contain salted identity digests. Clearing browser or application storage resets them. This is a per-installation limit.
+
+The server requires verified active membership and an unexpired entitlement for paid actions. Browser profiles and token metadata cannot grant a plan. Free users retain account security and privacy requests. Invoice totals and PDF creation still require a connection. Download a copy before signing out.
+
+## Release checks
+
+- Verify the Apple Services ID, authorized site, exact Supabase callback, production return URL, current client secret and the native Apple capability. Exercise both email relay choices and cancellation on a signed device.
+- Run the web and API suites with synthetic identities. Only the isolated Playwright server enables fixtures. Verify that logged-out navigation, reload and Back return to sign-in and that the previous user's data is unavailable.
+- Test VoiceOver, Reduce Motion, the system document picker, cancellation, sign-out, backgrounding and permissions on physical devices. Weather is optional. The web client shares approximate coordinates with MET Norway only after opt-in.
+- Confirm the plan and privacy copy with the product and legal reviewers. Billing and invoice issuance require separate releases. Automation previews do not send messages.
+
+## Database rollout
+
+The forward migration is `20261215033100_subscription_access.sql`. Its SHA-256 is `9c01fe9f428e9c71433a28370188e9e43b51a9699af9e313a4b63b9b64177e61`.
+
+Before applying, obtain approval, back up the database and rehearse a restore. Test both a clean installation and a restored prior schema with `supabase/tests/subscription-access.sql`. Compare owner counts, draft and payment counts, pending runs and existing privacy access before and after the change. Verify subscriptions against an authorized billing source before enabling access. The migration creates no paid grants. Existing users without an entitlement will lose access to paid cloud features.
+
+The transaction uses a three-second lock timeout and a thirty-second statement timeout. Schedule a low-traffic window. An acquisition timeout aborts the transaction. Investigate and retry during the next approved window. Retain the previous identity function for compatibility. After commit, pause affected operations and use a reviewed forward correction if checks fail. Do not disable isolation or delete records to recover access.

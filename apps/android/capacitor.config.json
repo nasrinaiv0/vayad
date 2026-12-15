@@ -2,6 +2,7 @@
   "appId": "com.nasrinai.vayad",
   "appName": "Vayad",
   "webDir": "www",
+  "loggingBehavior": "none",
   "server": {
     "hostname": "vayad.nasrinai.com",
     "androidScheme": "https",

@@ -2,20 +2,19 @@ import SwiftUI
 
 @main
 struct VayadApp: App {
-    @State private var workspace = WorkspaceStore()
-    @State private var draft = DraftStore()
+    @State private var account = NativeAccount()
+
     @State private var appLock = DeviceAppLock()
     @AppStorage("vayad.theme") private var theme = "system"
 
     var body: some Scene {
         WindowGroup {
             ProtectedAppScene {
-                RootView().task { await workspace.load() }
+                AccountGate { RootView() }
             }
                 .fontDesign(.rounded)
                 .environment(appLock)
-                .environment(workspace)
-                .environment(draft)
+                .environment(account)
                 .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
         }
         #if os(macOS)
@@ -23,14 +22,36 @@ struct VayadApp: App {
         #endif
         #if os(macOS)
         Settings {
-            ProtectedAppScene { NavigationStack { SettingsView() } }
+            ProtectedAppScene { AccountGate { NavigationStack { SettingsView() } } }
                 .fontDesign(.rounded)
                 .frame(minWidth: 520, minHeight: 560)
                 .environment(appLock)
-                .environment(workspace)
-                .environment(draft)
+                .environment(account)
                 .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
         }
         #endif
+    }
+}
+
+
+/// Each sign-in owns its stores. All windows, including macOS Settings, share the same gate.
+private struct AccountGate<Content: View>: View {
+    @Environment(NativeAccount.self) private var account
+    @Environment(\.scenePhase) private var phase
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if let grant = account.grant, let draft = account.draft {
+            content().environment(draft).id(grant.user.id)
+                .task(id:phase) {
+                    guard phase == .active else { return }
+                    while !Task.isCancelled {
+                        await account.recheckPlan()
+                        do { try await Task.sleep(for:.seconds(300)) } catch { return }
+                    }
+                }
+        } else {
+            SignInView()
+        }
     }
 }

@@ -12,12 +12,15 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(SecureSessionPlugin.class);
+        registerPlugin(InvoicePdfPlugin.class);
         super.onCreate(savedInstanceState);
     }
 
     @Override
     protected void load() {
         super.load();
+        // The outer WebView indicator is separate from the document's nested scrollers.
+        bridge.getWebView().setVerticalScrollBarEnabled(false);
         WebSettings settings = bridge.getWebView().getSettings();
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
