@@ -141,12 +141,13 @@
   display: grid; place-items: center; pointer-events: none;
   transform: translateX(calc(var(--index) * var(--travel, 100%))); transition: transform var(--dur-slow) var(--ease-spring);
 }
-/* Compact capsule hugging the icon (owner reference); the button's hit area stays full height. */
-.dock-thumb::before {
-  content: ''; width: min(76%, var(--dock-pill-w, 64px)); height: var(--dock-pill-h, 40px);
+/* Compact capsule hugging the icon (owner reference); the button's hit area stays full height. A real
+   element (not ::before) so the lens can be sized to exactly this capsule. */
+.dock-pill {
+  display: block; width: min(76%, var(--dock-pill-w, 64px)); height: var(--dock-pill-h, 40px);
   border-radius: var(--radius-pill); background: var(--dock-thumb);
 }
-.dock-lens { position: absolute; width: 0; height: 0; overflow: hidden; }
+.lens-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 .dock button {
   min-width: 44px; min-height: 56px; display: grid; place-items: center; font-size: max(12px, .75rem);
   border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted);
@@ -166,39 +167,51 @@
 
 @media (prefers-reduced-transparency: no-preference) {
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    /* The translucent finish is confined to the controls’ own row. */
+    /* Liquid glass (owner direction, 15 December). Glass only means something with content behind it, so
+       pages scroll beneath the floating composer and dock; every page reserves the bar's live height
+       (--bottom-h) so its last row can always scroll clear of the bar. */
+    /* Both pinned to the single column: they overlap instead of the grid adding a column. */
+    :root[data-glass='on'] #root:has(> .bottom:not([hidden])) > main { grid-row: 5 / 7; grid-column: 1; }
+    :root[data-glass='on'] #root > .bottom:not([hidden]) { grid-column: 1; z-index: 3; align-self: end; background: transparent; }
+    :root[data-glass='on'] #root > main:not(.full-screen, .boot) {
+      padding-bottom: var(--bottom-h, 0px); scroll-padding-bottom: calc(var(--bottom-h, 0px) + 12px);
+    }
+    /* A quiet veil only behind the dock row keeps its icons legible over busy pages. The composer above
+       it stays clear, so its lens bends sharp content. */
     :root[data-glass='on'] .bottom::before, :root[data-glass='on'] .bottom::after {
       content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; pointer-events: none;
     }
-    /* The frost fades in behind the composer, never above it, so no edge shows over the content. */
-    :root[data-glass='on'] .bottom { --frost-top: 8px; }
     :root[data-glass='on'] .bottom::before {
-      top: var(--frost-top);
-      --frost-mask: linear-gradient(to bottom, transparent, black 36px);
-      background: linear-gradient(to bottom, transparent 30%, var(--glass-veil));
+      height: calc(96px + env(safe-area-inset-bottom));
+      --frost-mask: linear-gradient(to bottom, transparent, black 40px);
+      background: linear-gradient(to bottom, transparent 20%, var(--glass-veil));
       -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
       -webkit-backdrop-filter: blur(6px) saturate(1.6); backdrop-filter: blur(6px) saturate(1.6);
     }
     :root[data-glass='on'] .bottom::after {
-      top: calc(var(--frost-top) + 20px);
+      height: calc(72px + env(safe-area-inset-bottom));
       --frost-mask: linear-gradient(to bottom, transparent, black 32px);
       -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
       -webkit-backdrop-filter: blur(12px) saturate(1.4) brightness(1.04); backdrop-filter: blur(12px) saturate(1.4) brightness(1.04);
     }
-    /* Active pill: about 20% glass. Four fifths of its colour stays solid; the rest lets the content
-       through slightly blurred and lifted, with a faint lens highlight and rim. Chromium also bends it
-       through the SVG displacement filter (.refracts); other engines keep this CSS layer. */
-    :root[data-glass='on'] .dock-thumb::before {
+    /* Lenses: no rim, a soft top highlight, and no blur (Chromium bends the backdrop through --lens;
+       other engines get a light frost instead, below). */
+    :root[data-glass='on'] .dock-pill {
       background:
         radial-gradient(120% 90% at 50% 0%, var(--pill-lens), transparent 62%),
         color-mix(in srgb, var(--dock-thumb) 80%, transparent);
-      box-shadow: inset 0 var(--line) 0 var(--pill-rim), inset 0 calc(-1 * var(--line)) 0 var(--pill-rim-low);
-      -webkit-backdrop-filter: blur(3px) saturate(1.3); backdrop-filter: blur(3px) saturate(1.3);
+      -webkit-backdrop-filter: var(--lens,) saturate(1.3); backdrop-filter: var(--lens,) saturate(1.3);
     }
-    :root[data-glass='on'] .dock.refracts .dock-thumb::before { backdrop-filter: url(#dock-refraction) blur(3px) saturate(1.3); }
+    /* These carry text: the same lens bends what passes under their curved edges, then a light blur
+       keeps anything behind from competing with what is typed (legibility over the pure clear lens). */
     :root[data-glass='on'] .composer, :root[data-glass='on'] .quick-menu {
-      background: color-mix(in srgb, var(--surface) 79%, transparent);
-      -webkit-backdrop-filter: blur(15px) saturate(1.4); backdrop-filter: blur(15px) saturate(1.4);
+      background:
+        linear-gradient(to bottom, var(--pill-lens), transparent 60%),
+        color-mix(in srgb, var(--surface) 84%, transparent);
+      -webkit-backdrop-filter: var(--lens,) blur(10px) saturate(1.4); backdrop-filter: var(--lens,) blur(10px) saturate(1.4);
+    }
+    :root[data-glass='on']:not([data-lens='on']) :is(.dock-pill, .composer, .quick-menu) {
+      -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
     }
   }
 }

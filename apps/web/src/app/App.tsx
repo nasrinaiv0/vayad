@@ -1,6 +1,7 @@
 import {lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {WifiOff} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
+import {lensSupported} from '../components/ui/LiquidGlass';
 import {haptic} from '../lib/motion';
 import {useProfile} from '../lib/profile';
 import {useToast} from '../components/ui/Toast';
@@ -110,6 +111,20 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     if (route.view !== 'invoice' && route.view !== 'invoices') invoiceList.current = null;
   }, [route.view]);
   const lastTab = useRef<Tab>('Home');
+  // Pages scroll beneath the floating glass bar; this live height is the space they reserve so nothing
+  // stays hidden behind it (including while the composer grows or its menu is open).
+  // A callback ref: the bar mounts after the startup screen, so measuring must follow the element itself.
+  const [bottomBar, setBottomBar] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (lensSupported) root.dataset.lens = 'on';
+    if (!bottomBar) return undefined;
+    const measure = () => root.style.setProperty('--bottom-h', bottomBar.offsetHeight + 'px');
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bottomBar);
+    return () => observer.disconnect();
+  }, [bottomBar]);
   const tab = tabFor(route, lastTab.current);
   lastTab.current = tab;
 
@@ -253,7 +268,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}><LoadBoundary area={route.view} kind="view"><Suspense fallback={<RouteSkeleton/>}>{view}</Suspense></LoadBoundary></div>
     </main>
     {/* Kept mounted while hidden so text typed in the composer survives a visit to Settings. */}
-    <div className="bottom" hidden={fullScreen} inert={fullScreen}>
+    <div className="bottom" ref={setBottomBar} hidden={fullScreen} inert={fullScreen}>
       <Composer demoActive={demoActive} onSubmit={setPrompt} onQuick={quick}/>
       <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
     </div>

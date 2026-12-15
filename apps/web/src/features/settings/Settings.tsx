@@ -125,7 +125,14 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
     case 'corners': return <Choice<Corners> label="Corner style" value={prefs.corners} onChange={v => setPref('corners', v)} options={[{value: 'default', label: 'Default'}, {value: 'squircle', label: 'Squircle'}]}
       note={typeof CSS !== 'undefined' && CSS.supports('corner-shape', 'squircle') ? 'Squircle uses smooth, continuous corners like iOS app icons.' : 'Squircle isn\'t supported by this browser yet, so default corners are shown.'}/>;
     case 'glass': return <div className="card panel-card"><ul className="toggle-list"><li><span>Translucent dock and composer</span><Toggle label="Liquid Glass" checked={prefs.glass} onChange={v => setPref('glass', v)}/></li></ul>
-      <p className="fine-print">Automatically turned off when your device asks to reduce transparency.</p></div>;
+      <div className="range-field">
+        <span className="range-head"><label htmlFor="glass-refraction">Refraction</label><output htmlFor="glass-refraction" aria-hidden="true">{prefs.refraction}%</output></span>
+        <input id="glass-refraction" type="range" min={0} max={100} step={5} value={prefs.refraction} disabled={!prefs.glass}
+          aria-valuetext={`${prefs.refraction}%`} aria-describedby="glass-refraction-hint"
+          onChange={e => setPref('refraction', Number(e.target.value))}/>
+        <span className="field-hint" id="glass-refraction-hint">How strongly the glass bends what passes beneath its edges. 100% is the full lens.</span>
+      </div>
+      <p className="fine-print">Automatically turned off when your device asks to reduce transparency. Refraction needs a Chromium-based browser; others show a soft frost.</p></div>;
     case 'motion': return <div className="card panel-card"><ul className="toggle-list">
       <li><span>Reduce motion</span><Toggle label="Reduce motion" checked={prefs.reduceMotion} onChange={v=>setPref('reduceMotion',v)}/></li>
       <li><span>Startup animation</span><Toggle label="Startup animation" disabled={prefs.reduceMotion} checked={prefs.intro && !prefs.reduceMotion} onChange={v => setPref('intro', v)}/></li>

@@ -1,10 +1,15 @@
 import {test, expect} from '@playwright/test';
 import {editLine, noHorizontalOverflow} from './helpers';
 
-const geometry = (page: import('@playwright/test').Page) => page.evaluate(() => ({
-  mainBottom: document.querySelector('main')!.getBoundingClientRect().bottom,
-  dockTop: document.querySelector('.bottom')!.getBoundingClientRect().top,
-}));
+// With liquid glass, pages scroll beneath the floating bar and reserve its height as bottom padding.
+// The promise is unchanged: the area content rests in ends above the bar, so nothing stays covered.
+const geometry = (page: import('@playwright/test').Page) => page.evaluate(() => {
+  const main = document.querySelector('main')!;
+  return {
+    mainBottom: main.getBoundingClientRect().bottom - parseFloat(getComputedStyle(main).paddingBottom),
+    dockTop: document.querySelector('.bottom')!.getBoundingClientRect().top,
+  };
+});
 
 for (const width of [320, 390]) {
   test(`content and the last action stay above the dock at ${width}px`, async ({page}) => {
@@ -85,22 +90,29 @@ test('short landscape allows all fields and navigation to be reached', async ({p
   expect(await noHorizontalOverflow(page)).toBeTruthy();
 });
 
-test('the active dock pill refracts lightly and turns solid without transparency', async ({page}) => {
+test('the active dock pill is a rimless lens and turns solid without transparency', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'no-preference'}]});
   await page.goto('/#invoices');
-  const pill = () => page.locator('.dock-thumb').evaluate(el => {
-    const style = getComputedStyle(el, '::before');
-    return {filter: style.backdropFilter, colour: style.backgroundColor};
+  const pill = () => page.locator('.dock-pill').evaluate(el => {
+    const style = getComputedStyle(el);
+    return {filter: style.backdropFilter, colour: style.backgroundColor, rim: style.boxShadow};
   });
-  // Chromium bends the backdrop through the SVG lens; about a fifth of the pill is see-through.
-  await expect(page.locator('.dock')).toHaveClass(/refracts/);
+  // Chromium bends the backdrop through the edge lens (no blur); about a fifth of the pill is see-through.
+  await expect(page.locator('html')).toHaveAttribute('data-lens', 'on');
+  await expect.poll(async () => (await pill()).filter).toMatch(/^url\("#lens[^"]+"\) saturate\(1\.3\)$/);
   const glass = await pill();
-  expect(glass.filter).toBe('url("#dock-refraction") blur(3px) saturate(1.3)');
   expect(glass.colour).toMatch(/0\.8\)$/);
+  expect(glass.rim).toBe('none');
+  const lens = await page.locator('.dock .lens-defs filter').evaluate(f => ({
+    image: f.querySelector('feImage')!.getAttribute('href') ?? '', channels: f.querySelectorAll('feDisplacementMap').length,
+  }));
+  // A blob: edge map (allowed by the production CSP) and three displacement passes for dispersion.
+  expect(lens.image).toMatch(/^blob:/);
+  expect(lens.channels).toBe(3);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
-  expect(await pill()).toEqual({filter: 'none', colour: expect.not.stringMatching(/0\.8\)$/)});
+  expect(await pill()).toEqual({filter: 'none', colour: expect.not.stringMatching(/0\.8\)$/), rim: 'none'});
 });
 
 test('the composer and quick actions reserve space without covering invoices', async ({page}) => {

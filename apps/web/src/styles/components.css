@@ -611,3 +611,10 @@
 dialog.sheet { margin-block: auto; bottom: var(--keyboard-inset, 0px); max-height: calc(min(88dvh, 100dvh - 24px - var(--keyboard-inset, 0px)) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
 /* An open row menu sits above the following rows (each row is its own stacking context while it animates). */
 .row-item:has(.menu) { position: relative; z-index: 6; }
+
+/* Settings slider (Liquid Glass refraction): native range, accent fill, 44px touch height. */
+.range-field { display: grid; gap: 6px; margin-top: 12px; }
+.range-head { display: flex; justify-content: space-between; font-weight: var(--weight-label); }
+.range-head output { font-variant-numeric: tabular-nums; color: var(--text-2); }
+.range-field input[type='range'] { width: 100%; min-height: 44px; margin: 0; accent-color: var(--accent-text); }
+.range-field input[type='range']:disabled { opacity: .45; }

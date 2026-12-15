@@ -1,16 +1,17 @@
 import {createElement} from 'react';
+import {useLiquidGlass} from '../../components/ui/LiquidGlass';
 
-// Same lens controls as the supplied liquid-glass example. Render locally against
-// the live background so neither a third-party script nor a WebGL context is needed.
+// Same lens controls as the owner's liquid-glass example, rendered by the shared rimless lens
+// (components/ui/LiquidGlass): no third-party script and no WebGL context.
 const lens = {radius: 30, refraction: 100, dispersion: 63, highlight: 100, blur: 0};
-const strength = lens.refraction / 10;
-const split = lens.dispersion / 100;
 
+/** A plan card's glass: the shared rimless lens, over the silk backdrop it refracts. */
 export function PlanGlass() {
-  return createElement('liquid-glass', {
-    ...lens, 'aria-hidden': true, className: 'plan-glass',
+  const [ref, defs] = useLiquidGlass(lens.radius / 1.5);
+  return <>{defs}{createElement('liquid-glass', {
+    ...lens, ref, 'aria-hidden': true, className: 'plan-glass',
     style: {borderRadius: lens.radius / 1.5, opacity: lens.highlight / 100},
-  });
+  })}</>;
 }
 
 /** Keep the distortion and colour separation off the labels and native radio inputs. */
@@ -20,15 +21,6 @@ export function PremiumLight() {
     <div className="premium-sky premium-dusk"/>
     <svg className="premium-waves" viewBox="0 0 900 320" preserveAspectRatio="none" focusable="false">
       <defs>
-        <filter id="plan-lens" colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%">
-          <feTurbulence baseFrequency=".016 .024" numOctaves={1} seed={12} result="field"/>
-          <feDisplacementMap in="SourceGraphic" in2="field" scale={strength} xChannelSelector="R" yChannelSelector="G" result="bent"/>
-          <feOffset in="bent" dx={split} result="warm"/>
-          <feColorMatrix in="warm" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red"/>
-          <feOffset in="bent" dx={-split} result="cool"/>
-          <feColorMatrix in="cool" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="cyan"/>
-          <feBlend in="red" in2="cyan" mode="screen"/>
-        </filter>
         <linearGradient id="silk" x1="0" y1="0" x2="1" y2="0">
           <stop stopColor="currentColor" stopOpacity=".12"/>
           <stop offset=".18" stopColor="currentColor"/>
