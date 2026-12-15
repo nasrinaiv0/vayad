@@ -55,3 +55,26 @@ test('reduced transparency and Liquid Glass off keep the solid bar in its own ro
   expect(at.mainBottom).toBeLessThanOrEqual(at.barTop + 1);
   expect(await page.locator('.composer').evaluate(el => getComputedStyle(el).backdropFilter)).toBe('none');
 });
+
+test('the Settings refraction slider defaults to 100% and scales the lens down to off', async ({page}) => {
+  await transparency(page, 'no-preference');
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/#invoices');
+  const scale = () => page.locator('.lens-defs feDisplacementMap').first().getAttribute('scale');
+  await expect.poll(scale).not.toBeNull();
+  const full = Number(await scale());
+  await page.evaluate(() => localStorage.setItem('vayad.preferences', JSON.stringify({refraction: 50, intro: false})));
+  await page.reload();
+  await expect.poll(async () => Number(await scale())).toBeCloseTo(full / 2, 0);
+  await page.evaluate(() => localStorage.setItem('vayad.preferences', JSON.stringify({refraction: 0, intro: false})));
+  await page.reload();
+  await page.locator('.row-item').first().waitFor();
+  await expect(page.locator('.lens-defs filter')).toHaveCount(0);
+  expect(await page.locator('.composer').evaluate(el => getComputedStyle(el).backdropFilter)).not.toMatch(/url/);
+  await page.evaluate(() => { localStorage.removeItem('vayad.preferences'); location.hash = '#settings/glass'; });
+  await page.reload();
+  const slider = page.getByRole('slider', {name: 'Refraction'});
+  await expect(slider).toHaveValue('100');
+  await slider.fill('40');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vayad.preferences') ?? '{}').refraction)).toBe(40);
+});

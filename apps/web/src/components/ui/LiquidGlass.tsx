@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useId, useState, type ReactNode} from 'react';
+import {usePreferences} from '../../lib/preferences';
 
 /**
  * Vayad's liquid glass. Same controls as the owner's liquid-glass reference (radius 30, refraction 100,
@@ -71,6 +72,8 @@ function edgeMap(w: number, h: number, radius: number): Promise<string | null> {
  */
 export function useLiquidGlass(radius: number = LENS.radius): [(element: HTMLElement | null) => void, ReactNode] {
   const id = 'lens' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  // Strength comes from Settings → Liquid Glass (default 100%, the owner's lens).
+  const [prefs] = usePreferences();
   // A callback ref, so an element that mounts later (an opened menu) still gets its lens.
   const [element, setElement] = useState<HTMLElement | null>(null);
   const attach = useCallback((node: HTMLElement | null) => setElement(node), []);
@@ -96,15 +99,17 @@ export function useLiquidGlass(radius: number = LENS.radius): [(element: HTMLEle
     return () => { live = false; };
   }, [size, radius]);
 
+  const off = prefs.refraction === 0;
   useEffect(() => {
-    if (!element || !href) return undefined;
+    if (!element || !href || off) return undefined;
     element.style.setProperty('--lens', `url(#${id})`);
     return () => { element.style.removeProperty('--lens'); };
-  }, [element, href, id]);
+  }, [element, href, id, off]);
 
-  if (!lensSupported || !size || !href) return [attach, null];
+  if (!lensSupported || !size || !href || off) return [attach, null];
   const bezel = Math.max(4, Math.min(Math.min(radius, size.w / 2, size.h / 2) * 1.15, size.h / 2, size.w / 2));
-  const scale = (LENS.refraction / 100) * bezel * 0.7;
+  // 100% is the full lens: content at the rim is pulled in by the whole bezel width.
+  const scale = (prefs.refraction / 100) * bezel;
   const spread = 0.12 * (LENS.dispersion / 100);
   const channel = (name: string, k: number, matrix: string) => <>
     <feDisplacementMap in="SourceGraphic" in2="map" scale={scale * k} xChannelSelector="R" yChannelSelector="G" result={'d' + name}/>

@@ -320,3 +320,8 @@ surfaces.
 **Tests:** `liquid-glass.spec.ts` covers content scrolling under the bar, the last row scrolling clear, rimless
 lenses, and the solid bar when glass is off or transparency is reduced. `layout-regression.spec.ts` now measures the
 reserved content area.
+
+### 15 Dec — Liquid glass refraction setting (Claude)
+- Owner: refraction at 100% by default, adjustable in Settings → Liquid Glass (0–100%, step 5). Stored in `vayad.preferences.refraction`, clamped on read.
+- `useLiquidGlass` scales displacement as `refraction/100 × bezel`; at 0% no filter is emitted and surfaces fall back to frost only. Slider is disabled when Liquid Glass is off.
+- Presentation-only preference; no server contract change. Tests: `liquid-glass.spec.ts` (default 100, 50% halves scale, 0% removes filters, slider persists).
