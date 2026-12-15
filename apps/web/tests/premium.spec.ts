@@ -19,11 +19,11 @@ test('premium opens from Plan & Usage, compares plans and cannot start a purchas
   await expect(plans.getByRole('radio', {name: /Annual/})).toBeChecked();
   await expect(page.getByRole('button', {name: /subscribe|subscriptions|start trial/i})).toHaveCount(0);
   await expect(page.getByText('Prices will appear here when subscriptions open.')).toBeVisible();
-  // The gallery renders the real built-in premium collection with fictional sample content.
+  // The gallery renders the real built-in premium collection with empty invoice layouts.
   const gallery = page.getByRole('region', {name: 'Premium invoice designs'});
   await expect(gallery.getByRole('article')).toHaveCount(8);
-  await expect(gallery.getByRole('article', {name: 'Imperial Navy invoice design, sample'})).toBeVisible();
-  await expect(gallery).toContainText('Previews use a fictional business.');
+  await expect(gallery.getByRole('article', {name: 'Imperial Navy invoice design preview'})).toBeVisible();
+  await expect(gallery).toContainText('Amounts appear when you add items.');
   await expect(page.getByRole('switch', {name: 'Free trial reminder'})).toHaveCount(0);
   await expect(page.getByText('No payment is taken.', {exact: false})).toBeVisible();
   // No invented social proof.
@@ -57,7 +57,7 @@ test('plan lighting respects app preferences and plans remain usable when the ga
   await expect(page.locator('.premium-light')).toHaveCSS('animation-name','none');
   for (const [width,height] of [[320,568],[667,320],[1440,900]] as const) {
     await page.setViewportSize({width,height});
-    await page.getByText('Monthly', {exact:true}).click();
+    await page.getByRole('radio',{name:/Monthly/}).click();
     await expect(page.getByRole('radio',{name:/Monthly/})).toBeChecked();
     expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     expect(await page.locator('.premium-plan').evaluateAll(els => els.every(el=>el.scrollWidth<=el.clientWidth))).toBe(true);

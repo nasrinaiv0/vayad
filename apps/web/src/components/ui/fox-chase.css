@@ -1,0 +1,99 @@
+.fox-chase {
+  --lap:4.8s; --repeat:1; --walk-count:7;
+  position:relative; width:min(100%,320px); height:118px; justify-self:center; margin-inline:auto;
+  overflow:hidden; pointer-events:none; isolation:isolate; container-type:size;
+}
+.fox-chase[data-moment=hero] { --lap:5.8s; --repeat:infinite; --walk-count:infinite; }
+.fox-chase[data-moment=plan] { --lap:4.5s; height:clamp(88px,15dvh,140px); }
+.fox-chase[data-moment=share] { --lap:3.6s; --walk-count:5; height:88px; width:min(100%,245px); }
+.fox-chase[data-moment=success] { --lap:1.35s; --walk-count:3; width:110px; height:50px; }
+.fox-walk, .fox-wave {
+  position:absolute; height:78%; height:min(78cqh,40cqw); width:auto; aspect-ratio:1;
+  bottom:2px; left:50%; translate:-50% 0;
+}
+.fox-wave { object-fit:contain; }
+.fox-walk { display:none; }
+.fox-glider, .fox-trace {
+  display:block; position:absolute; height:19%; height:min(19cqh,9cqw); width:auto;
+  left:50%; top:20%; translate:-50% -50%;
+  transform:translate(18cqw,0) rotate(-6deg);
+}
+.fox-glider { filter:drop-shadow(0 3px 2px #85440026); }
+.fox-trace { display:none; }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduce]) .fox-footfall {
+    display:block; width:100%; height:100%; background:url('/fox/walk.webp') 0 0 / 400% 200% no-repeat;
+    animation:walk-poses .74s steps(1,end) var(--walk-count);
+  }
+  :root:not([data-motion=reduce]) .fox-walk {
+    display:block; animation:chase-route var(--lap) linear var(--repeat) both;
+  }
+  :root:not([data-motion=reduce]) .fox-wave {
+    animation:watch-plane var(--lap) ease-in-out var(--repeat) both;
+  }
+  :root:not([data-motion=reduce]) :is(.fox-glider,.fox-trace) {
+    animation:plane-circuit var(--lap) linear var(--repeat) both;
+  }
+  :root:not([data-motion=reduce]) .fox-trace {
+    display:block; width:4px; height:4px; background:#ffc632; border-radius:50%; opacity:.7;
+    animation-delay:calc(var(--lap) * .037);
+  }
+  :root:not([data-motion=reduce]) .fox-trace + .fox-trace {
+    width:3px; height:3px; opacity:.48; animation-delay:calc(var(--lap) * .055);
+  }
+  :root:not([data-motion=reduce]) [data-moment=success] .fox-footfall { animation-duration:.45s; }
+  :root:not([data-motion=reduce]) [data-moment=success] .fox-trace { display:none; }
+  [data-paused=true] .fox-chase * { animation-play-state:paused !important; }
+}
+@keyframes walk-poses {
+  0% {background-position:0 0} 12.5% {background-position:33.3333% 0}
+  25% {background-position:66.6667% 0} 37.5% {background-position:100% 0}
+  50% {background-position:0 100%} 62.5% {background-position:33.3333% 100%}
+  75% {background-position:66.6667% 100%} 87.5% {background-position:100% 100%}
+}
+@keyframes watch-plane {
+  0%,100% {visibility:visible; transform:translateY(0)}
+  7.99%,92.01% {visibility:visible; transform:translateY(1.5%)}
+  8%,92% {visibility:hidden}
+}
+/* Bank up at the right edge, dive across to the left, then glide back to the raised paw.
+   The trail replays the same curve a fraction of a second behind the plane. */
+@keyframes plane-circuit {
+  0%,100% {transform:translate(18cqw,0) rotate(-6deg)}
+  6% {transform:translate(23cqw,-2cqh) rotate(22deg)}
+  15% {transform:translate(34cqw,14cqh) rotate(50deg)}
+  19% {transform:translate(38cqw,13cqh) rotate(6deg)}
+  22% {transform:translate(40cqw,6cqh) rotate(-47deg)}
+  25% {transform:translate(39cqw,-1cqh) rotate(-91deg)}
+  28% {transform:translate(35cqw,-4cqh) rotate(-130deg)}
+  33% {transform:translate(23cqw,0) rotate(-158deg)}
+  43% {transform:translate(-5cqw,13cqh) rotate(-150deg)}
+  51% {transform:translate(-26cqw,29cqh) rotate(-166deg)}
+  56% {transform:translate(-36cqw,31cqh) rotate(-132deg)}
+  59% {transform:translate(-40cqw,23cqh) rotate(-85deg)}
+  62% {transform:translate(-39cqw,10cqh) rotate(-40deg)}
+  66% {transform:translate(-33cqw,1cqh) rotate(-5deg)}
+  72% {transform:translate(-18cqw,-3cqh) rotate(20deg)}
+  80% {transform:translate(1cqw,5cqh) rotate(32deg)}
+  86% {transform:translate(12cqw,9cqh) rotate(17deg)}
+  94% {transform:translate(17cqw,3cqh) rotate(-9deg)}
+}
+@keyframes chase-route {
+  0%,7.99% {visibility:hidden; opacity:0; transform:translateX(0)}
+  8% {visibility:visible; opacity:1; transform:translateX(0)}
+  10% {visibility:visible; opacity:1; transform:translateX(1cqw)}
+  27% {visibility:visible; opacity:1; transform:translateX(25cqw)}
+  31% {visibility:visible; opacity:1; transform:translateX(27cqw)}
+  33% {visibility:visible; opacity:1; transform:translateX(27cqw) scaleX(-1)}
+  61% {visibility:visible; opacity:1; transform:translateX(-25cqw) scaleX(-1)}
+  64% {visibility:visible; opacity:1; transform:translateX(-27cqw) scaleX(-1)}
+  66% {visibility:visible; opacity:1; transform:translateX(-27cqw)}
+  90% {visibility:visible; opacity:1; transform:translateX(0)}
+  92% {visibility:visible; opacity:1; transform:translateX(0)}
+  92.01%,100% {visibility:hidden; opacity:0; transform:translateX(0)}
+}
+@media (max-height:540px) {
+  .fox-chase[data-moment=plan] {height:60px}
+  .fox-chase[data-moment=share] {display:none}
+}
+@media print { .fox-chase {display:none;} }

@@ -6,12 +6,15 @@ test.use({viewport: {width: 390, height: 844}});
 test('automation studio controls stay inside their cards on a phone', async ({page}) => {
   await page.goto('/#settings/automation');
   await expect(page.getByRole('combobox', {name: 'Step 1 before or after'})).toBeVisible();
-  const escaping = await page.evaluate(() => [...document.querySelectorAll('.step select, .step input, .clause select')].filter(control => {
+  for (const summary of await page.locator('.step-summary').all()) {
+    if (await summary.getAttribute('aria-expanded') !== 'true') await summary.click();
+    const escaping = await page.evaluate(() => [...document.querySelectorAll('.step-fields:not([hidden]) :is(select,input)')].filter(control => {
     const card = control.closest('.step')!.getBoundingClientRect();
     const box = control.getBoundingClientRect();
     return box.right > card.right + 0.5 || box.left < card.left - 0.5;
   }).map(control => control.getAttribute('aria-label')));
-  expect(escaping).toEqual([]);
+    expect(escaping).toEqual([]);
+  }
 });
 
 test('selects reserve space for their chevron so long values are never hidden under it', async ({page}) => {

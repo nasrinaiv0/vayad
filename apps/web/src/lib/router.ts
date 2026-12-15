@@ -98,7 +98,22 @@ export function navigate(route: Route, options: {replace?: boolean} = {}): void 
   if (options.replace) window.history.replaceState(null, '', hash);
   else {
     const fromList = route.view === 'invoice' && parseRoute(window.location.hash).view === 'invoices';
-    window.history.pushState(fromList ? {fromInvoices: true} : null, '', hash);
+    const secondary = route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
+    // Only record a route kind, never identifiers, query text or invoice contents.
+    const source = parseRoute(window.location.hash);
+    const state = secondary ? {vayadFrom: source.view, destination: hash} : fromList ? {fromInvoices:true} : null;
+    window.history.pushState(state, '', hash);
   }
   window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+/** A direct link has no known in-app predecessor. Never send it to another site. */
+export function previousView(): Route['view'] | undefined {
+  const state = window.history.state;
+  return state?.destination === window.location.hash ? state.vayadFrom : undefined;
+}
+
+export function goBack(fallback:Route) {
+  if (previousView() && history.length > 1) history.back();
+  else navigate(fallback, {replace:true});
 }

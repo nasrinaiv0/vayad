@@ -1,0 +1,15 @@
+import {getJson, postJson, type Guard} from './api';
+import {personalRequest} from './personalRecords';
+import {fixtureWorkspace} from '../utils/supabase/client';
+import {useWorkspaceData} from './workspace';
+import {useCallback} from 'react';
+
+/** Authorize paid tools with the same account that mounted this workspace. */
+export function usePlanRequest() {
+  const {owner} = useWorkspaceData();
+  return useCallback(<T>(path:string, guard:Guard<T>, signal:AbortSignal, body?:unknown) => {
+    if (fixtureWorkspace) return body === undefined ? getJson(path,guard,signal) : postJson(path,body,guard,signal);
+    if (!owner) return Promise.reject(new Error('Sign in to use this feature.'));
+    return personalRequest(owner,path,body === undefined ? 'GET' : 'POST',guard,signal,body);
+  }, [owner]);
+}

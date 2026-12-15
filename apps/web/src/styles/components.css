@@ -137,12 +137,36 @@
 .segmented button[aria-checked='true'] { color: var(--on-accent); font-weight: 600; }
 @media (pointer: coarse) { .segmented button { min-height: 44px; } }
 
-.toggle-wrap { display: inline-flex; flex: none; }
-.toggle { position: relative; width: 51px; height: 31px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--surface-3); transition: background-color var(--dur) var(--ease-out); }
-.toggle[aria-checked='true'] { background: var(--toggle-on); }
-.toggle:disabled { opacity: .5; }
-.toggle-thumb { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, .22); transition: transform var(--dur-slow) var(--ease-spring); }
-.toggle[aria-checked='true'] .toggle-thumb { transform: translateX(20px); }
+/* iOS-style switch. The 64 × 28 track sits inside a 44px button. */
+.toggle-wrap { display:inline-flex; flex:none; }
+.toggle {
+  --switch-travel:24px; flex:none; position:relative; display:block;
+  width:64px; height:44px; padding:0; border:0; border-radius:var(--radius-pill);
+  background:transparent; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+.toggle::before {
+  content:''; position:absolute; inset:8px 0; background:color-mix(in srgb,var(--text) 22%,var(--surface-2));
+  border-radius:inherit; transition:background-color 190ms ease-out;
+}
+.toggle[aria-checked=true]::before { background:var(--toggle-on); }
+.toggle:disabled { opacity:.5; }
+.toggle-thumb {
+  position:absolute; top:11px; inset-inline-start:3px; width:34px; height:22px;
+  border-radius:inherit; background:white; box-shadow:0 1px 3px #0002,0 2px 6px #0001;
+  transition:transform 280ms cubic-bezier(.2,1.2,.3,1), scale 170ms var(--ease-out);
+}
+.toggle:dir(rtl) { --switch-travel:-24px; }
+.toggle[aria-checked=true] .toggle-thumb { transform:translateX(var(--switch-travel)); }
+.toggle:active:not(:disabled) .toggle-thumb { scale:1.09 1.16; }
+@media (prefers-reduced-motion:reduce) {
+  .toggle::before,.toggle-thumb { transition:none; }
+  .toggle:active:not(:disabled) .toggle-thumb { scale:none; }
+}
+@media (forced-colors:active) {
+  .toggle::before { border:1px solid ButtonText; }
+  .toggle-thumb { background:ButtonText; forced-color-adjust:none; }
+}
+
 
 /* ---- Status, badges, avatars ------------------------------------------------------------------- */
 .status, .badge { display: inline-flex; align-items: center; width: fit-content; padding: 2px 8px; border-radius: var(--radius-pill); font-size: max(11px, .6875rem); font-weight: var(--weight-label); line-height: 1.5; white-space: nowrap; }
@@ -618,3 +642,19 @@ dialog.sheet { margin-block: auto; bottom: var(--keyboard-inset, 0px); max-heigh
 .range-head output { font-variant-numeric: tabular-nums; color: var(--text-2); }
 .range-field input[type='range'] { width: 100%; min-height: 44px; margin: 0; accent-color: var(--accent-text); }
 .range-field input[type='range']:disabled { opacity: .45; }
+
+@media (prefers-reduced-motion:no-preference) {
+  .aries > img { animation: fox-arrive .48s var(--ease-out); }
+  .aries[data-motion-cue=paid] img { animation: fox-cheer .75s ease-in-out; }
+}
+@keyframes fox-arrive { from { opacity: .45; transform: translateY(4%); } }
+@keyframes fox-cheer { 45% { transform: translateY(-6%) rotate(2deg); } }
+
+.signin-celebration {
+  pointer-events:none; z-index:90; position:fixed; top:max(8px,env(safe-area-inset-top));
+  inset-inline:0;
+}
+.signin-celebration-card {
+  background:var(--surface); box-shadow:0 5px 25px #0002;
+  border-radius:24px; padding:6px 18px 6px 4px;
+}

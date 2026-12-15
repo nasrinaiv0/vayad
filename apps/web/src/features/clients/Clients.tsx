@@ -1,3 +1,6 @@
+import {contactsKey} from '../../lib/draft';
+import {useSubscription} from '../../lib/entitlement';
+import {assertPersonalSession} from '../../lib/personalRecords';
 import {lazy, Suspense, useEffect, useRef, useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {Clock, History, Layers, Pencil, Plus, Users} from 'lucide-react';
@@ -87,7 +90,14 @@ const PAGE = 25;
 const isContact = (v: unknown): v is Contact => !!v && typeof v === 'object' &&
   typeof (v as Contact).id === 'string' && typeof (v as Contact).name === 'string' && typeof (v as Contact).email === 'string';
 
+function localContacts(owner:string):Contact[] {
+  const data:unknown=JSON.parse(localStorage.getItem(contactsKey(owner)) ?? '[]');
+  if (!Array.isArray(data) || !data.every(isContact)) throw new Error('Invalid contacts');
+  return data;
+}
+
 function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceClient: (name: string) => void}) {
+  const paid=useSubscription();
   const [activity, setActivity] = useState(false);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [search, setSearch] = useState('');
@@ -103,9 +113,18 @@ function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceCli
     setState('loading');
     const timer = window.setTimeout(async () => {
       try {
+        const first = page * PAGE;
+        if (!paid) {
+          const items=localContacts(owner)
+            .filter(c=>c.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+            .sort((a,b)=>a.name.localeCompare(b.name));
+          setContacts(items.slice(first,first+PAGE));
+          setMore(items.length>first+PAGE);
+          setState('ready');
+          return;
+        }
         let query = workspace!.from('workspace_clients').select('id,name,email').is('workspace_id', null);
         if (search.trim()) query = query.ilike('name', '%' + search.trim().replace(/[\\_%]/g, c => '\\' + c) + '%');
-        const first = page * PAGE;
         const {data, error} = await query.order('name').order('id').range(first, first + PAGE).abortSignal(controller.signal);
         if (controller.signal.aborted) return;
         if (error || !Array.isArray(data) || !data.every(isContact)) throw new Error('invalid');
@@ -117,15 +136,15 @@ function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceCli
       }
     }, search ? 180 : 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [search, page, refresh]);
+  }, [search, page, refresh, owner, paid]);
 
   return <section className="clients" aria-labelledby="private-clients">
-    <PageHeader title="Clients" subtitle="Your private client directory"
+    <PageHeader title="Clients" subtitle={paid?'Your private client directory':'On this device until you log out'}
       action={<button type="button" className="button primary" onClick={() => setEditing({id: crypto.randomUUID(), name: '', email: ''})}><Icon as={Plus} size={18}/>Add client</button>}/>
     <h2 id="private-clients" className="visually-hidden">Private clients</h2>
     <div className="toolbar">
       <SearchField label="Find a client" value={search} onChange={value => { setSearch(value); setPage(0); }} placeholder="Search clients by name"/>
-      <button className="button secondary small" type="button" aria-haspopup="dialog" onClick={() => setActivity(true)}><Icon as={History} size={16}/>Business collection history</button>
+      {paid && <button className="button secondary small" type="button" aria-haspopup="dialog" onClick={() => setActivity(true)}><Icon as={History} size={16}/>Business collection history</button>}
     </div>
     {activity && <Dialog open title="Business collection history" onClose={() => setActivity(false)}>
       <Suspense fallback={<p role="status">Opening history…</p>}><BusinessActivity owner={owner}/></Suspense>
@@ -150,11 +169,11 @@ function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceCli
         <button type="button" className="button secondary" disabled={!more} onClick={() => setPage(n => n + 1)}>Next</button>
       </div>}
     </section>
-    {editing && <ContactDialog contact={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setSearch(''); setPage(0); setRefresh(n => n + 1); }}/>}
+    {editing && <ContactDialog owner={owner} paid={paid} contact={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setSearch(''); setPage(0); setRefresh(n => n + 1); }}/>}
   </section>;
 }
 
-function ContactDialog({contact, onClose, onSaved}: {contact: Contact; onClose: () => void; onSaved: () => void}) {
+function ContactDialog({owner,paid,contact, onClose, onSaved}: {owner:string; paid:boolean; contact: Contact; onClose: () => void; onSaved: () => void}) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const lock = useRef(false);
@@ -170,9 +189,17 @@ function ContactDialog({contact, onClose, onSaved}: {contact: Contact; onClose: 
     setSaving(true);
     setError('');
     try {
+      if (!paid) {
+        const contacts=localContacts(owner).filter(entry=>entry.id!==contact.id);
+        localStorage.setItem(contactsKey(owner), JSON.stringify([...contacts,{id:contact.id,name,email}]));
+        onSaved();
+        return;
+      }
+      const signal = AbortSignal.timeout(15000);
+      const token = await assertPersonalSession(owner,signal);
       const result = existing
-        ? await workspace.from('workspace_clients').update({name, email}).eq('id', contact.id).select('id').single()
-        : await workspace.from('workspace_clients').insert({id: contact.id, name, email}).select('id').single();
+        ? await workspace.from('workspace_clients').update({name, email}).eq('id', contact.id).select('id').setHeader('Authorization','Bearer '+token).abortSignal(signal).single()
+        : await workspace.from('workspace_clients').insert({id: contact.id, name, email}).select('id').setHeader('Authorization','Bearer '+token).abortSignal(signal).single();
       if (result.error) throw result.error;
       onSaved();
     } catch {

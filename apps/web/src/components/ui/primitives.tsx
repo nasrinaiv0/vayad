@@ -45,7 +45,7 @@ export function EmptyState({icon, art, title, children, action, tips}: {
   icon?: IconType; art?: AriesMood; title: string; children?: ReactNode; action?: ReactNode; tips?: readonly string[];
 }) {
   return <div className={'empty' + (art ? ' empty-hero' : '')}>
-    {art ? <span className="empty-art" aria-hidden="true"><img src={`./mascots/aries/assets/expressions/${art}.webp`} alt="" width={120} height={120} decoding="async"/></span>
+    {art ? <span className="empty-art" aria-hidden="true"><img src={art === 'curious' ? '/fox/working.webp' : '/fox/welcome.webp'} alt="" width={120} height={120} decoding="async"/></span>
       : icon && <span className="empty-icon"><Icon as={icon} size={22}/></span>}
     <h3>{title}</h3>
     {children && <p>{children}</p>}

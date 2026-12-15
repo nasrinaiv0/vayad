@@ -1,5 +1,5 @@
 import type {FormEvent, ReactNode} from 'react';
-import {Building, Check, ImagePlus, Plus, Trash, UserRound} from 'lucide-react';
+import {ArrowDown, Building, Check, ImagePlus, Plus, Trash, UserRound} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
 import {BUSINESS_TYPES, CATEGORIES, type BusinessProfile, type UseType} from '../../lib/profile';
 
@@ -23,7 +23,7 @@ export function UseStep({use, onChoose}: {use: UseType | null; onChoose: (use: U
       <span className="use-check" aria-hidden="true"><Icon as={Check} size={16}/></span>
     </button>;
   return <>
-    <StepHeading title="How will you use Vayad?" lead="We'll tailor your invoices and create a premium design for you."/>
+    <StepHeading title="How will you use Vayad?" lead="Choose the details you want on your invoices."/>
     <div className="use-choices" role="radiogroup" aria-label="How you will use Vayad">
       {choice('business', Building, 'For a business', 'Logo, business details and branded invoices')}
       {choice('personal', UserRound, 'For personal use', 'Freelance work, side projects or one-off bills')}
@@ -36,7 +36,7 @@ export function IdentityStep({profile, set, logoUrl, message, onLogo, onRemoveLo
 }) {
   const business = profile.use === 'business';
   return <>
-    <StepHeading title={business ? 'Your business' : 'Your details'} lead="Vayad prints these on your invoices itself; they are never sent to the design service."/>
+    <StepHeading title={business ? 'Your business' : 'Your details'} lead="This is how your name will appear on invoices."/>
     <Form onNext={onNext}>
       {business && <div className="logo-field">
         {logoUrl ? <img src={logoUrl} alt="Business logo"/> : <span className="logo-empty" aria-hidden="true"><Icon as={ImagePlus} size={24}/></span>}
@@ -44,8 +44,9 @@ export function IdentityStep({profile, set, logoUrl, message, onLogo, onRemoveLo
         {profile.logo ? <button type="button" className="icon-button" aria-label="Remove logo" onClick={onRemoveLogo}><Icon as={Trash} size={18}/></button>
           : <small className="logo-hint">PNG, up to 2 MB</small>}
       </div>}
-      <label className="field"><span className="field-label">{business ? 'Business name' : 'Your name'}</span>
-        <input required maxLength={80} autoComplete={business ? 'organization' : 'name'} value={profile.name} onChange={e => set('name', e.target.value)}/></label>
+      <label className="field"><span className="field-label">{business ? 'Business name' : 'Your name'}
+        {!profile.name.trim() && <ArrowDown size={16} className="name-pointer" aria-hidden="true"/>}</span>
+        <input required pattern=".*\S.*" maxLength={80} autoComplete={business ? 'organization' : 'name'} value={profile.name} onChange={e => set('name', e.target.value)}/></label>
       {business && <div className="ob-pair">
         <label className="field"><span className="field-label">Business type</span><select value={profile.businessType} onChange={e => set('businessType', e.target.value)}><option value="">Choose…</option>{BUSINESS_TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
         <label className="field"><span className="field-label">Category</span><select value={profile.category} onChange={e => set('category', e.target.value as BusinessProfile['category'])}>{CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
@@ -95,19 +96,29 @@ export function PaymentStep({profile, set, onNext}: {profile: BusinessProfile; s
   </>;
 }
 
-export interface ClientRow { key: number; name: string; email: string }
-/** Three rows fit one screen on the smallest phones; more can be added from Clients later. */
+export interface ClientRow { id: string; name: string; email: string; saved?: boolean }
+/** Keep one ID per row, including when the server response is lost and the user retries. */
+export const newClient = ():ClientRow => ({id:crypto.randomUUID(), name:'', email:''});
 export const MAX_CLIENT_ROWS = 3;
 
-export function ClientsStep({signedIn, rows, setRows, message}: {signedIn: boolean; rows: ClientRow[]; setRows: (update: (rows: ClientRow[]) => ClientRow[]) => void; message: string}) {
-  const edit = (key: number, patch: Partial<ClientRow>) => setRows(all => all.map(r => r.key === key ? {...r, ...patch} : r));
+export function ClientsStep({signedIn, rows, setRows, message, onNext, onSkip, busy}: {
+  signedIn:boolean; rows:ClientRow[]; setRows:(update:(rows:ClientRow[]) => ClientRow[]) => void;
+  message:string; onNext:()=>void; onSkip:()=>void; busy:boolean;
+}) {
+  const edit = (id:string, patch:Partial<ClientRow>) => setRows(all => all.map(r => r.id === id ? {...r,...patch} : r));
   return <>
     <StepHeading title="Add your clients" lead={signedIn ? 'Add the people you bill most. You can add more later.' : 'Sign in to keep clients across devices. You can add them later.'}/>
-    {signedIn && <ul className="client-rows">{rows.map((c, i) => <li key={c.key}>
-      <input aria-label={`Client ${i + 1} name`} placeholder={`Client ${i + 1} name`} maxLength={120} value={c.name} onChange={e => edit(c.key, {name: e.target.value})}/>
-      <input aria-label={`Client ${i + 1} email`} placeholder="Email (optional)" type="email" maxLength={254} value={c.email} onChange={e => edit(c.key, {email: e.target.value})}/>
-    </li>)}</ul>}
-    {signedIn && rows.length < MAX_CLIENT_ROWS && <button type="button" className="button ghost ob-add" onClick={() => setRows(all => [...all, {key: Date.now(), name: '', email: ''}])}><Icon as={Plus} size={18}/>Add another</button>}
-    {message && <p role="alert" className="field-error">{message}</p>}
+    <Form onNext={onNext}>
+      {signedIn && <ul className="client-rows">{rows.map((c,i) => <li key={c.id}>
+        <input aria-label={`Client ${i + 1} name`} placeholder={`Client ${i + 1} name`} maxLength={120}
+          disabled={busy || c.saved} required={!!c.email.trim()} pattern=".*\S.*" value={c.name} onChange={e => edit(c.id, {name:e.target.value})}/>
+        <input aria-label={`Client ${i + 1} email`} placeholder="Email (optional)" type="email" maxLength={254}
+          disabled={busy || c.saved} value={c.email} onChange={e => edit(c.id, {email:e.target.value})}/>
+      </li>)}</ul>}
+      {rows.some(row => row.saved) && <p className="fine-print">You can edit saved contacts in Clients.</p>}
+      {signedIn && rows.length < MAX_CLIENT_ROWS && <button type="button" disabled={busy} className="button ghost ob-add"
+        onClick={() => { const row = newClient(); setRows(all => [...all,row]); }}><Icon as={Plus} size={18}/>Add another</button>}
+      {message && <p role="alert" className="field-error">{message} <button type="button" className="link-button" disabled={busy} onClick={onSkip}>Add clients later</button></p>}
+    </Form>
   </>;
 }

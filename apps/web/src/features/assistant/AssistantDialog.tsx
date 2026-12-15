@@ -106,8 +106,8 @@ export function AssistantDialog({prompt, onClose, currency, knownClients, onAppr
           {proposal?.kind === 'navigate' && <><p>I can take you there.</p><button type="button" className="button secondary" onClick={() => onNavigate(proposal.target)}>{proposal.label}</button></>}
           {proposal?.kind === 'answer' && <p className="assistant-answer">{proposal.text}</p>}
           {proposal?.kind === 'unknown' && <p>{answer.status === 'ready' && answer.source === 'model'
-            ? 'I can help you draft invoices, find invoices and clients, browse templates or set up reminders. Try “Invoice Horizon Studio for 3 hours of design at ₱1,500”.'
-            : 'I can’t answer that offline yet. Try “Create a consulting invoice for Horizon Studio, 3 hours × ₱1,500” or “Set up payment reminders”.'}</p>}
+            ? 'I can help you draft invoices, find invoices and clients, browse templates or set up reminders.'
+            : 'I can’t answer that offline yet. Try “Set up payment reminders”.'}</p>}
         </div>
       </div>
       {live && topic && !allowHelp && !dismissed && <div className="card panel-card">

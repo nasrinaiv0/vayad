@@ -53,6 +53,8 @@ test('automation studio previews the 3-days-before schedule and dry-runs safely'
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto('/#settings/automation');
   const preview = page.getByRole('region', {name: 'Schedule preview'}).or(page.locator('section[aria-labelledby="preview-title"]'));
+  await preview.getByLabel('Issue date').fill('2027-01-06');
+  await preview.getByLabel('Due date').fill('2027-01-20');
   await expect(preview.getByText('Send invoice')).toBeVisible();
   await expect(preview).toContainText('Sun 17 Jan, 09:00 local');
   await expect(preview).toContainText('2027-01-17 01:00 UTC');
@@ -123,7 +125,7 @@ test('without demo fixtures the app shows honest empty states', async ({page}) =
   });
   await page.goto('/');
   // Without sample data a guest lands on the one-screen public page.
-  await expect(page.getByRole('heading', {level: 1, name: /Invoicing,\s*minus the fuss/})).toBeVisible();
+  await expect(page.getByRole('heading', {level: 1, name: /Sign in to Vayad/})).toBeVisible();
   await expect(page.getByText('Total collected')).toHaveCount(0);
   await page.goto('/#invoices');
   await expect(page.getByText('No issued invoices yet')).toBeVisible();

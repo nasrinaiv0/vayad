@@ -1,3 +1,4 @@
+import {FoxChase} from '../../components/ui/FoxChase';
 import {DispatchMark} from '../../components/ui/DispatchMark';
 import {catalogTemplateFor} from '../../lib/catalogTemplate';
 import {InvoiceSchedule} from '../automation/InvoiceSchedule';
@@ -21,7 +22,7 @@ import {printDocument, ShareDialog} from '../share/ShareDialog';
 import {useToast} from '../../components/ui/Toast';
 import {type PaperLine} from './InvoicePaper';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
-import {usePremiumDesigns} from '../../lib/entitlement';
+import {usePremiumDesigns,useSubscription} from '../../lib/entitlement';
 import {DesignedPaper} from '../design/DesignedPaper';
 
 const TERMS = [0, 7, 14, 30, 60] as const;
@@ -58,6 +59,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
 }) {
   const {draft, addLine, importLines, replace, saveState, draftLogo} = useDraft();
   const premium = usePremiumDesigns();
+  const paid = useSubscription();
   const toast = useToast();
   const [importing, setImporting] = useState(false);
   const {capabilities} = useWorkspaceData();
@@ -82,7 +84,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     sender_label: sellerName, tagline: '', ...sourceFields.presentation, design: null,
     catalog_template: {id: template.id, orientation: template.orientation},
   }} : sourceFields;
-  const savedSource = user && capabilities?.complete_drafts_configured && !draft.pendingSave ? draft.cloud?.id : undefined;
+  const savedSource = paid && user && capabilities?.complete_drafts_configured && !draft.pendingSave ? draft.cloud?.id : undefined;
   const sellerLogo = useDraftLogoUrl(draft.snapshot ? draft.snapshot.presentation?.logo_png ?? '' : personalBranding ? draftLogo : '');
   const {state: totals, retry} = useDraftTotals(draft);
   const [details, setDetails] = useState(false);
@@ -165,10 +167,10 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
           {totals.status === 'error' && <p role="alert" className="inline-error">{totals.message} <button type="button" className="link-button" onClick={retry}>Retry</button></p>}
         </div>
         {/* Follow-up scheduling works for every draft; the label names the design the invoice uses. */}
-        <InvoiceSchedule draft={draft} due={due} templateName={template?.name ?? fields.presentation?.design?.name ?? 'Standard design'}
-          {...(savedSource ? {onRecurring: () => onRecurring(savedSource)} : {})}/>
+        {paid && <InvoiceSchedule draft={draft} due={due} templateName={template?.name ?? fields.presentation?.design?.name ?? 'Standard design'}
+          {...(savedSource ? {onRecurring: () => onRecurring(savedSource)} : {})}/>}
         <button type="button" className="button primary block" disabled={!ready} onClick={() => setReview(true)}>Review &amp; finalize</button>
-        {user && draft.cloud && capabilities?.draft_privacy_configured === true && !ready &&
+        {paid && user && draft.cloud && capabilities?.draft_privacy_configured === true && !ready &&
           <button type="button" className="button secondary block" onClick={() => setReview(true)}>Manage saved draft</button>}
         <p className="fine-print">Totals are calculated by the Vayad service. This is a draft estimate, not an issued invoice.</p>
       </div>
@@ -186,13 +188,13 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     <DetailsDialog open={details} onClose={() => setDetails(false)} clientNames={clientNames} due={due} fields={fields} extended={!!template || capabilities?.complete_drafts_configured === true || Boolean(draft.snapshot)}/>
     {editingIndex >= 0 && <LineDialog index={editingIndex} onClose={() => setEditing(null)} total={ready?.lines[editingIndex]?.total} totals={totals}/>}
     <ReviewDialog open={review} onClose={() => setReview(false)} draft={draft} totals={totals} user={user} sellerName={sellerName} sellerLogo={sellerLogo} branded={personalBranding} due={due}
-      fields={fields} completeEnabled={capabilities?.complete_drafts_configured === true}
-      legacyEnabled={capabilities !== null && capabilities.complete_drafts_configured !== true}
-      privacyEnabled={capabilities?.draft_privacy_configured === true}
+      fields={fields} completeEnabled={paid && capabilities?.complete_drafts_configured === true}
+      legacyEnabled={paid && capabilities !== null && capabilities.complete_drafts_configured !== true}
+      privacyEnabled={paid && capabilities?.draft_privacy_configured === true}
       onShare={() => { setReview(false); setShare(true); }}/>
-    <ShareDialog open={share} onClose={() => setShare(false)} fileName="draft-estimate" subtitle={(draft.clientName || 'No client') + ' · Draft estimate'}
+    {paid && <ShareDialog open={share} onClose={() => setShare(false)} fileName="draft-estimate" subtitle={(draft.clientName || 'No client') + ' · Draft estimate'}
       subject="Draft estimate" text={estimateText(draft, totals)}
-      draftDownload={user && ready && !draft.legacy && <DraftPdfDownload owner={user.id} draft={draft} fields={fields}/>}/>
+      draftDownload={user && ready && !draft.legacy && <DraftPdfDownload owner={user.id} draft={draft} fields={fields}/>}/>}
   </section>;
 }
 
@@ -307,6 +309,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
   fields: SnapshotFields; completeEnabled: boolean; legacyEnabled: boolean; privacyEnabled: boolean;
 }) {
   const {remember, replace, forgetCurrentDraft} = useDraft();
+  const paid = useSubscription();
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -413,20 +416,21 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
     </Dialog>;
   }
   return <Dialog open={open} onClose={close} title="Review draft" busy={saving} size="lg"
-    description="Review this estimate before sharing or saving it. Numbered invoice issuance is unavailable.">
+    description={paid ? "Review this estimate before sharing or saving it. Numbered invoice issuance is unavailable." : "Review the draft before downloading. Numbered invoice issuance is unavailable."}>
     {revisionNotice && <p tabIndex={-1} ref={notice} role="status" className="field-hint">{revisionNotice}</p>}
     <DesignedPaper source={draft} fields={fields} branded={branded} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency} issueDate={draft.issueDate}
       dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
       beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
     <div className="button-row stretch">
-      <button type="button" className="button primary" disabled={saving || !ready} onClick={onShare}><Icon as={Share2} size={18}/>Share estimate</button>
-      <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => { close(); window.setTimeout(() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate'), 50); }}><Icon as={Printer} size={18}/>Print estimate</button>
+      {!paid && user && ready && <DraftPdfDownload owner={user.id} draft={draft} fields={fields}/>}
+      {paid && <button type="button" className="button primary" disabled={saving || !ready} onClick={onShare}><Icon as={Share2} size={18}/>Share estimate</button>}
+      {paid && <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => { close(); window.setTimeout(() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate'), 50); }}><Icon as={Printer} size={18}/>Print estimate</button>}
       {user && privateStorageConfigured && (completeEnabled || legacySave) && <button type="button" className="button secondary"
         disabled={saving || saved || !ready || conflict || confirmDelete} onClick={() => void run('save')}>
         <Icon as={CloudUpload} size={18}/>{saved ? 'Saved to workspace' : 'Save private draft'}</button>}
     </div>
     {user && legacySave && <p className="fine-print">This workspace saves only currency, quantities and prices. Your other details stay on this device.</p>}
-    {user && !completeEnabled && !legacySave && <p className="fine-print">Complete cloud storage is unavailable. Keep working on this device or export a draft backup in Settings.</p>}
+    {paid && user && !completeEnabled && !legacySave && <p className="fine-print">Complete cloud storage is unavailable. Keep working on this device or export a draft backup in Settings.</p>}
     {user && draft.cloud && privacyEnabled && !conflict && !confirmDelete && <button type="button" className="link-button danger"
       disabled={saving} onClick={() => setConfirmDelete(true)}>Delete cloud draft</button>}
     {conflict && <button type="button" className="button secondary" disabled={saving} onClick={() => void run('reload')}>Review latest revision</button>}
@@ -438,7 +442,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
       </div>
     </div>}
     {!revisionNotice && <p role="status" className="field-hint draft-save-state">
-      {saved && <DispatchMark mode="fold"/>}{status}
+      {saved && <FoxChase moment="success"/>}{status}
     </p>}
   </Dialog>;
 }

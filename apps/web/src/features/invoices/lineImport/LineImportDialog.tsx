@@ -11,7 +11,7 @@ import './lineImport.css';
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_DRAFT_LINES = 50;
-const SAMPLE_CSV = 'Description,Quantity,Unit,Unit price,Discount %,Tax %\nBrand identity,1,project,12000,0,12\nMenu design,2,page,1750,10,12\n';
+const CSV_HEADER = 'Description,Quantity,Unit,Unit price,Discount %,Tax %\n';
 
 type Stage =
   | {step: 'choose'; error: string}
@@ -105,7 +105,7 @@ export function LineImportDialog({currency, room, current, replacing, onImport, 
         <p className="fine-print">Live connections need account approval and aren’t switched on yet. Until then, download the sheet as CSV or Excel, or paste its cells.</p>
       </section>
       <p className="fine-print">Columns Vayad reads: Description, Quantity, Unit, Unit price, Discount % and Tax %. <a
-        href={'data:text/csv;charset=utf-8,' + encodeURIComponent(SAMPLE_CSV)} download="vayad-line-items-sample.csv">Download a sample CSV</a></p>
+        href={'data:text/csv;charset=utf-8,' + encodeURIComponent(CSV_HEADER)} download="vayad-line-items.csv">Download blank CSV</a></p>
     </div>
   </Dialog>;
 }

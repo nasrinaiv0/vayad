@@ -2,7 +2,6 @@ import {useEffect, useRef, useState, type CSSProperties, type FormEvent} from 'r
 import {AutomationFlight} from './AutomationFlight';
 import {useSound} from '../../lib/sound';
 import type {EmailAuthResult} from './privateWorkspace';
-import {celebrateSignIn} from './SignInCelebration';
 
 const CODE_LENGTH = 6;
 /** Matches Supabase's minimum interval between emails to one address. */
@@ -58,7 +57,6 @@ export function EmailCode({email, verify, resend, messageFor, onDifferentEmail, 
     if (result.ok) {
       setPhase('success');
       sound('success');
-      celebrateSignIn();
       if (input.current) transition.current = window.setTimeout(onSignedIn, SUCCESS_HOLD_MS);
       return;
     }
@@ -92,13 +90,13 @@ export function EmailCode({email, verify, resend, messageFor, onDifferentEmail, 
     input.current?.focus();
   }
 
-  const status = phase === 'verifying' ? 'Signing you in…' : phase === 'success' ? "You're signed in" : '';
+  const status = phase === 'verifying' ? 'Signing you in…' : phase === 'success' ? "Code accepted" : '';
   return <form className={'otp-step phase-' + phase} onSubmit={(e: FormEvent) => { e.preventDefault(); void submit(code); }}>
     {phase === 'success' ? <div className="otp-badge" aria-hidden="true">
       <svg className="otp-done" viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" pathLength="1"/><path d="M15 27l7 7 15-16" pathLength="1"/></svg>
     </div> : <AutomationFlight/>}
     <p className="signin-sent">{phase === 'success'
-      ? <strong className="otp-welcome">You're signed in</strong>
+      ? <strong className="otp-welcome">Code accepted</strong>
       : <>We sent a 6-digit code and a sign-in link to <strong>{email}</strong>. Use either one.</>}</p>
 
     <label className="otp-field">
