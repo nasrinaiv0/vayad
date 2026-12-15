@@ -1,4 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
+import {editLine} from './helpers';
 import {decimal, guessMapping, looksLikeHeader, parseDelimited, toLines} from '../src/features/invoices/lineImport/table';
 import {analyzeSheet, findTableStart, isoDate, sameAmount} from '../src/features/invoices/lineImport/analyze';
 
@@ -130,6 +131,36 @@ test('analysis finds the table, client, dates, currency and the sheet total with
   expect(sameAmount('17,360.01', '17360')).toBe(false);
 });
 
+test('summary rows: every total wording is skipped, and only a true total sets the sheet total', () => {
+  const sheet = (tail: string) => parseDelimited('Description,Qty,Unit price\nLogo,1,500\n' + tail);
+  const read = (tail: string) => {
+    const rows = sheet(tail);
+    const result = toLines(rows, guessMapping(rows, true), true, 50, 1);
+    return {lines: result.lines.map(l => l.description), facts: analyzeSheet(rows, 0, result.lines, 2, () => true)};
+  };
+  for (const label of ['Total Amount Due', 'Total due:', 'Grand Total (incl. VAT)', 'Amount payable', 'Total USD', 'Net total', 'Balance'])
+    expect(read(`${label},,560`).lines, label).toEqual(['Logo']);
+  expect(read('Total,,560\nVAT (12%),,60').facts.sheetTotal).toBe('560');      // a tax row after the total is not the total
+  expect(read('Total,,560\nBalance due,,0').facts.sheetTotal).toBe('560');     // nor is a balance net of payments
+  expect(read('Total,,560\nTotal,,').facts.sheetTotal).toBe('560');            // an empty total cell keeps the value found
+  expect(read('Subtotal,,500\nGrand total,,560').facts).toMatchObject({sheetSubtotal: '500', sheetTotal: '560'});
+});
+
+test('dollar prefixes are read whole: US$ is US dollars, CA$ Canadian, S$ Singapore', () => {
+  const currency = (price: string) => {
+    const rows = parseDelimited(`Description,Qty,Unit price\nLogo,1,${price}`);
+    const result = toLines(rows, guessMapping(rows, true), true, 50, 1);
+    return analyzeSheet(rows, 0, result.lines, 2, () => true).currency;
+  };
+  expect(currency('US$500')).toBe('USD');
+  expect(currency('CA$500')).toBe('CAD');
+  expect(currency('C$500')).toBe('CAD');
+  expect(currency('AU$500')).toBe('AUD');
+  expect(currency('A$500')).toBe('AUD');
+  expect(currency('S$500')).toBe('SGD');
+  expect(currency('SG$500')).toBe('SGD');
+});
+
 async function analyze(page: Page, csv: string) {
   const dialog = await openImport(page);
   await dialog.locator('input[type=file]').setInputFiles({name: 'quote.csv', mimeType: 'text/csv', buffer: Buffer.from(csv)});
@@ -139,7 +170,7 @@ async function analyze(page: Page, csv: string) {
 
 test('NasrinAI drafts the whole invoice from a quote sheet after review', async ({page}) => {
   const analysis = await analyze(page, QUOTE.replace('Invoice for,Haven Coffee', 'Bill to,Haven Coffee'));
-  await expect(analysis.getByText('Read on this device. Nothing from your sheet is sent anywhere.')).toBeVisible();
+  await expect(analysis.getByText('Read on this device. Only the line items go to Vayad, to calculate totals; the rest of the sheet stays here.')).toBeVisible();
   const findings = analysis.getByRole('list', {name: 'What NasrinAI found'});
   await expect(findings).toContainText('2 line items ready');
   await expect(findings).toContainText('Client found: Haven Coffee');
@@ -155,6 +186,31 @@ test('NasrinAI drafts the whole invoice from a quote sheet after review', async 
   await expect(page.locator('.bill-to')).toContainText('Haven Coffee Co.');
   await expect(page.locator('.lines .row-item')).toHaveCount(2);
   await expect(page.getByTestId('quote-total')).toHaveText('₱17,360.00');
+});
+
+test('a sheet-created invoice starts fresh: no earlier client, number, reference or saved-draft identity', async ({page}) => {
+  await page.goto('/#invoices/new');
+  await editLine(page, 1, {description: 'Old work'}); // the draft is stored on its first edit
+  const key = await expect.poll(() => page.evaluate(() => Object.keys(localStorage).find(k => k.startsWith('vayad.draft.')) ?? '')).not.toBe('')
+    .then(() => page.evaluate(() => Object.keys(localStorage).find(k => k.startsWith('vayad.draft.'))!));
+  const party = {name: 'Old Client', address: '1 Old Street', email: 'old@example.test', phone: '', tax_id: '', website: ''};
+  await page.evaluate(([storage, customer]) => {
+    const draft = JSON.parse(localStorage.getItem(storage as string)!);
+    draft.clientName = 'Old Client';
+    draft.cloud = {id: '11111111-1111-4111-8111-111111111111', savedContent: 'a'.repeat(64)};
+    draft.snapshot = {sender: null, customer, draft_number: 'Q-0042', reference: 'PO-7', payment_instructions: 'Bank transfer', presentation: null, custom_fields: null};
+    localStorage.setItem(storage as string, JSON.stringify(draft));
+  }, [key, party] as const);
+  await page.reload();
+  await expect(page.locator('.bill-to')).toContainText('Old Client');
+  await page.getByRole('button', {name: 'Import line items from a spreadsheet'}).click();
+  await page.getByRole('dialog', {name: 'Import line items'}).locator('input[type=file]').setInputFiles({name: 'quote.csv', mimeType: 'text/csv', buffer: Buffer.from(QUOTE)});
+  await page.getByRole('dialog', {name: 'Review import'}).getByRole('button', {name: /Analyze with NasrinAI/}).click();
+  await page.getByRole('dialog', {name: 'NasrinAI analysis'}).getByRole('button', {name: 'Create invoice'}).click();
+  await expect(page.locator('.bill-to')).toContainText('Haven Coffee');
+  await expect.poll(() => page.evaluate(storage => JSON.parse(localStorage.getItem(storage)!), key)).toMatchObject({
+    clientName: 'Haven Coffee', snapshot: {customer: null, draft_number: null, reference: null, payment_instructions: 'Bank transfer'}});
+  expect(await page.evaluate(storage => JSON.parse(localStorage.getItem(storage)!).cloud, key)).toBeUndefined();
 });
 
 test('NasrinAI flags a sheet total that does not match the lines', async ({page}) => {

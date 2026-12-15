@@ -27,7 +27,7 @@ export const FIELDS: ReadonlyArray<{field: Field; label: string; required: boole
 
 export const MAX_SOURCE_ROWS = 1000;
 /** Summary rows ("Total", "Subtotal", "VAT", "Amount due") report results rather than billed items. */
-export const TOTAL_ROW = /^(sub[\s-]?total|grand total|total|total amount|total due|balance due|amount due|vat|tax|sales tax|gst)\s*(\([^)]*\))?\s*[:：]?$/i;
+export const TOTAL_ROW = /^(sub[\s-]?total|(grand |net )?total( amount)?( due| payable)?|balance( due)?|amount (due|payable)|vat|tax|sales tax|gst)\s*(\([^)]*\))?\s*([A-Z]{3})?\s*[:：]?$/i;
 /** Labelled invoice details ("Client: Haven Coffee", "Notes"), which belong to the invoice, not a line.
  *  Only a whole label cell matches, so an item such as "Date night package" is still an item. */
 export const DETAIL_ROW = /^(bill(ed)? to|invoice (to|for)|prepared for|client|customer|company|invoice date|issue date|date|due date|due|payment terms|terms|notes?|memo|remarks|currency)\s*([:：].*)?$/i;

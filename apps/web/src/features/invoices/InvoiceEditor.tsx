@@ -142,7 +142,10 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
             onCreate={invoice => {
               if (!isDraftCurrency(invoice.currency)) return;
               // NasrinAI drafts the whole invoice from the sheet; the person reviewed every field first.
-              replace({...draft, clientName: invoice.clientName, currency: invoice.currency, issueDate: invoice.issueDate,
+              // A new invoice from the sheet: the previous client's details and the saved cloud draft it
+              // was editing must not carry over (the earlier cloud draft stays saved as it was).
+              const {cloud: _cloud, pendingSave: _pending, draftOrigin: _origin, legacy: _legacy, snapshot, ...kept} = draft;
+              replace({...kept, ...(snapshot ? {snapshot: {...snapshot, customer: null, draft_number: null, reference: null}} : {}), clientName: invoice.clientName, currency: invoice.currency, issueDate: invoice.issueDate,
                 termsDays: invoice.termsDays, printedTerms: termsLabel(invoice.termsDays), notes: invoice.notes,
                 lines: invoice.lines.map((line, id) => ({...line, id, unit_price: priceAtCurrencyPrecision(line.unit_price, invoice.currency)}))});
               toast(`Invoice drafted with ${invoice.lines.length} ${invoice.lines.length === 1 ? 'item' : 'items'}`, 'success');

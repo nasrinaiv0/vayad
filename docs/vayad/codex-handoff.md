@@ -325,3 +325,19 @@ reserved content area.
 - Owner: refraction at 100% by default, adjustable in Settings → Liquid Glass (0–100%, step 5). Stored in `vayad.preferences.refraction`, clamped on read.
 - `useLiquidGlass` scales displacement as `refraction/100 × bezel`; at 0% no filter is emitted and surfaces fall back to frost only. Slider is disabled when Liquid Glass is off.
 - Presentation-only preference; no server contract change. Tests: `liquid-glass.spec.ts` (default 100, 50% halves scale, 0% removes filters, slider persists).
+
+### 15 Dec — NasrinAI import review fixes (Claude)
+- Privacy copy now truthful: the sheet stays on the device; only the chosen line items go to the Vayad totals endpoint.
+- Summary rows: `TOTAL_ROW` covers "Total Amount Due", "Total due", "Grand total (incl. VAT)", "Amount payable", "Net total", "Balance", "Total USD". Sheet total is taken only from total rows (not VAT/tax/balance) and an empty cell never clears it.
+- Currency prefixes matched whole: US$→USD, CA$/C$→CAD, AU$/A$→AUD, S$/SG$→SGD.
+- "Create invoice" from a sheet starts a separate draft: drops cloud id, pending save, origin, the snapshot customer, draft number and reference (earlier cloud draft stays as saved). Seller, payment instructions and presentation are kept.
+- No API/financial contract change. Tests: `line-import.spec.ts` (14, incl. regression for each finding).
+
+### 15 Dec — Progressive frost under the bottom bar (Claude)
+- Owner reference recording: frosted, blurred bar with no line. The frost now covers the whole bar (composer and dock), fading in 40px above the composer: `::before` blur 16px + veil, `::after` blur 36px from 30% down (raised from 8/22px, owner: blurrier), both with feathered masks. Composer fill 76% surface, blur 18px (was 10px), over the frost. Reduced transparency still turns all of it off.
+- Test: `layout-regression.spec.ts` pins both layers, feathered masks and that the frost starts above the composer.
+
+### 15 Dec — Dock press-and-slide; whole-nav glass reverted (Claude)
+- Owner preferred the pill-only glass: `4d9895d` (whole-nav glass bar) reverted in `6c4cda1`.
+- New: press and hold (160ms) or drag (>6px) on the dock and the active pill grows (scale 1.22×1.28), follows the pointer and previews the tab beneath; release selects it. Taps and keyboard unchanged; RTL-aware; clamped at the ends. Position is written to `--drag-x` directly (no per-frame React render), transform-only motion. `shell/useDockScrub.ts`; dock uses `touch-action: none` so touch slides aren't cancelled.
+- Test: `dock-scrub.spec.ts` (hold grows the pill, it tracks the pointer, release selects; tap still works; clamps past the end).
