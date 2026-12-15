@@ -8,10 +8,10 @@ test.beforeEach(async ({page}) => {
 test('settings and policy links stay below the back button, including in landscape', async ({page}) => {
   await page.setViewportSize({width: 320, height: 568});
   await page.goto('/#settings');
-  await page.getByRole('button', {name: 'Legal', exact: true}).click();
+  await page.getByRole('button', {name: 'Help', exact: true}).click();
   const body = page.locator('.settings-scroll');
-  await expect(page.locator('#settings-legal')).toBeInViewport();
-  await expect(page.locator('.grouped-label').getByText('Show follow-ups on Home.')).toBeVisible();
+  await expect(page.locator('#settings-help-about')).toBeInViewport();
+  await expect(page.getByRole('button', {name: 'Privacy Policy'})).toBeVisible();
   await page.getByRole('button', {name: 'Privacy Policy'}).click();
   await page.setViewportSize({width: 640, height: 320});
   const contents = page.locator('.policy-index summary');

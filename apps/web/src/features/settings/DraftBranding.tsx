@@ -1,0 +1,57 @@
+import {useEffect, useRef, useState} from 'react';
+import {FilePicker} from '../../components/ui/FilePicker';
+import {prepareDraftLogo, useDraftLogoUrl} from '../../lib/draftLogo';
+import {useDraft} from '../../lib/draft';
+
+export function DraftBranding() {
+  const {draftSender, saveDraftSender, draftLogo, saveDraftLogo} = useDraft();
+  const [value, setValue] = useState(draftSender);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [logoMessage, setLogoMessage] = useState('');
+  const logo = useDraftLogoUrl(draftLogo);
+  const upload = useRef<AbortController | null>(null);
+  useEffect(() => () => upload.current?.abort(), []);
+
+  async function replaceLogo(file: File): Promise<boolean> {
+    upload.current?.abort();
+    const controller = new AbortController();
+    upload.current = controller;
+    setBusy(true);
+    setLogoMessage('');
+    try {
+      const image = await prepareDraftLogo(file);
+      if (controller.signal.aborted) return false;
+      const saved = saveDraftLogo(image);
+      setLogoMessage(saved ? 'Draft logo saved.' : 'This browser could not save the logo.');
+      return saved;
+    } catch {
+      if (!controller.signal.aborted) setLogoMessage('Choose a valid PNG up to 2 MB and 2048 × 2048 pixels.');
+      return false;
+    } finally { if (!controller.signal.aborted) setBusy(false); }
+  }
+
+  return <>
+    <form className="card panel-card" onSubmit={event => {
+      event.preventDefault();
+      setMessage(saveDraftSender(value) ? 'Draft sender name saved.' : 'This browser could not save the sender name.');
+    }}>
+      <label className="field"><span className="field-label">Draft sender name</span>
+        <input value={value} maxLength={80} onChange={event => setValue(event.target.value)} placeholder="Your business"/></label>
+      <p className="fine-print">Leave the name blank to use “Your business”.</p>
+      <div><button type="submit" className="button primary">Save sender name</button></div>
+      <p className="field-hint" role="status">{message}</p>
+    </form>
+    <section className="card panel-card" aria-labelledby="draft-logo-title">
+      <h2 id="draft-logo-title">Draft logo</h2>
+      <p>Show a logo on personal draft estimates. It stays in this browser for your current account.</p>
+      {logo && <img className="draft-brand-logo" src={logo} alt="Draft logo preview"/>}
+      <FilePicker label="Choose a PNG logo" accept="image/png" disabled={busy} hint="PNG up to 2 MB and 2048 × 2048 px" onFile={replaceLogo}/>
+      {draftLogo && <div><button type="button" className="button secondary" disabled={busy} onClick={() => {
+        setLogoMessage(saveDraftLogo('') ? 'Draft logo removed.' : 'This browser could not remove the logo.');
+      }}>Remove logo</button></div>}
+      <p className="field-hint" role="status">{logoMessage}</p>
+    </section>
+  </>;
+}
+

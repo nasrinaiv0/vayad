@@ -501,3 +501,8 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
   .invoices .row:has(.row-end) .row-main small { overflow-wrap: normal; }
   .home .total-head { flex-wrap: wrap; row-gap: 4px; }
 }
+
+/* Compact density tightens rhythm, never the 44px touch target. */
+:root[data-density='compact'] :is(.grouped-row, .toggle-list li) { min-height: 44px; }
+:root[data-density='compact'] .grouped-row { padding-block: 4px; }
+:root[data-density='compact'] .panel-card { gap: 8px; }

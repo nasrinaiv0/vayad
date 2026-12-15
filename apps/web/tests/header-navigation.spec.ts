@@ -13,7 +13,7 @@ test('header search and settings remain reachable at 320px and remember the sele
   await expect(search).toBeFocused();
   await header.getByRole('button', {name: 'Settings'}).click();
   await expect(page).toHaveURL(/#settings$/);
-  await page.getByRole('button', {name: 'Theme'}).click();
+  await page.getByRole('button', {name: 'Appearance'}).click();
   await page.getByRole('radio', {name: 'Dark'}).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.reload();
