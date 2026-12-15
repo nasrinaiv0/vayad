@@ -336,8 +336,3 @@ reserved content area.
 ### 15 Dec — Progressive frost under the bottom bar (Claude)
 - Owner reference recording: frosted, blurred bar with no line. The frost now covers the whole bar (composer and dock), fading in 40px above the composer: `::before` blur 8px + veil, `::after` blur 22px from 30% down, both with feathered masks. Composer fill 76% surface over the frost. Reduced transparency still turns all of it off.
 - Test: `layout-regression.spec.ts` pins both layers, feathered masks and that the frost starts above the composer.
-
-### 15 Dec — Whole bottom nav as liquid glass (Claude)
-- Owner supplied the third-party `<liquid-glass>` embed (amirmushich.com script). Not embedded: CSP is `script-src 'self'`, it is outside code, and it renders a demo photo card. Owner chose the built-in equivalent instead.
-- `.dock-glass` (behind the icons, not the nav itself, so the nav is not a backdrop root and the pill lens still sees the page) uses `useLiquidGlass(30)`: radius 30, refraction 100 (Settings), dispersion 63, no blur; flat 46% surface fill, no gradient, border or rim. Hidden with reduced transparency or Liquid Glass off.
-- Active pill is a flat fill (gradient removed, owner) and wider: min(88%, 76px).

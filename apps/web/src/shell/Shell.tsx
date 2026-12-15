@@ -113,13 +113,8 @@ export function Dock({active, onSelect}: {active: Tab; onSelect: (tab: Tab) => v
   const [replay, setReplay] = useState(0);
   // The active pill is a real lens over whatever scrolls beneath the dock (owner direction: no rim).
   const [pill, lens] = useLiquidGlass(999);
-  // The whole nav is one liquid-glass bar (owner: radius 30, refraction 100, dispersion 63, no blur). It is a
-  // separate layer behind the icons, not the nav itself, so the nav does not become a backdrop root and the
-  // active pill's lens still bends the page rather than the bar.
-  const [bar, barLens] = useLiquidGlass(30);
   return <nav className="dock" aria-label="Primary" style={{'--index': TABS.indexOf(active), '--tabs': TABS.length} as CSSProperties}>
-    {barLens}{lens}
-    <span className="dock-glass" aria-hidden="true" ref={bar}/>
+    {lens}
     <span className="dock-thumb" aria-hidden="true"><span className="dock-pill" ref={pill}/></span>
     {TABS.map(tab => <button type="button" key={tab} aria-label={tab} title={tab} aria-current={active === tab ? 'page' : undefined} onClick={() => {
         if (active === tab) setReplay(value => value + 1);
