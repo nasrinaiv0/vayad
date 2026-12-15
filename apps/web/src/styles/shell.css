@@ -173,7 +173,7 @@
     /* Both pinned to the single column: they overlap instead of the grid adding a column. */
     :root[data-glass='on'] #root:has(> .bottom:not([hidden])) > main { grid-row: 5 / 7; grid-column: 1; }
     :root[data-glass='on'] #root > .bottom:not([hidden]) { grid-column: 1; z-index: 3; align-self: end; background: transparent; }
-    :root[data-glass='on'] #root > main:not(.full-screen) {
+    :root[data-glass='on'] #root > main:not(.full-screen, .boot) {
       padding-bottom: var(--bottom-h, 0px); scroll-padding-bottom: calc(var(--bottom-h, 0px) + 12px);
     }
     /* A quiet veil only behind the dock row keeps its icons legible over busy pages. The composer above
