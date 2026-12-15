@@ -110,14 +110,24 @@ test('the active dock pill is a rimless lens and turns solid without transparenc
   expect(glass.colour).toMatch(/0\.8\)$/);
   expect(glass.rim).toBe('none');
   expect(glass.image).toBe('none'); // flat fill, no gradient (owner)
-  const lens = await page.locator('.dock .lens-defs filter').evaluate(f => ({
-    image: f.querySelector('feImage')!.getAttribute('href') ?? '', channels: f.querySelectorAll('feDisplacementMap').length,
-  }));
+  const lensOf = (selector: string) => page.locator(selector).evaluate(el => {
+    const f = document.getElementById(/#([^")]+)/.exec(getComputedStyle(el).backdropFilter)![1]!)!;
+    return {image: f.querySelector('feImage')!.getAttribute('href') ?? '', channels: f.querySelectorAll('feDisplacementMap').length};
+  });
+  const lens = await lensOf('.dock-pill');
+  // The whole nav is a second, rimless and gradient-free lens behind the icons (owner: radius 30, no blur).
+  const bar = await page.locator('.dock-glass').evaluate(el => {
+    const style = getComputedStyle(el);
+    return {filter: style.backdropFilter, image: style.backgroundImage, rim: style.boxShadow, border: style.borderTopWidth, radius: style.borderTopLeftRadius};
+  });
+  expect(bar).toEqual({filter: expect.stringMatching(/^url\("#lens[^"]+"\) saturate\(1\.3\)$/), image: 'none', rim: 'none', border: '0px', radius: '30px'});
+  expect((await lensOf('.dock-glass')).channels).toBe(3);
   // A blob: edge map (allowed by the production CSP) and three displacement passes for dispersion.
   expect(lens.image).toMatch(/^blob:/);
   expect(lens.channels).toBe(3);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
   expect(await pill()).toEqual({filter: 'none', colour: expect.not.stringMatching(/0\.8\)$/), rim: 'none', image: 'none'});
+  await expect(page.locator('.dock-glass')).toBeHidden(); // solid bar: no glass layer
 });
 
 test('the composer and quick actions reserve space without covering invoices', async ({page}) => {

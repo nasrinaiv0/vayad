@@ -37,7 +37,7 @@ test('the composer and its menu are rimless lenses that keep typed text legible'
   await page.getByRole('button', {name: 'Create', exact: true}).click();
   const menu = page.getByRole('menu', {name: 'Create'});
   await expect.poll(() => menu.evaluate(el => getComputedStyle(el).backdropFilter)).toMatch(/^url\("#lens/);
-  await expect(page.locator('.lens-defs filter')).toHaveCount(3); // dock pill, composer and the open menu
+  await expect(page.locator('.lens-defs filter')).toHaveCount(4); // nav bar, its pill, composer and the open menu
 });
 
 test('reduced transparency and Liquid Glass off keep the solid bar in its own row', async ({page}) => {
