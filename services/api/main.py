@@ -7,7 +7,7 @@ from time import perf_counter
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
@@ -163,9 +163,9 @@ app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
               redoc_url=None, openapi_url=None, redirect_slashes=False)
 app.include_router(recurring_runtime_router)
 app.include_router(records_router)
-app.include_router(collection_router)
-app.include_router(group_workflow_router)
-app.include_router(summary_router)
+app.include_router(collection_router, dependencies=[Depends(auth.require_subscription)])
+app.include_router(group_workflow_router, dependencies=[Depends(auth.require_subscription)])
+app.include_router(summary_router, dependencies=[Depends(auth.require_subscription)])
 allowed_hosts = ["localhost", "127.0.0.1"]
 if os.getenv("VERCEL") == "1":
     host_keys = ["VERCEL_URL", "VERCEL_BRANCH_URL"]
@@ -264,7 +264,8 @@ class SettingsStatus(StrictModel):
 
 
 def demo_enabled() -> bool:
-    return os.getenv("VAYAD_DEMO_FIXTURES") == "1" and os.getenv("VERCEL_ENV") != "production"
+    return (os.getenv("VAYAD_DEMO_FIXTURES") == "1" and not os.getenv("VERCEL")
+            and not os.getenv("VERCEL_ENV") and app.state.jwt_config is None)
 
 
 def _premium(request: Request) -> bool:
@@ -318,7 +319,8 @@ class SchedulePreview(StrictModel):
     occurrences: list[Occurrence]
 
 
-@app.post("/api/v1/automation/preview", operation_id="previewSchedule")
+@app.post("/api/v1/automation/preview", operation_id="previewSchedule",
+         dependencies=[Depends(auth.require_preview)])
 def preview_schedule(body: SchedulePreviewRequest) -> SchedulePreview:
     if body.approved_at.tzinfo is None or body.due_date < body.issue_date:
         raise HTTPException(422, "Invalid schedule dates")
@@ -358,7 +360,8 @@ class SimulatedStep(StrictModel):
     blocked_by_safety: str | None
 
 
-@app.post("/api/v1/automation/simulate", operation_id="simulateRule")
+@app.post("/api/v1/automation/simulate", operation_id="simulateRule",
+         dependencies=[Depends(auth.require_preview)])
 def simulate(body: SimulationRequest) -> list[SimulatedStep]:
     """Dry run with synthetic facts. Sends nothing and stores nothing."""
     facts = body.facts.model_dump()
@@ -380,12 +383,14 @@ def simulate(body: SimulationRequest) -> list[SimulatedStep]:
     return out
 
 
-@app.get("/api/v1/automation/example-rule", operation_id="exampleRule")
+@app.get("/api/v1/automation/example-rule", operation_id="exampleRule",
+         dependencies=[Depends(auth.require_preview)])
 def get_example_rule() -> RuleDefinition:
     return example_rule()
 
 
-@app.get("/api/v1/automation/group-collection/template", operation_id="groupCollectionTemplate")
+@app.get("/api/v1/automation/group-collection/template", operation_id="groupCollectionTemplate",
+         dependencies=[Depends(auth.require_preview)])
 def get_group_collection_template() -> RuleDefinition:
     return group_collection_rule()
 
@@ -399,7 +404,7 @@ def get_demo_workspace() -> DemoWorkspace:
 
 app.include_router(router)
 app.include_router(designs_router)
-app.include_router(assistant_router)
+app.include_router(assistant_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(settings_policy_router)
 app.include_router(personal_drafts_router)
 app.include_router(payment_portal_router)

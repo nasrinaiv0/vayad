@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from services.api import assistant
+from services.api import assistant, auth
 from services.api.assistant import AssistantRequest, HelpTopic, propose
 from services.api.designs import DEFAULT_MODELS, OPENROUTER_URL
 from services.api.main import app
@@ -77,6 +77,8 @@ def test_requests_remain_bounded_and_printable() -> None:
 
 @pytest.fixture
 def enabled(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    monkeypatch.setitem(app.dependency_overrides, auth.principal,
+                        lambda: auth.VerifiedPrincipal(SUBJECT, "personal:" + SUBJECT, True))
     monkeypatch.setattr(assistant, "principal", lambda _request: SimpleNamespace(subject=SUBJECT))
     monkeypatch.setenv("VAYAD_ARIES_HELP_ENABLED", "1")
     monkeypatch.setenv("VAYAD_OPENROUTER_API_KEY", "sk-or-test")

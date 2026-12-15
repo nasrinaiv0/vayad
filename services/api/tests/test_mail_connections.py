@@ -19,7 +19,7 @@ from services.api.main import app
 
 WORKSPACE = UUID(int=301)
 MANAGER = auth.VerifiedPrincipal(
-    subject=str(UUID(int=302)), workspace=str(WORKSPACE), premium=False, role="owner",
+    subject=str(UUID(int=302)), workspace=str(WORKSPACE), premium=True, role="owner",
     session_id=str(UUID(int=303)), assurance="aal1",
 )
 ORIGIN = "https://vayad.example"

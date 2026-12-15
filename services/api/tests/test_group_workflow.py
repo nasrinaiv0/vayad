@@ -14,7 +14,7 @@ PATH = "/api/v1/automation/group-collection/workflows"
 WORKSPACE = UUID(int=123)
 WORKFLOW = UUID(int=124)
 MANAGER = auth.VerifiedPrincipal(
-    subject=str(UUID(int=125)), workspace=str(WORKSPACE), premium=False, role="owner",
+    subject=str(UUID(int=125)), workspace=str(WORKSPACE), premium=True, role="owner",
     session_id=str(UUID(int=126)), assurance="aal2",
 )
 SCOPE = {"all_folders": True, "folder_ids": [],

@@ -245,6 +245,8 @@ def test_http_identity_populates_principal_only_when_verified() -> None:
 def test_endpoints_preview_simulate_capabilities_and_demo_gate(
         monkeypatch: pytest.MonkeyPatch) -> None:
     client = TestClient(app, base_url="http://localhost")
+    monkeypatch.setitem(app.dependency_overrides, auth.principal,
+                        lambda: auth.VerifiedPrincipal(USER_ID, WORKSPACE_ID, True))
     rule = client.get("/api/v1/automation/example-rule").json()
     body = {"rule": rule, "issue_date": "2027-01-06", "due_date": "2027-01-20",
             "approved_at": "2027-01-10T10:00:00+08:00"}

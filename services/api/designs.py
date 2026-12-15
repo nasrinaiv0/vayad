@@ -23,10 +23,10 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import Field, StringConstraints, ValidationError, field_validator
 
-from .auth import principal
+from .auth import principal, require_preview
 from .database import validate_database_url
 from .domain import StrictModel
 
@@ -393,7 +393,8 @@ def design_collection() -> DesignCollection:
     return DesignCollection(designs=list(BUILT_IN.values()))
 
 
-@router.post("/api/v1/designs/generate", operation_id="generateDesigns")
+@router.post("/api/v1/designs/generate", operation_id="generateDesigns",
+             dependencies=[Depends(require_preview)])
 def generate_designs(brief: DesignBrief, request: Request) -> DesignSet:
     user = principal(request)
     return generate(brief, requester=user.subject if user else None)
