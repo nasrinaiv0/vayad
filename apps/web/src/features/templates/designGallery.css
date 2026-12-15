@@ -63,3 +63,15 @@
 .skel-designs { list-style: none; }
 .skel-design { display: grid; gap: 8px; }
 .skel-design > .bone:first-child { aspect-ratio: 210 / 297; height: auto; }
+
+/* AI artwork status and the painting state (a calm shimmer over the preview, no spinner). */
+.design-ai-note { margin: 0 0 8px; color: var(--text-2); font-size: .8125rem; line-height: 1.45; text-align: center; }
+.design-large { position: relative; }
+.design-large.is-painting > :first-child { opacity: .55; transition: opacity var(--dur) var(--ease-out); }
+.design-large.is-painting::after {
+  content: ''; position: absolute; inset: 4px 0; margin-inline: auto; width: min(100%, 520px); border-radius: var(--radius-md);
+  background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--accent) 35%, transparent) 50%, transparent 70%);
+  background-size: 250% 100%; animation: design-paint 1.6s var(--ease-out) infinite;
+}
+@keyframes design-paint { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .design-large.is-painting::after { animation: none; } }

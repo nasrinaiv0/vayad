@@ -1,0 +1,30 @@
+/* Logos and AI artwork on premium designs. The logo is never boxed, recoloured or redrawn: it keeps its
+   own shape and proportions (wide wordmarks stay wide) and blends with the band behind it. */
+.pi-logo-art {
+  flex: none; display: block; width: auto; height: 11cqi; max-width: 34cqi; object-fit: contain;
+  background: none; padding: 0; border-radius: 0; box-shadow: none;
+}
+.pi-crest .pi-logo-art, .pi-frame .pi-logo-art { height: 9cqi; max-width: 30cqi; }
+/* Reserve the logo's space while it is prepared, so nothing shifts. */
+.pi-logo-art.is-pending { width: 11cqi; }
+/* direct: enough contrast; a whisper of depth so it feels printed onto the band. */
+.pi-logo-art.is-direct { filter: drop-shadow(0 .35cqi .7cqi rgb(0 0 0 / .22)); }
+/* halo: a glow in the paper colour that traces the logo's own outline. */
+.pi-logo-art.is-halo {
+  filter: drop-shadow(0 0 .45cqi var(--pi-paper)) drop-shadow(0 0 1.1cqi color-mix(in srgb, var(--pi-paper) 75%, transparent));
+}
+/* seal: an opaque logo keeps every pixel on a soft plate whose edges fade into the band. */
+.pi-logo-seal {
+  flex: none; display: grid; place-items: center; padding: 1.4cqi 1.8cqi; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--pi-paper) 62%, color-mix(in srgb, var(--pi-paper) 55%, transparent) 82%, transparent 100%);
+}
+.pi-logo-seal .pi-logo-art { height: 9cqi; filter: none; }
+
+/* AI artwork: raster bands behind the header and footer, under Vayad's own text and logo. */
+.pi-artwork { position: absolute; inset-inline: 0; width: 100%; height: auto; pointer-events: none; z-index: 0; }
+.pi-artwork-top { top: 0; }
+.pi-artwork-bottom { bottom: 0; }
+.pi-has-artwork .pi-art-top, .pi-has-artwork .pi-art-bottom { display: none; }
+.pi-has-artwork .pi-body { position: relative; z-index: 1; }
+/* Painted bands vary in tone; a faint shadow keeps the business name crisp on any of them. */
+.pi-has-artwork .pi-brand { text-shadow: 0 .2cqi .8cqi rgb(0 0 0 / .35); }

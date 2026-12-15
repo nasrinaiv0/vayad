@@ -39,7 +39,17 @@ export function isTemplateSpec(v: unknown): v is TemplateSpec {
     && oneOf(v.totals, TOTALS) && oneOf(v.footer, FOOTERS) && oneOf(v.closing, CLOSINGS)
     && oneOf(typography.display, DISPLAYS) && oneOf(typography.labels, LABELS) && oneOf(typography.tracking, TRACKING)
     && ['ink', 'paper', 'primary', 'secondary', 'metal', 'metal_light'].every(k => typeof palette[k] === 'string' && HEX.test(palette[k] as string))
-    && (v.shapes === undefined || (Array.isArray(v.shapes) && v.shapes.length <= 24 && v.shapes.every(isShape)));
+    && (v.shapes === undefined || (Array.isArray(v.shapes) && v.shapes.length <= 24 && v.shapes.every(isShape)))
+    && (v.artwork === undefined || v.artwork === null || isArtwork(v.artwork));
+}
+
+/** AI artwork bands: WebP data from the Vayad image service only, within its size budget. */
+const ARTWORK = /^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/;
+export const MAX_ARTWORK_CHARS = 180_000;
+function isArtwork(v: unknown): boolean {
+  return isRecord(v) && (v.version === undefined || v.version === 1)
+    && typeof v.header === 'string' && typeof v.footer === 'string'
+    && v.header.length + v.footer.length <= MAX_ARTWORK_CHARS && ARTWORK.test(v.header) && ARTWORK.test(v.footer);
 }
 
 export function isDesignSet(v: unknown): v is DesignSet {

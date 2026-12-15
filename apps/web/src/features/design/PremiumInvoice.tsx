@@ -4,6 +4,8 @@ import {useId, type CSSProperties, type ReactNode} from 'react';
 import '@fontsource-variable/cinzel';
 import '@fontsource-variable/playfair-display';
 import './premium.css';
+import './premiumArt.css';
+import {useBlendedLogo, useDataImageUrl, type BlendedLogo} from './logoBlend';
 import {onColour, type Palette, type Shape, type TemplateSpec} from './spec';
 
 /** Everything Vayad prints. The design never supplies text; it only shapes the page. */
@@ -123,6 +125,13 @@ function Field({label, children}: {label: string; children: ReactNode}) {
 const termsNote = (terms: string) => !terms ? 'Thank you.'
   : /^net /i.test(terms) ? `Payment is due ${terms.toLowerCase()} from the invoice date.` : `Payment is ${terms.toLowerCase()}.`;
 
+/** The business's own logo, blended with the band (never boxed or redrawn). Hidden until prepared, so it never flashes. */
+function Logo({blended}: {blended: BlendedLogo | null}) {
+  if (!blended) return <span className="pi-logo-art is-pending" aria-hidden="true"/>;
+  const image = <img className={'pi-logo-art is-' + blended.placement} src={blended.src} alt=""/>;
+  return blended.placement === 'seal' ? <span className="pi-logo-seal">{image}</span> : image;
+}
+
 export function PremiumInvoice({design, content, label}: {design: TemplateSpec; content: PremiumContent; label?: string}) {
   const ids = useId().replace(/:/g, '');
   const p = design.palette;
@@ -140,8 +149,15 @@ export function PremiumInvoice({design, content, label}: {design: TemplateSpec; 
     '--pi-head-ink': banded ? onBand : p.ink,
   } as CSSProperties;
   const classes = ['pi', `pi-${design.layout}`, `pi-table-${design.table}`, `pi-totals-${design.totals}`, `pi-footer-${design.footer}`, banded ? 'pi-banded' : 'pi-plain'];
+  if (design.artwork) classes.push('pi-has-artwork');
+  const blended = useBlendedLogo(s.logo, banded ? p.primary : p.paper);
+  const artworkTop = useDataImageUrl(design.artwork?.header);
+  const artworkBottom = useDataImageUrl(design.artwork?.footer);
 
   return <article className={classes.join(' ')} style={style} aria-label={label ?? `${content.draft ? 'Estimate' : 'Invoice'} ${content.number} from ${s.name || 'your business'}`}>
+    {/* AI artwork paints only the bands; Vayad places the real logo and every word on top of it. */}
+    {artworkTop && <img className="pi-artwork pi-artwork-top" src={artworkTop} alt="" aria-hidden="true"/>}
+    {artworkBottom && <img className="pi-artwork pi-artwork-bottom" src={artworkBottom} alt="" aria-hidden="true"/>}
     <svg className="pi-art pi-art-top" viewBox="0 0 210 64" preserveAspectRatio="none" aria-hidden="true">
       <defs><MetalGradient id={`m${ids}`} palette={p}/></defs>
       {banded && <path d={HEADER_BAND[design.header]} fill={p.primary}/>}
@@ -165,7 +181,7 @@ export function PremiumInvoice({design, content, label}: {design: TemplateSpec; 
 
     <div className="pi-body">
       <header className="pi-head">
-        {s.logo ? <img className="pi-logo" src={s.logo} alt=""/> : <span className="pi-logo pi-monogram" aria-hidden="true">{(s.name.trim()[0] ?? 'V').toUpperCase()}</span>}
+        {s.logo ? <Logo blended={blended}/> : <span className="pi-logo pi-monogram" aria-hidden="true">{(s.name.trim()[0] ?? 'V').toUpperCase()}</span>}
         <div className="pi-brand"><strong>{s.name || 'Your business'}</strong>{s.tagline && <small>{s.tagline}</small>}</div>
       </header>
 

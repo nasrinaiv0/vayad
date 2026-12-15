@@ -235,6 +235,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/designs/artwork": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Design Artwork
+         * @description Paint premium stationery bands for a design. Only decoration is sent to the image model.
+         */
+        post: operations["generateDesignArtwork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/designs/collection": {
         parameters: {
             query?: never;
@@ -723,6 +743,31 @@ export interface components {
         ApiErrorDetail: {
             /** Detail */
             detail: string;
+        };
+        /**
+         * Artwork
+         * @description Raster bands behind a design's header and footer, made by the image service. Never the logo.
+         */
+        Artwork: {
+            /** Footer */
+            footer: string;
+            /** Header */
+            header: string;
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
+        };
+        /** ArtworkRequest */
+        ArtworkRequest: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "consulting" | "creative" | "hospitality" | "wellness" | "legal" | "retail" | "interiors" | "food" | "construction" | "health" | "technology" | "education" | "events" | "logistics" | "personal" | "other";
+            design: components["schemas"]["TemplateSpec"];
         };
         /** AssistantReply */
         AssistantReply: {
@@ -2508,6 +2553,7 @@ export interface components {
         };
         /** TemplateSpec */
         TemplateSpec: {
+            artwork?: components["schemas"]["Artwork"] | null;
             /**
              * Closing
              * @enum {string}
@@ -3215,6 +3261,67 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DemoWorkspace"];
                 };
+            };
+        };
+    };
+    generateDesignArtwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtworkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Artwork"];
+                };
+            };
+            /** @description Premium artwork needs a plan that includes premium designs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Generation limit reached for this hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The image service returned no usable artwork */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Artwork generation is not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

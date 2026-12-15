@@ -85,6 +85,23 @@ class Shape(StrictModel):
         return d
 
 
+# Combined budget for AI artwork bands, in data-URL characters. With a logo at its own limit (400 000)
+# a business profile stays under its 600 000-byte column check.
+MAX_ARTWORK_CHARS = 180_000
+ArtworkImage = Annotated[str, StringConstraints(pattern=r"^data:image/webp;base64,[A-Za-z0-9+/]+=*$",
+                                                max_length=MAX_ARTWORK_CHARS)]
+
+
+class Artwork(StrictModel):
+    """Raster bands behind a design's header and footer, made by the image service. Never the logo."""
+    version: Literal[1] = 1
+    header: ArtworkImage
+    footer: ArtworkImage
+
+    def chars(self) -> int:
+        return len(self.header) + len(self.footer)
+
+
 class TemplateSpec(StrictModel):
     version: Literal[1] = 1
     name: Annotated[str, StringConstraints(pattern=r"^[A-Za-z][A-Za-z &'-]{1,31}$")]
@@ -98,6 +115,7 @@ class TemplateSpec(StrictModel):
     footer: Literal["full", "angled", "wave", "line"]
     closing: Literal["business", "trust", "partnership", "choosing"]
     shapes: Annotated[list[Shape], Field(max_length=24, default_factory=list)]
+    artwork: Artwork | None = None
 
 
 class DesignBrief(StrictModel):
@@ -297,7 +315,8 @@ def openrouter_designs(
     designs: list[TemplateSpec] = []
     for item in items[:brief.count]:
         try:
-            designs.append(TemplateSpec.model_validate_json(json.dumps(item)))
+            # A text model may describe vectors only; artwork comes solely from the image endpoint.
+            designs.append(TemplateSpec.model_validate_json(json.dumps(item)).model_copy(update={"artwork": None}))
         except ValidationError:
             log.warning("discarded an invalid generated design")
     if not designs:

@@ -78,6 +78,10 @@ class DraftPresentation(StrictModel):
     def single_design(self) -> DraftPresentation:
         if self.design is not None and self.catalog_template is not None:
             raise ValueError("Choose only one invoice design")
+        # The logo and any AI artwork share one image budget, which keeps snapshots within storage limits.
+        artwork = self.design.artwork.chars() if self.design and self.design.artwork else 0
+        if len(self.logo_png or "") + artwork > MAX_LOGO_CHARS:
+            raise ValueError("The logo and design artwork are too large together")
         return self
 
     @field_validator("logo_png")

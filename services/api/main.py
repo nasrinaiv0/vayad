@@ -29,6 +29,7 @@ from .automation import (
 )
 from .collection_api import router as collection_router
 from .demo import DemoWorkspace, demo_workspace
+from .design_artwork import router as artwork_router
 from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
 from .draft_snapshots import MAX_SNAPSHOT_BYTES
@@ -399,6 +400,7 @@ def get_demo_workspace() -> DemoWorkspace:
 
 app.include_router(router)
 app.include_router(designs_router)
+app.include_router(artwork_router)
 app.include_router(assistant_router)
 app.include_router(settings_policy_router)
 app.include_router(personal_drafts_router)

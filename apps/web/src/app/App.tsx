@@ -234,7 +234,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     case 'invoice': view = <InvoiceDetail demoActive={demoActive} id={route.id} onOpen={open}/>; break;
     // Owner direction (14 December): the 30-template catalog is retired from the app. Templates shows the
     // free standard invoice and every premium design; only a plan that includes them can apply one.
-    case 'templates': view = <DesignGallery onSetup={() => open({view: 'welcome'})} onNewInvoice={() => startDraft('blank')}
+    case 'templates': view = <DesignGallery owner={demoActive ? null : user?.id ?? null} onSetup={() => open({view: 'welcome'})} onNewInvoice={() => startDraft('blank')}
       onUnlock={() => open({view: 'premium'})}/>; break;
     case 'clients': view = <Clients onInvoiceClient={invoiceClient} demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
     case 'client': view = <ClientDetail demoActive={demoActive} onInvoiceClient={invoiceClient} id={route.id} onOpen={open}/>; break;
