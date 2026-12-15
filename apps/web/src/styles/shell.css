@@ -144,7 +144,7 @@
 /* Compact capsule hugging the icon (owner reference); the button's hit area stays full height. A real
    element (not ::before) so the lens can be sized to exactly this capsule. */
 .dock-pill {
-  display: block; width: min(76%, var(--dock-pill-w, 64px)); height: var(--dock-pill-h, 40px);
+  display: block; width: min(88%, var(--dock-pill-w, 76px)); height: var(--dock-pill-h, 40px);
   border-radius: var(--radius-pill); background: var(--dock-thumb);
 }
 .lens-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
