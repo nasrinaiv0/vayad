@@ -101,7 +101,7 @@ test('the active dock pill is a rimless lens and turns solid without transparenc
   await page.goto('/#invoices');
   const pill = () => page.locator('.dock-pill').evaluate(el => {
     const style = getComputedStyle(el);
-    return {filter: style.backdropFilter, colour: style.backgroundColor, rim: style.boxShadow};
+    return {filter: style.backdropFilter, colour: style.backgroundColor, rim: style.boxShadow, image: style.backgroundImage};
   });
   // Chromium bends the backdrop through the edge lens (no blur); about a fifth of the pill is see-through.
   await expect(page.locator('html')).toHaveAttribute('data-lens', 'on');
@@ -109,6 +109,7 @@ test('the active dock pill is a rimless lens and turns solid without transparenc
   const glass = await pill();
   expect(glass.colour).toMatch(/0\.8\)$/);
   expect(glass.rim).toBe('none');
+  expect(glass.image).toBe('none'); // flat fill, no gradient (owner)
   const lens = await page.locator('.dock .lens-defs filter').evaluate(f => ({
     image: f.querySelector('feImage')!.getAttribute('href') ?? '', channels: f.querySelectorAll('feDisplacementMap').length,
   }));
@@ -116,7 +117,7 @@ test('the active dock pill is a rimless lens and turns solid without transparenc
   expect(lens.image).toMatch(/^blob:/);
   expect(lens.channels).toBe(3);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
-  expect(await pill()).toEqual({filter: 'none', colour: expect.not.stringMatching(/0\.8\)$/), rim: 'none'});
+  expect(await pill()).toEqual({filter: 'none', colour: expect.not.stringMatching(/0\.8\)$/), rim: 'none', image: 'none'});
 });
 
 test('the composer and quick actions reserve space without covering invoices', async ({page}) => {
