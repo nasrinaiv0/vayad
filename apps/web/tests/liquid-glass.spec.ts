@@ -32,7 +32,7 @@ test('the composer and its menu are rimless lenses that keep typed text legible'
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/#invoices');
   const composer = page.locator('.composer');
-  await expect.poll(() => composer.evaluate(el => getComputedStyle(el).backdropFilter)).toMatch(/^url\("#lens[^"]+"\) blur\(10px\) saturate\(1\.4\)$/);
+  await expect.poll(() => composer.evaluate(el => getComputedStyle(el).backdropFilter)).toMatch(/^url\("#lens[^"]+"\) blur\(18px\) saturate\(1\.4\)$/);
   expect(await composer.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe('0px');
   await page.getByRole('button', {name: 'Create', exact: true}).click();
   const menu = page.getByRole('menu', {name: 'Create'});

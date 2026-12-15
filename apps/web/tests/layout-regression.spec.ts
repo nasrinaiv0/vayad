@@ -42,8 +42,8 @@ test('the separate dock uses progressive frost and respects reduced transparency
     return {filter: style.backdropFilter, mask: style.maskImage};
   }));
   expect(await frost()).toEqual([
-    {filter: 'blur(8px) saturate(1.5)', mask: expect.stringMatching(/^linear-gradient\(rgba\(0, 0, 0, 0\)/)},
-    {filter: 'blur(22px) saturate(1.4)', mask: expect.stringMatching(/^linear-gradient\(rgba\(0, 0, 0, 0\)/)},
+    {filter: 'blur(16px) saturate(1.5)', mask: expect.stringMatching(/^linear-gradient\(rgba\(0, 0, 0, 0\)/)},
+    {filter: 'blur(36px) saturate(1.4)', mask: expect.stringMatching(/^linear-gradient\(rgba\(0, 0, 0, 0\)/)},
   ]);
   const reach = await dock.evaluate(el => ({frostTop: el.getBoundingClientRect().top + parseFloat(getComputedStyle(el, '::before').top),
     composerTop: el.querySelector('.composer')!.getBoundingClientRect().top}));

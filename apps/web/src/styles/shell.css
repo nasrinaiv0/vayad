@@ -196,13 +196,13 @@
       --frost-mask: linear-gradient(to bottom, transparent, black 72px);
       background: linear-gradient(to bottom, transparent, var(--glass-veil) 96px);
       -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
-      -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5);
+      -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
     }
     :root[data-glass='on'] .bottom::after {
       top: 30%;
       --frost-mask: linear-gradient(to bottom, transparent, black 56px);
       -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
-      -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+      -webkit-backdrop-filter: blur(36px) saturate(1.4); backdrop-filter: blur(36px) saturate(1.4);
     }
     /* Lenses: no rim and no blur; the dock pill is a flat fill with no gradient (Chromium bends the backdrop through --lens;
        other engines get a light frost instead, below). */
@@ -216,7 +216,7 @@
       background:
         linear-gradient(to bottom, var(--pill-lens), transparent 60%),
         color-mix(in srgb, var(--surface) 76%, transparent);
-      -webkit-backdrop-filter: var(--lens,) blur(10px) saturate(1.4); backdrop-filter: var(--lens,) blur(10px) saturate(1.4);
+      -webkit-backdrop-filter: var(--lens,) blur(18px) saturate(1.4); backdrop-filter: var(--lens,) blur(18px) saturate(1.4);
     }
     :root[data-glass='on']:not([data-lens='on']) :is(.dock-pill, .composer, .quick-menu) {
       -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);

@@ -334,7 +334,7 @@ reserved content area.
 - No API/financial contract change. Tests: `line-import.spec.ts` (14, incl. regression for each finding).
 
 ### 15 Dec — Progressive frost under the bottom bar (Claude)
-- Owner reference recording: frosted, blurred bar with no line. The frost now covers the whole bar (composer and dock), fading in 40px above the composer: `::before` blur 8px + veil, `::after` blur 22px from 30% down, both with feathered masks. Composer fill 76% surface over the frost. Reduced transparency still turns all of it off.
+- Owner reference recording: frosted, blurred bar with no line. The frost now covers the whole bar (composer and dock), fading in 40px above the composer: `::before` blur 16px + veil, `::after` blur 36px from 30% down (raised from 8/22px, owner: blurrier), both with feathered masks. Composer fill 76% surface, blur 18px (was 10px), over the frost. Reduced transparency still turns all of it off.
 - Test: `layout-regression.spec.ts` pins both layers, feathered masks and that the frost starts above the composer.
 
 ### 15 Dec — Dock press-and-slide; whole-nav glass reverted (Claude)
