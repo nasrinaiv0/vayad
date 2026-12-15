@@ -126,6 +126,32 @@ test('a second paid account cannot reuse that slot after downgrading to Free',as
   await expect(page.getByLabel('Ask AI or create an invoice')).toHaveCount(0);
 });
 
+test('a failed plan check never shows a paid account the Free device limit or closes an open workspace',async ({page})=>{
+  const {login}=await prepare(page,true);
+  for (const n of [1,2]) {
+    await login(n);
+    await page.getByText('Skip for now').click();
+    await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
+    if (n===1) {
+      await page.locator('.profile').click();
+      await page.getByRole('button',{name:'Use another account'}).click();
+    }
+  }
+  // Second account open; the background recheck fails (e.g. the phone returns without signal).
+  await page.route('**/api/v1/capabilities',r=>r.fulfill({status:503,json:{detail:'unavailable'}}));
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForTimeout(500);
+  await expect(page.locator('.app-header')).toBeVisible();
+  await expect(page.getByText(/Device limit reached/i)).toHaveCount(0);
+  // Starting up while the plan cannot be checked explains that, instead of claiming the Free limit.
+  await page.reload();
+  await expect(page.getByText('We couldn’t check your plan. Check your connection, then try again.')).toBeVisible();
+  await expect(page.getByText(/one account on this device/i)).toHaveCount(0);
+  await page.unroute('**/api/v1/capabilities');
+  await page.getByRole('button',{name:'Try again'}).click();
+  await expect(page.locator('.app-header')).toBeVisible();
+});
+
 test('paid generally allows three separate identities and never a fourth',async ({page})=>{
   const {login}=await prepare(page,true);
   for(const n of [1,2,3]){
