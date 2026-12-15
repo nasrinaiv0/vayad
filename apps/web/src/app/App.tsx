@@ -20,6 +20,7 @@ import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/
 import {Landing} from '../features/landing/Landing';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
+import {signInReturnMessage} from '../features/account/signInReturn';
 import type {InvoiceListPosition} from '../features/invoices/InvoiceList';
 import type {DraftProposal} from '../features/assistant/proposal';
 import {RouteSkeleton} from '../components/ui/Skeletons';
@@ -67,9 +68,11 @@ function useSignInRedirectNotice() {
   const toast = useToast();
   useEffect(() => {
     void signInRedirect.then(result => {
-      if ((result !== 'failed' && result !== 'expired') || redirectReported) return;
+      const message = signInReturnMessage(result);
+      if (!message || redirectReported) return;
       redirectReported = true;
-      toast(result === 'expired' ? 'That sign-in link has expired. Request a new code.' : 'Sign-in did not complete. Please try again.', 'error');
+      // The landing screen already presents a persistent accessible alert.
+      if (window.location.hash !== '#signin') toast(message, 'error');
     });
   }, [toast]);
 }

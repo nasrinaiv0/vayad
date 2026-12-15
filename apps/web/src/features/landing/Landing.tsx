@@ -4,6 +4,7 @@ import {Pause, Play} from 'lucide-react';
 import {BrandMark} from '../../components/ui/BrandMark';
 import {SignInForm} from '../account/AccountDialog';
 import {privateStorageConfigured, signInRedirect} from '../account/privateWorkspace';
+import {signInReturnMessage} from '../account/signInReturn';
 import {navigate} from '../../lib/router';
 import {useKeyboardInset} from '../../lib/useKeyboardInset';
 import './landing.css';
@@ -14,10 +15,7 @@ export function Landing() {
   const [notice, setNotice] = useState('');
   useKeyboardInset();
   useEffect(() => {
-    void signInRedirect.then(result => {
-      if (result === 'expired') setNotice('That link expired. Request a new code below.');
-      if (result === 'failed') setNotice('Sign-in didn’t finish. Try again or use an email code.');
-    });
+    void signInRedirect.then(result => setNotice(signInReturnMessage(result)));
   }, []);
   return <div className="arrival access" data-paused={paused}>
     <div className="access-light" aria-hidden="true"/>

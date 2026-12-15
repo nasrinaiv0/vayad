@@ -5,6 +5,9 @@ import {priceAtCurrencyPrecision, type Draft} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {isObject} from '../../lib/api';
 import {assertPersonalSession} from '../../lib/personalRecords';
+import {navigate} from '../../lib/router';
+import {parseSignInReturn, signInFailure, type SignInReturn} from './signInReturn';
+export type {SignInReturn} from './signInReturn';
 
 /* Private, owner-scoped storage. Row-level security limits every query to the signed-in user. */
 
@@ -223,25 +226,25 @@ export async function verifyEmailCode(email: string, token: string): Promise<Ema
 /** Apple, Google and email-link sign-ins come back with ?code= (PKCE). The client does not read URLs
  * itself, so the code is exchanged here exactly once, and removed from the address bar first. */
 async function completeSignInRedirect(): Promise<SignInReturn> {
-  const url = new URL(window.location.href);
-  // Email links that fail at the auth server return the error in the fragment: #error=…&error_code=…
-  const fragment = new URLSearchParams(url.hash.slice(1));
-  const code = url.searchParams.get('code');
-  const errorKeys = ['error', 'error_code', 'error_description'];
-  const fragmentError = errorKeys.some(key => fragment.has(key));
-  const failed = fragmentError || errorKeys.some(key => url.searchParams.has(key));
-  const expired = (fragment.get('error_code') ?? url.searchParams.get('error_code')) === 'otp_expired';
-  if (!code && !failed) return 'none';
-  if (fragmentError) url.hash = '#home';
-  for (const key of ['code', 'error', 'error_code', 'error_description', 'state']) url.searchParams.delete(key);
-  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-  if (expired) return 'expired';
-  if (failed || !code || !workspace) return 'failed';
-  const {error} = await workspace.auth.exchangeCodeForSession(code);
-  return error ? 'failed' : 'signed-in';
+  const parsed = parseSignInReturn(window.location.href);
+  if (parsed.kind === 'none') return 'none';
+  window.history.replaceState(window.history.state, '', parsed.path);
+  if (parsed.kind !== 'code') return parsed.kind;
+  if (!workspace) {
+    navigate({view:'signin'}, {replace:true});
+    return 'failed';
+  }
+  try {
+    const {error} = await workspace.auth.exchangeCodeForSession(parsed.code);
+    if (!error) return 'signed-in';
+    navigate({view:'signin'}, {replace:true});
+    return signInFailure(error.code);
+  } catch {
+    navigate({view:'signin'}, {replace:true});
+    return 'failed';
+  }
 }
 
-export type SignInReturn = 'none' | 'signed-in' | 'failed' | 'expired';
 export const signInRedirect: Promise<SignInReturn> =
   typeof window === 'undefined' ? Promise.resolve('none') : completeSignInRedirect().catch(() => 'failed' as const);
 
