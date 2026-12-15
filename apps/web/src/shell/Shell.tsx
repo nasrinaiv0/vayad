@@ -3,6 +3,7 @@ import {DispatchMark} from '../components/ui/DispatchMark';
 import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode} from 'react';
 import {FileText, LayoutGrid, Search, Settings, UserPlus, Users} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
+import {useLiquidGlass} from '../components/ui/LiquidGlass';
 import {AriesGlyph} from '../components/ui/AriesBotIcon';
 import {FlowSoft, CardsSoft, HomeSoft, PeopleSoft, PlusSoft, StackSoft} from '../components/ui/SoftIcons';
 import {avatarHue, initials} from '../lib/format';
@@ -39,6 +40,9 @@ export function Composer({demoActive, onSubmit, onQuick}: {demoActive: boolean; 
   const [menu, setMenu] = useState(false);
   const plus = useRef<HTMLButtonElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  // The composer and its menu float over the page, so they are lenses too (owner direction: no rim).
+  const [field, fieldLens] = useLiquidGlass(24);
+  const [sheet, sheetLens] = useLiquidGlass(22);
   const empty = value.trim().length === 0;
   const expanded = focused || value.length > 0;
 
@@ -81,12 +85,13 @@ export function Composer({demoActive, onSubmit, onQuick}: {demoActive: boolean; 
       if (event.relatedTarget instanceof Node && wrap.current?.contains(event.relatedTarget)) return;
       setFocused(false);
     }}>
-    {menu && <div className="quick-menu" role="menu" aria-label="Create">
+    {fieldLens}{sheetLens}
+    {menu && <div className="quick-menu" role="menu" aria-label="Create" ref={sheet}>
       {item('New invoice', FileText, 'invoice')}
       {demoActive ? item('Find a client', Users, 'client') : item('Add client', UserPlus, 'client')}
       {item('Browse templates', LayoutGrid, 'templates')}
     </div>}
-    <form className={'composer' + (expanded ? ' expanded' : touched ? ' settled' : '')} onSubmit={submit} aria-label="Assistant">
+    <form ref={field} className={'composer' + (expanded ? ' expanded' : touched ? ' settled' : '')} onSubmit={submit} aria-label="Assistant">
       <label className="visually-hidden" htmlFor="composer-input">Ask AI or create an invoice</label>
       <textarea id="composer-input" className="composer-field" rows={1} value={value} onChange={event => setValue(event.target.value)} onKeyDown={onKeyDown}
         placeholder="Ask Aries…" maxLength={500} autoComplete="off" enterKeyHint="send" spellCheck/>
@@ -103,27 +108,14 @@ const ICONS: Record<Tab, () => ReactNode> = {
   Home: () => <HomeSoft size={26}/>, Invoices: () => <CardsSoft size={26}/>, Templates: () => <StackSoft size={26}/>, Automation: () => <FlowSoft size={26}/>, Clients: () => <PeopleSoft size={26}/>,
 };
 
-/** Displacement strength for the active pill's lens. Kept to roughly a fifth of a full glass lens
- * (owner direction: felt, not obvious); scaled again by the browser's own blur. */
-const REFRACTION_SCALE = 5;
-
-/** Chromium alone renders SVG filters inside backdrop-filter; elsewhere the pill keeps its CSS glass. */
-const refractionSupported = typeof navigator !== 'undefined' && 'userAgentData' in navigator
-  && typeof CSS !== 'undefined' && CSS.supports('backdrop-filter', 'url(#a) blur(1px)');
-
 export function Dock({active, onSelect}: {active: Tab; onSelect: (tab: Tab) => void}) {
   // Tapping the current destination again replays only its glyph, keeping the button focused.
   const [replay, setReplay] = useState(0);
-  return <nav className={'dock' + (refractionSupported ? ' refracts' : '')} aria-label="Primary" style={{'--index': TABS.indexOf(active), '--tabs': TABS.length} as CSSProperties}>
-    {refractionSupported && <svg className="dock-lens" aria-hidden="true" focusable="false" width="0" height="0">
-      {/* Procedural noise only (no image URL, so the production CSP is untouched): a soft, low-frequency
-          field that bends what shows through the pill by a few pixels. */}
-      <filter id="dock-refraction" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.018 0.03" numOctaves="1" seed="4" result="field"/>
-        <feDisplacementMap in="SourceGraphic" in2="field" scale={REFRACTION_SCALE} xChannelSelector="R" yChannelSelector="G"/>
-      </filter>
-    </svg>}
-    <span className="dock-thumb" aria-hidden="true"/>
+  // The active pill is a real lens over whatever scrolls beneath the dock (owner direction: no rim).
+  const [pill, lens] = useLiquidGlass(999);
+  return <nav className="dock" aria-label="Primary" style={{'--index': TABS.indexOf(active), '--tabs': TABS.length} as CSSProperties}>
+    {lens}
+    <span className="dock-thumb" aria-hidden="true"><span className="dock-pill" ref={pill}/></span>
     {TABS.map(tab => <button type="button" key={tab} aria-label={tab} title={tab} aria-current={active === tab ? 'page' : undefined} onClick={() => {
         if (active === tab) setReplay(value => value + 1);
         onSelect(tab);

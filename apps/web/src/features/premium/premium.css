@@ -87,17 +87,16 @@
 @media (prefers-reduced-transparency: no-preference) {
   @supports (backdrop-filter: blur(3px)) {
     :root[data-glass='on'] .plan-glass {
-      background: linear-gradient(138deg, #ffffff28, #ffffff0d); backdrop-filter: blur(12px) saturate(1.25);
-      box-shadow: inset 0 var(--line) #ffffff91, inset 0 calc(-1 * var(--line)) #ffffff46, 0 10px 28px #09051820;
+      /* No rim (owner direction): depth comes from the lens and a soft shadow, never an inset line. */
+      background: linear-gradient(138deg, #ffffff30, #ffffff10); backdrop-filter: blur(12px) saturate(1.25);
+      box-shadow: 0 10px 28px #09051820;
     }
     :root[data-glass='on'] .premium-plan:has(:checked) .plan-glass {
       background: linear-gradient(130deg, color-mix(in srgb, var(--beam), white 32%), color-mix(in srgb, var(--beam) 88%, transparent));
     }
-    :root[data-glass='on'] .premium-plan:hover .plan-glass { box-shadow: inset 0 0 0 var(--line) #fff, 0 9px 26px #08081050; }
+    :root[data-glass='on'] .premium-plan:hover .plan-glass { box-shadow: 0 9px 26px #08081050; }
   }
-  @supports (backdrop-filter: url(#plan-lens) blur(1px)) {
-    :root[data-glass='on'] .plan-glass[refraction] { backdrop-filter: url(#plan-lens) blur(6px) saturate(1.25); }
-  }
+  :root[data-glass='on'][data-lens='on'] .plan-glass { backdrop-filter: var(--lens,) saturate(1.25); }
 }
 .premium-safe { display: flex; gap: 6px; justify-content: center; font-size: var(--label-size); font-weight: var(--weight-action); align-items: center; }
 .premium-safe svg { color: var(--beam); flex: none; }

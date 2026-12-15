@@ -290,3 +290,33 @@ Still open for Codex:
 - Retire the catalog API with a compatible path for drafts that hold `catalog_template`.
 - Billing.
 - Independent review of this server change.
+
+## 15 Dec — Liquid glass across Vayad, no rim (Claude)
+
+Owner direction: apply the liquid-glass lens (radius 30, refraction 100, dispersion 63, highlight 100, blur 0) across
+Vayad with no rim, and choose the placement carefully. The lens is rendered locally in
+`components/ui/LiquidGlass.tsx`; the third-party `liquid-glass.js` is not loaded, and the production CSP blocks it.
+
+**How it renders:** the edge map comes from the shape's signed distance field. It is neutral in the middle and pulls
+content inward across the curved bezel, like a real lens. Red, green and blue bend by slightly different amounts
+(dispersion). The map is a `blob:` URL, which the CSP allows, and is cached by size. Only Chromium can refract a
+backdrop; other engines get a light frost. Turning Liquid Glass off or asking to reduce transparency gives solid
+surfaces.
+
+**Placement:** a lens is only meaningful over moving content, so it goes where content actually passes behind.
+- **Bottom bar:** pages now scroll beneath the floating composer and dock, and reserve the bar's live height
+  (`--bottom-h`) so the last row always scrolls clear. A veil sits only behind the dock row.
+  - Dock active pill (icon only): clear lens, blur 0.
+  - Composer and + menu (they carry text): the same lens plus `blur(10px)` at 84% surface. Legibility comes before
+    the pure clear lens.
+- **Premium plan cards** over the silk backdrop: the lens replaces the old noise ripple, and the inset rim lines are
+  removed.
+- **Templates lock badges:** small lenses over the invoice artwork.
+- **Not used:** toasts (their own row, nothing behind), headers and the pinned Settings row (must stay opaque),
+  dialogs (behind a scrim) and cards.
+
+**No rim anywhere:** the `--pill-rim` tokens and the inset rim shadows are removed. The highlight is a soft top sheen.
+
+**Tests:** `liquid-glass.spec.ts` covers content scrolling under the bar, the last row scrolling clear, rimless
+lenses, and the solid bar when glass is off or transparency is reduced. `layout-regression.spec.ts` now measures the
+reserved content area.

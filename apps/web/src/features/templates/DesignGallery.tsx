@@ -10,9 +10,16 @@ import {SAMPLE, useDesignCollection} from '../design/collection';
 import {PremiumInvoice} from '../design/PremiumInvoice';
 import type {TemplateSpec} from '../design/spec';
 import {InvoicePaper} from '../invoices/InvoicePaper';
+import {useLiquidGlass} from '../../components/ui/LiquidGlass';
 import './designGallery.css';
 
 type Selected = {kind: 'standard'} | {kind: 'premium'; design: TemplateSpec};
+
+/** The lock on a locked design: a small rimless lens over the invoice art it sits on. */
+function LockLens() {
+  const [ref, defs] = useLiquidGlass(15);
+  return <>{defs}<span className="design-lock" ref={ref}><Icon as={LockKeyhole} size={15}/></span></>;
+}
 
 /** The free design every account gets: the standard Vayad invoice, shown with the same sample business. */
 function StandardPreview() {
@@ -64,7 +71,7 @@ export function DesignGallery({onNewInvoice, onUnlock, onSetup}: {onNewInvoice: 
             <button type="button" className="design-tile" onClick={() => setSelected({kind: 'premium', design})}>
               <span className="design-frame" aria-hidden="true">
                 <PremiumInvoice design={design} content={SAMPLE}/>
-                {!premium && <span className="design-lock"><Icon as={LockKeyhole} size={15}/></span>}
+                {!premium && <LockLens/>}
               </span>
               <span className="design-meta"><strong>{design.name}</strong><span className="premium-chip">Premium{!premium && <span className="visually-hidden">, locked</span>}</span></span>
             </button>

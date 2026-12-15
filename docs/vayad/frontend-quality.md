@@ -38,3 +38,9 @@ Before commit: verified main `ca32719691c728922705444dd178bd7ff39367b6` and acti
 
 ## Responsibility update — 2026-12-07
 The owner clarified Codex/Claude ownership. Read [the root agent charter](../../AGENTS.md) before implementation and [Claude's frontend instructions](../../CLAUDE.md) for frontend-specific guidance. This supersedes inconsistent older ownership wording, not the approved design, feature or safety requirements.
+
+### Liquid glass (owner, 15 December)
+Use the shared lens (`components/ui/LiquidGlass.tsx`) only on floating layers that content actually passes behind:
+the bottom bar (dock pill, composer, + menu), Premium plan cards and Templates lock badges. Never add a rim; the
+highlight is a soft sheen. Surfaces that carry text add a light blur for legibility. Liquid Glass off or reduced
+transparency must give solid surfaces, and the bar must reserve its height so no content stays covered.
