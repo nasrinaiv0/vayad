@@ -176,23 +176,24 @@
     :root[data-glass='on'] #root > main:not(.full-screen, .boot) {
       padding-bottom: var(--bottom-h, 0px); scroll-padding-bottom: calc(var(--bottom-h, 0px) + 12px);
     }
-    /* A quiet veil only behind the dock row keeps its icons legible over busy pages. The composer above
-       it stays clear, so its lens bends sharp content. */
+    /* Progressive frost (owner reference, 15 December): the whole bar sits on frosted glass that fades in
+       above the composer, so there is no edge or line where it starts. Two masked layers ramp the blur
+       from light (behind the composer) to heavy (behind the dock), the way a real frosted pane deepens. */
     :root[data-glass='on'] .bottom::before, :root[data-glass='on'] .bottom::after {
       content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; pointer-events: none;
     }
     :root[data-glass='on'] .bottom::before {
-      height: calc(96px + env(safe-area-inset-bottom));
-      --frost-mask: linear-gradient(to bottom, transparent, black 40px);
-      background: linear-gradient(to bottom, transparent 20%, var(--glass-veil));
+      top: -40px;
+      --frost-mask: linear-gradient(to bottom, transparent, black 72px);
+      background: linear-gradient(to bottom, transparent, var(--glass-veil) 96px);
       -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
-      -webkit-backdrop-filter: blur(6px) saturate(1.6); backdrop-filter: blur(6px) saturate(1.6);
+      -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5);
     }
     :root[data-glass='on'] .bottom::after {
-      height: calc(72px + env(safe-area-inset-bottom));
-      --frost-mask: linear-gradient(to bottom, transparent, black 32px);
+      top: 30%;
+      --frost-mask: linear-gradient(to bottom, transparent, black 56px);
       -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
-      -webkit-backdrop-filter: blur(12px) saturate(1.4) brightness(1.04); backdrop-filter: blur(12px) saturate(1.4) brightness(1.04);
+      -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
     }
     /* Lenses: no rim, a soft top highlight, and no blur (Chromium bends the backdrop through --lens;
        other engines get a light frost instead, below). */
@@ -207,7 +208,7 @@
     :root[data-glass='on'] .composer, :root[data-glass='on'] .quick-menu {
       background:
         linear-gradient(to bottom, var(--pill-lens), transparent 60%),
-        color-mix(in srgb, var(--surface) 84%, transparent);
+        color-mix(in srgb, var(--surface) 76%, transparent);
       -webkit-backdrop-filter: var(--lens,) blur(10px) saturate(1.4); backdrop-filter: var(--lens,) blur(10px) saturate(1.4);
     }
     :root[data-glass='on']:not([data-lens='on']) :is(.dock-pill, .composer, .quick-menu) {

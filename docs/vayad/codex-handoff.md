@@ -332,3 +332,7 @@ reserved content area.
 - Currency prefixes matched whole: US$→USD, CA$/C$→CAD, AU$/A$→AUD, S$/SG$→SGD.
 - "Create invoice" from a sheet starts a separate draft: drops cloud id, pending save, origin, the snapshot customer, draft number and reference (earlier cloud draft stays as saved). Seller, payment instructions and presentation are kept.
 - No API/financial contract change. Tests: `line-import.spec.ts` (14, incl. regression for each finding).
+
+### 15 Dec — Progressive frost under the bottom bar (Claude)
+- Owner reference recording: frosted, blurred bar with no line. The frost now covers the whole bar (composer and dock), fading in 40px above the composer: `::before` blur 8px + veil, `::after` blur 22px from 30% down, both with feathered masks. Composer fill 76% surface over the frost. Reduced transparency still turns all of it off.
+- Test: `layout-regression.spec.ts` pins both layers, feathered masks and that the frost starts above the composer.
