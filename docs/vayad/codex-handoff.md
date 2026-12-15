@@ -336,3 +336,8 @@ reserved content area.
 ### 15 Dec — Progressive frost under the bottom bar (Claude)
 - Owner reference recording: frosted, blurred bar with no line. The frost now covers the whole bar (composer and dock), fading in 40px above the composer: `::before` blur 8px + veil, `::after` blur 22px from 30% down, both with feathered masks. Composer fill 76% surface over the frost. Reduced transparency still turns all of it off.
 - Test: `layout-regression.spec.ts` pins both layers, feathered masks and that the frost starts above the composer.
+
+### 15 Dec — Dock press-and-slide; whole-nav glass reverted (Claude)
+- Owner preferred the pill-only glass: `4d9895d` (whole-nav glass bar) reverted in `6c4cda1`.
+- New: press and hold (160ms) or drag (>6px) on the dock and the active pill grows (scale 1.22×1.28), follows the pointer and previews the tab beneath; release selects it. Taps and keyboard unchanged; RTL-aware; clamped at the ends. Position is written to `--drag-x` directly (no per-frame React render), transform-only motion. `shell/useDockScrub.ts`; dock uses `touch-action: none` so touch slides aren't cancelled.
+- Test: `dock-scrub.spec.ts` (hold grows the pill, it tracks the pointer, release selects; tap still works; clamps past the end).

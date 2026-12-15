@@ -148,10 +148,19 @@
   border-radius: var(--radius-pill); background: var(--dock-thumb);
 }
 .lens-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+/* Press and slide (owner direction): held, the pill grows and tracks the finger; released, it springs to the
+   chosen tab and settles back to size. Only transform moves, so sliding stays on the compositor. */
+.dock { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.dock-pill { transition: transform var(--dur-slow) var(--ease-spring); }
+.dock[data-scrub='on'] .dock-thumb { transform: translateX(var(--drag-x, 0px)); transition: transform 110ms var(--ease-out); }
+.dock[data-scrub='on'] .dock-pill { transform: scale(1.22, 1.28); transition-duration: var(--dur-fast); }
+.dock[data-scrub='on'] button[aria-current='page']:not(.is-preview) { color: var(--muted); }
+.dock button.is-preview { color: var(--dock-active); }
+.dock[data-scrub='on'] .is-preview .dock-icon { transform: scale(1.12); }
 .dock button {
   min-width: 44px; min-height: 56px; display: grid; place-items: center; font-size: max(12px, .75rem);
   border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted);
-  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; touch-action: none;
 }
 .dock-icon { display: grid; place-items: center; transition: transform var(--dur-fast) var(--ease-spring); }
 .dock button:active .dock-icon { transform: scale(.82); }
