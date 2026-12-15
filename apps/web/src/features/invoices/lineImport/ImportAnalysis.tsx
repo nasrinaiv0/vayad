@@ -59,7 +59,7 @@ export function ImportAnalysis({rows, start, lines, skipped, unitPriceColumn, so
         onClick={() => { onCreate({clientName: client.trim(), currency, issueDate, termsDays, notes: notes.trim(), lines: [...lines]}); onClose(); }}>
         Create invoice</button></div>}>
     <div className="form-stack analysis">
-      <p className="analysis-privacy"><Icon as={Sparkles} size={15}/>Read on this device. Nothing from your sheet is sent anywhere.</p>
+      <p className="analysis-privacy"><Icon as={Sparkles} size={15}/>Read on this device. Only the line items go to Vayad, to calculate totals; the rest of the sheet stays here.</p>
       <ul className="findings" aria-label="What NasrinAI found">
         <Finding tone="positive">{lines.length} {lines.length === 1 ? 'line item' : 'line items'} ready{skipped ? `, ${skipped} ${skipped === 1 ? 'row' : 'rows'} left out` : ''}.</Finding>
         {totalCheck}

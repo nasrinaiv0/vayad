@@ -1,6 +1,6 @@
 /**
- * NasrinAI sheet analysis. Runs on this device only: it reads the sheet the person chose and never
- * sends it anywhere. It finds invoice details around the line-item table and checks the data; it
+ * NasrinAI sheet analysis. Runs on this device: the sheet itself is never uploaded (only the
+ * chosen line items are later sent to the Vayad service for totals). It finds invoice details around the line-item table and checks the data; it
  * does no money arithmetic (totals come from the Vayad service) and never guesses an ambiguous date.
  */
 import {decimal, looksLikeHeader, TOTAL_ROW, type ImportedLine} from './table';
@@ -82,9 +82,11 @@ export function isoDate(cell: string): string {
   return '';
 }
 
+// Dollar prefixes are matched whole ("US$" must not read as S$, "CA$" not as A$).
 const SYMBOLS: ReadonlyArray<[RegExp, string]> = [
   [/₱|\bPHP\b/i, 'PHP'], [/€|\bEUR\b/i, 'EUR'], [/£|\bGBP\b/i, 'GBP'], [/¥|\bJPY\b/i, 'JPY'], [/₹|\bINR\b/i, 'INR'],
-  [/₩|\bKRW\b/i, 'KRW'], [/\bSGD\b|S\$/i, 'SGD'], [/\bAUD\b|A\$/i, 'AUD'], [/\bCAD\b|C\$/i, 'CAD'], [/\bUSD\b|US\$/i, 'USD'],
+  [/₩|\bKRW\b/i, 'KRW'], [/\bUSD\b|(?<![A-Z])US\$/i, 'USD'], [/\bSGD\b|(?<![A-Z])SG?\$/i, 'SGD'],
+  [/\bAUD\b|(?<![A-Z])AU?\$/i, 'AUD'], [/\bCAD\b|(?<![A-Z])CA?\$/i, 'CAD'],
 ];
 
 function detectCurrency(cells: readonly string[], supported: (code: string) => boolean): {code: string; note: string} {
@@ -102,6 +104,7 @@ function detectCurrency(cells: readonly string[], supported: (code: string) => b
   return {code: top, note: ranked.length > 1 ? 'The sheet mixes currencies; the most common one is suggested.' : ''};
 }
 
+const TAX_OR_BALANCE = /^(vat|tax|sales tax|gst|balance)/i;
 const lastNumber = (row: readonly string[]) => [...row].reverse().map(cell => decimal(cell)).find(value => value !== null) ?? '';
 
 export function analyzeSheet(rows: readonly string[][], start: number, lines: readonly ImportedLine[], unitPriceColumn: number,
@@ -116,8 +119,10 @@ export function analyzeSheet(rows: readonly string[][], start: number, lines: re
       if (TOTAL_ROW.test(label)) {
         tableRows.add(index);
         const value = lastNumber(row);
-        if (/^sub/.test(label)) facts.sheetSubtotal ||= value ?? '';
-        else facts.sheetTotal = value ?? facts.sheetTotal;
+        // Tax rows are not totals, and a balance can already net off payments: only true totals count.
+        if (!value || TAX_OR_BALANCE.test(label)) return;
+        if (/^sub/.test(label)) facts.sheetSubtotal ||= value;
+        else facts.sheetTotal = value; // the last total row (usually the grand total) wins
       }
     }
   });

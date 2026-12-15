@@ -325,3 +325,10 @@ reserved content area.
 - Owner: refraction at 100% by default, adjustable in Settings → Liquid Glass (0–100%, step 5). Stored in `vayad.preferences.refraction`, clamped on read.
 - `useLiquidGlass` scales displacement as `refraction/100 × bezel`; at 0% no filter is emitted and surfaces fall back to frost only. Slider is disabled when Liquid Glass is off.
 - Presentation-only preference; no server contract change. Tests: `liquid-glass.spec.ts` (default 100, 50% halves scale, 0% removes filters, slider persists).
+
+### 15 Dec — NasrinAI import review fixes (Claude)
+- Privacy copy now truthful: the sheet stays on the device; only the chosen line items go to the Vayad totals endpoint.
+- Summary rows: `TOTAL_ROW` covers "Total Amount Due", "Total due", "Grand total (incl. VAT)", "Amount payable", "Net total", "Balance", "Total USD". Sheet total is taken only from total rows (not VAT/tax/balance) and an empty cell never clears it.
+- Currency prefixes matched whole: US$→USD, CA$/C$→CAD, AU$/A$→AUD, S$/SG$→SGD.
+- "Create invoice" from a sheet starts a separate draft: drops cloud id, pending save, origin, the snapshot customer, draft number and reference (earlier cloud draft stays as saved). Seller, payment instructions and presentation are kept.
+- No API/financial contract change. Tests: `line-import.spec.ts` (14, incl. regression for each finding).
