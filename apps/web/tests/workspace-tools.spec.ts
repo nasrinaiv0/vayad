@@ -53,6 +53,8 @@ test('client directory explains how a guest can access private contacts', async 
 test('device export and storage panel never include another account’s draft', async ({page}) => {
   // A previous account on this browser left a draft behind (fictional data).
   await page.addInitScript(() => {
+    localStorage.setItem('vayad.contacts.previous-account', JSON.stringify([{name:'Other contact'}]));
+    localStorage.setItem('vayad.contacts.guest', JSON.stringify([{name:'Current contact'}]));
     localStorage.setItem('vayad.draft.previous-account', JSON.stringify({currency: 'PHP', clientName: 'Someone else', lines: []}));
   });
   await page.goto('/#settings/export');
@@ -63,6 +65,9 @@ test('device export and storage panel never include another account’s draft', 
   const exported = JSON.parse(await readFile(file, 'utf8')) as {data: Record<string, unknown>};
   expect(Object.keys(exported.data)).not.toContain('vayad.draft.previous-account');
   expect(JSON.stringify(exported)).not.toContain('Someone else');
+  expect(exported.data['vayad.contacts.guest']).toContain('Current contact');
+  expect(Object.keys(exported.data)).not.toContain('vayad.contacts.previous-account');
+  expect(JSON.stringify(exported)).not.toContain('Other contact');
 
   await page.goto('/#settings/storage');
   await expect(page.getByText('Nothing about clients or payments is stored on this device.')).toHaveCount(0);
