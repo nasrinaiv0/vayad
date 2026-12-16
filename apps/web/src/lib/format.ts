@@ -2,7 +2,7 @@
    minor units; they are formatted with string arithmetic so no float rounding can occur. */
 
 import {currencyDigits} from './markets';
-import {displayLocale} from './preferences';
+import {displayDateFormat, displayLocale} from './preferences';
 
 const SYMBOL: Readonly<Record<string, string>> = {PHP: '₱', USD: '$', EUR: '€', JPY: '¥'};
 const digitsFor = (currency: string) => currencyDigits(currency) ?? 2;
@@ -103,7 +103,22 @@ function dateFormat(style: 'long' | 'short' | 'month'): Intl.DateTimeFormat {
 export function formatDate(iso: string, style: 'long' | 'short' = 'long'): string {
   const value = new Date(iso.slice(0, 10) + 'T00:00:00Z');
   if (Number.isNaN(value.getTime())) return iso;
-  return dateFormat(style).format(value);
+  return orderedDate(value, style) ?? dateFormat(style).format(value);
+}
+
+/** An explicit day/month/year order; null when the formatting language decides. */
+function orderedDate(value: Date, style: 'long' | 'short'): string | null {
+  const order = displayDateFormat();
+  if (order === 'auto') return null;
+  const day = String(value.getUTCDate());
+  const year = String(value.getUTCFullYear());
+  if (order === 'ymd') {
+    const numeric = String(value.getUTCMonth() + 1).padStart(2, '0') + '-' + day.padStart(2, '0');
+    return style === 'long' ? year + '-' + numeric : numeric;
+  }
+  const month = dateFormat('month').format(value);
+  if (order === 'dmy') return style === 'long' ? `${day} ${month} ${year}` : `${day} ${month}`;
+  return style === 'long' ? `${month} ${day}, ${year}` : `${month} ${day}`;
 }
 
 export function formatMonth(yyyyMm: string): string {

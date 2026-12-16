@@ -55,6 +55,8 @@ function subscribeOnline(onChange: () => void) {
 function focusContent() {
   requestAnimationFrame(() => {
     const main = document.getElementById('content');
+    // An in-page Settings link has already focused its target heading.
+    if (document.activeElement?.matches('.settings-block [id^=sec-title-]')) return;
     main?.scrollTo({top: 0});
     main?.focus({preventScroll: true});
     window.scrollTo(0, 0);

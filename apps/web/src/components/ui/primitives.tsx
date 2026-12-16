@@ -1,4 +1,4 @@
-import {useId, type CSSProperties, type ReactNode} from 'react';
+import {useId, type KeyboardEvent, type CSSProperties, type ReactNode} from 'react';
 import {Search, X} from 'lucide-react';
 import {Icon, type IconType} from './ActionIcons';
 import {avatarHue, initials} from '../../lib/format';
@@ -97,10 +97,22 @@ export function Chips<T extends string>({label, options, value, onChange}: {labe
   </div>;
 }
 
+export function moveRadio(event: KeyboardEvent<HTMLDivElement>) {
+  const step = ['ArrowDown','ArrowRight'].includes(event.key) ? 1 : ['ArrowUp','ArrowLeft'].includes(event.key) ? -1 : 0;
+  if (!step) return;
+  const radios = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role=radio]:enabled')];
+  const current = radios.findIndex(button => button === event.target);
+  if (current < 0) return;
+  event.preventDefault();
+  const next = radios[(current + step + radios.length) % radios.length];
+  next?.focus();
+  next?.click();
+}
+
 export function Segmented<T extends string>({label, options, value, onChange}: {label: string; options: ReadonlyArray<{value: T; label: string}>; value: T; onChange: (value: T) => void}) {
-  return <div className="segmented" role="radiogroup" aria-label={label} style={{'--count': options.length, '--index': Math.max(0, options.findIndex(o => o.value === value))} as CSSProperties}>
+  return <div className="segmented" role="radiogroup" onKeyDown={moveRadio} aria-label={label} style={{'--count': options.length, '--index': Math.max(0, options.findIndex(o => o.value === value))} as CSSProperties}>
     <span className="segmented-thumb" aria-hidden="true"/>
-    {options.map(option => <button type="button" role="radio" key={option.value} aria-checked={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>)}
+    {options.map(option => <button type="button" role="radio" tabIndex={option.value === value ? 0 : -1} key={option.value} aria-checked={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>)}
   </div>;
 }
 

@@ -547,3 +547,13 @@ No separate Claude session is needed. Native builds, hosted identity,
 approved legal copy, live providers, billing, independent acceptance and
 release authorization remain outstanding. The service still runs in
 draft-only mode. The local release review records the commit and artifacts.
+
+## 16 December 2026 · Settings integration for PR #32
+
+Codex integrated 3eef149 with c2cdfdd. Settings retains grouped pages, weather opt-in, profile removal, keyboard support, plan checks on legacy links and grouped controls, and navigation back to the initiating page. Independent code review by settings_review identified disabled-feature, disclosure, focus, privacy, search and pending-write issues. Codex addressed these in the integration. Diagnostics omit the URL. Clearing local data cancels pending writes and warns about contacts. No API, subscription, deployment or schema change.
+
+The local build passed. Of 99 targeted Chromium tests, 98 passed together and the diagnostics test had a locator mismatch. All four final regression checks including diagnostics then passed. Full CI and device checks are tracked separately. Earlier screenshots in the adaptation notes predate account integration.
+
+GitHub [run 49700730488](https://github.com/nasrinaiv0/vayad/actions/runs/49700730488) identified two remaining storage checks. Restored the sign-out disclosure in DataPanels and checked that the scoped storage summary names contacts and bank information. The export test now reads the downloaded JSON to check current contacts are included and another account's contacts and draft are excluded. All 54 tests in the Settings, onboarding hardening and workspace tools suites passed after the fix, as did the production build. The independent follow-up review of 58e90d2 found no blocking issue. Check the latest workflow against the PR head before merge.
+
+Integrated 37b598d's two revised storage assertions with the export checks and restored sign-out notice. All three affected cases passed together, including the storage scope and deletion tests. Codex will check the combined head on GitHub before merging.

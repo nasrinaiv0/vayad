@@ -108,7 +108,7 @@ function Overview({data, newButton, resume, onOpen}: {data: DemoWorkspace; newBu
       {preferences.inAppAlerts && <section className="card list-card upcoming" aria-labelledby="upcoming-title">
         <SectionHeader id="upcoming-title" title="Follow-ups" action={<button type="button" className="link-button" onClick={() => onOpen({view: 'automation'})}>Reminders</button>}/>
         <ul className="plain-list">
-          {overdue.length > 0 && <li><button type="button" className="row" onClick={() => onOpen({view: 'invoices', filter: 'overdue'})}>
+          {preferences.overdueAlerts && overdue.length > 0 && <li><button type="button" className="row" onClick={() => onOpen({view: 'invoices', filter: 'overdue'})}>
             <span className="row-icon ghost"><Icon as={Clock} size={18}/></span>
             <span className="row-main"><strong>Overdue invoices</strong><small>Review {overdue.length} outstanding {overdue.length === 1 ? 'payment' : 'payments'}</small></span>
           </button></li>}
@@ -118,7 +118,7 @@ function Overview({data, newButton, resume, onOpen}: {data: DemoWorkspace; newBu
               <span className="row-main"><strong>{item.step}</strong><small>{item.invoice_number} · {item.client_name} · {formatInstant(item.local, data.timezone)}</small></span>
             </button>
           </li>)}
-          {upcoming.length === 0 && overdue.length === 0 && <li className="muted-note">Nothing needs attention.</li>}
+          {upcoming.length === 0 && !(preferences.overdueAlerts && overdue.length > 0) && <li className="muted-note">Nothing needs attention.</li>}
         </ul>
       </section>}
       <section className="card receivables wide-only-block" aria-labelledby="receivables-title">

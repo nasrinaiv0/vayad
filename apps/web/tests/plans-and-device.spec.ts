@@ -288,3 +288,31 @@ test('logging out while the file picker is open cancels access to the previous d
   await page.waitForTimeout(200);
   expect(await page.evaluate(()=>(window as unknown as {saved:boolean}).saved)).toBe(false);
 });
+
+test('Free grouped Settings keep cloud, provider and backup tools gated', async ({page}) => {
+  const {login, requests} = await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  for (const id of ['data', 'invoice-defaults', 'help-about']) {
+    await page.goto('/#settings/' + id);
+    await expect(page.locator('.panel-body')).toBeVisible();
+    await expect(page.locator('#sec-title-backup, #sec-title-sync, #sec-title-report, #sec-title-status, #sec-title-contact, #sec-title-branding, #sec-title-methods')).toHaveCount(0);
+  }
+  await page.goto('/#settings/theme');
+  await expect(page.getByRole('switch', {name:'Local weather'})).toBeVisible();
+  await page.goto('/#settings/profile');
+  await expect(page.getByRole('button',{name:'Remove from this device'})).toBeVisible();
+  expect(requests).toEqual([]);
+});
+
+test('personal settings do not offer switches limited to the demo dashboard',async ({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#settings/notifications');
+  await expect(page.getByText('Push alerts are unavailable.')).toBeVisible();
+  await expect(page.getByRole('switch')).toHaveCount(0);
+  await page.goto('/#settings/invoice-defaults');
+  await expect(page.getByRole('heading',{name:'Invoice defaults'})).toBeVisible();
+  await expect(page.getByRole('switch',{name:'Show outstanding balances'})).toHaveCount(0);
+});
