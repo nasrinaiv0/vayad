@@ -271,9 +271,18 @@ def _premium(request: Request) -> bool:
     return bool(user and user.premium)
 
 
-@app.get("/api/v1/capabilities", operation_id="getCapabilities")
+@app.get("/api/v1/capabilities", operation_id="getCapabilities",
+         responses={401: {"description": "The requested workspace session could not be verified"}})
 def capabilities(request: Request) -> Capabilities:
     """Report deployment availability; premium_designs reflects the caller's verified plan, if any."""
+    # An anonymous health check has no plan. Never turn a failed membership lookup
+    # for a supplied session into a successful Free response.
+    if "authorization" in request.headers or "x-vayad-workspace" in request.headers:
+        auth.require_session(request, auth.principal(request))
+    return _deployment_capabilities(request)
+
+
+def _deployment_capabilities(request: Request) -> Capabilities:
     verified_identity = (request.app.state.jwt_config is not None
                          and request.app.state.membership_resolver is not None)
     return Capabilities(mode="draft-only", issuance=False, email_live=False, payments_live=False,
@@ -293,7 +302,7 @@ def settings_status(request: Request) -> SettingsStatus:
     """Report deployment availability. Account connection records are private."""
     mail = configured_providers() if request.app.state.jwt_config is not None else frozenset()
     return SettingsStatus(
-        capabilities=capabilities(request),
+        capabilities=_deployment_capabilities(request),
         automation_mode="preview-only",
         providers=[
             SettingsProvider(id="gmail", kind="email", connection_available="gmail" in mail),

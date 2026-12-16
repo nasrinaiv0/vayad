@@ -5365,6 +5365,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "The requested workspace session could not be verified"
           }
         },
         "summary": "Capabilities"

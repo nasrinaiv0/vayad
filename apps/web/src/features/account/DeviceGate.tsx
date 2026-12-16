@@ -19,20 +19,18 @@ export function DeviceGate({owner,children}:{owner:string;children:ReactNode}) {
   // A slot check only authorizes the identity and tier it actually checked.
   const [check, setCheck] = useState<{owner:string; paid:boolean; status:Decision}>();
   useEffect(()=>{
-    if (!ready || !planKnown || fixtureWorkspace) return;
+    if (fixtureWorkspace) return;
+    if (!ready || !planKnown) { setCheck(undefined); return; }
     let current=true;
     void deviceSlot(owner,paid).then(ok=>{if(current) setCheck({owner,paid,status:ok?'ready':'full'});})
       .catch(()=>{if(current) setCheck({owner,paid,status:'unavailable'});});
     return ()=>{current=false;};
   },[owner,paid,ready,planKnown]);
   if (fixtureWorkspace) return children;
-  // Keep this identity's last decision while its plan is rechecked, so a background refresh (or one that
-  // fails offline) never unmounts the open workspace. A real downgrade still re-decides once it is known.
-  const mine = check?.owner === owner ? check : undefined;
-  const settled = mine && (!planKnown || mine.paid === paid) ? mine.status : undefined;
-  if (settled === 'ready' || (ready && mine?.status === 'ready')) return children;
+  const settled = check?.owner === owner && check.paid === paid ? check.status : undefined;
+  if (ready && planKnown && settled === 'ready') return children;
   if (!ready || (planKnown && !settled)) return <Boot/>;
-  const planFailed = !planKnown && !mine;
+  const planFailed = !planKnown;
   return <main className="access-retry">
     <img src="/fox/working.webp" width="128" height="128" alt=""/>
     {planFailed ? <p role="alert">We couldn’t check your plan. Check your connection, then try again.</p> :

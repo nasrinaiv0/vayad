@@ -194,6 +194,7 @@ test('a failed plan check never shows a paid account the Free device limit or cl
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   await page.waitForTimeout(500);
   await expect(page.locator('.app-header')).toBeVisible();
+  await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
   await expect(page.getByText(/Device limit reached/i)).toHaveCount(0);
   // Starting up while the plan cannot be checked explains that, instead of claiming the Free limit.
   await page.reload();
@@ -202,6 +203,32 @@ test('a failed plan check never shows a paid account the Free device limit or cl
   await page.unroute('**/api/v1/capabilities');
   await page.getByRole('button',{name:'Try again'}).click();
   await expect(page.locator('.app-header')).toBeVisible();
+});
+
+test('a denied session locks the current workspace until a verified retry',async ({page})=>{
+  const {login}=await prepare(page,true);
+  await login();
+  await page.getByText('Skip for now').click();
+  await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
+  await page.route('**/api/v1/capabilities',r=>r.fulfill({status:401,json:{detail:'Verified session required'}}));
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible();
+  await expect(page.locator('.app-header')).toHaveCount(0);
+  await expect(page.getByText(/Device limit reached/i)).toHaveCount(0);
+  await page.unroute('**/api/v1/capabilities');
+  await page.getByRole('button',{name:'Try again'}).click();
+  await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
+});
+
+test('a malformed plan response cannot claim a device slot',async ({page})=>{
+  const {login}=await prepare(page);
+  await page.route('**/api/v1/capabilities',async r=>{
+    const response=await r.fetch();
+    await r.fulfill({response,json:{...await response.json(),premium_designs:'false'}});
+  });
+  await login();
+  await expect(page.getByText(/couldn’t check your plan/)).toBeVisible();
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
 });
 
 test('paid generally allows three separate identities and never a fourth',async ({page})=>{

@@ -8,6 +8,14 @@ An authenticated Free account gets a device draft, local contacts, standard invo
 
 The server requires verified active membership and an unexpired entitlement for paid actions. Browser profiles and token metadata cannot grant a plan. Free users retain account security and privacy requests. Invoice totals and PDF creation still require a connection. Download a copy before signing out.
 
+## Follow-up to PR #33
+
+Codex added the saved-draft archive, refreshed action icons and a short-screen regression test. The web and Apple clients now send a verified session for invoice calculations. The quotation and totals endpoints reject unsigned requests. The old sample PDF and template fixtures run only in local test mode.
+
+At startup, the account gate waits for a valid plan report before assigning a device slot. An offline refresh keeps the current editor available. A rejected session locks the workspace. Account-specific capability requests can return HTTP 401 even though the public service status page is available.
+
+For release testing, exercise Free and paid accounts separately. Verify a failed startup check, retry after connectivity returns, background refresh, plan expiry, revocation and logout during a file save. Review the current OpenAPI contract with clients before rolling out authenticated calculations. Earlier apps that send unsigned requests need an update.
+
 ## Release checks
 
 - Verify the Apple Services ID, authorized site, exact Supabase callback, production return URL, current client secret and the native Apple capability. Exercise both email relay choices and cancellation on a signed device.

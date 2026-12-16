@@ -30,25 +30,21 @@ struct AccountService: Sendable {
         let user: Person
     }
 
-    /// Only a literal boolean in the personal role/entitlement response can enable paid controls.
+    /// The same authenticated capabilities response decides both web and native access.
     private struct Access: Decodable {
-        let enabled: Bool
-        init(from decoder: Decoder) throws {
-            var pair = try decoder.unkeyedContainer()
-            let role = try pair.decode(String.self)
-            let paid = try pair.decode(Bool.self)
-            enabled = role == "owner" && paid && pair.isAtEnd
-        }
+        let verified_identity: Bool
+        let premium_designs: Bool
     }
 
-    static func subscriber(_ raw: Data) -> Bool {
-        raw.count <= 128 && (try? JSONDecoder().decode(Access.self, from:raw))?.enabled == true
+    static func subscription(_ data: Data) throws -> Bool {
+        let report = try JSONDecoder().decode(Access.self, from:data)
+        guard report.verified_identity else { throw APIError.decoding }
+        return report.premium_designs
     }
 
-    func subscribed(_ grant: Grant) async -> Bool {
-        guard let data = try? await request("/rest/v1/rpc/verify_workspace_access", token:grant.access_token,
-                                              body:["requested_workspace":"personal"]) else { return false }
-        return Self.subscriber(data)
+    func subscribed(_ grant: Grant) async throws -> Bool {
+        let data = try await Self.workspace("/api/v1/capabilities", grant:grant)
+        return try Self.subscription(data)
     }
 
     func validate(_ grant: Grant) async throws -> Grant {
@@ -168,7 +164,18 @@ final class NativeAccount {
         guard !checking, let current = grant, Date().timeIntervalSince(checkedAt ?? .distantPast) > 60 else { return }
         checking = true
         defer { checking = false }
-        let paid = await service.subscribed(current)
+        let paid: Bool
+        do {
+            paid = try await service.subscribed(current)
+        } catch {
+            guard !Task.isCancelled, grant?.access_token == current.access_token else { return }
+            if let reason = error as? APIError, reason == .server(401) || reason == .server(403) {
+                logout()
+                message = "Your session needs verification. Sign in again."
+            }
+            // A temporary failure must not end an open session or claim a Free slot.
+            return
+        }
         guard !Task.isCancelled, grant?.access_token == current.access_token else { return }
         checkedAt = Date()
         guard slots.reserve(current.user.id, paid:paid) else {
@@ -194,15 +201,17 @@ final class NativeAccount {
     private(set) var grant: AccountService.Grant?
     private(set) var draft: DraftStore?
     private var pending: AccountService.Grant?
+    private var awaitingPlan: AccountService.Grant?
     private var expiry: Task<Void,Never>?
     private(set) var codeEmail: String?
     private(set) var busy = false
     var message = ""
     var needsFactor: Bool { pending != nil }
+    var needsPlan: Bool { awaitingPlan != nil }
     private var generation = UUID()
 
     func authenticate(_ path: String, body: [String:String]) async {
-        guard !busy, grant == nil, pending == nil || body["code"] != nil else { return }
+        guard !busy, grant == nil, awaitingPlan == nil, pending == nil || body["code"] != nil else { return }
         let attempt = generation
         busy = true
         message = ""
@@ -226,10 +235,33 @@ final class NativeAccount {
                 }
             }
             guard generation == attempt else { return }
-            let paid = await service.subscribed(result)
-            guard generation == attempt else { return }
+            pending = nil
+            codeEmail = nil
+            awaitingPlan = result
+            expiry = Task { [weak self] in
+                do { try await Task.sleep(for:.seconds(result.expires_in)) } catch { return }
+                if self?.generation == attempt { self?.logout() }
+            }
+            await openWorkspace(result, attempt:attempt)
+        } catch {
+            if generation == attempt { message = "Couldn’t sign in. Check your connection or try another sign-in method." }
+        }
+    }
+
+    func retryPlan() async {
+        guard let result = awaitingPlan, !busy else { return }
+        let attempt = generation
+        busy = true
+        message = ""
+        defer { if generation == attempt { busy = false } }
+        await openWorkspace(result, attempt:attempt)
+    }
+
+    private func openWorkspace(_ result: AccountService.Grant, attempt: UUID) async {
+        do {
+            let paid = try await service.subscribed(result)
+            guard generation == attempt, !Task.isCancelled else { return }
             guard slots.reserve(result.user.id, paid:paid) else {
-                pending = result
                 logout()
                 message = paid ? "Premium allows three accounts on this device. Remove an account first."
                     : "Free allows one account on this device. Sign in with the first account or remove it in Your account."
@@ -237,21 +269,22 @@ final class NativeAccount {
             }
             premium = paid
             checkedAt = Date()
-            pending = nil
-            codeEmail = nil
+            awaitingPlan = nil
             draft = DraftStore(grant:result)
             grant = result
-            expiry = Task { [weak self] in
-                do { try await Task.sleep(for:.seconds(result.expires_in)) } catch { return }
-                if self?.generation == attempt { self?.logout() }
-            }
         } catch {
-            if generation == attempt { message = "Couldn’t sign in. Check your connection or try another sign-in method." }
+            guard generation == attempt else { return }
+            if let reason = error as? APIError, reason == .server(401) || reason == .server(403) {
+                logout()
+                message = "Your session needs verification. Sign in again."
+            } else {
+                message = "We couldn’t check your plan. Check your connection and try again."
+            }
         }
     }
 
     func logout() {
-        let token = (grant ?? pending)?.access_token
+        let token = (grant ?? awaitingPlan ?? pending)?.access_token
         generation = UUID()
         premium = false
         checkedAt = nil
@@ -261,6 +294,7 @@ final class NativeAccount {
         draft = nil
         grant = nil
         pending = nil
+        awaitingPlan = nil
         codeEmail = nil
         message = ""
         busy = false

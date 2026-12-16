@@ -9,6 +9,17 @@ from services.api.main import app
 from services.api.tests.test_domain_security import _keys, token
 
 
+def test_requested_session_must_not_fall_back_to_anonymous_capabilities(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("VAYAD_BROWSER_TEST", raising=False)
+    monkeypatch.setattr(auth, "verify", lambda *_: None)
+    client = TestClient(app, base_url="https://localhost")
+    assert client.get("/api/v1/capabilities").json()["premium_designs"] is False
+    for credentials in ({"Authorization": "Bearer test"}, {"X-Vayad-Workspace": "personal"},
+                        {"Authorization": "Bearer test", "X-Vayad-Workspace": "personal"}):
+        response = client.get("/api/v1/capabilities", headers=credentials)
+        assert response.status_code == 401 and "premium_designs" not in response.json()
+
+
 @pytest.mark.parametrize("endpoint", ["quote", "invoice-totals"])
 def test_calculations_require_a_verified_account_but_no_plan(
     endpoint: str, monkeypatch: pytest.MonkeyPatch,
