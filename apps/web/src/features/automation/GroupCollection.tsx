@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import {CollectionMap, type ClientIntent} from './CollectionMap';
 import {MailPrompt} from '../mail/MailPrompt';
 import {CalendarClock, CheckCheck, FolderOpen, GitBranch, Mail, Phone, ReceiptText, Users, type LucideIcon} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
@@ -12,7 +13,7 @@ import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, membershi
 import {ClientHistory, Matches, SavedWorkflows} from './WorkspaceControls';
 
 export type Draft = {rule:Rule; scope:Scope; connection_id:string|null};
-type Node = {title:string; hint:string; icon:LucideIcon; kind:'folders'|'schedule'|'clients'|'send'|'decision'|'records'|'finish'|'sms'; index?:number};
+type Node = {title:string; hint:string; icon:LucideIcon; kind:'folders'|'schedule'|'clients'|'send'|'decision'|'records'|'finish'|'sms'; index?:number; clientIntent?:ClientIntent};
 const timing = ['3 days before','On the due date','7 days after','30 days after'];
 
 export function GroupCollection({owner}:{owner:string|null}) {
@@ -78,40 +79,42 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
     <span><Icon as={item.icon} size={19}/></span>
     <span><strong>{item.title}</strong><small>{item.hint}</small></span>
   </button>;
-  const send = (i:number) => {
+  const send = (i:number):Node => {
     const step = rule.steps[i]!;
     const action = step.clauses?.[0]?.then ?? step.otherwise;
-    return node({title:step.name,kind:'send',index:i,icon:Mail,
-      hint:timing[i]+' · '+step.schedule.local_time+' · '+ACTIONS.find(a=>a.value===action)?.label});
+    return {title:step.name,kind:'send',index:i,icon:Mail,
+      hint:timing[i]+' · '+step.schedule.local_time+' · '+ACTIONS.find(a=>a.value===action)?.label};
+  };
+  const review = () => {
+    const preview = document.getElementById('group-preview');
+    preview?.focus({preventScroll:true});
+    preview?.scrollIntoView({block:'start'});
   };
   return <div className="collection-layout">
     <div className="flow-canvas">
       <div className="flow-title"><h2>{rule.name}</h2><Badge tone="accent">{!writable?'Read only':member && sandbox?'Sandbox':'Preview only'}</Badge></div>
-      <p>{!member?'Select a step to edit this schedule.':member.name+' · '+(dirty?'Unsaved edits':'Review the schedule below.')} No live messages are sent.</p>
       {failure && <ErrorState message={failure} onRetry={()=>retry(attempt+1)}/>}
-      <div className="jump-to-preview"><button type="button" className="link-button" onClick={()=>{
-        document.getElementById('group-preview')?.focus();
-        document.getElementById('group-preview')?.scrollIntoView({block:'start'});
-      }}>Jump to schedule and dry run</button></div>
-      <div className="flow-path" inert={saving}>
-        {node({title:'Invoice folders',kind:'folders',icon:FolderOpen,hint:scope.all_folders?'All folders':scope.folder_ids?.length?scope.folder_ids.length+' selected':'Choose the invoices to include'})}
-        {node({title:'Find invoices due in three days',kind:'schedule',icon:CalendarClock,hint:rule.timezone+' · '+rule.steps[0]!.schedule.local_time})}
-        {node({title:'Choose clients',kind:'clients',icon:Users,hint:scope.all_clients?'All eligible clients':scope.client_ids?.length || scope.client_group_ids?.length?
-          (scope.client_ids?.length??0)+' clients · '+(scope.client_group_ids?.length??0)+' groups':'Individual clients or groups'})}
-        {send(0)}
-        {node({title:'Paid or responded?',kind:'decision',icon:GitBranch,hint:'Check verified payment and recorded replies'})}
-        <div className="flow-branches">
-          <div><b>Yes</b>{node({title:'Finish or review',kind:'finish',icon:CheckCheck,hint:'Verify settlement or review the reply'})}</div>
-          <div><b>No recorded reply</b>{send(1)}{send(2)}
-            {node({title:'Day 7 profile',kind:'records',icon:ReceiptText,index:7,hint:'View recorded activity'})}
-            {send(3)}
-            {node({title:'Day 30 profile',kind:'records',icon:ReceiptText,index:30,hint:'View recorded activity'})}
-            {node({title:'No response after three attempts?',kind:'sms',icon:Phone,hint:'Owner SMS unavailable'})}
-          </div>
-        </div>
-      </div>
+      <CollectionMap rule={rule} scope={scope} options={options} busy={saving}
+        folders={()=>edit({title:'Invoice folders',kind:'folders',icon:FolderOpen,hint:''})}
+        reminder={index=>edit(index===0 ? {title:'3 days before',kind:'schedule',icon:CalendarClock,hint:''}:send(index))}
+        clients={clientIntent=>edit({title:clientIntent==='groups'?'Choose groups':'Choose clients',kind:'clients',icon:Users,hint:'',clientIntent})}
+        review={review}/>
+      <p className="map-note">{member && dirty && 'Unsaved edits · '}No live messages are sent.</p>
     </div>
     <aside id="group-preview" tabIndex={-1} className="flow-preview" aria-label="Test this workflow">
+      <section className="card map-follow-up" inert={saving}>
+        <h3>Follow-up rules</h3>
+        <p>Full payment stops reminders. Replies and disputes need review.</p>
+        {node({title:'Paid or responded?',kind:'decision',icon:GitBranch,hint:'Check the balance and limit reminders'})}
+        {node(send(3))}
+        <details>
+          <summary>Activity and delivery</summary>
+          {node({title:'Finish or review',kind:'finish',icon:CheckCheck,hint:'Settlement and reply checks'})}
+          {node({title:'Day 7 profile',kind:'records',icon:ReceiptText,index:7,hint:'View recorded activity'})}
+          {node({title:'Day 30 profile',kind:'records',icon:ReceiptText,index:30,hint:'View recorded activity'})}
+          {node({title:'No response after three attempts?',kind:'sms',icon:Phone,hint:'Owner SMS unavailable'})}
+        </details>
+      </section>
       {member?.manage && <MailPrompt member={member}/>}
       {member?.manage && sandbox && <SavedWorkflows onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
       {member?.manage && <Matches member={member} scope={scope} zone={rule.timezone} key={JSON.stringify(scope)+rule.timezone}/>}
@@ -135,7 +138,8 @@ function Selector({label,choices,selected,change}:{label:string;choices:Choice[]
 function NodeEditor({item,draft,options,member,close,save}:{
   item:Node;draft:Draft;options:Options;member:Membership|undefined;close:()=>void;save:(next:Draft)=>void;
 }) {
-  const [value,setValue] = useState(draft);
+  const [value,setValue] = useState<Draft>(()=> item.clientIntent==='all' && (!member || member.manage) ?
+    {...draft,scope:{...draft.scope,all_clients:true,client_ids:[],client_group_ids:[]}} : draft);
   const {rule,scope} = value;
   const index = item.index ?? 0;
   const step = rule.steps[index];
@@ -144,6 +148,8 @@ function NodeEditor({item,draft,options,member,close,save}:{
   const setStep = (patch:Partial<Rule['steps'][number]>) =>
     setRule({steps:rule.steps.map((s,i)=> i===index ? {...s,...patch}:s)});
   const select = (patch:Partial<Scope>) => setValue({...value,scope:{...scope,...patch}});
+  const people = <Selector label="Clients" choices={options.clients} selected={scope.client_ids??[]} change={client_ids=>select({client_ids})}/>;
+  const groups = <Selector label="Client groups" choices={options.groups} selected={scope.client_group_ids??[]} change={client_group_ids=>select({client_group_ids})}/>;
   return <Dialog open title={item.title} onClose={close} size="md">
     <form className="form-stack" onSubmit={e=>{e.preventDefault(); if (editable) {save(value);close();}}}>
       <fieldset className="node-fields" disabled={!editable && item.kind !== 'records'}>
@@ -153,15 +159,16 @@ function NodeEditor({item,draft,options,member,close,save}:{
           {!scope.all_folders && <Selector label="Folders" choices={options.folders} selected={scope.folder_ids??[]} change={folder_ids=>select({folder_ids})}/>}
         </>}
         {item.kind==='clients' && <>
-          <p>Invoices matched through more than one group are counted once.</p>
+          <p>{item.clientIntent==='groups' ? 'Select groups to include their clients. Each invoice is counted once.' :
+            'Choose who to include. Each invoice is counted once.'}</p>
           <label><input type="checkbox" checked={scope.all_clients} onChange={e=>select({all_clients:e.target.checked,client_ids:[],client_group_ids:[]})}/> All eligible clients</label>
           {!scope.all_clients && <>
-            <Selector label="Clients" choices={options.clients} selected={scope.client_ids??[]} change={client_ids=>select({client_ids})}/>
-            <Selector label="Client groups" choices={options.groups} selected={scope.client_group_ids??[]} change={client_group_ids=>select({client_group_ids})}/>
+            {item.clientIntent==='groups' ? groups : people}
+            {item.clientIntent==='groups' ? people : groups}
           </>}
         </>}
         {item.kind==='schedule' && <>
-          <p>Preview the reminder in local time. Daylight saving changes are included.</p>
+          <p>Set the first reminder and the time zone used by all steps.</p>
           <label className="field">Workflow name<input required maxLength={80} pattern=".*\S.*" value={rule.name} onChange={e=>setRule({name:e.target.value})}/></label>
           <label className="field">Time zone<select value={rule.timezone} onChange={e=>setRule({timezone:e.target.value})}>
             {Array.from(new Set([...ZONES,rule.timezone,...(Intl.supportedValuesOf?.('timeZone') ?? [])])).map(z=><option key={z}>{z}</option>)}
@@ -169,9 +176,11 @@ function NodeEditor({item,draft,options,member,close,save}:{
           <label className="field">Courtesy reminder time<input type="time" required value={step!.schedule.local_time} onChange={e=>setStep({schedule:{...step!.schedule,local_time:e.target.value}})}/></label>
           <label><input type="checkbox" checked={rule.policy.business_days_only} onChange={e=>setRule({policy:{...rule.policy,business_days_only:e.target.checked}})}/> Business days only</label>
         </>}
-        {item.kind==='send' && step && <>
-          <p>{timing[index]} · {rule.timezone}. This step follows the saved rule conditions.</p>
-          <label className="field">Local time<input required type="time" value={step.schedule.local_time} onChange={e=>setStep({schedule:{...step.schedule,local_time:e.target.value}})}/></label>
+        {(item.kind==='send' || item.kind==='schedule') && step && <>
+          {item.kind==='send' && <>
+            <p>{timing[index]} · {rule.timezone}. This step follows the saved rule conditions.</p>
+            <label className="field">Local time<input required type="time" value={step.schedule.local_time} onChange={e=>setStep({schedule:{...step.schedule,local_time:e.target.value}})}/></label>
+          </>}
           {step.clauses?.map((clause,n)=><label className="field" key={n}>Action for match {n+1}
             <select value={clause.then} onChange={e=>setStep({clauses:(step.clauses??[]).map((c,i)=>i===n?{...c,then:ACTIONS.find(a=>a.value===e.target.value)!.value}:c)})}>
               {ACTIONS.map(a=><option key={a.value} value={a.value}>{a.label}</option>)}

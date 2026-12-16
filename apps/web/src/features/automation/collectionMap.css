@@ -1,0 +1,43 @@
+.flow-canvas .collection-map {
+  width:min(100%,480px); margin-inline:auto; display:grid; grid-template-columns:minmax(0,1fr);
+  justify-items:center; align-items:stretch; gap:0; padding:14px 0 0;
+}
+.collection-map .map-wires {
+  display:block; height:24px; width:100%; color:color-mix(in srgb,var(--text-2) 49%,transparent);
+  overflow:visible; fill:none; stroke:currentColor; stroke-width:1.4; pointer-events:none;
+}
+.map-wires.join { transform:scaleY(-1); }
+.map-timing, .map-clients { display:grid; width:100%; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
+.collection-map button:not(.map-continue) {
+  display:flex; align-items:center; justify-content:center; flex-direction:column; gap:4px; min-width:0;
+  padding:10px 4px; margin-inline:4px; border:0; border-radius:16px; background:var(--surface);
+  color:var(--text); font-size:.84rem; font-weight:650; line-height:1.24; text-align:center;
+  transition:transform var(--dur-fast) var(--ease-out),background-color var(--dur) var(--ease-out);
+}
+.flow-canvas .map-source:not(.map-continue) {
+  max-width:91%; min-height:53px; flex-direction:row; padding:9px 16px; gap:10px; font-size:.94rem;
+}
+.map-source span { min-width:0; overflow-wrap:anywhere; }
+.map-source svg,.map-clients svg,.map-timing svg { color:var(--accent-text); flex:none; }
+.map-timing :first-child svg { color:var(--info); }
+.map-timing :last-child svg { color:var(--warning); }
+.map-timing button strong { font-weight:660; }
+.map-timing button small { font-size:.8rem; font-variant-numeric:tabular-nums; color:var(--text-2); font-weight:500; }
+.map-timing button svg { margin-block-end:2px; }
+.map-clients button { min-height:65px; }
+.map-avatar { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; color:var(--accent-text);
+  background:color-mix(in srgb,var(--accent) 14%,transparent); font-weight:730; }
+.map-client-name { max-width:100%; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+.collection-map .map-continue { width:min(70%,200px); min-height:46px; }
+@media (hover:hover) {
+  .collection-map button:not(.map-continue):hover { background:color-mix(in srgb,var(--accent) 9%,var(--surface)); }
+}
+.collection-map button:not(.map-continue):active { transform:scale(.96); }
+@media(max-width:380px) {
+  .collection-map button:not(.map-continue) { margin-inline:3px; font-size:.79rem; }
+  .collection-map .map-wires { height:21px; }
+}
+@media (forced-colors:active) {
+  .collection-map .map-wires { color:CanvasText; }
+  .collection-map button { border:1px solid ButtonText; }
+}
