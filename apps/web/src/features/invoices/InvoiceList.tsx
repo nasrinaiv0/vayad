@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState, type RefObject} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {ArrowDownUp, ChevronDown, Copy, EllipsisVertical, Eye, FileText, Plus, Share2} from 'lucide-react';
-import {EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, SearchField} from '../../components/ui/primitives';
+import {Archive, ArchiveRestore, ArrowDownUp, ChevronDown, Copy, EllipsisVertical, Eye, FileText, Plus, Share2} from 'lucide-react';
+import {EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, SearchField, Segmented} from '../../components/ui/primitives';
 import {addDays, type Draft} from '../../lib/draft';
 import {draftFailure, loadLatestDraft} from '../../lib/cloudDrafts';
 import {displayLocale} from '../../lib/preferences';
@@ -10,7 +10,7 @@ import {useMediaQuery, WIDE} from '../../lib/media';
 import {usePreferences, type InvoiceRange} from '../../lib/preferences';
 import {navigate, type InvoiceFilter, type Route} from '../../lib/router';
 import {useWorkspaceData, type DemoInvoice} from '../../lib/workspace';
-import {useSavedDrafts, type SavedDraft} from '../account/privateWorkspace';
+import {setDraftArchived, useSavedDrafts, type DraftFolder, type SavedDraft} from '../account/privateWorkspace';
 import {ShareDialog} from '../share/ShareDialog';
 import {useToast} from '../../components/ui/Toast';
 import {invoiceShareText, paperFor} from './InvoiceDetail';
@@ -70,16 +70,49 @@ export function InvoiceList({demoActive, user, onNewInvoice, onOpen, onOpenSaved
   </section>;
 }
 
-function SavedDrafts({user, onOpenSaved}: {user: User; onOpenSaved: (draft: SavedDraft, complete: Draft | null) => void}) {
+interface SavedProps {user: User; onOpenSaved: (draft: SavedDraft, complete: Draft | null) => void}
+
+function SavedDrafts(props: SavedProps) {
+  const [folder, setFolder] = useState<DraftFolder>('active');
+  return <section className="card list-card draft-folders" aria-labelledby="saved-title">
+    <h2 id="saved-title" className="block-title">Saved private drafts</h2>
+    <Segmented<DraftFolder> label="Saved draft folder" value={folder} onChange={setFolder}
+      options={[{value:'active',label:'Active'},{value:'archived',label:'Archived'}]}/>
+    <SavedDraftRows key={folder} folder={folder} {...props}/>
+  </section>;
+}
+
+function SavedDraftRows({user, onOpenSaved, folder}: SavedProps & {folder: DraftFolder}) {
   const {capabilities, state, retry} = useWorkspaceData();
+  const archived = folder === 'archived';
+  const toast = useToast();
   const completeEnabled = capabilities?.complete_drafts_configured === true;
   const [refresh, setRefresh] = useState(0);
   const [pages, setPages] = useState(1);
-  const saved = useSavedDrafts(capabilities ? user : null, refresh, completeEnabled, pages);
+  const saved = useSavedDrafts(capabilities ? user : null, refresh, completeEnabled, pages, folder);
   const [opening, setOpening] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [message, setMessage] = useState('');
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), [user.id]);
+  async function move(row: SavedDraft) {
+    if (!capabilities || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setMoving(true);
+    setMessage('');
+    try {
+      await setDraftArchived(user.id, row.id, !archived, controller.signal);
+      if (controller.signal.aborted) return;
+      toast(archived ? 'Draft restored' : 'Draft archived. Schedules stay unchanged.');
+      setRefresh(n => n + 1);
+    } catch {
+      if (!controller.signal.aborted) setMessage(archived ? 'Could not restore this draft. Try again.' : 'Could not archive this draft. Try again.');
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setMoving(false);
+    }
+  }
   async function open(row: SavedDraft) {
     if (!capabilities || request.current) return;
     if (!completeEnabled) { onOpenSaved(row, null); return; }
@@ -97,26 +130,29 @@ function SavedDrafts({user, onOpenSaved}: {user: User; onOpenSaved: (draft: Save
       if (!controller.signal.aborted) setOpening(false);
     }
   }
-  if (!capabilities) return <section className="card list-card" aria-label="Saved private drafts">
-    {state.status === 'loading' ? <RowsSkeleton rows={2} shape="tile"/> :
-      <ErrorState message="Could not verify private draft storage." onRetry={retry}/>}
-  </section>;
+  if (!capabilities) return state.status === 'loading' ? <RowsSkeleton rows={2} shape="tile"/> :
+    <ErrorState message="Could not verify private draft storage." onRetry={retry}/>;
   if (saved.status === 'idle') return null;
-  return <section className="card list-card" aria-labelledby="saved-title" aria-busy={saved.status === 'loading'}>
-    <h2 id="saved-title" className="block-title">Saved private drafts</h2>
+  return <div aria-busy={saved.status === 'loading' || moving}>
     {saved.status === 'loading' && <RowsSkeleton rows={2} shape="tile"/>}
     {saved.status === 'error' && <ErrorState message="Your saved drafts could not be loaded." onRetry={() => setRefresh(n => n + 1)}/>}
-    {saved.status === 'ready' && (saved.rows.length === 0 ? <p className="muted-note">No saved drafts yet.</p> :
-      <ul className="rows">{saved.rows.map(row => <li key={row.id} className="row-item"><button type="button" className="row" disabled={opening} onClick={() => void open(row)}>
+    {saved.status === 'ready' && (saved.rows.length === 0 ? <p className="muted-note">{saved.hasMore ? 'No current drafts on this page.' : archived ? 'No archived drafts.' : 'No saved drafts yet.'}</p> :
+      <ul className="rows">{saved.rows.map(row => <li key={row.id} className="row-item"><button type="button" className="row" disabled={opening || moving} onClick={() => void open(row)}>
         <span className="row-icon"><Icon as={FileText} size={18}/></span>
         <span className="row-main"><strong>{row.currency} draft · {row.items.length} {row.items.length === 1 ? 'item' : 'items'}</strong><small>{new Date(row.created_at).toLocaleString(displayLocale())}{row.complete ? '' : ' · Incomplete legacy record'}</small></span>
-      </button></li>)}</ul>)}
+      </button>
+        <button type="button" className="icon-button" title={archived ? 'Restore draft' : 'Archive draft'}
+          aria-label={`${archived ? 'Restore' : 'Archive'} draft in ${row.currency} from ${new Date(row.created_at).toLocaleString(displayLocale())}`}
+          disabled={opening || moving} onClick={()=>void move(row)}>
+          <Icon as={archived ? ArchiveRestore : Archive} size={19}/>
+        </button>
+      </li>)}</ul>)}
     {saved.status === 'ready' && saved.hasMore && <div className="button-row">
-      <button type="button" className="button secondary" disabled={opening} onClick={() => setPages(n => n + 1)}>Load older drafts</button>
+      <button type="button" className="button secondary" disabled={opening || moving} onClick={() => setPages(n => n + 1)}>Load older drafts</button>
     </div>}
     {opening && <p role="status" className="field-hint">Opening saved draft…</p>}
     {message && <p role="alert" className="inline-error">{message}</p>}
-  </section>;
+  </div>;
 }
 
 function DemoInvoices({invoices, asOf, seller, onOpen, filter = 'all', position}: ListNavigation & {invoices: DemoInvoice[]; asOf: string; seller: string; onOpen: (route: Route) => void}) {

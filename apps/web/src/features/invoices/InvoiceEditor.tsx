@@ -441,8 +441,8 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
         <button type="button" className="button danger" disabled={saving} onClick={() => void run('delete')}>Confirm deletion</button>
       </div>
     </div>}
-    {!revisionNotice && <p role="status" className="field-hint draft-save-state">
+    {!revisionNotice && <div role="status" className="field-hint draft-save-state">
       {saved && <FoxChase moment="success"/>}{status}
-    </p>}
+    </div>}
   </Dialog>;
 }

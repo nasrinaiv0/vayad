@@ -47,6 +47,9 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await page.getByText('Skip for now').click();
   await expect(page.getByLabel('Ask AI or create an invoice')).toHaveCount(0);
   await expect(page.getByRole('navigation',{name:'Primary'}).getByRole('button')).toHaveCount(5);
+  await page.goto('/#invoices');
+  await expect(page.getByRole('heading',{name:'Invoices',exact:true})).toBeVisible();
+  await expect(page.getByRole('radio',{name:'Archived'})).toHaveCount(0);
   for(const target of ['automation','help','settings/automation','settings/ai','settings/sync','settings/business','settings/recurring','settings/automation-history','settings/contact','settings/branding','settings/connected','settings/backup']){
     await page.goto('/#'+target);
     await expect(page.getByRole('button',{name:'Compare plans'})).toBeVisible();
@@ -65,6 +68,55 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await expect(review.getByRole('button',{name:'Download draft PDF'})).toBeVisible();
   await expect(review.getByRole('button',{name:/Share|Print|Save private/})).toHaveCount(0);
   expect(requests).toEqual([]);
+});
+
+test('a paid archive moves a saved draft without changing or deleting the invoice', async ({page})=>{
+  const {login}=await prepare(page,true);
+  const id='aa000000-0000-4000-8000-000000000001';
+  let archived=false;
+  let rejectOnce=true;
+  const writes:string[]=[];
+  await page.route('**/rest/v1/invoice_drafts*',async r=>{
+    const params=new URL(r.request().url()).searchParams;
+    expect(r.request().method()).toBe('GET');
+    expect(params.get('owner_id')).toBe('eq.'+identity(1));
+    if (!params.has('archive')) return r.fulfill({json:[]});
+    expect(params.get('select')).toContain('archive:invoice_draft_archive(');
+    const listed=params.get('archive')===(archived?'not.is.null':'is.null');
+    return r.fulfill({json:listed?[{id,currency:'USD',created_at:'2026-12-14T01:00:00Z',items:[{quantity:'2',unit_price:'12.50'}]}]:[]});
+  });
+  await page.route('**/rest/v1/invoice_draft_archive*',async r=>{
+    const req=r.request();
+    expect(req.headers().authorization).toMatch(/^Bearer /);
+    writes.push(req.method());
+    if (rejectOnce) {rejectOnce=false;return r.fulfill({status:403,json:{message:'Unavailable'}});}
+    if (req.method()==='POST') {
+      expect(req.postDataJSON()).toEqual({draft_id:id});
+      archived=true;
+    } else {
+      const params=new URL(req.url()).searchParams;
+      expect(params.get('draft_id')).toBe('eq.'+id);
+      expect(params.get('owner_id')).toBe('eq.'+identity(1));
+      archived=false;
+    }
+    return r.fulfill({json:[{draft_id:id}]});
+  });
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices');
+  const archive=page.getByRole('button',{name:/^Archive draft in USD/});
+  await archive.click();
+  await expect(page.getByText('Could not archive this draft. Try again.')).toBeVisible();
+  await archive.click();
+  await expect(page.getByText('No saved drafts yet.')).toBeVisible();
+  await page.getByRole('radio',{name:'Archived'}).click();
+  await expect(page.getByText('USD draft · 1 item')).toBeVisible();
+  await page.getByRole('button',{name:/^Restore draft in USD/}).click();
+  await expect(page.getByText('No archived drafts.')).toBeVisible();
+  await page.getByRole('radio',{name:'Active',exact:true}).click();
+  await expect(archive).toBeVisible();
+  expect(writes).toEqual(['POST','POST','DELETE']);
+  expect(archived).toBe(false);
 });
 
 test('Free can import spreadsheet rows without an AI analysis action', async ({page})=>{

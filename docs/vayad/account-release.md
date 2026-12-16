@@ -19,6 +19,8 @@ The server requires verified active membership and an unexpired entitlement for 
 
 The forward migration is `20261215033100_subscription_access.sql`. Its SHA-256 is `9c01fe9f428e9c71433a28370188e9e43b51a9699af9e313a4b63b9b64177e61`.
 
+Apply `20261215131500_draft_archive.sql` second. Its SHA-256 is `87e4b84d206471265c0d85a04744a04d75b0dd5f86da08225bba52b81f0f6f6c`. Run `supabase/tests/draft-archive.sql` in both rehearsals. Refresh the PostgREST schema cache and exercise both folders before rollout. The archive stores only membership for saved draft revisions. Moving a revision leaves invoice values and recurring schedules intact. A newly saved revision appears under Active.
+
 Before applying, obtain approval, back up the database and rehearse a restore. Test both a clean installation and a restored prior schema with `supabase/tests/subscription-access.sql`. Compare owner counts, draft and payment counts, pending runs and existing privacy access before and after the change. Verify subscriptions against an authorized billing source before enabling access. The migration creates no paid grants. Existing users without an entitlement will lose access to paid cloud features.
 
 The transaction uses a three-second lock timeout and a thirty-second statement timeout. Schedule a low-traffic window. An acquisition timeout aborts the transaction. Investigate and retry during the next approved window. Retain the previous identity function for compatibility. After commit, pause affected operations and use a reviewed forward correction if checks fail. Do not disable isolation or delete records to recover access.
