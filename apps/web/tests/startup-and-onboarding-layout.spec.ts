@@ -137,14 +137,18 @@ test('a larger text size keeps the last business field clear of the guide on sho
   await page.getByRole('radio',{name:/For a business/}).click();
   await continueSteps(page);
   await page.getByLabel('Business name').fill('Studio');
-  await page.evaluate(async ()=>{
-    document.documentElement.dataset.textSize='large';
-    await document.fonts.ready;
-  });
   const stage=page.locator('.ob-stage');
-  await expect.poll(()=>stage.evaluate(el=>el.scrollHeight-el.clientHeight)).toBe(0);
-  await expect(page.getByLabel('Category')).toBeInViewport({ratio:1});
-  await expect(page.getByRole('button',{name:'Continue',exact:true})).toBeInViewport({ratio:1});
+  for(const size of ['large','larger']){
+    await page.evaluate(async value=>{
+      document.documentElement.dataset.textSize=value;
+      await document.fonts.ready;
+    },size);
+    await expect.poll(()=>stage.evaluate(el=>el.scrollHeight-el.clientHeight),size).toBe(0);
+    await expect(page.getByLabel('Category')).toBeInViewport({ratio:1});
+    await expect(page.getByRole('button',{name:'Continue',exact:true})).toBeInViewport({ratio:1});
+    expect(await page.evaluate(()=>document.querySelector('.ob-pair')!.getBoundingClientRect().bottom <=
+      document.querySelector('.step-guide')!.getBoundingClientRect().top),size).toBe(true);
+  }
 });
 
 for (const [width, height] of [[320, 568], [390, 844], [834, 1194], [1440, 900]] as const) {

@@ -265,3 +265,21 @@
   .device-setup {grid-template-rows:auto 0 minmax(0,1fr) auto;}
   .device-setup .fox-chase { display:none; }
 }
+
+/* On the shortest phones the progress row has room for the fox after Back.
+   Leave the full stage width and height for the business details and guide. */
+@media (max-height:640px) and (max-width:359px) {
+  .onboarding[data-step=identity] .ob-bar {
+    grid-area:1/1; padding-inline-end:calc(var(--gutter) + 46px);
+  }
+  .onboarding[data-step=identity] .ob-hero {
+    grid-area:1/1; align-self:center; justify-self:end; margin-inline-end:var(--gutter);
+  }
+  .onboarding[data-step=identity] .logo-field { gap:8px; }
+  .onboarding[data-step=identity] .logo-field .button {
+    padding-inline:10px; min-width:max-content;
+  }
+  .onboarding[data-step=identity] .logo-field :is(img,.logo-empty) { flex:none; }
+  .onboarding[data-step=identity] .logo-hint { line-height:1.25; }
+  .onboarding[data-step=identity] .ob-pair { gap:8px; }
+}
