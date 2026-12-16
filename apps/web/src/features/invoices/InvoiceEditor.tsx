@@ -422,7 +422,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
       dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
       beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
     <div className="button-row stretch">
-      {!paid && user && ready && <DraftPdfDownload owner={user.id} draft={draft} fields={fields}/>}
+      {!paid && user && ready && <DraftPdfDownload primary owner={user.id} draft={draft} fields={fields}/>}
       {paid && <button type="button" className="button primary" disabled={saving || !ready} onClick={onShare}><Icon as={Share2} size={18}/>Share estimate</button>}
       {paid && <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => { close(); window.setTimeout(() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate'), 50); }}><Icon as={Printer} size={18}/>Print estimate</button>}
       {user && privateStorageConfigured && (completeEnabled || legacySave) && <button type="button" className="button secondary"

@@ -24,7 +24,11 @@
 .ob-skip:hover { color: var(--text); }
 
 /* Aries stage: glow, soft floor shadow and a 3D tilt toward the pointer. */
-.ob-hero { position: relative; justify-self: center; width: var(--hero); height: var(--hero); perspective: 600px; display: grid; place-items: center; }
+/* The flight path can be wider than the hero. Keep it out of intrinsic track sizing. */
+.ob-hero {
+  position: relative; justify-self: center; width: var(--hero); height: var(--hero); perspective: 600px;
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center;
+}
 .ob-hero > * { grid-area: 1 / 1; }
 .ob-hero-glow { width: 86%; height: 86%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, transparent),transparent); animation: glow-breathe 3.6s ease-in-out infinite alternate; }
 .ob-hero-shadow { align-self: end; width: 46%; height: 7%; border-radius: 50%; background: rgb(0 0 0 / .14); filter: blur(3px); }
@@ -33,7 +37,7 @@
   transition: transform 260ms cubic-bezier(.16, 1, .3, 1); transform-style: preserve-3d;
 }
 .ob-hero-mascot .aries { width: 100%; }
-.ob-hero .ob-chase { width:min(calc(100vw - 16px),var(--hero) * 2.2); height:100%; left:50%; translate:-50% 0; }
+.ob-hero .ob-chase { width:min(calc(100vw - 16px),var(--hero) * 2.2); height:100%; aspect-ratio:auto; left:50%; translate:-50% 0; }
 .ob-chase .fox-chase { width:100%; height:100%; }
 .ob-chase .fox-chase .fox-wave { inset: auto auto 2px 50%; width:auto; height:min(78cqh,40cqw); }
 .ob-hero:has(.ob-chase) .ob-hero-shadow { display:none; }

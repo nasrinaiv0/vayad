@@ -113,6 +113,24 @@ test('a tap skips the intro, and Settings can turn it off', async ({page}) => {
   await expect(page.locator('.intro')).toHaveCount(0);
 });
 
+test('the fox stays centered above the first setup heading, including with reduced motion', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/#welcome');
+  const chase=page.locator('.ob-chase .fox-chase');
+  await expect(chase).toBeVisible();
+  for (const [width,height] of [[320,568],[390,844],[834,1194],[1440,900]] as const) {
+    await page.setViewportSize({width,height});
+    const layout=await chase.evaluate(async el=>{
+      await document.fonts.ready;
+      const stage=el.getBoundingClientRect();
+      const title=document.querySelector('.ob-heading')!.getBoundingClientRect();
+      return {center:Math.abs(stage.x+stage.width/2-innerWidth/2),gap:title.top-stage.bottom};
+    });
+    expect(layout.center,'fox centered at '+width).toBeLessThan(1.5);
+    expect(layout.gap,'clear of the heading at '+width).toBeGreaterThanOrEqual(4);
+  }
+});
+
 test('a larger text size keeps the last business field clear of the guide on short phones', async ({page})=>{
   await page.setViewportSize({width:320,height:568});
   await page.goto('/#welcome');

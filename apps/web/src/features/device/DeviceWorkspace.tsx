@@ -13,7 +13,7 @@ export function PlanRequired({title,onCompare}:{title:string;onCompare:()=>void}
       <h2 id="locked-title">{title}</h2></div>
     <p>{title === 'Automation' ? 'Schedule recurring invoices, set up reminders and see how each rule handles a payment.' :
       'This feature is part of the monthly and annual plans.'}</p>
-    <button type="button" className="button primary" onClick={onCompare}>Compare plans<Icon as={ChevronRight} size={17}/></button>
+    <button type="button" className="button primary" onClick={onCompare}>Compare plans</button>
   </section>;
 }
 

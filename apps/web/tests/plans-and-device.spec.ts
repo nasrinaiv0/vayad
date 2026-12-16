@@ -52,7 +52,9 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await expect(page.getByRole('radio',{name:'Archived'})).toHaveCount(0);
   for(const target of ['automation','help','settings/automation','settings/ai','settings/sync','settings/business','settings/recurring','settings/automation-history','settings/contact','settings/branding','settings/connected','settings/backup']){
     await page.goto('/#'+target);
-    await expect(page.getByRole('button',{name:'Compare plans'})).toBeVisible();
+    const compare=page.getByRole('button',{name:'Compare plans',exact:true});
+    await expect(compare).toBeVisible();
+    await expect(compare.locator('svg')).toHaveCount(0);
     await expect(page.locator('.studio,.flow-path,.ob-form,.account-actions')).toHaveCount(0);
   }
   await page.goto('/#clients');
@@ -313,6 +315,22 @@ test('the plane leads the fox in both directions and respects pause and reduced 
   expect(await chase.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
 });
 
+test('a Free web download celebrates the handoff without claiming that the file was saved', async ({page})=>{
+  const {login}=await prepare(page);
+  await page.route('**/templates/VAY-001/draft.pdf*',r=>r.fulfill({contentType:'application/pdf',body:'%PDF-1.4\ncontent\n%%EOF'}));
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await page.getByRole('button',{name:'Review & finalize'}).click();
+  const review=page.getByRole('dialog',{name:'Review draft'});
+  const download=page.waitForEvent('download');
+  await review.getByRole('button',{name:'Download draft PDF'}).click();
+  expect((await download).suggestedFilename()).toBe('vayad-draft.pdf');
+  await expect(review.getByRole('status').filter({hasText:'Download started.'})).toBeVisible();
+  await expect(review.locator('.fox-chase[data-moment=success]')).toHaveCount(1);
+  await expect(review).not.toContainText('PDF saved.');
+});
+
 test('a Free Android download requires an explicit file selection, including after cancellation',async ({page})=>{
   await page.addInitScript(()=>{
     let choices=0;
@@ -340,8 +358,11 @@ test('a Free Android download requires an explicit file selection, including aft
   await expect(download).toBeEnabled();
   const saved=()=>page.evaluate(()=>(window as unknown as {saved:unknown[]}).saved);
   expect(await saved()).toEqual([]);
+  await expect(page.getByText('PDF saved.')).toHaveCount(0);
+  await expect(page.getByText('Download started.')).toHaveCount(0);
   await download.click();
   await expect.poll(saved).toEqual([{ticket:'chosen-on-device',base64:Buffer.from(pdf).toString('base64')}]);
+  await expect(page.getByText('PDF saved.')).toBeVisible();
   expect(count).toBe(2);
   await expect(page.getByRole('button',{name:/Share invoice/})).toHaveCount(0);
 });
