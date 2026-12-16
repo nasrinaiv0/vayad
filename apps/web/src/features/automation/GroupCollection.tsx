@@ -7,7 +7,8 @@ import {Badge, ErrorState, Icon, Toggle} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {usePlanRequest} from '../../lib/planRequest';
 import {useWorkspaceData} from '../../lib/workspace';
-import {ACTIONS, SchedulePreview, Simulation, ZONES} from './AutomationStudio';
+import {ACTIONS} from './ruleModel';
+import {SchedulePreview, Simulation, ZONES} from './AutomationStudio';
 import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, memberships, message,
   type Choice, type Membership, type Options, type Rule, type Scope, type Workflow} from './collection';
 import {ClientHistory, Matches, SavedWorkflows} from './WorkspaceControls';

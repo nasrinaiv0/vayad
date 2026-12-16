@@ -72,7 +72,63 @@
 .step-summary { display: grid; grid-template-columns: auto minmax(0,1fr) 24px; align-items: center;
   padding: 12px; gap: 10px; background: transparent; border: 0; color: var(--text); text-align: start; border-radius: inherit; }
 .step-summary[aria-expanded=true] .step-index { background: var(--accent); color: #171717; }
-.step-summary > span:last-child { font-size: 1.25rem; }
 .step-fields { display: grid; grid-template-columns: minmax(0,1fr); padding: 0 12px 12px; gap: 10px; }
 .rule-limits summary { cursor: pointer; display: list-item; padding-block: 10px; }
 .rule-limits .field-row { margin-block: 12px; }
+
+/* Custom steps share the same editor in Settings and Automation. Size by the
+   actual panel, which can be much narrower than the viewport on a tablet. */
+.studio { width:100%; min-width:0; container:studio / inline-size; }
+.studio .studio-intro {
+  grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 8px;
+}
+.studio-intro p { grid-column:1 / -1; }
+.studio .rule-identity { grid-template-columns:minmax(0,1.34fr) minmax(0,1fr); gap:8px; }
+.studio .rule-identity input { padding-inline:10px; }
+.step-top { display:flex; align-items:center; padding-inline-end:6px; }
+.step-top .step-summary { min-width:0; flex:1; gap:8px; padding-inline-end:6px; }
+.step-summary > svg { justify-self:center; color:var(--text-2); transition:transform var(--dur) var(--ease-out); }
+.step-summary[aria-expanded=true] > svg { transform:rotate(180deg); }
+.step-top .icon-button { background:transparent; color:var(--text-2); }
+.step-prompt { font-size:.98rem; font-weight:700; }
+.step-fields { padding:4px 14px 12px; }
+.step-fields .rule-timing { gap:8px 10px; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end; }
+.step-fields .field { gap:4px; }
+.rule-sentence {
+  display:flex; align-items:flex-start; gap:9px; padding:11px 12px; border-radius:14px;
+  font-size:.86rem; line-height:1.5; color:var(--text);
+  background:color-mix(in srgb,var(--accent) 9%,var(--surface));
+}
+.rule-sentence svg { margin-block-start:1px; flex:none; color:var(--accent-text); }
+.rule-heading { margin-top:4px; }
+.rule-heading p { color:var(--text-2); margin-top:3px; font-size:.84rem; }
+.clauses:empty { display:none; }
+.clause {
+  padding:10px; background:var(--surface-2); border-radius:var(--radius-md);
+  display:grid; gap:8px; grid-template-columns:minmax(0,1fr) 40px; align-items:center;
+}
+.clause > .field:first-child { grid-column:1 / -1; }
+.clause > .field .field-label { font-weight:560; color:var(--text-2); }
+.clause > .field select { background-color:var(--surface); min-height:44px; }
+.clause .remove-condition { margin-inline:-2px; align-self:end; background:transparent; color:var(--text-2); }
+.clause .remove-condition:hover { color:var(--danger); }
+.studio .button.add-condition {
+  width:100%; justify-self:center; justify-content:center; min-height:44px; text-align:center;
+  background:color-mix(in srgb,var(--accent) 10%,var(--surface)); color:var(--accent-text);
+}
+.studio .button.add-condition:hover { background:color-mix(in srgb,var(--accent) 15%,var(--surface)); }
+.studio .remove-step { justify-self:center; color:var(--danger); font-size:.875rem; }
+@container studio (min-width:40rem) {
+  .step-fields .rule-timing { grid-template-columns:.7fr 1fr 1fr 1fr; }
+  .clause { grid-template-columns:repeat(2,minmax(0,1fr)) 40px; align-items:end; }
+  .clause > .field:first-child { grid-column:auto; }
+}
+@container studio (max-width:22rem) {
+  .studio .rule-identity { grid-template-columns:minmax(0,1fr); }
+  .step-fields .field input, .step-fields .field select { padding-inline-start:10px; }
+}
+@container studio (max-width:18rem) {
+  .step-fields .rule-timing { grid-template-columns:minmax(0,1fr); }
+  .clause { grid-template-columns:minmax(0,1fr); }
+  .clause .remove-condition { justify-self:center; }
+}

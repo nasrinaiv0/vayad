@@ -3,7 +3,7 @@ import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {isDraftCurrency} from '../../lib/markets';
 import type {components} from '../../schema';
 import {workspace} from '../../utils/supabase/client';
-import {ACTIONS} from './AutomationStudio';
+import {ACTIONS} from './ruleModel';
 
 type Schema = components['schemas'];
 export type Rule = Schema['RuleDefinition-Input'];
