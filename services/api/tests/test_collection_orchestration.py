@@ -1,6 +1,7 @@
 """A scheduling preview must agree with the worker and never issue or dispatch anything."""
 
 from dataclasses import replace
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -10,15 +11,18 @@ from services.api import auth
 from services.api.automation import (
     Clause,
     Compare,
+    Policy,
+    QuietHours,
     RuleDefinition,
     example_rule,
     group_collection_rule,
+    schedule,
 )
 from services.api.collection_worker import decide, open_item
 from services.api.main import app
 
 from .fixtures import build, manila
-from .test_collection_worker import input_for
+from .test_collection_worker import NOW, input_for
 
 UNPAID = {"payment_status": "unpaid", "outstanding_minor": 7400, "overdue": False, "days_past_due": 0}
 DATES = {"issue_date": "2027-01-01", "due_date": "2027-01-20", "approved_at": "2027-01-01T04:00:00Z"}
@@ -133,3 +137,72 @@ def test_plain_schedule_contract_and_out_of_range_dates(client: TestClient) -> N
     for dates in ({"due_date": "9999-12-31"}, {"issue_date": "0001-01-01", "due_date": "0001-01-01"}):
         response = client.post("/api/v1/automation/preview", json={**body, **dates})
         assert response.status_code == 422
+
+
+def test_quiet_hours_cannot_cover_an_entire_day() -> None:
+    with pytest.raises(ValueError, match="different"):
+        QuietHours(start="08:00", end="08:00")
+
+
+@pytest.mark.parametrize(("zone", "day", "time", "policy", "expected"), [
+    ("Asia/Tehran", date(2010, 3, 20), "00:30", Policy(business_days_only=True),
+     "2010-03-22T01:00:00+04:30"),
+    ("America/New_York", date(2027, 3, 14), "00:30",
+     Policy(quiet_hours=QuietHours(start="21:00", end="02:30")), "2027-03-14T03:00:00-04:00"),
+])
+def test_all_policy_moves_resolve_local_time_again(
+    zone: str, day: date, time: str, policy: Policy, expected: str,
+) -> None:
+    rule = group_collection_rule(zone)
+    step = rule.steps[1]
+    step = step.model_copy(update={"schedule": step.schedule.model_copy(update={"local_time": time})})
+    rule = rule.model_copy(update={"steps": [step], "policy": policy})
+    item, = schedule(rule, issue_date=day, due_date=day, approved_at=NOW)
+    assert item.local == expected
+    assert "gap" in item.note
+    assert datetime.fromisoformat(item.utc) == datetime.fromisoformat(item.local)
+
+
+def test_scheduler_validates_dates_for_every_caller() -> None:
+    rule = group_collection_rule("UTC")
+    for issue, due, approval in [
+        (NOW.date(), NOW.date() - timedelta(days=1), NOW),
+        (NOW.date(), NOW.date(), NOW.replace(tzinfo=None)),
+        (NOW.date(), date.max, NOW), (date.min, date.min, NOW),
+    ]:
+        with pytest.raises(ValueError):
+            schedule(rule, issue_date=issue, due_date=due, approved_at=approval)
+
+
+def test_early_claim_or_a_changed_run_time_is_never_a_valid_decision() -> None:
+    rule = group_collection_rule("UTC")
+    assert decide(input_for(rule, step_index=1, at=NOW - timedelta(seconds=1))) == ("stale_schedule", "")
+    assert decide(input_for(rule, step_index=1, run_at=NOW + timedelta(hours=1))) == ("stale_schedule", "")
+
+
+def test_reminder_title_must_not_set_the_job_action() -> None:
+    rule = example_rule()
+    rule.steps[0] = rule.steps[0].model_copy(update={"name": "send_acknowledgment"})
+    w = build(rule)
+    assert w.engine.run_due("worker", manila(2027, 1, 17, 9)) == ["provider_accepted"]
+    assert w.store.state.assignments[w.assignment].sends == 1
+
+
+def test_lease_expires_even_when_no_other_worker_reclaims_it() -> None:
+    w = build()
+    start = manila(2027, 1, 17, 9)
+    job_id, = w.engine.claim("first", start)
+    later = start + timedelta(minutes=6)
+    assert w.engine.run(job_id, "first", later) == "not-owner"
+    assert w.mail.calls == 0
+    assert w.engine.run_due("second", later) == ["provider_accepted"]
+    assert w.mail.calls == 1
+
+
+def test_a_missed_window_is_not_an_instruction_to_send_immediately() -> None:
+    w = build()
+    late = manila(2027, 1, 17, 16)
+    assert w.engine.run_due("worker", late) == ["skipped"]
+    assert w.mail.calls == 0
+    assert w.engine.run_due("worker", manila(2027, 1, 19, 9)) == ["provider_accepted"]
+    assert w.mail.calls == 1

@@ -330,15 +330,11 @@ class SchedulePreview(StrictModel):
 @app.post("/api/v1/automation/preview", operation_id="previewSchedule",
          dependencies=[Depends(auth.require_preview)])
 def preview_schedule(body: SchedulePreviewRequest) -> SchedulePreview:
-    if body.approved_at.tzinfo is None or body.due_date < body.issue_date:
-        raise HTTPException(422, "Invalid schedule dates")
     try:
         occ = schedule(body.rule, issue_date=body.issue_date, due_date=body.due_date,
                        approved_at=body.approved_at)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    except OverflowError as exc:
-        raise HTTPException(422, "Choose dates within the supported calendar range.") from exc
     simulation = simulate_steps(body.rule, body.facts, occurrences=occ, due=body.due_date) if body.facts else None
     return SchedulePreview(digest=body.rule.digest(), occurrences=occ, simulation=simulation)
 

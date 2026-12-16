@@ -24,7 +24,7 @@ from decimal import Decimal
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from .automation import Action, Facts, RuleDefinition, choose, schedule
+from .automation import Action, Facts, RuleDefinition, choose, missed_run, schedule
 from .collection_decisions import payment_complete, reminder_block, response_reason
 from .invoicing import is_overdue, payment_status
 from .mail import (
@@ -127,21 +127,17 @@ class Engine:
                        occurrence: int, only_steps: set[int] | None) -> None:
         inv = s.invoices[a.invoice_id]
         approved_at = s.rule_versions[a.rule_version_id]["approved_at"]
-        grace = timedelta(hours=rule.policy.missed_run_grace_hours)
         for occ in schedule(rule, issue_date=inv.issue_date, due_date=inv.due_date,
                             approved_at=approved_at):
             if only_steps is not None and occ.step_index not in only_steps:
                 continue
             run_at = datetime.fromisoformat(occ.utc)
-            step = rule.steps[occ.step_index]
             job = Job("job_" + secrets.token_hex(8), a.workspace_id, a.invoice_id, a.id,
                       a.rule_version_id, occ.step_index, occurrence, run_at, occ.local,
                       job_key(a.workspace_id, a.invoice_id, a.rule_version_id, occ.step_index,
-                              occurrence, "step"), action=step.name)
-            if run_at < now - grace:
+                              occurrence, "step"))
+            if missed_run(run_at, now, rule.policy):
                 job.state, job.reason = "skipped", "missed: scheduled time already passed"
-            elif run_at < now:
-                job.run_at = now
             self.store.add_job(s, job)
 
     def change_due_date(self, invoice_id: str, new_due: date, *, actor: str, now: datetime) -> None:
@@ -221,7 +217,7 @@ class Engine:
     @staticmethod
     def _claimable(s: State, j: Job, now: datetime) -> bool:
         if j.state in LEASED_JOB_STATES:  # crash recovery runs even while paused
-            return j.lease_until is not None and j.lease_until < now
+            return j.lease_until is not None and j.lease_until <= now
         # A paused workflow holds its jobs; resuming applies the missed-run grace policy.
         if s.assignments[j.assignment_id].status == "paused":
             return False
@@ -234,7 +230,8 @@ class Engine:
     def run(self, job_id: str, worker: str, now: datetime) -> str:
         with self.store.transaction() as s:
             job = s.jobs[job_id]
-            if job.lease_owner != worker or job.state in TERMINAL_JOB_STATES:
+            if (job.lease_owner != worker or job.state not in LEASED_JOB_STATES
+                    or job.lease_until is None or job.lease_until <= now):
                 return "not-owner"
             if job.state == "dispatch_pending":
                 return self._recover_dispatch(s, job, now)
@@ -249,11 +246,14 @@ class Engine:
         # Fresh guard immediately before the external call.
         with self.store.transaction() as s:
             job = s.jobs[job_id]
+            if (job.state != "dispatch_pending" or job.lease_owner != worker
+                    or job.lease_until is None or job.lease_until <= now):
+                return "not-owner"
             is_ack = job.action == "send_acknowledgment"
             block = self._hard_block(s, job, now, send=not is_ack) or \
                 (self._ack_block(s, job) if is_ack else "")
-            if block or job.lease_owner != worker:
-                job.state, job.reason = "cancelled", block or "lease lost before dispatch"
+            if block:
+                job.state, job.reason = "cancelled", block
                 s.outbox[job.idempotency_key]["state"] = "cancelled"
                 _settle(job)
                 self._note(s, job, now, "automation.skipped", f"Send cancelled: {job.reason}")
@@ -396,6 +396,12 @@ class Engine:
             facts = self.facts(s, job, now)
             if step.profile_checkpoint is not None:
                 self._record_profile_checkpoint(s, job, now, facts, step.profile_checkpoint)
+            # Technical retries have their own bounded backoff after a timely first attempt.
+            if not job.transport_attempts and missed_run(job.run_at, now, rule.policy):
+                job.state, job.reason = "skipped", "missed run"
+                self._note(s, job, now, "automation.skipped", "The reminder window ended")
+                self._maybe_finish(s, a, now)
+                return None
             action, branch = choose(step, facts)
         job.reason = f"{branch} -> {action}"
         if action == "stop":

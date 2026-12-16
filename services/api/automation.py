@@ -137,6 +137,12 @@ class QuietHours(StrictModel):
     start: LocalTime
     end: LocalTime
 
+    @model_validator(mode="after")
+    def leaves_delivery_window(self) -> QuietHours:
+        if self.start == self.end:
+            raise ValueError("Quiet hours must start and end at different times")
+        return self
+
 
 class Policy(StrictModel):
     max_sends: Annotated[int, Field(ge=1, le=HARD_SEND_CAP)] = 5
@@ -233,9 +239,11 @@ def _apply_policy(at: datetime, policy: Policy, zone: ZoneInfo) -> tuple[datetim
     for _ in range(14):
         moved = False
         if policy.business_days_only and local.weekday() >= 5:
-            local = datetime.combine(local.date() + timedelta(days=7 - local.weekday()),
-                                     local.time()).replace(tzinfo=zone)
+            monday = local.date() + timedelta(days=7 - local.weekday())
+            local, note = resolve_local(monday, local.strftime("%H:%M"), zone)
             notes.append("moved to next business day")
+            if note:
+                notes.append(note)
             moved = True
         if policy.quiet_hours:
             qs, qe = policy.quiet_hours.start, policy.quiet_hours.end
@@ -243,12 +251,20 @@ def _apply_policy(at: datetime, policy: Policy, zone: ZoneInfo) -> tuple[datetim
             inside = (qs <= hm < qe) if qs < qe else (hm >= qs or hm < qe)
             if inside:
                 day = local.date() if (qs < qe or hm < qe) else local.date() + timedelta(days=1)
-                local, _ = resolve_local(day, qe, zone)
+                local, note = resolve_local(day, qe, zone)
                 notes.append("moved after quiet hours")
+                if note:
+                    notes.append(note)
                 moved = True
         if not moved:
-            break
-    return local, "; ".join(notes)
+            return local, "; ".join(notes)
+    raise ValueError("No available time within the schedule policy")
+
+
+def missed_run(scheduled: datetime, now: datetime, policy: Policy) -> bool:
+    """Compare absolute instants at the same minute precision as the approved rule."""
+    minute = now.astimezone(UTC).replace(second=0, microsecond=0)
+    return minute - scheduled.astimezone(UTC) > timedelta(hours=policy.missed_run_grace_hours)
 
 
 class Occurrence(StrictModel):
@@ -261,6 +277,16 @@ class Occurrence(StrictModel):
 
 def schedule(rule: RuleDefinition, *, issue_date: date, due_date: date,
              approved_at: datetime) -> list[Occurrence]:
+    if approved_at.utcoffset() is None or due_date < issue_date:
+        raise ValueError("Invalid schedule dates")
+    try:
+        return _occurrences(rule, issue_date, due_date, approved_at)
+    except OverflowError as exc:
+        raise ValueError("Choose dates within the supported calendar range.") from exc
+
+
+def _occurrences(rule: RuleDefinition, issue_date: date, due_date: date,
+                 approved_at: datetime) -> list[Occurrence]:
     zone = ZoneInfo(rule.timezone)
     out: list[Occurrence] = []
     for i, step in enumerate(rule.steps):

@@ -3,7 +3,7 @@
 import argparse
 import logging
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from itertools import product
 from typing import Annotated
 from uuid import uuid4
@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 import psycopg
 from pydantic import AwareDatetime, Strict
 
-from .automation import SEND_ACTIONS, Facts, RuleDefinition, choose, schedule
+from .automation import SEND_ACTIONS, Facts, RuleDefinition, choose, missed_run, schedule
 from .collection_decisions import payment_complete, response_reason
 from .database import set_worker_role, validate_database_url, verify_worker_login
 from .domain import IsoDate, StrictModel
@@ -54,12 +54,9 @@ def decide(job: DecisionInput) -> tuple[str, str]:
                            approved_at=job.approved_at)
     occurrence = next(item for item in occurrences if item.step_index == job.step_index)
     scheduled = datetime.fromisoformat(occurrence.utc)
-    grace = timedelta(hours=rule.policy.missed_run_grace_hours)
-    if job.local_intent != occurrence.local or not scheduled <= job.run_at <= scheduled + grace:
+    if job.local_intent != occurrence.local or job.run_at != scheduled or job.at < job.run_at:
         return "stale_schedule", ""
-    # The approved schedule is expressed in minutes, including when grace is zero.
-    claimed_minute = job.at.astimezone(UTC).replace(second=0, microsecond=0)
-    if claimed_minute > scheduled + grace:
+    if missed_run(scheduled, job.at, rule.policy):
         return "missed_run", ""
 
     today = job.at.astimezone(ZoneInfo(rule.timezone)).date()
