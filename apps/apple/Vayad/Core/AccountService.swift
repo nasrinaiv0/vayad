@@ -62,7 +62,10 @@ struct AccountService: Sendable {
         let user: Person?
     }
     private let origin = URL(string: "https://zeuvupohuhhmlwhcomnb.supabase.co")!
-    private var key = Bundle.main.object(forInfoDictionaryKey: "VayadAuthKey") as? String ?? ""
+    private let key: String
+    init(key: String = Bundle.main.object(forInfoDictionaryKey:"VayadAuthKey") as? String ?? "") {
+        self.key = key
+    }
     static func accepts(_ key: String) -> Bool {
         key.hasPrefix("sb_publishable_") && key.count > "sb_publishable_".count &&
             key.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
@@ -79,23 +82,30 @@ struct AccountService: Sendable {
               data.count < 1024 else { throw APIError.decoding }
         let config = try JSONDecoder().decode(PublicConfig.self, from:data)
         guard Self.accepts(config.publishable) else { throw APIError.decoding }
-        var result = self
-        result.key = config.publishable
-        return result
+        return Self(key:config.publishable)
     }
 
-    func request(_ path: String, token: String? = nil, body: [String:String]? = nil) async throws -> Data {
+    private func makeRequest(_ path: String, token: String?) throws -> URLRequest {
         guard configured, let url = URL(string:path, relativeTo:origin)?.absoluteURL,
               url.host == origin.host, url.scheme == "https", url.port == nil else { throw APIError.offline }
         var request = URLRequest(url:url, cachePolicy:.reloadIgnoringLocalCacheData, timeoutInterval:15)
         request.setValue(key, forHTTPHeaderField:"apikey")
         if let token { request.setValue("Bearer " + token, forHTTPHeaderField:"Authorization") }
+        return request
+    }
+
+    func request(_ path: String, token: String? = nil, body: [String:String]? = nil) async throws -> Data {
+        var request = try makeRequest(path, token:token)
         if let body {
             request.httpMethod = "POST"
             request.httpBody = try JSONEncoder().encode(body)
             request.setValue("application/json", forHTTPHeaderField:"Content-Type")
         }
-        let (data,response) = try await Self.session.data(for:request)
+        return try await Self.perform(request)
+    }
+
+    private static func perform(_ request: URLRequest) async throws -> Data {
+        let (data,response) = try await session.data(for:request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
         else { throw APIError.server((response as? HTTPURLResponse)?.statusCode ?? 0) }
         return data
@@ -141,6 +151,49 @@ struct AccountService: Sendable {
         let verified = try JSONDecoder().decode(VerifiedGrant.self, from:result)
         if let user = verified.user, user.id != grant.user.id { throw APIError.decoding }
         return Grant(access_token:verified.access_token, expires_in:verified.expires_in, user:verified.user ?? grant.user)
+    }
+}
+
+enum DraftFolder: Hashable, Sendable {
+    case active, archived
+
+    func listPath(owner: UUID) -> String {
+        let filter = self == .active ? "is.null" : "not.is.null"
+        return "/rest/v1/invoice_drafts?select=id,currency,created_at,items,archive:invoice_draft_archive(draft_id)" +
+            "&owner_id=eq.\(owner.uuidString.lowercased())&archive=\(filter)&order=created_at.desc,id.desc&limit=50"
+    }
+}
+
+extension AccountService {
+    // Never target the financial document itself. The only deletion restores one list membership.
+    func archiveRequest(id: UUID, destination: DraftFolder, grant: Grant) throws -> URLRequest {
+        let draft = id.uuidString.lowercased()
+        let owner = grant.user.id.uuidString.lowercased()
+        let path = "/rest/v1/invoice_draft_archive?select=draft_id"
+        let filter = destination == .active ? "&owner_id=eq.\(owner)&draft_id=eq.\(draft)" : ""
+        var request = try makeRequest(path + filter, token:grant.access_token)
+        request.setValue("return=representation", forHTTPHeaderField:"Prefer")
+        switch destination {
+        case .archived:
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField:"Content-Type")
+            request.httpBody = try JSONEncoder().encode(["draft_id":draft])
+        case .active:
+            request.httpMethod = "DELETE"
+        }
+        return request
+    }
+
+    static func confirmMove(id: UUID, data: Data) throws {
+        struct Membership: Decodable { let draft_id: UUID }
+        let rows = try JSONDecoder().decode([Membership].self, from:data)
+        guard rows.count == 1, rows.first?.draft_id == id else { throw APIError.decoding }
+    }
+
+    func moveDraft(id: UUID, to destination: DraftFolder, grant: Grant) async throws {
+        let request = try archiveRequest(id:id, destination:destination, grant:grant)
+        let data = try await Self.perform(request)
+        try Self.confirmMove(id:id, data:data)
     }
 }
 

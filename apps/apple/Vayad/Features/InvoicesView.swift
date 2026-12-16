@@ -11,28 +11,36 @@ struct InvoicesView: View {
     }
     @Environment(NativeAccount.self) private var account
     @State private var state: LoadState<[SavedDraft]> = .loading
+    @State private var folder: DraftFolder = .active
+    @State private var lookup = UUID()
+    @State private var moving: UUID?
+    @State private var moveFailed = false
 
     var body: some View {
         List {
             if account.premium {
-                Section("Recent saved revisions") {
+                Section {
+                    Picker("Saved draft folder", selection:$folder) {
+                        Text("Active").tag(DraftFolder.active)
+                        Text("Archived").tag(DraftFolder.archived)
+                    }
+                    .pickerStyle(.segmented)
+                    .disabled(moving != nil)
+                    .onChange(of:folder) { state = .loading }
                     StateView(state:state, loadingLabel:"Loading drafts…", retry:load) { drafts in
-                        if drafts.isEmpty { ContentUnavailableView("No saved drafts", systemImage:"doc.text") }
-                        ForEach(drafts) { draft in
-                            DisclosureGroup {
-                                ForEach(draft.items.indices, id:\.self) { index in
-                                    let item = draft.items[index]
-                                    LabeledContent("Line \(index + 1)", value:"\(item.quantity) × \(draft.currency) \(item.unit_price)")
-                                }
-                            } label: {
-                                VStack(alignment:.leading) {
-                                    Text("Draft · " + draft.currency).font(.headline)
-                                    Text(Dates.long(draft.created_at)).font(.footnote).foregroundStyle(.secondary)
-                                }
+                        if drafts.isEmpty {
+                            if folder == .active {
+                                ContentUnavailableView("No saved drafts", systemImage:"doc.text")
+                            } else {
+                                ContentUnavailableView("No archived drafts", systemImage:"archivebox")
                             }
                         }
+                        ForEach(drafts) { draft in revision(draft) }
                     }
-                    Text("Up to 50 saved revisions. Open Vayad on the web for complete documents.").font(.footnote)
+                } header: {
+                    Text("Saved revisions")
+                } footer: {
+                    Text("Up to 50 revisions per folder. Archiving leaves recurring schedules unchanged.")
                 }
             } else {
                 Section("This device") {
@@ -47,17 +55,78 @@ struct InvoicesView: View {
         .toolbar { ToolbarItem(placement:.primaryAction) {
             Button("Open invoice", systemImage:"plus", action:onNewInvoice)
         } }
-        .task(id:account.premium) { await load() }
+        .task(id:account.premium ? folder : nil) { await load() }
         .refreshable { await load() }
+        .alert("Couldn’t confirm the move", isPresented:$moveFailed) {
+            Button("Refresh") { Task { await load() } }
+            Button("Close", role:.cancel) {}
+        } message: {
+            Text("Refresh the folder to see whether the draft moved.")
+        }
+    }
+
+    private func revision(_ draft: SavedDraft) -> some View {
+        DisclosureGroup {
+            ForEach(draft.items.indices, id:\.self) { index in
+                let item = draft.items[index]
+                LabeledContent("Line \(index + 1)", value:"\(item.quantity) × \(draft.currency) \(item.unit_price)")
+            }
+            if moving == draft.id {
+                ProgressView("Moving draft…")
+            } else {
+                Button {
+                    Task { await move(draft.id) }
+                } label: {
+                    if folder == .active {
+                        Label("Archive draft", systemImage:"archivebox")
+                    } else {
+                        Label("Restore draft", systemImage:"arrow.uturn.backward")
+                    }
+                }
+                .buttonStyle(.borderless)
+                .disabled(moving != nil)
+            }
+        } label: {
+            VStack(alignment:.leading) {
+                Text("Draft · " + draft.currency).font(.headline)
+                Text(Dates.long(draft.created_at)).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
     }
 
     private func load() async {
+        guard moving == nil else { return }
+        let request = UUID(), source = folder
+        lookup = request
+        state = .loading
         guard account.premium, let grant = account.grant else { return }
         do {
-            let path = "/rest/v1/invoice_drafts?select=id,currency,created_at,items&owner_id=eq.\(grant.user.id.uuidString)&order=created_at.desc,id.desc&limit=50"
+            let path = source.listPath(owner:grant.user.id)
             let data = try await account.service.request(path, token:grant.access_token)
             let rows = try JSONDecoder().decode([SavedDraft].self, from:data)
-            if !Task.isCancelled { state = .ready(rows) }
-        } catch { if !Task.isCancelled { state = .failed("Saved drafts are unavailable.") } }
+            guard !Task.isCancelled, request == lookup, source == folder, account.premium,
+                  grant.access_token == account.grant?.access_token else { return }
+            state = .ready(rows)
+        } catch {
+            guard !Task.isCancelled, request == lookup, source == folder else { return }
+            state = .failed("Saved drafts are unavailable.")
+        }
+    }
+
+    private func move(_ id: UUID) async {
+        guard moving == nil, account.premium, let grant = account.grant,
+              case .ready(let drafts) = state, drafts.contains(where:{ $0.id == id }) else { return }
+        let destination: DraftFolder = folder == .active ? .archived : .active
+        moving = id
+        do {
+            try await account.service.moveDraft(id:id, to:destination, grant:grant)
+            moving = nil
+            guard !Task.isCancelled, account.premium, grant.access_token == account.grant?.access_token else { return }
+            await load()
+        } catch {
+            moving = nil
+            guard account.premium, grant.access_token == account.grant?.access_token else { return }
+            moveFailed = true
+        }
     }
 }
