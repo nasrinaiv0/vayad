@@ -113,6 +113,22 @@ test('a tap skips the intro, and Settings can turn it off', async ({page}) => {
   await expect(page.locator('.intro')).toHaveCount(0);
 });
 
+test('a larger text size keeps the last business field clear of the guide on short phones', async ({page})=>{
+  await page.setViewportSize({width:320,height:568});
+  await page.goto('/#welcome');
+  await page.getByRole('radio',{name:/For a business/}).click();
+  await continueSteps(page);
+  await page.getByLabel('Business name').fill('Studio');
+  await page.evaluate(async ()=>{
+    document.documentElement.dataset.textSize='large';
+    await document.fonts.ready;
+  });
+  const stage=page.locator('.ob-stage');
+  await expect.poll(()=>stage.evaluate(el=>el.scrollHeight-el.clientHeight)).toBe(0);
+  await expect(page.getByLabel('Category')).toBeInViewport({ratio:1});
+  await expect(page.getByRole('button',{name:'Continue',exact:true})).toBeInViewport({ratio:1});
+});
+
 for (const [width, height] of [[320, 568], [390, 844], [834, 1194], [1440, 900]] as const) {
   test(`every onboarding step fits one screen at ${width}×${height} with a fixed floating Continue`, async ({page}) => {
     await page.setViewportSize({width, height});
