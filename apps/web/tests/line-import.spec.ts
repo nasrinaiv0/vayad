@@ -1,5 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import {editLine} from './helpers';
+import AxeBuilder from '@axe-core/playwright';
 import {decimal, guessMapping, looksLikeHeader, parseDelimited, toLines} from '../src/features/invoices/lineImport/table';
 import {analyzeSheet, findTableStart, isoDate, sameAmount} from '../src/features/invoices/lineImport/analyze';
 
@@ -63,7 +64,7 @@ test('a CSV file replaces the blank starter line after review', async ({page}) =
 
 test('cells pasted from Google Sheets or Excel are previewed before they are added', async ({page}) => {
   const dialog = await openImport(page);
-  await dialog.getByRole('button', {name: /Paste from a spreadsheet/}).click();
+  await dialog.getByRole('button', {name: /Paste cells/}).click();
   const paste = page.getByRole('dialog', {name: 'Paste from a spreadsheet'});
   await paste.getByLabel('Cells').fill('Item\tHours\tRate\nResearch\t6\t1.250,00');
   await paste.getByRole('button', {name: 'Preview'}).click();
@@ -88,14 +89,68 @@ test('an Excel workbook is read from its first sheet, skipping the total row', a
   await expect(table.getByRole('row').filter({hasText: 'Website build'})).toContainText('12%');
 });
 
-test('live spreadsheet connections are shown as not yet available, and bad files are explained', async ({page}) => {
+for (const theme of ['light','dark'] as const) {
+  test('compact import actions stay clear of touch focus rims and work with a keyboard in '+theme, async ({page})=>{
+    await page.emulateMedia({colorScheme:theme,reducedMotion:'reduce'});
+    await page.setViewportSize({width:320,height:568});
+    const dialog=await openImport(page);
+    const file=dialog.getByRole('button',{name:/Choose file/});
+    const paste=dialog.getByRole('button',{name:/Paste cells/});
+    await expect(file).toBeVisible();
+    await expect(paste).toBeVisible();
+    await expect(dialog.locator('[aria-disabled=true]')).toHaveCount(0);
+    await expect(dialog.getByText(/Needs setup/)).toHaveCount(0);
+    expect(await dialog.evaluate(el=>{
+      const buttons=Array.from(el.querySelectorAll('button'));
+      return el.scrollWidth===el.clientWidth && el.scrollHeight<=el.clientHeight+1 &&
+        buttons.every(button=>button.getBoundingClientRect().height>=44 && getComputedStyle(button).outlineStyle==='none');
+    })).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect(file).toBeFocused();
+    await expect(file).toHaveCSS('outline-style','solid');
+    const chooser=page.waitForEvent('filechooser');
+    await file.press('Enter');
+    await (await chooser).setFiles([]);
+    await expect(file).toBeEnabled();
+    await expect(dialog.getByText('Column guide')).toBeVisible();
+    await dialog.getByText('Column guide').click();
+    await expect(dialog).toContainText('Unit price is required');
+    await expect(dialog).toContainText('Live sync');
+    const audit=await new AxeBuilder({page}).include('dialog[open]').withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
+    expect(audit.violations).toEqual([]);
+    const event=page.waitForEvent('download');
+    await dialog.getByRole('link',{name:'Download blank CSV'}).click();
+    const csv=await event;
+    const bytes=[];
+    for await (const chunk of await csv.createReadStream()) bytes.push(chunk);
+    expect(Buffer.concat(bytes).toString('utf8')).toBe('Description,Quantity,Unit,Unit price,Discount %,Tax %\n');
+  });
+}
+
+test('Back from a phone import preview keeps pasted cells editable without horizontal scroll', async ({page})=>{
+  await page.setViewportSize({width:320,height:568});
+  const dialog=await openImport(page);
+  await dialog.getByRole('button',{name:/Paste cells/}).click();
+  const original='Item\tQty\tUnit\tPrice\tTax %\nDesign\t2\thour\t1234.5\t12\nTotal\t\t\t2469\t';
+  const cells=page.getByRole('textbox',{name:'Cells',exact:true});
+  await cells.fill(original);
+  await page.getByRole('button',{name:'Preview',exact:true}).click();
+  const review=page.getByRole('dialog',{name:'Review import'});
+  const rows=review.getByRole('region',{name:'Imported rows'});
+  await expect(rows).toContainText('₱1,234.50');
+  await expect(rows).toContainText('12%');
+  await expect(rows).toContainText('summary row');
+  expect(await rows.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+  await review.getByRole('button',{name:'Back'}).click();
+  await expect(cells).toHaveValue(original);
+  await cells.fill(original.replace('Design','Consulting'));
+  await page.getByRole('button',{name:'Preview',exact:true}).click();
+  await review.getByRole('button',{name:'Add 1 item'}).click();
+  await expect(page.locator('.lines .row-item')).toContainText('Consulting');
+});
+
+test('bad files are explained and the empty spreadsheet template remains available', async ({page}) => {
   const dialog = await openImport(page);
-  for (const name of ['Google Sheets', 'Microsoft Excel (OneDrive)']) {
-    const row = dialog.locator('.import-connect li').filter({hasText: name});
-    await expect(row).toHaveAttribute('aria-disabled', 'true');
-    await expect(row).toContainText('Needs setup');
-    await expect(row.getByRole('button')).toHaveCount(0);
-  }
   await dialog.locator('input[type=file]').setInputFiles({name: 'old.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('x')});
   await expect(dialog.getByRole('alert')).toContainText('save it as .xlsx or CSV');
   await dialog.locator('input[type=file]').setInputFiles({name: 'fake.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('not a zip')});

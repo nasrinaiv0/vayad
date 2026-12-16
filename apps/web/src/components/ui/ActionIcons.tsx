@@ -1,6 +1,6 @@
 import type {ComponentType, ReactElement} from 'react';
 import {
-  Archive, ArchiveRestore, CalendarClock, Clock, Crown, Download, FileSpreadsheet, FileText, FolderOpen,
+  Archive, ArchiveRestore, CalendarClock, ClipboardPaste, Clock, Crown, Download, FileSpreadsheet, FileText, FolderOpen,
   GitBranch, History, Layers, LayoutGrid, Lock, LockKeyhole, LogOut, Mail, Palette, Pencil, Plus, Printer,
   Search, Send, Settings, Share2, Shield, ShieldCheck, Smartphone, Sparkles, Trash, User, UserPlus,
   UserRound, Users, Wallet, Workflow,
@@ -77,6 +77,12 @@ const artwork = new Map<IconType, ReactElement>([
     <rect {...tint} x="2.6" y="2.6" width="8.2" height="8.2" rx="2.6"/>
     <rect {...tint} x="13.2" y="13.2" width="8.2" height="8.2" rx="2.6"/>
     <path d="M6.7 11.2v2.6q0 3.5 3.5 3.5h2.6"/>
+  </>],
+  [ClipboardPaste, <>
+    <path {...tint} d="M7.4 4.6H7q-3 0-3 3V18q0 3 3 3h3M16.6 4.6h.4q3 0 3 3v.8"/>
+    <rect x="8" y="2.5" width="8" height="4" rx="1.8"/>
+    <rect {...tint} x="10" y="10.5" width="11" height="11" rx="3"/>
+    <path d="M13.2 14.3h4.6m-4.6 3.3h2.7"/>
   </>],
   [FileSpreadsheet, <>
     <rect {...tint} x="4" y="2.5" width="16" height="19" rx="4.1"/>

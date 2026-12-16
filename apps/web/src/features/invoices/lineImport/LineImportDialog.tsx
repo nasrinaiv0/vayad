@@ -1,7 +1,8 @@
-import {useMemo, useState, type ReactNode} from 'react';
-import {ChevronLeft, ChevronRight, ClipboardPaste, FileSpreadsheet, Link2, Sparkles} from 'lucide-react';
+import {useMemo, useRef, useState, type ReactNode} from 'react';
+import {ClipboardPaste, Download, FileSpreadsheet, Plus, Sparkles} from 'lucide-react';
 import {Dialog} from '../../../components/ui/Dialog';
-import {Badge, Icon} from '../../../components/ui/primitives';
+import {FoxChase} from '../../../components/ui/FoxChase';
+import {Icon} from '../../../components/ui/primitives';
 import type {Draft} from '../../../lib/draft';
 import {useSubscription} from '../../../lib/entitlement';
 import {findTableStart} from './analyze';
@@ -12,13 +13,14 @@ import './lineImport.css';
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_DRAFT_LINES = 50;
-const CSV_HEADER = 'Description,Quantity,Unit,Unit price,Discount %,Tax %\n';
+const CSV_HEADER = FIELDS.map(field=>field.label).join(',')+'\n';
+const MAX_PASTE = 200_000;
 
 type Stage =
   | {step: 'choose'; error: string}
   | {step: 'paste'; text: string; error: string}
   | {step: 'reading'; name: string}
-  | {step: 'review'; source: string; rows: string[][]};
+  | {step: 'review'; source: string; rows: string[][]; pasted?: string};
 
 /** Import line items from a CSV or Excel file, or cells pasted from Google Sheets or Excel. */
 export function LineImportDialog({currency, room, current, replacing, onImport, onCreate, onClose}: {
@@ -26,6 +28,8 @@ export function LineImportDialog({currency, room, current, replacing, onImport, 
   onImport: (lines: ImportedLine[]) => void; onCreate: (invoice: DraftedInvoice) => void; onClose: () => void;
 }) {
   const [stage, setStage] = useState<Stage>({step: 'choose', error: ''});
+
+  const fileInput = useRef<HTMLInputElement>(null);
 
   async function openFile(file: File) {
     if (file.size > MAX_FILE_BYTES) { setStage({step: 'choose', error: 'That file is over 2 MB. Import a smaller sheet.'}); return; }
@@ -37,7 +41,9 @@ export function LineImportDialog({currency, room, current, replacing, onImport, 
         review(rows, `${file.name} · ${sheet}`);
       } else if (/\.xls$/i.test(file.name)) {
         setStage({step: 'choose', error: 'Older .xls workbooks cannot be read here. In Excel, save it as .xlsx or CSV.'});
-      } else review(parseDelimited(await file.text()), file.name);
+      } else if (/\.(csv|tsv|txt)$/i.test(file.name)) {
+        review(parseDelimited(await file.text()), file.name);
+      } else setStage({step:'choose',error:'Choose a CSV, TSV, text or Excel (.xlsx) file.'});
     } catch (error) {
       setStage({step: 'choose', error: error instanceof Error && error.name === 'SpreadsheetError'
         ? error.message : 'That file could not be read. Save it as CSV and try again.'});
@@ -49,23 +55,27 @@ export function LineImportDialog({currency, room, current, replacing, onImport, 
     setStage({step: 'review', source, rows});
   }
 
-  const back = <button type="button" className="button ghost" onClick={() => setStage({step: 'choose', error: ''})}><Icon as={ChevronLeft} size={17}/>Back</button>;
+  const back = <button type="button" className="button ghost" onClick={() => setStage(
+    stage.step === 'review' && stage.pasted !== undefined
+      ? {step:'paste',text:stage.pasted,error:''}
+      : {step:'choose',error:''}
+  )}>Back</button>;
 
   if (stage.step === 'review') return <Review stage={stage} currency={currency} room={room} back={back} onClose={onClose} onImport={onImport}
     current={current} replacing={replacing} onCreate={onCreate}/>;
 
   if (stage.step === 'paste') return <Dialog open onClose={onClose} title="Paste from a spreadsheet" size="sm"
     footer={<div className="button-row stretch">{back}
-      <button type="button" className="button primary" disabled={!stage.text.trim()} onClick={() => {
+      <button type="button" className="button primary" disabled={!stage.text.trim() || stage.text.length > MAX_PASTE} onClick={() => {
         const rows = parseDelimited(stage.text);
         if (!rows.length) setStage({...stage, error: 'Nothing to import. Copy the cells again and paste them here.'});
-        else review(rows, 'Pasted cells');
+        else setStage({step:'review', rows, source:'Pasted cells', pasted:stage.text});
       }}>Preview</button></div>}>
     <div className="form-stack">
-      <p className="field-hint">In Google Sheets or Excel, select the rows (with their column titles if you have them), copy, and paste below.</p>
+      <p className="field-hint">Copy rows from Sheets or Excel. Include the column names if you have them.</p>
       <label className="field"><span className="field-label">Cells</span>
-        <textarea data-autofocus rows={7} className="import-paste" spellCheck={false} value={stage.text} placeholder={'Description\tQuantity\tUnit price\nBrand identity\t1\t12000'}
-          onChange={e => setStage({...stage, text: e.target.value.slice(0, 200_000), error: ''})}/>
+        <textarea data-autofocus rows={5} className="import-paste" spellCheck={false} value={stage.text} placeholder="Paste your cells here"
+          onChange={e => setStage({...stage, text:e.target.value, error:e.target.value.length > MAX_PASTE ? 'Paste fewer rows or choose a file instead.' : ''})}/>
       </label>
       {stage.error && <p role="alert" className="inline-error">{stage.error}</p>}
     </div>
@@ -73,40 +83,41 @@ export function LineImportDialog({currency, room, current, replacing, onImport, 
 
   const reading = stage.step === 'reading';
   return <Dialog open onClose={onClose} title="Import line items" size="sm" busy={reading}>
-    <div className="form-stack import-choose">
-      <ul className="card grouped import-sources">
-        <li>
-          <label className={'import-source' + (reading ? ' is-busy' : '')}>
-            <span className="row-icon"><Icon as={FileSpreadsheet} size={18}/></span>
-            <span className="import-source-text"><strong>{reading ? 'Reading ' + stage.name + '…' : 'Upload a file'}</strong>
-              <small>CSV or Excel (.xlsx), up to 2 MB</small></span>
-            <input type="file" className="visually-hidden" disabled={reading} data-autofocus
-              accept=".csv,.tsv,.txt,.xlsx,.xls,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void openFile(file); }}/>
-          </label>
-        </li>
-        <li>
-          <button type="button" className="import-source" disabled={reading} onClick={() => setStage({step: 'paste', text: '', error: ''})}>
-            <span className="row-icon"><Icon as={ClipboardPaste} size={18}/></span>
-            <span className="import-source-text"><strong>Paste from a spreadsheet</strong><small>Copy cells in Google Sheets or Excel</small></span>
-          </button>
-        </li>
-      </ul>
+    <div className="import-choose">
+      <div className="import-intro">
+        <div><strong>Up to {room} {room === 1 ? 'item' : 'items'}</strong>
+          <p>Review each row before adding it to your invoice.</p></div>
+        <FoxChase moment="import"/>
+      </div>
+      <input type="file" hidden ref={fileInput} disabled={reading} aria-label="Spreadsheet file"
+        accept=".csv,.tsv,.txt,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void openFile(file); }}/>
+      <div className="import-sources">
+        <button type="button" className="import-source choose-file" disabled={reading} onClick={()=>fileInput.current?.click()}>
+          <Icon as={FileSpreadsheet} size={26}/>
+          <strong>Choose file</strong>
+          <small>CSV, TSV or Excel</small>
+        </button>
+        <button type="button" className="import-source" disabled={reading} onClick={()=>setStage({step:'paste',text:'',error:''})}>
+          <Icon as={ClipboardPaste} size={26}/>
+          <strong>Paste cells</strong>
+          <small>Sheets or Excel</small>
+        </button>
+      </div>
       {stage.step === 'choose' && stage.error && <p role="alert" className="inline-error">{stage.error}</p>}
-
-      <section aria-labelledby="import-connect" className="import-connect">
-        <h3 id="import-connect" className="block-title">Connected spreadsheets</h3>
-        <ul className="card grouped">
-          {['Google Sheets', 'Microsoft Excel (OneDrive)'].map(name => <li key={name} className="grouped-row" aria-disabled="true">
-            <span className="row-icon"><Icon as={Link2} size={18}/></span>
-            <span className="grouped-label"><strong>{name}</strong><small>Keep line items in sync with a sheet</small></span>
-            <Badge>Needs setup</Badge>
-          </li>)}
-        </ul>
-        <p className="fine-print">Live connections need account approval and aren’t switched on yet. Until then, download the sheet as CSV or Excel, or paste its cells.</p>
-      </section>
-      <p className="fine-print">Columns Vayad reads: Description, Quantity, Unit, Unit price, Discount % and Tax %. <a
-        href={'data:text/csv;charset=utf-8,' + encodeURIComponent(CSV_HEADER)} download="vayad-line-items.csv">Download blank CSV</a></p>
+      <p className="import-limit" role="status">{reading ? 'Reading ' + stage.name + '…' : 'Files up to 2 MB · First sheet only'}</p>
+      <div className="import-tools">
+        <details>
+          <summary><Icon as={Plus} size={17}/>Column guide</summary>
+          <div className="import-guide">
+            <p><strong>Unit price is required.</strong> Quantity defaults to 1.</p>
+            <p>Optional columns include {FIELDS.filter(f=>!f.required).map(f=>f.label).join(', ')}.</p>
+            <p>Live sync is unavailable. Copy cells from Google Sheets or Microsoft Excel (OneDrive), or save a CSV or .xlsx file.</p>
+          </div>
+        </details>
+        <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(CSV_HEADER)} download="vayad-line-items.csv"
+          aria-label="Download blank CSV"><Icon as={Download} size={17}/>Blank CSV</a>
+      </div>
     </div>
   </Dialog>;
 }
@@ -132,7 +143,7 @@ function Review({stage, currency, room, back, onClose, onImport, current, replac
 
   if (paid && analyzing) return <ImportAnalysis rows={stage.rows} start={start} lines={whole.lines} skipped={whole.skipped.length + whole.truncated}
     unitPriceColumn={mapping.unit_price} source={stage.source} current={current} replacing={replacing} onClose={onClose} onCreate={onCreate}
-    back={<button type="button" className="button ghost" onClick={() => setAnalyzing(false)}><Icon as={ChevronLeft} size={17}/>Back</button>}/>;
+    back={<button type="button" className="button ghost" onClick={() => setAnalyzing(false)}>Back</button>}/>;
 
   return <Dialog open onClose={onClose} title="Review import" description={stage.source} size="lg"
     footer={<div className="button-row stretch">{back}
@@ -143,7 +154,6 @@ function Review({stage, currency, room, back, onClose, onImport, current, replac
         <span className="nasrin-icon"><Icon as={Sparkles} size={18}/></span>
         <span className="nasrin-text"><strong>Analyze with NasrinAI</strong>
           <small>Find the client, currency and dates, check the totals and draft the whole invoice.</small></span>
-        <Icon as={ChevronRight} size={18}/>
       </button>}
       <p role="status" className="import-summary">
         <strong>{count} {count === 1 ? 'item' : 'items'} ready</strong>

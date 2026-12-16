@@ -1,24 +1,61 @@
-/* Line-item import: two source rows, a quiet "connected spreadsheets" list, then a compact review. */
-.import-choose { gap: var(--space-4); }
-.import-sources { padding: 0; list-style: none; margin: 0; }
+/* The picker is a single decision. No placeholder connections and no focus on a hidden file input. */
+.sheet-body:has(.import-choose) { gap:8px; padding-bottom:12px; }
+.import-choose { display:grid; gap:10px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.import-intro {
+  display:grid; grid-template-columns:minmax(0,1fr) 45%; align-items:center;
+  background:radial-gradient(ellipse at 88% 100%,#f39d3130,transparent 68%),var(--surface-2);
+  border-radius:var(--radius-lg); padding:10px 0 10px 15px;
+}
+.import-intro strong { font-weight:740; font-size:1.02rem; }
+.import-intro p, .import-guide p { font-size:.84rem; line-height:1.4; color:var(--text-2); margin:3px 0 0; }
+.import-intro .fox-chase { height:88px; width:100%; }
+.import-sources { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .import-source {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 14px;
-  border: 0; background: transparent; color: var(--text); text-align: start; font: inherit; cursor: pointer;
-  border-radius: inherit; transition: background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
+  display:grid; justify-items:center; align-content:center; gap:3px; min-width:0; min-height:110px;
+  padding:14px 7px; border:0; border-radius:var(--radius-lg); background:var(--surface-2);
+  color:var(--text); text-align:center; cursor:pointer;
+  transition:background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
 }
-.import-source:hover:not(:disabled, .is-busy) { background: var(--surface-2); }
-.import-source:active:not(:disabled, .is-busy) { transform: scale(.99); }
-.import-source:has(input:focus-visible), .import-source:focus-visible {
-  outline: 2px solid var(--focus-ring); outline-offset: -2px;
+.import-source svg { margin-block-end:5px; color:var(--accent-text); }
+.import-source strong { font-weight:720; font-size:.98rem; }
+.import-source small { color:var(--text-2); font-size:.78rem; }
+.import-source.choose-file { background:var(--accent); color:var(--on-accent); }
+.import-source.choose-file :is(svg,small) { color:inherit; }
+@media (hover:hover) {
+  .import-source:hover:not(:disabled) { background:var(--surface-3); }
+  .import-source.choose-file:hover:not(:disabled) { background:var(--accent-press); }
 }
-.import-source.is-busy, .import-source:disabled { cursor: progress; opacity: .7; }
-.import-source-text { display: grid; gap: 2px; min-width: 0; }
-.import-source-text strong { font-weight: var(--weight-heading); overflow-wrap: anywhere; }
-.import-source-text small { color: var(--muted); font-size: var(--label-size); }
-.import-connect { display: grid; gap: var(--space-2); }
-.import-connect .grouped-row[aria-disabled='true'] .grouped-label strong { color: var(--text-2); }
-.import-connect .fine-print, .import-choose > .fine-print { margin: 0; }
-.import-choose a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.import-source:active:not(:disabled) { transform:scale(.97); }
+.import-source:focus-visible { outline:2px solid var(--text); outline-offset:2px; }
+.import-source:disabled { cursor:progress; opacity:.7; }
+.import-limit { text-align:center; color:var(--muted); font-size:.8rem; margin:0; }
+.import-tools { display:grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 8px; }
+.import-tools details { grid-row:1; grid-column:1/-1; }
+.import-tools summary, .import-tools a {
+  display:flex; align-items:center; gap:6px; min-height:44px; cursor:pointer;
+  font-size:.875rem; line-height:1.35; font-weight:650; list-style:none;
+}
+.import-tools summary { width:fit-content; max-width:calc(100% - 7rem); }
+.import-tools summary::-webkit-details-marker { display:none; }
+.import-tools summary svg { transition:transform var(--dur) var(--ease-out); }
+.import-tools details[open] summary svg { transform:rotate(45deg); }
+.import-tools svg { flex:none; }
+.import-tools a {
+  grid-row:1; grid-column:2; color:var(--accent-text); align-self:start; z-index:1;
+  text-decoration:none; max-width:6.7rem;
+}
+.import-guide { display:grid; gap:8px; padding:12px 14px; background:var(--surface-2); border-radius:var(--radius-md); }
+.import-guide p { margin:0; }
+.import-guide strong { color:var(--text); }
+@media (max-height:490px) {
+  .import-intro { padding:10px 14px; grid-template-columns:1fr; }
+  .import-intro .fox-chase { display:none; }
+  .import-source { min-height:88px; padding:8px; }
+}
+@media (max-width:350px) {
+  .import-intro { padding-inline-start:12px; grid-template-columns:minmax(0,1fr) 42%; }
+  .import-tools a,.import-tools summary { font-size:.8rem; gap:4px; }
+}
 
 .import-paste { font-family: var(--font-mono); font-size: .8125rem; line-height: 1.5; white-space: pre; overflow-x: auto; }
 
@@ -89,3 +126,28 @@
 .analysis-total { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface); font-variant-numeric: tabular-nums; }
 .analysis-total strong { font-size: 1.125rem; font-weight: var(--weight-display); }
 @media (prefers-reduced-motion: reduce) { .nasrin-card, .import-source { transition: none; } }
+
+/* Use each row as a short receipt on a phone. The table and column headings stay accessible. */
+@media (max-width:680px) {
+  .import-table-wrap { max-height:min(45dvh,380px); }
+  .import-table { display:block; min-width:0; }
+  .import-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .import-table tbody { display:grid; gap:6px; }
+  .import-table tbody tr {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:baseline;
+    gap:3px 8px; padding:10px 12px; border-radius:var(--radius-md); background:var(--surface-2);
+  }
+  .import-table tbody td { border:0; padding:0; min-width:0; overflow-wrap:anywhere; }
+  .import-table tbody .num { text-align:start; white-space:normal; }
+  .import-table tbody td:first-child { font-size:.75rem; color:var(--muted); }
+  .import-table tbody td:first-child::before { content:'Row '; }
+  .import-table tbody .row-state { grid-column:2; grid-row:1; justify-self:end; width:auto; }
+  .import-table tbody .desc, .import-table tbody td[colspan] { grid-column:1/-1; font-weight:660; font-size:.9rem; }
+  .import-table tbody tr:not(.is-skipped) td:nth-child(3)::before { content:'Qty '; }
+  .import-table tbody tr:not(.is-skipped) td:nth-child(4)::before { content:'Unit '; }
+  .import-table tbody tr:not(.is-skipped) td:nth-child(5) { grid-column:1/-1; font-weight:600; }
+  .import-table tbody tr:not(.is-skipped) td:nth-child(5)::before { content:'Unit price '; }
+  .import-table tbody tr:not(.is-skipped) td:nth-child(6)::before { content:'Discount '; }
+  .import-table tbody tr:not(.is-skipped) td:nth-child(7)::before { content:'Tax '; }
+  .import-table tbody tr td::before { color:var(--text-2); font-size:.78rem; font-weight:400; }
+}
