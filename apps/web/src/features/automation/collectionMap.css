@@ -41,3 +41,31 @@
   .collection-map .map-wires { color:CanvasText; }
   .collection-map button { border:1px solid ButtonText; }
 }
+
+/* Each stage carries a soft highlight down the route. The extra Edit button is
+   a control rather than a destination, so its connector stays neutral. */
+.collection-map button:not(.map-continue) {
+  box-shadow:0 2px 4px var(--hairline),0 4px 16px color-mix(in srgb,var(--accent) 5%,transparent);
+}
+.collection-map button:not(.map-continue):is(:hover,:focus-visible) {
+  box-shadow:0 4px 18px color-mix(in srgb,var(--accent) 17%,transparent);
+}
+.map-wires .map-pulse {
+  opacity:0; stroke:var(--accent-text); stroke-linecap:round; stroke-width:1.9;
+  stroke-dasharray:22 120; stroke-dashoffset:24;
+  filter:drop-shadow(0 0 3px color-mix(in srgb,var(--accent) 70%,transparent));
+}
+.map-wires.join .map-pulse { --pulse-from:-102; --pulse-to:24; }
+.map-wires[data-stage="2"] { --pulse-start:1.35s; }
+.map-wires[data-stage="3"] { --pulse-start:2.55s; }
+.map-wires[data-stage="4"] { --pulse-start:3.9s; }
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduce]) .map-wires .map-pulse {
+    animation:map-trace 5.6s linear var(--pulse-start,0s) infinite;
+  }
+}
+@keyframes map-trace {
+  0% { stroke-dashoffset:var(--pulse-from,24); opacity:0; }
+  4%,17% { opacity:.95; }
+  21%,100% { stroke-dashoffset:var(--pulse-to,-102); opacity:0; }
+}

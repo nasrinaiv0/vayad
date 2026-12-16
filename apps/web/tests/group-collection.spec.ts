@@ -149,6 +149,8 @@ test('the map edits real selections and forgets them on workspace change',async(
   await expect(map).toContainText('+1 more');
   expect(await map.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await map.getByRole('button',{name:/Haven Coffee/}).click();
+  await expect(dialog).toHaveAccessibleName('Haven Coffee');
+  await expect(dialog.getByRole('checkbox')).toHaveCount(1);
   await dialog.getByLabel('Haven Coffee').uncheck();
   await save.click();
   await expect(map).toContainText('Wholesale');

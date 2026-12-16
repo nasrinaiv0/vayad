@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {CollectionMap, type ClientIntent} from './CollectionMap';
+import {CollectionMap, type ClientIntent, type Recipient} from './CollectionMap';
 import {MailPrompt} from '../mail/MailPrompt';
 import {CalendarClock, CheckCheck, FolderOpen, GitBranch, Mail, Phone, ReceiptText, Users, type LucideIcon} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
@@ -13,7 +13,7 @@ import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, membershi
 import {ClientHistory, Matches, SavedWorkflows} from './WorkspaceControls';
 
 export type Draft = {rule:Rule; scope:Scope; connection_id:string|null};
-type Node = {title:string; hint:string; icon:LucideIcon; kind:'folders'|'schedule'|'clients'|'send'|'decision'|'records'|'finish'|'sms'; index?:number; clientIntent?:ClientIntent};
+type Node = {title:string; hint:string; icon:LucideIcon; kind:'folders'|'schedule'|'clients'|'send'|'decision'|'records'|'finish'|'sms'; index?:number; clientIntent?:ClientIntent; recipient?:Recipient|undefined};
 const timing = ['3 days before','On the due date','7 days after','30 days after'];
 
 export function GroupCollection({owner}:{owner:string|null}) {
@@ -97,7 +97,8 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
       <CollectionMap rule={rule} scope={scope} options={options} busy={saving}
         folders={()=>edit({title:'Invoice folders',kind:'folders',icon:FolderOpen,hint:''})}
         reminder={index=>edit(index===0 ? {title:'3 days before',kind:'schedule',icon:CalendarClock,hint:''}:send(index))}
-        clients={clientIntent=>edit({title:clientIntent==='groups'?'Choose groups':'Choose clients',kind:'clients',icon:Users,hint:'',clientIntent})}
+        clients={(clientIntent,recipient)=>edit({title:recipient?.name ?? (clientIntent==='groups'?'Choose groups':clientIntent==='all'?'All clients':'Choose clients'),
+          kind:'clients',icon:Users,hint:'',clientIntent,recipient})}
         review={review}/>
       <p className="map-note">{member && dirty && 'Unsaved edits · '}No live messages are sent.</p>
     </div>
@@ -148,17 +149,28 @@ function NodeEditor({item,draft,options,member,close,save}:{
   const setStep = (patch:Partial<Rule['steps'][number]>) =>
     setRule({steps:rule.steps.map((s,i)=> i===index ? {...s,...patch}:s)});
   const select = (patch:Partial<Scope>) => setValue({...value,scope:{...scope,...patch}});
+  const recipient = item.recipient;
+  const recipientKey = recipient?.group ? 'client_group_ids' : 'client_ids';
+  const included = scope[recipientKey] ?? [];
   const people = <Selector label="Clients" choices={options.clients} selected={scope.client_ids??[]} change={client_ids=>select({client_ids})}/>;
   const groups = <Selector label="Client groups" choices={options.groups} selected={scope.client_group_ids??[]} change={client_group_ids=>select({client_group_ids})}/>;
   return <Dialog open title={item.title} onClose={close} size="md">
     <form className="form-stack" onSubmit={e=>{e.preventDefault(); if (editable) {save(value);close();}}}>
       <fieldset className="node-fields" disabled={!editable && item.kind !== 'records'}>
         {item.kind==='folders' && <>
-          <p>Only issued invoices within the selected scope can match.</p>
+          <p>Select folders with issued invoices.</p>
           <label><input type="checkbox" checked={scope.all_folders} onChange={e=>select({all_folders:e.target.checked,folder_ids:[]})}/> All folders</label>
           {!scope.all_folders && <Selector label="Folders" choices={options.folders} selected={scope.folder_ids??[]} change={folder_ids=>select({folder_ids})}/>}
         </>}
-        {item.kind==='clients' && <>
+        {item.kind==='clients' && recipient && <>
+          <p>Choose whether to include this {recipient.group?'group':'client'} in this workflow.</p>
+          <label><input type="checkbox" checked={included.includes(recipient.id)}
+            onChange={e=>select({[recipientKey]:e.target.checked?[...included,recipient.id]:included.filter(id=>id!==recipient.id)})}/>
+            <bdi>{recipient.name}</bdi>
+          </label>
+          <p className="fine-print">This only changes this selection. A client can still be included through another group.</p>
+        </>}
+        {item.kind==='clients' && !recipient && <>
           <p>{item.clientIntent==='groups' ? 'Select groups to include their clients. Each invoice is counted once.' :
             'Choose who to include. Each invoice is counted once.'}</p>
           <label><input type="checkbox" checked={scope.all_clients} onChange={e=>select({all_clients:e.target.checked,client_ids:[],client_group_ids:[]})}/> All eligible clients</label>
@@ -168,7 +180,7 @@ function NodeEditor({item,draft,options,member,close,save}:{
           </>}
         </>}
         {item.kind==='schedule' && <>
-          <p>Set the first reminder and the time zone used by all steps.</p>
+          <p>Set the first reminder. All reminders use this time zone.</p>
           <label className="field">Workflow name<input required maxLength={80} pattern=".*\S.*" value={rule.name} onChange={e=>setRule({name:e.target.value})}/></label>
           <label className="field">Time zone<select value={rule.timezone} onChange={e=>setRule({timezone:e.target.value})}>
             {Array.from(new Set([...ZONES,rule.timezone,...(Intl.supportedValuesOf?.('timeZone') ?? [])])).map(z=><option key={z}>{z}</option>)}
@@ -177,21 +189,21 @@ function NodeEditor({item,draft,options,member,close,save}:{
           <label><input type="checkbox" checked={rule.policy.business_days_only} onChange={e=>setRule({policy:{...rule.policy,business_days_only:e.target.checked}})}/> Business days only</label>
         </>}
         {(item.kind==='send' || item.kind==='schedule') && step && <>
+          <label className="field">Reminder name<input required maxLength={80} pattern=".*\S.*" value={step.name} onChange={e=>setStep({name:e.target.value})}/></label>
           {item.kind==='send' && <>
-            <p>{timing[index]} · {rule.timezone}. This step follows the saved rule conditions.</p>
+            <p>{timing[index]} · {rule.timezone}. Payment stops reminders.</p>
             <label className="field">Local time<input required type="time" value={step.schedule.local_time} onChange={e=>setStep({schedule:{...step.schedule,local_time:e.target.value}})}/></label>
           </>}
-          {step.clauses?.map((clause,n)=><label className="field" key={n}>Action for match {n+1}
+          {step.clauses?.map((clause,n)=><label className="field" key={n}>{step.clauses?.length===1?'If payment is still due':'Action for condition '+(n+1)}
             <select value={clause.then} onChange={e=>setStep({clauses:(step.clauses??[]).map((c,i)=>i===n?{...c,then:ACTIONS.find(a=>a.value===e.target.value)!.value}:c)})}>
               {ACTIONS.map(a=><option key={a.value} value={a.value}>{a.label}</option>)}
             </select></label>)}
-          <label className="field">Otherwise<select value={step.otherwise} onChange={e=>setStep({otherwise:ACTIONS.find(a=>a.value===e.target.value)!.value})}>
+          <label className="field">If there’s no match<select value={step.otherwise} onChange={e=>setStep({otherwise:ACTIONS.find(a=>a.value===e.target.value)!.value})}>
             {ACTIONS.filter(a=>!a.value.startsWith('send_') || a.value===step.otherwise).map(a=><option key={a.value} value={a.value}>{a.label}</option>)}
           </select></label>
-          <label className="field">Sandbox sender for this workflow<select disabled={!options.connections.length} value={value.connection_id??''} onChange={e=>setValue({...value,connection_id:e.target.value||null})}>
+          {!!options.connections.length && <label className="field">Test sender for this workflow<select value={value.connection_id??''} onChange={e=>setValue({...value,connection_id:e.target.value||null})}>
             <option value="">No connected sender</option>{options.connections.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
-          </select></label>
-          <p className="fine-print">Real email, attachments and fallback channels are unavailable. The server checks recipient eligibility before dispatch.</p>
+          </select></label>}
         </>}
         {item.kind==='decision' && <>
           <p>Verified full payment ends collection. A recorded reply, dispute or pending proof needs review. A payment claim alone cannot settle an invoice. Partial payments reduce the outstanding amount.</p>
@@ -203,7 +215,7 @@ function NodeEditor({item,draft,options,member,close,save}:{
         {item.kind==='finish' && <p>Verified settlement closes the balance. A reply goes to review while an amount remains unpaid. Delivery, payments and collection history stay separate.</p>}
         {item.kind==='sms' && <><p>The courtesy message is excluded. Attempts fall on the due date, day 7 and day 30. Owner SMS requires a verified phone, confirmed policy and an approved provider.</p><Toggle label="Notify by SMS" checked={false} disabled onChange={()=>undefined}/></>}
       </fieldset>
-      {editable && <><p className="fine-print">This changes the draft only. Nothing is scheduled.</p>
+      {editable && <><p className="fine-print">Draft only. No messages will be sent.</p>
         <div className="button-row stretch"><button type="button" className="button secondary" onClick={close}>Cancel</button>
           <button type="submit" className="button primary">Save changes</button></div></>}
     </form>

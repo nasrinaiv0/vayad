@@ -10,7 +10,12 @@
 .flow-preview { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); scroll-margin-top:12px; }
 .flow-preview > section { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
 .flow-preview summary { cursor:pointer; padding-block:12px; }
-.flow-canvas { padding:clamp(12px,2.1vw,24px); background:var(--surface-2); border-radius:var(--radius-lg); }
+.flow-canvas {
+  padding:clamp(12px,2.1vw,24px); border-radius:var(--radius-lg);
+  background-color:var(--surface-2);
+  background-image:radial-gradient(var(--hairline-strong) .8px, transparent .9px);
+  background-size:16px 16px;
+}
 .flow-title h2 { font-weight:680; font-size:1.06rem; overflow-wrap:anywhere; }
 .flow-canvas .map-note { margin:10px 0 0; text-align:center; font-size:.8rem; color:var(--muted); }
 .flow-preview .map-follow-up { padding:15px; gap:6px; }
