@@ -23,13 +23,12 @@ struct TemplatesView: View {
                     let filter = Picker("Template type", selection: $tier) {
                         Text("All").tag("all"); Text("Free").tag("free"); Text("Premium").tag("premium")
                     }
-                    if account.premium {
-                        if typeSize.isAccessibilitySize {
-                            filter.pickerStyle(.menu)
-                        } else {
-                            filter.pickerStyle(.segmented)
-                        }
+                    if typeSize.isAccessibilitySize {
+                        filter.pickerStyle(.menu)
                     } else {
+                        filter.pickerStyle(.segmented)
+                    }
+                    if !account.premium {
                         NavigationLink("Compare plans") { PlanView() }
                     }
                     let matches = visible(catalog.templates)
@@ -68,16 +67,39 @@ struct TemplatesView: View {
 
     private func visible(_ all: [TemplateSelection]) -> [TemplateSelection] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return all.filter { (account.premium ? (tier == "all" || $0.tier == tier) : $0.tier == "free") && (term.isEmpty || ($0.name + " " + $0.id).localizedCaseInsensitiveContains(term)) }
+        return all.filter { (tier == "all" || $0.tier == tier) && (term.isEmpty || ($0.name + " " + $0.id).localizedCaseInsensitiveContains(term)) }
+    }
+
+    private func artwork(_ template: TemplateSelection) -> some View {
+        let premium = template.tier != "free"
+        let locked = premium && !account.premium
+        return TemplateArtwork(design:template.design)
+            .saturation(locked ? 0 : 1)
+            .brightness(locked ? -0.16 : 0)
+            .overlay(alignment:.topTrailing) {
+                if premium {
+                    Image(systemName:"crown.fill")
+                        .font(.system(size:16, weight:.semibold))
+                        .foregroundStyle(.yellow)
+                        .shadow(color:.yellow.opacity(0.6), radius:4)
+                        .frame(width:34, height:34)
+                        .background(.black.opacity(0.9), in:Circle())
+                        .shadow(color:.orange.opacity(0.48), radius:9)
+                        .padding(9)
+                        .accessibilityHidden(true)
+                }
+            }
     }
 
     @ViewBuilder private func tile(_ template: TemplateSelection) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            TemplateArtwork(design: template.design)
+            artwork(template)
             Text(template.name).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
             let code = Text(template.id).fontDesign(.monospaced)
             let access = Group {
-                if template.tier == "free" { Text("Free") } else { Label("Premium", systemImage: "crown.fill").labelStyle(.titleAndIcon) }
+                if template.tier == "free" { Text("Free") } else {
+                    Text("Premium").accessibilityLabel(account.premium ? "Premium" : "Premium, locked")
+                }
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) { code; Text("·"); access }
@@ -92,7 +114,7 @@ struct TemplatesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(template.name).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                TemplateArtwork(design: template.design)
+                artwork(template)
                 Text([template.id, template.design?.layout.capitalized].compactMap { $0 }.joined(separator: " · "))
                     .font(.subheadline).foregroundStyle(.secondary)
                 if template.tier == "free" {
@@ -101,9 +123,10 @@ struct TemplatesView: View {
                     Button("Open invoice draft", systemImage: "square.and.pencil", action: onOpenDraft)
                         .buttonStyle(VayadActionStyle(primary: true))
                 } else {
-                    NavigationLink("Compare plans") { PlanView() }
                     if account.premium {
                         Link("Use Premium designs on the web", destination:URL(string:"https://vayad.nasrinai.com/#templates")!)
+                    } else {
+                        NavigationLink("Compare plans") { PlanView() }
                     }
                 }
             }

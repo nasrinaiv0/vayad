@@ -1,19 +1,13 @@
-/* Templates: a calm gallery of paper previews. The standard invoice comes first; premium designs
-   carry a lock until the plan includes them. Paper stays light in both themes, like a printed page. */
-.designs { display: grid; gap: var(--space-4); }
+/* Apply the gray treatment to the document only. The name and crown remain crisp. */
+.designs { display:grid; gap:14px; }
 .designs-plan {
-  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  display:flex; gap:11px; align-items:center; padding:12px;
+  border-radius:var(--radius-lg); background:radial-gradient(ellipse at 5% 65%,#fec45022,transparent 65%),var(--surface);
 }
-.designs-plan p { flex: 1; min-width: 0; margin: 0; font-size: .875rem; line-height: 1.4; color: var(--text-2); }
-.designs-plan strong { color: var(--text); font-weight: var(--weight-heading); }
-.designs-plan-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 12px; background: var(--accent); color: var(--on-accent); }
-@media (max-width: 420px) {
-  .designs-plan { flex-wrap: wrap; }
-  .designs-plan p { flex-basis: calc(100% - 48px); }
-  .designs-plan .button { width: 100%; }
-}
-
+.designs-plan p { display:grid; gap:2px; flex:1; min-width:0; margin:0; font-size:.83rem; line-height:1.32; color:var(--text-2); }
+.designs-plan strong { color:var(--text); font-weight:700; font-size:.9rem; }
+.designs-plan .button.small { min-height:44px; padding-inline:14px; flex:none; }
+@media(max-width:350px) { .designs-plan .premium-seal { display:none; } }
 .designs-grid {
   display: grid; gap: clamp(12px, 2.4vw, 20px); margin: 0; padding: 0; list-style: none;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(150px, 26vw, 230px)), 1fr));
@@ -41,21 +35,31 @@
   .design-tile:hover .design-frame { transform: translateY(-3px); box-shadow: 0 2px 4px rgb(0 0 0 / .06), 0 16px 32px rgb(0 0 0 / .12); }
 }
 .design-tile:active .design-frame { transform: scale(.985); }
-.design-lock {
-  position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
-  background: rgb(10 10 10 / .72); color: #fff;
+.design-tile[data-locked=true] .design-frame > .pi,
+.design-large[data-locked=true] > .pi { filter:grayscale(1) brightness(.78) contrast(.87); }
+.design-meta { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:2px 6px; min-width:0; padding-inline:2px; }
+.design-meta strong { font-weight:700; font-size:.93rem; line-height:1.35; overflow-wrap:anywhere; }
+.premium-chip { color:var(--accent-text); font-size:.76rem; font-weight:650; }
+.premium-seal {
+  position:relative; display:inline-grid; place-items:center; flex:none;
+  width:34px; height:34px; border-radius:50%; background:#211c11; color:#ffdb62;
+  box-shadow:0 2px 7px #120d0533, 0 0 16px 2px #ffbf3061;
 }
-/* With liquid glass the lock is a small lens over the invoice art: no rim, a soft highlight, no blur. */
-:root[data-glass='on'][data-lens='on'] .design-lock {
-  background: radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / .22), transparent 62%), rgb(10 10 10 / .5);
-  backdrop-filter: var(--lens,) saturate(1.3);
+.premium-seal svg { filter:drop-shadow(0 0 4px #ffd251a3); }
+.premium-seal svg path:first-child { fill:currentColor; fill-opacity:.92; }
+.design-frame .premium-seal { position:absolute; top:10px; inset-inline-end:10px; }
+.premium-seal::after {
+  content:''; position:absolute; inset:-12px; pointer-events:none;
+  background:radial-gradient(closest-side,transparent 43%,#ffdf6642 58%,transparent 100%);
+  opacity:.4;
 }
-@media (prefers-reduced-transparency: reduce) { :root[data-glass='on'][data-lens='on'] .design-lock { background: rgb(10 10 10 / .72); backdrop-filter: none; } }
-.design-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding-inline: 2px; }
-.design-meta strong { font-weight: var(--weight-heading); font-size: .9375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.premium-chip {
-  flex: none; padding: 2px 8px; border-radius: var(--radius-pill); font-size: .6875rem; font-weight: 700; letter-spacing: .02em;
-  background: color-mix(in srgb, var(--accent) 30%, var(--surface-2)); color: var(--text);
+@media (prefers-reduced-motion:no-preference) {
+  .premium-seal::after { animation:gold-light 2.8s ease-in-out 2; }
+}
+@keyframes gold-light { 50% { opacity:1; transform:scale(1.16); } }
+@media (forced-colors:active) {
+  .premium-seal { background:Canvas; color:CanvasText; }
+  .design-tile[data-locked=true] .design-frame > .pi, .design-large[data-locked=true] > .pi { filter:none; }
 }
 .designs-note { margin: 0; }
 

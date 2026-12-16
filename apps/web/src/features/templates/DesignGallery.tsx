@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {LockKeyhole, Sparkles} from 'lucide-react';
+import {Crown} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, ErrorState, Icon, PageHeader} from '../../components/ui/primitives';
 import {DesignsSkeleton} from '../../components/ui/Skeletons';
@@ -10,15 +10,12 @@ import {useDesignPreview, useDesignCollection} from '../design/collection';
 import {PremiumInvoice} from '../design/PremiumInvoice';
 import type {TemplateSpec} from '../design/spec';
 import {InvoicePaper} from '../invoices/InvoicePaper';
-import {useLiquidGlass} from '../../components/ui/LiquidGlass';
 import './designGallery.css';
 
 type Selected = {kind: 'standard'} | {kind: 'premium'; design: TemplateSpec};
 
-/** The lock on a locked design: a small rimless lens over the invoice art it sits on. */
-function LockLens() {
-  const [ref, defs] = useLiquidGlass(15);
-  return <>{defs}<span className="design-lock" ref={ref}><Icon as={LockKeyhole} size={15}/></span></>;
+function PremiumSeal() {
+  return <span className="premium-seal" aria-hidden="true"><Icon as={Crown} size={19}/></span>;
 }
 
 /** The standard preview is empty until the account supplies invoice content. */
@@ -44,6 +41,7 @@ export function DesignGallery({onNewInvoice, onUnlock, onSetup}: {onNewInvoice: 
   const count = collection.status === 'ready' ? collection.designs.length : 0;
 
   async function apply(design: TemplateSpec) {
+    if (!premium) return;
     // A design belongs to the business profile; without one, set the profile up first.
     if (profile.status !== 'ready' || !profile.profile) { setSelected(null); onSetup(); return; }
     const result = await save({...profile.profile, design});
@@ -55,8 +53,8 @@ export function DesignGallery({onNewInvoice, onUnlock, onSetup}: {onNewInvoice: 
     <PageHeader title="Templates" subtitle={count ? `Standard and ${count} premium designs` : 'Invoice designs'}/>
     <h2 id="designs-title" className="visually-hidden">Invoice designs</h2>
     {!premium && <div className="designs-plan">
-      <span className="designs-plan-icon"><Icon as={Sparkles} size={18}/></span>
-      <p><strong>Every design, with Premium.</strong> <span>Free accounts use the standard invoice.</span></p>
+      <PremiumSeal/>
+      <p><strong>Every design, with Premium.</strong> <span>Standard is free.</span></p>
       <button type="button" className="button primary small" onClick={onUnlock}>See plans</button>
     </div>}
 
@@ -70,10 +68,10 @@ export function DesignGallery({onNewInvoice, onUnlock, onSetup}: {onNewInvoice: 
           </button>
         </li>
         {collection.designs.map(design => <li key={design.name}>
-            <button type="button" className="design-tile" onClick={() => setSelected({kind: 'premium', design})}>
+            <button type="button" className="design-tile" data-locked={!premium} onClick={() => setSelected({kind: 'premium', design})}>
               <span className="design-frame" aria-hidden="true">
                 <PremiumInvoice design={design} content={preview}/>
-                {!premium && <LockLens/>}
+                <PremiumSeal/>
               </span>
               <span className="design-meta"><strong>{design.name}</strong><span className="premium-chip">Premium{!premium && <span className="visually-hidden">, locked</span>}</span></span>
             </button>
@@ -88,8 +86,8 @@ export function DesignGallery({onNewInvoice, onUnlock, onSetup}: {onNewInvoice: 
         ? <button type="button" className="button primary block" onClick={() => { setSelected(null); onNewInvoice(); }}>Create an invoice</button>
         : premium
           ? <button type="button" className="button primary block" onClick={() => void apply(selected.design)}>Use for my invoices</button>
-          : <button type="button" className="button primary block" onClick={() => { setSelected(null); onUnlock(); }}><Icon as={LockKeyhole} size={17}/>Unlock with Premium</button>}>
-      <div className="design-large">
+          : <button type="button" className="button primary block" onClick={() => { setSelected(null); onUnlock(); }}><Icon as={Crown} size={17}/>Unlock with Premium</button>}>
+      <div className="design-large" data-locked={selected.kind === 'premium' && !premium}>
         {selected.kind === 'standard' ? <StandardPreview/>
           : <PremiumInvoice design={selected.design} content={preview} label={`${selected.design.name} invoice design preview`}/>}
       </div>
