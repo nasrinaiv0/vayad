@@ -66,7 +66,7 @@ test('device export and storage panel never include another account’s draft', 
 
   await page.goto('/#settings/storage');
   await expect(page.getByText('Nothing about clients or payments is stored on this device.')).toHaveCount(0);
-  await expect(page.getByText(/removed when you sign out/)).toBeVisible();
+  await expect(page.getByText('Only records for this workspace are shown.')).toBeVisible();
 });
 
 test('the share menu offers More only when the browser can share', async ({page}) => {
