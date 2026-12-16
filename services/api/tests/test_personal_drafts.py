@@ -23,7 +23,7 @@ DSN = "postgresql://vayad_draft_login@db.example/vayad"
 def api(monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, dict[str, str], Mock]:
     private, config = _keys()
     resolver = Mock(spec=auth.MembershipResolver)
-    resolver.resolve.return_value = "owner"
+    resolver.resolve.return_value = auth.Membership("owner", True)
     monkeypatch.setattr(app, "state", State({"jwt_config": config, "membership_resolver": resolver}))
     monkeypatch.setenv("VAYAD_COMPLETE_DRAFTS_ENABLED", "1")
     monkeypatch.setenv("VAYAD_DRAFT_DATABASE_URL", DSN)
@@ -250,19 +250,16 @@ def test_premium_designs_are_saved_only_for_a_plan_that_includes_them(
     body = payload() | {"presentation": {"design": BUILT_IN["minimal"].model_dump(mode="json")}}
     save = Mock(side_effect=lambda _db, *, principal, draft_id, content: create_snapshot(content))
     monkeypatch.setattr(personal_drafts, "save_personal_draft", save)
-    # Today no verified account has a plan: the design is refused before storage is touched.
-    refused = client.post(PATH, json=body, headers=headers)
-    assert refused.status_code == 403
-    assert refused.json() == {"detail": "Active premium subscription required for the selected design"}
+    # Cloud storage itself is paid, irrespective of the layout.
+    monkeypatch.setattr(auth, "verify", lambda *_: _principal(premium=False))
+    for record in (body, payload()):
+        refused = client.post(PATH, json=record, headers=headers)
+        assert refused.status_code == 403
+        assert refused.json() == {"detail": "Active subscription required"}
     save.assert_not_called()
-    # The standard invoice (no design) still saves.
+    monkeypatch.setattr(auth, "verify", lambda *_: _principal(premium=True))
     assert client.post(PATH, json=payload(), headers=headers).status_code == 200
-    # A plan that includes premium designs can save one.
-    app.dependency_overrides[personal_drafts.require_owner] = lambda: _principal(premium=True)
-    try:
-        allowed = client.post(PATH, json=body, headers=headers)
-    finally:
-        app.dependency_overrides.pop(personal_drafts.require_owner, None)
+    allowed = client.post(PATH, json=body, headers=headers)
     assert allowed.status_code == 200
     assert allowed.json()["snapshot"]["content"]["presentation"]["design"]["name"] == "Minimal Luxe"
 
@@ -272,6 +269,7 @@ def test_capabilities_report_premium_designs_only_from_a_verified_plan(
 ) -> None:
     client, headers, _ = api
     assert client.get("/api/v1/capabilities").json()["premium_designs"] is False
+    monkeypatch.setattr(auth, "verify", lambda *_: _principal(premium=False))
     assert client.get("/api/v1/capabilities", headers=headers).json()["premium_designs"] is False
     monkeypatch.setattr(auth, "principal", lambda _request: _principal(premium=True))
     assert client.get("/api/v1/capabilities", headers=headers).json()["premium_designs"] is True

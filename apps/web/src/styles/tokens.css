@@ -34,8 +34,8 @@
   --selected-surface: color-mix(in srgb, var(--accent) 14%, var(--surface));
 
   --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --ease-spring: cubic-bezier(.25, 1.08, .42, 1);
-  --dur-fast: 135ms; --dur: 190ms; --dur-slow: 260ms;
+  --ease-spring: cubic-bezier(.22, .86, .32, 1);
+  --dur-fast: 150ms; --dur: 210ms; --dur-slow: 280ms;
 
   color-scheme: light;
   --canvas: #f4f4f4;

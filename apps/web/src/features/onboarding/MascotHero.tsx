@@ -1,6 +1,7 @@
 import {useRef, type PointerEvent} from 'react';
 import type {Motion} from '../../../../../src/mascot';
 import {prefersReducedMotion} from '../../lib/motion';
+import {FoxChase} from '../../components/ui/FoxChase';
 import {Aries} from '../../Aries';
 import {Celebration} from './Celebration';
 
@@ -9,9 +10,7 @@ export type Mood = Motion;
 const MAX_TILT_DEG = 10;
 
 /**
- * Aries on a small lit stage above each onboarding step. It plays a rig motion per step and per
- * reaction, tilts in 3D toward a fine pointer (CSS variables only, no re-render), and celebrates
- * with a burst behind it when onboarding completes.
+ * Keep the chase on the welcome and success steps. Other steps use the quieter reactions.
  */
 export function MascotHero({mood, replay, celebrate}: {mood: Mood; replay: number; celebrate: boolean}) {
   const stage = useRef<HTMLDivElement>(null);
@@ -31,7 +30,11 @@ export function MascotHero({mood, replay, celebrate}: {mood: Mood; replay: numbe
   return <div ref={stage} className={'ob-hero' + (celebrate ? ' celebrating' : '')} aria-hidden="true" onPointerMove={tilt} onPointerLeave={reset}>
     {celebrate && <Celebration/>}
     <span className="ob-hero-glow"/>
-    <div className="ob-hero-mascot"><Aries motion={mood} replay={replay}/></div>
+    <div className="ob-hero-mascot">
+      {mood === 'welcome' || celebrate
+        ? <div className="aries ob-chase"><FoxChase moment="setup"/></div>
+        : <Aries motion={mood} replay={replay}/>}
+    </div>
     <span className="ob-hero-shadow"/>
   </div>;
 }

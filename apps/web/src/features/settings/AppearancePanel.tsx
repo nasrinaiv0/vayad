@@ -1,5 +1,6 @@
+import {WeatherSetting} from '../weather/Weather';
 import {Monitor, Moon, Sun, Check, RotateCcw} from 'lucide-react';
-import {Badge, Icon, Segmented, Toggle, type IconType} from '../../components/ui/primitives';
+import {Badge, Icon, moveRadio, Segmented, Toggle, type IconType} from '../../components/ui/primitives';
 import {formatDate, formatMinor} from '../../lib/format';
 import {PREFERENCE_DEFAULTS, usePreferences, type Corners, type Density, type DisplayFont, type TextSize, type Theme, type Preferences} from '../../lib/preferences';
 import {Block, Choice} from './SettingsParts';
@@ -26,8 +27,8 @@ function LivePreview() {
 
 function ThemeCards() {
   const [prefs, setPref] = usePreferences();
-  return <div className="theme-cards" role="radiogroup" aria-label="Theme">
-    {THEMES.map(theme => <button type="button" role="radio" key={theme.value} aria-checked={prefs.theme === theme.value}
+  return <div className="theme-cards" role="radiogroup" aria-label="Theme" onKeyDown={moveRadio}>
+    {THEMES.map(theme => <button type="button" role="radio" tabIndex={prefs.theme === theme.value ? 0 : -1} key={theme.value} aria-checked={prefs.theme === theme.value}
       className={'theme-card' + (prefs.theme === theme.value ? ' selected' : '')} onClick={() => setPref('theme', theme.value)}>
       <span className={'theme-art theme-art-' + theme.value} aria-hidden="true"><Icon as={theme.icon} size={20}/></span>
       <span className="theme-card-label">{theme.label}{prefs.theme === theme.value && <Icon as={Check} size={14}/>}</span>
@@ -45,6 +46,7 @@ export function AppearancePanel() {
     <LivePreview/>
     <Block anchor="theme" title="Theme" scope="device">
       <div className="card panel-card"><ThemeCards/><p className="fine-print">System follows your device setting.</p></div>
+      <WeatherSetting/>
     </Block>
     <Block anchor="glass" title="Liquid Glass" scope="device">
       <div className="card panel-card"><ul className="toggle-list"><li><span>Translucent dock and composer</span><Toggle label="Liquid Glass" checked={prefs.glass} onChange={v => setPref('glass', v)}/></li></ul>

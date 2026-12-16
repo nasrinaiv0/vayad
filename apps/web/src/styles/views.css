@@ -20,15 +20,15 @@
 .welcome-copy h2 { font-size: 1.375rem; letter-spacing: -0.025em; }
 .welcome-copy p { color: var(--muted); max-width: 52ch; }
 /* Phones: Aries sits in the card's top-right corner beside the heading at every width. */
-.welcome .aries { position: absolute; top: 10px; right: 10px; width: 88px; }
-.welcome-copy h2 { padding-inline-end: 92px; min-height: 76px; display: flex; align-items: center; }
+.welcome .fox-chase { position:absolute; top:10px; inset-inline-end:4px; width:124px; height:76px; }
+.welcome-copy h2 { padding-inline-end: 104px; min-height: 76px; display: flex; align-items: center; }
 /* Wider: copy and Aries side by side as one centred group, never stranded at opposite edges. */
 @media (min-width: 600px) {
   .welcome { grid-template-columns: minmax(0, 56ch) 180px; justify-content: center; column-gap: 40px; padding: 28px; }
-  .welcome .aries { position: relative; inset: auto; width: 180px; }
+  .welcome .fox-chase { position:relative; inset:auto; width:180px; height:108px; }
   .welcome-copy h2 { padding-inline-end: 0; min-height: 0; }
 }
-@media (min-width: 1024px) { .welcome { grid-template-columns: minmax(0, 56ch) 220px; column-gap: 64px; } .welcome .aries { width: 220px; } }
+@media (min-width: 1024px) { .welcome { grid-template-columns: minmax(0, 56ch) 220px; column-gap: 64px; } .welcome .fox-chase { width:220px; height:135px; } }
 
 @media (min-width: 600px) {
   .home-grid { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 12px; }
@@ -131,7 +131,10 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 .grouped-row > .badge, .grouped-row > .toggle-wrap { grid-column: 3; grid-row: 1 / span 2; }
 .back-header { display: flex; align-items: center; gap: 2px; margin-inline-start: -10px; }
 .back-header h1 { font-size: 1.4rem; }
-.settings-back { color: var(--accent-text); }
+.icon-button.settings-back, .icon-button.settings-back:hover:not(:disabled),
+.button.ghost:has(.lucide-chevron-left), .link-button:has(.lucide-arrow-left) {
+  color: var(--accent-text); background: transparent; box-shadow: none;
+}
 
 /* ---- Full-screen Settings ------------------------------------------------------------------------ */
 /* The app header, composer and dock are hidden (App) and the title row with its back button stays

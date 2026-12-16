@@ -4,6 +4,7 @@ import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type Ke
 import {FileText, LayoutGrid, Search, Settings, UserPlus, Users} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
 import {useLiquidGlass} from '../components/ui/LiquidGlass';
+import {useDockScrub} from './useDockScrub';
 import {AriesGlyph} from '../components/ui/AriesBotIcon';
 import {FlowSoft, CardsSoft, HomeSoft, PeopleSoft, PlusSoft, StackSoft} from '../components/ui/SoftIcons';
 import {avatarHue, initials} from '../lib/format';
@@ -113,10 +114,19 @@ export function Dock({active, onSelect}: {active: Tab; onSelect: (tab: Tab) => v
   const [replay, setReplay] = useState(0);
   // The active pill is a real lens over whatever scrolls beneath the dock (owner direction: no rim).
   const [pill, lens] = useLiquidGlass(999);
-  return <nav className="dock" aria-label="Primary" style={{'--index': TABS.indexOf(active), '--tabs': TABS.length} as CSSProperties}>
+  // Press and slide: the pill grows, follows the finger and selects the tab it is released over.
+  const {preview, onPointerDown, onClickCapture} = useDockScrub(TABS.length, index => {
+    const tab = TABS[index];
+    if (!tab) return;
+    if (tab === active) setReplay(value => value + 1);
+    onSelect(tab);
+  });
+  return <nav className="dock" aria-label="Primary" onPointerDown={onPointerDown} onClickCapture={onClickCapture}
+    style={{'--index': TABS.indexOf(active), '--tabs': TABS.length} as CSSProperties}>
     {lens}
     <span className="dock-thumb" aria-hidden="true"><span className="dock-pill" ref={pill}/></span>
-    {TABS.map(tab => <button type="button" key={tab} aria-label={tab} title={tab} aria-current={active === tab ? 'page' : undefined} onClick={() => {
+    {TABS.map((tab, index) => <button type="button" key={tab} aria-label={tab} title={tab} aria-current={active === tab ? 'page' : undefined}
+      className={preview === index ? 'is-preview' : undefined} onClick={() => {
         if (active === tab) setReplay(value => value + 1);
         onSelect(tab);
       }}>

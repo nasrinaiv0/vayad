@@ -8,35 +8,6 @@ enum LoadState<Value> {
     case ready(Value)
 }
 
-/// Shared workspace read model (fictional demo data when the service enables fixtures).
-@MainActor @Observable
-final class WorkspaceStore {
-    private(set) var state: LoadState<DemoWorkspace> = .loading
-    private(set) var capabilities: Capabilities?
-    private let api: APIClient
-
-    init(api: APIClient = .live) { self.api = api }
-
-    func load() async {
-        state = .loading
-        do {
-            let caps: Capabilities = try await api.get("/api/v1/capabilities")
-            capabilities = caps
-            guard caps.demoFixtures else { state = .empty; return }
-            state = .ready(try await api.get("/api/v1/demo/workspace"))
-        } catch APIError.notFound {
-            state = .empty
-        } catch {
-            state = .failed(error.localizedDescription)
-        }
-    }
-
-    var workspace: DemoWorkspace? {
-        if case .ready(let value) = state { return value }
-        return nil
-    }
-}
-
 struct DraftLine: Identifiable, Codable, Hashable {
     var id = UUID()
     var description = ""
@@ -60,10 +31,11 @@ enum DraftDefaults {
     }
 }
 
-/// The draft being edited. Persisted on this device only; totals always come from the API.
+/// The active draft belongs to the in-memory account. Totals always come from the API.
 @MainActor @Observable
 final class DraftStore {
     var currency: String { didSet { changed() } }
+    var senderName = ""
     var clientName = "" { didSet { changed() } }
     var issueDate = Date() { didSet { changed() } }
     var termsDays: Int { didSet { changed() } }
@@ -91,16 +63,29 @@ final class DraftStore {
         lines = [DraftLine()]
     }
 
-    /// Debounced, cancellable recalculation by the Python service (stale results are discarded).
-    private func changed() {
-        task?.cancel()
-        totals = .loading
-        let body = DraftInput(currency: currency, items: lines.enumerated().map { index, line in
+    var isBlank: Bool {
+        guard let first = lines.first, lines.count == 1 else { return false }
+        return clientName.isEmpty && first.description.isEmpty && first.unit.isEmpty &&
+            first.quantity == "1" && first.unitPrice == "0.00" && first.discountPercent == "0" &&
+            first.taxPercent == "0" && Calendar.current.isDateInToday(issueDate)
+    }
+
+    func cancel() { task?.cancel() }
+
+    var input: DraftInput {
+        DraftInput(currency: currency, items: lines.enumerated().map { index, line in
             DraftLineInput(description: line.description.isEmpty ? "Item \(index + 1)" : line.description,
                            quantity: line.quantity, unit: line.unit, unit_price: line.unitPrice,
                            discount_percent: line.discountPercent.isEmpty ? "0" : line.discountPercent,
                            tax_percent: line.taxPercent.isEmpty ? "0" : line.taxPercent)
         })
+    }
+
+    /// Debounced, cancellable recalculation by the Python service (stale results are discarded).
+    private func changed() {
+        task?.cancel()
+        totals = .loading
+        let body = input
         task = Task { [api] in
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }

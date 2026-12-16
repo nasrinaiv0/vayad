@@ -3,6 +3,7 @@ import SwiftUI
 /// The native client can browse the public catalog. Applying a design needs a verified session.
 struct TemplatesView: View {
     let onOpenDraft: () -> Void
+    @Environment(NativeAccount.self) private var account
     @State private var state: LoadState<TemplateCatalog> = .loading
     @State private var query = ""
     @State private var tier = "all"
@@ -16,16 +17,20 @@ struct TemplatesView: View {
         ScrollView {
             StateView(state: state, loadingLabel: "Loading templates…", retry: load) { catalog in
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Explore invoice designs. Open a free template to see your draft options.")
+                    Text("Explore invoice designs and open your standard draft.")
                         .font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     let filter = Picker("Template type", selection: $tier) {
                         Text("All").tag("all"); Text("Free").tag("free"); Text("Premium").tag("premium")
                     }
-                    if typeSize.isAccessibilitySize {
-                        filter.pickerStyle(.menu)
+                    if account.premium {
+                        if typeSize.isAccessibilitySize {
+                            filter.pickerStyle(.menu)
+                        } else {
+                            filter.pickerStyle(.segmented)
+                        }
                     } else {
-                        filter.pickerStyle(.segmented)
+                        NavigationLink("Compare plans") { PlanView() }
                     }
                     let matches = visible(catalog.templates)
                     if matches.isEmpty {
@@ -63,7 +68,7 @@ struct TemplatesView: View {
 
     private func visible(_ all: [TemplateSelection]) -> [TemplateSelection] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return all.filter { (tier == "all" || $0.tier == tier) && (term.isEmpty || ($0.name + " " + $0.id).localizedCaseInsensitiveContains(term)) }
+        return all.filter { (account.premium ? (tier == "all" || $0.tier == tier) : $0.tier == "free") && (term.isEmpty || ($0.name + " " + $0.id).localizedCaseInsensitiveContains(term)) }
     }
 
     @ViewBuilder private func tile(_ template: TemplateSelection) -> some View {
@@ -72,7 +77,7 @@ struct TemplatesView: View {
             Text(template.name).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
             let code = Text(template.id).fontDesign(.monospaced)
             let access = Group {
-                if template.tier == "free" { Text("Free") } else { Label("Premium", systemImage: "lock.fill").labelStyle(.titleAndIcon) }
+                if template.tier == "free" { Text("Free") } else { Label("Premium", systemImage: "crown.fill").labelStyle(.titleAndIcon) }
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) { code; Text("·"); access }
@@ -95,15 +100,11 @@ struct TemplatesView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Open invoice draft", systemImage: "square.and.pencil", action: onOpenDraft)
                         .buttonStyle(VayadActionStyle(primary: true))
-                    Link(destination: api.baseURL.appending(path: "/api/v1/templates/\(template.id)/sample.pdf")) {
-                        Label("Download sample PDF", systemImage: "doc.text")
-                            .font(.callout).frame(minHeight: 44)
-                    }
-                    .foregroundStyle(.primary)
-                    .accessibilityHint("Opens an example with fictional details in your browser")
                 } else {
-                    Label("Premium · Preview only", systemImage: "lock.fill")
-                        .foregroundStyle(.secondary)
+                    NavigationLink("Compare plans") { PlanView() }
+                    if account.premium {
+                        Link("Use Premium designs on the web", destination:URL(string:"https://vayad.nasrinai.com/#templates")!)
+                    }
                 }
             }
             .frame(maxWidth: 480, alignment: .leading)

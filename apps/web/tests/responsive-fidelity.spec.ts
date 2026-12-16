@@ -68,6 +68,7 @@ for (const [width, height] of [[320, 700], [390, 844], [834, 1194], [1024, 768],
 
 test('Nunito is the default typeface and is actually loaded; codes keep Geist Mono', async ({page}) => {
   await page.goto('/#home', {waitUntil: 'networkidle'});
+  await page.locator('main h1').first().waitFor();
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;
     const family = (selector: string) => getComputedStyle(document.querySelector(selector)!).fontFamily;

@@ -1,7 +1,7 @@
 import type {CSSProperties, ReactNode} from 'react';
 import {useState} from 'react';
 import {CalendarClock, ChevronDown, Clock, FileText, LayoutGrid, Layers, Palette, Plus, TrendingDown, TrendingUp, Users} from 'lucide-react';
-import {Aries} from '../../Aries';
+import {FoxChase} from '../../components/ui/FoxChase';
 import {EmptyState, ErrorState, Icon, Kpi, PageHeader, SectionHeader} from '../../components/ui/primitives';
 import {formatBasisPoints, formatInstant, formatMinor, formatToday} from '../../lib/format';
 import type {Route} from '../../lib/router';
@@ -49,7 +49,7 @@ export function Home({owner, onSignIn, demoActive, onNewInvoice, onOpen}: HomePr
             {personal && <button type="button" className="link-button" onClick={() => onOpen({view: 'invoices'})}>Saved drafts</button>}
           </div>
         </div>
-        <Aries/>
+        <FoxChase moment="setup"/>
       </div>
       <QuickStart personal={personal} onOpen={onOpen}/>
     </section>;

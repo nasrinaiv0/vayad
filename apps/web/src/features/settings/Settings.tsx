@@ -1,3 +1,9 @@
+import {requiresSubscription,useSubscription} from '../../lib/entitlement';
+import {PlanRequired} from '../device/DeviceWorkspace';
+import {deviceSlot} from '../account/deviceAccounts';
+import {signOut} from '../account/privateWorkspace';
+import {goBack, previousView} from '../../lib/router';
+import {Dialog} from '../../components/ui/Dialog';
 import {lazy, Suspense, useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ChevronLeft, Lock, ScanFace, Smartphone, KeyRound, UserX, Sparkles} from 'lucide-react';
@@ -6,7 +12,7 @@ import {usePreferences} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
 import {formatInstant, activityText} from '../../lib/format';
 import {useWorkspaceData} from '../../lib/workspace';
-import {workspace} from '../../utils/supabase/client';
+import {fixtureWorkspace, workspace} from '../../utils/supabase/client';
 import './settings.css';
 import {BusinessProfiles} from './BusinessProfiles';
 import {AccountSessions} from './AccountSessions';
@@ -21,7 +27,7 @@ import {RegionPanel} from './RegionPanel';
 import {NotificationsPanel} from './NotificationsPanel';
 import {InvoiceDefaults} from './InvoiceDefaults';
 import {Connected, EmailProvider} from './ProviderPanels';
-import {DataStorage} from './DataPanels';
+import {DataStorage, PersonalExport} from './DataPanels';
 import {HelpAbout} from './SupportPanels';
 import {Info, LinkRow} from './SettingsParts';
 
@@ -38,7 +44,8 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
   onOpen: (route: Route) => void; onExit: () => void; onSignIn: () => void;
 }) {
   const [query, setQuery] = useState('');
-  const requested = isPanel(section) ? section : null;
+  const paid = useSubscription();
+  const requested = section === 'lock' || section === 'biometric' ? 'privacy' : isPanel(section) ? section : null;
   // Merged pages keep working: the old id opens its parent and scrolls to the matching block.
   const alias = requested ? PANEL_ALIAS[requested] : undefined;
   const panel = alias?.panel ?? requested;
@@ -51,22 +58,32 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
   }, [anchor, panel]);
   const unavailable = SETTING_ROWS.find(row => row.id === section && row.kind.type === 'soon');
   const parent = panel ? PANEL_PARENT[panel] : undefined;
+  const source = previousView();
+  const backLabel = source && source !== 'settings' ? 'Back to ' + source.replace('-', ' ')
+    : parent ? 'Back to ' + PANEL_TITLE[parent] : 'Back to settings';
   if (panel || unavailable) {
     return <section className={'settings' + (panel === 'automation' ? ' settings-wide' : '')} aria-labelledby="panel-title">
       <div className="back-header">
-        <BackButton label={parent ? 'Back to ' + PANEL_TITLE[parent] : 'Back to settings'} onClick={() => onOpen({view: 'settings', section: parent ?? null})}/>
+        <BackButton label={backLabel} onClick={() => goBack({view: 'settings', section: parent ?? null})}/>
         {/* Provider pages carry their name in a hero card, like the app's other detail pages. */}
         <h1 id="panel-title" className={parent ? 'visually-hidden' : undefined}>{panel ? PANEL_TITLE[panel] : unavailable?.label}</h1>
       </div>
       <div className="settings-scroll" tabIndex={0}>
-        <div className="panel-body">{panel ? <Panel allowHelp={allowHelp} setAllowHelp={setAllowHelp} id={panel} user={user} demoActive={demoActive} draftOwner={draftOwner} recurringSourceId={recurringSourceId} onOpen={onOpen} onSignIn={onSignIn}/>
+        <div className="panel-body">{!paid && (requiresSubscription(requested) || requiresSubscription(panel))
+          ? <PlanRequired title={requested ? PANEL_TITLE[requested] : 'Premium'} onCompare={()=>onOpen({view:'premium'})}/>
+          : panel ? <Panel allowHelp={allowHelp} setAllowHelp={setAllowHelp} id={panel} user={user} demoActive={demoActive} draftOwner={draftOwner} recurringSourceId={recurringSourceId} onOpen={onOpen} onSignIn={onSignIn}/>
           : unavailable?.kind.type === 'soon' && <div className="card panel-card"><div><Badge>Unavailable</Badge></div><p>{unavailable.kind.note}</p></div>}</div>
       </div>
     </section>;
   }
   const term = query.trim().toLocaleLowerCase();
-  const sections = SETTINGS.map(s => ({...s, rows: s.rows.filter(r => !term || (s.title + ' ' + r.label + ' ' + (r.keywords ?? '')).toLocaleLowerCase().includes(term))}))
-    .filter(s => s.rows.length);
+  const matchingAliases = new Set(Object.entries(PANEL_ALIAS)
+    .filter(([key]) => isPanel(key) && (paid || !requiresSubscription(key)) && PANEL_TITLE[key].toLocaleLowerCase().includes(term))
+    .map(([, alias]) => alias.panel));
+  const sections = SETTINGS.map(group => ({...group, rows: group.rows.filter(row =>
+    (paid || !requiresSubscription(row.id)) && (!term || (row.kind.type === 'panel' && matchingAliases.has(row.kind.panel))
+      || [group.title, row.label, row.keywords].join(' ').toLocaleLowerCase().includes(term)))}))
+    .filter(group => group.rows.length);
   return <section className="settings settings-index" aria-labelledby="settings-title">
     <div className="back-header"><BackButton label="Close settings" onClick={onExit}/><h1 id="settings-title">Settings</h1></div>
     <div className="settings-scroll" tabIndex={0}>
@@ -74,7 +91,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
         <SearchField label="Search settings" value={query} onChange={setQuery} placeholder="Search settings"/>
       </div>
       {!term && <nav className="settings-jump" aria-label="Jump to category">
-        {([['Preferences','Display'], ['Automation & AI','Rules'], ['Security & Privacy','Privacy'], ['Help & About','Help']] as const).map(([title,label]) =>
+        {([['Preferences','Display'], ['Automation & AI','Rules'], ['Security & Privacy','Privacy'], ['Help & About','Help']] as const).filter(([title]) => sections.some(section => section.title === title)).map(([title,label]) =>
           <button type="button" key={title} onClick={() => {
             const target = document.getElementById(groupId(title));
             target?.focus({preventScroll:true});
@@ -120,11 +137,12 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
   recurringSourceId?: string | undefined;
 }) {
   const {capabilities} = useWorkspaceData();
+  const paid = useSubscription();
   switch (id) {
     case 'appearance': return <AppearancePanel/>;
     case 'language-region': return <RegionPanel/>;
-    case 'notifications': return <NotificationsPanel onOpenAutomation={() => onOpen({view: 'automation'})}/>;
-    case 'invoice-defaults': return <InvoiceDefaults onOpen={onOpen} onSignIn={onSignIn}/>;
+    case 'notifications': return <NotificationsPanel demoActive={demoActive} onOpenAutomation={() => onOpen({view: 'automation'})}/>;
+    case 'invoice-defaults': return <InvoiceDefaults demoActive={demoActive} onOpen={onOpen} onSignIn={onSignIn}/>;
     case 'data': return <DataStorage user={user} owner={draftOwner} onSignIn={onSignIn} onOpen={onOpen} onClear={() => setAllowHelp(false)}/>;
     case 'help-about': return <HelpAbout onOpen={onOpen}/>;
     case 'automation': return <><button type="button" className="button secondary" onClick={() => onOpen({view:'automation'})}>Open Automation</button><AutomationStudio/></>;
@@ -134,10 +152,13 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
       user={demoActive ? null : user} onSignIn={onSignIn} onOpen={onOpen}/>;
     case 'profile': return <Profile user={user} onSignIn={onSignIn}/>;
     case 'business': return <BusinessProfiles userId={user?.id ?? null} onSignIn={onSignIn}/>;
-    case 'plan': return <><Info rows={[['Workspace mode', 'Draft workspace'], ['Saved drafts', user ? 'Available in Invoices' : 'Sign-in required'], ['Billing', 'No paid plan is offered in this build']]}/>
+    case 'plan': return <><Info rows={fixtureWorkspace ? [['Workspace mode', 'Draft workspace'], ['Saved drafts', user ? 'Available in Invoices' : 'Sign-in required'], ['Billing', 'No paid plan is offered in this build']] :
+      [['Current plan',paid?'Premium':'Free'],['Accounts on this device',paid?'Up to 3':'1'],['Invoices',paid?'Download and share':'Download only'],['Storage',paid?'Device and cloud':'Device only']]}/>
       <div className="card panel-card"><h2>Vayad Premium</h2><p>Preview invoice designs and explore the planned features. No purchase is available.</p>
         <div className="button-row"><button type="button" className="button primary" onClick={() => onOpen({view: 'premium'})}>See Vayad Premium</button></div></div></>;
-    case 'privacy': return <div className="panel-stack">
+    case 'privacy': return !paid ? <><Info rows={[['Storage','Drafts and contacts are cleared when you log out.'],['Local weather','Optional until reload or logout.']]} />
+      <PrivacyRequests user={user} onSignIn={onSignIn}/>
+      {capabilities?.draft_privacy_configured && <PersonalExport key={user?.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/>}</> : <div className="panel-stack">
       <Info rows={[["Cloud records", "Restricted to your authorized workspace"], ["Drafts on this device", "Stored in this browser for your current account"], ["AI data sharing", allowHelp?"Preset help questions only":"Off"]]}/>
       <section className="settings-group" aria-labelledby="security-links"><h2 id="security-links">Account security</h2>
         <ul className="card grouped">
@@ -182,6 +203,7 @@ function DemoAutomationHistory() {
 }
 
 function Profile({user, onSignIn}: {user: User | null; onSignIn: () => void}) {
+  const [removing,setRemoving] = useState(false);
   const initialName = typeof user?.user_metadata.display_name === 'string' ? user.user_metadata.display_name : '';
   const [name, setName] = useState(initialName);
   const [message, setMessage] = useState('');
@@ -206,5 +228,15 @@ function Profile({user, onSignIn}: {user: User | null; onSignIn: () => void}) {
     <dl className="facts"><div><dt>Email</dt><dd>{user.email ?? 'Unavailable'}</dd></div></dl>
     <div><button type="submit" className="button primary" disabled={busy || name.trim() === initialName}>{busy ? 'Saving…' : 'Save profile'}</button></div>
     <p className="field-hint" role="status">{message}</p>
+    {!fixtureWorkspace && <button type="button" className="button danger" onClick={()=>setRemoving(true)}>Remove from this device</button>}
+    {removing && <Dialog open title="Remove this account from the device?" busy={busy} onClose={()=>setRemoving(false)} size="sm">
+      <p>This signs you out and frees one account slot. Local drafts and contacts will be removed. Your account still exists.</p>
+      <button type="button" className="button danger" disabled={busy} onClick={async ()=>{
+        setBusy(true);
+        try { await deviceSlot(user.id,false,true); await signOut(); }
+        catch {setMessage('Could not remove this account. Try again.');}
+        finally {setBusy(false); setRemoving(false);}
+      }}>Remove and log out</button>
+    </Dialog>}
   </form>;
 }

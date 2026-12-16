@@ -8,13 +8,42 @@ import type {Draft} from '../../lib/draft';
 import {assertPersonalSession} from '../../lib/personalRecords';
 import type {SnapshotFields} from '../../lib/snapshotFields';
 
+interface AndroidPDF {
+  choose(): Promise<{ticket?: string; cancelled?: boolean}>;
+  save(input: {ticket: string; base64: string}): Promise<void>;
+}
+
+function androidPDF(): AndroidPDF | undefined {
+  const shell = (window as Window & {Capacitor?: {Plugins?: {VayadPDF?: AndroidPDF}}}).Capacitor;
+  const plugin = shell?.Plugins?.VayadPDF;
+  return typeof plugin?.choose === 'function' && typeof plugin.save === 'function' ? plugin : undefined;
+}
+
+async function saveAndroidPdf(bridge:AndroidPDF, file:Blob, owner:string, signal:AbortSignal) {
+  if (file.size > 12 * 1024 * 1024) throw new ApiError('PDF too large',413);
+  // No invoice bytes in the picker call or in Android's saved activity state.
+  const {ticket,cancelled} = await bridge.choose();
+  if (cancelled) return false;
+  if (!ticket) throw new ApiError('File unavailable', 502);
+  signal.throwIfAborted();
+  const base64 = await new Promise<string>((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload=()=>resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror=()=>reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+  await assertPersonalSession(owner,signal);
+  await bridge.save({ticket,base64});
+  return true;
+}
+
 function downloadFailure(error: unknown): string {
   switch (error instanceof ApiError ? error.status : 0) {
     case 401: return 'Sign in again to download your draft.';
     case 403: return 'Check your account’s access to this design or choose a free template.';
-    case 413: return 'This draft is too large to download. Use browser print instead.';
-    case 422: return 'Use browser print to keep this text or layout.';
-    default: return 'PDF unavailable. Try again or use browser print.';
+    case 413: return 'This draft is too large to download. Reduce the number of items and retry.';
+    case 422: return 'The PDF could not be created with this text or layout. Check the fields and try again.';
+    default: return 'PDF unavailable. Try again.';
   }
 }
 
@@ -35,6 +64,10 @@ async function exportDraftPdf(owner: string, path: string, draft: Draft, fields:
   }
   await assertPersonalSession(owner, signal);
   signal.throwIfAborted();
+  return file;
+}
+
+function browserDownload(file:Blob) {
   const link = document.createElement('a');
   const url = URL.createObjectURL(file);
   try {
@@ -49,12 +82,14 @@ async function exportDraftPdf(owner: string, path: string, draft: Draft, fields:
 export function DraftPdfDownload({owner, draft, fields}: {owner: string; draft: Draft; fields: SnapshotFields}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
   const operation = useRef<AbortController | null>(null);
   useEffect(() => () => operation.current?.abort(), [owner]);
   const presentation = fields.presentation;
   const template = catalogTemplateFromReference(presentation?.catalog_template);
-  // Native file handling needs a tested secure bridge. Custom vector layouts stay in the browser.
-  if ('Capacitor' in window || !('download' in HTMLAnchorElement.prototype) || presentation?.design ||
+  const native = androidPDF();
+  const unavailable = 'Capacitor' in window ? !native : !('download' in HTMLAnchorElement.prototype);
+  if (unavailable || presentation?.design ||
       (presentation?.catalog_template && !template)) return null;
 
   async function download() {
@@ -64,9 +99,13 @@ export function DraftPdfDownload({owner, draft, fields}: {owner: string; draft: 
     const timer = window.setTimeout(() => controller.abort(), 15000);
     setBusy(true);
     setError('');
+    setSaved(false);
     try {
       const path = '/api/v1/templates/' + (template?.id ?? 'VAY-001') + '/draft.pdf?orientation=' + (template?.orientation ?? 'portrait');
-      await exportDraftPdf(owner, path, draft, fields, controller.signal);
+      const file = await exportDraftPdf(owner, path, draft, fields, controller.signal);
+      window.clearTimeout(timer);
+      if (native) setSaved(await saveAndroidPdf(native,file,owner,controller.signal));
+      else browserDownload(file);
     } catch (cause) {
       setError(downloadFailure(cause));
     } finally {
@@ -81,6 +120,7 @@ export function DraftPdfDownload({owner, draft, fields}: {owner: string; draft: 
       <Icon as={Download} size={16}/>{busy ? 'Preparing PDF…' : 'Download draft PDF'}
     </button>
     {error ? <p role="alert" className="field-hint">{error}</p>
+      : saved ? <p role="status">PDF saved.</p>
       : <p className="fine-print">Vayad processes your draft to create the PDF.</p>}
   </div>;
 }

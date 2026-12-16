@@ -111,12 +111,12 @@ function orderedDate(value: Date, style: 'long' | 'short'): string | null {
   const order = displayDateFormat();
   if (order === 'auto') return null;
   const day = String(value.getUTCDate());
-  const month = new Intl.DateTimeFormat(displayLocale(), {month: 'short', calendar: 'gregory', timeZone: 'UTC'}).format(value);
   const year = String(value.getUTCFullYear());
   if (order === 'ymd') {
     const numeric = String(value.getUTCMonth() + 1).padStart(2, '0') + '-' + day.padStart(2, '0');
     return style === 'long' ? year + '-' + numeric : numeric;
   }
+  const month = dateFormat('month').format(value);
   if (order === 'dmy') return style === 'long' ? `${day} ${month} ${year}` : `${day} ${month}`;
   return style === 'long' ? `${month} ${day}, ${year}` : `${month} ${day}`;
 }

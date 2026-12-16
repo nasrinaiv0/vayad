@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var statusAttempt = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(DeviceAppLock.self) private var appLock
+    @Environment(NativeAccount.self) private var account
 
     private struct SettingsStatus: Decodable {
         struct Provider: Decodable, Identifiable {
@@ -46,7 +47,7 @@ struct SettingsView: View {
 
     private static let groups: [Group] = [
         Group("Account", [
-            Row("Profile", "person", "Sign-in and profile editing are available in the web workspace."),
+            Row("Profile", "person", "Manage profile details in the web workspace."),
             Row("Business profiles", "building.2", "Manage your business defaults in the web workspace."),
             Row("Import & Export", "square.and.arrow.down", "Download or restore draft backups in the web workspace."),
             Row("Plan & Usage", "cylinder"),
@@ -144,6 +145,7 @@ struct SettingsView: View {
             #endif
         }
         .task(id: statusAttempt) {
+            guard account.premium else { return }
             status = .loading
             do {
                 let result: SettingsStatus = try await APIClient.live.get("/api/v1/settings/status")
@@ -156,10 +158,14 @@ struct SettingsView: View {
 
     private var visibleGroups: [Group] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return Self.groups }
+        let free = Set(["Profile", "Plan & Usage", "Theme", "Liquid Glass", "Text size & font", "Language", "Home currency",
+                        "Tax & discounts", "Payment terms", "App Lock", "Face ID / Fingerprint", "Security & Privacy",
+                        "Two-factor authentication", "Clear records", "Delete Account", "Storage management", "Offline access"])
+
         return Self.groups.compactMap { group in
             let rows = group.rows.filter { row in
-                "\(group.title) \(row.title)".localizedCaseInsensitiveContains(query)
+                (account.premium || group.title == "Legal" || free.contains(row.title)) &&
+                (query.isEmpty || "\(group.title) \(row.title)".localizedCaseInsensitiveContains(query))
             }
             return rows.isEmpty ? nil : Group(group.title, rows)
         }
@@ -191,19 +197,20 @@ struct SettingsView: View {
             }.formStyle(.grouped)
         case "Payment reminders", "Automated reminders":
             ReminderPreviewView()
-        case "Plan & Usage", "Service status", "Connected Accounts", "Payment methods":
+        case "Profile": AccountDetails()
+        case "Plan & Usage": PlanView()
+        case "Service status", "Connected Accounts", "Payment methods":
             statusDetail(for: row.title)
         case "Clear records":
             LocalRecordsView()
         case "App Lock", "Face ID / Fingerprint":
             Form {
-                LabeledContent("App Lock", value: appLock.enabled ? "On" : "Off")
-                Text("Require your device’s authentication before opening Vayad after it moves to the background. The system may use biometrics or a device credential.")
-                Button(appLock.enabled ? "Turn off App Lock" : "Turn on App Lock") {
-                    Task { await appLock.changeEnabled(to: !appLock.enabled) }
-                }
-                .buttonStyle(VayadActionStyle())
+                Toggle("App Lock", isOn:Binding(get:{ appLock.enabled }, set:{ value in
+                    Task { await appLock.changeEnabled(to:value) }
+                }))
+                .toggleStyle(.switch)
                 .disabled(appLock.authenticating)
+                Text("Require your device’s authentication before opening Vayad after it moves to the background. The system may use biometrics or a device credential.")
                 if let message = appLock.message { Text(message).foregroundStyle(.secondary) }
             }.formStyle(.grouped)
         case "Terms of Service": PolicyDraftView(document: .terms)
@@ -263,8 +270,11 @@ private struct LocalRecordsView: View {
     }
 }
 
-/// Server-computed schedule preview for the example "3 days before due" workflow.
+/// Use the open draft’s dates and the server’s scheduling engine.
 struct ReminderPreviewView: View {
+    @Environment(NativeAccount.self) private var account
+    @Environment(DraftStore.self) private var draft
+    @State private var attempt = 0
     struct Occurrence: Decodable, Hashable { let stepName: String; let local: String; let utc: String; let note: String }
     struct Preview: Decodable { let digest: String; let occurrences: [Occurrence] }
     @State private var state: LoadState<Preview> = .loading
@@ -274,7 +284,9 @@ struct ReminderPreviewView: View {
             switch state {
             case .loading: ProgressView()
             case .empty: EmptyView()
-            case .failed(let message): Label(message, systemImage: "exclamationmark.triangle")
+            case .failed(let message):
+                Label(message, systemImage: "exclamationmark.triangle")
+                Button("Try again") { attempt += 1 }
             case .ready(let preview):
                 Section {
                     ForEach(preview.occurrences, id: \.self) { o in
@@ -283,27 +295,43 @@ struct ReminderPreviewView: View {
                             Text("\(Dates.instant(o.local, timeZone: "Asia/Manila")) local · \(o.utc.prefix(16).replacingOccurrences(of: "T", with: " ")) UTC").font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                } header: { Text("Sample: due 20 Jan 2027") } footer: {
+                } header: { Text("Due " + draft.dueDate.formatted(date:.abbreviated, time:.omitted)) } footer: {
                     Text("Preview only. Live sending is off, so nothing is sent to clients.")
                 }
             }
         }
         .navigationTitle("Automated reminders")
-        .task {
+        .task(id:"\(attempt)-\(draft.issueDate.timeIntervalSince1970)-\(draft.termsDays)-\(account.premium)") {
+            guard account.premium, let grant = account.grant else { state = .empty; return }
+            state = .loading
             do {
-                let raw = try await APIClient.live.getRaw("/api/v1/automation/group-collection/template")
+                let raw = try await AccountService.workspace("/api/v1/automation/group-collection/template", grant:grant)
                 let rule = try JSONDecoder().decode(AnyCodable.self, from: raw)
-                let preview: Preview = try await APIClient.live.post("/api/v1/automation/preview", body: PreviewRequest(rule: rule))
-                state = .ready(preview)
-            } catch { state = .failed(error.localizedDescription) }
+                let request = PreviewRequest(rule:rule, issue_date:Self.day(draft.issueDate),
+                                             due_date:Self.day(draft.dueDate), approved_at:Date().ISO8601Format())
+                let body = try JSONEncoder().encode(request)
+                let data = try await AccountService.workspace("/api/v1/automation/preview", grant:grant, body:body)
+                guard !Task.isCancelled, account.premium, account.grant?.access_token == grant.access_token else { return }
+                let decoder = JSONDecoder()
+                decoder.keyDecodingStrategy = .convertFromSnakeCase
+                state = .ready(try decoder.decode(Preview.self, from:data))
+            } catch { if !Task.isCancelled { state = .failed(error.localizedDescription) } }
         }
+    }
+
+    private static func day(_ date: Date) -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier:"en_US_POSIX")
+        format.calendar = Calendar(identifier:.gregorian)
+        format.dateFormat = "yyyy-MM-dd"
+        return format.string(from:date)
     }
 
     private struct PreviewRequest: Encodable {
         let rule: AnyCodable
-        let issue_date = "2027-01-06"
-        let due_date = "2027-01-20"
-        let approved_at = "2027-01-10T10:00:00+08:00"
+        let issue_date: String
+        let due_date: String
+        let approved_at: String
     }
 }
 
@@ -344,23 +372,52 @@ enum JSONValue: Codable, Sendable {
 
 struct AccountSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var kind = "business"
+
     var body: some View {
         NavigationStack {
-            Form {
-                Picker("Account type", selection: $kind) { Text("Personal").tag("personal"); Text("Business").tag("business") }
-                    .pickerStyle(.segmented)
-                if kind == "business" {
-                    LabeledContent("Horizon", value: "Business · fictional sample")
-                    LabeledContent("Create business workspace", value: "Soon")
-                } else {
-                    LabeledContent("Personal workspace", value: "Sign-in arrives with server workspaces")
-                }
-            }
-            .formStyle(.grouped)
-            .navigationTitle("Switch account")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            AccountDetails()
+                .navigationTitle("Your account")
+                .toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+private struct AccountDetails: View {
+    @Environment(NativeAccount.self) private var account
+    @State private var remove = false
+    var body: some View {
+        Form {
+            Section {
+                HStack {
+                    VStack(alignment:.leading, spacing:6) {
+                        Text(account.premium ? "Premium" : "Free").font(.headline)
+                        Text(account.grant?.user.email ?? "Personal account").font(.subheadline)
+                            .foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                    Spacer()
+                    Image("VayadFox").resizable().scaledToFit().frame(width:78).accessibilityHidden(true)
+                }.listRowBackground(Color.yellow.opacity(0.12))
+                NavigationLink { PlanView() } label: {
+                    Label(account.premium ? "Your plan" : "Compare plans", systemImage:"crown.fill")
+                }
+            }
+            Section {
+                if account.premium {
+                    Button("Use another account", systemImage:"person.crop.circle.badge.plus") { account.logout() }
+                }
+                Button("Log out", systemImage:"rectangle.portrait.and.arrow.right", role:.destructive) { account.logout() }
+                Button("Remove from this device") { remove = true }
+            } footer: {
+                Text("Logging out clears the current draft and local contacts. Download your PDF first.")
+            }
+        }
+        .formStyle(.grouped)
+        .confirmationDialog("Remove this account from this device?", isPresented:$remove, titleVisibility:.visible) {
+            Button("Remove and log out", role:.destructive) { account.removeFromDevice() }
+            Button("Cancel", role:.cancel) {}
+        } message: {
+            Text("This frees a spot and clears local data. The account itself stays open.")
+        }
     }
 }

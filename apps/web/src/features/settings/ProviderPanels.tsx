@@ -94,4 +94,3 @@ export function StatusUnavailable({retry}: {retry: () => void}) {
   return <div className="card panel-card"><p role="alert">Vayad could not verify service availability.</p>
     <div><button type="button" className="button secondary" onClick={retry}>Try again</button></div></div>;
 }
-

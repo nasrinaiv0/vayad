@@ -8,11 +8,12 @@ import re
 import time
 from contextlib import closing
 from dataclasses import dataclass, field
-from http.client import HTTPException, HTTPSConnection
+from http.client import HTTPException as TransportError
+from http.client import HTTPSConnection
 from typing import Annotated, Literal, Protocol, cast
 
 import jwt
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request
 from jwt import PyJWK
 
 ALLOWED_ALGORITHMS = ("ES256", "RS256", "EdDSA")
@@ -20,7 +21,7 @@ UUID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 SIGNED_TOKEN = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 SUPABASE_ISSUER = re.compile(r"https://([a-z0-9-]+(?:\.[a-z0-9-]+)+)/auth/v1")
 PUBLISHABLE_KEY = re.compile(r"sb_publishable_[A-Za-z0-9_-]{16,128}")
-RPC_PATH = "/rest/v1/rpc/verify_workspace_identity"
+RPC_PATH = "/rest/v1/rpc/verify_workspace_access"
 MAX_RPC_RESPONSE = 128
 Role = Literal["owner", "admin", "member", "viewer"]
 log = logging.getLogger(__name__)
@@ -48,8 +49,30 @@ def principal(request: Request) -> VerifiedPrincipal | None:
 Identity = Annotated[VerifiedPrincipal | None, Depends(principal)]
 
 
+def require_subscription(identity: Identity) -> None:
+    if identity is None:
+        raise HTTPException(401, "Verified session required", headers={"WWW-Authenticate": "Bearer"})
+    if not identity.premium:
+        raise HTTPException(403, "Active subscription required")
+
+
+def require_preview(request: Request, identity: Identity) -> None:
+    # Only the local, isolated Playwright preview API can run without a real login.
+    if (os.getenv("VAYAD_BROWSER_TEST") == "1" and not os.getenv("VERCEL")
+            and not os.getenv("VERCEL_ENV") and request.url.hostname == "127.0.0.1"
+            and request.app.state.jwt_config is None and request.app.state.membership_resolver is None):
+        return
+    require_subscription(identity)
+
+
+@dataclass(frozen=True)
+class Membership:
+    role: Role
+    premium: bool
+
+
 class MembershipResolver(Protocol):
-    def resolve(self, token: str, workspace: str) -> Role | None:
+    def resolve(self, token: str, workspace: str) -> Membership | Role | None:
         """Return the current role only after checking session, MFA and workspace membership."""
 
 
@@ -103,32 +126,39 @@ class SupabaseMembershipResolver:
             key = browser_key
         return SupabaseMembershipResolver(origin[1], key)
 
-    def resolve(self, token: str, workspace: str) -> Role | None:
+    def _lookup(self, path: str, token: str, workspace: str) -> tuple[int, object]:
         # Use TLS directly to the configured project. HTTPConnection does not follow redirects.
         try:
             with closing(HTTPSConnection(self.host, timeout=3)) as conn:
-                conn.request("POST", RPC_PATH, body=json.dumps({"requested_workspace": workspace}),
+                conn.request("POST", path, body=json.dumps({"requested_workspace": workspace}),
                              headers={"Authorization": f"Bearer {token}",
                                       "apikey": self.publishable_key, "Accept": "application/json",
                                       "Content-Type": "application/json"})
                 with conn.getresponse() as response:
-                    if response.status != 200:
-                        log.warning("Workspace identity lookup returned HTTP %d", response.status)
-                        return None
+                    status = response.status
+                    if status not in (200, 404):
+                        log.warning("Workspace identity lookup returned HTTP %d", status)
+                        return status, None
                     if response.headers.get_content_type() != "application/json":
-                        return None
-                    data = response.read(MAX_RPC_RESPONSE + 1)
-        except (HTTPException, OSError) as exc:
+                        return status, None
+                    limit = MAX_RPC_RESPONSE if status == 200 else 2048
+                    data = response.read(limit + 1)
+            return status, json.loads(data) if len(data) <= limit else None
+        except (TransportError, OSError, ValueError, RecursionError) as exc:
             log.warning("Workspace identity lookup failed (%s)", type(exc).__name__)
-            return None
-        if len(data) > MAX_RPC_RESPONSE:
-            return None
-        try:
-            role = json.loads(data)
-        except ValueError:
-            return None
-        if role in ("owner", "admin", "member", "viewer"):
-            return cast(Role, role)
+            return 0, None
+
+    def resolve(self, token: str, workspace: str) -> Membership | None:
+        status, pair = self._lookup(RPC_PATH, token, workspace)
+        # During a rolling migration, a missing function can fall back only to the previous
+        # session/MFA check for personal Free access. Never retry a denial or issue a paid grant.
+        if (status == 404 and workspace == "personal" and isinstance(pair, dict)
+                and pair.get("code") == "PGRST202"):
+            old_status, role = self._lookup("/rest/v1/rpc/verify_workspace_identity", token, workspace)
+            return Membership("owner", False) if old_status == 200 and role == "owner" else None
+        if (status == 200 and isinstance(pair, list) and len(pair) == 2 and type(pair[1]) is bool
+                and pair[0] in ("owner", "admin", "member", "viewer")):
+            return Membership(cast(Role, pair[0]), pair[1])
         return None
 
 
@@ -180,10 +210,12 @@ def verify(token: str, workspace: str, config: VerifierConfig | None,
             or claims.get("aal") not in ("aal1", "aal2")):
         return None
     subject, workspace = subject.lower(), workspace.lower()
-    role = resolver.resolve(token, workspace)
-    if role is None:
+    access = resolver.resolve(token, workspace)
+    if access is None:
         return None
     scope = f"personal:{subject}" if workspace == "personal" else workspace
-    return VerifiedPrincipal(subject=subject, workspace=scope, premium=False, role=role,
+    # Role-only resolvers cannot authorize paid access. No token metadata can grant a plan.
+    membership = access if isinstance(access, Membership) else Membership(access, False)
+    return VerifiedPrincipal(subject=subject, workspace=scope, premium=membership.premium, role=membership.role,
                              session_id=session.lower(),
                              assurance="aal2" if claims["aal"] == "aal2" else "aal1")

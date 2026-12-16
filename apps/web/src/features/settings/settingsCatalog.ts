@@ -34,7 +34,7 @@ export const SETTINGS: readonly SettingSection[] = [
   ]},
   {title: 'Preferences', rows: [
     {id: 'appearance', label: 'Appearance', icon: Palette, kind: {type: 'panel', panel: 'appearance'},
-      keywords: 'theme dark light mode liquid glass transparency blur corners squircle rounded text size font typeface density compact layout motion animation sound reduce motion accessibility'},
+      keywords: 'theme dark light mode local weather location background liquid glass transparency blur corners squircle rounded text size font typeface density compact layout motion animation sound reduce motion accessibility'},
     {id: 'language-region', label: 'Language & region', icon: Globe, kind: {type: 'panel', panel: 'language-region'},
       keywords: 'country currency date format number format locale formatting'},
     {id: 'notifications', label: 'Notifications', icon: Bell, kind: {type: 'panel', panel: 'notifications'},

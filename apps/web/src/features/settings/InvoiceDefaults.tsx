@@ -10,11 +10,11 @@ function parseTerms(value: string): Preferences['paymentTermsDays'] {
 }
 
 /** Everything a new invoice starts from, in one place. Server-side rules stay on the server. */
-export function InvoiceDefaults({onOpen, onSignIn}: {onOpen: (route: Route) => void; onSignIn: () => void}) {
+export function InvoiceDefaults({demoActive, onOpen, onSignIn}: {demoActive:boolean; onOpen: (route: Route) => void; onSignIn: () => void}) {
   const [prefs, setPref] = usePreferences();
   return <div className="panel-stack">
     <Block anchor="template" title="Default template">
-      <div className="card panel-card"><p>Use a free design for an invoice, preview email timing or download a sample.</p>
+      <div className="card panel-card"><p>Choose a layout for your next invoice.</p>
         <div><button type="button" className="button secondary" onClick={() => onOpen({view: 'templates'})}>Browse templates</button></div></div>
     </Block>
     <Block anchor="terms" title="Payment terms">
@@ -29,11 +29,11 @@ export function InvoiceDefaults({onOpen, onSignIn}: {onOpen: (route: Route) => v
     </Block>
     <Block anchor="branding" title="Branding & logo"><DraftBranding/></Block>
     <Block anchor="methods" title="Payment methods"><Connected paymentsOnly user={null} onSignIn={onSignIn} onOpen={onOpen}/></Block>
-    <Block anchor="range" title="Invoice list" scope="device">
+    {demoActive && <Block anchor="range" title="Invoice list" scope="device">
       <div className="card panel-card"><ul className="toggle-list"><li><span>Show outstanding balances</span>
         <Toggle label="Show outstanding balances" checked={prefs.showOutstanding} onChange={v => setPref('showOutstanding', v)}/></li></ul></div>
       <Choice<InvoiceRange> label="Invoice date range" value={prefs.invoiceRange} onChange={v => setPref('invoiceRange', v)}
         options={[{value: 'all', label: 'All time'}, {value: '30', label: 'Last 30 days'}, {value: '90', label: 'Last 90 days'}]} note="Applied when you open Invoices."/>
-    </Block>
+    </Block>}
   </div>;
 }

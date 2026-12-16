@@ -23,7 +23,7 @@ def test_resolver_uses_verified_token_and_namespaces_personal_workspaces(
     reply = connection.getresponse.return_value.__enter__.return_value
     reply.status = 200
     reply.headers.get_content_type.return_value = "application/json"
-    reply.read.side_effect = [b'"viewer"', b'"owner"', b"null"]
+    reply.read.side_effect = [b'["viewer",false]', b'["owner",false]', b"null"]
     access = token(private, workspace_id="spoofed", app_metadata={"premium": True})
 
     business = auth.verify(access, WORKSPACE_ID.upper(), config, resolver)
@@ -33,7 +33,7 @@ def test_resolver_uses_verified_token_and_namespaces_personal_workspaces(
     )
     connect.assert_called_once_with("fixture.supabase.co", timeout=3)
     (method, path), request = connection.request.call_args
-    assert (method, path) == ("POST", "/rest/v1/rpc/verify_workspace_identity")
+    assert (method, path) == ("POST", "/rest/v1/rpc/verify_workspace_access")
     assert request["headers"]["Authorization"] == f"Bearer {access}"
     assert request["headers"]["apikey"] == PUBLISHABLE_KEY
     assert json.loads(request["body"]) == {"requested_workspace": WORKSPACE_ID}

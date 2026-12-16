@@ -49,7 +49,7 @@ struct AssistantComposer: View {
                 HStack(spacing: 8) {
                     createMenu
                     Label { Text("Assistant offline").fontWeight(.medium) } icon: {
-                        Image("AriesBot").renderingMode(.template).resizable().frame(width: 20, height: 20).foregroundStyle(.tint)
+                        Image("VayadFox").resizable().scaledToFit().frame(width: 28, height: 28)
                     }
                     .font(.subheadline)
                     Spacer(minLength: 0)
@@ -104,6 +104,6 @@ struct AssistantComposer: View {
         focused = false
         reply = prompt.localizedCaseInsensitiveContains("invoice")
             ? "I can start a draft for you to review. Totals are calculated by the Vayad service."
-            : "I can't answer that offline yet. Try \u{201C}Create a consulting invoice for Horizon Studio\u{201D}."
+            : "I can't answer that offline yet. Try \u{201C}Create an invoice\u{201D}."
     }
 }

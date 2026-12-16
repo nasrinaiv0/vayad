@@ -4,7 +4,7 @@ import {CalendarClock, CheckCheck, FolderOpen, GitBranch, Mail, Phone, ReceiptTe
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, ErrorState, Icon, Toggle} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
-import {getJson} from '../../lib/api';
+import {usePlanRequest} from '../../lib/planRequest';
 import {useWorkspaceData} from '../../lib/workspace';
 import {ACTIONS, SchedulePreview, Simulation, ZONES} from './AutomationStudio';
 import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, memberships, message,
@@ -16,6 +16,7 @@ type Node = {title:string; hint:string; icon:LucideIcon; kind:'folders'|'schedul
 const timing = ['3 days before','On the due date','7 days after','30 days after'];
 
 export function GroupCollection({owner}:{owner:string|null}) {
+  const request = usePlanRequest();
   const [template,setTemplate] = useState<Rule>();
   const [businesses,setBusinesses] = useState<Membership[]>([]);
   const [business,setBusiness] = useState('');
@@ -27,12 +28,12 @@ export function GroupCollection({owner}:{owner:string|null}) {
     const controller = new AbortController();
     const {signal} = controller;
     setError(''); setAccess('');
-    getJson(collectionPath+'/template',isRule,signal).then(rule => { if (!signal.aborted) setTemplate(rule); })
+    request(collectionPath+'/template',isRule,signal).then(rule => { if (!signal.aborted) setTemplate(rule); })
       .catch(() => { if (!signal.aborted) setError('Could not load the collection schedule.'); });
     if (owner) void memberships(owner,signal).then(rows => { if (!signal.aborted) setBusinesses(rows); })
       .catch(e => { if (!signal.aborted) setAccess(message(e)); });
     return () => controller.abort();
-  },[owner,attempt]);
+  },[owner,attempt,request]);
   if (error) return <ErrorState message={error} onRetry={() => retry(attempt+1)}/>;
   if (!template) return <PanelSkeleton rows={5} label="Loading collection schedule"/>;
   const member = businesses.find(b => b.id === business && b.owner === owner);
@@ -40,11 +41,11 @@ export function GroupCollection({owner}:{owner:string|null}) {
     {access && <ErrorState message={access} onRetry={() => retry(attempt+1)}/>}
     {!!businesses.length && <label className="field"><span className="field-label">Business workspace</span>
       <select aria-label="Business workspace" aria-describedby="workspace-note" value={business} onChange={e=>setBusiness(e.target.value)}>
-        <option value="">Practice with a sample</option>
+        <option value="">Choose a business</option>
         {businesses.map(b => <option key={b.id} value={b.id}>{b.name}{b.manage?'':' · Read only'}</option>)}
       </select>
       <small id="workspace-note">Switching workspaces clears unsaved workflow edits.</small></label>}
-    <Editor key={member?.id ?? 'sample'} template={template} member={member}
+    <Editor key={member?.id ?? 'unassigned'} template={template} member={member}
       sandbox={capabilities?.group_collection_sandbox_configured === true}/>
   </>;
 }
@@ -85,8 +86,8 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   };
   return <div className="collection-layout">
     <div className="flow-canvas">
-      <div className="flow-title"><h2>{rule.name}</h2><Badge tone="accent">{!member?'Practice':!writable?'Read only':sandbox?'Sandbox':'Preview only'}</Badge></div>
-      <p>{!member?'Choose a step to edit. Practice changes reset when you leave.':member.name+' · '+(dirty?'Unsaved edits':'Review the schedule below.')} No live messages are sent.</p>
+      <div className="flow-title"><h2>{rule.name}</h2><Badge tone="accent">{!writable?'Read only':member && sandbox?'Sandbox':'Preview only'}</Badge></div>
+      <p>{!member?'Select a step to edit this schedule.':member.name+' · '+(dirty?'Unsaved edits':'Review the schedule below.')} No live messages are sent.</p>
       {failure && <ErrorState message={failure} onRetry={()=>retry(attempt+1)}/>}
       <div className="jump-to-preview"><button type="button" className="link-button" onClick={()=>{
         document.getElementById('group-preview')?.focus();
@@ -116,7 +117,7 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
       {member?.manage && <Matches member={member} scope={scope} zone={rule.timezone} key={JSON.stringify(scope)+rule.timezone}/>}
       <SchedulePreview titleId="group-schedule" rule={rule}/>
       <Simulation includeReplies titleId="group-test" rule={rule}/>
-      {!member && <p className="fine-print">Sign in with a business account to check matching invoices. Scheduling requires an approved sandbox connection.</p>}
+      {!member && <p className="fine-print">Choose a business workspace to check eligible invoices. Live sending is unavailable.</p>}
     </aside>
     {editing && <NodeEditor item={editing} draft={draft} options={options} member={member} close={()=>edit(undefined)} save={change}/>}
   </div>;

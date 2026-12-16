@@ -1,3 +1,4 @@
+import {requiresSubscription, useSubscription} from '../../lib/entitlement';
 import type {ReactNode} from 'react';
 import {Badge, Icon, Segmented, Toggle, type IconType} from '../../components/ui/primitives';
 import {ChevronRight} from 'lucide-react';
@@ -26,6 +27,9 @@ export function Info({rows, note}: {rows: ReadonlyArray<readonly [string, string
 
 /** A titled block inside a consolidated page. `anchor` lets legacy deep links land on it. */
 export function Block({anchor, title, scope, children}: {anchor: string; title: string; scope?: Scope; children: ReactNode}) {
+  // A grouped page can be available while one of its legacy panels needs a plan.
+  const paid = useSubscription();
+  if (!paid && requiresSubscription(anchor)) return null;
   return <section className="settings-block" id={'sec-' + anchor} aria-labelledby={'sec-title-' + anchor}>
     <div className="choice-head"><h2 id={'sec-title-' + anchor} tabIndex={-1}>{title}</h2>{scope && <ScopeBadge scope={scope}/>}</div>
     {children}

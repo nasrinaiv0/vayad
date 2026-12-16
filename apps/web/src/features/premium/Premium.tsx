@@ -1,10 +1,12 @@
+import {FoxChase} from '../../components/ui/FoxChase';
 import {useState} from 'react';
 import {Bot, CalendarClock, Check, Palette, ShieldCheck, X} from 'lucide-react';
-import {Aries} from '../../Aries';
+import {Dialog} from '../../components/ui/Dialog';
+import type {TemplateSpec} from '../design/spec';
 import {Bone} from '../../components/ui/Skeletons';
 import {Icon, type IconType} from '../../components/ui/primitives';
 import type {Route} from '../../lib/router';
-import {SAMPLE, useDesignCollection} from '../design/collection';
+import {useDesignPreview, useDesignCollection} from '../design/collection';
 import {PremiumInvoice} from '../design/PremiumInvoice';
 import {PlanGlass, PremiumLight} from './PremiumLight';
 import './premium.css';
@@ -24,13 +26,15 @@ const INCLUDED: ReadonlyArray<readonly [IconType, string, string]> = [
 
 export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route: Route) => void}) {
   const [plan, setPlan] = useState<PlanId>('annual');
+  const [selected,setSelected] = useState<TemplateSpec | null>(null);
+  const preview = useDesignPreview();
   const collection = useDesignCollection();
   return <section className="premium" aria-labelledby="premium-title" data-plan={plan}>
     <header className="premium-hero">
       <PremiumLight/>
       <div className="premium-stage">
         <button type="button" className="icon-button premium-close" aria-label="Close" onClick={onClose}><Icon as={X} size={20}/></button>
-        <Aries className="premium-aries" motion="tease"/>
+        <FoxChase key={plan} moment="plan"/>
       </div>
       <h1 id="premium-title">Vayad <span>Premium</span></h1>
       <p className="premium-lead">Make each invoice yours. Plan the next one before it’s due.</p>
@@ -49,6 +53,24 @@ export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route:
       <p className="premium-fine">Prices will appear here when subscriptions open.</p>
     </header>
     <div className="premium-body">
+      <section aria-labelledby="compare-title" className="plan-comparison">
+        <h2 className="premium-section" id="compare-title">Compare plans</h2>
+        <table aria-labelledby="compare-title">
+          <thead><tr><th scope="col">Features</th><th scope="col">Free</th>
+            <th scope="col" aria-live="polite">Premium<small key={plan}>{plan === 'annual' ? 'Annual' : 'Monthly'}</small></th></tr></thead>
+          <tbody>{[
+            ['Accounts per device','1','Up to 3'],
+            ['Invoice PDF','Download','Download & share'],
+            ['Invoice designs','Standard','Standard & Premium'],
+            ['Storage','Device only','Device & cloud'],
+            ['Automation','—','Included'],
+            ['Aries AI','—','Included'],
+            ['Business profile','—','Included'],
+            ['Invoice archive','—','Included'],
+            ['Support','—','Included'],
+          ].map(([feature,free,paid]) => <tr key={feature}><th scope="row">{feature}</th><td>{free === '—' ? <><span aria-hidden="true">—</span><span className="visually-hidden">Not included</span></> : free}</td><td>{paid}</td></tr>)}</tbody>
+        </table>
+      </section>
       <section aria-labelledby="premium-features">
         <h2 id="premium-features" className="premium-section">Inside Premium</h2>
         <ul className="premium-included">{INCLUDED.map(([glyph, title, text]) => <li key={title}>
@@ -67,12 +89,16 @@ export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route:
             {collection.status === 'loading'
               ? [0, 1, 2, 3].map(i => <li key={i} aria-hidden="true"><Bone w="100%" h={180} r={10}/></li>)
               : collection.designs.map(design => <li key={design.name}>
-                <PremiumInvoice design={design} content={SAMPLE} label={`${design.name} invoice design, sample`}/>
-                <strong>{design.name}</strong>
+                <PremiumInvoice design={design} content={preview} label={`${design.name} invoice design preview`}/>
+                <button className="preview-layout" type="button" aria-label={'Enlarge ' + design.name}
+                  onClick={() => setSelected(design)}>{design.name}</button>
               </li>)}
           </ul>}
-        <p className="fine-print">Previews use a fictional business.</p>
+        <p className="fine-print">Amounts appear when you add items.</p>
       </section>
+      {selected && <Dialog open onClose={() => setSelected(null)} title={selected.name} size="lg">
+        <PremiumInvoice design={selected} content={preview} label={selected.name + ' invoice design preview'}/>
+      </Dialog>}
       <footer className="premium-links">
         <button type="button" className="link-button" onClick={() => onOpen({view: 'settings', section: 'terms-of-service'})}>Terms</button>
         <button type="button" className="link-button" onClick={() => onOpen({view: 'settings', section: 'privacy-policy'})}>Privacy</button>

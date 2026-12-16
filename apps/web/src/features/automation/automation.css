@@ -92,3 +92,37 @@
   .studio .field-row.four { grid-template-columns: .8fr 1.2fr; }
   .studio .field-row.four > :nth-child(n+3) { grid-column: 1 / -1; }
 }
+
+/* A compact path with one expanded rule at a time. Keep full-sized tap targets. */
+.automation-page { gap: 10px; }
+.automation-head .button-row { background: var(--surface); border-radius: 16px; gap: 0; }
+.automation-head .link-button { padding-inline: 12px; font-size: .875rem; }
+.automation-page > .segmented { margin-bottom: 4px; }
+.flow-canvas { padding: clamp(10px,1.8vw,20px); background-image: none; }
+.flow-canvas > p { margin: 4px 0 10px; font-size: .84rem; }
+.flow-path, .flow-branches > div { gap: 10px; }
+.flow-branches > div + div { border: 0; padding-top: 10px; }
+.flow-node + .flow-node::before, .flow-branches::before, .flow-branches b::after { height: 10px; }
+.flow-node + .flow-node::before, .flow-branches::before { top: -10px; }
+.flow-node { width: 100%; padding: 9px 10px; gap: 10px; border-radius: 14px; box-shadow: none; }
+.flow-node > span:first-child { padding: 8px; }
+.flow-node strong, .step-summary strong { font-size: .92rem; font-weight: 700; }
+.flow-node small, .step-summary small { display: block; font-size: .8rem; color: var(--text-2); }
+.flow-preview, .flow-preview > section, .collection-layout { gap: 12px; }
+.jump-to-preview { margin: 0 0 6px; }
+.studio .step { padding: 0; gap: 0; }
+.step-summary { display: grid; grid-template-columns: auto minmax(0,1fr) 24px; align-items: center;
+  padding: 12px; gap: 10px; background: transparent; border: 0; color: var(--text); text-align: start; border-radius: inherit; }
+.step-summary[aria-expanded=true] .step-index { background: var(--accent); color: #171717; }
+.step-summary > span:last-child { font-size: 1.25rem; }
+.step-fields { display: grid; grid-template-columns: minmax(0,1fr); padding: 0 12px 12px; gap: 10px; }
+.rule-limits summary { cursor: pointer; display: list-item; padding-block: 10px; }
+.rule-limits .field-row { margin-block: 12px; }
+@media (max-width: 649px) {
+  .automation-head .button-row, .automation-page > .segmented { width: 100%; max-width: none; }
+  .automation-head .button-row { justify-content: space-around; }
+  .automation-head .link-button { padding-inline: 6px; }
+  .automation-head { gap: 8px; }
+  .flow-preview .field-row.two { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .flow-preview input[type=date] { min-width: 0; width: 100%; padding-inline: 6px; }
+}

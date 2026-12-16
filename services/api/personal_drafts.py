@@ -16,7 +16,7 @@ from psycopg.errors import (
 )
 from pydantic import Field
 
-from .auth import Identity, VerifiedPrincipal
+from .auth import Identity, VerifiedPrincipal, require_subscription
 from .domain import ApiErrorDetail
 from .draft_persistence import (
     CompleteDraft,
@@ -102,9 +102,10 @@ def storage() -> Iterator[Connection[tuple[object, ...]]]:
 
 
 @router.post("/{draft_id}", operation_id="saveCompletePersonalDraft",
+             dependencies=[Depends(require_subscription)],
              responses={
                  404: {"description": "Previous complete draft is unavailable in the active account"},
-                 403: {"description": "A premium design needs a plan that includes premium designs"},
+                 403: {"description": "Cloud storage requires an active subscription"},
                  409: {"description": "Draft identifier conflicts or the prior revision changed"},
              })
 def save(draft_id: UUID, content: DraftContent, actor: PersonalOwner) -> CompleteDraft:
@@ -121,6 +122,7 @@ def save(draft_id: UUID, content: DraftContent, actor: PersonalOwner) -> Complet
 
 
 @router.get("/{draft_id}", operation_id="getCompletePersonalDraft",
+            dependencies=[Depends(require_subscription)],
             responses={404: {"description": "Draft does not exist in the active account"}})
 def load(draft_id: UUID, actor: PersonalOwner) -> Annotated[
     CompleteDraft | LegacyDraft, Field(discriminator="status")

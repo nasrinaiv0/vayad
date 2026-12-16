@@ -121,32 +121,6 @@ struct BalanceRow<Identity: View, Balance: View>: View {
     }
 }
 
-struct InvoiceRow: View {
-    let invoice: DemoInvoice
-    var body: some View {
-        BalanceRow {
-            HStack(spacing: 10) {
-                RecordIcon(symbol: "doc.text")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(invoice.clientName).font(.body.weight(.medium))
-                    Text("\(invoice.number) · \(Dates.short(invoice.issueDate))").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
-                }
-            }
-        } balance: {
-            Text(Money.format(minor: invoice.totalMinor, currency: invoice.currency)).font(.body.weight(.semibold).monospacedDigit())
-            StatusBadge(status: invoice.status)
-        }
-        .padding(.vertical, 6)
-    }
-}
-
-struct FictionalTag: View {
-    var body: some View {
-        Label("Fictional sample data", systemImage: "info.circle")
-            .font(.caption).foregroundStyle(.secondary)
-    }
-}
-
 struct StateView<Value, Content: View>: View {
     let state: LoadState<Value>
     let loadingLabel: LocalizedStringKey

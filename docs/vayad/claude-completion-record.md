@@ -547,3 +547,9 @@ No separate Claude session is needed. Native builds, hosted identity,
 approved legal copy, live providers, billing, independent acceptance and
 release authorization remain outstanding. The service still runs in
 draft-only mode. The local release review records the commit and artifacts.
+
+## 16 December 2026 · Settings integration for PR #32
+
+Codex integrated 3eef149 with c2cdfdd. Settings retains grouped pages, weather opt-in, profile removal, keyboard support, plan checks on legacy links and grouped controls, and navigation back to the initiating page. Independent code review by settings_review identified disabled-feature, disclosure, focus, privacy, search and pending-write issues. Codex addressed these in the integration. Diagnostics omit the URL. Clearing local data cancels pending writes and warns about contacts. No API, subscription, deployment or schema change.
+
+The local build passed. Of 99 targeted Chromium tests, 98 passed together and the diagnostics test had a locator mismatch. All four final regression checks including diagnostics then passed. Full CI and device checks are tracked separately. Earlier screenshots in the adaptation notes predate account integration.

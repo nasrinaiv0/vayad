@@ -1,7 +1,8 @@
+import {usePlanRequest} from '../../lib/planRequest';
 import {useEffect, useState} from 'react';
 import {CalendarClock, ChevronDown} from 'lucide-react';
 import {Badge, Icon} from '../../components/ui/primitives';
-import {ApiError, isObject, postJson} from '../../lib/api';
+import {ApiError, isObject} from '../../lib/api';
 import type {Draft} from '../../lib/draft';
 import {displayLocale} from '../../lib/preferences';
 import type {components} from '../../schema';
@@ -26,6 +27,7 @@ function isPreview(value: unknown): value is Preview {
 
 /** The preview service needs only the timing, never a client, template or invoice payload. */
 function PreviewTime({issue, due, day, time, zone}: Timing) {
+  const request = usePlanRequest();
   const [result, setResult] = useState<Preview | 'error' | 'invalid' | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -41,14 +43,14 @@ function PreviewTime({issue, due, day, time, zone}: Timing) {
           }}],
         },
       };
-      postJson('/api/v1/automation/preview', body, isPreview, controller.signal)
+      request('/api/v1/automation/preview', isPreview, controller.signal,body)
         .then(data => { if (!controller.signal.aborted) setResult(data); })
         .catch((error: unknown) => {
           if (!controller.signal.aborted) setResult(error instanceof ApiError && error.status === 422 ? 'invalid' : 'error');
         });
     }, 300);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [issue, due, day, time, zone]);
+  }, [issue, due, day, time, zone, request]);
 
   if (result === null) return <>Checking the time…</>;
   if (result === 'invalid') return <>Check your invoice dates and time zone.</>;

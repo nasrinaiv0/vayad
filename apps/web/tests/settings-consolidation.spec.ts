@@ -126,3 +126,38 @@ for (const theme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('diagnostics never include arbitrary link data and work without clipboard access', async ({page})=>{
+  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:undefined}));
+  await page.goto('/#settings/report?email=someone@example.test');
+  await expect(page.getByRole('textbox',{name:'Diagnostics',exact:true})).not.toHaveValue(/someone|email|example.test/);
+  await page.getByRole('button',{name:'Copy diagnostics'}).click();
+  await expect(page.getByText('Select the text and copy it.')).toBeVisible();
+});
+
+test('search finds the old setting titles after grouping', async ({page})=>{
+  await page.goto('/#settings');
+  for(const [term, panel] of [['Home currency','Language & region'],['Cloud sync','Data & storage'],
+    ['Default date range','Invoice defaults'],['Text size & font','Appearance']] as const){
+    await page.getByRole('searchbox',{name:'Search settings'}).fill(term);
+    await expect(page.getByRole('button',{name:panel,exact:true})).toBeVisible();
+  }
+});
+
+test('clear and export explain which sensitive device records they affect', async ({page})=>{
+  await page.goto('/#settings/data');
+  await expect(page.locator('[aria-labelledby=device-export-title]')).toContainText(/contacts.*bank/i);
+  await page.getByRole('button',{name:'Clear data on this device'}).click();
+  await expect(page.getByRole('dialog')).toContainText(/contacts/i);
+});
+
+test('keyboard users can change theme and reach a linked panel without losing focus', async ({page})=>{
+  await page.goto('/#settings/appearance');
+  const themes=page.getByRole('radiogroup',{name:'Theme'});
+  await themes.getByRole('radio',{name:'System'}).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(themes.getByRole('radio',{name:'Dark'})).toBeFocused();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await page.goto('/#settings/report');
+  await expect(page.locator('#sec-title-report')).toBeFocused();
+});

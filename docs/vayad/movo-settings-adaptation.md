@@ -1,6 +1,6 @@
 # MOVO → Vayad Settings adaptation
 
-Local, uncommitted work for owner review. MOVO was read only. Vayad changes are in the working tree of `/home/user/vayad`.
+Original PR #32 design notes. The reference captures below predate the account, weather and plan integration on 16 December.
 
 ## MOVO reference
 

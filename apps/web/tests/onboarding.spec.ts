@@ -175,9 +175,15 @@ test('every design keeps the invoice title clear of its header band', async ({pa
   await continueSteps(page, 4); // identity, contact, finishing touches, payment
   await page.getByRole('button', {name: 'Choose later'}).click();
   const seen = new Set<string>();
+  const cards = page.locator('.design-card article.pi');
+  const names = () => cards.evaluateAll(list => list.map(card => card.getAttribute('aria-label')).join('|'));
+  let previous = '';
   for (let round = 0; round < 4; round++) {
-    const cards = page.locator('.design-card article.pi');
     await expect(cards).toHaveCount(3);
+    // "More styles" leaves the old three cards up until the next set arrives; wait for the swap so the
+    // new cards' deal-in is running (and can be waited out) before anything is measured.
+    await expect.poll(names).not.toBe(previous);
+    previous = await names();
     // Measure settled cards: their 3D deal-in (rotateX) foreshortens vertical distances while it runs.
     await settled(page);
     for (const card of await cards.all()) {

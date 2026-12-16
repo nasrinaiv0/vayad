@@ -6199,7 +6199,7 @@
             "description": "A verified bearer session is required"
           },
           "403": {
-            "description": "A premium design needs a plan that includes premium designs"
+            "description": "Cloud storage requires an active subscription"
           },
           "404": {
             "description": "Previous complete draft is unavailable in the active account"

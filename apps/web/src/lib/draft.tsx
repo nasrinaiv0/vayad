@@ -92,6 +92,7 @@ function isDraftDirty(draft: Draft, currency: DraftCurrency, termsDays: number):
 
 export const demoDraftOwner = (owner: string) => 'demo.' + owner;
 const storageKey = (owner: string) => 'vayad.draft.' + owner;
+export const contactsKey = (owner:string) => 'vayad.contacts.' + owner;
 const senderKey = (owner: string) => 'vayad.draft-sender.' + owner;
 const logoKey = (owner: string) => 'vayad.draft-logo.' + owner;
 const limitCharacters = (text: string, maximum: number) => [...text].slice(0, maximum).join('');
@@ -147,7 +148,7 @@ export const termsLabel = (days: number) => days === 0 ? 'Due on receipt' : 'Net
  * account's draft left on a shared browser. */
 export function deviceKeysFor(owner: string): string[] {
   try {
-    return ['vayad.appearance', 'vayad.preferences', storageKey(owner), senderKey(owner), logoKey(owner), profileKey(owner)].filter(key => localStorage.getItem(key) !== null);
+    return ['vayad.appearance', 'vayad.preferences', storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), profileKey(owner)].filter(key => localStorage.getItem(key) !== null);
   } catch {
     return [];
   }
@@ -160,6 +161,7 @@ export function clearDraft(owner: string): void {
       localStorage.removeItem(storageKey(account));
       localStorage.removeItem(senderKey(account));
       localStorage.removeItem(logoKey(account));
+      localStorage.removeItem(contactsKey(account));
     }
   } catch { /* storage unavailable */ }
 }
@@ -300,6 +302,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [owner]);
   const clearDeviceDraft = useCallback(({homeCurrency, paymentTermsDays}: DraftDefaults) => {
     window.clearTimeout(timer.current);
+    pending.current = null;
     const next = blankDraft(homeCurrency, paymentTermsDays);
     cleared.current = next;
     setDraft(next);
@@ -307,6 +310,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       localStorage.removeItem(storageKey(owner));
       localStorage.removeItem(senderKey(owner));
       localStorage.removeItem(logoKey(owner));
+      localStorage.removeItem(contactsKey(owner));
       setDraftSender('');
       setDraftLogo('');
       setSaveState('idle');

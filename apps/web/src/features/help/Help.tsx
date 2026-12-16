@@ -9,12 +9,12 @@ interface Topic { id: string; title: string; icon: IconType; articles: ReadonlyA
 const TOPICS: readonly Topic[] = [
   {id: 'start', title: 'Getting started', icon: BookOpen, articles: [
     ['What can I do today?', 'Create itemised draft estimates with server-calculated totals, preview invoice templates, keep a private client list and preview automated reminders.'],
-    ['Is my data private?', 'Saved drafts and clients are stored in your private workspace and protected by row-level security. Sample data shown in the app is fictional.']]},
+    ['Is my data private?', 'Saved drafts and clients are stored in your private workspace and protected by row-level security.']]},
   {id: 'invoices', title: 'Creating invoices', icon: FileText, articles: [
     ['How are totals calculated?', 'The Vayad service calculates every line, discount and tax with exact decimal arithmetic and rounds half-up per currency. The app never does its own maths.'],
     ['Why can’t I issue a numbered invoice?', 'Issuing official invoices needs regional tax review first. Until then, drafts stay estimates with no payment obligation.']]},
   {id: 'templates', title: 'Using templates', icon: LayoutGrid, articles: [
-    ['Which templates are free?', 'Sign in to use any of ten free designs for an invoice. You can also download a sample or preview premium designs.']]},
+    ['Which templates are free?', 'Every account includes the standard design. You can preview premium layouts in Templates.']]},
   {id: 'payments', title: 'Payments', icon: Wallet, articles: [
     ['When is an invoice marked paid?', 'Only when the payment provider verifies it, or when you record a payment yourself. Screenshots, redirects or emails never count as proof.'],
     ['What about partial payments?', 'Partial payments reduce the balance; reminders then mention the remaining amount.']]},

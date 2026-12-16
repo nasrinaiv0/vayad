@@ -1,3 +1,4 @@
+import {FoxChase} from '../../components/ui/FoxChase';
 import {useState, type ReactNode} from 'react';
 import {Copy, Ellipsis, FileText, Mail, MessageCircle, Printer, Send} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
@@ -92,6 +93,7 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
   if (canShare) destinations.push({label: 'More', icon: Ellipsis, tone: 'gray', onClick: () => void shareNative()});
 
   return <Dialog open={open} onClose={() => { setMessage(''); onClose(); }} title="Share invoice" size="md">
+    {open && <FoxChase moment="share"/>}
     <div className="share-file">
       <span className="row-icon"><Icon as={FileText} size={20}/></span>
       <span className="row-main"><strong>{file}</strong><small>{subtitle}</small></span>

@@ -72,20 +72,20 @@
 .choice-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
 .scope-badge {
   flex: none; font-size: .6875rem; font-weight: var(--weight-action); letter-spacing: .02em; color: var(--muted);
-  border: var(--line) solid var(--hairline); border-radius: 999px; padding: 2px 8px; white-space: nowrap;
+  background: var(--surface-2); border-radius: 999px; padding: 2px 8px; white-space: nowrap;
 }
 .settings-block .choice-head .choice-title { font-size: .9375rem; }
 
 .theme-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .theme-card {
   display: grid; gap: var(--space-2); justify-items: stretch; padding: 6px 6px 8px; min-height: var(--control);
-  border: var(--line) solid var(--hairline); border-radius: var(--radius-md); background: var(--surface); color: var(--text-2);
-  transition: border-color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out), transform var(--dur) var(--ease-out);
+  border: 0; border-radius: var(--radius-md); background: var(--surface); color: var(--text-2);
+  transition: background-color var(--dur) var(--ease-out), transform var(--dur) var(--ease-out);
 }
 .theme-card:hover { background: var(--surface-2); }
 .theme-card:active { transform: scale(.98); }
-.theme-card.selected { border-color: var(--accent); color: var(--text); background: var(--selected-surface); }
-.theme-art { display: grid; place-items: center; block-size: 44px; border-radius: var(--radius-sm); border: var(--line) solid var(--hairline); }
+.theme-card.selected { color: var(--text); background: var(--selected-surface); }
+.theme-art { display: grid; place-items: center; block-size: 44px; border-radius: var(--radius-sm); border: 0; }
 .theme-art-light { background: #f6f6f4; color: #1a1a1a; }
 .theme-art-dark { background: #161616; color: #f2f2f2; }
 .theme-art-system { background: linear-gradient(105deg, #f6f6f4 50%, #161616 50%); color: #7a7a7a; }
@@ -99,7 +99,7 @@
 .preview-amount { font-variant-numeric: tabular-nums; }
 .preview-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .preview-pill { padding: 6px 14px; border-radius: 999px; background: var(--accent); color: var(--on-accent, #fff); font-size: .8125rem; font-weight: var(--weight-action); }
-.preview-pill.ghost { background: transparent; color: var(--text-2); border: var(--line) solid var(--hairline); }
+.preview-pill.ghost { background: var(--surface-2); color: var(--text-2); border: 0; }
 
 .settings .grouped-row.muted .grouped-icon { opacity: .7; }
 .settings .grouped-row .toggle-wrap { justify-self: end; }

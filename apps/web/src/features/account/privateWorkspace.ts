@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import type {AuthError, Session, User} from '@supabase/supabase-js';
-import {workspace} from '../../utils/supabase/client';
+import {fixtureWorkspace, workspace} from '../../utils/supabase/client';
 import {priceAtCurrencyPrecision, type Draft} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {isObject} from '../../lib/api';
@@ -17,22 +17,61 @@ function hasSecondFactor(session: Session): boolean {
   } catch { return false; }
 }
 
-/**
- * The signed-in identity. `resolved` stays false until Supabase reports the stored session (its
- * first auth event), so the app never decides "signed out" from the initial empty state.
- */
+/** Never mount owner data from a cookie alone. Ignore late checks after logout or account changes. */
 export function useWorkspaceIdentity() {
   const [session, setSession] = useState<Session | null>(null);
   const [resolved, setResolved] = useState(workspace === null);
+  const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
-    const subscription = workspace?.auth.onAuthStateChange((_event, next) => { setSession(next); setResolved(true); });
-    return () => subscription?.data.subscription.unsubscribe();
+    const client = workspace;
+    if (!client) return;
+    let generation = 0;
+    let verified: Session | null = null;
+    function accept(next: Session | null) {
+      verified = next;
+      setSession(next);
+      setResolved(true);
+      setUnavailable(false);
+    }
+    const subscription = client.auth.onAuthStateChange((event, next) => {
+      const current = ++generation;
+      if (!next) {
+        if (event === 'SIGNED_OUT') {
+          accept(null);
+          if (!fixtureWorkspace) history.replaceState(null, '', '/#signin');
+        } else void signInRedirect.then(() => { if (current === generation) accept(null); });
+        return;
+      }
+      if (fixtureWorkspace) { accept(next); return; }
+      if (verified?.access_token === next.access_token && event === 'SIGNED_IN') {
+        accept(verified);
+        return;
+      }
+      if (verified?.user.id !== next.user.id) setResolved(false);
+      // Do not hold the Supabase auth callback lock during network I/O.
+      void Promise.resolve().then(async () => {
+        const {data, error} = await client.auth.getUser(next.access_token);
+        if (generation !== current) return;
+        if (error || data.user.id !== next.user.id) {
+          if (error && error.status !== 401 && error.status !== 403 && error.status !== 404) throw error;
+          accept(null);
+          await client.auth.signOut({scope:'local'});
+          return;
+        }
+        accept({...next, user:data.user});
+      }).catch(() => { if (generation === current) setUnavailable(true); });
+    });
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); };
+    window.addEventListener('pageshow', restore);
+    return () => {
+      generation++;
+      subscription.data.subscription.unsubscribe();
+      window.removeEventListener('pageshow', restore);
+    };
   }, []);
   const user = session?.user ?? null;
-  if (session && user?.factors?.some(factor => factor.status === 'verified') && !hasSecondFactor(session)) {
-    return {user: null, challengeFor: user.id, resolved};
-  }
-  return {user, challengeFor: null, resolved};
+  const challenge = session && user?.factors?.some(factor => factor.status === 'verified') && !hasSecondFactor(session);
+  return {user: challenge ? null : user, challengeFor: challenge ? session.user.id : null, resolved, unavailable};
 }
 
 export const privateStorageConfigured = workspace !== null;
@@ -134,7 +173,9 @@ const returnUrl = () => window.location.origin + '/';
 
 export async function signInWithProvider(provider: OAuthProvider): Promise<boolean> {
   if (!workspace) return false;
-  const {error} = await workspace.auth.signInWithOAuth({provider, options: {redirectTo: returnUrl()}});
+  const {error} = await workspace.auth.signInWithOAuth({provider, options: {
+    redirectTo: returnUrl(), ...(provider === 'apple' ? {scopes: 'name email'} : {queryParams:{prompt:'select_account'}}),
+  }});
   return !error;
 }
 
@@ -185,17 +226,17 @@ async function completeSignInRedirect(): Promise<SignInReturn> {
   const url = new URL(window.location.href);
   // Email links that fail at the auth server return the error in the fragment: #error=…&error_code=…
   const fragment = new URLSearchParams(url.hash.slice(1));
-  if (fragment.has('error') || fragment.has('error_code')) {
-    const expired = fragment.get('error_code') === 'otp_expired';
-    window.history.replaceState(window.history.state, '', url.pathname + url.search + '#home');
-    return expired ? 'expired' : 'failed';
-  }
   const code = url.searchParams.get('code');
-  const failed = url.searchParams.has('error') || url.searchParams.has('error_description');
+  const errorKeys = ['error', 'error_code', 'error_description'];
+  const fragmentError = errorKeys.some(key => fragment.has(key));
+  const failed = fragmentError || errorKeys.some(key => url.searchParams.has(key));
+  const expired = (fragment.get('error_code') ?? url.searchParams.get('error_code')) === 'otp_expired';
   if (!code && !failed) return 'none';
+  if (fragmentError) url.hash = '#home';
   for (const key of ['code', 'error', 'error_code', 'error_description', 'state']) url.searchParams.delete(key);
   window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-  if (!code || !workspace) return 'failed';
+  if (expired) return 'expired';
+  if (failed || !code || !workspace) return 'failed';
   const {error} = await workspace.auth.exchangeCodeForSession(code);
   return error ? 'failed' : 'signed-in';
 }

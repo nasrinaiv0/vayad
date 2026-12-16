@@ -1,4 +1,6 @@
-import {lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {useSubscription} from '../lib/entitlement';
+import {DeviceWorkspace,PlanRequired} from '../features/device/DeviceWorkspace';
+import {Activity, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {WifiOff} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
 import {lensSupported} from '../components/ui/LiquidGlass';
@@ -9,13 +11,14 @@ import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../components/ui/Dialog';
 import {blankDraft, useDraft, type Draft} from '../lib/draft';
 import {usePreferences} from '../lib/preferences';
-import {navigate, parseRoute, routeHash, tabFor, TABS, useHash, type Route, type Tab} from '../lib/router';
+import {goBack, previousView, navigate, parseRoute, routeHash, tabFor, TABS, useHash, type Route, type Tab} from '../lib/router';
 import {useWorkspaceData} from '../lib/workspace';
 import {Boot, Intro, useIntro} from '../features/intro/Intro';
 import {LoadBoundary} from '../components/ui/LoadBoundary';
 import {useKeyboardInset} from '../lib/useKeyboardInset';
 import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
-import type {WorkspaceChoice} from '../features/account/AccountDialog';
+import {Landing} from '../features/landing/Landing';
+import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
 import type {InvoiceListPosition} from '../features/invoices/InvoiceList';
 import type {DraftProposal} from '../features/assistant/proposal';
@@ -30,13 +33,14 @@ const InvoiceDetail = lazy(() => import('../features/invoices/InvoiceDetail').th
 const InvoiceEditor = lazy(() => import('../features/invoices/InvoiceEditor').then(m => ({default: m.InvoiceEditor})));
 const InvoiceList = lazy(() => import('../features/invoices/InvoiceList').then(m => ({default: m.InvoiceList})));
 const SearchDialog = lazy(() => import('../features/search/SearchDialog').then(m => ({default: m.SearchDialog})));
-const AccountDialog = lazy(() => import('../features/account/AccountDialog').then(m => ({default: m.AccountDialog})));
+
 const AssistantDialog = lazy(() => import('../features/assistant/AssistantDialog').then(m => ({default: m.AssistantDialog})));
-const Landing = lazy(() => import('../features/landing/Landing').then(m => ({default: m.Landing})));
+
 const Automation = lazy(() => import('../features/automation/Automation').then(m => ({default: m.Automation})));
 const Premium = lazy(() => import('../features/premium/Premium').then(m => ({default: m.Premium})));
 const Settings = lazy(() => import('../features/settings/Settings').then(m => ({default: m.Settings})));
 const Help = lazy(() => import('../features/help/Help').then(m => ({default: m.Help})));
+const DeviceSetup = lazy(() => import('../features/onboarding/DeviceSetup').then(m=>({default:m.DeviceSetup})));
 const Onboarding = lazy(() => import('../features/onboarding/Onboarding').then(m => ({default: m.Onboarding})));
 const DesignGallery = lazy(() => import('../features/templates/DesignGallery').then(m => ({default: m.DesignGallery})));
 
@@ -51,6 +55,8 @@ function subscribeOnline(onChange: () => void) {
 function focusContent() {
   requestAnimationFrame(() => {
     const main = document.getElementById('content');
+    // An in-page Settings link has already focused its target heading.
+    if (document.activeElement?.matches('.settings-block [id^=sec-title-]')) return;
     main?.scrollTo({top: 0});
     main?.focus({preventScroll: true});
     window.scrollTo(0, 0);
@@ -75,7 +81,9 @@ const offeredOnboarding = new Set<string>();
 /** After a first sign-in with no business profile, open onboarding once per browser session. */
 function useFirstRunOnboarding(user: User | null, onWelcome: boolean, start: () => void) {
   const {state} = useProfile();
-  const missing = state.status === 'ready' && state.profile === null;
+  const {draftSender} = useDraft();
+  const paid = useSubscription();
+  const missing = (paid || !draftSender) && state.status === 'ready' && state.profile === null;
   useEffect(() => {
     if (!user || !missing || onWelcome) return;
     if (offeredOnboarding.has(user.id)) return;
@@ -94,11 +102,12 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 }) {
   const hash = useHash();
   const {state, capabilities} = useWorkspaceData();
+  const paid = useSubscription();
   // The public page is for signed-out visitors only, so wait for the stored session before choosing it.
   const route: Route = !hash && identityResolved && !user && state.status === 'empty' ? {view: 'start'} : parseRoute(hash);
   const publicPage = route.view === 'start' || route.view === 'signin';
   useLayoutEffect(() => {
-    if (user && route.view === 'signin') navigate({view:'home'}, {replace:true});
+    if (user && publicPage) navigate({view:'home'}, {replace:true});
   }, [user, route.view]);
   // Only retain list context for a trip to an invoice. Never put searches in browser storage.
   const [recurringSourceId, setRecurringSourceId] = useState<string>();
@@ -135,7 +144,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const [prefs] = usePreferences();
   // Consent ends when the account, workspace or page session changes.
   const [allowHelp,setAllowHelp] = useState(false);
-  const helpAvailable = !!user && !demoActive && capabilities?.ai_assistant === true;
+  const helpAvailable = paid && !!user && !demoActive && capabilities?.ai_assistant === true;
   const [searchOpen, setSearchOpen] = useState(false);
   const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
   const [prompt, setPrompt] = useState<string | null>(null);
@@ -218,7 +227,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const profileName = typeof user?.user_metadata.display_name === 'string' ? user.user_metadata.display_name.trim() : '';
   const identity: Identity = demoActive
     ? {title: data?.workspace_name ?? 'Horizon', subtitle: 'Business workspace', brand: false, synced: false}
-    : user ? {title: profileName || user.email || 'Personal', subtitle: 'Personal workspace', brand: false, synced: true}
+    : user ? {title: profileName || user.email || 'Personal', subtitle: paid ? 'Personal workspace' : 'Free · This device', brand: false, synced: paid}
     : {title: 'Vayad', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
 
   function quick(action: QuickAction) {
@@ -236,28 +245,30 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   if (playing) return <Intro onDone={done}/>;
   const fullScreen = publicPage || route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
 
+  const locked = (title:string) => <PlanRequired title={title} onCompare={()=>open({view:'premium'})}/>;
   let view;
   switch (route.view) {
     case 'start': case 'signin':
-      view = <Landing signIn={route.view === 'signin'} signedIn={!!user} onNewInvoice={() => startDraft('blank')}/>;
+      view = <Landing/>;
       break;
-    case 'automation': view = <Automation owner={demoActive ? null : user?.id ?? null} onOpen={open}/>; break;
-    case 'home': view = <Home owner={demoActive ? null : user?.id ?? null} onSignIn={() => setAccount('signin')} demoActive={demoActive} onNewInvoice={() => startDraft('blank')} onOpen={open}/>; break;
-    case 'invoices': view = <InvoiceList key={listVisit} filter={route.filter} position={invoiceList} demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
-    case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={!demoActive}
+    case 'automation': if(!paid) view=locked('Automation'); break; // Retained below during a trip to history or recurring drafts.
+    case 'home': view = !paid ? <DeviceWorkspace onNew={()=>startDraft('blank')} onOpen={open}/> : <Home owner={demoActive ? null : user?.id ?? null} onSignIn={() => setAccount('signin')} demoActive={demoActive} onNewInvoice={() => startDraft('blank')} onOpen={open}/>; break;
+    case 'invoices': view = !paid ? <DeviceWorkspace invoices onNew={()=>startDraft('blank')} onOpen={open}/> : <InvoiceList key={listVisit} filter={route.filter} position={invoiceList} demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
+    case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={paid && !demoActive}
       onRecurring={id => { setRecurringSourceId(id); open({view:'settings', section:'recurring'}); }}/>; break;
-    case 'invoice': view = <InvoiceDetail demoActive={demoActive} id={route.id} onOpen={open}/>; break;
+    case 'invoice': view = !paid ? locked('Invoice archive') : <InvoiceDetail demoActive={demoActive} id={route.id} onOpen={open}/>; break;
     // Owner direction (14 December): the 30-template catalog is retired from the app. Templates shows the
     // free standard invoice and every premium design; only a plan that includes them can apply one.
     case 'templates': view = <DesignGallery onSetup={() => open({view: 'welcome'})} onNewInvoice={() => startDraft('blank')}
       onUnlock={() => open({view: 'premium'})}/>; break;
     case 'clients': view = <Clients onInvoiceClient={invoiceClient} demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
-    case 'client': view = <ClientDetail demoActive={demoActive} onInvoiceClient={invoiceClient} id={route.id} onOpen={open}/>; break;
+    case 'client': view = !paid ? <Clients onInvoiceClient={invoiceClient} demoActive={false} user={user} onSignIn={()=>setAccount('signin')} onOpen={open}/> : <ClientDetail demoActive={demoActive} onInvoiceClient={invoiceClient} id={route.id} onOpen={open}/>; break;
     case 'settings': view = <Settings recurringSourceId={recurringSourceId} allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}
-      onExit={() => open(TAB_ROUTE[tab])} onSignIn={() => setAccount('signin')}/>; break;
-    case 'help': view = <Help onOpen={open}/>; break;
-    case 'welcome': view = <Onboarding user={user} onDone={() => open(beforeWelcome.current)}/>; break;
-    case 'premium': view = <Premium onClose={() => open(beforePremium.current)} onOpen={open}/>; break;
+      onExit={() => goBack(TAB_ROUTE[tab])} onSignIn={() => setAccount('signin')}/>; break;
+    case 'help': view = !paid ? locked('Support') : <Help onOpen={open}/>; break;
+    case 'welcome': view = !paid ? <DeviceSetup onClose={()=>goBack(beforeWelcome.current)}
+      onStart={()=>navigate({view:'invoice-editor'},{replace:true})}/> : <Onboarding user={user} onDone={() => goBack(beforeWelcome.current)}/>; break;
+    case 'premium': view = <Premium onClose={() => goBack(beforePremium.current)} onOpen={open}/>; break;
   }
 
   return <>
@@ -265,26 +276,32 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     {!fullScreen && <Header identity={identity} onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
     {!online && <div className="offline" role="status"><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
     <main id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
-      <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}><LoadBoundary area={route.view} kind="view"><Suspense fallback={<RouteSkeleton/>}>{view}</Suspense></LoadBoundary></div>
+      {paid && (route.view === 'automation' || (route.view === 'settings' && previousView() === 'automation')) &&
+        <Activity mode={route.view === 'automation' ? 'visible' : 'hidden'}>
+          <div className="view"><LoadBoundary area="automation" kind="view"><Suspense fallback={<RouteSkeleton/>}>
+            <Automation owner={demoActive ? null : user?.id ?? null} onOpen={open}/>
+          </Suspense></LoadBoundary></div>
+        </Activity>}
+      {(route.view !== 'automation' || !paid) && <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}><LoadBoundary area={route.view} kind="view"><Suspense fallback={<RouteSkeleton/>}>{view}</Suspense></LoadBoundary></div>}
     </main>
     {/* Kept mounted while hidden so text typed in the composer survives a visit to Settings. */}
     <div className="bottom" ref={setBottomBar} hidden={fullScreen} inert={fullScreen}>
-      <Composer demoActive={demoActive} onSubmit={setPrompt} onQuick={quick}/>
+      {paid && <Composer demoActive={demoActive} onSubmit={setPrompt} onQuick={quick}/>}
       <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
     </div>
 
     <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setAccount('closed'); setPrompt(null); }}>
     <Suspense fallback={<div role="status" className="dialog-wait">Opening…</div>}>
     {searchOpen && <SearchDialog open dirty={dirty} onNewInvoice={() => startDraft('blank')} onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>}
-    {account !== 'closed' && <AccountDialog key={account === 'signin' ? 'signin' : 'switch'} open startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
+    {account !== 'closed' && <AccountDialog onOpen={open} key={account === 'signin' ? 'signin' : 'switch'} open startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
       user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={switchWorkspace}/>}
-    {prompt !== null && <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}
+    {paid && prompt !== null && <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}
       allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} liveOwner={helpAvailable ? user.id : null}
       onNavigate={target => { setPrompt(null); open(target === 'automation' ? {view: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates']); }}/> }
     </Suspense>
     </LoadBoundary>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"
-      description="This replaces the current editor contents. Your saved workspace drafts stay available.">
+      description={paid ? 'This replaces the current editor contents. Your saved workspace drafts stay available.' : 'This replaces the current draft on this device. Download a PDF first to keep a copy.'}>
       <div className="button-row stretch">
         <button type="button" className="button secondary" data-autofocus onClick={() => setPending(null)}>Keep current draft</button>
         <button type="button" className="button primary" onClick={() => pending && applyDraft(pending)}>{pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open saved draft' : 'Start new invoice'}</button>

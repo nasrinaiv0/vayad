@@ -1,0 +1,270 @@
+import Foundation
+import Observation
+
+/// Do not send bearer credentials, OTPs or invoice data through HTTP redirects.
+final class RejectRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+/// Tokens are kept in memory. No privileged key, provider secret or persistent cookie store.
+struct AccountService: Sendable {
+    struct Factor: Decodable, Sendable {
+        let id: UUID
+        let factor_type: String
+        let status: String
+    }
+    struct Person: Decodable, Sendable {
+        let id: UUID
+        let email: String?
+        let factors: [Factor]?
+        var enrolled: Factor? { factors?.first { $0.status == "verified" } }
+    }
+    struct Grant: Decodable, Sendable {
+        let access_token: String
+        let expires_in: Int
+        let user: Person
+    }
+
+    /// Only a literal boolean in the personal role/entitlement response can enable paid controls.
+    private struct Access: Decodable {
+        let enabled: Bool
+        init(from decoder: Decoder) throws {
+            var pair = try decoder.unkeyedContainer()
+            let role = try pair.decode(String.self)
+            let paid = try pair.decode(Bool.self)
+            enabled = role == "owner" && paid && pair.isAtEnd
+        }
+    }
+
+    static func subscriber(_ raw: Data) -> Bool {
+        raw.count <= 128 && (try? JSONDecoder().decode(Access.self, from:raw))?.enabled == true
+    }
+
+    func subscribed(_ grant: Grant) async -> Bool {
+        guard let data = try? await request("/rest/v1/rpc/verify_workspace_access", token:grant.access_token,
+                                              body:["requested_workspace":"personal"]) else { return false }
+        return Self.subscriber(data)
+    }
+
+    func validate(_ grant: Grant) async throws -> Grant {
+        guard !grant.access_token.isEmpty, grant.expires_in > 0 else { throw APIError.decoding }
+        let data = try await request("/auth/v1/user", token:grant.access_token)
+        let person = try JSONDecoder().decode(Person.self, from:data)
+        guard person.id == grant.user.id else { throw APIError.decoding }
+        return Grant(access_token:grant.access_token, expires_in:grant.expires_in, user:person)
+    }
+
+    private struct Challenge: Decodable { let id: UUID }
+    private struct VerifiedGrant: Decodable {
+        let access_token: String
+        let expires_in: Int
+        let user: Person?
+    }
+    private let origin = URL(string: "https://zeuvupohuhhmlwhcomnb.supabase.co")!
+    private var key = Bundle.main.object(forInfoDictionaryKey: "VayadAuthKey") as? String ?? ""
+    static func accepts(_ key: String) -> Bool {
+        key.hasPrefix("sb_publishable_") && key.count > "sb_publishable_".count &&
+            key.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
+    }
+    var configured: Bool { Self.accepts(key) }
+    static let session = URLSession(configuration:.ephemeral, delegate:RejectRedirect(), delegateQueue:nil)
+
+    private struct PublicConfig: Decodable { let publishable: String }
+    func resolved() async throws -> Self {
+        if configured { return self }
+        let url = URL(string:"https://vayad.nasrinai.com/vayad-auth.json")!
+        let (data,response) = try await Self.session.data(for:URLRequest(url:url, timeoutInterval:10))
+        guard response.url == url, (response as? HTTPURLResponse)?.statusCode == 200,
+              data.count < 1024 else { throw APIError.decoding }
+        let config = try JSONDecoder().decode(PublicConfig.self, from:data)
+        guard Self.accepts(config.publishable) else { throw APIError.decoding }
+        var result = self
+        result.key = config.publishable
+        return result
+    }
+
+    func request(_ path: String, token: String? = nil, body: [String:String]? = nil) async throws -> Data {
+        guard configured, let url = URL(string:path, relativeTo:origin)?.absoluteURL,
+              url.host == origin.host, url.scheme == "https", url.port == nil else { throw APIError.offline }
+        var request = URLRequest(url:url, cachePolicy:.reloadIgnoringLocalCacheData, timeoutInterval:15)
+        request.setValue(key, forHTTPHeaderField:"apikey")
+        if let token { request.setValue("Bearer " + token, forHTTPHeaderField:"Authorization") }
+        if let body {
+            request.httpMethod = "POST"
+            request.httpBody = try JSONEncoder().encode(body)
+            request.setValue("application/json", forHTTPHeaderField:"Content-Type")
+        }
+        let (data,response) = try await Self.session.data(for:request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
+        else { throw APIError.server((response as? HTTPURLResponse)?.statusCode ?? 0) }
+        return data
+    }
+
+    /// Only send account data and tokens to the first-party API, including in debug builds.
+    static func workspace(_ path:String, grant:Grant, body:Data? = nil, pdf:Bool = false) async throws -> Data {
+        guard path.hasPrefix("/api/v1/"), let url = URL(string:"https://vayad.nasrinai.com" + path),
+              url.host == "vayad.nasrinai.com" else { throw APIError.offline }
+        var request = URLRequest(url:url, cachePolicy:.reloadIgnoringLocalCacheData, timeoutInterval:15)
+        request.setValue("Bearer " + grant.access_token, forHTTPHeaderField:"Authorization")
+        request.setValue("personal", forHTTPHeaderField:"X-Vayad-Workspace")
+        let type = pdf ? "application/pdf" : "application/json"
+        request.setValue(type, forHTTPHeaderField:"Accept")
+        if let body {
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField:"Content-Type")
+            request.httpBody = body
+        }
+        let (data, response) = try await session.data(for:request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw APIError.server((response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+        guard http.mimeType == type else { throw APIError.decoding }
+        if pdf {
+            guard data.starts(with:Data("%PDF-".utf8)), data.count <= 12 * 1024 * 1024,
+                  String(decoding:data.suffix(64), as:UTF8.self)
+                    .trimmingCharacters(in:.whitespacesAndNewlines).hasSuffix("%%EOF")
+            else { throw APIError.decoding }
+        }
+        return data
+    }
+
+    func verify(_ code: String, factor: Factor, grant: Grant) async throws -> Grant {
+        guard factor.factor_type == "totp" else { throw APIError.validation("Unsupported factor") }
+        let path = "/auth/v1/factors/" + factor.id.uuidString.lowercased()
+        let data = try await request(path + "/challenge", token:grant.access_token, body:[:])
+        let challenge = try JSONDecoder().decode(Challenge.self, from:data)
+        let result = try await request(path + "/verify", token:grant.access_token,
+                                       body:["challenge_id":challenge.id.uuidString.lowercased(),"code":code])
+        let verified = try JSONDecoder().decode(VerifiedGrant.self, from:result)
+        if let user = verified.user, user.id != grant.user.id { throw APIError.decoding }
+        return Grant(access_token:verified.access_token, expires_in:verified.expires_in, user:verified.user ?? grant.user)
+    }
+}
+
+struct LocalContact: Identifiable {
+    let id = UUID()
+    let name: String
+}
+
+@MainActor @Observable
+final class NativeAccount {
+    private(set) var service = AccountService()
+    private(set) var connecting = false
+    private(set) var premium = false
+    var contacts = [LocalContact]()
+    var setupOffered = false
+    private let slots = AccountSlots()
+    private var checkedAt: Date?
+    private var checking = false
+
+    func recheckPlan() async {
+        guard !checking, let current = grant, Date().timeIntervalSince(checkedAt ?? .distantPast) > 60 else { return }
+        checking = true
+        defer { checking = false }
+        let paid = await service.subscribed(current)
+        guard !Task.isCancelled, grant?.access_token == current.access_token else { return }
+        checkedAt = Date()
+        guard slots.reserve(current.user.id, paid:paid) else {
+            logout()
+            message = "This device already has a Free account. Sign in with the first account or remove it in Your account."
+            return
+        }
+        premium = paid
+    }
+
+    func removeFromDevice() {
+        if let user = grant?.user { slots.remove(user.id) }
+        logout()
+    }
+
+
+    func connect() async {
+        guard !service.configured, !connecting else { return }
+        connecting = true
+        defer { connecting = false }
+        if let resolved = try? await service.resolved() { service = resolved }
+    }
+    private(set) var grant: AccountService.Grant?
+    private(set) var draft: DraftStore?
+    private var pending: AccountService.Grant?
+    private var expiry: Task<Void,Never>?
+    private(set) var codeEmail: String?
+    private(set) var busy = false
+    var message = ""
+    var needsFactor: Bool { pending != nil }
+    private var generation = UUID()
+
+    func authenticate(_ path: String, body: [String:String]) async {
+        guard !busy, grant == nil, pending == nil || body["code"] != nil else { return }
+        let attempt = generation
+        busy = true
+        message = ""
+        defer { if generation == attempt { busy = false } }
+        do {
+            let result: AccountService.Grant
+            if let pending, let factor = pending.user.enrolled, let code = body["code"] {
+                let verified = try await service.verify(code, factor:factor, grant:pending)
+                result = try await service.validate(verified)
+            } else {
+                let data = try await service.request(path, body:body)
+                guard generation == attempt else { return }
+                if path == "/auth/v1/otp" { codeEmail = body["email"]; return }
+                let issued = try JSONDecoder().decode(AccountService.Grant.self, from:data)
+                result = try await service.validate(issued)
+                guard generation == attempt else { return }
+                if let factor = result.user.enrolled {
+                    pending = result
+                    if factor.factor_type != "totp" { message = "Complete this sign-in on the web." }
+                    return
+                }
+            }
+            guard generation == attempt else { return }
+            let paid = await service.subscribed(result)
+            guard generation == attempt else { return }
+            guard slots.reserve(result.user.id, paid:paid) else {
+                pending = result
+                logout()
+                message = paid ? "Premium allows three accounts on this device. Remove an account first."
+                    : "Free allows one account on this device. Sign in with the first account or remove it in Your account."
+                return
+            }
+            premium = paid
+            checkedAt = Date()
+            pending = nil
+            codeEmail = nil
+            draft = DraftStore()
+            grant = result
+            expiry = Task { [weak self] in
+                do { try await Task.sleep(for:.seconds(result.expires_in)) } catch { return }
+                if self?.generation == attempt { self?.logout() }
+            }
+        } catch {
+            if generation == attempt { message = "Couldn’t sign in. Check your connection or try another sign-in method." }
+        }
+    }
+
+    func logout() {
+        let token = (grant ?? pending)?.access_token
+        generation = UUID()
+        premium = false
+        checkedAt = nil
+        setupOffered = false
+        contacts.removeAll()
+        draft?.cancel()
+        draft = nil
+        grant = nil
+        pending = nil
+        codeEmail = nil
+        message = ""
+        busy = false
+        expiry?.cancel()
+        if let token {
+            Task { [service] in _ = try? await service.request("/auth/v1/logout?scope=local", token:token, body:[:]) }
+        }
+    }
+}

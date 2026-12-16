@@ -101,3 +101,7 @@ input:is(:not([type]), [type='text'], [type='search'], [type='email']), textarea
 :root[data-motion='reduce'] :is(.confetti,.celebration-ring) { display:none; }
 :root[data-motion='reduce'] :is(.otp-done,.celebration-check) path { stroke-dashoffset:0; }
 :root[data-motion='reduce'] .signin-celebration.leaving { opacity: 0; }
+
+/* Keep keyboard focus visible without drawing rings on programmatic modal focus. */
+dialog.sheet:focus, main:focus { outline: none; }
+:root[data-pointer] .sheet .sheet-head .icon-button:focus { outline: none; }

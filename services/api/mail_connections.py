@@ -32,7 +32,7 @@ from psycopg import Connection
 from psycopg.errors import InsufficientPrivilege, InvalidParameterValue, NoDataFound
 from pydantic import AwareDatetime, Field, StringConstraints, TypeAdapter
 
-from .auth import Identity, VerifiedPrincipal
+from .auth import Identity, VerifiedPrincipal, require_subscription
 from .collection_api import require_workspace
 from .database import is_idle_autocommit, validate_database_url
 from .domain import StrictModel
@@ -287,7 +287,8 @@ def provider_statuses() -> list[MailProviderStatus]:
     return [MailProviderStatus(id=p, available=p in ready) for p in ("gmail", "outlook")]
 
 
-@router.get("/connections", operation_id="listMailConnections", responses=ERRORS)
+@router.get("/connections", operation_id="listMailConnections", responses=ERRORS,
+             dependencies=[Depends(require_subscription)])
 def get_mail_connections(principal: Manager) -> MailConnections:
     setup = mail_setup()
     if setup is None or not setup.clients:
@@ -296,14 +297,16 @@ def get_mail_connections(principal: Manager) -> MailConnections:
         return MailConnections(providers=provider_statuses(), items=list_connections(db, principal))
 
 
-@router.post("/connections/{provider}/authorize", operation_id="authorizeMailConnection", responses=ERRORS)
+@router.post("/connections/{provider}/authorize", operation_id="authorizeMailConnection", responses=ERRORS,
+             dependencies=[Depends(require_subscription)])
 def authorize_mail_connection(provider: ProviderId, principal: Manager) -> MailAuthorization:
     setup = require_setup(provider)
     with mail_database(setup) as db:
         return MailAuthorization(authorization_url=start_connection(db, setup, principal, provider))
 
 
-@router.post("/connections/{provider}/complete", operation_id="completeMailConnection", responses=ERRORS)
+@router.post("/connections/{provider}/complete", operation_id="completeMailConnection", responses=ERRORS,
+             dependencies=[Depends(require_subscription)])
 def complete_mail_connection(provider: ProviderId, completion: MailCompletion, principal: Manager) -> MailConnectionView:
     setup = require_setup(provider)
     try:

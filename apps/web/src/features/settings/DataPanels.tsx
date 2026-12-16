@@ -1,3 +1,4 @@
+import {useSubscription} from '../../lib/entitlement';
 import {useEffect, useRef, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../../components/ui/Dialog';
@@ -15,7 +16,7 @@ import {Block, Info} from './SettingsParts';
 export function Storage({owner}: {owner: string}) {
   const keys = deviceKeysFor(owner);
   const bytes = keys.reduce((n, k) => n + (localStorage.getItem(k)?.length ?? 0) * 2, 0);
-  return <Info rows={[['Items stored', String(keys.length)], ['Approximate size', bytes < 1024 ? 'Less than 1 KB' : Math.round(bytes / 1024).toLocaleString() + ' KB'], ['Contents', 'Preferences, your unsaved invoice draft and your business details']]} note="The draft can include a client name, notes and line items; business details can include contact and payment details. Both are kept for your account only and removed when you sign out."/>;
+  return <Info rows={[['Items stored', String(keys.length)], ['Approximate size', bytes < 1024 ? 'Less than 1 KB' : Math.round(bytes / 1024).toLocaleString() + ' KB'], ['Contents', 'Preferences, draft, contacts and business details']]} note="Business details can include bank information. Only records for this workspace are shown."/>;
 }
 
 export function ClearData({onClear}:{onClear:()=>void}) {
@@ -24,10 +25,10 @@ export function ClearData({onClear}:{onClear:()=>void}) {
   const {clearDeviceDraft} = useDraft();
   const {forgetOnDevice} = useProfile();
   return <div className="card panel-card">
-    <p>Erases the draft and business details stored for your current account and resets this browser’s preferences. Saved workspace records are kept.</p>
+    <p>Clears the local draft, contacts and business details. Resets preferences for this browser. Cloud records stay saved.</p>
     <button type="button" className="button danger" onClick={() => setConfirm(true)}>Clear data on this device</button>
     <p role="status" className="field-hint">{message}</p>
-    <Dialog open={confirm} onClose={() => setConfirm(false)} title="Clear local data?" size="sm" description="This can't be undone.">
+    <Dialog open={confirm} onClose={() => setConfirm(false)} title="Clear local data?" size="sm" description="Your local draft, contacts and business details will be erased. This cannot be undone.">
       <div className="button-row stretch">
         <button type="button" className="button secondary" onClick={() => setConfirm(false)}>Cancel</button>
         <button type="button" className="button danger" onClick={() => {
@@ -95,7 +96,7 @@ export function downloadJson(filename: string, value: unknown) {
 export function DeviceExport({owner}: {owner: string}) {
   const [error, setError] = useState(false);
   return <section className="card panel-card" aria-labelledby="device-export-title"><h2 id="device-export-title">This device</h2>
-    <p>Export this browser’s stored preferences and your current account’s saved device draft.</p>
+    <p>Includes preferences, your draft, contacts and business details, including saved bank information. Keep this file private.</p>
     <div><button type="button" className="button secondary" onClick={() => {
       try {
         const data = Object.fromEntries(deviceKeysFor(owner).map(key => [key, localStorage.getItem(key)]));
@@ -193,6 +194,7 @@ export function DataStorage({user, owner, onSignIn, onOpen, onClear}: {
   user: User | null; owner: string; onSignIn: () => void; onOpen: (route: Route) => void; onClear: () => void;
 }) {
   const {capabilities} = useWorkspaceData();
+  const paid = useSubscription();
   return <div className="panel-stack">
     <Block anchor="sync" title="Synchronization" scope="account">
       <Info rows={[
@@ -204,11 +206,11 @@ export function DataStorage({user, owner, onSignIn, onOpen, onClear}: {
       ]}/>
     </Block>
     <Block anchor="offline" title="Offline availability">
-      <Info rows={[['On this device', 'Your open draft and preferences'], ['Needs a connection', 'Totals, saved drafts, clients and templates']]}/>
+      <Info rows={!paid ? [['On this device', 'Open draft and contacts'], ['Needs a connection', 'Sign-in, totals and PDF preparation']] : [['On this device', 'Your open draft and preferences'], ['Needs a connection', 'Totals, saved drafts, clients and templates']]}/>
     </Block>
     <Block anchor="storage" title="Storage on this device" scope="device"><Storage owner={owner}/></Block>
     <Block anchor="backup" title="Backup & restore"><DraftBackup onOpen={onOpen}/></Block>
-    <Block anchor="export" title="Export"><DeviceExport owner={owner}/><PersonalExport key={user?.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/></Block>
+    <Block anchor="export" title="Export"><DeviceExport owner={owner}/>{paid && <PersonalExport key={user?.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/>}</Block>
     <Block anchor="reset" title="Reset preferences" scope="device"><ResetPreferences/></Block>
     <Block anchor="clear" title="Clear records" scope="device"><ClearData onClear={onClear}/></Block>
   </div>;
