@@ -10,6 +10,7 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -19,15 +20,14 @@ from . import auth
 from .assistant import configured as assistant_configured
 from .assistant import router as assistant_router
 from .automation import (
-    Action,
     Occurrence,
     RuleDefinition,
-    choose,
     example_rule,
     group_collection_rule,
     schedule,
 )
 from .collection_api import router as collection_router
+from .collection_decisions import ScenarioFacts, SimulatedStep, SimulationRequest, simulate_steps
 from .demo import DemoWorkspace, demo_workspace
 from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
@@ -318,11 +318,13 @@ class SchedulePreviewRequest(StrictModel):
     issue_date: IsoDate
     due_date: IsoDate
     approved_at: IsoDateTime
+    facts: ScenarioFacts | None = None
 
 
 class SchedulePreview(StrictModel):
     digest: str
     occurrences: list[Occurrence]
+    simulation: list[SimulatedStep] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 @app.post("/api/v1/automation/preview", operation_id="previewSchedule",
@@ -335,58 +337,17 @@ def preview_schedule(body: SchedulePreviewRequest) -> SchedulePreview:
                        approved_at=body.approved_at)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    return SchedulePreview(digest=body.rule.digest(), occurrences=occ)
-
-
-class ScenarioFacts(StrictModel):
-    payment_status: Literal["unpaid", "partially_paid", "paid", "overpaid"]
-    outstanding_minor: int
-    overdue: bool
-    days_past_due: int
-    disputed: bool = False
-    extension_requested: bool = False
-    payment_pending: bool = False
-    proof_pending: bool = False
-    recipient_valid: bool = True
-    connection_healthy: bool = True
-    reply_observed: bool = False
-    invoice_issued: bool = True
-    sends_so_far: int = 0
-
-
-class SimulationRequest(StrictModel):
-    rule: RuleDefinition
-    facts: ScenarioFacts
-
-
-class SimulatedStep(StrictModel):
-    step: str
-    branch: str
-    action: Action
-    blocked_by_safety: str | None
+    except OverflowError as exc:
+        raise HTTPException(422, "Choose dates within the supported calendar range.") from exc
+    simulation = simulate_steps(body.rule, body.facts, occurrences=occ, due=body.due_date) if body.facts else None
+    return SchedulePreview(digest=body.rule.digest(), occurrences=occ, simulation=simulation)
 
 
 @app.post("/api/v1/automation/simulate", operation_id="simulateRule",
          dependencies=[Depends(auth.require_preview)])
 def simulate(body: SimulationRequest) -> list[SimulatedStep]:
     """Dry run with synthetic facts. Sends nothing and stores nothing."""
-    facts = body.facts.model_dump()
-    out = []
-    for step in body.rule.steps:
-        action, branch = choose(step, facts)
-        block = None
-        if action.startswith("send_"):
-            if facts["payment_status"] in ("paid", "overpaid"):
-                block = "invoice paid"
-            elif facts["disputed"]:
-                block = "invoice disputed"
-            elif not facts["connection_healthy"]:
-                block = "email connection unavailable"
-            elif not facts["recipient_valid"]:
-                block = "recipient invalid or opted out"
-        out.append(SimulatedStep(step=step.name, branch=branch, action=action,
-                                 blocked_by_safety=block))
-    return out
+    return simulate_steps(body.rule, body.facts)
 
 
 @app.get("/api/v1/automation/example-rule", operation_id="exampleRule",

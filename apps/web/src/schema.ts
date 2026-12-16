@@ -2330,6 +2330,8 @@ export interface components {
             digest: string;
             /** Occurrences */
             occurrences: components["schemas"]["Occurrence"][];
+            /** Simulation */
+            simulation?: components["schemas"]["SimulatedStep"][] | null;
         };
         /** SchedulePreviewRequest */
         SchedulePreviewRequest: {
@@ -2343,6 +2345,7 @@ export interface components {
              * Format: date
              */
             due_date: string;
+            facts?: components["schemas"]["ScenarioFacts"] | null;
             /**
              * Issue Date
              * Format: date
@@ -2456,8 +2459,17 @@ export interface components {
             blocked_by_safety: string | null;
             /** Branch */
             branch: string;
+            /**
+             * Path
+             * @enum {string}
+             */
+            path: "paid" | "review" | "outstanding";
+            /** Profile Checkpoint */
+            profile_checkpoint: (7 | 30) | null;
             /** Step */
             step: string;
+            /** Step Index */
+            step_index: number;
         };
         /** SimulationRequest */
         SimulationRequest: {

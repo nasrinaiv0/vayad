@@ -12,7 +12,8 @@ from zoneinfo import ZoneInfo
 import psycopg
 from pydantic import AwareDatetime, Strict
 
-from .automation import Facts, RuleDefinition, choose, schedule
+from .automation import SEND_ACTIONS, Facts, RuleDefinition, choose, schedule
+from .collection_decisions import payment_complete, response_reason
 from .database import set_worker_role, validate_database_url, verify_worker_login
 from .domain import IsoDate, StrictModel
 from .group_discovery import discover_due_invoices
@@ -86,12 +87,23 @@ def decide(job: DecisionInput) -> tuple[str, str]:
         })
         for extension, recipient in product((False, True), recipient_options)
     }
-    return branches.pop() if len(branches) == 1 else ("missing_facts", "")
+    if len(branches) != 1:
+        return "missing_facts", ""
+    action, branch = branches.pop()
+    # The queue never dispatches external mail. Even a custom send branch must
+    # respect recorded responses, the ledger and the approved limit.
+    if action in SEND_ACTIONS:
+        if payment_complete(facts):
+            return "stop", branch
+        if (response_reason(facts) or job.recipient_valid is False or not job.connection_healthy
+                or job.sends_so_far >= rule.policy.max_sends):
+            return "request_review", branch
+    return action, branch
 
 
 def open_item(job: DecisionInput) -> bool:
-    """A dispute, pending payment or proof under review means the client did respond."""
-    return job.disputed or job.payment_pending or job.proof_pending
+    """Never label a recorded response as a missed reply."""
+    return job.disputed or job.payment_pending or job.proof_pending or job.reply_observed
 
 
 def run_batch(db: psycopg.Connection[tuple[object, ...]]) -> dict[str, int]:
@@ -123,7 +135,7 @@ def run_batch(db: psycopg.Connection[tuple[object, ...]]) -> dict[str, int]:
                 else:
                     if (branch or action == "missed_run") and (
                         decision.rule.steps[decision.step_index].profile_checkpoint is not None
-                    ) and not open_item(decision):
+                    ) and not open_item(decision) and decision.paid_minor < decision.total_minor:
                         db.execute(
                             "select vayad_private.record_collection_checkpoint(%s, %s)",
                             (worker, job_id),

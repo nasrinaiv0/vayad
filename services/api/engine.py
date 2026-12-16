@@ -25,6 +25,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from .automation import Action, Facts, RuleDefinition, choose, schedule
+from .collection_decisions import payment_complete, reminder_block, response_reason
 from .invoicing import is_overdue, payment_status
 from .mail import (
     Accepted,
@@ -350,20 +351,11 @@ class Engine:
         f = self.facts(s, job, now)
         rule: RuleDefinition = version["rule"]
         conn = s.connections[a.connection_id]
-        if f["payment_status"] in ("paid", "overpaid"):
-            return "invoice paid"
-        if f["disputed"]:
-            return "invoice disputed"
-        if f["proof_pending"]:
-            return "payment proof pending review"
-        if not f["connection_healthy"]:
-            return f"email connection {conn.status}"
+        reason = reminder_block(f, rule.policy)
+        if reason:
+            return f"email connection {conn.status}" if reason == "email connection unavailable" else reason
         if conn.provider not in self.live_providers:
             return f"{conn.provider} sending not enabled"
-        if not f["recipient_valid"]:
-            return "recipient invalid, opted out or suppressed"
-        if a.sends >= rule.policy.max_sends:
-            return "send limit reached"
         if a.last_sent_at and now - a.last_sent_at < timedelta(hours=rule.policy.min_spacing_hours):
             return "minimum spacing not reached"
         return ""
@@ -414,12 +406,13 @@ class Engine:
         if action in ("record_activity", "notify_owner", "request_review"):
             job.state = "completed"
             f = self.facts(s, job, now)
-            text = {"record_activity": "No verified payment recorded" if f["outstanding_minor"]
+            text = {"record_activity": "Balance still outstanding" if f["outstanding_minor"]
                     else "Checked: nothing to send",
                     "notify_owner": "Owner notified", "request_review":
                     "Owner review requested"}[action]
-            if action == "record_activity" and f["outstanding_minor"] and not f["reply_observed"]:
-                text += "; no client response observed (not proof the email was unread)"
+            if action == "record_activity" and not payment_complete(f):
+                reason = response_reason(f)
+                text += (" · " + reason) if reason else "; no client response observed (not proof the email was unread)"
             self._note(s, job, now, f"automation.{action}", text)
             self._maybe_finish(s, a, now)
             return None
@@ -455,8 +448,7 @@ class Engine:
     def _record_profile_checkpoint(self, s: State, job: Job, now: datetime, facts: Facts,
                                    day: int) -> None:
         # A dispute, pending payment or proof under review is the client responding: never "no reply".
-        if (not facts["outstanding_minor"] or facts["reply_observed"] or facts["disputed"]
-                or facts["payment_pending"] or facts["proof_pending"] or any(
+        if (payment_complete(facts) or response_reason(facts) or any(
             event.kind == "collection.no_response" and event.data.get("job") == job.id
             for event in s.activity
         )):
