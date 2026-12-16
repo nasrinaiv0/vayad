@@ -2,7 +2,7 @@ import {expect,test} from '@playwright/test';
 
 test.use({viewport:{width:390,height:844},reducedMotion:'reduce'});
 
-test('one folder branches to three reminders, then clients and Continue',async({page})=>{
+test('one folder branches to reminders, clients and collection outcomes',async({page})=>{
   await page.goto('/#automation');
   const map=page.getByRole('group',{name:'Invoice workflow'});
   await expect(map).toBeVisible();
@@ -18,7 +18,7 @@ test('one folder branches to three reminders, then clients and Continue',async({
       const timing=[...el.querySelectorAll('.map-timing button')].map(t=>t.getBoundingClientRect());
       return {fits: el.scrollWidth<=el.clientWidth+1,oneRow:timing.every(t=>t.top===timing[0]!.top && t.width>=44 && t.height>=44),
         order:box('.map-source').bottom<timing[0]!.top && timing[0]!.bottom<box('.map-clients').top &&
-          box('.map-clients').bottom<box('.map-continue').top};
+          box('.map-clients').bottom<box('.map-decision').top && box('.map-decision').bottom<box('.map-outcomes').top};
     });
     expect(layout).toEqual({fits:true,oneRow:true,order:true});
   }
@@ -30,8 +30,8 @@ test('one folder branches to three reminders, then clients and Continue',async({
   await stages.getByRole('button',{name:/7 days overdue/}).click();
   await expect(dialog).toContainText('7 days after');
   await dialog.getByRole('button',{name:'Cancel'}).click();
-  await map.getByRole('button',{name:'Continue',exact:true}).click();
-  await expect(page.locator('#group-preview')).toBeFocused();
+  await expect(map.getByRole('button',{name:'Continue',exact:true})).toHaveCount(0);
+  await expect(map.getByRole('group',{name:'Collection outcomes'}).getByRole('button')).toHaveCount(3);
   await expect(page.locator('#group-preview')).toContainText('14:15');
 });
 
@@ -61,7 +61,8 @@ test('the dotted canvas traces the route and respects both motion preferences',a
   await expect(page.locator('.flow-canvas')).toHaveCSS('background-image',/radial-gradient/);
   await expect(map.locator('.map-timing button').first()).not.toHaveCSS('box-shadow','none');
   const paths=map.locator('svg.map-wires');
-  await expect(paths).toHaveCount(4);
+  await expect(paths).toHaveCount(5);
+  await expect(map).toHaveAttribute('data-path','outstanding');
   for (const wires of await paths.all()){
     const pulse=wires.locator('.map-pulse').first();
     await expect(pulse).toHaveCSS('animation-iteration-count','infinite');
@@ -84,12 +85,12 @@ test('each workflow box opens its own sheet and only Save changes updates its va
   const map=page.getByRole('group',{name:'Invoice workflow'});
   const sheet=page.getByRole('dialog');
   const boxes=map.locator('button[aria-haspopup="dialog"]');
-  await expect(boxes).toHaveCount(7);
+  await expect(boxes).toHaveCount(11);
   for (const box of await boxes.all()) {
     await box.focus();
     await box.press('Enter');
     await expect(sheet).toHaveCount(1);
-    await expect(sheet.getByRole('button',{name:'Save changes'})).toBeEnabled();
+    await expect(sheet.getByRole('button',{name:/Save changes|Test this path/})).toBeEnabled();
     await sheet.getByRole('button',{name:'Cancel'}).click();
     await expect(sheet).toHaveCount(0);
     await expect(box).toBeFocused();
@@ -108,4 +109,70 @@ test('each workflow box opens its own sheet and only Save changes updates its va
   await expect(reminder).toContainText('10:45');
   await reminder.click();
   await expect(sheet.getByLabel('Reminder name')).toHaveValue('Due this morning');
+});
+
+test('the selected outcome lights only its own connector and never schedules a message',async({page})=>{
+  const writes:string[]=[];
+  const forecasts=Array<{rule:{steps:{name:string}[]};facts:{payment_status:string}}>();
+  page.on('request',request=>{
+    if(request.method()!=='POST' || !request.url().includes('/automation/'))return;
+    if(request.url().endsWith('/automation/preview')) forecasts.push(request.postDataJSON());
+    else writes.push(request.url());
+  });
+  await page.goto('/#automation');
+  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const results=page.locator('[aria-labelledby="group-test"]');
+  const dialog=page.getByRole('dialog');
+  await expect(map).toHaveAttribute('data-path','outstanding');
+  await expect(results.getByText('Would send')).toHaveCount(4);
+  await expect(results).toContainText('Day 7');
+  await expect(results).toContainText('Day 30');
+  const finalWires=map.locator('[data-stage="5"] g');
+  await expect(finalWires.nth(2).locator('.map-pulse')).toHaveCount(1);
+  await map.getByRole('button',{name:/Paid in full/}).click();
+  await dialog.getByRole('button',{name:'Test this path'}).click();
+  await expect(map).toHaveAttribute('data-path','paid');
+  await expect(results.getByText('Would send')).toHaveCount(0);
+  await expect(results).not.toContainText('Day 7');
+  await expect(finalWires.nth(0).locator('.map-pulse')).toHaveCount(1);
+  await expect(finalWires.nth(2).locator('.map-pulse')).toHaveCount(0);
+  expect(forecasts.at(-1)?.facts.payment_status).toBe('paid');
+  await map.getByRole('button',{name:/Needs review/}).click();
+  await dialog.getByLabel('Reason for review').selectOption('proof');
+  await dialog.getByRole('button',{name:'Test this path'}).click();
+  await expect(map).toHaveAttribute('data-path','review');
+  await expect(finalWires.nth(1).locator('.map-pulse')).toHaveCount(1);
+  await expect(results.getByText('Would send')).toHaveCount(0);
+  await expect(results).toContainText('Proof pending');
+  await results.getByRole('radio',{name:'Partly paid'}).click();
+  await expect(map).toHaveAttribute('data-path','outstanding');
+  await map.getByRole('button',{name:/Still due/}).click();
+  await dialog.getByLabel('Local time').fill('14:50');
+  await dialog.getByRole('button',{name:'Save changes'}).click();
+  await expect(page.locator('#group-preview .timeline')).toContainText('14:50');
+  await map.getByRole('button',{name:/Check payment/}).click();
+  await dialog.getByLabel(/Maximum sends/).fill('1');
+  await dialog.getByRole('button',{name:'Save changes'}).click();
+  await expect(results.getByText('Would send')).toHaveCount(1);
+  await expect(results).toContainText('send limit reached');
+  expect(writes).toEqual([]);
+});
+
+test('a broken forecast cannot leave stale routes or would-send badges on screen',async({page})=>{
+  await page.goto('/#automation');
+  const map=page.getByRole('group',{name:'Invoice workflow'});
+  await expect(map).toHaveAttribute('data-path','outstanding');
+  await page.route('**/api/v1/automation/preview',async route=>{
+    const result=await route.fetch();
+    const body=await result.json();
+    body.simulation[0].step_index=1;
+    await route.fulfill({response:result,json:body});
+  });
+  await page.getByRole('radio',{name:'Paid',exact:true}).click();
+  await expect(page.locator('#group-preview').getByRole('alert')).toContainText('Preview unavailable');
+  await expect(map.locator('.map-pulse')).toHaveCount(0);
+  await expect(page.getByText('Would send')).toHaveCount(0);
+  await page.unroute('**/api/v1/automation/preview');
+  await page.locator('#group-preview').getByRole('button',{name:'Retry'}).click();
+  await expect(map).toHaveAttribute('data-path','paid');
 });

@@ -1,6 +1,8 @@
-import {CalendarCheck,CalendarClock,Clock,FolderOpen,ListChecks,Plus,UserPlus,Users} from 'lucide-react';
+import {CalendarCheck,CalendarClock,CircleCheck,Clock,FolderOpen,GitBranch,ListChecks,MailClock,MessageCircle,Plus,UserPlus,Users} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
+import type {components} from '../../schema';
 import type {Options,Rule,Scope} from './collection';
+import type {Outcome} from './WorkflowPreview';
 import './collectionMap.css';
 
 export type ClientIntent = 'people' | 'groups' | 'all';
@@ -8,20 +10,21 @@ export type Recipient = {id:string; group:boolean; name:string};
 interface MapProps {
   rule: Rule; scope: Scope; options: Options; busy: boolean;
   folders: ()=>void; reminder: (index:number)=>void; clients: (intent:ClientIntent,recipient?:Recipient)=>void;
-  review: ()=>void;
+  decision: ()=>void; testPath: (path:Outcome)=>void;
+  results: components['schemas']['SimulatedStep'][]|undefined;
 }
 
 // Keep the connector endpoints at the centres of 1–4 equal columns, even with larger text.
-function Wires({count,stage,tracked=count}:{count:number; stage:1|2|3|4; tracked?:number}) {
+function Wires({count,stage,active}:{count:number; stage:1|2|3|4|5; active:(index:number)=>boolean}) {
   const join=stage===2 || stage===4;
-  return <svg viewBox="0 0 100 28" preserveAspectRatio="none" data-stage={stage} className={join?'map-wires join':'map-wires'} aria-hidden="true">
+  return <svg viewBox="0 0 340 22" preserveAspectRatio="none" data-stage={stage} className={join?'map-wires join':'map-wires'} aria-hidden="true">
     {Array.from({length:count},(_,i)=>{
-      const x=100*(i+.5)/count;
-      const sign=Math.sign(x-50);
-      const d=sign===0?'M50 0V28':'M50 0V7 Q50 13 '+(50+sign*3)+' 13 H'+(x-sign*3)+' Q'+x+' 13 '+x+' 20 V28';
+      const x=340*(i+.5)/count;
+      const sign=Math.sign(x-170);
+      const d=sign===0?'M170 0V22':'M170 0V5 Q170 11 '+(170+sign*7)+' 11 H'+(x-sign*7)+' Q'+x+' 11 '+x+' 17 V22';
       return <g key={i}>
         <path vectorEffect="non-scaling-stroke" d={d}/>
-        {i<tracked && <path className="map-pulse" vectorEffect="non-scaling-stroke" d={d} pathLength={100}/>}
+        {active(i) && <path className="map-pulse" d={d} pathLength={100}/>}
       </g>;
     })}
   </svg>;
@@ -41,19 +44,28 @@ const dates=[
   {label:'7 days overdue',icon:Clock},
 ] as const;
 
-export function CollectionMap({rule,scope,options,busy,folders,reminder,clients,review}:MapProps) {
+const outcomes=[
+  {path:'paid',label:'Paid in full',hint:'Stop',icon:CircleCheck},
+  {path:'review',label:'Needs review',hint:'Hold',icon:MessageCircle},
+  {path:'outstanding',label:'Still due',hint:'Day 30',icon:MailClock},
+] as const;
+
+export function CollectionMap({rule,scope,options,busy,folders,reminder,clients,decision,testPath,results}:MapProps) {
   const folderIDs=scope.folder_ids??[];
   const folder=scope.all_folders?'All folders':folderIDs.length===1 ?
     options.folders.find(f=>f.id===folderIDs[0])?.name??'1 folder':folderIDs.length?folderIDs.length+' folders':'Invoice folders';
   const selected=selectedClients(scope,options);
   const shown=selected.slice(0,3);
   const columns=selected.length?shown.length+1:3;
-  return <div role="group" aria-label="Invoice workflow" className="flow-path collection-map" inert={busy}>
+  const path=results?.[0]?.path;
+  const timed=(index:number)=>!!results?.some(s=>s.step_index===index && s.branch!=='stopped');
+  const included=(index:number)=>!!path && index<(shown.length || columns);
+  return <div role="group" data-path={path} aria-label="Invoice workflow" className="flow-path collection-map" inert={busy}>
     <button type="button" className="map-source" aria-haspopup="dialog" onClick={folders}>
       <Icon as={FolderOpen} size={26}/>
       <span>{folder!=='Invoice folders' && <span className="visually-hidden">Invoice folders, </span>}{folder}</span>
     </button>
-    <Wires stage={1} count={dates.length}/>
+    <Wires stage={1} count={dates.length} active={timed}/>
     <div role="group" aria-label="Reminder dates" className="map-timing">
       {dates.map(({label,icon},i)=><button key={label} type="button" aria-haspopup="dialog" title={rule.steps[i]!.name} onClick={()=>reminder(i)}>
         <Icon as={icon} size={20}/>
@@ -63,8 +75,8 @@ export function CollectionMap({rule,scope,options,busy,folders,reminder,clients,
         {i===0 && <span className="visually-hidden">Find invoices due in three days, {rule.timezone}</span>}
       </button>)}
     </div>
-    <Wires stage={2} count={dates.length}/>
-    <Wires stage={3} count={columns} tracked={shown.length || columns}/>
+    <Wires stage={2} count={dates.length} active={timed}/>
+    <Wires stage={3} count={columns} active={included}/>
     <div className="map-clients" role="group" aria-label="Clients and groups">
       {shown.length ? <>
         {shown.map(person=><button key={(person.group?'g':'c')+person.id} type="button" aria-haspopup="dialog" title={person.name}
@@ -81,7 +93,16 @@ export function CollectionMap({rule,scope,options,busy,folders,reminder,clients,
         <button type="button" aria-haspopup="dialog" onClick={()=>clients('all')}><Icon as={ListChecks} size={20}/>All clients</button>
       </>}
     </div>
-    <Wires stage={4} count={columns} tracked={shown.length || columns}/>
-    <button className="button primary map-continue" type="button" aria-controls="group-preview" onClick={review}>Continue</button>
+    <Wires stage={4} count={columns} active={included}/>
+    <button className="map-decision" type="button" aria-haspopup="dialog" onClick={decision}>
+      <Icon as={GitBranch} size={19}/>Check payment &amp; replies
+    </button>
+    <Wires stage={5} count={outcomes.length} active={i=>path===outcomes[i]?.path}/>
+    <div role="group" aria-label="Collection outcomes" className="map-outcomes">
+      {outcomes.map(item=><button key={item.path} type="button" aria-haspopup="dialog" data-outcome={item.path}
+        aria-current={path===item.path?'step':undefined} onClick={()=>testPath(item.path)}>
+        <Icon as={item.icon} size={19}/><strong>{item.label}</strong><small>{item.hint}</small>
+      </button>)}
+    </div>
   </div>;
 }

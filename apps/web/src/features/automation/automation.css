@@ -132,3 +132,8 @@
   .clause { grid-template-columns:minmax(0,1fr); }
   .clause .remove-condition { justify-self:center; }
 }
+
+.studio .preview-panel { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+.preview-panel .section-header h3 { display:flex; gap:7px; align-items:center; }
+.preview-panel .section-header svg { color:var(--accent-text); }
+.flow-preview .map-follow-up { padding-block:4px; }

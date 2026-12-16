@@ -8,7 +8,8 @@ import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {usePlanRequest} from '../../lib/planRequest';
 import {useWorkspaceData} from '../../lib/workspace';
 import {ACTIONS} from './ruleModel';
-import {SchedulePreview, Simulation, ZONES} from './AutomationStudio';
+import {ZONES} from './AutomationStudio';
+import {PreviewPanels, SCENARIOS, useWorkflowPreview, type Outcome, type Scenario} from './WorkflowPreview';
 import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, memberships, message,
   type Choice, type Membership, type Options, type Rule, type Scope, type Workflow} from './collection';
 import {ClientHistory, Matches, SavedWorkflows} from './WorkspaceControls';
@@ -62,6 +63,8 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   const writable = !member || member.manage;
   const [saving,setSaving] = useState(false);
   const {rule,scope} = draft;
+  const preview = useWorkflowPreview(rule);
+  const [testing,setTesting] = useState<'paid'|'review'>();
   useEffect(() => {
     if (!member) return;
     const controller = new AbortController();
@@ -86,10 +89,9 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
     return {title:step.name,kind:'send',index:i,icon:Mail,
       hint:timing[i]+' · '+step.schedule.local_time+' · '+ACTIONS.find(a=>a.value===action)?.label};
   };
-  const review = () => {
-    const preview = document.getElementById('group-preview');
-    preview?.focus({preventScroll:true});
-    preview?.scrollIntoView({block:'start'});
+  const testPath = (path:Outcome) => {
+    if(path==='outstanding') edit(send(3));
+    else setTesting(path);
   };
   return <div className="collection-layout">
     <div className="flow-canvas">
@@ -100,15 +102,13 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
         reminder={index=>edit(index===0 ? {title:'3 days before',kind:'schedule',icon:CalendarClock,hint:''}:send(index))}
         clients={(clientIntent,recipient)=>edit({title:recipient?.name ?? (clientIntent==='groups'?'Choose groups':clientIntent==='all'?'All clients':'Choose clients'),
           kind:'clients',icon:Users,hint:'',clientIntent,recipient})}
-        review={review}/>
-      <p className="map-note">{member && dirty && 'Unsaved edits · '}No live messages are sent.</p>
+        decision={()=>edit({title:'Check payment & replies',kind:'decision',icon:GitBranch,hint:''})}
+        testPath={testPath} results={preview.forecast?.simulation}/>
+      <p className="map-note" aria-live="polite">{member && dirty && 'Unsaved edits · '}
+        {preview.loading?'Checking schedule…':preview.error?'Check the schedule below':preview.test.label+' preview'} · No live messages are sent.</p>
     </div>
     <aside id="group-preview" tabIndex={-1} className="flow-preview" aria-label="Test this workflow">
       <section className="card map-follow-up" inert={saving}>
-        <h3>Follow-up rules</h3>
-        <p>Full payment stops reminders. Replies and disputes need review.</p>
-        {node({title:'Paid or responded?',kind:'decision',icon:GitBranch,hint:'Check the balance and limit reminders'})}
-        {node(send(3))}
         <details>
           <summary>Activity and delivery</summary>
           {node({title:'Finish or review',kind:'finish',icon:CheckCheck,hint:'Settlement and reply checks'})}
@@ -120,12 +120,45 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
       {member?.manage && <MailPrompt member={member}/>}
       {member?.manage && sandbox && <SavedWorkflows onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
       {member?.manage && <Matches member={member} scope={scope} zone={rule.timezone} key={JSON.stringify(scope)+rule.timezone}/>}
-      <SchedulePreview titleId="group-schedule" rule={rule}/>
-      <Simulation includeReplies titleId="group-test" rule={rule}/>
+      <PreviewPanels group preview={preview}/>
       {!member && <p className="fine-print">Choose a business workspace to check eligible invoices. Live sending is unavailable.</p>}
     </aside>
-    {editing && <NodeEditor item={editing} draft={draft} options={options} member={member} close={()=>edit(undefined)} save={change}/>}
+    {testing && <OutcomeTest path={testing} scenario={preview.test.value} close={()=>setTesting(undefined)} apply={scenario=>{
+      preview.selectScenario(scenario);
+      setTesting(undefined);
+    }}/>}
+    {editing && <NodeEditor item={editing} draft={draft} options={options} member={member} close={()=>edit(undefined)}
+      save={next=>{
+        if(editing.index===3 && preview.path!=='outstanding') preview.selectScenario('unpaid');
+        change(next);
+      }}/>}
   </div>;
+}
+
+// Only the preview scenario changes here. A simulated payment cannot change
+// an invoice's ledger, and a reply must never be treated as a payment.
+function OutcomeTest({path,scenario,close,apply}:{
+  path:'paid'|'review'; scenario:Scenario; close:()=>void; apply:(scenario:Scenario)=>void;
+}) {
+  const review=SCENARIOS.filter(s=>!['unpaid','paid','partial'].includes(s.value));
+  const [selected,select]=useState<Scenario>(path==='paid'?'paid':review.some(s=>s.value===scenario)?scenario:'reply');
+  return <Dialog open title={path==='paid'?'Paid in full':'Needs review'} onClose={close} size="sm">
+    <div className="form-stack">
+      {path==='paid'?<p>Verified payment clears the balance and stops collection reminders. A partial payment leaves the remaining amount due.</p>:<>
+        <label className="field">Reason for review
+          <select value={selected} onChange={e=>select(review.find(s=>s.value===e.target.value)?.value??'reply')}>
+            {review.map(s=><option value={s.value} key={s.value}>{s.label}</option>)}
+          </select>
+        </label>
+        <p>Hold reminders while you review this invoice. A reply or receipt alone cannot mark it paid.</p>
+      </>}
+      <p className="fine-print">Preview only. This won’t change invoices or send messages.</p>
+      <div className="button-row stretch">
+        <button type="button" className="button secondary" onClick={close}>Cancel</button>
+        <button type="button" className="button primary" onClick={()=>apply(selected)}>Test this path</button>
+      </div>
+    </div>
+  </Dialog>;
 }
 
 function Selector({label,choices,selected,change}:{label:string;choices:Choice[];selected:string[];change:(ids:string[])=>void}) {
