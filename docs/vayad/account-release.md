@@ -23,11 +23,21 @@ For release testing, exercise Free and paid accounts separately. Verify a failed
 - Test VoiceOver, Reduce Motion, the system document picker, cancellation, sign-out, backgrounding and permissions on physical devices. Weather is optional. The web client shares approximate coordinates with MET Norway only after opt-in.
 - Confirm the plan and privacy copy with the product and legal reviewers. Billing and invoice issuance require separate releases. Automation previews do not send messages.
 
+## Collection workflow
+
+Codex connected the group diagram and custom rules to one chronological forecast. A schedule request without scenario facts keeps the dates-only response. With facts, each row identifies its rule step, matching condition, action, collection path, safety block and any day 7 or 30 checkpoint. The service evaluates elapsed days in the selected time zone, counts eligible sends and stops after an explicit stop. The preview makes no ledger entries, enrollment changes or deliveries. Its scenario assumes conditions stay the same throughout the schedule. A running job checks fresh facts on each claim.
+
+The scheduler resolves local clock changes again after a quiet period or weekend adjustment. It rejects equal quiet-hour endpoints, invalid calendar dates and overlapping occurrences. A worker must own a valid lease. A missed first attempt uses the original scheduled minute and the approved grace period. Transport retries have a separate limit. Existing approvals keep their immutable rule and digest.
+
+Group discovery, approval and the delivery queue remain isolated. Production messaging, owner SMS and live collection enrollment stay disabled. A successful test cannot authorize delivery. Verify that paid, disputed, replied and pending-proof scenarios suppress reminders. Test partial payment, a send limit, an early claim, lease recovery, concurrent discovery and a scope change before execution.
+
 ## Database rollout
 
 The forward migration is `20261215033100_subscription_access.sql`. Its SHA-256 is `9c01fe9f428e9c71433a28370188e9e43b51a9699af9e313a4b63b9b64177e61`.
 
 Apply `20261215131500_draft_archive.sql` second. Its SHA-256 is `87e4b84d206471265c0d85a04744a04d75b0dd5f86da08225bba52b81f0f6f6c`. Run `supabase/tests/draft-archive.sql` in both rehearsals. Refresh the PostgREST schema cache and exercise both folders before rollout. The archive stores only membership for saved draft revisions. Moving a revision leaves invoice values and recurring schedules intact. A newly saved revision appears under Active.
+
+Apply `20261216092700_collection_plan_guard.sql` third. Its SHA-256 is `d22bdcba7bfe2baba16b32abd3d4f421d0ae620a78d8a7e9103b8280352b1c97`. Run `supabase/tests/collection-plan-guard.sql` in both disposable rehearsals. This migration adds no customer rows or subscription grants. A group run requires the plan of the manager who approved its specific revision. A direct run checks the rule approver. An expired plan excludes new candidates. Due jobs with a lapsed approval enter review, retaining the audit history. Renewal does not replay failed jobs. Check the approvers and upcoming jobs before rollout. The queue takes a shared lock on the relevant entitlement until the claim transaction finishes. Monitor contention during billing changes. Leave uncertain dispatches in reconciliation and never replay them to test a rollout.
 
 Before applying, obtain approval, back up the database and rehearse a restore. Test both a clean installation and a restored prior schema with `supabase/tests/subscription-access.sql`. Compare owner counts, draft and payment counts, pending runs and existing privacy access before and after the change. Verify subscriptions against an authorized billing source before enabling access. The migration creates no paid grants. Existing users without an entitlement will lose access to paid cloud features.
 
