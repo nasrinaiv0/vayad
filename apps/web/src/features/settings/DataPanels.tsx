@@ -16,7 +16,7 @@ import {Block, Info} from './SettingsParts';
 export function Storage({owner}: {owner: string}) {
   const keys = deviceKeysFor(owner);
   const bytes = keys.reduce((n, k) => n + (localStorage.getItem(k)?.length ?? 0) * 2, 0);
-  const note = 'Business details can include bank information. Account drafts, contacts and business details are removed when you sign out. Preferences stay on this device.';
+  const note = 'Only records for this workspace are shown. Business details may include bank information. Your draft, contacts and business details are removed when you sign out. Preferences stay on this device.';
   return <Info rows={[['Items stored', String(keys.length)], ['Approximate size', bytes < 1024 ? 'Less than 1 KB' : Math.round(bytes / 1024).toLocaleString() + ' KB'], ['Contents', 'Preferences, draft, contacts and business details']]} note={note}/>;
 }
 
