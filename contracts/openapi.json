@@ -5469,6 +5469,9 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "description": "Verified workspace session required"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -5506,6 +5509,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified workspace session required"
           },
           "422": {
             "content": {

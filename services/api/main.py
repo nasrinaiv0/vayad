@@ -218,12 +218,14 @@ def health() -> Health:
     return Health(status="ok", mode="draft-only")
 
 
-@app.post("/api/v1/draft/quote", operation_id="quoteDraft")
+@app.post("/api/v1/draft/quote", operation_id="quoteDraft", dependencies=[Depends(auth.require_session)],
+          responses={401: {"description": "Verified workspace session required"}})
 def quote(draft: DraftQuote) -> QuoteResult:
     return calculate(draft)
 
 
-@app.post("/api/v1/draft/invoice-totals", operation_id="invoiceTotals")
+@app.post("/api/v1/draft/invoice-totals", operation_id="invoiceTotals", dependencies=[Depends(auth.require_session)],
+          responses={401: {"description": "Verified workspace session required"}})
 def invoice_totals(draft: InvoiceDraftInput) -> InvoiceTotals:
     try:
         return compute_totals(draft)
@@ -263,11 +265,6 @@ class SettingsStatus(StrictModel):
     providers: list[SettingsProvider]
 
 
-def demo_enabled() -> bool:
-    return (os.getenv("VAYAD_DEMO_FIXTURES") == "1" and not os.getenv("VERCEL")
-            and not os.getenv("VERCEL_ENV") and app.state.jwt_config is None)
-
-
 def _premium(request: Request) -> bool:
     """Only a verified principal's plan unlocks premium designs; anonymous callers never do."""
     user = auth.principal(request)
@@ -281,7 +278,7 @@ def capabilities(request: Request) -> Capabilities:
                          and request.app.state.membership_resolver is not None)
     return Capabilities(mode="draft-only", issuance=False, email_live=False, payments_live=False,
                         ai_assistant=verified_identity and assistant_configured(), voice_input=False, document_scan=False,
-                        verified_identity=verified_identity, demo_fixtures=demo_enabled(),
+                        verified_identity=verified_identity, demo_fixtures=auth.demo_enabled(request),
                         complete_drafts_configured=verified_identity and bool(configured_database_url()),
                         draft_privacy_configured=verified_identity and privacy_configured(),
                         personal_summary_configured=verified_identity and summary_configured(),
@@ -395,10 +392,8 @@ def get_group_collection_template() -> RuleDefinition:
     return group_collection_rule()
 
 
-@app.get("/api/v1/demo/workspace", operation_id="demoWorkspace")
+@app.get("/api/v1/demo/workspace", operation_id="demoWorkspace", dependencies=[Depends(auth.require_fixture)])
 def get_demo_workspace() -> DemoWorkspace:
-    if not demo_enabled():
-        raise HTTPException(404, "Not found")
     return demo_workspace()
 
 

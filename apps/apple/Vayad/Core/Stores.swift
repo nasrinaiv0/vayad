@@ -42,13 +42,13 @@ final class DraftStore {
     var lines: [DraftLine] = [DraftLine()] { didSet { changed() } }
     private(set) var totals: LoadState<InvoiceTotals> = .loading
     private var task: Task<Void, Never>?
-    private let api: APIClient
+    private let grant: AccountService.Grant
 
-    init(api: APIClient = .live) {
+    init(grant: AccountService.Grant) {
         let defaults = DraftDefaults.read()
         currency = defaults.currency
         termsDays = defaults.termsDays
-        self.api = api
+        self.grant = grant
         changed()
     }
 
@@ -86,11 +86,15 @@ final class DraftStore {
         task?.cancel()
         totals = .loading
         let body = input
-        task = Task { [api] in
+        task = Task { [grant] in
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             do {
-                let result: InvoiceTotals = try await api.post("/api/v1/draft/invoice-totals", body: body)
+                let data = try await AccountService.workspace("/api/v1/draft/invoice-totals", grant:grant,
+                                                               body:JSONEncoder().encode(body))
+                let decoder = JSONDecoder()
+                decoder.keyDecodingStrategy = .convertFromSnakeCase
+                let result = try decoder.decode(InvoiceTotals.self, from:data)
                 guard !Task.isCancelled else { return }
                 self.totals = .ready(result)
             } catch {

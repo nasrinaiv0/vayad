@@ -4,11 +4,17 @@ from itertools import product
 import pytest
 from fastapi.testclient import TestClient
 
+from services.api.auth import VerifiedPrincipal, principal
 from services.api.invoicing import InvoiceDraftInput, TotalsError, compute_totals
 from services.api.main import app
 from services.api.market_data import MINOR_UNITS
 
 client = TestClient(app, base_url="http://localhost")
+
+
+@pytest.fixture(autouse=True)
+def signed_in_free(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(app.dependency_overrides, principal, lambda: VerifiedPrincipal("test", "personal:test", False))
 
 
 def test_exact_rounding_and_no_persistence() -> None:

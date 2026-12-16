@@ -221,6 +221,7 @@ test('paid generally allows three separate identities and never a fourth',async 
 
 test('Free setup applies currency and terms to a blank draft and keeps existing edits',async ({page})=>{
   const {login}=await prepare(page);
+  const totals=page.waitForRequest(r=>r.url().endsWith('/api/v1/draft/invoice-totals'));
   await login();
   await page.getByLabel('Your name').fill('River Lane');
   await page.getByRole('button',{name:'Continue'}).click();
@@ -231,6 +232,9 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await expect(page.getByText(/current draft stays unchanged/)).toHaveCount(0);
   await page.getByRole('button',{name:'Start invoicing'}).click();
   await expect(page.getByText(/JPY · Net 14/)).toBeVisible();
+  const headers=(await totals).headers();
+  expect(headers.authorization).toMatch(/^Bearer /);
+  expect(headers['x-vayad-workspace']).toBe('personal');
   await page.getByRole('button',{name:/^Edit line 1:/}).click();
   await page.getByLabel('Description 1').fill('Design services');
   await page.getByRole('button',{name:'Done',exact:true}).click();

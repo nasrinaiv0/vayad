@@ -9,6 +9,38 @@ from services.api.main import app
 from services.api.tests.test_domain_security import _keys, token
 
 
+@pytest.mark.parametrize("endpoint", ["quote", "invoice-totals"])
+def test_calculations_require_a_verified_account_but_no_plan(
+    endpoint: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = TestClient(app, base_url="https://127.0.0.1")
+    path = "/api/v1/draft/" + endpoint
+    item = {"quantity": "2", "unit_price": "1.25"}
+    if endpoint == "invoice-totals":
+        item["description"] = "Consultation"
+    body = {"currency": "PHP", "items": [item]}
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    monkeypatch.setenv("VAYAD_BROWSER_TEST", "1")
+    monkeypatch.setenv("VAYAD_DEMO_FIXTURES", "1")
+    assert client.post(path, json=body).status_code == 401
+    monkeypatch.setattr(auth, "verify", lambda *_: auth.VerifiedPrincipal("buyer", "personal:buyer", False, role="owner"))
+    result = client.post(path, json=body, headers={"Authorization": "Bearer test", "X-Vayad-Workspace": "personal"})
+    assert result.status_code == 200 and result.json()["subtotal"] == "2.50"
+
+
+@pytest.mark.parametrize("suffix", ["preview", "sample.pdf"])
+def test_template_fixtures_cannot_be_downloaded_in_production(
+    suffix: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = TestClient(app, base_url="https://localhost")
+    path = "/api/v1/templates/VAY-001/" + suffix
+    monkeypatch.delenv("VAYAD_DEMO_FIXTURES", raising=False)
+    assert client.get(path).status_code == 404
+    monkeypatch.setenv("VAYAD_DEMO_FIXTURES", "1")
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    assert client.get(path).status_code == 404
+
+
 @pytest.mark.parametrize("method,path", [
     ("get", "/api/v1/automation/example-rule"),
     ("get", "/api/v1/automation/group-collection/template"),

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import Field, StringConstraints, model_validator
 
-from .auth import Identity, VerifiedPrincipal
+from .auth import Identity, VerifiedPrincipal, require_fixture
 from .domain import (
     ApiErrorDetail,
     DraftQuote,
@@ -246,7 +246,7 @@ def catalog(user: Identity) -> Catalog:
     return Catalog(templates=[selection(x, user) for x in AVAILABLE.values()])
 
 
-@router.get("/{template_id}/preview", operation_id="previewTemplate")
+@router.get("/{template_id}/preview", operation_id="previewTemplate", dependencies=[Depends(require_fixture)])
 def preview_template(template_id: str, user: Identity,
                      orientation: Orientation = "portrait") -> Preview:
     return make_preview(entry_for(template_id), fictional_draft(), orientation, user)
@@ -266,7 +266,7 @@ def pdf_response(pdf: bytes) -> Response:
     })
 
 
-@router.get("/{template_id}/sample.pdf", operation_id="sampleTemplatePdf",
+@router.get("/{template_id}/sample.pdf", operation_id="sampleTemplatePdf", dependencies=[Depends(require_fixture)],
             responses={200: {"content": {"application/pdf": {}}}}, response_class=Response)
 def sample_pdf(template_id: str, user: Identity,
                orientation: Orientation = "portrait") -> Response:

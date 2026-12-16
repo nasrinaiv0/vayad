@@ -56,13 +56,34 @@ def require_subscription(identity: Identity) -> None:
         raise HTTPException(403, "Active subscription required")
 
 
+def _isolated(request: Request) -> bool:
+    return (not os.getenv("VERCEL") and not os.getenv("VERCEL_ENV")
+            and request.url.hostname in ("127.0.0.1", "localhost")
+            and request.app.state.jwt_config is None and request.app.state.membership_resolver is None)
+
+
+def demo_enabled(request: Request) -> bool:
+    return os.getenv("VAYAD_DEMO_FIXTURES") == "1" and _isolated(request)
+
+
+def require_fixture(request: Request) -> None:
+    if not demo_enabled(request):
+        raise HTTPException(404, "Not found")
+
+
+def _browser_test(request: Request) -> bool:
+    return (os.getenv("VAYAD_BROWSER_TEST") == "1" and request.url.hostname == "127.0.0.1"
+            and demo_enabled(request))
+
+
+def require_session(request: Request, identity: Identity) -> None:
+    if identity is None and not _browser_test(request):
+        raise HTTPException(401, "Verified session required", headers={"WWW-Authenticate": "Bearer"})
+
+
 def require_preview(request: Request, identity: Identity) -> None:
-    # Only the local, isolated Playwright preview API can run without a real login.
-    if (os.getenv("VAYAD_BROWSER_TEST") == "1" and not os.getenv("VERCEL")
-            and not os.getenv("VERCEL_ENV") and request.url.hostname == "127.0.0.1"
-            and request.app.state.jwt_config is None and request.app.state.membership_resolver is None):
-        return
-    require_subscription(identity)
+    if not _browser_test(request):
+        require_subscription(identity)
 
 
 @dataclass(frozen=True)

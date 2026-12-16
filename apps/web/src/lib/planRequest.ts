@@ -4,7 +4,7 @@ import {fixtureWorkspace} from '../utils/supabase/client';
 import {useWorkspaceData} from './workspace';
 import {useCallback} from 'react';
 
-/** Authorize paid tools with the same account that mounted this workspace. */
+/** Authenticate both plans with the owner of this workspace. The service authorizes each operation. */
 export function usePlanRequest() {
   const {owner} = useWorkspaceData();
   return useCallback(<T>(path:string, guard:Guard<T>, signal:AbortSignal, body?:unknown) => {

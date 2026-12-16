@@ -120,9 +120,11 @@ struct AccountService: Sendable {
             request.httpBody = body
         }
         let (data, response) = try await session.data(for:request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw APIError.server((response as? HTTPURLResponse)?.statusCode ?? 0)
+        guard let http = response as? HTTPURLResponse else { throw APIError.decoding }
+        if http.statusCode == 422 && path == "/api/v1/draft/invoice-totals" {
+            throw APIError.validation("Check quantities, prices and percentages.")
         }
+        guard http.statusCode == 200 else { throw APIError.server(http.statusCode) }
         guard http.mimeType == type else { throw APIError.decoding }
         if pdf {
             guard data.starts(with:Data("%PDF-".utf8)), data.count <= 12 * 1024 * 1024,
@@ -237,7 +239,7 @@ final class NativeAccount {
             checkedAt = Date()
             pending = nil
             codeEmail = nil
-            draft = DraftStore()
+            draft = DraftStore(grant:result)
             grant = result
             expiry = Task { [weak self] in
                 do { try await Task.sleep(for:.seconds(result.expires_in)) } catch { return }
