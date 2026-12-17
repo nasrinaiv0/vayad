@@ -24,7 +24,7 @@ async function prepare(page:Page, paid=false) {
     expect(headers.authorization).toMatch(/^Bearer /);
     expect(headers['x-vayad-workspace']).toBe('personal');
     const response=await r.fetch();
-    await r.fulfill({response,json:{...await response.json(),premium_designs:paid,ai_assistant:true,complete_drafts_configured:true,personal_summary_configured:true}});
+    await r.fulfill({response,json:{...await response.json(),verified_identity:true,premium_designs:paid,ai_assistant:true,complete_drafts_configured:true,personal_summary_configured:true}});
   });
   page.on('request',r=>{
     const path=new URL(r.url()).pathname;
@@ -226,7 +226,7 @@ test('a malformed plan response cannot claim a device slot',async ({page})=>{
   const {login}=await prepare(page);
   await page.route('**/api/v1/capabilities',async r=>{
     const response=await r.fetch();
-    await r.fulfill({response,json:{...await response.json(),premium_designs:'false'}});
+    await r.fulfill({response,json:{...await response.json(),verified_identity:true,premium_designs:'false'}});
   });
   await login();
   await expect(page.getByText(/couldn’t check your plan/)).toBeVisible();
@@ -391,4 +391,16 @@ test('logging out while the file picker is open cancels access to the previous d
   await page.evaluate(()=>(window as unknown as {selectFile:()=>void}).selectFile());
   await page.waitForTimeout(200);
   expect(await page.evaluate(()=>(window as unknown as {saved:boolean}).saved)).toBe(false);
+});
+
+test('an unverified plan response grants neither the paid workspace nor a device slot',async ({page})=>{
+  const {login}=await prepare(page,true);
+  await page.route('**/api/v1/capabilities',async r=>{
+    const response=await r.fetch();
+    await r.fulfill({response,json:{...await response.json(),verified_identity:false,premium_designs:true}});
+  });
+  await login();
+  await expect(page.getByText(/couldn’t check your plan/)).toBeVisible();
+  await expect(page.locator('.app-header')).toHaveCount(0);
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
 });

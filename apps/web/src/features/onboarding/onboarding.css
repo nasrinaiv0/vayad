@@ -208,6 +208,12 @@
   .ob-hero { --hero: 44px; }
   .ob-stage .use-text small { line-height: 1.3; }
 }
+/* At large type on a short screen, give the decorative row to the fields.
+   Keep the guide in its own row and preserve the controls' minimum touch sizes. */
+@media (max-height: 640px) and (max-width: 430px) {
+  :root:is([data-text-size=large],[data-text-size=larger]) .onboarding[data-step=identity] .ob-hero { display: none; }
+  :root:is([data-text-size=large],[data-text-size=larger]) .onboarding[data-step=identity] .ob-bar { padding-inline-end: var(--gutter); }
+}
 /* Premium designs are a preview until a plan includes them. */
 .design-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
 .design-premium {

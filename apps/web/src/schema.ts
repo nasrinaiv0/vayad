@@ -3208,8 +3208,15 @@ export interface operations {
                     "application/json": components["schemas"]["Capabilities"];
                 };
             };
-            /** @description The requested workspace session could not be verified */
+            /** @description Verified workspace session required */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session verification temporarily unavailable. Retry without discarding edits. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3293,7 +3300,10 @@ export interface operations {
     invoiceTotals: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Use personal or the UUID of a workspace you belong to. */
+                "X-Vayad-Workspace": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3328,12 +3338,22 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Session verification temporarily unavailable. Retry without discarding edits. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     quoteDraft: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Use personal or the UUID of a workspace you belong to. */
+                "X-Vayad-Workspace": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3367,6 +3387,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Session verification temporarily unavailable. Retry without discarding edits. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

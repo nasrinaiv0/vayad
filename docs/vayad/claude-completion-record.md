@@ -547,3 +547,9 @@ No separate Claude session is needed. Native builds, hosted identity,
 approved legal copy, live providers, billing, independent acceptance and
 release authorization remain outstanding. The service still runs in
 draft-only mode. The local release review records the commit and artifacts.
+
+## 17 December 2026 · Account and collection review
+
+Codex reviewed PR #34 at a296136 after Settings merged. Its CI found one large-type overflow. The compact identity step now yields decorative space to the form and uses a shorter instruction. An independent source review also identified a draft-loss risk when identity checks time out. The resolver now distinguishes unavailable verification from explicit rejection. The session-dependent calculation and capability routes deny access with a retryable 503 on outages. Invalid credentials still receive 401. Web plan responses require verified identity. OpenAPI advertises bearer authentication, workspace and retry behavior. No new identity or commercial entitlement is granted.
+
+With this change 362 API tests, 11 repository tests, Ruff, mypy and five focused browser tests passed. Disposable PostgreSQL 17 passed subscription access, archive and collection plan guard checks on a new database and a restored synthetic 019 baseline. No customer data or hosted schema changes were involved. The remaining review covers archived revisions, Apple catalog parity, CI and the combined candidate.

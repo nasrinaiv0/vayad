@@ -3,6 +3,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.datastructures import State
 
 from services.api import auth
 from services.api.main import app
@@ -91,7 +92,8 @@ def test_only_live_membership_can_grant_a_subscription(monkeypatch: pytest.Monke
     assert active and active.premium
     expired = auth.verify(access, "personal", config, resolver)
     assert expired and not expired.premium
-    assert auth.verify(access, "personal", config, resolver) is None
+    with pytest.raises(auth.MembershipUnavailable):
+        auth.verify(access, "personal", config, resolver)
 
 
 @pytest.mark.parametrize("status,payload,expected_calls,granted", [
@@ -114,6 +116,11 @@ def test_unmigrated_identity_can_only_allow_free_personal_access(
         reply.status = code
         reply.headers.get_content_type.return_value = "application/json"
         reply.read.return_value = body
+    if status == 404 and expected_calls == 1:
+        with pytest.raises(auth.MembershipUnavailable):
+            auth.verify(token(private), "personal", config, resolver)
+        assert connect.call_count == 1
+        return
     principal = auth.verify(token(private, user_metadata={"plan": "annual"}), "personal", config, resolver)
     assert connect.call_count == expected_calls
     if granted:
@@ -121,3 +128,35 @@ def test_unmigrated_identity_can_only_allow_free_personal_access(
         assert replies[1].request.call_args.args == ("POST", "/rest/v1/rpc/verify_workspace_identity")
     else:
         assert principal is None
+
+
+@pytest.mark.parametrize("upstream,payload,expected", [
+    (0, b"", 503), (429, b"", 503), (500, b"", 503), (503, b"", 503),
+    (200, b"not json", 503), (200, b"{}", 503), (200, b'["owner","true"]', 503),
+    (200, b'["owner",true]' + b" " * 200, 503),
+    (200, b"null", 401), (401, b"", 401), (403, b"", 401),
+])
+def test_capability_check_separates_unconfirmed_session_from_rejection(
+    monkeypatch: pytest.MonkeyPatch, upstream: int, payload: bytes, expected: int,
+) -> None:
+    private, config = _keys()
+    connect = MagicMock()
+    monkeypatch.setattr(auth, "HTTPSConnection", connect)
+    resolver = auth.SupabaseMembershipResolver("fixture.supabase.co", "sb_publishable_test")
+    monkeypatch.setattr(app, "state", State({"jwt_config": config, "membership_resolver": resolver}))
+    if upstream:
+        reply = connect.return_value.getresponse.return_value.__enter__.return_value
+        reply.status = upstream
+        reply.headers.get_content_type.return_value = "application/json"
+        reply.read.return_value = payload
+    else:
+        connect.side_effect = TimeoutError
+    headers = {"Authorization": "Bearer " + token(private), "X-Vayad-Workspace": "personal"}
+    client = TestClient(app, base_url="https://localhost")
+    response = client.get("/api/v1/capabilities", headers=headers)
+    assert response.status_code == expected
+    assert "premium_designs" not in response.json()
+    assert "fixture" not in response.text
+    body = {"currency": "PHP", "items": [{"description": "Test", "quantity": "2", "unit_price": "1.25"}]}
+    totals = client.post("/api/v1/draft/invoice-totals", headers=headers, json=body)
+    assert totals.status_code == expected and "total" not in totals.json()

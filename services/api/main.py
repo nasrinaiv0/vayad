@@ -4,12 +4,13 @@ import logging
 import os
 import re
 from time import perf_counter
-from typing import Literal
+from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPBearer
 from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers, MutableHeaders
@@ -188,9 +189,14 @@ async def verified_identity(request: Request, call_next):  # type: ignore[no-unt
     if len(credentials) == len(workspaces) == 1 and len(credentials[0]) < 8192:
         scheme, _, token = credentials[0].partition(" ")
         if scheme.lower() == "bearer" and token:
-            request.state.verified_principal = await run_in_threadpool(
-                auth.verify, token, workspaces[0], request.app.state.jwt_config,
-                request.app.state.membership_resolver)
+            try:
+                request.state.verified_principal = await run_in_threadpool(
+                    auth.verify, token, workspaces[0], request.app.state.jwt_config,
+                    request.app.state.membership_resolver)
+            except auth.MembershipUnavailable:
+                # Public catalogs remain readable without a principal. Session checks
+                # must signal an outage without converting it to a logout or Free plan.
+                request.state.membership_unavailable = True
     return await call_next(request)
 
 
@@ -218,14 +224,27 @@ def health() -> Health:
     return Health(status="ok", mode="draft-only")
 
 
-@app.post("/api/v1/draft/quote", operation_id="quoteDraft", dependencies=[Depends(auth.require_session)],
-          responses={401: {"description": "Verified workspace session required"}})
+# Authentication is enforced by the identity middleware and require_session.
+# Expose the same contract to generated clients, including the workspace header.
+calculation_checks = [Depends(auth.require_session), Depends(HTTPBearer(auto_error=False))]
+calculation_contract = {"parameters": [{
+    "in": "header", "name": "X-Vayad-Workspace", "required": True, "schema": {"type": "string"},
+    "description": "Use personal or the UUID of a workspace you belong to.",
+}]}
+session_responses: dict[int | str, dict[str, Any]] = {
+    401: {"description": "Verified workspace session required"},
+    503: {"description": "Session verification temporarily unavailable. Retry without discarding edits."},
+}
+
+
+@app.post("/api/v1/draft/quote", operation_id="quoteDraft", dependencies=calculation_checks,
+          openapi_extra=calculation_contract, responses=session_responses)
 def quote(draft: DraftQuote) -> QuoteResult:
     return calculate(draft)
 
 
-@app.post("/api/v1/draft/invoice-totals", operation_id="invoiceTotals", dependencies=[Depends(auth.require_session)],
-          responses={401: {"description": "Verified workspace session required"}})
+@app.post("/api/v1/draft/invoice-totals", operation_id="invoiceTotals", dependencies=calculation_checks,
+          openapi_extra=calculation_contract, responses=session_responses)
 def invoice_totals(draft: InvoiceDraftInput) -> InvoiceTotals:
     try:
         return compute_totals(draft)
@@ -272,7 +291,7 @@ def _premium(request: Request) -> bool:
 
 
 @app.get("/api/v1/capabilities", operation_id="getCapabilities",
-         responses={401: {"description": "The requested workspace session could not be verified"}})
+         responses=session_responses)
 def capabilities(request: Request) -> Capabilities:
     """Report deployment availability; premium_designs reflects the caller's verified plan, if any."""
     # An anonymous health check has no plan. Never turn a failed membership lookup

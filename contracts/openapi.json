@@ -4863,6 +4863,12 @@
         "title": "ValidationError",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
     }
   },
   "info": {
@@ -5427,7 +5433,10 @@
             "description": "Successful Response"
           },
           "401": {
-            "description": "The requested workspace session could not be verified"
+            "description": "Verified workspace session required"
+          },
+          "503": {
+            "description": "Session verification temporarily unavailable. Retry without discarding edits."
           }
         },
         "summary": "Capabilities"
@@ -5511,6 +5520,17 @@
     "/api/v1/draft/invoice-totals": {
       "post": {
         "operationId": "invoiceTotals",
+        "parameters": [
+          {
+            "description": "Use personal or the UUID of a workspace you belong to.",
+            "in": "header",
+            "name": "X-Vayad-Workspace",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5544,14 +5564,33 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Session verification temporarily unavailable. Retry without discarding edits."
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Invoice Totals"
       }
     },
     "/api/v1/draft/quote": {
       "post": {
         "operationId": "quoteDraft",
+        "parameters": [
+          {
+            "description": "Use personal or the UUID of a workspace you belong to.",
+            "in": "header",
+            "name": "X-Vayad-Workspace",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5585,8 +5624,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Session verification temporarily unavailable. Retry without discarding edits."
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Quote"
       }
     },

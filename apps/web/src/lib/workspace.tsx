@@ -53,7 +53,7 @@ export function isCapabilities(v: unknown): v is Capabilities {
 }
 
 function isAccountReport(value:unknown): value is Capabilities {
-  return isCapabilities(value) && typeof value.premium_designs === 'boolean';
+  return isCapabilities(value) && value.verified_identity === true && typeof value.premium_designs === 'boolean';
 }
 
 export type WorkspaceState =
