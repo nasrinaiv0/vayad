@@ -377,8 +377,17 @@ class Engine:
             return "minimum spacing not reached"
         return ""
 
+    @staticmethod
+    def _settled_for_acknowledgment(s: State, invoice_id: str) -> bool:
+        # Reversals deliberately leave collection stopped. That state alone is not proof of settlement.
+        invoice = s.invoices[invoice_id]
+        return (not invoice.disputed and invoice.lifecycle == "issued"
+                and paid_minor(s, invoice_id) >= invoice.total_minor > 0)
+
     def _ack_block(self, s: State, job: Job) -> str:
-        """Recipient and mailbox checks that apply to the payment acknowledgment too."""
+        """Verify settlement, recipient and sender before preparing and dispatching a thank-you."""
+        if not self._settled_for_acknowledgment(s, job.invoice_id):
+            return "payment needs review"
         a = s.assignments[job.assignment_id]
         inv = s.invoices[job.invoice_id]
         client = s.clients[inv.client_id]
@@ -603,7 +612,7 @@ class Engine:
             for a in list(s.assignments.values()):
                 rule: RuleDefinition = s.rule_versions[a.rule_version_id]["rule"]
                 if (a.status, a.stop_reason) != ("completed", "paid") or \
-                        not rule.policy.acknowledge_payment:
+                        not rule.policy.acknowledge_payment or not self._settled_for_acknowledgment(s, a.invoice_id):
                     continue
                 job = Job("job_" + secrets.token_hex(8), a.workspace_id, a.invoice_id, a.id,
                           a.rule_version_id, -1, 0, now, now.isoformat(),

@@ -196,3 +196,39 @@ test('a saved schedule must show every recipient and the actual condition before
   await expect(dialog.getByText(/A payment is disputed/)).toBeVisible();
   expect(activated).toBe(false);
 });
+
+test('approval cannot reuse a cached client or sender after a failed lookup',async({page})=>{
+  let rule:unknown;
+  await page.route('**/group-collection/template',async route=>{
+    const response=await route.fetch();
+    rule=await response.json();
+    await route.fulfill({response});
+  });
+  const summary={id:owner,name:'Confirm recipients',revision:1,active_revision:null,status:'draft'};
+  await page.route('**/group-collection/workflows**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/workflows'))return route.fulfill({json:{items:[summary],next_after:null}});
+    if(path.endsWith('/overview'))return route.fulfill({json:{active_workflows:0,paused_workflows:0,upcoming_jobs:0,due_jobs:0,running_jobs:0,
+      awaiting_payment:0,completed_collections:0,failed_jobs:0,dead_letter_jobs:0,unknown_jobs:0,review_required_jobs:0,discovery_holds:0}});
+    return route.fulfill({json:{...summary,rule,connection_id:connection,scope:{all_folders:true,all_clients:false,client_ids:[client]}}});
+  });
+  await setup(page,'owner');
+  const selection=page.getByLabel('Saved workflow');
+  await expect(selection.locator('option')).toHaveCount(2);
+  await page.getByRole('button',{name:/Choose clients/}).click();
+  await expect(page.getByLabel('Haven Coffee')).toBeVisible();
+  await page.keyboard.press('Escape');
+  const filter='**/rest/v1/workspace_clients**';
+  await page.route(filter,route=>route.fulfill({status:403,json:{message:'Unavailable'}}));
+  const response=page.waitForResponse(r=>r.url().includes('/workspace_clients')&&r.status()===403);
+  await selection.selectOption(owner);
+  await response;
+  const approve=page.getByRole('button',{name:'Approve sandbox schedule'});
+  await expect(approve).toBeDisabled();
+  await page.unroute(filter);
+  await page.locator('.flow-canvas').getByRole('button',{name:/try again|retry/i}).click();
+  await expect(approve).toBeEnabled();
+  await approve.click();
+  await expect(page.getByRole('dialog')).toContainText('Haven Coffee');
+  await expect(page.getByRole('dialog')).toContainText('Sandbox');
+});

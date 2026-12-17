@@ -354,3 +354,7 @@ Codex reconciled PR #32 with #33, including weather, account limits, draft clear
 ## 17 December 2026 — PR #34 access, delivery and archive checks
 
 Codex owns the final CI and merge for PR #34, integrating Settings from #32. The related paths are services/api/auth.py, automation.py, collection_decisions.py, collection_worker.py, engine.py, apps/web/src/features/automation and invoices, Apple Core, TemplatesView and InvoicesView. The active group tests in supabase/tests now exercise the restricted runner after the migration installing the plan guard. No migration was edited. Verify an approved backup, real restored rehearsal, account and device builds before any hosted rollout. Independent implementation review remains separate from owner, legal and platform approval.
+
+## 17 December 2026 — Reversals and recipient verification
+
+The approved selection must match the latest lookup for its workspace, revision and sandbox. Changes are in GroupCollection, WorkspaceControls and engine.py. Recheck exact-head CI on PR #34. Preserve verified identity, worker grants, device testing and separate rollout approvals.

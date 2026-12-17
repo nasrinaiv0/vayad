@@ -144,7 +144,7 @@ const instructions = {
   stop:'Cancel jobs that have not been dispatched. Existing activity stays on record.',
 };
 type Action=Command['action'];
-export function SavedWorkflows({member,draft,dirty,load,onBusy,options}:{options:Options;onBusy:(busy:boolean)=>void;member:Membership;draft:Draft;dirty:boolean;load:(record:Workflow|null)=>void}) {
+export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsReady}:{optionsReady:boolean;options:Options;onBusy:(busy:boolean)=>void;member:Membership;draft:Draft;dirty:boolean;load:(record:Workflow|null)=>void}) {
   const [rows,setRows]=useState<Summary[]>([]);
   const [current,setCurrent]=useState<Workflow|null>(null);
   const [cursor,setCursor]=useState<string|null>(null);
@@ -190,7 +190,7 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options}:{options
     missingChoices(options.folders,scope.folder_ids).length>0 ||
     missingChoices(options.groups,scope.client_group_ids).length>0 ||
     (!!connection_id && !options.connections.some(row=>row.id===connection_id));
-  const canActivate=completeScope(scope) && !!connection_id && !unavailable;
+  const canActivate=optionsReady && completeScope(scope) && !!connection_id && !unavailable;
   const names=(choices:Choice[],ids:string[]=[])=>ids.map(id=>choices.find(c=>c.id===id)?.name).join(', ');
   const control=(action:Action)=>current && confirm({command_id:crypto.randomUUID(),action,expected_revision:current.revision,expected_status:current.status});
   const execute=()=>run(async signal=>{
@@ -218,8 +218,8 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options}:{options
       setRows([...rows,...page.items]);setCursor(page.next_after);
     })}>More workflows</button>}
     {current && <p>Saved v{current.revision} · {current.status} · {current.active_revision ? 'Approved v'+current.active_revision : 'No approved revision'}</p>}
-    {unavailable && <p role="alert">Review unavailable selections. Remove or replace missing clients, groups, folders or senders before approval.</p>}
-    <button className="button primary" disabled={unavailable||!completeScope(draft.scope)||busy||!!conflict||(!dirty&&!!current)} onClick={()=>void save()}>Save draft</button>
+    {optionsReady && unavailable && <p role="alert">Review unavailable selections. Remove or replace missing clients, groups, folders or senders before approval.</p>}
+    <button className="button primary" disabled={!optionsReady||unavailable||!completeScope(draft.scope)||busy||!!conflict||(!dirty&&!!current)} onClick={()=>void save()}>Save draft</button>
     {dirty && !conflict && <button className="button secondary" disabled={busy} onClick={()=>select(current)}>Discard edits</button>}
     {notice && !dirty && <p role="status">{notice}</p>}
     {error && !command && <p role="alert">{error}</p>}
