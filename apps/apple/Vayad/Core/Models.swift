@@ -47,20 +47,38 @@ struct InvoiceTotals: Decodable, Sendable {
     let kind: String
 }
 
-struct TemplateSelection: Decodable, Identifiable, Hashable, Sendable {
-    struct Design: Decodable, Hashable, Sendable {
+struct TemplateSelection: Identifiable, Hashable, Sendable {
+    struct Design: Hashable, Sendable {
         let layout: String
         let accent: String
     }
 
-    let id: String
     let name: String
     let tier: String
-    let canApply: Bool
-    let design: Design?
+    let design: Design
+    var id: String { tier + ":" + name }
 }
 
+/// Only the built-in public collection is decoded. The server still decides access to designs.
 struct TemplateCatalog: Decodable, Sendable {
-    let templates: [TemplateSelection]
-    let futureCount: Int
+    private struct Preview: Decodable, Sendable {
+        struct Palette: Decodable, Sendable { let primary: String }
+        let name: String
+        let layout: String
+        let palette: Palette
+    }
+    private let designs: [Preview]
+    static let standardOnly = TemplateCatalog()
+    private init() { designs = [] }
+
+    var templates: [TemplateSelection] {
+        let standard = TemplateSelection(name: "Standard", tier: "free",
+                                         design: .init(layout: "standard", accent: "#222222"))
+        var names = Set([standard.name])
+        return [standard] + designs.compactMap { item in
+            guard !item.name.isEmpty, names.insert(item.name).inserted else { return nil }
+            return TemplateSelection(name: item.name, tier: "premium",
+                                     design: .init(layout: item.layout, accent: item.palette.primary))
+        }
+    }
 }

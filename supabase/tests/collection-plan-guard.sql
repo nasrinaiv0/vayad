@@ -63,6 +63,16 @@ begin
   if vayad_private.finish_group_collection_candidate(ws,workflow,1,invoice,jobs) is distinct from 1 then
     raise exception 'Paid enrollment failed';
   end if;
+  -- Verify effective worker permissions on the final schema, without consuming the job.
+  begin
+    set local role vayad_collection_runner;
+    select * into strict item from vayad_private.claim_collection_job(runner);
+    if current_user <> 'vayad_collection_runner' or item.gate is distinct from 'ready' or item.details is null then
+      raise exception 'Paid group approval blocked for the collection runner';
+    end if;
+    raise exception 'Undo worker claim' using errcode = 'ZX001';
+  exception when sqlstate 'ZX001' then null;
+  end;
   -- A later revocation must withhold the rule and its financial facts. The
   -- settlement fence must reject an optimistic decision from an older worker.
   update vayad_private.subscription_entitlements set revoked_at=now() where owner_id=manager;
@@ -74,6 +84,7 @@ begin
   perform vayad_private.insert_collection_schedule(ws,colleague,direct_invoice,version,sender,gen_random_uuid(),jobs);
   -- The direct rule holder is still paid. A rolled-back claim must be recoverable.
   begin
+    set local role vayad_collection_runner;
     select * into strict item from vayad_private.claim_collection_job(runner);
     if item.gate is distinct from 'ready' or item.details is null then
       raise exception 'Paid direct approval blocked';

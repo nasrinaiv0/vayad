@@ -33,8 +33,8 @@ function Wires({count,stage,active}:{count:number; stage:1|2|3|4|5; active:(inde
 function selectedClients(scope:Scope, options:Options):Recipient[] {
   if(scope.all_clients) return [{name:'All eligible clients',id:'all',group:true}];
   return [
-    ...(scope.client_ids??[]).map(id=>({id,group:false,name:options.clients.find(c=>c.id===id)?.name || 'Client'})),
-    ...(scope.client_group_ids??[]).map(id=>({id,group:true,name:options.groups.find(g=>g.id===id)?.name || 'Group'})),
+    ...(scope.client_ids??[]).map(id=>({id,group:false,name:options.clients.find(c=>c.id===id)?.name || 'Unavailable client · '+id.slice(-8)})),
+    ...(scope.client_group_ids??[]).map(id=>({id,group:true,name:options.groups.find(g=>g.id===id)?.name || 'Unavailable group · '+id.slice(-8)})),
   ];
 }
 
@@ -84,8 +84,8 @@ export function CollectionMap({rule,scope,options,busy,folders,reminder,clients,
           <span className="map-avatar" aria-hidden="true">{person.group?<Icon as={Users} size={18}/>:Array.from(person.name.trim())[0]?.toUpperCase()}</span>
           <span className="map-client-name">{person.name}</span>
         </button>)}
-        <button type="button" aria-haspopup="dialog" onClick={()=>clients('people')} aria-label="Choose clients">
-          <Icon as={Plus} size={22}/><span>{selected.length>shown.length?'+'+(selected.length-shown.length)+' more':'Edit'}</span>
+        <button type="button" aria-haspopup="dialog" onClick={()=>clients('people')} >
+          <span className="visually-hidden">Choose clients, </span><Icon as={Plus} size={22}/><span>{selected.length>shown.length?'+'+(selected.length-shown.length)+' more':'Edit'}</span>
         </button>
       </>:<>
         <button type="button" aria-haspopup="dialog" onClick={()=>clients('people')} aria-label="Choose clients"><Icon as={UserPlus} size={20}/>Clients</button>

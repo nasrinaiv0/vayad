@@ -147,6 +147,7 @@ test('the map edits real selections and forgets them on workspace change',async(
   await save.click();
   await expect(map.getByRole('button',{name:/Haven Coffee/})).toBeVisible();
   await expect(map).toContainText('+1 more');
+  await expect(map.getByRole('button',{name:/Choose clients.*1 more/})).toBeVisible();
   expect(await map.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await map.getByRole('button',{name:/Haven Coffee/}).click();
   await expect(dialog).toHaveAccessibleName('Haven Coffee');
@@ -158,4 +159,40 @@ test('the map edits real selections and forgets them on workspace change',async(
   await page.getByLabel('Business workspace',{exact:true}).selectOption('');
   await expect(map).not.toContainText('Wholesale');
   await expect(map).not.toContainText('December');
+});
+
+test('a saved schedule must show every recipient and the actual condition before approval',async({page})=>{
+  let rule: Record<string,unknown>|undefined;
+  await page.route('**/group-collection/template',async route=>{
+    const response=await route.fetch();
+    const template=await response.json();
+    rule={...template,steps:template.steps.map((step:Record<string,unknown>)=>({
+      ...step,clauses:[{when:{fact:'disputed',equals:true},then:'request_review'}],
+    }))};
+    await route.fulfill({response});
+  });
+  const summary={id:owner,name:'Stale contacts',revision:1,active_revision:null,status:'draft'};
+  let activated=false;
+  await page.route('**/group-collection/workflows**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/workflows'))return route.fulfill({json:{items:[summary],next_after:null}});
+    if(path.endsWith('/overview'))return route.fulfill({json:{active_workflows:0,paused_workflows:0,upcoming_jobs:0,due_jobs:0,running_jobs:0,
+      awaiting_payment:0,completed_collections:0,failed_jobs:0,dead_letter_jobs:0,unknown_jobs:0,review_required_jobs:0,discovery_holds:0}});
+    if(path.endsWith('/control'))activated=true;
+    return route.fulfill({json:{...summary,rule,connection_id:connection,scope:{all_folders:true,all_clients:false,client_ids:[client,next]}}});
+  });
+  await setup(page,'owner');
+  await page.getByLabel('Saved workflow').selectOption(owner);
+  const approve=page.getByRole('button',{name:'Approve sandbox schedule'});
+  await expect(approve).toBeDisabled();
+  await expect(page.getByText(/Review unavailable selections/)).toBeVisible();
+  await page.getByRole('button',{name:/Choose clients/}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByLabel(/Unavailable.*55555555/).click();
+  await expect(dialog.getByLabel(/Unavailable.*55555555/)).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Save changes'}).click();
+  await expect(approve).toHaveCount(0);
+  await page.getByRole('button',{name:/3 days before/i}).click();
+  await expect(dialog.getByText(/A payment is disputed/)).toBeVisible();
+  expect(activated).toBe(false);
 });

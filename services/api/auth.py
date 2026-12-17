@@ -46,7 +46,16 @@ def principal(request: Request) -> VerifiedPrincipal | None:
     return None
 
 
-Identity = Annotated[VerifiedPrincipal | None, Depends(principal)]
+PublicIdentity = Annotated[VerifiedPrincipal | None, Depends(principal)]
+
+
+def checked_identity(request: Request, identity: PublicIdentity) -> VerifiedPrincipal | None:
+    if getattr(request.state, "membership_unavailable", False):
+        raise HTTPException(503, "Session verification temporarily unavailable", headers={"Retry-After": "15"})
+    return identity
+
+
+Identity = Annotated[VerifiedPrincipal | None, Depends(checked_identity)]
 
 
 def require_subscription(identity: Identity) -> None:
@@ -76,10 +85,8 @@ def _browser_test(request: Request) -> bool:
             and demo_enabled(request))
 
 
-def require_session(request: Request, identity: Identity) -> None:
-    if getattr(request.state, "membership_unavailable", False):
-        raise HTTPException(503, "Session verification temporarily unavailable", headers={"Retry-After": "15"})
-    if identity is None and not _browser_test(request):
+def require_session(request: Request, identity: PublicIdentity) -> None:
+    if checked_identity(request, identity) is None and not _browser_test(request):
         raise HTTPException(401, "Verified session required", headers={"WWW-Authenticate": "Bearer"})
 
 

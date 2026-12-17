@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import Field, StringConstraints, model_validator
 
-from .auth import Identity, VerifiedPrincipal, require_fixture
+from .auth import Identity, PublicIdentity, VerifiedPrincipal, require_fixture
 from .domain import (
     ApiErrorDetail,
     DraftQuote,
@@ -242,7 +242,7 @@ router = APIRouter(prefix="/api/v1/templates", tags=["draft templates"])
 
 
 @router.get("", operation_id="listTemplates")
-def catalog(user: Identity) -> Catalog:
+def catalog(user: PublicIdentity) -> Catalog:
     return Catalog(templates=[selection(x, user) for x in AVAILABLE.values()])
 
 

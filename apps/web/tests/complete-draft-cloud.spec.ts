@@ -221,6 +221,7 @@ test('a complete draft survives a lost response, reload, conflicting revision an
     const id = '81111111-1111-4111-8111-' + String(index).padStart(12, '0');
     const record = structuredClone(latest);
     record.next_draft_id = null;
+    record.snapshot.content.invoice.items[0]!.description = 'Revision ' + index;
     record.snapshot.content.previous_draft_id = previous?.[0] ?? null;
     if (previous) previous[1].next_draft_id = id;
     snapshots.set(id, record);
@@ -231,8 +232,6 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await expect(page.getByRole('button', {name: /USD draft/})).toHaveCount(0);
   await page.getByRole('button', {name: 'Load older drafts'}).click();
   await expect(page.getByRole('button', {name: /USD draft/})).toBeVisible();
-
-  await page.goto('/#invoices/new');
   await page.evaluate(() => {
     const schedule = window.setTimeout;
     Object.defineProperty(window, 'setTimeout', {
@@ -241,6 +240,17 @@ test('a complete draft survives a lost response, reload, conflicting revision an
         schedule(callback, milliseconds === 400 ? 30_000 : milliseconds, ...args),
     });
   });
+  await page.getByRole('radio',{name:'Archived'}).click();
+  // The fixture returns the same revisions in each folder. Opening the previous item
+  // must copy that revision instead of jumping to its more recent successor.
+  const earlier=page.getByRole('button',{name:/Earlier revision/});
+  await expect(earlier).toHaveCount(49);
+  await earlier.first().click();
+  await expect(page.locator('.editor')).toBeVisible();
+  await expect(page.locator('.lines')).toContainText('Revision 48');
+  await expect(page.getByRole('heading',{name:'New invoice'})).toBeVisible();
+
+  await page.goto('/#invoices/new');
   await editLine(page, 1, {description: 'Private device edit'});
   expect(await page.evaluate(owner => localStorage.getItem('vayad.draft.' + owner), uid)).toBeNull();
   await page.getByRole('button', {name: /Switch account/}).click();

@@ -53,6 +53,8 @@ test('automation studio previews the 3-days-before schedule and dry-runs safely'
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto('/#settings/automation');
   const preview = page.getByRole('region', {name: 'Schedule preview'}).or(page.locator('section[aria-labelledby="preview-title"]'));
+  await expect(preview.getByText('Send invoice')).toBeVisible();
+  await preview.getByLabel('Approval time (UTC)').fill('2027-01-01T09:00');
   await preview.getByLabel('Issue date').fill('2027-01-06');
   await preview.getByLabel('Due date').fill('2027-01-20');
   await expect(preview.getByText('Send invoice')).toBeVisible();
@@ -63,6 +65,9 @@ test('automation studio previews the 3-days-before schedule and dry-runs safely'
   await expect(dryRun.getByText('Would send')).toHaveCount(0);
   await dryRun.getByRole('radio', {name: 'Unpaid', exact: true}).click();
   await expect(dryRun.getByText('Would send').first()).toBeVisible();
+  await preview.getByLabel('Approval time (UTC)').fill('2027-01-19T00:00');
+  await expect(dryRun.getByText(/missed run/)).toHaveCount(1);
+  await preview.getByLabel('Approval time (UTC)').fill('2027-01-01T09:00');
   await page.getByLabel('Step 1 days').fill('5');
   await expect(preview).toContainText('Fri 15 Jan, 09:00 local');
   await expect(page.getByRole('button', {name: 'Approve & enable'}).last()).toBeDisabled();

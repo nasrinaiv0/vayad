@@ -77,6 +77,8 @@ test('a paid archive moves a saved draft without changing or deleting the invoic
   const id='aa000000-0000-4000-8000-000000000001';
   let archived=false;
   let rejectOnce=true;
+  let finish!: () => void;
+  const pending = new Promise<void>(done=>{finish=done;});
   const writes:string[]=[];
   await page.route('**/rest/v1/invoice_drafts*',async r=>{
     const params=new URL(r.request().url()).searchParams;
@@ -95,6 +97,8 @@ test('a paid archive moves a saved draft without changing or deleting the invoic
     if (req.method()==='POST') {
       expect(req.postDataJSON()).toEqual({draft_id:id});
       archived=true;
+      await pending;
+      return r.abort();
     } else {
       const params=new URL(req.url()).searchParams;
       expect(params.get('draft_id')).toBe('eq.'+id);
@@ -108,9 +112,12 @@ test('a paid archive moves a saved draft without changing or deleting the invoic
   await page.goto('/#invoices');
   const archive=page.getByRole('button',{name:/^Archive draft in USD/});
   await archive.click();
-  await expect(page.getByText('Could not archive this draft. Try again.')).toBeVisible();
+  await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
   await archive.click();
+  await expect(page.getByRole('radio',{name:'Archived'})).toBeDisabled();
+  finish();
   await expect(page.getByText('No saved drafts yet.')).toBeVisible();
+  await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
   await page.getByRole('radio',{name:'Archived'}).click();
   await expect(page.getByText('USD draft · 1 item')).toBeVisible();
   await page.getByRole('button',{name:/^Restore draft in USD/}).click();

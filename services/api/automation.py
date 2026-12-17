@@ -233,6 +233,23 @@ def resolve_local(day: date, wall: str, zone: ZoneInfo) -> tuple[datetime, str]:
     return first, ""
 
 
+def _quiet(local: datetime, window: QuietHours) -> bool:
+    hm = local.strftime("%H:%M")
+    if window.start < window.end:
+        return window.start <= hm < window.end
+    return hm >= window.start or hm < window.end
+
+
+def delivery_block(at: datetime, rule: RuleDefinition) -> str | None:
+    """Apply the approved local clock even to a late claim, acknowledgment or retry."""
+    local = at.astimezone(ZoneInfo(rule.timezone))
+    if rule.policy.business_days_only and local.weekday() >= 5:
+        return "outside business days"
+    if rule.policy.quiet_hours and _quiet(local, rule.policy.quiet_hours):
+        return "quiet hours"
+    return None
+
+
 def _apply_policy(at: datetime, policy: Policy, zone: ZoneInfo) -> tuple[datetime, str]:
     notes: list[str] = []
     local = at.astimezone(zone)
@@ -248,8 +265,7 @@ def _apply_policy(at: datetime, policy: Policy, zone: ZoneInfo) -> tuple[datetim
         if policy.quiet_hours:
             qs, qe = policy.quiet_hours.start, policy.quiet_hours.end
             hm = local.strftime("%H:%M")
-            inside = (qs <= hm < qe) if qs < qe else (hm >= qs or hm < qe)
-            if inside:
+            if _quiet(local, policy.quiet_hours):
                 day = local.date() if (qs < qe or hm < qe) else local.date() + timedelta(days=1)
                 local, note = resolve_local(day, qe, zone)
                 notes.append("moved after quiet hours")

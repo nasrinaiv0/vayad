@@ -29,6 +29,20 @@ function canonical(value: unknown): string {
   if (isObject(value)) return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
   return JSON.stringify(value);
 }
+export function describeCondition(condition: Condition):string {
+  const preset=PRESETS.find(p=>canonical(p.condition)===canonical(condition));
+  if(preset)return preset.label;
+  if('all' in condition && Array.isArray(condition.all))return condition.all.map(describeCondition).join(' and ');
+  if('any' in condition && Array.isArray(condition.any))return '('+condition.any.map(describeCondition).join(' or ')+')';
+  if('not' in condition && isObject(condition.not))return 'Except when ('+describeCondition(condition.not)+')';
+  if('fact' in condition && typeof condition.fact==='string'){
+    const label=condition.fact.replaceAll('_',' ');
+    if('any_of' in condition)return label+' is '+condition.any_of.join(' or ').replaceAll('_',' ');
+    if('op' in condition)return label+' '+({gt:'>',gte:'≥',lt:'<',lte:'≤',eq:'='}[condition.op])+' '+condition.value;
+    return label+(condition.equals===false?' is false':' is true');
+  }
+  return 'Custom condition';
+}
 export const ANCHORS: readonly Anchor[] = ['due_date', 'issue_date', 'approval'];
 export const toAnchor = (v: string, fallback: Anchor): Anchor => ANCHORS.find(a => a === v) ?? fallback;
 export const toAction = (v: string, fallback: Action): Action => ACTIONS.find(a => a.value === v)?.value ?? fallback;

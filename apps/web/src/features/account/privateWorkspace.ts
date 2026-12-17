@@ -81,6 +81,7 @@ export interface SavedDraft {
   created_at: string;
   currency: string;
   complete?: boolean;
+  earlier?: boolean;
   items: Array<{quantity: string; unit_price: string}>;
 }
 
@@ -155,7 +156,12 @@ export function useSavedDrafts(user: User | null, refresh = 0, includeComplete =
         if (owned.error || successors.error) throw owned.error ?? successors.error;
         const complete = new Set((owned.data ?? []).filter(isObject).map(row => row.draft_id));
         const superseded = new Set((successors.data ?? []).filter(isObject).map(row => row.previous_draft_id));
-        rows.filter(row => !superseded.has(row.id)).forEach(row => drafts.set(row.id, {...row, complete: complete.has(row.id)}));
+        for (const row of rows) {
+          const earlier = superseded.has(row.id);
+          // Only the archive UI exposes earlier revisions. Automation and other
+          // pickers must continue to offer current drafts exclusively.
+          if (!earlier || folder) drafts.set(row.id, {...row, complete: complete.has(row.id), earlier});
+        }
       }
       if (!signal.aborted) setState({status: 'ready', rows: [...drafts.values()], hasMore});
     }

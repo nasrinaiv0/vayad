@@ -117,10 +117,10 @@ export function PreviewPanels({preview,group=false}:{preview:Preview;group?:bool
         <label className="field"><span className="field-label">Issue date</span><input type="date" value={issue} onChange={e=>e.target.value && setIssue(e.target.value)}/></label>
         <label className="field"><span className="field-label">Due date</span><input type="date" value={due} onChange={e=>e.target.value && setDue(e.target.value)}/></label>
       </div>
-      {rule.steps.some(step=>step.schedule.anchor==='approval') && <label className="field">
+      <label className="field">
         <span className="field-label">Approval time (UTC)</span>
         <input type="datetime-local" value={approval} onChange={e=>e.target.value && setApproval(e.target.value.slice(0,16))}/>
-      </label>}
+      </label>
       {error && <p role="alert" className="inline-error">{error}
         {error==='Preview unavailable' && <button type="button" className="link-button" onClick={retry}>Retry</button>}
       </p>}

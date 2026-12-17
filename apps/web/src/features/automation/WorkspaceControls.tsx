@@ -4,7 +4,7 @@ import {formatDate, formatMinor} from '../../lib/format';
 import {Dialog} from '../../components/ui/Dialog';
 import type {Draft} from './GroupCollection';
 import {clientPage, memberships, collectionPath, completeScope, groupRequest, isCandidates, isCheckpoints, isList, isOverview, isState, isWorkflow,
-  message, metrics, workflows, type Candidate, type Checkpoint, type Choice, type Command, type Membership,
+  message, metrics, workflows, missingChoices, type Options, type Candidate, type Checkpoint, type Choice, type Command, type Membership,
   type Overview, type Scope, type Summary, type Workflow} from './collection';
 
 // One request at a time per control. Reads are aborted when the control unmounts or React
@@ -144,7 +144,7 @@ const instructions = {
   stop:'Cancel jobs that have not been dispatched. Existing activity stays on record.',
 };
 type Action=Command['action'];
-export function SavedWorkflows({member,draft,dirty,load,onBusy}:{onBusy:(busy:boolean)=>void;member:Membership;draft:Draft;dirty:boolean;load:(record:Workflow|null)=>void}) {
+export function SavedWorkflows({member,draft,dirty,load,onBusy,options}:{options:Options;onBusy:(busy:boolean)=>void;member:Membership;draft:Draft;dirty:boolean;load:(record:Workflow|null)=>void}) {
   const [rows,setRows]=useState<Summary[]>([]);
   const [current,setCurrent]=useState<Workflow|null>(null);
   const [cursor,setCursor]=useState<string|null>(null);
@@ -185,9 +185,16 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy}:{onBusy:(busy:bo
       throw e;
     }
   }, 'write');
+  const {scope,connection_id}=draft;
+  const unavailable=missingChoices(options.clients,scope.client_ids).length>0 ||
+    missingChoices(options.folders,scope.folder_ids).length>0 ||
+    missingChoices(options.groups,scope.client_group_ids).length>0 ||
+    (!!connection_id && !options.connections.some(row=>row.id===connection_id));
+  const canActivate=completeScope(scope) && !!connection_id && !unavailable;
+  const names=(choices:Choice[],ids:string[]=[])=>ids.map(id=>choices.find(c=>c.id===id)?.name).join(', ');
   const control=(action:Action)=>current && confirm({command_id:crypto.randomUUID(),action,expected_revision:current.revision,expected_status:current.status});
   const execute=()=>run(async signal=>{
-    if (!command || !current || dirty) return;
+    if (!command || !current || dirty || (command.action==='activate' && !canActivate)) return;
     try {
       const state=await groupRequest(member,workflows+'/'+id+'/control',isState,signal,'POST',command);
       if (state.id!==id) throw new ApiError('Unexpected record',502);
@@ -211,7 +218,8 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy}:{onBusy:(busy:bo
       setRows([...rows,...page.items]);setCursor(page.next_after);
     })}>More workflows</button>}
     {current && <p>Saved v{current.revision} · {current.status} · {current.active_revision ? 'Approved v'+current.active_revision : 'No approved revision'}</p>}
-    <button className="button primary" disabled={!completeScope(draft.scope)||busy||!!conflict||(!dirty&&!!current)} onClick={()=>void save()}>Save draft</button>
+    {unavailable && <p role="alert">Review unavailable selections. Remove or replace missing clients, groups, folders or senders before approval.</p>}
+    <button className="button primary" disabled={unavailable||!completeScope(draft.scope)||busy||!!conflict||(!dirty&&!!current)} onClick={()=>void save()}>Save draft</button>
     {dirty && !conflict && <button className="button secondary" disabled={busy} onClick={()=>select(current)}>Discard edits</button>}
     {notice && !dirty && <p role="status">{notice}</p>}
     {error && !command && <p role="alert">{error}</p>}
@@ -220,7 +228,7 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy}:{onBusy:(busy:bo
       {dirty && <button className="button secondary" onClick={()=>{setConflict(null);setCurrent(null);setId(crypto.randomUUID());}}>Keep edits as new draft</button>}</>}
     {current && !dirty && !conflict && <div className="button-row">
       {current.status!=='paused' && current.active_revision!==current.revision &&
-        <button className="button secondary" disabled={busy||!current.connection_id} onClick={()=>control('activate')}>Approve sandbox schedule</button>}
+        <button className="button secondary" disabled={busy||!canActivate} onClick={()=>control('activate')}>Approve sandbox schedule</button>}
       {current.status==='active' && <button className="button secondary" disabled={busy} onClick={()=>control('pause')}>Pause</button>}
       {current.status==='paused' && <button className="button secondary" disabled={busy} onClick={()=>control('resume')}>Resume</button>}
       {['active','paused'].includes(current.status) && <button className="button secondary" disabled={busy} onClick={()=>control('stop')}>Stop</button>}
@@ -230,9 +238,14 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy}:{onBusy:(busy:bo
     </dl></details>}
     {command && <Dialog open title="Confirm sandbox change" busy={busy} onClose={()=>confirm(undefined)}>
       <div className="form-stack"><p>{member.name} · {current?.name} v{command.expected_revision}</p><p>{instructions[command.action]}</p>
+        {command.action==='activate' && <dl className="facts">
+          <dt>Folders</dt><dd>{scope.all_folders?'All folders':names(options.folders,scope.folder_ids)}</dd>
+          <dt>Clients</dt><dd>{scope.all_clients?'All eligible clients':[names(options.clients,scope.client_ids),names(options.groups,scope.client_group_ids)].filter(Boolean).join(', ')}</dd>
+          <dt>Sender</dt><dd>{options.connections.find(c=>c.id===connection_id)?.name}</dd>
+        </dl>}
         {error && <p role="alert">{error}</p>}
         <div className="button-row"><button className="button secondary" disabled={busy} onClick={()=>confirm(undefined)}>Cancel</button>
-          <button className="button primary" disabled={busy} onClick={()=>void execute()}>Confirm {command.action}</button></div>
+          <button className="button primary" disabled={busy||(command.action==='activate'&&!canActivate)} onClick={()=>void execute()}>Confirm {command.action}</button></div>
       </div>
     </Dialog>}
   </section>;

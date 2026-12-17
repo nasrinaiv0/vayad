@@ -24,7 +24,7 @@ from decimal import Decimal
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from .automation import Action, Facts, RuleDefinition, choose, missed_run, schedule
+from .automation import Action, Facts, RuleDefinition, choose, delivery_block, missed_run, schedule
 from .collection_decisions import payment_complete, reminder_block, response_reason
 from .invoicing import is_overdue, payment_status
 from .mail import (
@@ -252,6 +252,13 @@ class Engine:
             is_ack = job.action == "send_acknowledgment"
             block = self._hard_block(s, job, now, send=not is_ack) or \
                 (self._ack_block(s, job) if is_ack else "")
+            if not block:
+                current_rule = s.rule_versions[job.rule_version_id]["rule"]
+                current = self._message(s, job, current_rule, job.action)
+                if current != (message, provider_name, token_ref) or message.digest != job.message_digest:
+                    block = "delivery details changed after preparation"
+                elif not is_ack and choose(current_rule.steps[job.step_index], self.facts(s, job, now))[0] != job.action:
+                    block = "delivery decision changed after preparation"
             if block:
                 job.state, job.reason = "cancelled", block
                 s.outbox[job.idempotency_key]["state"] = "cancelled"
@@ -344,12 +351,22 @@ class Engine:
         if version is None or version["status"] != "active" or \
                 version["workspace_id"] != job.workspace_id:
             return "rule version not active"
+        if (inv.workspace_id != job.workspace_id or a.workspace_id != job.workspace_id or a.invoice_id != inv.id
+                or s.clients[inv.client_id].workspace_id != job.workspace_id):
+            return "workspace mismatch"
+        if not any(member.workspace_id == job.workspace_id and member.user_id == version["approved_by"]
+                   and member.role in ("owner", "admin") for member in s.memberships):
+            return "approver access revoked"
+        rule: RuleDefinition = version["rule"]
+        if job.rule_version_id != "rv_" + hashlib.sha256(f"{job.workspace_id}:{rule.digest()}".encode()).hexdigest()[:24]:
+            return "approved rule changed"
         if inv.lifecycle != "issued":
             return "invoice is " + inv.lifecycle
+        if (send or job.action == "send_acknowledgment") and (window := delivery_block(now, rule)):
+            return window
         if not send:
             return ""
         f = self.facts(s, job, now)
-        rule: RuleDefinition = version["rule"]
         conn = s.connections[a.connection_id]
         reason = reminder_block(f, rule.policy)
         if reason:
@@ -430,6 +447,13 @@ class Engine:
             if "connection" in block and not is_ack:
                 a.status, a.stop_reason = "paused", block
             return None
+        job.action = action
+        return self._message(s, job, rule, action)
+
+    def _message(self, s: State, job: Job, rule: RuleDefinition, action: str) -> tuple[Message, str, str]:
+        """Build the delivery again at the dispatch boundary without mutating the outbox."""
+        is_ack = action == "send_acknowledgment"
+        a = s.assignments[job.assignment_id]
         inv = s.invoices[job.invoice_id]
         client = s.clients[inv.client_id]
         ws = s.workspaces[inv.workspace_id]
@@ -448,13 +472,13 @@ class Engine:
                                    include_phone=rule.policy.include_owner_phone,
                                    include_link=rule.policy.include_payment_link and not is_ack,
                                    idempotency_key=job.idempotency_key)
-        job.action = action
         return message, conn.provider, conn.token_ref
 
     def _record_profile_checkpoint(self, s: State, job: Job, now: datetime, facts: Facts,
                                    day: int) -> None:
         # A dispute, pending payment or proof under review is the client responding: never "no reply".
-        if (payment_complete(facts) or response_reason(facts) or any(
+        if (not facts["connection_healthy"] or not facts["recipient_valid"]
+                or payment_complete(facts) or response_reason(facts) or any(
             event.kind == "collection.no_response" and event.data.get("job") == job.id
             for event in s.activity
         )):

@@ -206,3 +206,37 @@ def test_a_missed_window_is_not_an_instruction_to_send_immediately() -> None:
     assert w.mail.calls == 0
     assert w.engine.run_due("worker", manila(2027, 1, 19, 9)) == ["provider_accepted"]
     assert w.mail.calls == 1
+
+
+@pytest.mark.parametrize("first", ["send_invoice", "stop"])
+def test_expired_preview_steps_cannot_spend_the_send_limit_or_stop_future_steps(
+    client: TestClient, first: str,
+) -> None:
+    rule = example_rule()
+    steps = [step.model_copy(update={"clauses": [], "otherwise": action})
+             for step, action in zip(rule.steps[:2], (first, "send_due_notice"), strict=True)]
+    rule = rule.model_copy(update={"steps": steps, "policy": Policy(max_sends=1)})
+    result = client.post("/api/v1/automation/preview", json={
+        "rule": rule.model_dump(mode="json", by_alias=True), "facts": UNPAID, **DATES,
+        "approved_at": "2027-01-19T00:00:00Z",
+    })
+    assert result.status_code == 200, result.text
+    rows = result.json()["simulation"]
+    assert rows[0]["blocked_by_safety"] == "missed run"
+    assert rows[1]["action"] == "send_due_notice" and rows[1]["blocked_by_safety"] is None
+
+
+@pytest.mark.parametrize("fact", ["recipient_valid", "connection_healthy"])
+def test_no_missed_response_recorded_for_an_unreachable_client(fact: str) -> None:
+    rule = group_collection_rule()
+    w = build(rule)
+    with w.store.transaction() as state:
+        if fact == "recipient_valid":
+            state.clients["cl_atlas"] = replace(state.clients["cl_atlas"], opted_out=True)
+        else:
+            connection = state.assignments[w.assignment].connection_id
+            state.connections[connection] = replace(state.connections[connection], status="revoked")
+    w.engine.run_due("late", manila(2027, 1, 27, 9))
+    assert not [event for event in w.store.state.activity if event.kind == "collection.no_response"]
+    assert open_item(input_for(rule, **{fact: False}))
+    assert not open_item(input_for(rule, recipient_valid=None))

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct InvoicesView: View {
     var onNewInvoice: () -> Void
+    private struct Page: Equatable { let folder: DraftFolder; let offset: Int }
     private struct SavedDraft: Decodable, Identifiable {
         struct Line: Decodable { let quantity: String; let unit_price: String }
         let id: UUID
@@ -15,6 +16,7 @@ struct InvoicesView: View {
     @State private var lookup = UUID()
     @State private var moving: UUID?
     @State private var moveFailed = false
+    @State private var offset = 0
 
     var body: some View {
         List {
@@ -26,7 +28,7 @@ struct InvoicesView: View {
                     }
                     .pickerStyle(.segmented)
                     .disabled(moving != nil)
-                    .onChange(of:folder) { state = .loading }
+                    .onChange(of:folder) { offset = 0; state = .loading }
                     StateView(state:state, loadingLabel:"Loading drafts…", retry:load) { drafts in
                         if drafts.isEmpty {
                             if folder == .active {
@@ -35,12 +37,25 @@ struct InvoicesView: View {
                                 ContentUnavailableView("No archived drafts", systemImage:"archivebox")
                             }
                         }
-                        ForEach(drafts) { draft in revision(draft) }
+                        ForEach(drafts.prefix(50)) { draft in revision(draft) }
+                        if offset > 0 || drafts.count > 50 {
+                            HStack {
+                                if offset > 0 {
+                                    Button("Newer") { offset = max(0, offset - 50) }
+                                }
+                                Spacer()
+                                if drafts.count > 50 {
+                                    Button("Older") { offset += 50 }
+                                }
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(moving != nil)
+                        }
                     }
                 } header: {
                     Text("Saved revisions")
                 } footer: {
-                    Text("Up to 50 revisions per folder. Archiving leaves recurring schedules unchanged.")
+                    Text("Archiving leaves recurring schedules unchanged.")
                 }
             } else {
                 Section("This device") {
@@ -55,7 +70,7 @@ struct InvoicesView: View {
         .toolbar { ToolbarItem(placement:.primaryAction) {
             Button("Open invoice", systemImage:"plus", action:onNewInvoice)
         } }
-        .task(id:account.premium ? folder : nil) { await load() }
+        .task(id:account.premium ? Page(folder:folder, offset:offset) : nil) { await load() }
         .refreshable { await load() }
         .alert("Couldn’t confirm the move", isPresented:$moveFailed) {
             Button("Refresh") { Task { await load() } }
@@ -96,19 +111,23 @@ struct InvoicesView: View {
 
     private func load() async {
         guard moving == nil else { return }
-        let request = UUID(), source = folder
+        let request = UUID(), source = folder, pageOffset = offset
         lookup = request
         state = .loading
         guard account.premium, let grant = account.grant else { return }
         do {
-            let path = source.listPath(owner:grant.user.id)
+            let path = source.listPath(owner:grant.user.id, offset:pageOffset)
             let data = try await account.service.request(path, token:grant.access_token)
             let rows = try JSONDecoder().decode([SavedDraft].self, from:data)
-            guard !Task.isCancelled, request == lookup, source == folder, account.premium,
+            guard !Task.isCancelled, request == lookup, source == folder, offset == pageOffset, account.premium,
                   grant.access_token == account.grant?.access_token else { return }
+            if rows.isEmpty && pageOffset > 0 {
+                offset = max(0, pageOffset - 50)
+                return
+            }
             state = .ready(rows)
         } catch {
-            guard !Task.isCancelled, request == lookup, source == folder else { return }
+            guard !Task.isCancelled, request == lookup, source == folder, offset == pageOffset else { return }
             state = .failed("Saved drafts are unavailable.")
         }
     }

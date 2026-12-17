@@ -3,12 +3,23 @@
 The preview accepts only the fields a rule can inspect. It has no access to
 recipients, delivery providers, payment events or persistent jobs.
 """
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import Field, model_validator
 
-from .automation import SEND_ACTIONS, Action, Facts, Occurrence, Policy, RuleDefinition, choose
+from .automation import (
+    SEND_ACTIONS,
+    Action,
+    Facts,
+    Occurrence,
+    Policy,
+    RuleDefinition,
+    choose,
+    delivery_block,
+    missed_run,
+)
 from .domain import StrictModel
 from .invoicing import is_overdue
 
@@ -101,6 +112,7 @@ class SimulatedStep(StrictModel):
 def simulate_steps(
     rule: RuleDefinition, scenario: ScenarioFacts,
     *, occurrences: list[Occurrence] | None = None, due: date | None = None,
+    approved_at: datetime | None = None,
 ) -> list[SimulatedStep]:
     """Walk one scenario in schedule order, carrying the send count and stop decision.
 
@@ -110,11 +122,15 @@ def simulate_steps(
     facts: Facts = scenario.model_dump()
     order = [o.step_index for o in occurrences] if occurrences is not None else list(range(len(rule.steps)))
     stopped = False
+    prior_send: datetime | None = None
     rows: list[SimulatedStep] = []
     for n, index in enumerate(order):
         step = rule.steps[index]
-        if occurrences is not None and due is not None:
-            day = datetime.fromisoformat(occurrences[n].local).date()
+        scheduled = datetime.fromisoformat(occurrences[n].utc) if occurrences is not None else None
+        execution = max(scheduled, approved_at) if scheduled and approved_at else scheduled
+        expired = scheduled is not None and execution is not None and missed_run(scheduled, execution, rule.policy)
+        if execution is not None and due is not None:
+            day = execution.astimezone(ZoneInfo(rule.timezone)).date()
             facts["days_past_due"] = max(0, (day - due).days)
             facts["overdue"] = is_overdue(lifecycle="issued" if scenario.invoice_issued else "draft",
                                           due_date=due, outstanding_minor=scenario.outstanding_minor, today=day)
@@ -126,12 +142,19 @@ def simulate_steps(
             block: str | None = "workflow stopped earlier"
         else:
             action, branch = choose(step, facts)
-            block = reminder_block(facts, rule.policy) if action in SEND_ACTIONS else None
-            if action in SEND_ACTIONS and block is None:
-                facts["sends_so_far"] = int(facts["sends_so_far"]) + 1
+            block = "missed run" if expired else None
+            if action in SEND_ACTIONS and not expired:
+                block = reminder_block(facts, rule.policy)
+                if execution is not None and block is None:
+                    block = delivery_block(execution, rule)
+                    if not block and prior_send and execution - prior_send < timedelta(hours=rule.policy.min_spacing_hours):
+                        block = "minimum spacing not reached"
+                if block is None:
+                    prior_send = execution
+                    facts["sends_so_far"] = int(facts["sends_so_far"]) + 1
             if step.profile_checkpoint is not None and path == "outstanding":
                 checkpoint = step.profile_checkpoint
-            stopped = action == "stop"
+            stopped = action == "stop" and not expired
         rows.append(SimulatedStep(step_index=index, step=step.name, branch=branch, action=action,
                                   blocked_by_safety=block, path=path, profile_checkpoint=checkpoint))
     return rows

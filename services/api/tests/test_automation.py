@@ -108,7 +108,8 @@ def test_payment_before_dispatch_cancels_without_send() -> None:
     assert resolve_portal(w.store, w.token, manila(2027, 1, 19)) is None  # revoked after payment
 
 
-def test_payment_between_claim_and_dispatch_is_caught_by_fresh_guard() -> None:
+@pytest.mark.parametrize("change", ["paid", "partial", "recipient", "sender", "token", "approval"])
+def test_payment_between_claim_and_dispatch_is_caught_by_fresh_guard(change: str) -> None:
     """Payment verified after the outbox intent is written but before the provider call."""
     w = build()
     now = manila(2027, 1, 17, 9, 1)
@@ -121,7 +122,19 @@ def test_payment_between_claim_and_dispatch_is_caught_by_fresh_guard() -> None:
         calls["n"] += 1
         if calls["n"] == 2:  # second transaction of run(): the pre-dispatch guard
             assert w.store.state.jobs[job_id].state == "dispatch_pending"
-            assert pay(w, "evt_1", 2_500_000, now) == "applied"
+            if change in ("paid", "partial"):
+                assert pay(w, "evt_1", 2_500_000 if change == "paid" else 1_000_000, now) == "applied"
+            else:
+                with real() as current:
+                    connection = current.connections[current.assignments[w.assignment].connection_id]
+                    if change == "recipient":
+                        current.clients["cl_atlas"].email = "new@example.org"
+                    elif change == "sender":
+                        connection.sender = "new@example.org"
+                    elif change == "token":
+                        connection.token_ref = "new-mailbox-reference"
+                    elif change == "approval":
+                        current.memberships[:] = [m for m in current.memberships if m.user_id != OWNER]
         with real() as s:
             yield s
     w.store.transaction = hooked  # type: ignore[method-assign]
@@ -371,3 +384,18 @@ def test_send_guard_blocks_paid_invoice_even_if_workflow_still_active() -> None:
         job = next(j for j in s.jobs.values() if j.step_index == 0)
         assert s.assignments[w.assignment].status == "active"
         assert w.engine._hard_block(s, job, manila(2027, 1, 17, 9), send=True) == "invoice paid"
+
+
+@pytest.mark.parametrize("retry", [False, True])
+def test_dispatch_rechecks_local_quiet_time_on_every_attempt(retry: bool) -> None:
+    from services.api.automation import QuietHours
+
+    rule = example_rule()
+    policy = rule.policy.model_copy(update={"quiet_hours": QuietHours(start="10:00", end="08:00")})
+    w = build(rule.model_copy(update={"policy": policy}))
+    if retry:
+        w.mail.script = [Transient("429", 120)]
+        assert w.engine.run_due("w1", manila(2027, 1, 17, 9, 59)) == ["retry_scheduled"]
+    assert w.engine.run_due("w1", manila(2027, 1, 17, 11)) == ["skipped"]
+    assert not sent_actions(w)
+    assert "quiet hours" in next(j.reason for j in w.store.state.jobs.values() if j.step_index == 0)

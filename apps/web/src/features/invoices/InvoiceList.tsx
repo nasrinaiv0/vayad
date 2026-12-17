@@ -3,7 +3,7 @@ import type {User} from '@supabase/supabase-js';
 import {Archive, ArchiveRestore, ArrowDownUp, ChevronDown, Copy, EllipsisVertical, Eye, FileText, Plus, Share2} from 'lucide-react';
 import {EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, SearchField, Segmented} from '../../components/ui/primitives';
 import {addDays, type Draft} from '../../lib/draft';
-import {draftFailure, loadLatestDraft} from '../../lib/cloudDrafts';
+import {draftFailure, loadListedDraft} from '../../lib/cloudDrafts';
 import {displayLocale} from '../../lib/preferences';
 import {formatDate, formatMinor, minorToDecimal} from '../../lib/format';
 import {useMediaQuery, WIDE} from '../../lib/media';
@@ -74,15 +74,18 @@ interface SavedProps {user: User; onOpenSaved: (draft: SavedDraft, complete: Dra
 
 function SavedDrafts(props: SavedProps) {
   const [folder, setFolder] = useState<DraftFolder>('active');
+  const [moving, setMoving] = useState(false);
   return <section className="card list-card draft-folders" aria-labelledby="saved-title">
     <h2 id="saved-title" className="block-title">Saved private drafts</h2>
-    <Segmented<DraftFolder> label="Saved draft folder" value={folder} onChange={setFolder}
+    <Segmented<DraftFolder> label="Saved draft folder" disabled={moving} value={folder} onChange={setFolder}
       options={[{value:'active',label:'Active'},{value:'archived',label:'Archived'}]}/>
-    <SavedDraftRows key={folder} folder={folder} {...props}/>
+    <SavedDraftRows key={folder} folder={folder} moving={moving} setMoving={setMoving} {...props}/>
   </section>;
 }
 
-function SavedDraftRows({user, onOpenSaved, folder}: SavedProps & {folder: DraftFolder}) {
+function SavedDraftRows({user, onOpenSaved, folder, moving, setMoving}: SavedProps & {
+  folder: DraftFolder; moving: boolean; setMoving: (value:boolean)=>void;
+}) {
   const {capabilities, state, retry} = useWorkspaceData();
   const archived = folder === 'archived';
   const toast = useToast();
@@ -91,7 +94,7 @@ function SavedDraftRows({user, onOpenSaved, folder}: SavedProps & {folder: Draft
   const [pages, setPages] = useState(1);
   const saved = useSavedDrafts(capabilities ? user : null, refresh, completeEnabled, pages, folder);
   const [opening, setOpening] = useState(false);
-  const [moving, setMoving] = useState(false);
+  const [showEarlier, setShowEarlier] = useState(archived);
   const [message, setMessage] = useState('');
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), [user.id]);
@@ -107,7 +110,12 @@ function SavedDraftRows({user, onOpenSaved, folder}: SavedProps & {folder: Draft
       toast(archived ? 'Draft restored' : 'Draft archived. Schedules stay unchanged.');
       setRefresh(n => n + 1);
     } catch {
-      if (!controller.signal.aborted) setMessage(archived ? 'Could not restore this draft. Try again.' : 'Could not archive this draft. Try again.');
+      if (!controller.signal.aborted) {
+        // A write may have committed before its response was lost. Re-read the
+        // source folder rather than asking the customer to repeat the write.
+        setMessage('We couldn’t confirm the move. Check the refreshed folders.');
+        setRefresh(n => n + 1);
+      }
     } finally {
       request.current = null;
       if (!controller.signal.aborted) setMoving(false);
@@ -121,7 +129,7 @@ function SavedDraftRows({user, onOpenSaved, folder}: SavedProps & {folder: Draft
     setOpening(true);
     setMessage('');
     try {
-      const complete = await loadLatestDraft(user.id, row.id, controller.signal);
+      const complete = await loadListedDraft(user.id, row.id, controller.signal);
       if (!controller.signal.aborted) onOpenSaved(row, complete);
     } catch (error) {
       if (!controller.signal.aborted) setMessage(draftFailure(error));
@@ -133,13 +141,19 @@ function SavedDraftRows({user, onOpenSaved, folder}: SavedProps & {folder: Draft
   if (!capabilities) return state.status === 'loading' ? <RowsSkeleton rows={2} shape="tile"/> :
     <ErrorState message="Could not verify private draft storage." onRetry={retry}/>;
   if (saved.status === 'idle') return null;
+  const hasEarlier = saved.status === 'ready' && saved.rows.some(row => row.earlier);
+  const visible = saved.status === 'ready' ? saved.rows.filter(row => showEarlier || !row.earlier) : [];
   return <div aria-busy={saved.status === 'loading' || moving}>
     {saved.status === 'loading' && <RowsSkeleton rows={2} shape="tile"/>}
     {saved.status === 'error' && <ErrorState message="Your saved drafts could not be loaded." onRetry={() => setRefresh(n => n + 1)}/>}
-    {saved.status === 'ready' && (saved.rows.length === 0 ? <p className="muted-note">{saved.hasMore ? 'No current drafts on this page.' : archived ? 'No archived drafts.' : 'No saved drafts yet.'}</p> :
-      <ul className="rows">{saved.rows.map(row => <li key={row.id} className="row-item"><button type="button" className="row" disabled={opening || moving} onClick={() => void open(row)}>
+    {!archived && hasEarlier && <button type="button" className="button secondary small" disabled={opening || moving}
+      aria-pressed={showEarlier} onClick={() => setShowEarlier(value => !value)}>
+      {showEarlier ? 'Hide earlier revisions' : 'Show earlier revisions'}
+    </button>}
+    {saved.status === 'ready' && (visible.length === 0 ? <p className="muted-note">{saved.hasMore || hasEarlier ? 'No current drafts on this page.' : archived ? 'No archived drafts.' : 'No saved drafts yet.'}</p> :
+      <ul className="rows">{visible.map(row => <li key={row.id} className="row-item"><button type="button" className="row" disabled={opening || moving} onClick={() => void open(row)}>
         <span className="row-icon"><Icon as={FileText} size={18}/></span>
-        <span className="row-main"><strong>{row.currency} draft · {row.items.length} {row.items.length === 1 ? 'item' : 'items'}</strong><small>{new Date(row.created_at).toLocaleString(displayLocale())}{row.complete ? '' : ' · Incomplete legacy record'}</small></span>
+        <span className="row-main"><strong>{row.currency} draft · {row.items.length} {row.items.length === 1 ? 'item' : 'items'}</strong><small>{new Date(row.created_at).toLocaleString(displayLocale())}{row.earlier ? ' · Earlier revision · Opens as a copy' : row.complete ? '' : ' · Incomplete legacy record'}</small></span>
       </button>
         <button type="button" className="icon-button" title={archived ? 'Restore draft' : 'Archive draft'}
           aria-label={`${archived ? 'Restore' : 'Archive'} draft in ${row.currency} from ${new Date(row.created_at).toLocaleString(displayLocale())}`}

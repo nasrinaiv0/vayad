@@ -7,10 +7,10 @@ import {Badge, ErrorState, Icon, Toggle} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {usePlanRequest} from '../../lib/planRequest';
 import {useWorkspaceData} from '../../lib/workspace';
-import {ACTIONS} from './ruleModel';
+import {ACTIONS, describeCondition} from './ruleModel';
 import {ZONES} from './AutomationStudio';
 import {PreviewPanels, SCENARIOS, useWorkflowPreview, type Outcome, type Scenario} from './WorkflowPreview';
-import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, memberships, message,
+import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, memberships, message, missingChoices,
   type Choice, type Membership, type Options, type Rule, type Scope, type Workflow} from './collection';
 import {ClientHistory, Matches, SavedWorkflows} from './WorkspaceControls';
 
@@ -58,6 +58,7 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   const [dirty,setDirty] = useState(false);
   const [editing,edit] = useState<Node>();
   const [options,setOptions] = useState<Options>(emptyOptions);
+  const [savedSelection,setSavedSelection] = useState<Workflow|null>(null);
   const [failure,setFailure] = useState('');
   const [attempt,retry] = useState(0);
   const writable = !member || member.manage;
@@ -69,11 +70,12 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
     if (!member) return;
     const controller = new AbortController();
     setFailure('');
-    loadOptions(member, controller.signal, sandbox).then(rows => {if (!controller.signal.aborted) setOptions(rows);})
+    loadOptions(member, controller.signal, sandbox, savedSelection?.scope??emptyScope, savedSelection?.connection_id??null).then(rows => {if (!controller.signal.aborted) setOptions(rows);})
       .catch(e=>{if (!controller.signal.aborted) setFailure(message(e));});
     return () => controller.abort();
-  },[member,attempt,sandbox]);
+  },[member,attempt,sandbox,savedSelection]);
   const load = (record:Workflow|null) => {
+    setSavedSelection(record);
     update(record ? {rule:record.rule,scope:record.scope,connection_id:record.connection_id} :
       {rule:template,scope:emptyScope,connection_id:null});
     setDirty(false);
@@ -118,7 +120,7 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
         </details>
       </section>
       {member?.manage && <MailPrompt member={member}/>}
-      {member?.manage && sandbox && <SavedWorkflows onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
+      {member?.manage && sandbox && <SavedWorkflows options={options} onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
       {member?.manage && <Matches member={member} scope={scope} zone={rule.timezone} key={JSON.stringify(scope)+rule.timezone}/>}
       <PreviewPanels group preview={preview}/>
       {!member && <p className="fine-print">Choose a business workspace to check eligible invoices. Live sending is unavailable.</p>}
@@ -162,8 +164,11 @@ function OutcomeTest({path,scenario,close,apply}:{
 }
 
 function Selector({label,choices,selected,change}:{label:string;choices:Choice[];selected:string[];change:(ids:string[])=>void}) {
-  if (!choices.length) return <p className="fine-print">No {label.toLowerCase()} available here.</p>;
+  const unavailable=missingChoices(choices,selected);
+  if (!choices.length && !unavailable.length) return <p className="fine-print">No {label.toLowerCase()} available here.</p>;
   return <fieldset className="scope-list"><legend>{label}</legend>
+    {unavailable.map(id=><label key={id}><input type="checkbox" checked
+      onChange={()=>change(selected.filter(key=>key!==id))}/>Unavailable · {id.slice(-8)}</label>)}
     {choices.map(c=><label key={c.id}><input type="checkbox" checked={selected.includes(c.id)}
       disabled={selected.length>=100 && !selected.includes(c.id)}
       onChange={e=>change(e.target.checked?[...selected,c.id]:selected.filter(id=>id!==c.id))}/>{c.name}</label>)}
@@ -228,14 +233,16 @@ function NodeEditor({item,draft,options,member,close,save}:{
             <p>{timing[index]} · {rule.timezone}. Payment stops reminders.</p>
             <label className="field">Local time<input required type="time" value={step.schedule.local_time} onChange={e=>setStep({schedule:{...step.schedule,local_time:e.target.value}})}/></label>
           </>}
-          {step.clauses?.map((clause,n)=><label className="field" key={n}>{step.clauses?.length===1?'If payment is still due':'Action for condition '+(n+1)}
+          {step.clauses?.map((clause,n)=><label className="field" key={n}>{describeCondition(clause.when)}
             <select value={clause.then} onChange={e=>setStep({clauses:(step.clauses??[]).map((c,i)=>i===n?{...c,then:ACTIONS.find(a=>a.value===e.target.value)!.value}:c)})}>
               {ACTIONS.map(a=><option key={a.value} value={a.value}>{a.label}</option>)}
             </select></label>)}
           <label className="field">If there’s no match<select value={step.otherwise} onChange={e=>setStep({otherwise:ACTIONS.find(a=>a.value===e.target.value)!.value})}>
             {ACTIONS.filter(a=>!a.value.startsWith('send_') || a.value===step.otherwise).map(a=><option key={a.value} value={a.value}>{a.label}</option>)}
           </select></label>
-          {!!options.connections.length && <label className="field">Test sender for this workflow<select value={value.connection_id??''} onChange={e=>setValue({...value,connection_id:e.target.value||null})}>
+          {(!!options.connections.length || !!value.connection_id) && <label className="field">Test sender for this workflow<select value={value.connection_id??''} onChange={e=>setValue({...value,connection_id:e.target.value||null})}>
+            {value.connection_id && !options.connections.some(c=>c.id===value.connection_id) &&
+              <option value={value.connection_id} disabled>Unavailable sender</option>}
             <option value="">No connected sender</option>{options.connections.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
           </select></label>}
         </>}

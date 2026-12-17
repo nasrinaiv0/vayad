@@ -160,3 +160,12 @@ def test_capability_check_separates_unconfirmed_session_from_rejection(
     body = {"currency": "PHP", "items": [{"description": "Test", "quantity": "2", "unit_price": "1.25"}]}
     totals = client.post("/api/v1/draft/invoice-totals", headers=headers, json=body)
     assert totals.status_code == expected and "total" not in totals.json()
+    for path in ("/api/v1/automation/group-collection/template", "/api/v1/personal/summary",
+                 "/api/v1/personal/drafts/11111111-1111-4111-8111-111111111111",
+                 "/api/v1/mail/connections", "/api/v1/automation/group-collection/workflows"):
+        private_response = client.get(path, headers=headers)
+        assert private_response.status_code == expected, path
+        if expected == 503:
+            assert private_response.headers["retry-after"] == "15"
+    catalog = client.get("/api/v1/templates", headers=headers)
+    assert catalog.status_code == 200 and not any(item["can_apply"] for item in catalog.json()["templates"])

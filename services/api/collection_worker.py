@@ -12,7 +12,15 @@ from zoneinfo import ZoneInfo
 import psycopg
 from pydantic import AwareDatetime, Strict
 
-from .automation import SEND_ACTIONS, Facts, RuleDefinition, choose, missed_run, schedule
+from .automation import (
+    SEND_ACTIONS,
+    Facts,
+    RuleDefinition,
+    choose,
+    delivery_block,
+    missed_run,
+    schedule,
+)
 from .collection_decisions import payment_complete, response_reason
 from .database import set_worker_role, validate_database_url, verify_worker_login
 from .domain import IsoDate, StrictModel
@@ -92,15 +100,16 @@ def decide(job: DecisionInput) -> tuple[str, str]:
     if action in SEND_ACTIONS:
         if payment_complete(facts):
             return "stop", branch
-        if (response_reason(facts) or job.recipient_valid is False or not job.connection_healthy
+        if (delivery_block(job.at, rule) or response_reason(facts) or job.recipient_valid is False or not job.connection_healthy
                 or job.sends_so_far >= rule.policy.max_sends):
             return "request_review", branch
     return action, branch
 
 
 def open_item(job: DecisionInput) -> bool:
-    """Never label a recorded response as a missed reply."""
-    return job.disputed or job.payment_pending or job.proof_pending or job.reply_observed
+    """Do not infer a missed reply from a response or a known delivery barrier."""
+    return (job.disputed or job.payment_pending or job.proof_pending or job.reply_observed
+            or job.recipient_valid is False or not job.connection_healthy)
 
 
 def run_batch(db: psycopg.Connection[tuple[object, ...]]) -> dict[str, int]:

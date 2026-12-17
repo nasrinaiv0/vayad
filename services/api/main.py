@@ -354,7 +354,8 @@ def preview_schedule(body: SchedulePreviewRequest) -> SchedulePreview:
                        approved_at=body.approved_at)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    simulation = simulate_steps(body.rule, body.facts, occurrences=occ, due=body.due_date) if body.facts else None
+    simulation = simulate_steps(body.rule, body.facts, occurrences=occ, due=body.due_date,
+                                approved_at=body.approved_at) if body.facts else None
     return SchedulePreview(digest=body.rule.digest(), occurrences=occ, simulation=simulation)
 
 

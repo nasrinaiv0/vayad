@@ -16,8 +16,15 @@ final class DraftArchiveTests: XCTestCase {
             XCTAssertTrue(path.contains("archive:invoice_draft_archive(draft_id)"))
             XCTAssertTrue(path.contains("&owner_id=eq." + owner.uuidString.lowercased()))
             XCTAssertTrue(path.contains(folder == .active ? "&archive=is.null&" : "&archive=not.is.null&"))
-            XCTAssertTrue(path.hasSuffix("order=created_at.desc,id.desc&limit=50"))
+            XCTAssertTrue(path.hasSuffix("order=created_at.desc,id.desc&limit=51"))
         }
+    }
+
+    func testOlderRevisionsKeepOwnerAndFolder() {
+        let path = DraftFolder.archived.listPath(owner:owner, offset:50)
+        XCTAssertTrue(path.contains("owner_id=eq." + owner.uuidString.lowercased()))
+        XCTAssertTrue(path.contains("&archive=not.is.null&"))
+        XCTAssertTrue(path.hasSuffix("&limit=51&offset=50"))
     }
 
     func testArchivingWritesOnlyTheRevisionIdentifier() throws {

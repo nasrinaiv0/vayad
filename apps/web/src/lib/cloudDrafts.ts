@@ -82,13 +82,29 @@ function draftPath(id: string): string {
   return '/api/v1/personal/drafts/' + id;
 }
 
+function readRevision(owner: string, id: string, signal: AbortSignal) {
+  return personalRequest(owner, draftPath(id), 'GET',
+    (value): value is Read => isComplete(value) || (isObject(value) && value.status === 'legacy'), signal);
+}
+
+/** An old revision opens as a new device copy. A later save cannot amend its original chain. */
+export async function loadListedDraft(owner: string, id: string, signal: AbortSignal): Promise<Draft | null> {
+  const result = await readRevision(owner, id, signal);
+  if (result.status === 'legacy') return null;
+  const draft = await restoreComplete(id, result);
+  if (result.next_draft_id) {
+    delete draft.cloud;
+    draft.draftOrigin = crypto.randomUUID();
+  }
+  return draft;
+}
+
 export async function loadLatestDraft(owner: string, id: string, signal: AbortSignal): Promise<Draft | null> {
   const visited = new Set<string>();
   let current = id;
   while (!visited.has(current) && visited.size < 100) {
     visited.add(current);
-    const result = await personalRequest(owner, draftPath(current), 'GET',
-      (value): value is Read => isComplete(value) || (isObject(value) && value.status === 'legacy'), signal);
+    const result = await readRevision(owner, current, signal);
     if (result.status === 'legacy') {
       if (current === id) return null;
       break;

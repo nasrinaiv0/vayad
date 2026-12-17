@@ -157,10 +157,11 @@ struct AccountService: Sendable {
 enum DraftFolder: Hashable, Sendable {
     case active, archived
 
-    func listPath(owner: UUID) -> String {
+    func listPath(owner: UUID, offset: Int = 0) -> String {
         let filter = self == .active ? "is.null" : "not.is.null"
         return "/rest/v1/invoice_drafts?select=id,currency,created_at,items,archive:invoice_draft_archive(draft_id)" +
-            "&owner_id=eq.\(owner.uuidString.lowercased())&archive=\(filter)&order=created_at.desc,id.desc&limit=50"
+            "&owner_id=eq.\(owner.uuidString.lowercased())&archive=\(filter)&order=created_at.desc,id.desc&limit=51" +
+            (offset > 0 ? "&offset=\(offset)" : "")
     }
 }
 
