@@ -1,6 +1,8 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import type {components} from '../schema';
 import {ApiError, isAbort, isObject} from './api';
+import {localEstimate} from './localEstimate';
+import {LOCAL_CLEAR, LOCAL_OWNER, localGeneration, useWorkspaceData} from './workspace';
 import {usePlanRequest} from './planRequest';
 import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
 import {isDraftLogo} from './draftLogo';
@@ -217,11 +219,13 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   // is still waiting is finished, never dropped, when the page hides or the provider unmounts, so
   // an edit made just before a reload, tab close or workspace switch is kept.
   const pending = useRef<{owner: string; draft: Draft} | null>(null);
+  const generation=useRef(owner===LOCAL_OWNER ? localGeneration() : null);
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
     const write = pending.current;
     if (!write) return;
     pending.current = null;
+    if (write.owner===LOCAL_OWNER && generation.current!==localGeneration()) return;
     try {
       localStorage.setItem(storageKey(write.owner), JSON.stringify(write.draft));
       setSaveState('saved');
@@ -312,6 +316,10 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       localStorage.removeItem(senderKey(owner));
       localStorage.removeItem(logoKey(owner));
       localStorage.removeItem(contactsKey(owner));
+      if(owner===LOCAL_OWNER) {
+        generation.current=crypto.randomUUID();
+        localStorage.setItem(LOCAL_CLEAR,generation.current);
+      }
       setDraftSender('');
       setDraftLogo('');
       setSaveState('idle');
@@ -382,15 +390,25 @@ export function draftPayload(draft: Draft) {
   };
 }
 
-/** Totals are always computed by the Python API; the browser never does financial math. */
+/** Authenticated workspaces always require the API, including after failures. */
 export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => void} {
   const request = usePlanRequest();
-  const [state, setState] = useState<TotalsState>({status: 'loading'});
+  const {local} = useWorkspaceData();
+  const [answer, setAnswer] = useState<{payload:string; state:TotalsState}>();
   const [attempt, setAttempt] = useState(0);
-  const payload = useMemo(() => JSON.stringify(draftPayload(draft)), [draft]);
+  const input = useMemo(() => draftPayload(draft), [draft]);
+  const payload = JSON.stringify(input);
+  const guest=useMemo<TotalsState|null>(() => {
+    if (!local) return null;
+    const totals=localEstimate(input,currencyDigits(input.currency));
+    return totals ? {status:'ready',totals} :
+      {status:'invalid',message:'Check quantities, currency precision, discounts and tax rates.'};
+  },[input,local]);
 
   useEffect(() => {
+    if (local) return;
     const controller = new AbortController();
+    const setState=(state:TotalsState)=>setAnswer({payload,state});
     setState({status: 'loading'});
     const body: unknown = JSON.parse(payload);
     const count = draft.lines.length;
@@ -408,7 +426,9 @@ export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => 
     }, 300);
     return () => { window.clearTimeout(timer); controller.abort(); };
     // `payload` captures every input that affects totals.
-  }, [payload, attempt, request]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [payload, attempt, request, local]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // An old response cannot authorize review of newly edited values, even for one paint.
+  const state:TotalsState=guest ?? (answer?.payload===payload ? answer.state : {status:'loading'});
   return {state, retry: useCallback(() => setAttempt(n => n + 1), [])};
 }

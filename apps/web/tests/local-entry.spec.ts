@@ -14,7 +14,7 @@ test('local draft survives reload and browser back, with no private, fixture or 
   const unexpected:string[]=[];
   page.on('request',req=>{
     const url=new URL(req.url());
-    if(url.host.includes('supabase') || (url.pathname.startsWith('/api/') && url.pathname !== '/api/v1/draft/invoice-totals')) unexpected.push(url.pathname);
+    if(url.host.includes('supabase') || url.pathname.startsWith('/api/')) unexpected.push(url.pathname);
   });
   await page.addInitScript(()=>localStorage.setItem('vayad.draft.11111111-1111-4111-8111-111111111111','private'));
   await arrive(page);
@@ -158,4 +158,40 @@ test('local designs lead with the usable invoice and automation demonstrates all
   await action(page,'Pause automation animation').click();
   await expect(action(page,'Play automation animation')).toBeVisible();
   await expect(action(page,'Compare plans')).toBeVisible();
+});
+
+test('local settings, download and clear are isolated from accounts and other open tabs',async ({page,context})=>{
+  const privateKey='vayad.draft.11111111-1111-4111-8111-111111111111';
+  const requests:string[]=[];
+  context.on('request',req=>{if(/\/api\/v1|supabase\.co/.test(req.url()))requests.push(new URL(req.url()).pathname);});
+  await arrive(page);
+  await page.evaluate(key=>localStorage.setItem(key,'never-export-me'),privateKey);
+  await action(page,'Create an invoice').click();
+  await setDetails(page,{client:'Guest in this browser'});
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toContain('Guest in this browser');
+  const tab=await context.newPage();
+  await tab.goto('http://127.0.0.1:4174/#local/invoices/new');
+  await expect(tab.locator('.bill-to')).toContainText('Guest in this browser');
+  await action(page,'Settings').click();
+  for(const label of ['Two-factor authentication','Active sessions','Profile','Delete Account','Plan & Usage']){
+    await expect(page.getByRole('button',{name:label,exact:true})).toHaveCount(0);
+  }
+  await page.getByRole('button',{name:/Data & storage/i}).click();
+  await expect(page.getByText('Synchronization',{exact:true})).toHaveCount(0);
+  const pending=page.waitForEvent('download');
+  await action(page,'Export device data').click();
+  const download=await pending;
+  const text=await (await download.createReadStream()).toArray();
+  const contents=Buffer.concat(text).toString('utf8');
+  expect(contents).toContain('Guest in this browser');
+  expect(contents).not.toContain('never-export-me');
+  await action(page,'Clear data on this device').click();
+  await page.getByRole('dialog').getByRole('button',{name:'Clear',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:/cleared/})).toBeVisible();
+  await expect(tab.locator('.bill-to')).not.toContainText('Guest in this browser');
+  expect(await page.evaluate(key=>localStorage.getItem(key),privateKey)).toBe('never-export-me');
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBeNull();
+  await page.goto('/#local/settings/delete');
+  await expect(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible();
+  expect(requests).toEqual([]);
 });

@@ -38,6 +38,9 @@ const groupId = (title: string) => 'settings-' + title.toLowerCase().replace(/[^
 
 type HelpPreferences = {allowHelp:boolean;setAllowHelp:(state:boolean)=>void};
 
+const localPanels=new Set(['appearance','language-region','invoice-defaults','privacy','data','help-about',
+  'terms-of-service','privacy-policy','retention']);
+
 export function Settings({allowHelp, setAllowHelp, section, user, demoActive, draftOwner, recurringSourceId, onOpen, onExit, onSignIn}: HelpPreferences & {
   section: string | null; user: User | null; demoActive: boolean; draftOwner: string;
   recurringSourceId?: string | undefined;
@@ -45,10 +48,12 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
 }) {
   const [query, setQuery] = useState('');
   const paid = useSubscription();
+  const {local}=useWorkspaceData();
   const requested = section === 'lock' || section === 'biometric' ? 'privacy' : isPanel(section) ? section : null;
   // Merged pages keep working: the old id opens its parent and scrolls to the matching block.
   const alias = requested ? PANEL_ALIAS[requested] : undefined;
-  const panel = alias?.panel ?? requested;
+  const target=alias?.panel ?? requested;
+  const panel=local && target && !localPanels.has(target) ? null : target;
   const anchor = alias?.anchor;
   useEffect(() => {
     if (!anchor) return;
@@ -56,7 +61,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
     heading?.scrollIntoView({block: 'start'});
     heading?.focus({preventScroll: true});
   }, [anchor, panel]);
-  const unavailable = SETTING_ROWS.find(row => row.id === section && row.kind.type === 'soon');
+  const unavailable = local ? undefined : SETTING_ROWS.find(row => row.id === section && row.kind.type === 'soon');
   const parent = panel ? PANEL_PARENT[panel] : undefined;
   const source = previousView();
   const backLabel = source && source !== 'settings' ? 'Back to ' + source.replace('-', ' ')
@@ -81,7 +86,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
     .filter(([key]) => isPanel(key) && (paid || !requiresSubscription(key)) && PANEL_TITLE[key].toLocaleLowerCase().includes(term))
     .map(([, alias]) => alias.panel));
   const sections = SETTINGS.map(group => ({...group, rows: group.rows.filter(row =>
-    (paid || !requiresSubscription(row.id)) && (!term || (row.kind.type === 'panel' && matchingAliases.has(row.kind.panel))
+    (!local || localPanels.has(row.id)) && (paid || !requiresSubscription(row.id)) && (!term || (row.kind.type === 'panel' && matchingAliases.has(row.kind.panel))
       || [group.title, row.label, row.keywords].join(' ').toLocaleLowerCase().includes(term)))}))
     .filter(group => group.rows.length);
   return <section className="settings settings-index" aria-labelledby="settings-title">
@@ -136,7 +141,7 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
   id: PanelId; user: User | null; demoActive: boolean; draftOwner: string; onOpen: (route: Route) => void; onSignIn: () => void;
   recurringSourceId?: string | undefined;
 }) {
-  const {capabilities} = useWorkspaceData();
+  const {capabilities,local} = useWorkspaceData();
   const paid = useSubscription();
   switch (id) {
     case 'appearance': return <AppearancePanel/>;
@@ -156,7 +161,12 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
       [['Current plan',paid?'Premium':'Free'],['Accounts on this device',paid?'Up to 3':'1'],['Invoices',paid?'Download and share':'Download only'],['Storage',paid?'Device and cloud':'Device only']]}/>
       <div className="card panel-card"><h2>Vayad Premium</h2><p>Preview invoice designs and explore the planned features. No purchase is available.</p>
         <div className="button-row"><button type="button" className="button primary" onClick={() => onOpen({view: 'premium'})}>See Vayad Premium</button></div></div></>;
-    case 'privacy': return !paid ? <><Info rows={[['Storage','Drafts and contacts are cleared when you log out.'],['Local weather','Optional until reload or logout.']]} />
+    case 'privacy': return local ? <div className="panel-stack">
+      <Info rows={[['Local mode','Drafts and contacts are saved in this browser. Anyone who uses it can view them.'],
+        ['Your account','Signing in opens a separate workspace. Local records stay on this device.']]}/>
+      <button className="button secondary" onClick={()=>onOpen({view:'settings',section:'data'})}>Manage local data</button>
+      <button className="button secondary" onClick={()=>onOpen({view:'settings',section:'privacy-policy'})}>Privacy Policy</button>
+    </div> : !paid ? <><Info rows={[['Storage','Drafts and contacts are cleared when you log out.'],['Local weather','Optional until reload or logout.']]} />
       <PrivacyRequests user={user} onSignIn={onSignIn}/>
       {capabilities?.draft_privacy_configured && <PersonalExport key={user?.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/>}</> : <div className="panel-stack">
       <Info rows={[["Cloud records", "Restricted to your authorized workspace"], ["Drafts on this device", "Stored in this browser for your current account"], ["AI data sharing", allowHelp?"Preset help questions only":"Off"]]}/>

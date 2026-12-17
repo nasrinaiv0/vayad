@@ -579,3 +579,7 @@ Codex implemented the three-action landing screen, responsive header, animated i
 ## 17 December 2026 — Reversals and recipient verification
 
 The independent PR #34 recheck by Codex pr34_review found two additional defects in db7f02fc. Codex corrected stale sandbox recipient or sender readiness after failed lookups and stopped payment acknowledgments after refunds and disputes. Cases failed before each fix. With these changes 380 API tests, 11 group browser cases, TypeScript, Ruff and mypy passed. The independent reviewer accepted gated source integration with these changes. No live dispatch is authorized.
+
+## 17 December 2026 — Local-only estimate and storage checks
+
+Codex integrated the reviewed PR #34 follow-up ca15a96. Account calculations still use the verified service. Signed-out local mode maintains a separate device draft and renders a provisional, display-only estimate. It cannot authorize a save, generate a PDF, issue an invoice, send mail or collect money. The Python contract test compares the BigInt presentation to Decimal output across all 165 supported currency precisions, including invalid and inclusive-tax inputs. Device exports and deletion are scoped by owner. A generation marker clears other local tabs and invalidates pending saves. Local Settings omit account actions. TypeScript, the calculation contract test and 44 browser cases passed.

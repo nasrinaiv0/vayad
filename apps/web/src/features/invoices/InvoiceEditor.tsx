@@ -162,7 +162,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
             {ready && !/^0(\.0+)?$/.test(ready.discount_total) && <div><dt>Discounts</dt><dd>−{money(ready.discount_total)}</dd></div>}
             {inclusive && <div><dt>Subtotal before tax</dt><dd>{money(ready?.taxable_total)}</dd></div>}
             <div><dt>{inclusive ? 'Tax (included where marked)' : 'Tax'}</dt><dd className={zeroTax ? 'tone-warning' : undefined}>{ready ? (zeroTax ? 'Not configured' : money(ready.tax_total)) : '—'}</dd></div>
-            <div className="summary-total"><dt>Draft total</dt><dd data-testid="quote-total" aria-live="polite">{ready ? money(ready.total) : totals.status === 'loading' ? 'Calculating…' : 'Not calculated'}</dd></div>
+            <div className="summary-total"><dt>{local ? 'Local estimate' : 'Draft total'}</dt><dd data-testid="quote-total" aria-live="polite">{ready ? money(ready.total) : totals.status === 'loading' ? 'Calculating…' : 'Not calculated'}</dd></div>
           </dl>
           {totals.status === 'invalid' && <p role="alert" className="inline-error">{totals.message}</p>}
           {totals.status === 'error' && <p role="alert" className="inline-error">{totals.message} <button type="button" className="link-button" onClick={retry}>Retry</button></p>}
@@ -173,7 +173,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
         <button type="button" className="button primary block" disabled={!ready} onClick={() => setReview(true)}>{local ? 'Review draft' : 'Review & finalize'}</button>
         {paid && user && draft.cloud && capabilities?.draft_privacy_configured === true && !ready &&
           <button type="button" className="button secondary block" onClick={() => setReview(true)}>Manage saved draft</button>}
-        <p className="fine-print">{local ? 'Vayad calculates totals online. Anyone using this browser can open this draft.' : 'Draft estimate only. Vayad calculates totals online.'}</p>
+        <p className="fine-print">{local ? 'Local estimate. Anyone using this browser can open this draft.' : 'Draft estimate only. Vayad calculates totals online.'}</p>
       </div>
 
       <aside className="editor-preview desk-only-block" aria-label="Live preview">

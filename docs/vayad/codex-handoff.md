@@ -362,3 +362,7 @@ Codex owns the landing, device, invoice editor and shared shell changes on codex
 ## 17 December 2026 — Reversals and recipient verification
 
 The approved selection must match the latest lookup for its workspace, revision and sandbox. Changes are in GroupCollection, WorkspaceControls and engine.py. Recheck exact-head CI on PR #34. Preserve verified identity, worker grants, device testing and separate rollout approvals.
+
+## 17 December 2026 — Local-only estimate and storage checks
+
+Codex owns local-entry work in apps/web/src/lib, Settings and InvoiceEditor, tested by local-entry.spec.ts and test_local_estimate.py. Verify the new policy, access and deletion pages, native entry and account gating before a release. Online totals remain authoritative and must never fall back to the display-only estimate.

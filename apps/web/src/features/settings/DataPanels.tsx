@@ -16,7 +16,8 @@ import {Block, Info} from './SettingsParts';
 export function Storage({owner}: {owner: string}) {
   const keys = deviceKeysFor(owner);
   const bytes = keys.reduce((n, k) => n + (localStorage.getItem(k)?.length ?? 0) * 2, 0);
-  const note = 'Only records for this workspace are shown. Business details may include bank information. Your draft, contacts and business details are removed when you sign out. Preferences stay on this device.';
+  const {local}=useWorkspaceData();
+  const note = local ? 'This browser holds the local draft and contacts. Signing in does not move or delete them.' : 'Only records for this workspace are shown. Business details may include bank information. Your draft, contacts and business details are removed when you sign out. Preferences stay on this device.';
   return <Info rows={[['Items stored', String(keys.length)], ['Approximate size', bytes < 1024 ? 'Less than 1 KB' : Math.round(bytes / 1024).toLocaleString() + ' KB'], ['Contents', 'Preferences, draft, contacts and business details']]} note={note}/>;
 }
 
@@ -194,8 +195,13 @@ export function ResetPreferences() {
 export function DataStorage({user, owner, onSignIn, onOpen, onClear}: {
   user: User | null; owner: string; onSignIn: () => void; onOpen: (route: Route) => void; onClear: () => void;
 }) {
-  const {capabilities} = useWorkspaceData();
+  const {capabilities,local} = useWorkspaceData();
   const paid = useSubscription();
+  if(local)return <div className="panel-stack">
+    <Block anchor="storage" title="Storage on this device" scope="device"><Storage owner={owner}/></Block>
+    <Block anchor="export" title="Export"><DeviceExport owner={owner}/></Block>
+    <Block anchor="clear" title="Clear records" scope="device"><ClearData onClear={onClear}/></Block>
+  </div>;
   return <div className="panel-stack">
     <Block anchor="sync" title="Synchronization" scope="account">
       <Info rows={[

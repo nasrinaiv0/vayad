@@ -64,6 +64,11 @@ export type WorkspaceState =
 
 // A separate storage namespace, never a Supabase identity or a sample workspace.
 export const LOCAL_OWNER = 'local-v1';
+// A random generation marker carries no draft data. Clearing never broadcasts client information.
+export const LOCAL_CLEAR = 'vayad.local-cleared';
+export function localGeneration() {
+  try { return localStorage.getItem(LOCAL_CLEAR); } catch { return null; }
+}
 
 interface WorkspaceContextValue {
   local?: boolean;
@@ -80,7 +85,20 @@ const localWorkspace: WorkspaceContextValue = {
 };
 
 export function LocalWorkspaceProvider({children}: {children: ReactNode}) {
-  return <WorkspaceContext.Provider value={localWorkspace}>{children}</WorkspaceContext.Provider>;
+  const [generation,refresh]=useState(localGeneration);
+  useEffect(()=>{
+    const check=()=>refresh(localGeneration());
+    const changed=(event:StorageEvent)=>{
+      if(event.key===LOCAL_CLEAR || event.key===null)check();
+    };
+    window.addEventListener('storage',changed);
+    window.addEventListener('pageshow',check);
+    return ()=>{
+      window.removeEventListener('storage',changed);
+      window.removeEventListener('pageshow',check);
+    };
+  },[]);
+  return <WorkspaceContext.Provider key={generation} value={localWorkspace}>{children}</WorkspaceContext.Provider>;
 }
 
 export function WorkspaceDataProvider({owner,children}: {owner:string|null;children: ReactNode}) {
