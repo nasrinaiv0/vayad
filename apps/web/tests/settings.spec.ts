@@ -125,9 +125,9 @@ test('service and connection settings distinguish unavailable providers from a f
 test('invoice history preferences control the history and survive reload', async ({page}) => {
   await page.goto('/#settings/range');
   await page.getByRole('radio', {name: 'Last 30 days'}).click();
-  await page.goto('/#settings');
   await page.getByRole('switch', {name: 'Show outstanding balances'}).click();
   await expect(page.getByRole('switch', {name: 'Show outstanding balances'})).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('button', {name: 'Back to settings'}).click();
   await page.getByRole('button', {name: 'Close settings'}).click(); // Settings is full screen
   await page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Invoices'}).click();
   await expect(page.getByLabel('Invoice date range')).toHaveValue('30');

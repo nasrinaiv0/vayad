@@ -346,3 +346,7 @@ reserved content area.
 - `684868c`: onboarding slack under 600px height (CI 320x568 overflow) and dock tap feedback restored (not while sliding).
 - DeviceGate: decide the device slot only when capabilities are known. Before, a failed capabilities load counted as Free (paid second account saw "Free allows one account"), and a failed background refresh unmounted the open workspace (Boot, then possibly the limit screen). Now: a startup failure says the plan couldn't be checked (Try again); a refresh keeps the identity's last decision until the plan is known again; a real downgrade still re-decides. Test: `plans-and-device.spec.ts` (fails on the previous gate). Server enforcement unchanged.
 - MET Norway: browser requests are simple GETs (no custom headers), so the Origin header identifies the site, which their FAQ accepts. Open for Codex/owner: (1) a person must accept MET's Terms of Service; (2) in the Capacitor apps the Origin is localhost, not vayad.nasrinai.com, so native weather requests may not identify the app; (3) confirm attribution of MET data (CC BY 4.0) is sufficient via the Settings note.
+
+### Settings integration · 16 December 2026
+
+Codex reconciled PR #32 with #33, including weather, account limits, draft clearing and explicit subscription checks. Preserve legacy link targets, privacy access and disabled sending. Review the PR check results before source merge. Native visual acceptance and production promotion remain separate.

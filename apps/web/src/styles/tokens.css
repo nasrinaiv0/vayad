@@ -116,6 +116,7 @@
 }
 :root[data-text-size='large'] { font-size: 112.5%; }
 :root[data-text-size='larger'] { font-size: 125%; }
+:root[data-density='compact'] { --space-3: 8px; --space-4: 12px; --space-5: 18px; --space-6: 24px; }
 :root[data-font='system'] { --weight-body: 400; --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
 
 @media (prefers-contrast: more) {

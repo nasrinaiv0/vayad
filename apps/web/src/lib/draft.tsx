@@ -303,6 +303,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [owner]);
   const clearDeviceDraft = useCallback(({homeCurrency, paymentTermsDays}: DraftDefaults) => {
     window.clearTimeout(timer.current);
+    pending.current = null;
     const next = blankDraft(homeCurrency, paymentTermsDays);
     cleared.current = next;
     setDraft(next);

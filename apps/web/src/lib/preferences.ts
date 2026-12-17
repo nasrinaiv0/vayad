@@ -10,6 +10,9 @@ export type Corners = 'default' | 'squircle';
 export type InvoiceRange = 'all' | '30' | '90';
 /** 'nunito' is Vayad's default typeface; 'system' uses the device font. */
 export type DisplayFont = 'nunito' | 'system';
+export type Density = 'comfortable' | 'compact';
+/** 'auto' follows the formatting language; the others fix the order of day, month and year. */
+export type DateFormat = 'auto' | 'dmy' | 'mdy' | 'ymd';
 export const PAYMENT_TERMS = [7, 14, 30, 60] as const;
 
 export interface Preferences {
@@ -27,6 +30,10 @@ export interface Preferences {
   inAppAlerts: boolean;
   paymentReminders: boolean;
   showOutstanding: boolean;
+  /** Home follow-ups list overdue invoices. */
+  overdueAlerts: boolean;
+  density: Density;
+  dateFormat: DateFormat;
   corners: Corners;
   /** Startup animation when Vayad opens (once per browser session). */
   intro: boolean;
@@ -35,7 +42,8 @@ export interface Preferences {
   sounds: boolean;
 }
 
-const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', font: 'nunito', glass: true, refraction: 100, homeCurrency: 'PHP', country: 'PH', language: 'en', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, corners: 'default', intro: true, reduceMotion:false, sounds: true};
+const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', font: 'nunito', glass: true, refraction: 100, homeCurrency: 'PHP', country: 'PH', language: 'en', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, overdueAlerts: true, density: 'comfortable', dateFormat: 'auto', corners: 'default', intro: true, reduceMotion:false, sounds: true};
+export const PREFERENCE_DEFAULTS: Readonly<Preferences> = DEFAULTS;
 const THEME_KEY = 'vayad.appearance'; // kept from the previous release so saved themes survive
 const KEY = 'vayad.preferences';
 const listeners = new Set<() => void>();
@@ -64,6 +72,9 @@ function read(): Preferences {
         if (typeof s.inAppAlerts === 'boolean') result.inAppAlerts = s.inAppAlerts;
         if (typeof s.paymentReminders === 'boolean') result.paymentReminders = s.paymentReminders;
         if (typeof s.showOutstanding === 'boolean') result.showOutstanding = s.showOutstanding;
+        if (typeof s.overdueAlerts === 'boolean') result.overdueAlerts = s.overdueAlerts;
+        if (s.density === 'compact' || s.density === 'comfortable') result.density = s.density;
+        if (s.dateFormat === 'auto' || s.dateFormat === 'dmy' || s.dateFormat === 'mdy' || s.dateFormat === 'ymd') result.dateFormat = s.dateFormat;
         if (s.corners === 'squircle' || s.corners === 'default') result.corners = s.corners;
         if (typeof s.intro === 'boolean') result.intro = s.intro;
         if (typeof s.reduceMotion === 'boolean') result.reduceMotion = s.reduceMotion;
@@ -81,6 +92,10 @@ export function displayLocale(): string {
   return Intl.DateTimeFormat.supportedLocalesOf([
     `${snapshot.language}-${snapshot.country}`, snapshot.language, 'en-US',
   ])[0] ?? 'en-US';
+}
+
+export function displayDateFormat(): DateFormat {
+  return snapshot.dateFormat;
 }
 
 export function setPreference<K extends keyof Preferences>(key: K, value: Preferences[K]): void {
@@ -124,5 +139,6 @@ export function useApplyPreferences(): void {
     root.dataset.glass = prefs.glass ? 'on' : 'off';
     root.dataset.motion = prefs.reduceMotion ? 'reduce' : 'system';
     root.dataset.corners = prefs.corners;
-  }, [prefs.theme, prefs.textSize, prefs.font, prefs.glass, prefs.corners, prefs.reduceMotion]);
+    root.dataset.density = prefs.density;
+  }, [prefs.theme, prefs.textSize, prefs.font, prefs.glass, prefs.corners, prefs.reduceMotion, prefs.density]);
 }
