@@ -21,6 +21,14 @@ struct SignInView: View {
                     Text("Sign-in is unavailable right now.")
                     Button("Try again") { Task { await account.connect() } }
                     Link("Open Vayad on the web", destination:URL(string:"https://vayad.nasrinai.com/")!)
+                } else if account.needsPlan {
+                    if account.busy {
+                        Text("Checking your account…")
+                    } else {
+                        Button("Try again") { Task { await account.retryPlan() } }
+                            .buttonStyle(VayadActionStyle(primary:true))
+                        Button("Return to sign-in") { account.logout() }
+                    }
                 } else if account.needsFactor || account.codeEmail != nil {
                     Text(account.needsFactor ? "Enter your authenticator code" : "Enter the code sent to \(account.codeEmail ?? "")")
                     TextField("6-digit code", text:$code).textContentType(.oneTimeCode)

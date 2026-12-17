@@ -3,7 +3,7 @@ import {ArrowDown, ArrowUp, Volume2, VolumeX} from 'lucide-react';
 
 const instructions = {
   use: 'Choose business or personal use, then tap Continue.',
-  identity: 'Enter the name to print on invoices, then tap Continue.',
+  identity: 'Use the name clients will see.',
   contact: 'Add contact details or tap Continue to skip.',
   details: 'Add business details or tap Continue to skip.',
   payment: 'Payment details print on invoices. Tap Continue.',

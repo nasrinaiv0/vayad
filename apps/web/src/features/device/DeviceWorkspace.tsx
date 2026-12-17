@@ -15,7 +15,7 @@ export function PlanRequired({title,onCompare}:{title:string;onCompare:()=>void}
       <h2 id="locked-title">{title}</h2></div>
     {title === 'Automation' ? <>
       <AutomationFlight/>
-      <p>Schedule invoices and reminders with Premium.</p>
+      <p>Preview scheduled invoices and reminders.</p>
     </> : <p>Included in monthly and annual plans.</p>}
     <button type="button" className="button primary" onClick={onCompare}>Compare plans</button>
   </section>;

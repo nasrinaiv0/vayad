@@ -2330,6 +2330,8 @@ export interface components {
             digest: string;
             /** Occurrences */
             occurrences: components["schemas"]["Occurrence"][];
+            /** Simulation */
+            simulation?: components["schemas"]["SimulatedStep"][] | null;
         };
         /** SchedulePreviewRequest */
         SchedulePreviewRequest: {
@@ -2343,6 +2345,7 @@ export interface components {
              * Format: date
              */
             due_date: string;
+            facts?: components["schemas"]["ScenarioFacts"] | null;
             /**
              * Issue Date
              * Format: date
@@ -2456,8 +2459,17 @@ export interface components {
             blocked_by_safety: string | null;
             /** Branch */
             branch: string;
+            /**
+             * Path
+             * @enum {string}
+             */
+            path: "paid" | "review" | "outstanding";
+            /** Profile Checkpoint */
+            profile_checkpoint: (7 | 30) | null;
             /** Step */
             step: string;
+            /** Step Index */
+            step_index: number;
         };
         /** SimulationRequest */
         SimulationRequest: {
@@ -3196,6 +3208,20 @@ export interface operations {
                     "application/json": components["schemas"]["Capabilities"];
                 };
             };
+            /** @description Verified workspace session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session verification temporarily unavailable. Retry without discarding edits. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     demoWorkspace: {
@@ -3274,7 +3300,10 @@ export interface operations {
     invoiceTotals: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Use personal or the UUID of a workspace you belong to. */
+                "X-Vayad-Workspace": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3293,6 +3322,13 @@ export interface operations {
                     "application/json": components["schemas"]["InvoiceTotals"];
                 };
             };
+            /** @description Verified workspace session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3302,12 +3338,22 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Session verification temporarily unavailable. Retry without discarding edits. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     quoteDraft: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Use personal or the UUID of a workspace you belong to. */
+                "X-Vayad-Workspace": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3326,6 +3372,13 @@ export interface operations {
                     "application/json": components["schemas"]["QuoteResult"];
                 };
             };
+            /** @description Verified workspace session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3334,6 +3387,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Session verification temporarily unavailable. Retry without discarding edits. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

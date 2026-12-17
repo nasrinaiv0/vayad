@@ -1,6 +1,7 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import type {components} from '../schema';
-import {ApiError, isAbort, isObject, postJson} from './api';
+import {ApiError, isAbort, isObject} from './api';
+import {usePlanRequest} from './planRequest';
 import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
 import {isDraftLogo} from './draftLogo';
 import {profileKey} from './profile';
@@ -302,6 +303,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [owner]);
   const clearDeviceDraft = useCallback(({homeCurrency, paymentTermsDays}: DraftDefaults) => {
     window.clearTimeout(timer.current);
+    pending.current = null;
     const next = blankDraft(homeCurrency, paymentTermsDays);
     cleared.current = next;
     setDraft(next);
@@ -382,6 +384,7 @@ export function draftPayload(draft: Draft) {
 
 /** Totals are always computed by the Python API; the browser never does financial math. */
 export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => void} {
+  const request = usePlanRequest();
   const [state, setState] = useState<TotalsState>({status: 'loading'});
   const [attempt, setAttempt] = useState(0);
   const payload = useMemo(() => JSON.stringify(draftPayload(draft)), [draft]);
@@ -392,7 +395,7 @@ export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => 
     const body: unknown = JSON.parse(payload);
     const count = draft.lines.length;
     const timer = window.setTimeout(() => {
-      postJson('/api/v1/draft/invoice-totals', body, (v): v is Totals => isTotals(v, draft.currency, count), controller.signal)
+      request('/api/v1/draft/invoice-totals', (v): v is Totals => isTotals(v, draft.currency, count), controller.signal, body)
         .then(totals => { if (!controller.signal.aborted) setState({status: 'ready', totals}); })
         .catch((error: unknown) => {
           if (isAbort(error) || controller.signal.aborted) return;
@@ -405,7 +408,7 @@ export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => 
     }, 300);
     return () => { window.clearTimeout(timer); controller.abort(); };
     // `payload` captures every input that affects totals.
-  }, [payload, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [payload, attempt, request]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {state, retry: useCallback(() => setAttempt(n => n + 1), [])};
 }

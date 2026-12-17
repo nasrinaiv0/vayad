@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 
 import segno
 
+from .automation import missed_run
 from .invoicing import payment_status
 from .store import Assignment, State, Store
 
@@ -380,10 +381,10 @@ def resume_workflow(s: State, a: Assignment, now: datetime) -> None:
     """Reactivate a paused workflow. Steps missed by more than the rule's grace are skipped;
     the rest were held while paused and run on the next claim."""
     rule = s.rule_versions[a.rule_version_id]["rule"]
-    grace = timedelta(hours=rule.policy.missed_run_grace_hours)
     a.status, a.stop_reason = "active", ""
     for job in s.jobs.values():
-        if job.assignment_id == a.id and job.state == "scheduled" and job.run_at < now - grace:
+        if (job.assignment_id == a.id and job.state == "scheduled"
+                and missed_run(job.run_at, now, rule.policy)):
             job.state, job.reason = "skipped", "missed while paused"
 
 

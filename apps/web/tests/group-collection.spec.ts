@@ -7,7 +7,7 @@ const client='33333333-3333-4333-8333-333333333333';
 const connection='44444444-4444-4444-8444-444444444444';
 const next='55555555-5555-4555-8555-555555555555';
 const token=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:owner,exp:2147483647})).toString('base64url'),'fixture'].join('.');
-async function setup(page:Page,role:'owner'|'viewer') {
+async function setup(page:Page,role:'owner'|'viewer',extended=false) {
   await page.route('**/api/v1/capabilities',async route=>{
     const r=await route.fetch();
     await route.fulfill({response:r,json:{...await r.json(),group_collection_sandbox_configured:true}});
@@ -23,8 +23,12 @@ async function setup(page:Page,role:'owner'|'viewer') {
       const filter=new URL(route.request().url()).searchParams.get('workspace_id');
       if (filter === 'is.null') return route.fulfill({json:[]});
       expect(filter).toBe('eq.'+workspace);
-      return route.fulfill({json:[{id:client,name:'Haven Coffee'}]});
+      const rows=[{id:client,name:'Haven Coffee'}];
+      if(extended) rows.push({id:next,name:'Oak & Oak'},{id:connection,name:'A very long client name on a narrow screen'});
+      return route.fulfill({json:rows});
     }
+    if (extended && pathname.endsWith('/invoice_folders')) return route.fulfill({json:[{id:owner,name:'December'}]});
+    if (extended && pathname.endsWith('/collection_client_groups')) return route.fulfill({json:[{id:workspace,name:'Wholesale'}]});
     if (pathname.endsWith('/email_connections')) return route.fulfill({json:[{id:connection,name:'Sandbox'}]});
     return route.fulfill({json:[]});
   });
@@ -103,6 +107,7 @@ test('read-only members see verified checkpoint history and no workflow commands
   });
   await setup(page,'viewer');
   await expect(page.getByRole('button',{name:'Save draft'})).toHaveCount(0);
+  await page.getByText('Activity and delivery').click();
   await page.getByRole('button',{name:/Day 7 profile/}).click();
   await page.getByLabel('Business client').selectOption(client);
   await page.getByRole('button',{name:'Check more activity'}).click();
@@ -119,4 +124,75 @@ test('read-only members see verified checkpoint history and no workflow commands
   await expect(page.getByRole('dialog')).toContainText('INV-30 · Day 30');
   await page.getByRole('button',{name:'Check more activity'}).click();
   await expect(page.getByRole('dialog')).toContainText('INV-7 · Day 7');
+});
+
+test('the map edits real selections and forgets them on workspace change',async({page})=>{
+  await page.setViewportSize({width:320,height:700});
+  await setup(page,'owner',true);
+  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const dialog=page.getByRole('dialog');
+  const save=dialog.getByRole('button',{name:'Save changes'});
+  await map.getByRole('button',{name:'All clients',exact:true}).click();
+  await expect(dialog.getByLabel('All eligible clients')).toBeChecked();
+  await dialog.getByRole('button',{name:'Cancel'}).click();
+  await map.getByRole('button',{name:'Invoice folders'}).click();
+  await dialog.getByLabel('December').check();
+  await save.click();
+  await expect(map.getByRole('button',{name:/December/})).toBeVisible();
+  await map.getByRole('button',{name:'Groups',exact:true}).click();
+  await expect(dialog.locator('.scope-list legend').first()).toHaveText('Client groups');
+  for (const name of ['Haven Coffee','Oak & Oak','A very long client name on a narrow screen','Wholesale']) {
+    await dialog.getByLabel(name).check();
+  }
+  await save.click();
+  await expect(map.getByRole('button',{name:/Haven Coffee/})).toBeVisible();
+  await expect(map).toContainText('+1 more');
+  await expect(map.getByRole('button',{name:/Choose clients.*1 more/})).toBeVisible();
+  expect(await map.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await map.getByRole('button',{name:/Haven Coffee/}).click();
+  await expect(dialog).toHaveAccessibleName('Haven Coffee');
+  await expect(dialog.getByRole('checkbox')).toHaveCount(1);
+  await dialog.getByLabel('Haven Coffee').uncheck();
+  await save.click();
+  await expect(map).toContainText('Wholesale');
+  await expect(map).not.toContainText('Haven Coffee');
+  await page.getByLabel('Business workspace',{exact:true}).selectOption('');
+  await expect(map).not.toContainText('Wholesale');
+  await expect(map).not.toContainText('December');
+});
+
+test('a saved schedule must show every recipient and the actual condition before approval',async({page})=>{
+  let rule: Record<string,unknown>|undefined;
+  await page.route('**/group-collection/template',async route=>{
+    const response=await route.fetch();
+    const template=await response.json();
+    rule={...template,steps:template.steps.map((step:Record<string,unknown>)=>({
+      ...step,clauses:[{when:{fact:'disputed',equals:true},then:'request_review'}],
+    }))};
+    await route.fulfill({response});
+  });
+  const summary={id:owner,name:'Stale contacts',revision:1,active_revision:null,status:'draft'};
+  let activated=false;
+  await page.route('**/group-collection/workflows**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/workflows'))return route.fulfill({json:{items:[summary],next_after:null}});
+    if(path.endsWith('/overview'))return route.fulfill({json:{active_workflows:0,paused_workflows:0,upcoming_jobs:0,due_jobs:0,running_jobs:0,
+      awaiting_payment:0,completed_collections:0,failed_jobs:0,dead_letter_jobs:0,unknown_jobs:0,review_required_jobs:0,discovery_holds:0}});
+    if(path.endsWith('/control'))activated=true;
+    return route.fulfill({json:{...summary,rule,connection_id:connection,scope:{all_folders:true,all_clients:false,client_ids:[client,next]}}});
+  });
+  await setup(page,'owner');
+  await page.getByLabel('Saved workflow').selectOption(owner);
+  const approve=page.getByRole('button',{name:'Approve sandbox schedule'});
+  await expect(approve).toBeDisabled();
+  await expect(page.getByText(/Review unavailable selections/)).toBeVisible();
+  await page.getByRole('button',{name:/Choose clients/}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByLabel(/Unavailable.*55555555/).click();
+  await expect(dialog.getByLabel(/Unavailable.*55555555/)).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Save changes'}).click();
+  await expect(approve).toHaveCount(0);
+  await page.getByRole('button',{name:/3 days before/i}).click();
+  await expect(dialog.getByText(/A payment is disputed/)).toBeVisible();
+  expect(activated).toBe(false);
 });

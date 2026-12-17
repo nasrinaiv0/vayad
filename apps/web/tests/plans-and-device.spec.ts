@@ -24,7 +24,7 @@ async function prepare(page:Page, paid=false) {
     expect(headers.authorization).toMatch(/^Bearer /);
     expect(headers['x-vayad-workspace']).toBe('personal');
     const response=await r.fetch();
-    await r.fulfill({response,json:{...await response.json(),premium_designs:paid,ai_assistant:true,complete_drafts_configured:true,personal_summary_configured:true}});
+    await r.fulfill({response,json:{...await response.json(),verified_identity:true,premium_designs:paid,ai_assistant:true,complete_drafts_configured:true,personal_summary_configured:true}});
   });
   page.on('request',r=>{
     const path=new URL(r.url()).pathname;
@@ -47,9 +47,14 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await page.getByText('Skip for now').click();
   await expect(page.getByLabel('Ask AI or create an invoice')).toHaveCount(0);
   await expect(page.getByRole('navigation',{name:'Primary'}).getByRole('button')).toHaveCount(5);
+  await page.goto('/#invoices');
+  await expect(page.getByRole('heading',{name:'Invoices',exact:true})).toBeVisible();
+  await expect(page.getByRole('radio',{name:'Archived'})).toHaveCount(0);
   for(const target of ['automation','help','settings/automation','settings/ai','settings/sync','settings/business','settings/recurring','settings/automation-history','settings/contact','settings/branding','settings/connected','settings/backup']){
     await page.goto('/#'+target);
-    await expect(page.getByRole('button',{name:'Compare plans'})).toBeVisible();
+    const compare=page.getByRole('button',{name:'Compare plans',exact:true});
+    await expect(compare).toBeVisible();
+    await expect(compare.locator('svg')).toHaveCount(0);
     await expect(page.locator('.studio,.flow-path,.ob-form,.account-actions')).toHaveCount(0);
   }
   await page.goto('/#clients');
@@ -65,6 +70,62 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await expect(review.getByRole('button',{name:'Download draft PDF'})).toBeVisible();
   await expect(review.getByRole('button',{name:/Share|Print|Save private/})).toHaveCount(0);
   expect(requests).toEqual([]);
+});
+
+test('a paid archive moves a saved draft without changing or deleting the invoice', async ({page})=>{
+  const {login}=await prepare(page,true);
+  const id='aa000000-0000-4000-8000-000000000001';
+  let archived=false;
+  let rejectOnce=true;
+  let finish!: () => void;
+  const pending = new Promise<void>(done=>{finish=done;});
+  const writes:string[]=[];
+  await page.route('**/rest/v1/invoice_drafts*',async r=>{
+    const params=new URL(r.request().url()).searchParams;
+    expect(r.request().method()).toBe('GET');
+    expect(params.get('owner_id')).toBe('eq.'+identity(1));
+    if (!params.has('archive')) return r.fulfill({json:[]});
+    expect(params.get('select')).toContain('archive:invoice_draft_archive(');
+    const listed=params.get('archive')===(archived?'not.is.null':'is.null');
+    return r.fulfill({json:listed?[{id,currency:'USD',created_at:'2026-12-14T01:00:00Z',items:[{quantity:'2',unit_price:'12.50'}]}]:[]});
+  });
+  await page.route('**/rest/v1/invoice_draft_archive*',async r=>{
+    const req=r.request();
+    expect(req.headers().authorization).toMatch(/^Bearer /);
+    writes.push(req.method());
+    if (rejectOnce) {rejectOnce=false;return r.fulfill({status:403,json:{message:'Unavailable'}});}
+    if (req.method()==='POST') {
+      expect(req.postDataJSON()).toEqual({draft_id:id});
+      archived=true;
+      await pending;
+      return r.abort();
+    } else {
+      const params=new URL(req.url()).searchParams;
+      expect(params.get('draft_id')).toBe('eq.'+id);
+      expect(params.get('owner_id')).toBe('eq.'+identity(1));
+      archived=false;
+    }
+    return r.fulfill({json:[{draft_id:id}]});
+  });
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices');
+  const archive=page.getByRole('button',{name:/^Archive draft in USD/});
+  await archive.click();
+  await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
+  await archive.click();
+  await expect(page.getByRole('radio',{name:'Archived'})).toBeDisabled();
+  finish();
+  await expect(page.getByText('No saved drafts yet.')).toBeVisible();
+  await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
+  await page.getByRole('radio',{name:'Archived'}).click();
+  await expect(page.getByText('USD draft · 1 item')).toBeVisible();
+  await page.getByRole('button',{name:/^Restore draft in USD/}).click();
+  await expect(page.getByText('No archived drafts.')).toBeVisible();
+  await page.getByRole('radio',{name:'Active',exact:true}).click();
+  await expect(archive).toBeVisible();
+  expect(writes).toEqual(['POST','POST','DELETE']);
+  expect(archived).toBe(false);
 });
 
 test('Free can import spreadsheet rows without an AI analysis action', async ({page})=>{
@@ -142,6 +203,7 @@ test('a failed plan check never shows a paid account the Free device limit or cl
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   await page.waitForTimeout(500);
   await expect(page.locator('.app-header')).toBeVisible();
+  await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
   await expect(page.getByText(/Device limit reached/i)).toHaveCount(0);
   // Starting up while the plan cannot be checked explains that, instead of claiming the Free limit.
   await page.reload();
@@ -150,6 +212,32 @@ test('a failed plan check never shows a paid account the Free device limit or cl
   await page.unroute('**/api/v1/capabilities');
   await page.getByRole('button',{name:'Try again'}).click();
   await expect(page.locator('.app-header')).toBeVisible();
+});
+
+test('a denied session locks the current workspace until a verified retry',async ({page})=>{
+  const {login}=await prepare(page,true);
+  await login();
+  await page.getByText('Skip for now').click();
+  await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
+  await page.route('**/api/v1/capabilities',r=>r.fulfill({status:401,json:{detail:'Verified session required'}}));
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible();
+  await expect(page.locator('.app-header')).toHaveCount(0);
+  await expect(page.getByText(/Device limit reached/i)).toHaveCount(0);
+  await page.unroute('**/api/v1/capabilities');
+  await page.getByRole('button',{name:'Try again'}).click();
+  await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
+});
+
+test('a malformed plan response cannot claim a device slot',async ({page})=>{
+  const {login}=await prepare(page);
+  await page.route('**/api/v1/capabilities',async r=>{
+    const response=await r.fetch();
+    await r.fulfill({response,json:{...await response.json(),verified_identity:true,premium_designs:'false'}});
+  });
+  await login();
+  await expect(page.getByText(/couldn’t check your plan/)).toBeVisible();
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
 });
 
 test('paid generally allows three separate identities and never a fourth',async ({page})=>{
@@ -169,6 +257,7 @@ test('paid generally allows three separate identities and never a fourth',async 
 
 test('Free setup applies currency and terms to a blank draft and keeps existing edits',async ({page})=>{
   const {login}=await prepare(page);
+  const totals=page.waitForRequest(r=>r.url().endsWith('/api/v1/draft/invoice-totals'));
   await login();
   await page.getByLabel('Your name').fill('River Lane');
   await page.getByRole('button',{name:'Continue'}).click();
@@ -179,6 +268,9 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await expect(page.getByText(/current draft stays unchanged/)).toHaveCount(0);
   await page.getByRole('button',{name:'Start invoicing'}).click();
   await expect(page.getByText(/JPY · Net 14/)).toBeVisible();
+  const headers=(await totals).headers();
+  expect(headers.authorization).toMatch(/^Bearer /);
+  expect(headers['x-vayad-workspace']).toBe('personal');
   await page.getByRole('button',{name:/^Edit line 1:/}).click();
   await page.getByLabel('Description 1').fill('Design services');
   await page.getByRole('button',{name:'Done',exact:true}).click();
@@ -230,6 +322,22 @@ test('the plane leads the fox in both directions and respects pause and reduced 
   expect(await chase.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
 });
 
+test('a Free web download celebrates the handoff without claiming that the file was saved', async ({page})=>{
+  const {login}=await prepare(page);
+  await page.route('**/templates/VAY-001/draft.pdf*',r=>r.fulfill({contentType:'application/pdf',body:'%PDF-1.4\ncontent\n%%EOF'}));
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await page.getByRole('button',{name:'Review & finalize'}).click();
+  const review=page.getByRole('dialog',{name:'Review draft'});
+  const download=page.waitForEvent('download');
+  await review.getByRole('button',{name:'Download draft PDF'}).click();
+  expect((await download).suggestedFilename()).toBe('vayad-draft.pdf');
+  await expect(review.getByRole('status').filter({hasText:'Download started.'})).toBeVisible();
+  await expect(review.locator('.fox-chase[data-moment=success]')).toHaveCount(1);
+  await expect(review).not.toContainText('PDF saved.');
+});
+
 test('a Free Android download requires an explicit file selection, including after cancellation',async ({page})=>{
   await page.addInitScript(()=>{
     let choices=0;
@@ -257,8 +365,11 @@ test('a Free Android download requires an explicit file selection, including aft
   await expect(download).toBeEnabled();
   const saved=()=>page.evaluate(()=>(window as unknown as {saved:unknown[]}).saved);
   expect(await saved()).toEqual([]);
+  await expect(page.getByText('PDF saved.')).toHaveCount(0);
+  await expect(page.getByText('Download started.')).toHaveCount(0);
   await download.click();
   await expect.poll(saved).toEqual([{ticket:'chosen-on-device',base64:Buffer.from(pdf).toString('base64')}]);
+  await expect(page.getByText('PDF saved.')).toBeVisible();
   expect(count).toBe(2);
   await expect(page.getByRole('button',{name:/Share invoice/})).toHaveCount(0);
 });
@@ -287,4 +398,44 @@ test('logging out while the file picker is open cancels access to the previous d
   await page.evaluate(()=>(window as unknown as {selectFile:()=>void}).selectFile());
   await page.waitForTimeout(200);
   expect(await page.evaluate(()=>(window as unknown as {saved:boolean}).saved)).toBe(false);
+});
+
+test('an unverified plan response grants neither the paid workspace nor a device slot',async ({page})=>{
+  const {login}=await prepare(page,true);
+  await page.route('**/api/v1/capabilities',async r=>{
+    const response=await r.fetch();
+    await r.fulfill({response,json:{...await response.json(),verified_identity:false,premium_designs:true}});
+  });
+  await login();
+  await expect(page.getByText(/couldn’t check your plan/)).toBeVisible();
+  await expect(page.locator('.app-header')).toHaveCount(0);
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
+});
+
+test('Free grouped Settings keep cloud, provider and backup tools gated', async ({page}) => {
+  const {login, requests} = await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  for (const id of ['data', 'invoice-defaults', 'help-about']) {
+    await page.goto('/#settings/' + id);
+    await expect(page.locator('.panel-body')).toBeVisible();
+    await expect(page.locator('#sec-title-backup, #sec-title-sync, #sec-title-report, #sec-title-status, #sec-title-contact, #sec-title-branding, #sec-title-methods')).toHaveCount(0);
+  }
+  await page.goto('/#settings/theme');
+  await expect(page.getByRole('switch', {name:'Local weather'})).toBeVisible();
+  await page.goto('/#settings/profile');
+  await expect(page.getByRole('button',{name:'Remove from this device'})).toBeVisible();
+  expect(requests).toEqual([]);
+});
+
+test('personal settings do not offer switches limited to the demo dashboard',async ({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#settings/notifications');
+  await expect(page.getByText('Push alerts are unavailable.')).toBeVisible();
+  await expect(page.getByRole('switch')).toHaveCount(0);
+  await page.goto('/#settings/invoice-defaults');
+  await expect(page.getByRole('heading',{name:'Invoice defaults'})).toBeVisible();
+  await expect(page.getByRole('switch',{name:'Show outstanding balances'})).toHaveCount(0);
 });

@@ -155,3 +155,22 @@ def test_open_items_are_flagged_for_checkpoint_skipping() -> None:
     assert not collection_worker.open_item(input_for(rule))
     for fact in ("disputed", "payment_pending", "proof_pending"):
         assert collection_worker.open_item(input_for(rule, **{fact: True}))
+
+
+def test_claim_time_policy_checks_apply_to_delivery_only() -> None:
+    from services.api.automation import QuietHours
+
+    policy = Policy(quiet_hours=QuietHours(start="10:00", end="08:00"))
+    send = Step(name="Notice", schedule=Schedule(anchor="due_date", offset_days=0, local_time="09:00"),
+                otherwise="send_due_notice")
+    rule = RuleDefinition(name="Dunning", timezone="UTC", policy=policy, steps=[send])
+    assert decide(input_for(rule, at=NOW + timedelta(minutes=59)))[0] == "send_due_notice"
+    assert decide(input_for(rule, at=NOW + timedelta(hours=1))) == ("request_review", "else")
+    internal = rule.model_copy(update={"steps": [send.model_copy(update={"otherwise": "record_activity"})]})
+    assert decide(input_for(internal, at=NOW + timedelta(hours=1)))[0] == "record_activity"
+
+    friday = NOW + timedelta(days=2)
+    weekend = rule.model_copy(update={"policy": Policy(business_days_only=True, missed_run_grace_hours=24)})
+    claim = input_for(weekend, due_date=friday.date(), run_at=friday, local_intent=friday.isoformat(),
+                      at=friday + timedelta(hours=16))
+    assert decide(claim)[0] == "request_review"

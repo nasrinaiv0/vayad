@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {Download} from 'lucide-react';
+import {FoxChase} from '../../components/ui/FoxChase';
 import {Icon} from '../../components/ui/primitives';
 import {ApiError} from '../../lib/api';
 import {catalogTemplateFromReference} from '../../lib/catalogTemplate';
@@ -79,10 +80,10 @@ function browserDownload(file:Blob) {
   }
 }
 
-export function DraftPdfDownload({owner, draft, fields}: {owner: string; draft: Draft; fields: SnapshotFields}) {
+export function DraftPdfDownload({owner, draft, fields, primary = false}: {owner: string; draft: Draft; fields: SnapshotFields; primary?: boolean}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState(false);
+  const [result, setResult] = useState<'saved' | 'started' | null>(null);
   const operation = useRef<AbortController | null>(null);
   useEffect(() => () => operation.current?.abort(), [owner]);
   const presentation = fields.presentation;
@@ -99,13 +100,18 @@ export function DraftPdfDownload({owner, draft, fields}: {owner: string; draft: 
     const timer = window.setTimeout(() => controller.abort(), 15000);
     setBusy(true);
     setError('');
-    setSaved(false);
+    setResult(null);
     try {
       const path = '/api/v1/templates/' + (template?.id ?? 'VAY-001') + '/draft.pdf?orientation=' + (template?.orientation ?? 'portrait');
       const file = await exportDraftPdf(owner, path, draft, fields, controller.signal);
       window.clearTimeout(timer);
-      if (native) setSaved(await saveAndroidPdf(native,file,owner,controller.signal));
-      else browserDownload(file);
+      if (native) {
+        if (await saveAndroidPdf(native,file,owner,controller.signal)) setResult('saved');
+      } else {
+        browserDownload(file);
+        // Browsers confirm the handoff to Downloads, not the user's final file selection.
+        setResult('started');
+      }
     } catch (cause) {
       setError(downloadFailure(cause));
     } finally {
@@ -116,11 +122,14 @@ export function DraftPdfDownload({owner, draft, fields}: {owner: string; draft: 
   }
 
   return <div>
-    <button type="button" className="link-button" disabled={busy} onClick={() => void download()}>
+    <button type="button" className={primary ? 'button primary block' : 'link-button'} disabled={busy} onClick={() => void download()}>
       <Icon as={Download} size={16}/>{busy ? 'Preparing PDF…' : 'Download draft PDF'}
     </button>
     {error ? <p role="alert" className="field-hint">{error}</p>
-      : saved ? <p role="status">PDF saved.</p>
+      : result ? <div role="status" className="field-hint draft-save-state">
+        {primary && <FoxChase moment="success"/>}
+        {result === 'saved' ? 'PDF saved.' : 'Download started.'}
+      </div>
       : <p className="fine-print">Vayad processes your draft to create the PDF.</p>}
   </div>;
 }

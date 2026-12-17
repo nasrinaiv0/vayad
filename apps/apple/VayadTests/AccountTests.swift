@@ -18,11 +18,13 @@ final class AccountTests: XCTestCase {
 }
 
 extension AccountTests {
-    func testSubscriptionAccessIsAnExplicitPersonalGrant() {
-        XCTAssertTrue(AccountService.subscriber(Data(#"["owner",true]"#.utf8)))
-        for invalid in [#"["owner",1]"#, #"["member",true]"#, #"["owner","true"]"#,
-                        #"["owner",true,0]"#, #"["owner",false]"#, #"{"premium":true}"#, "null"] {
-            XCTAssertFalse(AccountService.subscriber(Data(invalid.utf8)))
+    func testOnlyVerifiedReportsCanDecideThePlan() throws {
+        XCTAssertTrue(try AccountService.subscription(Data(#"{"verified_identity":true,"premium_designs":true}"#.utf8)))
+        XCTAssertFalse(try AccountService.subscription(Data(#"{"verified_identity":true,"premium_designs":false}"#.utf8)))
+        for invalid in [#"{"premium_designs":true}"#, #"{"verified_identity":true,"premium_designs":1}"#,
+                        #"{"verified_identity":true,"premium_designs":"true"}"#,
+                        #"{"verified_identity":false,"premium_designs":false}"#, #"{"premium":true}"#, "null"] {
+            XCTAssertThrowsError(try AccountService.subscription(Data(invalid.utf8)))
         }
     }
 

@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import {CollectionMap, type ClientIntent, type Recipient} from './CollectionMap';
 import {MailPrompt} from '../mail/MailPrompt';
 import {CalendarClock, CheckCheck, FolderOpen, GitBranch, Mail, Phone, ReceiptText, Users, type LucideIcon} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
@@ -6,13 +7,15 @@ import {Badge, ErrorState, Icon, Toggle} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {usePlanRequest} from '../../lib/planRequest';
 import {useWorkspaceData} from '../../lib/workspace';
-import {ACTIONS, SchedulePreview, Simulation, ZONES} from './AutomationStudio';
-import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, memberships, message,
+import {ACTIONS, describeCondition} from './ruleModel';
+import {ZONES} from './AutomationStudio';
+import {PreviewPanels, SCENARIOS, useWorkflowPreview, type Outcome, type Scenario} from './WorkflowPreview';
+import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, memberships, message, missingChoices,
   type Choice, type Membership, type Options, type Rule, type Scope, type Workflow} from './collection';
 import {ClientHistory, Matches, SavedWorkflows} from './WorkspaceControls';
 
 export type Draft = {rule:Rule; scope:Scope; connection_id:string|null};
-type Node = {title:string; hint:string; icon:LucideIcon; kind:'folders'|'schedule'|'clients'|'send'|'decision'|'records'|'finish'|'sms'; index?:number};
+type Node = {title:string; hint:string; icon:LucideIcon; kind:'folders'|'schedule'|'clients'|'send'|'decision'|'records'|'finish'|'sms'; index?:number; clientIntent?:ClientIntent; recipient?:Recipient|undefined};
 const timing = ['3 days before','On the due date','7 days after','30 days after'];
 
 export function GroupCollection({owner}:{owner:string|null}) {
@@ -55,20 +58,24 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   const [dirty,setDirty] = useState(false);
   const [editing,edit] = useState<Node>();
   const [options,setOptions] = useState<Options>(emptyOptions);
+  const [savedSelection,setSavedSelection] = useState<Workflow|null>(null);
   const [failure,setFailure] = useState('');
   const [attempt,retry] = useState(0);
   const writable = !member || member.manage;
   const [saving,setSaving] = useState(false);
   const {rule,scope} = draft;
+  const preview = useWorkflowPreview(rule);
+  const [testing,setTesting] = useState<'paid'|'review'>();
   useEffect(() => {
     if (!member) return;
     const controller = new AbortController();
     setFailure('');
-    loadOptions(member, controller.signal, sandbox).then(rows => {if (!controller.signal.aborted) setOptions(rows);})
+    loadOptions(member, controller.signal, sandbox, savedSelection?.scope??emptyScope, savedSelection?.connection_id??null).then(rows => {if (!controller.signal.aborted) setOptions(rows);})
       .catch(e=>{if (!controller.signal.aborted) setFailure(message(e));});
     return () => controller.abort();
-  },[member,attempt,sandbox]);
+  },[member,attempt,sandbox,savedSelection]);
   const load = (record:Workflow|null) => {
+    setSavedSelection(record);
     update(record ? {rule:record.rule,scope:record.scope,connection_id:record.connection_id} :
       {rule:template,scope:emptyScope,connection_id:null});
     setDirty(false);
@@ -78,54 +85,90 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
     <span><Icon as={item.icon} size={19}/></span>
     <span><strong>{item.title}</strong><small>{item.hint}</small></span>
   </button>;
-  const send = (i:number) => {
+  const send = (i:number):Node => {
     const step = rule.steps[i]!;
     const action = step.clauses?.[0]?.then ?? step.otherwise;
-    return node({title:step.name,kind:'send',index:i,icon:Mail,
-      hint:timing[i]+' · '+step.schedule.local_time+' · '+ACTIONS.find(a=>a.value===action)?.label});
+    return {title:step.name,kind:'send',index:i,icon:Mail,
+      hint:timing[i]+' · '+step.schedule.local_time+' · '+ACTIONS.find(a=>a.value===action)?.label};
+  };
+  const testPath = (path:Outcome) => {
+    if(path==='outstanding') edit(send(3));
+    else setTesting(path);
   };
   return <div className="collection-layout">
     <div className="flow-canvas">
       <div className="flow-title"><h2>{rule.name}</h2><Badge tone="accent">{!writable?'Read only':member && sandbox?'Sandbox':'Preview only'}</Badge></div>
-      <p>{!member?'Select a step to edit this schedule.':member.name+' · '+(dirty?'Unsaved edits':'Review the schedule below.')} No live messages are sent.</p>
       {failure && <ErrorState message={failure} onRetry={()=>retry(attempt+1)}/>}
-      <div className="jump-to-preview"><button type="button" className="link-button" onClick={()=>{
-        document.getElementById('group-preview')?.focus();
-        document.getElementById('group-preview')?.scrollIntoView({block:'start'});
-      }}>Jump to schedule and dry run</button></div>
-      <div className="flow-path" inert={saving}>
-        {node({title:'Invoice folders',kind:'folders',icon:FolderOpen,hint:scope.all_folders?'All folders':scope.folder_ids?.length?scope.folder_ids.length+' selected':'Choose the invoices to include'})}
-        {node({title:'Find invoices due in three days',kind:'schedule',icon:CalendarClock,hint:rule.timezone+' · '+rule.steps[0]!.schedule.local_time})}
-        {node({title:'Choose clients',kind:'clients',icon:Users,hint:scope.all_clients?'All eligible clients':scope.client_ids?.length || scope.client_group_ids?.length?
-          (scope.client_ids?.length??0)+' clients · '+(scope.client_group_ids?.length??0)+' groups':'Individual clients or groups'})}
-        {send(0)}
-        {node({title:'Paid or responded?',kind:'decision',icon:GitBranch,hint:'Check verified payment and recorded replies'})}
-        <div className="flow-branches">
-          <div><b>Yes</b>{node({title:'Finish or review',kind:'finish',icon:CheckCheck,hint:'Verify settlement or review the reply'})}</div>
-          <div><b>No recorded reply</b>{send(1)}{send(2)}
-            {node({title:'Day 7 profile',kind:'records',icon:ReceiptText,index:7,hint:'View recorded activity'})}
-            {send(3)}
-            {node({title:'Day 30 profile',kind:'records',icon:ReceiptText,index:30,hint:'View recorded activity'})}
-            {node({title:'No response after three attempts?',kind:'sms',icon:Phone,hint:'Owner SMS unavailable'})}
-          </div>
-        </div>
-      </div>
+      <CollectionMap rule={rule} scope={scope} options={options} busy={saving}
+        folders={()=>edit({title:'Invoice folders',kind:'folders',icon:FolderOpen,hint:''})}
+        reminder={index=>edit(index===0 ? {title:'3 days before',kind:'schedule',icon:CalendarClock,hint:''}:send(index))}
+        clients={(clientIntent,recipient)=>edit({title:recipient?.name ?? (clientIntent==='groups'?'Choose groups':clientIntent==='all'?'All clients':'Choose clients'),
+          kind:'clients',icon:Users,hint:'',clientIntent,recipient})}
+        decision={()=>edit({title:'Check payment & replies',kind:'decision',icon:GitBranch,hint:''})}
+        testPath={testPath} results={preview.forecast?.simulation}/>
+      <p className="map-note" aria-live="polite">{member && dirty && 'Unsaved edits · '}
+        {preview.loading?'Checking schedule…':preview.error?'Check the schedule below':preview.test.label+' preview'} · No live messages are sent.</p>
     </div>
     <aside id="group-preview" tabIndex={-1} className="flow-preview" aria-label="Test this workflow">
+      <section className="card map-follow-up" inert={saving}>
+        <details>
+          <summary>Activity and delivery</summary>
+          {node({title:'Finish or review',kind:'finish',icon:CheckCheck,hint:'Settlement and reply checks'})}
+          {node({title:'Day 7 profile',kind:'records',icon:ReceiptText,index:7,hint:'View recorded activity'})}
+          {node({title:'Day 30 profile',kind:'records',icon:ReceiptText,index:30,hint:'View recorded activity'})}
+          {node({title:'No response after three attempts?',kind:'sms',icon:Phone,hint:'Owner SMS unavailable'})}
+        </details>
+      </section>
       {member?.manage && <MailPrompt member={member}/>}
-      {member?.manage && sandbox && <SavedWorkflows onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
+      {member?.manage && sandbox && <SavedWorkflows options={options} onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
       {member?.manage && <Matches member={member} scope={scope} zone={rule.timezone} key={JSON.stringify(scope)+rule.timezone}/>}
-      <SchedulePreview titleId="group-schedule" rule={rule}/>
-      <Simulation includeReplies titleId="group-test" rule={rule}/>
+      <PreviewPanels group preview={preview}/>
       {!member && <p className="fine-print">Choose a business workspace to check eligible invoices. Live sending is unavailable.</p>}
     </aside>
-    {editing && <NodeEditor item={editing} draft={draft} options={options} member={member} close={()=>edit(undefined)} save={change}/>}
+    {testing && <OutcomeTest path={testing} scenario={preview.test.value} close={()=>setTesting(undefined)} apply={scenario=>{
+      preview.selectScenario(scenario);
+      setTesting(undefined);
+    }}/>}
+    {editing && <NodeEditor item={editing} draft={draft} options={options} member={member} close={()=>edit(undefined)}
+      save={next=>{
+        if(editing.index===3 && preview.path!=='outstanding') preview.selectScenario('unpaid');
+        change(next);
+      }}/>}
   </div>;
 }
 
+// Only the preview scenario changes here. A simulated payment cannot change
+// an invoice's ledger, and a reply must never be treated as a payment.
+function OutcomeTest({path,scenario,close,apply}:{
+  path:'paid'|'review'; scenario:Scenario; close:()=>void; apply:(scenario:Scenario)=>void;
+}) {
+  const review=SCENARIOS.filter(s=>!['unpaid','paid','partial'].includes(s.value));
+  const [selected,select]=useState<Scenario>(path==='paid'?'paid':review.some(s=>s.value===scenario)?scenario:'reply');
+  return <Dialog open title={path==='paid'?'Paid in full':'Needs review'} onClose={close} size="sm">
+    <div className="form-stack">
+      {path==='paid'?<p>Verified payment clears the balance and stops collection reminders. A partial payment leaves the remaining amount due.</p>:<>
+        <label className="field">Reason for review
+          <select value={selected} onChange={e=>select(review.find(s=>s.value===e.target.value)?.value??'reply')}>
+            {review.map(s=><option value={s.value} key={s.value}>{s.label}</option>)}
+          </select>
+        </label>
+        <p>Hold reminders while you review this invoice. A reply or receipt alone cannot mark it paid.</p>
+      </>}
+      <p className="fine-print">Preview only. This won’t change invoices or send messages.</p>
+      <div className="button-row stretch">
+        <button type="button" className="button secondary" onClick={close}>Cancel</button>
+        <button type="button" className="button primary" onClick={()=>apply(selected)}>Test this path</button>
+      </div>
+    </div>
+  </Dialog>;
+}
+
 function Selector({label,choices,selected,change}:{label:string;choices:Choice[];selected:string[];change:(ids:string[])=>void}) {
-  if (!choices.length) return <p className="fine-print">No {label.toLowerCase()} available here.</p>;
+  const unavailable=missingChoices(choices,selected);
+  if (!choices.length && !unavailable.length) return <p className="fine-print">No {label.toLowerCase()} available here.</p>;
   return <fieldset className="scope-list"><legend>{label}</legend>
+    {unavailable.map(id=><label key={id}><input type="checkbox" checked
+      onChange={()=>change(selected.filter(key=>key!==id))}/>Unavailable · {id.slice(-8)}</label>)}
     {choices.map(c=><label key={c.id}><input type="checkbox" checked={selected.includes(c.id)}
       disabled={selected.length>=100 && !selected.includes(c.id)}
       onChange={e=>change(e.target.checked?[...selected,c.id]:selected.filter(id=>id!==c.id))}/>{c.name}</label>)}
@@ -135,7 +178,8 @@ function Selector({label,choices,selected,change}:{label:string;choices:Choice[]
 function NodeEditor({item,draft,options,member,close,save}:{
   item:Node;draft:Draft;options:Options;member:Membership|undefined;close:()=>void;save:(next:Draft)=>void;
 }) {
-  const [value,setValue] = useState(draft);
+  const [value,setValue] = useState<Draft>(()=> item.clientIntent==='all' && (!member || member.manage) ?
+    {...draft,scope:{...draft.scope,all_clients:true,client_ids:[],client_group_ids:[]}} : draft);
   const {rule,scope} = value;
   const index = item.index ?? 0;
   const step = rule.steps[index];
@@ -144,24 +188,38 @@ function NodeEditor({item,draft,options,member,close,save}:{
   const setStep = (patch:Partial<Rule['steps'][number]>) =>
     setRule({steps:rule.steps.map((s,i)=> i===index ? {...s,...patch}:s)});
   const select = (patch:Partial<Scope>) => setValue({...value,scope:{...scope,...patch}});
+  const recipient = item.recipient;
+  const recipientKey = recipient?.group ? 'client_group_ids' : 'client_ids';
+  const included = scope[recipientKey] ?? [];
+  const people = <Selector label="Clients" choices={options.clients} selected={scope.client_ids??[]} change={client_ids=>select({client_ids})}/>;
+  const groups = <Selector label="Client groups" choices={options.groups} selected={scope.client_group_ids??[]} change={client_group_ids=>select({client_group_ids})}/>;
   return <Dialog open title={item.title} onClose={close} size="md">
     <form className="form-stack" onSubmit={e=>{e.preventDefault(); if (editable) {save(value);close();}}}>
       <fieldset className="node-fields" disabled={!editable && item.kind !== 'records'}>
         {item.kind==='folders' && <>
-          <p>Only issued invoices within the selected scope can match.</p>
+          <p>Select folders with issued invoices.</p>
           <label><input type="checkbox" checked={scope.all_folders} onChange={e=>select({all_folders:e.target.checked,folder_ids:[]})}/> All folders</label>
           {!scope.all_folders && <Selector label="Folders" choices={options.folders} selected={scope.folder_ids??[]} change={folder_ids=>select({folder_ids})}/>}
         </>}
-        {item.kind==='clients' && <>
-          <p>Invoices matched through more than one group are counted once.</p>
+        {item.kind==='clients' && recipient && <>
+          <p>Choose whether to include this {recipient.group?'group':'client'} in this workflow.</p>
+          <label><input type="checkbox" checked={included.includes(recipient.id)}
+            onChange={e=>select({[recipientKey]:e.target.checked?[...included,recipient.id]:included.filter(id=>id!==recipient.id)})}/>
+            <bdi>{recipient.name}</bdi>
+          </label>
+          <p className="fine-print">This only changes this selection. A client can still be included through another group.</p>
+        </>}
+        {item.kind==='clients' && !recipient && <>
+          <p>{item.clientIntent==='groups' ? 'Select groups to include their clients. Each invoice is counted once.' :
+            'Choose who to include. Each invoice is counted once.'}</p>
           <label><input type="checkbox" checked={scope.all_clients} onChange={e=>select({all_clients:e.target.checked,client_ids:[],client_group_ids:[]})}/> All eligible clients</label>
           {!scope.all_clients && <>
-            <Selector label="Clients" choices={options.clients} selected={scope.client_ids??[]} change={client_ids=>select({client_ids})}/>
-            <Selector label="Client groups" choices={options.groups} selected={scope.client_group_ids??[]} change={client_group_ids=>select({client_group_ids})}/>
+            {item.clientIntent==='groups' ? groups : people}
+            {item.clientIntent==='groups' ? people : groups}
           </>}
         </>}
         {item.kind==='schedule' && <>
-          <p>Preview the reminder in local time. Daylight saving changes are included.</p>
+          <p>Set the first reminder. All reminders use this time zone.</p>
           <label className="field">Workflow name<input required maxLength={80} pattern=".*\S.*" value={rule.name} onChange={e=>setRule({name:e.target.value})}/></label>
           <label className="field">Time zone<select value={rule.timezone} onChange={e=>setRule({timezone:e.target.value})}>
             {Array.from(new Set([...ZONES,rule.timezone,...(Intl.supportedValuesOf?.('timeZone') ?? [])])).map(z=><option key={z}>{z}</option>)}
@@ -169,20 +227,24 @@ function NodeEditor({item,draft,options,member,close,save}:{
           <label className="field">Courtesy reminder time<input type="time" required value={step!.schedule.local_time} onChange={e=>setStep({schedule:{...step!.schedule,local_time:e.target.value}})}/></label>
           <label><input type="checkbox" checked={rule.policy.business_days_only} onChange={e=>setRule({policy:{...rule.policy,business_days_only:e.target.checked}})}/> Business days only</label>
         </>}
-        {item.kind==='send' && step && <>
-          <p>{timing[index]} · {rule.timezone}. This step follows the saved rule conditions.</p>
-          <label className="field">Local time<input required type="time" value={step.schedule.local_time} onChange={e=>setStep({schedule:{...step.schedule,local_time:e.target.value}})}/></label>
-          {step.clauses?.map((clause,n)=><label className="field" key={n}>Action for match {n+1}
+        {(item.kind==='send' || item.kind==='schedule') && step && <>
+          <label className="field">Reminder name<input required maxLength={80} pattern=".*\S.*" value={step.name} onChange={e=>setStep({name:e.target.value})}/></label>
+          {item.kind==='send' && <>
+            <p>{timing[index]} · {rule.timezone}. Payment stops reminders.</p>
+            <label className="field">Local time<input required type="time" value={step.schedule.local_time} onChange={e=>setStep({schedule:{...step.schedule,local_time:e.target.value}})}/></label>
+          </>}
+          {step.clauses?.map((clause,n)=><label className="field" key={n}>{describeCondition(clause.when)}
             <select value={clause.then} onChange={e=>setStep({clauses:(step.clauses??[]).map((c,i)=>i===n?{...c,then:ACTIONS.find(a=>a.value===e.target.value)!.value}:c)})}>
               {ACTIONS.map(a=><option key={a.value} value={a.value}>{a.label}</option>)}
             </select></label>)}
-          <label className="field">Otherwise<select value={step.otherwise} onChange={e=>setStep({otherwise:ACTIONS.find(a=>a.value===e.target.value)!.value})}>
+          <label className="field">If there’s no match<select value={step.otherwise} onChange={e=>setStep({otherwise:ACTIONS.find(a=>a.value===e.target.value)!.value})}>
             {ACTIONS.filter(a=>!a.value.startsWith('send_') || a.value===step.otherwise).map(a=><option key={a.value} value={a.value}>{a.label}</option>)}
           </select></label>
-          <label className="field">Sandbox sender for this workflow<select disabled={!options.connections.length} value={value.connection_id??''} onChange={e=>setValue({...value,connection_id:e.target.value||null})}>
+          {(!!options.connections.length || !!value.connection_id) && <label className="field">Test sender for this workflow<select value={value.connection_id??''} onChange={e=>setValue({...value,connection_id:e.target.value||null})}>
+            {value.connection_id && !options.connections.some(c=>c.id===value.connection_id) &&
+              <option value={value.connection_id} disabled>Unavailable sender</option>}
             <option value="">No connected sender</option>{options.connections.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
-          </select></label>
-          <p className="fine-print">Real email, attachments and fallback channels are unavailable. The server checks recipient eligibility before dispatch.</p>
+          </select></label>}
         </>}
         {item.kind==='decision' && <>
           <p>Verified full payment ends collection. A recorded reply, dispute or pending proof needs review. A payment claim alone cannot settle an invoice. Partial payments reduce the outstanding amount.</p>
@@ -194,7 +256,7 @@ function NodeEditor({item,draft,options,member,close,save}:{
         {item.kind==='finish' && <p>Verified settlement closes the balance. A reply goes to review while an amount remains unpaid. Delivery, payments and collection history stay separate.</p>}
         {item.kind==='sms' && <><p>The courtesy message is excluded. Attempts fall on the due date, day 7 and day 30. Owner SMS requires a verified phone, confirmed policy and an approved provider.</p><Toggle label="Notify by SMS" checked={false} disabled onChange={()=>undefined}/></>}
       </fieldset>
-      {editable && <><p className="fine-print">This changes the draft only. Nothing is scheduled.</p>
+      {editable && <><p className="fine-print">Draft only. No messages will be sent.</p>
         <div className="button-row stretch"><button type="button" className="button secondary" onClick={close}>Cancel</button>
           <button type="submit" className="button primary">Save changes</button></div></>}
     </form>

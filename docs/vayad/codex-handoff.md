@@ -347,6 +347,14 @@ reserved content area.
 - DeviceGate: decide the device slot only when capabilities are known. Before, a failed capabilities load counted as Free (paid second account saw "Free allows one account"), and a failed background refresh unmounted the open workspace (Boot, then possibly the limit screen). Now: a startup failure says the plan couldn't be checked (Try again); a refresh keeps the identity's last decision until the plan is known again; a real downgrade still re-decides. Test: `plans-and-device.spec.ts` (fails on the previous gate). Server enforcement unchanged.
 - MET Norway: browser requests are simple GETs (no custom headers), so the Origin header identifies the site, which their FAQ accepts. Open for Codex/owner: (1) a person must accept MET's Terms of Service; (2) in the Capacitor apps the Origin is localhost, not vayad.nasrinai.com, so native weather requests may not identify the app; (3) confirm attribution of MET data (CC BY 4.0) is sufficient via the Settings note.
 
+### Settings integration · 16 December 2026
+
+Codex reconciled PR #32 with #33, including weather, account limits, draft clearing and explicit subscription checks. Preserve legacy link targets, privacy access and disabled sending. Review the PR check results before source merge. Native visual acceptance and production promotion remain separate.
+
+## 17 December 2026 — PR #34 access, delivery and archive checks
+
+Codex owns the final CI and merge for PR #34, integrating Settings from #32. The related paths are services/api/auth.py, automation.py, collection_decisions.py, collection_worker.py, engine.py, apps/web/src/features/automation and invoices, Apple Core, TemplatesView and InvoicesView. The active group tests in supabase/tests now exercise the restricted runner after the migration installing the plan guard. No migration was edited. Verify an approved backup, real restored rehearsal, account and device builds before any hosted rollout. Independent implementation review remains separate from owner, legal and platform approval.
+
 ## 17 December 2026 — Welcome and local draft integration
 
 Codex owns the landing, device, invoice editor and shared shell changes on codex/local-invoice-entry. This first checkpoint predates PRs #32 and #34. Reconcile Settings, account-only calculation and file endpoints, deletion, offline use, motion, accessibility and native coverage before release. Confirm that no private account is requested or exposed by a local draft.

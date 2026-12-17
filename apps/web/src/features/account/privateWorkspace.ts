@@ -4,7 +4,7 @@ import {fixtureWorkspace, workspace} from '../../utils/supabase/client';
 import {priceAtCurrencyPrecision, type Draft} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {isObject} from '../../lib/api';
-import {assertPersonalSession} from '../../lib/personalRecords';
+import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 
 /* Private, owner-scoped storage. Row-level security limits every query to the signed-in user. */
 
@@ -81,6 +81,7 @@ export interface SavedDraft {
   created_at: string;
   currency: string;
   complete?: boolean;
+  earlier?: boolean;
   items: Array<{quantity: string; unit_price: string}>;
 }
 
@@ -99,7 +100,20 @@ export type DraftsState = {status: 'idle'} | {status: 'loading'} | {status: 'err
   {status: 'ready'; rows: SavedDraft[]; hasMore: boolean};
 const DRAFT_PAGE_SIZE = 50;
 
-export function useSavedDrafts(user: User | null, refresh = 0, includeComplete = false, pages = 1): DraftsState {
+export type DraftFolder = 'active' | 'archived';
+
+/** Only change list membership. Stored revisions and recurring rules remain untouched. */
+export async function setDraftArchived(owner:string, id:string, archived:boolean, signal:AbortSignal) {
+  if (!workspace || !isUuid(id)) throw new Error('Draft unavailable');
+  const token = await assertPersonalSession(owner, signal);
+  const archive = workspace.from('invoice_draft_archive');
+  const query = archived ? archive.insert({draft_id:id}) : archive.delete().eq('owner_id',owner).eq('draft_id',id);
+  const {error, data} = await query.select('draft_id').setHeader('Authorization','Bearer '+token).abortSignal(signal);
+  await assertPersonalSession(owner, signal);
+  if (error || data?.length !== 1 || data[0]?.draft_id !== id) throw new Error('Archive update unavailable');
+}
+
+export function useSavedDrafts(user: User | null, refresh = 0, includeComplete = false, pages = 1, folder?:DraftFolder): DraftsState {
   const [state, setState] = useState<DraftsState>({status: 'idle'});
   const owner = user?.id;
   useEffect(() => {
@@ -114,13 +128,19 @@ export function useSavedDrafts(user: User | null, refresh = 0, includeComplete =
       let hasMore = true;
       for (let page = 0; page < pages && hasMore; page++) {
         const start = page * DRAFT_PAGE_SIZE;
-        const {data, error} = await client.from('invoice_drafts').select('id,created_at,currency,items').eq('owner_id', owner)
+        // Filter in PostgreSQL before paginating. Recurring rule sources still see both folders.
+        const fields: string = folder ? 'id,created_at,currency,items,archive:invoice_draft_archive(draft_id)' : 'id,created_at,currency,items';
+        const query = client.from('invoice_drafts').select(fields).eq('owner_id', owner);
+        if (folder === 'active') query.is('archive',null);
+        if (folder === 'archived') query.not('archive','is',null);
+        const {data, error} = await query
           .order('created_at', {ascending: false}).order('id', {ascending: false})
           .range(start, start + DRAFT_PAGE_SIZE - 1).abortSignal(signal);
         signal.throwIfAborted();
         if (error) throw error;
         hasMore = data?.length === DRAFT_PAGE_SIZE;
-        const rows = (data ?? []).filter(isSavedDraft);
+        const raw: unknown[] = data ?? [];
+        const rows = raw.filter(isSavedDraft);
         if (!includeComplete || !rows.length) {
           rows.forEach(row => drafts.set(row.id, row));
           continue;
@@ -136,14 +156,19 @@ export function useSavedDrafts(user: User | null, refresh = 0, includeComplete =
         if (owned.error || successors.error) throw owned.error ?? successors.error;
         const complete = new Set((owned.data ?? []).filter(isObject).map(row => row.draft_id));
         const superseded = new Set((successors.data ?? []).filter(isObject).map(row => row.previous_draft_id));
-        rows.filter(row => !superseded.has(row.id)).forEach(row => drafts.set(row.id, {...row, complete: complete.has(row.id)}));
+        for (const row of rows) {
+          const earlier = superseded.has(row.id);
+          // Only the archive UI exposes earlier revisions. Automation and other
+          // pickers must continue to offer current drafts exclusively.
+          if (!earlier || folder) drafts.set(row.id, {...row, complete: complete.has(row.id), earlier});
+        }
       }
       if (!signal.aborted) setState({status: 'ready', rows: [...drafts.values()], hasMore});
     }
 
     void load().catch(() => { if (!signal.aborted) setState({status: 'error'}); });
     return () => controller.abort();
-  }, [owner, refresh, includeComplete, pages]);
+  }, [owner, refresh, includeComplete, pages, folder]);
   return state;
 }
 

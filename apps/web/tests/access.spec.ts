@@ -6,9 +6,9 @@ const user = {id:owner, email:'owner@example.test', aud:'authenticated',role:'au
 const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub:owner,aal:'aal1',exp:2147483647})).toString('base64url'),'fixture'].join('.');
 async function auth(page: Page) {
   // Exercise the subscribed walkthrough with server-verified plan responses.
-  await page.route('**/api/v1/capabilities',async route=>{
+  await page.context().route('**/api/v1/capabilities',async route=>{
     const response=await route.fetch();
-    await route.fulfill({response,json:{...await response.json(),premium_designs:true}});
+    await route.fulfill({response,json:{...await response.json(),verified_identity:true,premium_designs:true}});
   });
   await page.context().route('https://vayad-fixture.supabase.co/**', async route => {
     const path = new URL(route.request().url()).pathname;

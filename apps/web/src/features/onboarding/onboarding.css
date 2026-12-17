@@ -24,7 +24,11 @@
 .ob-skip:hover { color: var(--text); }
 
 /* Aries stage: glow, soft floor shadow and a 3D tilt toward the pointer. */
-.ob-hero { position: relative; justify-self: center; width: var(--hero); height: var(--hero); perspective: 600px; display: grid; place-items: center; }
+/* The flight path can be wider than the hero. Keep it out of intrinsic track sizing. */
+.ob-hero {
+  position: relative; justify-self: center; width: var(--hero); height: var(--hero); perspective: 600px;
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center;
+}
 .ob-hero > * { grid-area: 1 / 1; }
 .ob-hero-glow { width: 86%; height: 86%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, transparent),transparent); animation: glow-breathe 3.6s ease-in-out infinite alternate; }
 .ob-hero-shadow { align-self: end; width: 46%; height: 7%; border-radius: 50%; background: rgb(0 0 0 / .14); filter: blur(3px); }
@@ -33,7 +37,7 @@
   transition: transform 260ms cubic-bezier(.16, 1, .3, 1); transform-style: preserve-3d;
 }
 .ob-hero-mascot .aries { width: 100%; }
-.ob-hero .ob-chase { width:min(calc(100vw - 16px),var(--hero) * 2.2); height:100%; left:50%; translate:-50% 0; }
+.ob-hero .ob-chase { width:min(calc(100vw - 16px),var(--hero) * 2.2); height:100%; aspect-ratio:auto; left:50%; translate:-50% 0; }
 .ob-chase .fox-chase { width:100%; height:100%; }
 .ob-chase .fox-chase .fox-wave { inset: auto auto 2px 50%; width:auto; height:min(78cqh,40cqw); }
 .ob-hero:has(.ob-chase) .ob-hero-shadow { display:none; }
@@ -204,6 +208,12 @@
   .ob-hero { --hero: 44px; }
   .ob-stage .use-text small { line-height: 1.3; }
 }
+/* At large type on a short screen, give the decorative row to the fields.
+   Keep the guide in its own row and preserve the controls' minimum touch sizes. */
+@media (max-height: 640px) and (max-width: 430px) {
+  :root:is([data-text-size=large],[data-text-size=larger]) .onboarding[data-step=identity] .ob-hero { display: none; }
+  :root:is([data-text-size=large],[data-text-size=larger]) .onboarding[data-step=identity] .ob-bar { padding-inline-end: var(--gutter); }
+}
 /* Premium designs are a preview until a plan includes them. */
 .design-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
 .design-premium {
@@ -260,4 +270,22 @@
 @media (max-height:540px) {
   .device-setup {grid-template-rows:auto 0 minmax(0,1fr) auto;}
   .device-setup .fox-chase { display:none; }
+}
+
+/* On the shortest phones the progress row has room for the fox after Back.
+   Leave the full stage width and height for the business details and guide. */
+@media (max-height:640px) and (max-width:359px) {
+  .onboarding[data-step=identity] .ob-bar {
+    grid-area:1/1; padding-inline-end:calc(var(--gutter) + 46px);
+  }
+  .onboarding[data-step=identity] .ob-hero {
+    grid-area:1/1; align-self:center; justify-self:end; margin-inline-end:var(--gutter);
+  }
+  .onboarding[data-step=identity] .logo-field { gap:8px; }
+  .onboarding[data-step=identity] .logo-field .button {
+    padding-inline:10px; min-width:max-content;
+  }
+  .onboarding[data-step=identity] .logo-field :is(img,.logo-empty) { flex:none; }
+  .onboarding[data-step=identity] .logo-hint { line-height:1.25; }
+  .onboarding[data-step=identity] .ob-pair { gap:8px; }
 }

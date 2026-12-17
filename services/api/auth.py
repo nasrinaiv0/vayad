@@ -46,7 +46,16 @@ def principal(request: Request) -> VerifiedPrincipal | None:
     return None
 
 
-Identity = Annotated[VerifiedPrincipal | None, Depends(principal)]
+PublicIdentity = Annotated[VerifiedPrincipal | None, Depends(principal)]
+
+
+def checked_identity(request: Request, identity: PublicIdentity) -> VerifiedPrincipal | None:
+    if getattr(request.state, "membership_unavailable", False):
+        raise HTTPException(503, "Session verification temporarily unavailable", headers={"Retry-After": "15"})
+    return identity
+
+
+Identity = Annotated[VerifiedPrincipal | None, Depends(checked_identity)]
 
 
 def require_subscription(identity: Identity) -> None:
@@ -56,19 +65,44 @@ def require_subscription(identity: Identity) -> None:
         raise HTTPException(403, "Active subscription required")
 
 
+def _isolated(request: Request) -> bool:
+    return (not os.getenv("VERCEL") and not os.getenv("VERCEL_ENV")
+            and request.url.hostname in ("127.0.0.1", "localhost")
+            and request.app.state.jwt_config is None and request.app.state.membership_resolver is None)
+
+
+def demo_enabled(request: Request) -> bool:
+    return os.getenv("VAYAD_DEMO_FIXTURES") == "1" and _isolated(request)
+
+
+def require_fixture(request: Request) -> None:
+    if not demo_enabled(request):
+        raise HTTPException(404, "Not found")
+
+
+def _browser_test(request: Request) -> bool:
+    return (os.getenv("VAYAD_BROWSER_TEST") == "1" and request.url.hostname == "127.0.0.1"
+            and demo_enabled(request))
+
+
+def require_session(request: Request, identity: PublicIdentity) -> None:
+    if checked_identity(request, identity) is None and not _browser_test(request):
+        raise HTTPException(401, "Verified session required", headers={"WWW-Authenticate": "Bearer"})
+
+
 def require_preview(request: Request, identity: Identity) -> None:
-    # Only the local, isolated Playwright preview API can run without a real login.
-    if (os.getenv("VAYAD_BROWSER_TEST") == "1" and not os.getenv("VERCEL")
-            and not os.getenv("VERCEL_ENV") and request.url.hostname == "127.0.0.1"
-            and request.app.state.jwt_config is None and request.app.state.membership_resolver is None):
-        return
-    require_subscription(identity)
+    if not _browser_test(request):
+        require_subscription(identity)
 
 
 @dataclass(frozen=True)
 class Membership:
     role: Role
     premium: bool
+
+
+class MembershipUnavailable(Exception):
+    """The identity service could neither confirm nor reject the current session."""
 
 
 class MembershipResolver(Protocol):
@@ -138,15 +172,19 @@ class SupabaseMembershipResolver:
                     status = response.status
                     if status not in (200, 404):
                         log.warning("Workspace identity lookup returned HTTP %d", status)
-                        return status, None
+                        if status in (401, 403):
+                            return status, None
+                        raise MembershipUnavailable
                     if response.headers.get_content_type() != "application/json":
-                        return status, None
+                        raise MembershipUnavailable
                     limit = MAX_RPC_RESPONSE if status == 200 else 2048
                     data = response.read(limit + 1)
-            return status, json.loads(data) if len(data) <= limit else None
+            if len(data) > limit:
+                raise MembershipUnavailable
+            return status, json.loads(data)
         except (TransportError, OSError, ValueError, RecursionError) as exc:
             log.warning("Workspace identity lookup failed (%s)", type(exc).__name__)
-            return 0, None
+            raise MembershipUnavailable from exc
 
     def resolve(self, token: str, workspace: str) -> Membership | None:
         status, pair = self._lookup(RPC_PATH, token, workspace)
@@ -155,11 +193,17 @@ class SupabaseMembershipResolver:
         if (status == 404 and workspace == "personal" and isinstance(pair, dict)
                 and pair.get("code") == "PGRST202"):
             old_status, role = self._lookup("/rest/v1/rpc/verify_workspace_identity", token, workspace)
-            return Membership("owner", False) if old_status == 200 and role == "owner" else None
+            if old_status in (401, 403) or (old_status == 200 and role is None):
+                return None
+            if old_status == 200 and role == "owner":
+                return Membership("owner", False)
+            raise MembershipUnavailable
+        if status in (401, 403) or (status == 200 and pair is None):
+            return None
         if (status == 200 and isinstance(pair, list) and len(pair) == 2 and type(pair[1]) is bool
                 and pair[0] in ("owner", "admin", "member", "viewer")):
             return Membership(cast(Role, pair[0]), pair[1])
-        return None
+        raise MembershipUnavailable
 
 
 def load_jwks(raw: str) -> dict[str, PyJWK]:

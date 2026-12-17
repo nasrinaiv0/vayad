@@ -1,6 +1,6 @@
 import './fox-chase.css';
 
-type Moment = 'hero' | 'plan' | 'share' | 'success' | 'setup';
+type Moment = 'hero' | 'plan' | 'share' | 'success' | 'setup' | 'import';
 
 /** Eight separate footfall poses follow a folded plane around the hero. No user data is rendered here. */
 export function FoxChase({moment, className=''}:{moment:Moment; className?:string}) {
