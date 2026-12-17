@@ -58,7 +58,11 @@ export type WorkspaceState =
   | {status: 'empty'}
   | {status: 'ready'; data: DemoWorkspace};
 
+// A separate storage namespace, never a Supabase identity or a sample workspace.
+export const LOCAL_OWNER = 'local-v1';
+
 interface WorkspaceContextValue {
+  local?: boolean;
   owner:string|null;
   state: WorkspaceState;
   capabilities: Capabilities | null;
@@ -66,6 +70,14 @@ interface WorkspaceContextValue {
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue>({owner:null, state: {status: 'loading'}, capabilities: null, retry: () => undefined});
+
+const localWorkspace: WorkspaceContextValue = {
+  local: true, owner: null, state: {status: 'empty'}, capabilities: null, retry: () => undefined,
+};
+
+export function LocalWorkspaceProvider({children}: {children: ReactNode}) {
+  return <WorkspaceContext.Provider value={localWorkspace}>{children}</WorkspaceContext.Provider>;
+}
 
 export function WorkspaceDataProvider({owner,children}: {owner:string|null;children: ReactNode}) {
   const [state, setState] = useState<WorkspaceState>({status: 'loading'});

@@ -60,6 +60,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const {draft, addLine, importLines, replace, saveState, draftLogo} = useDraft();
   const premium = usePremiumDesigns();
   const paid = useSubscription();
+  const {local} = useWorkspaceData();
   const toast = useToast();
   const [importing, setImporting] = useState(false);
   const {capabilities} = useWorkspaceData();
@@ -169,10 +170,10 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
         {/* Follow-up scheduling works for every draft; the label names the design the invoice uses. */}
         {paid && <InvoiceSchedule draft={draft} due={due} templateName={template?.name ?? fields.presentation?.design?.name ?? 'Standard design'}
           {...(savedSource ? {onRecurring: () => onRecurring(savedSource)} : {})}/>}
-        <button type="button" className="button primary block" disabled={!ready} onClick={() => setReview(true)}>Review &amp; finalize</button>
+        <button type="button" className="button primary block" disabled={!ready} onClick={() => setReview(true)}>{local ? 'Review draft' : 'Review & finalize'}</button>
         {paid && user && draft.cloud && capabilities?.draft_privacy_configured === true && !ready &&
           <button type="button" className="button secondary block" onClick={() => setReview(true)}>Manage saved draft</button>}
-        <p className="fine-print">Totals are calculated by the Vayad service. This is a draft estimate, not an issued invoice.</p>
+        <p className="fine-print">{local ? 'Vayad calculates totals online. Anyone using this browser can open this draft.' : 'Draft estimate only. Vayad calculates totals online.'}</p>
       </div>
 
       <aside className="editor-preview desk-only-block" aria-label="Live preview">
@@ -310,6 +311,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
 }) {
   const {remember, replace, forgetCurrentDraft} = useDraft();
   const paid = useSubscription();
+  const {local} = useWorkspaceData();
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -416,12 +418,13 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
     </Dialog>;
   }
   return <Dialog open={open} onClose={close} title="Review draft" busy={saving} size="lg"
-    description={paid ? "Review this estimate before sharing or saving it. Numbered invoice issuance is unavailable." : "Review the draft before downloading. Numbered invoice issuance is unavailable."}>
+    description={local ? 'Local draft only. Sign-in is required for PDF downloads.' : paid ? "Review this estimate before sharing or saving it. Numbered invoice issuance is unavailable." : "Review the draft before downloading. Numbered invoice issuance is unavailable."}>
     {revisionNotice && <p tabIndex={-1} ref={notice} role="status" className="field-hint">{revisionNotice}</p>}
     <DesignedPaper source={draft} fields={fields} branded={branded} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency} issueDate={draft.issueDate}
       dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
       beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
     <div className="button-row stretch">
+      {local && <button type="button" className="button primary" onClick={close}>Done</button>}
       {!paid && user && ready && <DraftPdfDownload owner={user.id} draft={draft} fields={fields}/>}
       {paid && <button type="button" className="button primary" disabled={saving || !ready} onClick={onShare}><Icon as={Share2} size={18}/>Share estimate</button>}
       {paid && <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => { close(); window.setTimeout(() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate'), 50); }}><Icon as={Printer} size={18}/>Print estimate</button>}

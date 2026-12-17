@@ -232,12 +232,13 @@ async function completeSignInRedirect(): Promise<SignInReturn> {
   const failed = fragmentError || errorKeys.some(key => url.searchParams.has(key));
   const expired = (fragment.get('error_code') ?? url.searchParams.get('error_code')) === 'otp_expired';
   if (!code && !failed) return 'none';
-  if (fragmentError) url.hash = '#home';
+  if (failed) url.hash = '#signin';
   for (const key of ['code', 'error', 'error_code', 'error_description', 'state']) url.searchParams.delete(key);
   window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
   if (expired) return 'expired';
   if (failed || !code || !workspace) return 'failed';
   const {error} = await workspace.auth.exchangeCodeForSession(code);
+  if (error) window.history.replaceState(null, '', '#signin');
   return error ? 'failed' : 'signed-in';
 }
 

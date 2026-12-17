@@ -6,9 +6,14 @@ import {SignInForm} from '../account/AccountDialog';
 import {privateStorageConfigured, signInRedirect} from '../account/privateWorkspace';
 import {navigate} from '../../lib/router';
 import {useKeyboardInset} from '../../lib/useKeyboardInset';
+import {Welcome} from './Welcome';
 import './landing.css';
 
-export function Landing() {
+export function Landing({signIn = false}: {signIn?: boolean}) {
+  return signIn ? <SignInPage/> : <Welcome/>;
+}
+
+function SignInPage() {
   const [busy, setBusy] = useState(false);
   const [paused, setPaused] = useState(false);
   const [notice, setNotice] = useState('');
@@ -23,7 +28,8 @@ export function Landing() {
     <div className="access-light" aria-hidden="true"/>
     <section className="access-main">
       <div className="access-panel">
-        <div className="access-brand"><BrandMark size={30}/>Vayad</div>
+        <button className="access-brand" type="button" aria-label="Vayad home" disabled={busy}
+          onClick={() => navigate({view:'start'})}><BrandMark size={30}/>Vayad</button>
         <button className="icon-button access-motion" aria-label={paused ? 'Play background' : 'Pause background'}
           onClick={() => setPaused(value => !value)}>{paused ? <Play size={16}/> : <Pause size={16}/>}</button>
         <div className="access-art" aria-hidden="true">
@@ -39,7 +45,7 @@ export function Landing() {
           <h1>Sign in to Vayad</h1>
           {notice && <p role="alert" className="access-notice">{notice}</p>}
           {privateStorageConfigured ? <SignInForm busy={busy} setBusy={setBusy} onExit={() => navigate({view:'home'}, {replace:true})} onBack={null}/>
-            : <p role="status">Sign-in is unavailable in this build. Your workspace is locked.</p>}
+            : <p role="status">Sign-in is unavailable. You can still create a local invoice from Vayad home.</p>}
         </div>
       </div>
     </section>

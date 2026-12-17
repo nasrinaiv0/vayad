@@ -11,7 +11,7 @@ test('larger text fits the sign-in page and email code step', async ({page}) => 
     expect(overflow).toEqual([]);
   };
 
-  await page.goto('/#start');
+  await page.goto('/#signin');
   const email = page.getByLabel('Email address');
   await email.waitFor();
   for (const [width, height] of sizes) {
@@ -40,7 +40,7 @@ test('larger text fits the sign-in page and email code step', async ({page}) => 
 for (const [width,height] of [[320,568],[390,664],[430,764],[844,390],[834,1112],[1280,720],[1440,900]] as const) {
   test(`sign-in controls fit at ${width}×${height}`, async ({page})=>{
     await page.setViewportSize({width,height});
-    await page.goto('/#start');
+    await page.goto('/#signin');
     await page.getByLabel('Email address').waitFor();
     await page.evaluate(()=>document.fonts.ready);
     expect(await page.locator('main').evaluate(main=>main.scrollWidth<=main.clientWidth)).toBe(true);

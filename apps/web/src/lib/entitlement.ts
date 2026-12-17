@@ -9,7 +9,8 @@ export function usePremiumDesigns(): boolean {
 export function useSubscription(): boolean {
   const entitled = usePremiumDesigns();
   // The isolated fixture server exercises legacy workspace screens without customer credentials.
-  return entitled || fixtureWorkspace;
+  const {local} = useWorkspaceData();
+  return !local && (entitled || fixtureWorkspace);
 }
 
 const paidSettings = new Set([

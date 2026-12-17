@@ -30,7 +30,7 @@ test('the original icon-only dock animates the layers of only the current destin
 test('email verification explains automation, pauses on demand and keeps the address for editing', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await page.route('https://vayad-fixture.supabase.co/**', route => route.fulfill({json:{}}));
-  await page.goto('/#start');
+  await page.goto('/#signin');
   await page.getByLabel('Email address').fill('studio@example.test');
   await page.getByRole('button',{name:'Email me a sign-in code'}).click();
   const flight = page.locator('.automation-flight');

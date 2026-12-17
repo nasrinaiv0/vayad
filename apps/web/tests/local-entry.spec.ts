@@ -1,0 +1,161 @@
+import {expect, test, type Page} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import {editLine, setDetails} from './helpers';
+
+test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
+const action = (page: Page, name: string) => page.getByRole('button',{name,exact:true});
+const arrive = async (page: Page) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading',{name:/Invoicing, minus the fuss/})).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+};
+
+test('local draft survives reload and browser back, with no private, fixture or provider access',async ({page})=>{
+  const unexpected:string[]=[];
+  page.on('request',req=>{
+    const url=new URL(req.url());
+    if(url.host.includes('supabase') || (url.pathname.startsWith('/api/') && url.pathname !== '/api/v1/draft/invoice-totals')) unexpected.push(url.pathname);
+  });
+  await page.addInitScript(()=>localStorage.setItem('vayad.draft.11111111-1111-4111-8111-111111111111','private'));
+  await arrive(page);
+  await action(page,'Create an invoice').click();
+  await expect(page).toHaveURL(/#local\/invoices\/new$/);
+  await expect(page.locator('.app-header')).toContainText('Local mode');
+  await expect(page.locator('.intro,.onboarding,.signin')).toHaveCount(0);
+  await setDetails(page,{client:'Moon Studio'});
+  await editLine(page,1,{description:'Design',quantity:'2',unit_price:'124.50'});
+  await page.reload();
+  await expect(page.locator('.bill-to')).toContainText('Moon Studio');
+  await action(page,'Review draft').click();
+  const dialog=page.getByRole('dialog',{name:'Review draft'});
+  await expect(dialog).toContainText('249.00');
+  await expect(dialog.getByRole('button',{name:/Save private|Share|Schedule/})).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.goBack();
+  await expect(action(page,'Create an invoice')).toBeVisible();
+  await action(page,'Create an invoice').click();
+  await expect(page.locator('.bill-to')).toContainText('Moon Studio');
+  expect(unexpected).toEqual([]);
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.11111111-1111-4111-8111-111111111111'))).toBe('private');
+});
+
+test('Standard template starts a local draft, including when the premium collection is unavailable',async ({page})=>{
+  await page.route('**/api/v1/designs/collection',route=>route.abort());
+  await arrive(page);
+  await action(page,'Browse templates').click();
+  await expect(page).toHaveURL(/#local\/templates$/);
+  await page.getByRole('button',{name:/Standard Included/}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Create an invoice'}).click();
+  await expect(page.locator('.editor')).toBeVisible();
+  await expect(page).toHaveURL(/#local\/invoices\/new$/);
+});
+
+test('local navigation keeps premium and cloud operations inaccessible', async ({page})=>{
+  const requests:string[]=[];
+  page.on('request',req=>{if(/\/api\/v1\/(personal|capabilities|automation|mail|demo|assistant)|supabase\.co/.test(req.url())) requests.push(req.url());});
+  await arrive(page);
+  await action(page,'Browse templates').click();
+  await expect(page.getByRole('button',{name:/Standard Included/})).toBeVisible();
+  await expect(page.locator('.design-tile').nth(1)).toContainText('Premium');
+  await page.locator('.design-tile').nth(1).click();
+  await expect(page.getByRole('button',{name:'Use for my invoices'})).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await action(page,'Automation').click();
+  await expect(action(page,'Compare plans')).toBeVisible();
+  await expect(page).toHaveURL(/#local\/automation$/);
+  await action(page,'Settings').click();
+  await expect(page.getByRole('heading',{name:'Settings'})).toBeVisible();
+  await expect(action(page,'Connected Accounts')).toHaveCount(0);
+  await action(page,'Close settings').click();
+  await action(page,'Sign in').click();
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  await page.goBack();
+  await expect(action(page,'Compare plans')).toBeVisible();
+  expect(requests).toEqual([]);
+});
+
+test('sign in is explicit and the brand returns to the start',async ({page})=>{
+  await arrive(page);
+  await action(page,'Sign in').click();
+  await expect(page).toHaveURL(/#signin$/);
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  await action(page,'Vayad home').click();
+  await expect(action(page,'Browse templates')).toBeVisible();
+});
+
+for(const colorScheme of ['dark','light'] as const) {
+  test('entry controls, motion, contrast and target sizes at every breakpoint in '+colorScheme,async ({page})=>{
+    await page.emulateMedia({colorScheme,reducedMotion:'no-preference'});
+    await arrive(page);
+    const scene=page.locator('.welcome-page');
+    await action(page,'Pause animation').click();
+    await expect.poll(()=>scene.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations===Infinity && a.playState==='running').length)).toBe(0);
+    await action(page,'Play animation').click();
+    await expect.poll(()=>scene.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations===Infinity && a.playState==='running').length)).toBeGreaterThan(2);
+    for (const [width,height] of [[320,568],[390,844],[430,932],[834,1194],[1440,900],[844,390]] as const) {
+      await page.setViewportSize({width,height});
+      await expect.poll(()=>page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+      for (const label of ['Sign in','Create an invoice','Browse templates']) {
+        const button=action(page,label);
+        await expect(button).toBeVisible();
+        if (height >= 568) await expect(button).toBeInViewport({ratio:1});
+        const box=await button.boundingBox();
+        expect(box!.height).toBeGreaterThanOrEqual(44);
+        if (width<=430) expect(box!.y).toBeGreaterThan(height/2);
+      }
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await expect(action(page,'Pause animation')).toBeHidden();
+    expect(await scene.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations===Infinity).length)).toBe(0);
+    const audit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
+    expect(audit.violations).toEqual([]);
+  });
+}
+
+test('the glider completes a visible loop and the desktop header stays clear of the artwork',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await arrive(page);
+  await action(page,'Pause animation').click();
+  for (const [width,height] of [[320,568],[390,844],[428,926],[844,390],[1024,768],[1440,900]] as const) {
+    await page.setViewportSize({width,height});
+    const result=await page.locator('.welcome-plane').evaluate(plane=>{
+      const loop=plane.getAnimations()[0]!;
+      const time=Number(loop.effect!.getTiming().duration);
+      const frames=Array.from({length:61},(_,i)=>{
+        loop.currentTime=time*i/60;
+        const box=plane.getBoundingClientRect();
+        return {x:box.x+box.width/2,y:box.y+box.height/2,left:box.left,right:box.right};
+      });
+      const rect=(name:string)=>document.querySelector(name)!.getBoundingClientRect();
+      return {frames, top:rect('.welcome-top').bottom, bottom:rect('.policy-links').top,
+        copyCenter:(rect('.welcome-title').top+rect('.welcome-actions').bottom)/2,
+        artCenter:(rect('.welcome-scene').top+rect('.welcome-scene').bottom)/2};
+    });
+    const {frames,top,bottom,copyCenter,artCenter}=result;
+    const xs=frames.map(f=>f.x), ys=frames.map(f=>f.y);
+    expect(Math.max(...xs)-Math.min(...xs)).toBeGreaterThan(Math.min(180,width*.55));
+    expect(Math.max(...ys)-Math.min(...ys)).toBeGreaterThan(120);
+    expect(Math.min(...ys)).toBeGreaterThan(top);
+    expect(Math.max(...ys)).toBeLessThan(bottom);
+    expect(Math.min(...frames.map(f=>f.left)),String(width)).toBeGreaterThanOrEqual(-1);
+    expect(Math.max(...frames.map(f=>f.right)),String(width)).toBeLessThanOrEqual(width+1);
+    expect(xs[0]).toBeCloseTo(xs.at(-1)!,0);
+    expect(ys[0]).toBeCloseTo(ys.at(-1)!,0);
+    if (width>=1024) expect(Math.abs(copyCenter-artCenter)).toBeLessThan(height*.06);
+  }
+});
+
+test('local designs lead with the usable invoice and automation demonstrates all four stops',async ({page})=>{
+  await arrive(page);
+  await action(page,'Browse templates').click();
+  await expect(page.getByRole('button',{name:/Standard Included/})).toBeInViewport();
+  await expect(page.locator('.designs-plan')).toHaveCount(0);
+  await action(page,'Automation').click();
+  const preview=page.locator('.automation-flight');
+  await expect(preview.getByRole('listitem')).toHaveText(['Schedule','Invoice template','Client','Email preview']);
+  await expect(preview.locator('.flight-course svg').first()).toBeVisible();
+  await action(page,'Pause automation animation').click();
+  await expect(action(page,'Play automation animation')).toBeVisible();
+  await expect(action(page,'Compare plans')).toBeVisible();
+});

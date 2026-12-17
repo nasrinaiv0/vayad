@@ -547,3 +547,7 @@ No separate Claude session is needed. Native builds, hosted identity,
 approved legal copy, live providers, billing, independent acceptance and
 release authorization remain outstanding. The service still runs in
 draft-only mode. The local release review records the commit and artifacts.
+
+## 17 December 2026 — Welcome and local draft integration
+
+Codex implemented the three-action landing screen, responsive header, animated invoice and paper plane, pause control and guest navigation in apps/web. The change uses the approved fox, isolates browser drafts under a local owner and keeps the private workspace behind authentication. TypeScript and 43 targeted browser cases passed on the pre-integration base c2cdfdd. No private references are included.

@@ -94,3 +94,5 @@
 }
 :root[data-motion=reduce] .access-motion { display: none; }
 @media (prefers-reduced-motion: reduce) { .access-motion { display: none; } }
+button.access-brand { padding: 0; background: none; border: 0; border-radius: var(--radius-pill); }
+button.access-brand:hover .brand-mark { transform: translate(2px,-2px); }

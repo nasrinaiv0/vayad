@@ -30,7 +30,7 @@ async function prepare(page:Page, paid=false) {
     const path=new URL(r.url()).pathname;
     if(/^\/api\/v1\/(automation|personal|assistant|designs\/generate|mail|demo)\b/.test(path)) requests.push(path);
   });
-  await page.goto('/');
+  await page.goto('/#signin');
   return {requests, setPaid:(value:boolean)=>{paid=value;}, login:async (n=1)=>{
     number=n;
     await page.getByLabel('Email address').fill('person'+n+'@example.test');

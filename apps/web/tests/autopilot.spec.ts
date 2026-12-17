@@ -125,7 +125,7 @@ test('without demo fixtures the app shows honest empty states', async ({page}) =
   });
   await page.goto('/');
   // Without sample data a guest lands on the one-screen public page.
-  await expect(page.getByRole('heading', {level: 1, name: /Sign in to Vayad/})).toBeVisible();
+  await expect(page.getByRole('heading', {level: 1, name: /Invoicing, minus the fuss/})).toBeVisible();
   await expect(page.getByText('Total collected')).toHaveCount(0);
   await page.goto('/#invoices');
   await expect(page.getByText('No issued invoices yet')).toBeVisible();
