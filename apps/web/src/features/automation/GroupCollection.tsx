@@ -57,10 +57,16 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   const [draft,update] = useState<Draft>({rule:template,scope:emptyScope,connection_id:null});
   const [dirty,setDirty] = useState(false);
   const [editing,edit] = useState<Node>();
-  const [options,setOptions] = useState<Options>(emptyOptions);
+  const [resolved,setResolved] = useState<{
+    member:Membership; selection:Workflow|null; attempt:number; sandbox:boolean; options:Options;
+  }>();
   const [savedSelection,setSavedSelection] = useState<Workflow|null>(null);
   const [failure,setFailure] = useState('');
   const [attempt,retry] = useState(0);
+  // Never reuse a previous revision's choices while a fresh lookup is pending or unavailable.
+  const optionsReady=!!resolved && resolved.member===member && resolved.selection===savedSelection &&
+    resolved.attempt===attempt && resolved.sandbox===sandbox && !failure;
+  const options=optionsReady ? resolved.options : emptyOptions;
   const writable = !member || member.manage;
   const [saving,setSaving] = useState(false);
   const {rule,scope} = draft;
@@ -70,7 +76,10 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
     if (!member) return;
     const controller = new AbortController();
     setFailure('');
-    loadOptions(member, controller.signal, sandbox, savedSelection?.scope??emptyScope, savedSelection?.connection_id??null).then(rows => {if (!controller.signal.aborted) setOptions(rows);})
+    loadOptions(member, controller.signal, sandbox, savedSelection?.scope??emptyScope, savedSelection?.connection_id??null)
+      .then(options => {
+        if (!controller.signal.aborted) setResolved({member,selection:savedSelection,attempt,sandbox,options});
+      })
       .catch(e=>{if (!controller.signal.aborted) setFailure(message(e));});
     return () => controller.abort();
   },[member,attempt,sandbox,savedSelection]);
@@ -120,7 +129,7 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
         </details>
       </section>
       {member?.manage && <MailPrompt member={member}/>}
-      {member?.manage && sandbox && <SavedWorkflows options={options} onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
+      {member?.manage && sandbox && <SavedWorkflows optionsReady={optionsReady} options={options} onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
       {member?.manage && <Matches member={member} scope={scope} zone={rule.timezone} key={JSON.stringify(scope)+rule.timezone}/>}
       <PreviewPanels group preview={preview}/>
       {!member && <p className="fine-print">Choose a business workspace to check eligible invoices. Live sending is unavailable.</p>}

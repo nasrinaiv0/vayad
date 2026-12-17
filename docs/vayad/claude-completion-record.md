@@ -575,3 +575,7 @@ Evidence includes 374 Python API tests, 11 repository tests, TypeScript, web bui
 ## 17 December 2026 — Welcome and local draft integration
 
 Codex implemented the three-action landing screen, responsive header, animated invoice and paper plane, pause control and guest navigation in apps/web. The change uses the approved fox, isolates browser drafts under a local owner and keeps the private workspace behind authentication. TypeScript and 43 targeted browser cases passed on the pre-integration base c2cdfdd. No private references are included.
+
+## 17 December 2026 — Reversals and recipient verification
+
+The independent PR #34 recheck by Codex pr34_review found two additional defects in db7f02fc. Codex corrected stale sandbox recipient or sender readiness after failed lookups and stopped payment acknowledgments after refunds and disputes. Cases failed before each fix. With these changes 380 API tests, 11 group browser cases, TypeScript, Ruff and mypy passed. The independent reviewer accepted gated source integration with these changes. No live dispatch is authorized.

@@ -358,3 +358,7 @@ Codex owns the final CI and merge for PR #34, integrating Settings from #32. The
 ## 17 December 2026 — Welcome and local draft integration
 
 Codex owns the landing, device, invoice editor and shared shell changes on codex/local-invoice-entry. This first checkpoint predates PRs #32 and #34. Reconcile Settings, account-only calculation and file endpoints, deletion, offline use, motion, accessibility and native coverage before release. Confirm that no private account is requested or exposed by a local draft.
+
+## 17 December 2026 — Reversals and recipient verification
+
+The approved selection must match the latest lookup for its workspace, revision and sandbox. Changes are in GroupCollection, WorkspaceControls and engine.py. Recheck exact-head CI on PR #34. Preserve verified identity, worker grants, device testing and separate rollout approvals.

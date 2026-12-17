@@ -399,3 +399,35 @@ def test_dispatch_rechecks_local_quiet_time_on_every_attempt(retry: bool) -> Non
     assert w.engine.run_due("w1", manila(2027, 1, 17, 11)) == ["skipped"]
     assert not sent_actions(w)
     assert "quiet hours" in next(j.reason for j in w.store.state.jobs.values() if j.step_index == 0)
+
+
+@pytest.mark.parametrize("event", ["payment.refunded", "payment.disputed"])
+@pytest.mark.parametrize("when", ["before_sweep", "after_sweep", "pending_delivery"])
+def test_reversal_prevents_a_misleading_payment_acknowledgment(event: str, when: str) -> None:
+    rule = example_rule()
+    w = build(rule.model_copy(update={"policy": rule.policy.model_copy(update={"acknowledge_payment": True})}))
+    now = manila(2027, 1, 18, 12)
+    assert pay(w, "evt_1", 2_500_000, now) == "applied"
+
+    def reverse() -> None:
+        assert pay(w, "evt_2", 2_500_000, now, kind=event) == "review"
+
+    if when == "before_sweep":
+        reverse()
+    w.engine.sweep_acknowledgments(now)
+    if when == "after_sweep":
+        reverse()
+    if when == "pending_delivery":
+        real = w.store.transaction
+
+        @contextmanager
+        def hooked() -> Iterator[State]:
+            if any(j.state == "dispatch_pending" for j in w.store.state.jobs.values()):
+                w.store.transaction = real  # type: ignore[method-assign]
+                reverse()
+            with real() as state:
+                yield state
+        w.store.transaction = hooked  # type: ignore[method-assign]
+    w.engine.run_due("w1", now)
+    assert w.mail.calls == 0
+    assert not sent_actions(w)
