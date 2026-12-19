@@ -1,5 +1,15 @@
 # Vayad P0-P4 audit remediation — checkpoint 1 (2026-12-07)
 
+## 19 December · REL1 before implementation
+
+Codex on 6814b31, separate from #35 and auth recovery. Preserve the deployment kill switch. Implement read-only revision-bound service smoke checks, exact remote main validation and a proposed protection policy. Verify the release checks fail closed on mixed responses, public entitlements, unexpected flags and redirects. No deploy, secrets, provider activation or admin change. Test using synthetic fixtures. Native preflight will verify existing original icon dimensions and runtime IDs without resizing or signing.
+
+## 19 December · REL1 and native asset preflight
+
+Before commit and draft PR, Codex on codex/release-evidence from 6814b31. Add [controlled release checks](controlled-release.md), draft DB contract, [market review](market-release-evidence.md), Git revision response header and full membership prerequisite for mail availability. Verify pinned 1024 Apple and 512 Play PNG dimensions during packaging without changing assets. 17 unittest, 381 pytest (two warnings), strict mypy, Ruff and OpenAPI drift passed. Real metadata checks failed all four criteria as expected on hosted 019. New candidate clean and restored databases passed. No provider connections, migrations, deployment or native binaries. Verify independently before release.
+
+Before #36 follow-up commit, Codex on 812480a. Require the #35 verified export projection in the compatibility check. Hosted and synthetic 019 fail all four checks. Older candidate before PRIV1 fails the export check. Clean and restored 019 with 3c9599d pass all four. Static Apple/Android identifier, privacy manifest, entitlement and transport preflight tests now join the icon tests. 19 unittest cases passed. No device or SDK build claimed. Move the early progress note away from the #35 append point.
+
 ## Scope and safeguards recorded before commit
 This integration candidate is based on PR #19 `fb789a05bf22ac55aa542943a990e8ff780a2166`, not a merge into main. Source heads: PR #16 `c6c352c3ab592db9c8d7b2a456a4c0b6ef0306b9`, PR #18 `df475f99d9ef8b08135ed43ec5ce3fd72dd151f1`, common baseline `381b07d977829d510db11a6551c8ac2fa45acae9`. Preserve all existing refs and PRs. Main remains `a81c4ce3594f73f44ec7c3979f909ba897531b20`. Production alias was `7d07d4c90662c8568df40fd56637d594be460fa1` at audit. No deployment, signing, paid execution, provider activation or branch merge authorized. Public repository; do not commit private artwork, data or credentials. The candidate disables Git-triggered Vercel deployments globally in its configuration. Standard public GitHub Linux CI only; Apple workflows stay manual.
 

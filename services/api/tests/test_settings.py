@@ -76,3 +76,16 @@ def test_review_policies_disclose_actual_draft_and_provider_boundaries() -> None
     assert "no payment is collected" in terms["Plans and charges"]
     assert "does not delete the account immediately" in retention["Recurring drafts and request history"]
     assert "no promise of immediate backup erasure" in retention["Backups and signed-out devices"]
+
+
+def test_revision_is_validated_and_not_taken_from_request() -> None:
+    import os
+    from unittest.mock import patch
+
+    client = TestClient(app, base_url="http://localhost")
+    for revision in ("bad\r\nvalue", "", "f" * 40):
+        with patch.dict(os.environ, VERCEL_GIT_COMMIT_SHA=revision):
+            for path in ("health", "capabilities", "settings/status"):
+                response = client.get("/api/v1/" + path, headers={"X-Vayad-Revision": "0" * 40})
+                expected = revision if len(revision) == 40 else None
+                assert response.headers.get("x-vayad-revision") == expected

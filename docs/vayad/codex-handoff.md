@@ -1,5 +1,11 @@
 # Vayad implementation queue
 
+## 19 December · REL1 and native asset preflight
+
+Before commit and draft PR, Codex on codex/release-evidence from 6814b31. Add [controlled release checks](controlled-release.md), draft DB contract, [market review](market-release-evidence.md), Git revision response header and full membership prerequisite for mail availability. Verify pinned 1024 Apple and 512 Play PNG dimensions during packaging without changing assets. 17 unittest, 381 pytest (two warnings), strict mypy, Ruff and OpenAPI drift passed. Real metadata checks failed all four criteria as expected on hosted 019. New candidate clean and restored databases passed. No provider connections, migrations, deployment or native binaries. Verify independently before release.
+
+Before #36 follow-up commit, Codex on 812480a. Require the #35 verified export projection in the compatibility check. Hosted and synthetic 019 fail all four checks. Older candidate before PRIV1 fails the export check. Clean and restored 019 with 3c9599d pass all four. Static Apple/Android identifier, privacy manifest, entitlement and transport preflight tests now join the icon tests. 19 unittest cases passed. No device or SDK build claimed. Move the early progress note away from the #35 append point.
+
 > **Owner decision, 13 December 2026.** Codex owns all Vayad implementation,
 > including every responsibility previously assigned to Claude. This covers
 > web, Apple and Android UI, design, motion, performance, testing, debugging,

@@ -63,7 +63,19 @@ def read_packages(root=ROOT):
                 result.append((kind, i.filename, z.read(i)))
     return result
 
+STORE_ICONS = {
+    "ios/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png": 1024,
+    "stores/google-play-512.png": 512,
+}
+
+
 def runtime_assets(entries):
+    # Verify pinned originals before either native build consumes them. Never upscale.
+    icons = {name: data for kind, name, data in entries if kind == "icons"}
+    for name, size in STORE_ICONS.items():
+        expected = b"\x89PNG\r\n\x1a\n" + pack(">I4sII", 13, b"IHDR", size, size)
+        if not icons.get(name, b"").startswith(expected):
+            raise ValueError(f"Store icon must be an original {size}px square PNG: {name}")
     selected = {}
     counts = dict.fromkeys(EXPECTED, 0)
     for kind, name, data in entries:
