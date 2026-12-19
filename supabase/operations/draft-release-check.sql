@@ -14,7 +14,16 @@ with required(signature) as (values
 )
 select
   (select bool_and(coalesce(has_function_privilege('authenticated',oid,'execute')
-    and not has_function_privilege('anon',oid,'execute'),false)) from access) as identity_and_export,
+    and not has_function_privilege('anon',oid,'execute'),false)) from access)
+    and exists (select from pg_proc p
+      where p.oid=to_regprocedure('public.export_personal_records()') and not p.prosecdef)
+    and exists (select from pg_proc p
+      where p.oid=to_regprocedure('vayad_private.export_verified_personal_records()')
+        and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
+        and not has_function_privilege('anon',p.oid,'execute')
+        and encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') =
+          'c178aed66a8f44232cd0441324c5f7ab4092bb8a920ba9dcf95b7030b3003543')
+    as identity_and_export,
   (select bool_and(coalesce(c.relkind='r' and c.relrowsecurity,false))
      from protected p left join pg_class c on c.oid=to_regclass(p.name)) as protected_storage,
   coalesce(not has_function_privilege('anon',to_regprocedure('public.rls_auto_enable()'),'execute')
