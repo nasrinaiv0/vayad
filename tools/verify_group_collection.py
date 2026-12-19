@@ -27,7 +27,7 @@ READ = "select vayad_private.read_group_collection(%s,%s,%s,%s,%s,null,1)"
 DATABASE = "vayad_snapshot_rehearsal"
 
 
-def verify_approval_and_discovery() -> None:
+def verify_approval_and_discovery(expected_holds: int) -> None:
     original = group_collection_rule("UTC")
     revised = original.model_copy(update={"name": "Group collection revision two"})
     payload = Jsonb(original.model_dump(mode="json", by_alias=True))
@@ -84,6 +84,7 @@ def verify_approval_and_discovery() -> None:
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = [pool.submit(worker), pool.submit(worker)]
         outcomes = [item.result(timeout=25) for item in results]
+    assert sum(r["review"] for r in outcomes) == expected_holds, outcomes
     assert sum(r["jobs"] for r in outcomes) == 4
     assert sum(r["enrolled"] for r in outcomes) == 1
 
@@ -92,7 +93,7 @@ def verify_approval_and_discovery() -> None:
     print("Durable draft, approval, two workers and restart replay passed.")
 
 
-def verify_controls() -> None:
+def verify_controls(expected_holds: int) -> None:
     with psycopg.connect(dbname=DATABASE, autocommit=True) as db:
         outcomes = run_batch(db)
         assert outcomes == {"failed": 1}, outcomes
@@ -100,7 +101,7 @@ def verify_controls() -> None:
         overview = db.execute("select vayad_private.read_group_collection_overview(%s,%s,%s,%s)", ACTOR).fetchone()
         assert overview is not None and overview[0]["active_workflows"] == 1
         assert overview[0]["awaiting_payment"] == 1 and overview[0]["failed_jobs"] == 0
-        assert overview[0]["review_required_jobs"] == 1 and overview[0]["discovery_holds"] == 0
+        assert overview[0]["review_required_jobs"] == 1 and overview[0]["discovery_holds"] == expected_holds
         for command, action, prior, expected in (
             (3, "pause", "active", "paused"), (4, "resume", "paused", "active"),
             (5, "stop", "active", "stopped"),
@@ -113,7 +114,9 @@ def verify_controls() -> None:
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--controls", action="store_true")
-    if parser.parse_args().controls:
-        verify_controls()
+    parser.add_argument("--missed-review", action="store_true")
+    args = parser.parse_args()
+    if args.controls:
+        verify_controls(int(args.missed_review))
     else:
-        verify_approval_and_discovery()
+        verify_approval_and_discovery(int(args.missed_review))

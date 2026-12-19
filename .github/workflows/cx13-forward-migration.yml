@@ -4,6 +4,9 @@ on:
     branches: [main, claude/email-connections-production]
     paths:
       - 'tools/verify_cx13_migrations.py'
+      - 'tools/verify_worker_roles.py'
+      - 'tools/verify_worker_roles.sh'
+      - 'tools/verify_group_collection.py'
       - 'services/api/**'
       - 'supabase/**'
       - '.github/workflows/cx13-forward-migration.yml'
@@ -63,6 +66,7 @@ jobs:
             sql vayad_snapshot_rehearsal "$file"
           done
           sql vayad_snapshot_rehearsal supabase/migrations/20261219155400_quota_attempt_identity.sql
+          sql vayad_snapshot_rehearsal supabase/migrations/20261219155800_missed_collection_review.sql
           sql vayad_snapshot_rehearsal supabase/tests/upgrade-preservation.sql
           for check in subscription-access draft-archive collection-plan-guard group-collection-runtime group-collection-subscription; do
             sql vayad_snapshot_rehearsal "supabase/tests/$check.sql"
@@ -84,12 +88,15 @@ jobs:
           enable-cache: false
       - run: uv python install 3.14.4
       - run: uv sync --locked --python 3.14.4
+      - name: Reject elevated worker memberships in a new local cluster
+        run: bash tools/verify_worker_roles.sh
       - name: Verify real RPCs, concurrent workers and replay with synthetic data
         run: |
           set -euo pipefail
-          uv run --locked python -m tools.verify_group_collection
+          uv run --locked python -m tools.verify_group_collection --missed-review
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/missed-discovery.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-reassignment.sql
-          uv run --locked python -m tools.verify_group_collection --controls
+          uv run --locked python -m tools.verify_group_collection --missed-review --controls
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-result.sql
       - name: Verify tracked SQL identities after all checks
         run: |

@@ -22,3 +22,8 @@ All entries owned by Codex. Production disabled for all candidate changes. Candi
 | DB3 | P0 | supabase/proposals/settings-session-assurance.sql | Verified in isolation | Replaced subscription gate in proposed order. Target inner function and test Free denial after settings. Hosted proposal withheld. |
 
 DB1 and DB2 implementation checks are Verified in isolation for the initial 35-file chain. Production restoration and advisor clearance remain outstanding.
+
+| ID | Priority | Component | Status | Evidence and remaining requirements |
+|---|---|---|---|---|
+| DB4 | P0 | services/api/database.py | Verified in isolation | Previously checked membership only. Require one safe role, no parent permissions. Disposable login tests passed. Require monitor provisioning. |
+| JOB1 update | P1 | group_discovery.py and 20261219155800 | Verified in isolation | Two workers, restart, one missed hold, no late assignments and one timely enrollment. Production disabled pending volume and owner review. |
