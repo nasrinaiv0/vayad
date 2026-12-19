@@ -111,6 +111,10 @@ changes. Fixed in `e247809` and `66e2d37`:
 
 Evidence: `settings-ux.spec.ts` (5 regressions), updated `settings.spec.ts`, `header-navigation.spec.ts`.
 
+## 19 December 2026 · BILL1 · Play test verification
+
+Codex before commit on codex/play-sandbox-verification from 6814b31. [Google Play test purchase assessment](play-billing-sandbox.md) adds play_billing.py and a bounded HTTPS read in provider_http.py. Synthetic lifecycle tests cover monthly and annual plans, expiry, cancellation, grace, malformed responses and wrong account. 421 API tests passed with two warnings, 11 repository tests passed, strict mypy and Ruff passed. Independent review, real sandbox purchases, product configuration and store integration remain outstanding. No live entitlement or deployment.
+
 ## Visual acceptance
 
 Sweep at `ccac515` (dev server, synthetic data, `reducedMotion: reduce`): 13 screen families × 6 viewports
