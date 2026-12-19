@@ -1,6 +1,6 @@
 import Foundation
 
-// Mirrors contracts/openapi.json (DemoWorkspace, InvoiceTotals, Capabilities, Catalog).
+// Mirrors contracts/openapi.json (InvoiceTotals, Capabilities, Catalog).
 // Decoded with convertFromSnakeCase. Money is integer minor units or exact decimal strings.
 
 struct Capabilities: Decodable, Sendable {
@@ -10,25 +10,6 @@ struct Capabilities: Decodable, Sendable {
     let paymentsLive: Bool
     let aiAssistant: Bool
     let demoFixtures: Bool
-}
-
-struct MonthPoint: Decodable, Hashable, Sendable {
-    let month: String
-    let collectedMinor: Int
-}
-
-struct CurrencyTotals: Decodable, Sendable {
-    let currency: String
-    let invoicedMinor: Int
-    let collectedMinor: Int
-    let outstandingMinor: Int
-    let overdueMinor: Int
-    let dueSoonMinor: Int
-    let collectionRateBp: Int
-    let collected30dMinor: Int
-    let collectedPrev30dMinor: Int
-    let trendBp: Int?
-    let series: [MonthPoint]
 }
 
 enum InvoiceStatus: String, Decodable, Sendable, CaseIterable {
@@ -45,91 +26,6 @@ enum InvoiceStatus: String, Decodable, Sendable, CaseIterable {
         case .void: "Void"
         }
     }
-}
-
-struct DemoLine: Decodable, Hashable, Sendable {
-    let description: String
-    let quantity: String
-    let unit: String
-    let unitPrice: String
-    let amount: String
-}
-
-struct DemoStep: Decodable, Hashable, Sendable {
-    let step: String
-    let local: String
-    let state: String
-    let reason: String
-}
-
-struct DemoInvoice: Decodable, Identifiable, Hashable, Sendable {
-    let id: String
-    let number: String
-    let clientId: String
-    let clientName: String
-    let currency: String
-    let totalMinor: Int
-    let paidMinor: Int
-    let outstandingMinor: Int
-    let issueDate: String
-    let dueDate: String
-    let paidAt: String?
-    let lifecycle: String
-    let status: InvoiceStatus
-    let delivery: String
-    let automation: String
-    let nextSendLocal: String?
-    let lines: [DemoLine]
-    let subtotal: String
-    let taxTotal: String
-    let schedule: [DemoStep]
-}
-
-struct DemoActivity: Decodable, Hashable, Sendable {
-    let at: String
-    let kind: String
-    let summary: String
-    let source: String
-    let certainty: String
-    let invoiceNumber: String?
-}
-
-struct DemoClient: Decodable, Identifiable, Hashable, Sendable {
-    let id: String
-    let name: String
-    let email: String
-    let since: String
-    let lastInvoiceDate: String
-    let invoiceCount: Int
-    let invoicedMinor: Int
-    let collectedMinor: Int
-    let outstandingMinor: Int
-    let overdueMinor: Int
-    let avgDaysToPay: Int?
-    let series: [MonthPoint]
-    let activity: [DemoActivity]
-}
-
-struct Upcoming: Decodable, Hashable, Sendable {
-    let invoiceId: String
-    let invoiceNumber: String
-    let clientName: String
-    let step: String
-    let local: String
-}
-
-struct DemoWorkspace: Decodable, Sendable {
-    let label: String
-    let asOf: String
-    let workspaceName: String
-    let timezone: String
-    let totals: [CurrencyTotals]
-    let activeClients: Int
-    let avgDaysToPay: Int?
-    let invoices: [DemoInvoice]
-    let clients: [DemoClient]
-    let upcoming: [Upcoming]
-    let exceptions: [DemoActivity]
 }
 
 struct LineTotal: Decodable, Sendable {
@@ -151,20 +47,38 @@ struct InvoiceTotals: Decodable, Sendable {
     let kind: String
 }
 
-struct TemplateSelection: Decodable, Identifiable, Hashable, Sendable {
-    struct Design: Decodable, Hashable, Sendable {
+struct TemplateSelection: Identifiable, Hashable, Sendable {
+    struct Design: Hashable, Sendable {
         let layout: String
         let accent: String
     }
 
-    let id: String
     let name: String
     let tier: String
-    let canApply: Bool
-    let design: Design?
+    let design: Design
+    var id: String { tier + ":" + name }
 }
 
+/// Only the built-in public collection is decoded. The server still decides access to designs.
 struct TemplateCatalog: Decodable, Sendable {
-    let templates: [TemplateSelection]
-    let futureCount: Int
+    private struct Preview: Decodable, Sendable {
+        struct Palette: Decodable, Sendable { let primary: String }
+        let name: String
+        let layout: String
+        let palette: Palette
+    }
+    private let designs: [Preview]
+    static let standardOnly = TemplateCatalog()
+    private init() { designs = [] }
+
+    var templates: [TemplateSelection] {
+        let standard = TemplateSelection(name: "Standard", tier: "free",
+                                         design: .init(layout: "standard", accent: "#222222"))
+        var names = Set([standard.name])
+        return [standard] + designs.compactMap { item in
+            guard !item.name.isEmpty, names.insert(item.name).inserted else { return nil }
+            return TemplateSelection(name: item.name, tier: "premium",
+                                     design: .init(layout: item.layout, accent: item.palette.primary))
+        }
+    }
 }

@@ -3,7 +3,7 @@ import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {isDraftCurrency} from '../../lib/markets';
 import type {components} from '../../schema';
 import {workspace} from '../../utils/supabase/client';
-import {ACTIONS} from './AutomationStudio';
+import {ACTIONS} from './ruleModel';
 
 type Schema = components['schemas'];
 export type Rule = Schema['RuleDefinition-Input'];
@@ -55,7 +55,7 @@ export const isList: Guard<Schema['GroupWorkflowPage']> = (v):v is Schema['Group
 export const isWorkflow = (v:unknown):v is Workflow => isObject(v) && typeof v.name === 'string' &&
   (v.connection_id === null || isUuid(v.connection_id)) && isRule(v.rule) && isObject(v.scope) &&
   typeof v.scope.all_clients === 'boolean' && typeof v.scope.all_folders === 'boolean' &&
-  [v.scope.folder_ids,v.scope.client_ids,v.scope.client_group_ids].every(ids=> ids === undefined || (Array.isArray(ids) && ids.every(isUuid))) && isState(v);
+  [v.scope.folder_ids,v.scope.client_ids,v.scope.client_group_ids].every(ids=> ids === undefined || (Array.isArray(ids) && ids.length <= 100 && ids.every(isUuid))) && isState(v);
 export const metrics: Record<keyof Overview,string> = {
   active_workflows:'Active', paused_workflows:'Paused', upcoming_jobs:'Upcoming', due_jobs:'Due', running_jobs:'Running',
   awaiting_payment:'Awaiting payment', completed_collections:'Completed', failed_jobs:'Failed', dead_letter_jobs:'Retries exhausted',
@@ -98,21 +98,36 @@ export async function clientPage(member:Membership, offset:number, signal:AbortS
 
 export type Options = {folders:Choice[]; groups:Choice[]; clients:Choice[]; connections:Choice[]};
 export const emptyOptions:Options = {folders:[],groups:[],clients:[],connections:[]};
-export async function loadOptions(member:Membership, signal:AbortSignal, sandbox:boolean):Promise<Options> {
+export const missingChoices = (choices:Choice[], ids:string[]=[]) =>
+  ids.filter(id=>!choices.some(choice=>choice.id===id));
+
+export async function loadOptions(member:Membership, signal:AbortSignal, sandbox:boolean, selected:Scope,
+  sender:string|null):Promise<Options> {
   const client = workspace;
   if (!client) throw new ApiError('Unavailable',503);
   const token=await assertPersonalSession(member.owner, signal);
-  const read = async (table:string) => {
+  const read = async (table:string, selectedIds:string[]=[]) => {
     const mail = table === 'email_connections';
-    const query = client.from(table).select(mail ? 'id,name:sender' : 'id,name').eq('workspace_id',member.id).setHeader('Authorization','Bearer '+token);
-    if (mail) query.eq('provider','fake').eq('status','connected');
-    const {data,error} = await query.order(mail?'sender':'name').limit(100).abortSignal(signal);
-    if (error || !data) throw new ApiError('Unavailable',503);
-    return data.flatMap((r:unknown) => isObject(r) && isUuid(r.id) && typeof r.name === 'string' ? [{id:r.id,name:r.name}] : []);
+    const fetchNames=async (ids?:string[])=>{
+      const query = client.from(table).select(mail ? 'id,name:sender' : 'id,name').eq('workspace_id',member.id)
+        .setHeader('Authorization','Bearer '+token);
+      if (mail) query.eq('provider','fake').eq('status','connected');
+      if (ids) query.in('id',ids);
+      const {data,error} = await query.order(mail?'sender':'name').order('id').limit(100).abortSignal(signal);
+      if (error || !data) throw new ApiError('Unavailable',503);
+      return data.flatMap((r:unknown) => isObject(r) && isUuid(r.id) && typeof r.name === 'string' && r.name.trim()
+        && (!ids || ids.includes(r.id)) ? [{id:r.id,name:r.name}] : []);
+    };
+    const rows=await fetchNames();
+    // Saved scopes can refer to records beyond the first page. Keep the workspace and sender filters.
+    const missing=missingChoices(rows,selectedIds);
+    for(let n=0;n<missing.length;n+=25) rows.push(...await fetchNames(missing.slice(n,n+25)));
+    return rows;
   };
   const [folders,groups,clients,connections] = await Promise.all([
-    read('invoice_folders'),read('collection_client_groups'),read('workspace_clients'),
-    sandbox && member.manage ? read('email_connections') : [],
+    read('invoice_folders',selected.folder_ids),read('collection_client_groups',selected.client_group_ids),
+    read('workspace_clients',selected.client_ids),
+    sandbox && member.manage ? read('email_connections',sender?[sender]:[]) : [],
   ]);
   await assertPersonalSession(member.owner,signal);
   return {folders,groups,clients,connections};

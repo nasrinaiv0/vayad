@@ -38,6 +38,9 @@ jobs:
             sql vayad_cx13_clean "$file"
           done
           sql vayad_cx13_clean supabase/tests/cx13-forward-objects.sql
+          for check in subscription-access draft-archive collection-plan-guard; do
+            sql vayad_cx13_clean "supabase/tests/$check.sql"
+          done
           sudo -u postgres createdb vayad_cx13_baseline
           sql vayad_cx13_baseline supabase/tests/bootstrap.sql
           for file in supabase/migrations/20261206*.sql supabase/migrations/20261207000[1-9]_*.sql supabase/tests/complete-draft-fixture.sql supabase/migrations/20261207001[0-8]_*.sql supabase/migrations/202612090019_*.sql; do
@@ -55,7 +58,12 @@ jobs:
           sql vayad_snapshot_rehearsal supabase/tests/invoice-corrections.sql
           sql vayad_snapshot_rehearsal supabase/tests/collection-controls.sql
           sql vayad_snapshot_rehearsal supabase/tests/collection-enrollment.sql
-          sql vayad_snapshot_rehearsal supabase/tests/group-collection-runtime.sql
+          for file in supabase/migrations/20261215033100_subscription_access.sql supabase/migrations/20261215131500_draft_archive.sql supabase/migrations/20261216092700_collection_plan_guard.sql; do
+            sql vayad_snapshot_rehearsal "$file"
+          done
+          for check in subscription-access draft-archive collection-plan-guard group-collection-runtime group-collection-subscription; do
+            sql vayad_snapshot_rehearsal "supabase/tests/$check.sql"
+          done
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -v runner="$(id -un)" <<'SQL'
           select format('create role %I login', :'runner')
           where not exists (select from pg_roles where rolname=:'runner') \gexec

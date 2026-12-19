@@ -63,7 +63,7 @@ function PreviewTime({issue, due, day, time, zone}: Timing) {
     {event.note && <span>{event.note === 'shifted past DST gap' ? 'The clocks move forward, so the preview uses the next available time.'
       : event.note === 'ambiguous DST hour; first occurrence used' ? 'The clocks move back, so the preview uses the first occurrence.'
       : event.note}</span>}
-    {instant.getTime() < Date.now() && <span>This time has passed.</span>}
+    {instant.getTime() < Date.now() && <span className="time-passed">This time has passed.</span>}
   </>;
 }
 
@@ -112,7 +112,7 @@ export function InvoiceSchedule({draft, due, templateName, onRecurring}: {
             <p className="field-hint">Recurring drafts use the last version saved to your workspace.</p>
             <button type="button" className="link-button" onClick={onRecurring}>Schedule recurring drafts</button>
           </div>
-        : <p className="field-hint">Save a complete draft to your workspace to schedule recurring copies for review.</p>}
+        : <p className="field-hint">Save the draft to your workspace to set up recurring copies.</p>}
     </div>}
   </details>;
 }

@@ -73,7 +73,8 @@ def test_supabase_failure_and_invalid_roles_deny_access(monkeypatch: pytest.Monk
                             (200, b'"unknown"'), (200, b' ' * 200 + b'"owner"')):
         reply.status = status
         reply.read.return_value = payload
-        assert auth.verify(token(private), WORKSPACE_ID, config, resolver) is None
+        with pytest.raises(auth.MembershipUnavailable):
+            auth.verify(token(private), WORKSPACE_ID, config, resolver)
     connect.side_effect = TimeoutError
     monkeypatch.setattr(app, "state", State({"jwt_config": config, "membership_resolver": resolver}))
     response = TestClient(app, base_url="http://localhost").get("/api/v1/templates", headers={

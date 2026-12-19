@@ -3,7 +3,8 @@ import {Search, Sparkles} from 'lucide-react';
 import {Aries} from '../../Aries';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon} from '../../components/ui/primitives';
-import {isAbort, isObject, postJson} from '../../lib/api';
+import {isAbort, isObject} from '../../lib/api';
+import {usePlanRequest} from '../../lib/planRequest';
 import type {DraftCurrency} from '../../lib/draft';
 import {formatDecimal} from '../../lib/format';
 import {askAries, failureOf, helpTopic, type LiveFailure} from './liveAssistant';
@@ -37,6 +38,7 @@ export function AssistantDialog({prompt, onClose, currency, knownClients, onAppr
   const [followUp, setFollowUp] = useState('');
   const [declined, setDeclined] = useState(false);
   const [subtotal, setSubtotal] = useState<string | null>(null);
+  const request = usePlanRequest();
   const [answer, setAnswer] = useState<Answer>({status: 'thinking'});
   useEffect(() => { if (prompt) { setQuestion(prompt); setDeclined(false); } }, [prompt]);
 
@@ -65,11 +67,12 @@ export function AssistantDialog({prompt, onClose, currency, knownClients, onAppr
     setSubtotal(null);
     if (proposal?.kind !== 'draft') return undefined;
     const controller = new AbortController();
-    postJson('/api/v1/draft/invoice-totals', {currency, items: [{description: proposal.description, quantity: proposal.quantity, unit: proposal.unit, unit_price: proposal.unitPrice}]},
-      (v): v is {subtotal: string} => isObject(v) && typeof v.subtotal === 'string', controller.signal)
+    request('/api/v1/draft/invoice-totals',
+      (v): v is {subtotal: string} => isObject(v) && typeof v.subtotal === 'string', controller.signal,
+      {currency, items: [{description: proposal.description, quantity: proposal.quantity, unit: proposal.unit, unit_price: proposal.unitPrice}]})
       .then(r => setSubtotal(r.subtotal)).catch((e: unknown) => { if (!isAbort(e)) setSubtotal(''); });
     return () => controller.abort();
-  }, [proposal, currency]);
+  }, [proposal, currency, request]);
 
   function ask(event: FormEvent) {
     event.preventDefault();

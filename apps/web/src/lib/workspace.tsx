@@ -52,6 +52,10 @@ export function isCapabilities(v: unknown): v is Capabilities {
     payments_live: b => b === false, ai_assistant: b => typeof b === 'boolean', demo_fixtures: b => typeof b === 'boolean'});
 }
 
+function isAccountReport(value:unknown): value is Capabilities {
+  return isCapabilities(value) && value.verified_identity === true && typeof value.premium_designs === 'boolean';
+}
+
 export type WorkspaceState =
   | {status: 'loading'}
   | {status: 'error'; message: string}
@@ -76,8 +80,9 @@ export function WorkspaceDataProvider({owner,children}: {owner:string|null;child
     const controller = new AbortController();
     setState({status: 'loading'});
     setCapabilities(null);
+    let checking = true;
     const load = () => owner && !fixtureWorkspace
-      ? personalRequest(owner, '/api/v1/capabilities', 'GET', isCapabilities, controller.signal)
+      ? personalRequest(owner, '/api/v1/capabilities', 'GET', isAccountReport, controller.signal)
       : getJson('/api/v1/capabilities', isCapabilities, controller.signal);
     load()
       .then(caps => {
@@ -93,12 +98,23 @@ export function WorkspaceDataProvider({owner,children}: {owner:string|null;child
         if (controller.signal.aborted) return;
         if (error instanceof ApiError && error.status === 404) setState({status: 'empty'});
         else setState({status: 'error', message: error instanceof Error ? error.message : 'Workspace unavailable'});
-      });
-    // Recheck on return and while active. The service also checks every paid operation.
+      }).finally(()=>{checking=false;});
+    // Serialise refreshes so an older response cannot supersede a downgrade. A transient
+    // outage leaves the open editor intact. All paid operations still require server approval.
     const refresh = () => {
-      if (document.hidden || !owner || fixtureWorkspace) return;
-      void load().then(next => { if (!controller.signal.aborted) setCapabilities(next); })
-        .catch(() => { if (!controller.signal.aborted) setCapabilities(null); });
+      if (checking || document.hidden || !owner || fixtureWorkspace) return;
+      checking = true;
+      void load().then(next => {
+        if (controller.signal.aborted) return;
+        setCapabilities(next);
+        setState({status:'empty'});
+      }).catch((error:unknown) => {
+        if (controller.signal.aborted) return;
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+          setCapabilities(null);
+          setState({status:'error',message:'Your session needs verification.'});
+        }
+      }).finally(()=>{checking=false;});
     };
     if (!fixtureWorkspace) document.addEventListener('visibilitychange', refresh);
     const interval = window.setInterval(refresh, 300000);

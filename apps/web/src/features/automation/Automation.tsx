@@ -11,8 +11,8 @@ export function Automation({owner, onOpen}: {owner: string | null; onOpen: (next
     <div className="automation-head">
       <h1 id="automation-title">Automation</h1>
       <div className="button-row">
-        <button type="button" className="link-button" onClick={() => onOpen({view:'settings', section:'recurring'})}><Icon as={CalendarClock} size={17}/>Recurring invoices</button>
-        <button type="button" className="link-button" onClick={() => onOpen({view:'settings', section:'automation-history'})}><Icon as={History} size={17}/>History</button>
+        <button type="button" className="link-button" aria-label="Recurring invoices" title="Recurring invoices" onClick={() => onOpen({view:'settings', section:'recurring'})}><Icon as={CalendarClock} size={17}/><span>Recurring</span></button>
+        <button type="button" className="link-button" aria-label="History" title="History" onClick={() => onOpen({view:'settings', section:'automation-history'})}><Icon as={History} size={17}/><span>History</span></button>
       </div>
     </div>
     <Segmented label="Workflow type" value={mode} onChange={setMode} options={[{value:'collection',label:'Group collection'},{value:'custom',label:'Custom rules'}]}/>

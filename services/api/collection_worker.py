@@ -3,7 +3,7 @@
 import argparse
 import logging
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from itertools import product
 from typing import Annotated
 from uuid import uuid4
@@ -12,7 +12,16 @@ from zoneinfo import ZoneInfo
 import psycopg
 from pydantic import AwareDatetime, Strict
 
-from .automation import Facts, RuleDefinition, choose, schedule
+from .automation import (
+    SEND_ACTIONS,
+    Facts,
+    RuleDefinition,
+    choose,
+    delivery_block,
+    missed_run,
+    schedule,
+)
+from .collection_decisions import payment_complete, response_reason
 from .database import set_worker_role, validate_database_url, verify_worker_login
 from .domain import IsoDate, StrictModel
 from .group_discovery import discover_due_invoices
@@ -53,12 +62,9 @@ def decide(job: DecisionInput) -> tuple[str, str]:
                            approved_at=job.approved_at)
     occurrence = next(item for item in occurrences if item.step_index == job.step_index)
     scheduled = datetime.fromisoformat(occurrence.utc)
-    grace = timedelta(hours=rule.policy.missed_run_grace_hours)
-    if job.local_intent != occurrence.local or not scheduled <= job.run_at <= scheduled + grace:
+    if job.local_intent != occurrence.local or job.run_at != scheduled or job.at < job.run_at:
         return "stale_schedule", ""
-    # The approved schedule is expressed in minutes, including when grace is zero.
-    claimed_minute = job.at.astimezone(UTC).replace(second=0, microsecond=0)
-    if claimed_minute > scheduled + grace:
+    if missed_run(scheduled, job.at, rule.policy):
         return "missed_run", ""
 
     today = job.at.astimezone(ZoneInfo(rule.timezone)).date()
@@ -86,12 +92,24 @@ def decide(job: DecisionInput) -> tuple[str, str]:
         })
         for extension, recipient in product((False, True), recipient_options)
     }
-    return branches.pop() if len(branches) == 1 else ("missing_facts", "")
+    if len(branches) != 1:
+        return "missing_facts", ""
+    action, branch = branches.pop()
+    # The queue never dispatches external mail. Even a custom send branch must
+    # respect recorded responses, the ledger and the approved limit.
+    if action in SEND_ACTIONS:
+        if payment_complete(facts):
+            return "stop", branch
+        if (delivery_block(job.at, rule) or response_reason(facts) or job.recipient_valid is False or not job.connection_healthy
+                or job.sends_so_far >= rule.policy.max_sends):
+            return "request_review", branch
+    return action, branch
 
 
 def open_item(job: DecisionInput) -> bool:
-    """A dispute, pending payment or proof under review means the client did respond."""
-    return job.disputed or job.payment_pending or job.proof_pending
+    """Do not infer a missed reply from a response or a known delivery barrier."""
+    return (job.disputed or job.payment_pending or job.proof_pending or job.reply_observed
+            or job.recipient_valid is False or not job.connection_healthy)
 
 
 def run_batch(db: psycopg.Connection[tuple[object, ...]]) -> dict[str, int]:
@@ -123,7 +141,7 @@ def run_batch(db: psycopg.Connection[tuple[object, ...]]) -> dict[str, int]:
                 else:
                     if (branch or action == "missed_run") and (
                         decision.rule.steps[decision.step_index].profile_checkpoint is not None
-                    ) and not open_item(decision):
+                    ) and not open_item(decision) and decision.paid_minor < decision.total_minor:
                         db.execute(
                             "select vayad_private.record_collection_checkpoint(%s, %s)",
                             (worker, job_id),

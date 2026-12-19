@@ -104,4 +104,4 @@ input:is(:not([type]), [type='text'], [type='search'], [type='email']), textarea
 
 /* Keep keyboard focus visible without drawing rings on programmatic modal focus. */
 dialog.sheet:focus, main:focus { outline: none; }
-:root[data-pointer] .sheet .sheet-head .icon-button:focus { outline: none; }
+:root[data-pointer] :is(button, summary, .sheet, [tabindex="-1"]):focus { outline: none; }

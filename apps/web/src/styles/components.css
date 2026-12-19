@@ -76,17 +76,32 @@
 .kpi-hint { color: var(--muted); font-size: var(--caption-size); }
 
 /* ---- Fields ---------------------------------------------------------------------------------- */
-.field { display: grid; gap: 6px; min-width: 0; }
+.field { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; min-width: 0; }
 .field.grow { flex: 1; }
 .field-label { color: var(--muted); font-size: 0.78125rem; font-weight: 500; }
 .field-hint { color: var(--muted); font-size: var(--label-size); min-height: 0; }
-.field input, .field select, .field textarea, .clause select {
+.field input, .field select, .field textarea {
   width: 100%; min-height: var(--control); padding: 0 14px; border-radius: var(--radius-md);
-  border: var(--line) solid var(--hairline-strong); background: var(--surface); color: var(--text);
-  transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+  border: 0; background: var(--surface); color: var(--text);
+  transition: background-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
 }
+/* WebKit supplies intrinsic sizes for these controls. Keep the native pickers
+   within the field, including a two-column row on a small screen. */
+.field input:is([type=time],[type=date],[type=datetime-local]) {
+  box-sizing: border-box; display: block; min-inline-size: 0; inline-size: 100%;
+  max-inline-size: 100%; padding-inline: 10px; -webkit-appearance: none;
+}
+.field input::-webkit-date-and-time-value { min-width: 0; margin: 0; text-align: start; }
 .field textarea { padding: 12px 14px; resize: vertical; line-height: 1.45; }
-.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible, .clause select:focus-visible { border-color: var(--text-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 22%, transparent); outline: none; }
+:where(.card, .sheet) .field :is(input,select,textarea) { background-color:var(--surface-2); }
+.field :is(input,select,textarea):focus-visible { outline:none; }
+:root:not([data-pointer]) .field :is(input,select,textarea):focus-visible {
+  box-shadow:inset 0 -2px var(--focus-ring);
+}
+@media(forced-colors:active) {
+  .field :is(input,select,textarea) { border:1px solid FieldText; }
+  .field :is(input,select,textarea):focus-visible { outline:2px solid Highlight; }
+}
 .field input::placeholder, .field textarea::placeholder { color: var(--muted); opacity: .85; }
 .field-row { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .field-row.three > :last-child:nth-child(3) { grid-column: 1 / -1; }
@@ -104,7 +119,7 @@
   border-radius: var(--radius-md); background: var(--surface-2); color: var(--muted);
   border: 0;
 }
-.search-field:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+:root:not([data-pointer]) .search-field:focus-within { box-shadow: inset 0 -2px var(--focus-ring); }
 .search-field input { flex: 1; min-width: 0; min-height: 42px; border: 0; background: transparent; color: var(--text); outline: none; font-size: 0.9375rem; }
 .search-field input::placeholder { color: var(--muted); }
 .search-field input::-webkit-search-cancel-button { display: none; }
@@ -222,6 +237,10 @@
 .plain-list { display: grid; }
 .plain-list .row { margin: 0 -6px; }
 .list-card { padding: 12px 16px; }
+.draft-folders .segmented { margin: 8px 0 12px; }
+.draft-folders .row-item { gap: 12px; }
+.draft-folders .row-item > .icon-button { flex: none; background: transparent; color: var(--text-2); }
+.draft-folders .row-item > .icon-button:hover { color: var(--text); background: var(--surface-2); }
 
 /* ---- Skeleton and empty states ------------------------------------------------------------------ */
 .skeleton-group { display: grid; gap: 10px; padding: 4px 0; }
@@ -467,7 +486,7 @@
   display: flex; align-items: center; color: var(--muted); border-radius: var(--radius-md);
   background: var(--canvas); gap: 10px; padding-inline: 16px; min-height: 48px;
 }
-.signin-email:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+:root:not([data-pointer]) .signin-email:focus-within { box-shadow: inset 0 -2px var(--focus-ring); }
 .signin-email:has([aria-invalid=true]) { outline: 2px solid var(--danger); }
 .signin .signin-email input, .signin .signin-email input:focus-visible {
   padding-inline: 0; background: none; color: var(--text); box-shadow: none; border: none; flex: 1;
@@ -559,7 +578,8 @@
 }
 .picker-field:hover { border-color: var(--text-2); }
 .picker-field:active { transform: scale(0.99); }
-.picker-field:focus-visible { outline: none; border-color: var(--text-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 22%, transparent); }
+.picker-field:focus-visible { outline: none; }
+:root:not([data-pointer]) .picker-field:focus-visible { box-shadow: inset 0 -2px var(--focus-ring); }
 .picker-field:disabled { opacity: .55; cursor: not-allowed; }
 .picker-field > span { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .picker-field b { font-family: var(--font-mono); font-size: 0.875rem; font-weight: 600; letter-spacing: 0.02em; }
@@ -571,7 +591,7 @@
   border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer;
 }
 .picker-option:hover:not(:disabled), .picker-option:focus-visible { background: var(--hairline); outline: none; }
-.picker-option:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+:root:not([data-pointer]) .picker-option:focus-visible { box-shadow: inset 0 -2px var(--focus-ring); }
 .picker-option[aria-current='true'] { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .picker-option:disabled { color: var(--muted); cursor: not-allowed; }
 .picker-code { font-family: var(--font-mono); font-size: var(--label-size); font-weight: 600; color: var(--text-2); }
@@ -597,7 +617,7 @@
 /* Selects: one look on every platform. iOS Safari draws its indicator inside the end padding, so
    long values (e.g. "Consulting & advisory") ran under it; the chevron is now drawn here (gradients,
    allowed by the CSP) and its space is reserved, with an ellipsis for anything longer. */
-.field select, .clause select {
+.field select {
   appearance: none; -webkit-appearance: none;
   padding-inline-end: 38px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
@@ -605,16 +625,15 @@
   background-size: 5px 5px, 5px 5px;
   background-repeat: no-repeat;
 }
-.field select:disabled, .clause select:disabled { opacity: .6; }
+.field select:disabled { opacity: .6; }
 /* Forced colours drop gradient images: hand the indicator back to the platform. */
-@media (forced-colors: active) { .field select, .clause select { appearance: auto; -webkit-appearance: auto; background-image: none; } }
+@media (forced-colors: active) { .field select { appearance: auto; -webkit-appearance: auto; background-image: none; } }
 
 /* Single-column grids size their track to minmax(0, 1fr): an implicit auto track grows to the widest
    option text of any select inside and pushed controls past the card edge on phones. */
 .panel-card, .form-stack, .form-card, .studio, .step, .clauses { grid-template-columns: minmax(0, 1fr); }
 .signin-prompt { grid-template-columns: auto minmax(0, 1fr); }
 .field input, .field select, .field textarea { min-width: 0; max-width: 100%; }
-.clause select { min-width: 0; flex-basis: 160px; }
 .signin-error {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; padding: 10px 12px;
   border-radius: var(--radius-md); background: var(--danger-bg); color: var(--danger); font-size: 0.875rem; line-height: 1.45;
@@ -623,13 +642,6 @@
 .signin-error > svg { margin-top: 1px; }
 @keyframes signin-error-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .signin-error { animation: none; } }
-
-/* IF / ELSE IF / ELSE rows: keyword column, then the control; THEN starts its own line with the
-   remove button at the end, so a condition never wraps half-way through a rule. */
-.clauses > .clause { display: grid; grid-template-columns: minmax(76px, max-content) minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.clauses > .clause > .clause-kw { justify-self: start; white-space: nowrap; }
-.clauses > .clause > select:first-of-type { grid-column: 2 / -1; }
-.clauses > .clause > select:nth-of-type(2) { grid-column: 2; }
 
 /* Dialogs respect the notch and home indicator now that the page extends under them (viewport-fit=cover). */
 dialog.sheet { margin-block: auto; bottom: var(--keyboard-inset, 0px); max-height: calc(min(88dvh, 100dvh - 24px - var(--keyboard-inset, 0px)) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)); }

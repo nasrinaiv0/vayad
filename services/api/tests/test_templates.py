@@ -24,7 +24,8 @@ PREMIUM = {3, 5, 6, 9, 13, 14, 16, 19, 20, 26, 36, 43, 56, 65, 66, 68, 70, 76, 8
 
 
 @pytest.fixture(autouse=True)
-def reset_identity() -> None:
+def reset_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VAYAD_DEMO_FIXTURES", "1")
     app.dependency_overrides.clear()
 
 

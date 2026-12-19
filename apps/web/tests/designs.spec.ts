@@ -79,3 +79,27 @@ for (const width of [320, 390, 834, 1440]) {
     });
   }
 }
+
+test('only locked previews are gray and every premium thumbnail carries a glowing gold crown',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.setViewportSize({width:390,height:844});
+  const count=await collectionSize(page);
+  await page.goto('/#templates');
+  const grid=page.locator('.designs-grid');
+  await expect(grid.locator('.premium-seal svg')).toHaveCount(count);
+  const locked=grid.locator('[data-locked=true] .design-frame > .pi');
+  await expect(locked).toHaveCount(count);
+  expect(await locked.evaluateAll(items=>items.every(el=>getComputedStyle(el).filter.includes('grayscale(1)')))).toBe(true);
+  await expect(grid.locator('.is-standard > .paper')).toHaveCSS('filter','none');
+  const seal=grid.locator('.premium-seal').first();
+  await expect(seal).not.toHaveCSS('box-shadow','none');
+  await expect(seal).toHaveCSS('animation-name','none');
+  await grid.getByRole('button',{name:/Premium\W*locked$/}).first().click();
+  await expect(page.getByRole('dialog').locator('.pi')).toHaveCSS('filter',/grayscale/);
+  await expect(page.getByRole('button',{name:'Use for my invoices'})).toHaveCount(0);
+  await premiumPlan(page);
+  await page.reload();
+  await expect(grid.locator('.premium-seal')).toHaveCount(count);
+  await expect(grid.locator('.design-frame > .pi').first()).toHaveCSS('filter','none');
+  await expect(grid.locator('[data-locked=true]')).toHaveCount(0);
+});

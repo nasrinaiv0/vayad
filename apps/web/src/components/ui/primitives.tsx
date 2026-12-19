@@ -109,10 +109,10 @@ export function moveRadio(event: KeyboardEvent<HTMLDivElement>) {
   next?.click();
 }
 
-export function Segmented<T extends string>({label, options, value, onChange}: {label: string; options: ReadonlyArray<{value: T; label: string}>; value: T; onChange: (value: T) => void}) {
+export function Segmented<T extends string>({label, options, value, onChange, disabled = false}: {label: string; disabled?: boolean; options: ReadonlyArray<{value: T; label: string}>; value: T; onChange: (value: T) => void}) {
   return <div className="segmented" role="radiogroup" onKeyDown={moveRadio} aria-label={label} style={{'--count': options.length, '--index': Math.max(0, options.findIndex(o => o.value === value))} as CSSProperties}>
     <span className="segmented-thumb" aria-hidden="true"/>
-    {options.map(option => <button type="button" role="radio" tabIndex={option.value === value ? 0 : -1} key={option.value} aria-checked={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>)}
+    {options.map(option => <button type="button" role="radio" disabled={disabled} tabIndex={option.value === value ? 0 : -1} key={option.value} aria-checked={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>)}
   </div>;
 }
 

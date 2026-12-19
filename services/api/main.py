@@ -4,12 +4,14 @@ import logging
 import os
 import re
 from time import perf_counter
-from typing import Literal
+from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPBearer
+from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -19,15 +21,14 @@ from . import auth
 from .assistant import configured as assistant_configured
 from .assistant import router as assistant_router
 from .automation import (
-    Action,
     Occurrence,
     RuleDefinition,
-    choose,
     example_rule,
     group_collection_rule,
     schedule,
 )
 from .collection_api import router as collection_router
+from .collection_decisions import ScenarioFacts, SimulatedStep, SimulationRequest, simulate_steps
 from .demo import DemoWorkspace, demo_workspace
 from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
@@ -188,9 +189,14 @@ async def verified_identity(request: Request, call_next):  # type: ignore[no-unt
     if len(credentials) == len(workspaces) == 1 and len(credentials[0]) < 8192:
         scheme, _, token = credentials[0].partition(" ")
         if scheme.lower() == "bearer" and token:
-            request.state.verified_principal = await run_in_threadpool(
-                auth.verify, token, workspaces[0], request.app.state.jwt_config,
-                request.app.state.membership_resolver)
+            try:
+                request.state.verified_principal = await run_in_threadpool(
+                    auth.verify, token, workspaces[0], request.app.state.jwt_config,
+                    request.app.state.membership_resolver)
+            except auth.MembershipUnavailable:
+                # Public catalogs remain readable without a principal. Session checks
+                # must signal an outage without converting it to a logout or Free plan.
+                request.state.membership_unavailable = True
     return await call_next(request)
 
 
@@ -218,12 +224,27 @@ def health() -> Health:
     return Health(status="ok", mode="draft-only")
 
 
-@app.post("/api/v1/draft/quote", operation_id="quoteDraft")
+# Authentication is enforced by the identity middleware and require_session.
+# Expose the same contract to generated clients, including the workspace header.
+calculation_checks = [Depends(auth.require_session), Depends(HTTPBearer(auto_error=False))]
+calculation_contract = {"parameters": [{
+    "in": "header", "name": "X-Vayad-Workspace", "required": True, "schema": {"type": "string"},
+    "description": "Use personal or the UUID of a workspace you belong to.",
+}]}
+session_responses: dict[int | str, dict[str, Any]] = {
+    401: {"description": "Verified workspace session required"},
+    503: {"description": "Session verification temporarily unavailable. Retry without discarding edits."},
+}
+
+
+@app.post("/api/v1/draft/quote", operation_id="quoteDraft", dependencies=calculation_checks,
+          openapi_extra=calculation_contract, responses=session_responses)
 def quote(draft: DraftQuote) -> QuoteResult:
     return calculate(draft)
 
 
-@app.post("/api/v1/draft/invoice-totals", operation_id="invoiceTotals")
+@app.post("/api/v1/draft/invoice-totals", operation_id="invoiceTotals", dependencies=calculation_checks,
+          openapi_extra=calculation_contract, responses=session_responses)
 def invoice_totals(draft: InvoiceDraftInput) -> InvoiceTotals:
     try:
         return compute_totals(draft)
@@ -263,25 +284,29 @@ class SettingsStatus(StrictModel):
     providers: list[SettingsProvider]
 
 
-def demo_enabled() -> bool:
-    return (os.getenv("VAYAD_DEMO_FIXTURES") == "1" and not os.getenv("VERCEL")
-            and not os.getenv("VERCEL_ENV") and app.state.jwt_config is None)
-
-
 def _premium(request: Request) -> bool:
     """Only a verified principal's plan unlocks premium designs; anonymous callers never do."""
     user = auth.principal(request)
     return bool(user and user.premium)
 
 
-@app.get("/api/v1/capabilities", operation_id="getCapabilities")
+@app.get("/api/v1/capabilities", operation_id="getCapabilities",
+         responses=session_responses)
 def capabilities(request: Request) -> Capabilities:
     """Report deployment availability; premium_designs reflects the caller's verified plan, if any."""
+    # An anonymous health check has no plan. Never turn a failed membership lookup
+    # for a supplied session into a successful Free response.
+    if "authorization" in request.headers or "x-vayad-workspace" in request.headers:
+        auth.require_session(request, auth.principal(request))
+    return _deployment_capabilities(request)
+
+
+def _deployment_capabilities(request: Request) -> Capabilities:
     verified_identity = (request.app.state.jwt_config is not None
                          and request.app.state.membership_resolver is not None)
     return Capabilities(mode="draft-only", issuance=False, email_live=False, payments_live=False,
                         ai_assistant=verified_identity and assistant_configured(), voice_input=False, document_scan=False,
-                        verified_identity=verified_identity, demo_fixtures=demo_enabled(),
+                        verified_identity=verified_identity, demo_fixtures=auth.demo_enabled(request),
                         complete_drafts_configured=verified_identity and bool(configured_database_url()),
                         draft_privacy_configured=verified_identity and privacy_configured(),
                         personal_summary_configured=verified_identity and summary_configured(),
@@ -296,7 +321,7 @@ def settings_status(request: Request) -> SettingsStatus:
     """Report deployment availability. Account connection records are private."""
     mail = configured_providers() if request.app.state.jwt_config is not None else frozenset()
     return SettingsStatus(
-        capabilities=capabilities(request),
+        capabilities=_deployment_capabilities(request),
         automation_mode="preview-only",
         providers=[
             SettingsProvider(id="gmail", kind="email", connection_available="gmail" in mail),
@@ -312,75 +337,33 @@ class SchedulePreviewRequest(StrictModel):
     issue_date: IsoDate
     due_date: IsoDate
     approved_at: IsoDateTime
+    facts: ScenarioFacts | None = None
 
 
 class SchedulePreview(StrictModel):
     digest: str
     occurrences: list[Occurrence]
+    simulation: list[SimulatedStep] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 @app.post("/api/v1/automation/preview", operation_id="previewSchedule",
          dependencies=[Depends(auth.require_preview)])
 def preview_schedule(body: SchedulePreviewRequest) -> SchedulePreview:
-    if body.approved_at.tzinfo is None or body.due_date < body.issue_date:
-        raise HTTPException(422, "Invalid schedule dates")
     try:
         occ = schedule(body.rule, issue_date=body.issue_date, due_date=body.due_date,
                        approved_at=body.approved_at)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    return SchedulePreview(digest=body.rule.digest(), occurrences=occ)
-
-
-class ScenarioFacts(StrictModel):
-    payment_status: Literal["unpaid", "partially_paid", "paid", "overpaid"]
-    outstanding_minor: int
-    overdue: bool
-    days_past_due: int
-    disputed: bool = False
-    extension_requested: bool = False
-    payment_pending: bool = False
-    proof_pending: bool = False
-    recipient_valid: bool = True
-    connection_healthy: bool = True
-    reply_observed: bool = False
-    invoice_issued: bool = True
-    sends_so_far: int = 0
-
-
-class SimulationRequest(StrictModel):
-    rule: RuleDefinition
-    facts: ScenarioFacts
-
-
-class SimulatedStep(StrictModel):
-    step: str
-    branch: str
-    action: Action
-    blocked_by_safety: str | None
+    simulation = simulate_steps(body.rule, body.facts, occurrences=occ, due=body.due_date,
+                                approved_at=body.approved_at) if body.facts else None
+    return SchedulePreview(digest=body.rule.digest(), occurrences=occ, simulation=simulation)
 
 
 @app.post("/api/v1/automation/simulate", operation_id="simulateRule",
          dependencies=[Depends(auth.require_preview)])
 def simulate(body: SimulationRequest) -> list[SimulatedStep]:
     """Dry run with synthetic facts. Sends nothing and stores nothing."""
-    facts = body.facts.model_dump()
-    out = []
-    for step in body.rule.steps:
-        action, branch = choose(step, facts)
-        block = None
-        if action.startswith("send_"):
-            if facts["payment_status"] in ("paid", "overpaid"):
-                block = "invoice paid"
-            elif facts["disputed"]:
-                block = "invoice disputed"
-            elif not facts["connection_healthy"]:
-                block = "email connection unavailable"
-            elif not facts["recipient_valid"]:
-                block = "recipient invalid or opted out"
-        out.append(SimulatedStep(step=step.name, branch=branch, action=action,
-                                 blocked_by_safety=block))
-    return out
+    return simulate_steps(body.rule, body.facts)
 
 
 @app.get("/api/v1/automation/example-rule", operation_id="exampleRule",
@@ -395,10 +378,8 @@ def get_group_collection_template() -> RuleDefinition:
     return group_collection_rule()
 
 
-@app.get("/api/v1/demo/workspace", operation_id="demoWorkspace")
+@app.get("/api/v1/demo/workspace", operation_id="demoWorkspace", dependencies=[Depends(auth.require_fixture)])
 def get_demo_workspace() -> DemoWorkspace:
-    if not demo_enabled():
-        raise HTTPException(404, "Not found")
     return demo_workspace()
 
 

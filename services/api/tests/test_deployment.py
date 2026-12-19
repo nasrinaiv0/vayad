@@ -22,7 +22,7 @@ def test_api_security_headers_on_success_and_rejected_requests() -> None:
         client.post("/api/v1/draft/quote", content="text"),
         client.post("/api/v1/draft/quote", json={"unsupported": True}),
     )
-    assert [response.status_code for response in responses] == [200, 404, 400, 415, 422]
+    assert [response.status_code for response in responses] == [200, 404, 400, 415, 401]
     for response in responses:
         assert response.headers["cache-control"] == "no-store"
         assert response.headers["x-content-type-options"] == "nosniff"

@@ -8,9 +8,9 @@
 .invoice-schedule > summary > svg { color: var(--text-2); }
 .invoice-schedule > summary > svg:last-child { transition: transform var(--dur) var(--ease-out); }
 .invoice-schedule[open] > summary > svg:last-child { transform: rotate(180deg); }
-.invoice-schedule-body { animation: rise-in var(--dur) var(--ease-out); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0 16px 14px; }
+.invoice-schedule-body { animation: rise-in var(--dur) var(--ease-out); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 16px 14px; container:timing / inline-size; }
 .invoice-schedule-timing {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 12px;
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 9px; align-items:end;
 }
 .invoice-schedule-body > p { color: var(--muted); font-size: var(--label-size); }
 .invoice-schedule-result {
@@ -19,3 +19,11 @@
 }
 .invoice-schedule-result time { color: var(--text); font-size: var(--action-size); font-weight: var(--weight-heading); }
 .invoice-schedule-recurring .link-button { text-align: start; }
+
+.invoice-schedule > summary > svg:first-child { color:var(--accent-text); }
+.invoice-schedule-body .field { gap:4px; }
+.invoice-schedule-body .invoice-schedule-result { padding:10px 12px; }
+.invoice-schedule-result .time-passed { color:var(--warning); }
+@container timing (max-width:19.5rem) {
+  .invoice-schedule-timing { grid-template-columns:minmax(0,1fr); }
+}
