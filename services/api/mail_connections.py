@@ -40,7 +40,7 @@ from .mail import MailCredentialUnavailable, OAuthProviderConfig, Provider, Tran
 from .mail_identity import connected_mailbox
 from .mail_oauth import PROVIDERS, STATE, begin_mail_authorization, complete_mail_authorization
 from .mail_tokens import TokenExchangeError, exchange_mail_code
-from .mail_vault import MailConnection, MailCredentialKeys, install_mail_credentials
+from .mail_vault import MailConnection, MailCredentialKeys, install_in_mail_transaction
 from .provider_http import ProviderHttpTransport
 
 router = APIRouter(prefix="/api/v1/mail")
@@ -218,18 +218,25 @@ def finish_connection(
     actor = _actor(principal)
     if not is_idle_autocommit(db):
         raise ValueError("Mail connections require an idle autocommit connection")
+    # Prepare may remove the old credential. Persist only a confirmed, readable replacement.
     with db.transaction():
+        db.execute("set local role vayad_mail_oauth")
+        db.execute("set local statement_timeout = '5s'")
+        db.execute("set local lock_timeout = '2s'")
         row = db.execute("select vayad_private.prepare_mail_connection(%s,%s,%s,%s,%s,%s)",
                          (*actor, provider, sender)).fetchone()
-    if row is None or not isinstance(row[0], UUID):
-        raise psycopg.DatabaseError("Missing mailbox connection")
-    connection = MailConnection(actor[0], row[0], provider, sender)
-    if not install_mail_credentials(db, principal=principal, connection=connection, keys=setup.keys, tokens=tokens):
-        raise MailCredentialUnavailable("Mail credentials unavailable")
-    view = db.execute("select vayad_private.read_mail_connection(%s,%s,%s,%s,%s)", (*actor, row[0])).fetchone()
-    if view is None:
-        raise psycopg.DatabaseError("Missing mailbox connection")
-    return MailConnectionView.model_validate(view[0])
+        if row is None or not isinstance(row[0], UUID):
+            raise psycopg.DatabaseError("Missing mailbox connection")
+        connection = MailConnection(actor[0], row[0], provider, sender)
+        if not install_in_mail_transaction(db, principal=principal, connection=connection, keys=setup.keys, tokens=tokens):
+            raise MailCredentialUnavailable("Mail credentials unavailable")
+        view = db.execute("select vayad_private.read_mail_connection(%s,%s,%s,%s,%s)", (*actor, row[0])).fetchone()
+        if view is None:
+            raise psycopg.DatabaseError("Missing mailbox connection")
+        result = MailConnectionView.model_validate(view[0])
+        if not result.ready or result.id != connection.connection or result.sender != sender or result.provider != provider:
+            raise MailCredentialUnavailable("Mailbox installation was not confirmed")
+        return result
 
 
 def disconnect(db: Connection[tuple[object, ...]], principal: VerifiedPrincipal, connection_id: UUID) -> MailConnectionView:

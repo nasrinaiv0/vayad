@@ -155,6 +155,10 @@ Composites stay private (they contain the originals). Largest coarse differences
 template preview and library in dark (the runtime shows light paper previews), invoice detail in dark, share
 panel. These are triage scores, not acceptance; screen-by-screen visual sign-off remains with the reviewer.
 
+## 19 December 2026 · MAIL1 · reconnect recovery
+
+Codex on codex/atomic-mail-reconnect from 6814b31, before commit. [Mail safety](mail-reconnect-safety.md) records the failed PostgreSQL and identity tests, atomic repair, proof and remaining provider requirements. 387 API tests passed, strict mypy and Ruff passed. No change to scopes, deployments or live delivery. Independent review pending.
+
 ## Independent review
 
 A separate Claude Opus 5.5 reviewer session (not the author) reviewed `3675123..339f561` with runtime checks.
