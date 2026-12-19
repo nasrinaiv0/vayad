@@ -575,3 +575,7 @@ Evidence includes 374 Python API tests, 11 repository tests, TypeScript, web bui
 ## 17 December 2026 — Reversals and recipient verification
 
 The independent PR #34 recheck by Codex pr34_review found two additional defects in db7f02fc. Codex corrected stale sandbox recipient or sender readiness after failed lookups and stopped payment acknowledgments after refunds and disputes. Cases failed before each fix. With these changes 380 API tests, 11 group browser cases, TypeScript, Ruff and mypy passed. The independent reviewer accepted gated source integration with these changes. No live dispatch is authorized.
+
+## 19 December · DB1–DB3 checkpoint
+
+Before commit on codex/reconcile-release-safety. Codex extended the SQL preflight and checksum coverage, added quota row identity, corrected the pending Settings proposal and exercised active, revoked, Free and expired access after it. PostgreSQL 17.12 synthetic clean and 019 restore passed, as did the legacy 009 path using the local socket option. 12 unittest cases and immutable SQL checks passed. See [database evidence](database-reconciliation.md) and [open work](feature-completion-matrix.md). No hosted SQL changes, activation, UI change or independent review. Next verify missed-date review, auth recovery and release controls.

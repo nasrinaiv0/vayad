@@ -46,6 +46,7 @@ jobs:
           for file in supabase/migrations/20261206*.sql supabase/migrations/20261207000[1-9]_*.sql supabase/tests/complete-draft-fixture.sql supabase/migrations/20261207001[0-8]_*.sql supabase/migrations/202612090019_*.sql; do
             sql vayad_cx13_baseline "$file"
           done
+          sql vayad_cx13_baseline supabase/tests/quota-history.sql
           umask 077
           sudo -u postgres pg_dump -Fc -d vayad_cx13_baseline > "$RUNNER_TEMP/cx13-synthetic.dump"
           sha256sum "$RUNNER_TEMP/cx13-synthetic.dump"
@@ -61,8 +62,16 @@ jobs:
           for file in supabase/migrations/20261215033100_subscription_access.sql supabase/migrations/20261215131500_draft_archive.sql supabase/migrations/20261216092700_collection_plan_guard.sql; do
             sql vayad_snapshot_rehearsal "$file"
           done
+          sql vayad_snapshot_rehearsal supabase/migrations/20261219155400_quota_attempt_identity.sql
+          sql vayad_snapshot_rehearsal supabase/tests/upgrade-preservation.sql
           for check in subscription-access draft-archive collection-plan-guard group-collection-runtime group-collection-subscription; do
             sql vayad_snapshot_rehearsal "supabase/tests/$check.sql"
+          done
+          for db in vayad_cx13_clean vayad_snapshot_rehearsal; do
+            sql "$db" supabase/tests/advisor-hardening.sql
+            sql "$db" supabase/operations/forward-migration-preflight.sql
+            sql "$db" supabase/proposals/settings-session-assurance.sql
+            sql "$db" supabase/tests/subscription-access.sql
           done
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -v runner="$(id -un)" <<'SQL'
           select format('create role %I login', :'runner')

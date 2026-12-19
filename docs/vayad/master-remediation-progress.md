@@ -1,0 +1,15 @@
+# Vayad remediation · 19 December 2026
+
+Codex owns implementation. Clean base [6814b31](https://github.com/nasrinaiv0/vayad/commit/6814b31a14fa8842a92a5a28f00913c8a940af90), after #34. [Findings](feature-completion-matrix.md) · [Database](database-reconciliation.md) · [Evidence](production-release-evidence.md).
+
+Before implementation, reconciled the owner charter, working memory, handoffs, implementation records, release checklists and runbook. The current account contract and server-verified entitlements supersede historical anonymous calculation instructions. Preserve every migration through the collection plan guard. Keep the eight proposals separate. Do not rerun dedicated login creation. Git deployments remain disabled. No production writes, billing, messages, external AI calls, native signing or release.
+
+First test migration identity, advisor controls, retention through a synthetic restore, then missed collection admission with concurrent workers. Use the existing review queue, no new eligibility window. Inspect auth callback recovery from unmerged 6d73a2a against newer main before reuse. Validate the controlled release checks separately. Preserve interaction and brand contracts. Run pinned synthetic tests, compare schema and smoke evidence, and obtain separate independent review before promotion.
+
+Supabase and Vercel guidance checked against official Data API, RLS, Sessions and Node runtime documentation, PostgreSQL 17 ALTER TABLE and GitHub branch protection. GitHub source review: supabase/agent-skills (MIT), microsoft/playwright-cli (Apache-2.0), trailofbits/skills (CC BY-SA 4.0), vercel-labs/agent-skills (repository license unresolved) updated December 11–17. Additional accessibility/performance results included irfanirsyad/web-quality-skills (MIT). No outside skill code or application dependency imported. Follow WAI dialog guidance, MDN reduced motion and the existing frontend contract.
+
+DB3 (P0) discovered before proposal acceptance. The pending settings SQL replaces the subscription-gated create_workspace entry point when run in the documented post-migration order. Reproduce on the synthetic clean schema, preserve the subscriber wrapper and rerun the existing Free/Premium test after proposal application. Historical numbered SQL remains immutable.
+
+## 19 December · DB1–DB3 checkpoint
+
+Before commit on codex/reconcile-release-safety. Codex extended the SQL preflight and checksum coverage, added quota row identity, corrected the pending Settings proposal and exercised active, revoked, Free and expired access after it. PostgreSQL 17.12 synthetic clean and 019 restore passed, as did the legacy 009 path using the local socket option. 12 unittest cases and immutable SQL checks passed. See [database evidence](database-reconciliation.md) and [open work](feature-completion-matrix.md). No hosted SQL changes, activation, UI change or independent review. Next verify missed-date review, auth recovery and release controls.

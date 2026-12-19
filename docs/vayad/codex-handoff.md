@@ -358,3 +358,7 @@ Codex owns the final CI and merge for PR #34, integrating Settings from #32. The
 ## 17 December 2026 — Reversals and recipient verification
 
 The approved selection must match the latest lookup for its workspace, revision and sandbox. Changes are in GroupCollection, WorkspaceControls and engine.py. Recheck exact-head CI on PR #34. Preserve verified identity, worker grants, device testing and separate rollout approvals.
+
+## 19 December · DB1–DB3 checkpoint
+
+Before commit on codex/reconcile-release-safety. Codex extended the SQL preflight and checksum coverage, added quota row identity, corrected the pending Settings proposal and exercised active, revoked, Free and expired access after it. PostgreSQL 17.12 synthetic clean and 019 restore passed, as did the legacy 009 path using the local socket option. 12 unittest cases and immutable SQL checks passed. See [database evidence](database-reconciliation.md) and [open work](feature-completion-matrix.md). No hosted SQL changes, activation, UI change or independent review. Next verify missed-date review, auth recovery and release controls.

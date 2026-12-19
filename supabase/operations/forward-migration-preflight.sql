@@ -1,3 +1,4 @@
+-- Presence is not version evidence for replaced functions such as 023.
 -- Metadata-only preflight. No customer rows, DDL, grants, or credentials.
 with required(stage,kind,identity) as (values
  ('019','relation','vayad_private.group_collection_workflows'),
@@ -21,7 +22,22 @@ with required(stage,kind,identity) as (values
  ('CX13-06','relation','vayad_private.group_collection_discovery_exceptions'),
  ('CX13-06','function','vayad_private.claim_collection_job_before_group(uuid)'),
  ('MAIL','relation','vayad_private.mail_oauth_pending'),
- ('MAIL','relation','vayad_private.mail_credentials')
+ ('MAIL','relation','vayad_private.mail_credentials'),
+ ('MAIL','function','vayad_private.list_mail_connections(uuid,uuid,uuid,text)'),
+ ('SUBSCRIPTION','relation','vayad_private.subscription_entitlements'),
+ ('SUBSCRIPTION','function','public.verify_workspace_access(text)'),
+ ('SUBSCRIPTION','function','vayad_private.create_workspace_for_subscriber(text,text)'),
+ ('ARCHIVE','relation','public.invoice_draft_archive'),
+ ('PLAN','function','vayad_private.collection_plan_active(uuid)'),
+ ('QUOTA','relation','vayad_private.design_generation_attempts_pkey'),
+ ('SETTINGS','function','vayad_private.stamp_business_profile()'),
+ ('PRIVACY','function','public.export_personal_records()'),
+ ('PRIVACY','function','vayad_private.export_personal_page(uuid,uuid,text,text,uuid)'),
+ ('PRIVACY','function','vayad_private.account_deletion_preflight(uuid)'),
+ ('HOME','function','vayad_private.read_personal_summary(uuid,uuid,text,integer)'),
+ ('PORTAL','relation','vayad_private.portal_lookup_limits'),
+ ('PORTAL','function','vayad_private.lookup_invoice_portal_link(text)'),
+ ('SETTLEMENT','relation','vayad_private.group_sandbox_checkouts')
 )
 select stage,kind,identity,case when kind='relation' then to_regclass(identity) is not null else to_regprocedure(identity) is not null end as present
 from required

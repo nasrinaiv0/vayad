@@ -543,3 +543,7 @@ Synthetic checks must prove rejects still consume admission, unknown
 tokens cannot create unbounded keyed rows, and no lookup alters invoices,
 allocations or provider state. Retain the held release gate for abuse testing
 at the Vercel edge before any public activation.
+
+## 19 December · DB1–DB3 checkpoint
+
+Before commit on codex/reconcile-release-safety. Codex extended the SQL preflight and checksum coverage, added quota row identity, corrected the pending Settings proposal and exercised active, revoked, Free and expired access after it. PostgreSQL 17.12 synthetic clean and 019 restore passed, as did the legacy 009 path using the local socket option. 12 unittest cases and immutable SQL checks passed. See [database evidence](database-reconciliation.md) and [open work](feature-completion-matrix.md). No hosted SQL changes, activation, UI change or independent review. Next verify missed-date review, auth recovery and release controls.
