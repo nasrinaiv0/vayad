@@ -1,0 +1,32 @@
+-- Read-only structural checks for the subscription-aware draft client.
+-- Each value must be true. Also compare migration fingerprints and perform
+-- authenticated canaries. A compatible shape cannot prove business behavior.
+with required(signature) as (values
+  ('public.verify_workspace_identity(text)'),
+  ('public.verify_workspace_access(text)'),
+  ('public.export_personal_records()')
+), access as (
+  select signature,to_regprocedure(signature) as oid from required
+), protected(name) as (values
+  ('public.invoice_drafts'), ('public.invoice_draft_snapshots'),
+  ('public.invoice_draft_archive'), ('public.workspace_clients'),
+  ('vayad_private.subscription_entitlements')
+)
+select
+  (select bool_and(coalesce(has_function_privilege('authenticated',oid,'execute')
+    and not has_function_privilege('anon',oid,'execute'),false)) from access) as identity_and_export,
+  (select bool_and(coalesce(c.relkind='r' and c.relrowsecurity,false))
+     from protected p left join pg_class c on c.oid=to_regclass(p.name)) as protected_storage,
+  coalesce(not has_function_privilege('anon',to_regprocedure('public.rls_auto_enable()'),'execute')
+    and not has_function_privilege('authenticated',to_regprocedure('public.rls_auto_enable()'),'execute')
+    and exists(select from pg_event_trigger where evtfoid=to_regprocedure('public.rls_auto_enable()')
+      and evtenabled in ('O','A')),false) as hosted_rls_guard,
+  coalesce(not has_table_privilege('authenticated',to_regclass('vayad_private.subscription_entitlements'),
+    'select,insert,update,delete,truncate,references,trigger')
+    and not has_table_privilege('anon',to_regclass('vayad_private.subscription_entitlements'),
+    'select,insert,update,delete,truncate,references,trigger')
+    and not has_function_privilege('authenticated',
+      to_regprocedure('vayad_private.create_workspace_for_subscriber(text,text)'),'execute')
+    and not has_function_privilege('anon',
+      to_regprocedure('vayad_private.create_workspace_for_subscriber(text,text)'),'execute'),false)
+    as paid_access_is_private;

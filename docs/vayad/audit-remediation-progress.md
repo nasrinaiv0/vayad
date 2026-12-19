@@ -543,3 +543,11 @@ Synthetic checks must prove rejects still consume admission, unknown
 tokens cannot create unbounded keyed rows, and no lookup alters invoices,
 allocations or provider state. Retain the held release gate for abuse testing
 at the Vercel edge before any public activation.
+
+## 19 December · REL1 before implementation
+
+Codex on 6814b31, separate from #35 and auth recovery. Preserve the deployment kill switch. Implement read-only revision-bound service smoke checks, exact remote main validation and a proposed protection policy. Verify the release checks fail closed on mixed responses, public entitlements, unexpected flags and redirects. No deploy, secrets, provider activation or admin change. Test using synthetic fixtures. Native preflight will verify existing original icon dimensions and runtime IDs without resizing or signing.
+
+## 19 December · REL1 and native asset preflight
+
+Before commit and draft PR, Codex on codex/release-evidence from 6814b31. Add [controlled release checks](controlled-release.md), draft DB contract, [market review](market-release-evidence.md), Git revision response header and full membership prerequisite for mail availability. Verify pinned 1024 Apple and 512 Play PNG dimensions during packaging without changing assets. 17 unittest, 381 pytest (two warnings), strict mypy, Ruff and OpenAPI drift passed. Real metadata checks failed all four criteria as expected on hosted 019. New candidate clean and restored databases passed. No provider connections, migrations, deployment or native binaries. Verify independently before release.

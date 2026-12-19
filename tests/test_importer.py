@@ -33,6 +33,15 @@ class OriginalAssets(unittest.TestCase):
             self.assertEqual(actual, selected)
             self.assertFalse(any(".zip" in p or p.endswith((".py", ".html")) for p in actual))
 
+    def test_native_icon_sources_require_original_store_dimensions(self):
+        entries = branding.read_packages()
+        for name in branding.STORE_ICONS:
+            with self.subTest(name=name):
+                broken = [(kind, path, data[:16] + bytes(8) + data[24:] if path == name else data)
+                          for kind, path, data in entries]
+                with self.assertRaisesRegex(ValueError, "Store icon"):
+                    branding.runtime_assets(broken)
+
     def test_missing_part_and_tampering(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

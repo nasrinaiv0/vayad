@@ -84,12 +84,19 @@ def test_settings_report_each_provider_honestly(monkeypatch: pytest.MonkeyPatch)
     # Identity verification is off in the unit environment, so nothing is offered as connectable.
     assert available == {"gmail": False, "outlook": False, "paymongo": False, "maya": False}
     assert status["capabilities"]["email_live"] is False
-    original = app.state.jwt_config
-    app.state.jwt_config = object()
+    original = app.state.jwt_config, app.state.membership_resolver
     try:
+        app.state.jwt_config = object()
+        # A JWT verifier alone cannot authorize a workspace.
+        app.state.membership_resolver = None
         status = client().get("/api/v1/settings/status").json()
+        assert not status["capabilities"]["mail_connections_configured"]
+        assert not any(p["connection_available"] for p in status["providers"])
+        app.state.membership_resolver = object()
+        status = client().get("/api/v1/settings/status").json()
+        assert status["capabilities"]["mail_connections_configured"]
     finally:
-        app.state.jwt_config = original
+        app.state.jwt_config, app.state.membership_resolver = original
     assert {p["id"]: p["connection_available"] for p in status["providers"]}["gmail"] is True
     assert {p["id"]: p["connection_available"] for p in status["providers"]}["outlook"] is False
 

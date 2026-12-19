@@ -1,0 +1,26 @@
+# Controlled draft release · NO-GO
+
+19 December 2026. Codex implementation, independent review pending. These checks do not promote a deployment. Keep vercel.json Git deployments disabled. The verified production alias was dpl_3cgJJwqfzssP4ne9GKQM8rGtax9G (727c0d0131331de49aba4d213efa556622267bfc). Re-resolve it immediately before any release. No activation is authorized by a READY build or a successful smoke test.
+
+## Source and environment
+
+1. [Repository administrator](https://github.com/nasrinaiv0/vayad/settings/branches) should review [the exact proposed protection body](main-protection.json) for PUT /repos/nasrinaiv0/vayad/branches/main/protection. Reinspect protections and rulesets before applying. Preserve stricter rules. The four unconditional job names and GitHub Actions app 15368 were verified against #35. Require isolated-forward separately for matching path changes. Adding a path-filtered check as globally required would strand unrelated PRs. Require current main, all relevant successful checks, reviewed changes and independent acceptance. Never reuse approvals for a different commit.
+2. Use a new clean checkout of approved main and record the full SHA. Check .node-version and .python-version, npm ci --ignore-scripts --no-audit --no-fund, uv sync --locked --python 3.14.4, npm run build, all Actions suites, signed-off DB evidence and generated contract diff. Hash and retain artifacts against the revision. CI pins 24.23.0, while Vercel project default 26.x is overridden by [engines.node 24.x](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions). Verify the actual patch in the build log and record it. Do not claim byte reproducibility across those builds. Verify the system variable VERCEL_GIT_COMMIT_SHA matches the deployment metadata. Missing provenance fails the smoke test.
+3. On the target DB run [read-only compatibility SQL](../../supabase/operations/draft-release-check.sql) in a read-only transaction. All four columns must be true. On December 19 identity/export grants, protected storage, RLS guard and paid access isolation all failed on the hosted project and the synthetic 019 baseline. The missing access RPC and paid tables explain several checks. The export function exists. All four passed against both isolated PostgreSQL 17.12 clean and restored 019 candidates with #35. This is structural evidence only. Reconcile all checksums, grants, policy bodies, affected accounts, backup integrity, restoration and accounting invariants. Test authenticated access using two synthetic tenants, Free export and subscription expiry. The old RPC only supports personal Free fallback. Treat absent tables as blockers. Require separate approval for hosted SQL.
+4. Use [Vercel](https://vercel.com/nasrinai-inc/vayad/deployments) only after separate approval. Prepare an isolated preview on the exact verified commit with sandbox-only resources and no customer access. Confirm the immutable URL, project, owner, Git SHA and deployment ID via the control plane. Run the following from the clean checkout with the verified values. A protected preview may require an approved authenticated runner. The tool rejects redirects, never sends credentials and never bypasses protection.
+
+```sh
+python tools/release_check.py preview "$PREVIEW_HOST" "$APPROVED_SHA"
+```
+
+The script verifies remote main over HTTPS before and after checking health, capabilities and settings. All three responses must independently identify the same commit, return JSON without caching and match the locked draft baseline. The expected public AI flag is true. This does not test inference or authorize usage. A flag change needs a separate reviewed profile. Verify the built web entry, auth callback, draft persistence and provider health independently. The current preview configuration is insufficient for account acceptance.
+
+5. Require explicit owner promotion approval tied to the commit, deployment, production scopes and recorded recovery deployment. Reverify main has not moved, checks are current and the DB baseline is compatible. Never promote preview secrets or sandbox resources into production. After an approved production deployment re-resolve the alias and revision, then run the production check immediately and observe error rates, auth failures, cron runs and queue health.
+
+```sh
+python tools/release_check.py production vayad.nasrinai.com "$APPROVED_SHA"
+```
+
+## Recovery
+
+On failure suspend affected operations and new admissions, retain logs without customer content and reconcile in-flight or unknown outcomes. Compare the previous deployment's client, DB and environment contracts before an authorized rollback. Restore the confirmed previous alias only if compatible and approved. Otherwise hold the release and forward-correct. Never revert a ledger or restore over later writes. Verify the recovered revision in Vercel, public endpoints and authenticated synthetic canaries. An older deployment may lack revision headers. Record that as incomplete evidence, never override the new gate. See [incident and backup procedures](production-runbook.md).
