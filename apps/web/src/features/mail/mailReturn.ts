@@ -32,7 +32,7 @@ function takePending(provider: MailProvider): Pending | null {
     if (typeof value !== 'object' || value === null) return null;
     const p = value as Record<string, unknown>;
     if (p.provider !== provider || typeof p.workspace !== 'string' || !UUID.test(p.workspace) ||
-      typeof p.owner !== 'string' || typeof p.at !== 'number' || Date.now() - p.at > PENDING_MS) return null;
+      typeof p.owner !== 'string' || typeof p.at !== 'number' || !Number.isSafeInteger(p.at) || p.at > Date.now() || Date.now() - p.at >= PENDING_MS) return null;
     return {provider, workspace: p.workspace, owner: p.owner, at: p.at};
   } catch { return null; }
 }
@@ -43,13 +43,19 @@ let captured: MailReturn | null = null;
 export function captureMailReturn() {
   const params = new URLSearchParams(window.location.search);
   const provider = params.get('mail_provider');
+  const keys = ['mail_provider', 'mail_code', 'mail_state', 'mail_result'];
+  if (!keys.some(key => params.has(key))) return;
+  const url = new URL(window.location.href);
+  for (const key of keys) url.searchParams.delete(key);
+  history.replaceState(history.state, '', url.href);
   if (provider !== 'gmail' && provider !== 'outlook') return;
-  history.replaceState(history.state, '', window.location.pathname + window.location.hash);
   const result = params.get('mail_result');
   const code = params.get('mail_code');
   const state = params.get('mail_state');
   const pending = takePending(provider);
-  if (result === 'denied' || result === 'failed') captured = {provider, kind: result};
+  if (keys.some(key => params.getAll(key).length > 1) || (result !== null && code !== null)) {
+    captured = {provider, kind:'stale'};
+  } else if (result === 'denied' || result === 'failed') captured = {provider, kind: result};
   else if (!code || !state || !pending) captured = {provider, kind: 'stale'};
   else captured = {provider, kind: 'code', code, state, workspace: pending.workspace, owner: pending.owner};
 }
