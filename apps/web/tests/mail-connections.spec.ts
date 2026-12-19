@@ -159,3 +159,20 @@ test('automation prompts a workspace manager to connect a sender', async ({page}
   await prompt.getByRole('button', {name: 'Connect Gmail'}).click();
   await expect(page.getByRole('dialog', {name: 'Connect Gmail'})).toBeVisible();
 });
+
+test('ambiguous or unknown mailbox returns leave no credentials or completion', async ({page}) => {
+  await signedIn(page);
+  let calls = 0;
+  await page.route('**/api/v1/mail/connections/*/complete', route => {
+    calls++;
+    return route.fulfill({json:box});
+  });
+  await page.evaluate(({owner,workspace}) => sessionStorage.setItem('vayad.mail.pending',
+    JSON.stringify({owner,workspace,provider:'gmail',at:Date.now()})), {owner,workspace});
+  await page.goto('/?mail_provider=gmail&mail_code=a&mail_code=b&mail_state='+state+'#settings/email-gmail');
+  await expect(page.getByRole('alert')).toContainText('expired or was opened in another tab');
+  expect(page.url()).not.toContain('mail_code');
+  await page.goto('/?mail_provider=unknown&mail_code=fixture&mail_state=opaque&locale=en#settings/connected');
+  await expect(page).toHaveURL(/\?locale=en#settings\/connected$/);
+  expect(calls).toBe(0);
+});
