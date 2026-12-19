@@ -85,6 +85,10 @@ and stored revisions to return a bounded, currency-separated draft summary.
 | CX23 | P2 | B6, B7, A6 done by Claude (`edc5791`, `d1a7f8d`); B5 open | Minors: preview uses the rule time zone (B5); recurring-draft backlog beyond 50/day (B6); 409/503 → 422 mapping (B7); intro `pointer-events` during fade (A6). | PR #24, PR #26 | As in the audit report. |
 | CX24 | P2 | Owner/Codex | Align AGENTS.md §1 and CLAUDE.md role text with the 12 December reassignment; protect `main` (required checks + review); close #23; confirm production should stay on `main` (`835fd04`, Aries off). | Repository | Charter consistent; protection on; owner confirmation recorded. |
 
+## 19 December 2026 · BILL1 · Play test verification
+
+Codex before commit on codex/play-sandbox-verification from 6814b31. [Google Play test purchase assessment](play-billing-sandbox.md) adds play_billing.py and a bounded HTTPS read in provider_http.py. Synthetic lifecycle tests cover monthly and annual plans, expiry, cancellation, grace, malformed responses and wrong account. 421 API tests passed with two warnings, 11 repository tests passed, strict mypy and Ruff passed. Independent review, real sandbox purchases, product configuration and store integration remain outstanding. No live entitlement or deployment.
+
 ## Mail integration boundary
 
 The [mail credential foundation](collection-worker.md#private-mail-credentials)
