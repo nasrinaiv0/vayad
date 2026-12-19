@@ -21,6 +21,9 @@ def discover_due_invoices(db: Connection[tuple[object, ...]]) -> dict[str, int]:
             db.execute("set local lock_timeout = '3s'")
             db.execute("set local idle_in_transaction_session_timeout = '10s'")
             set_worker_role(db, "vayad_collection_runner")
+            # Older workers only understand on-time schedules. Signal support for
+            # database-enforced review within this claim transaction, even in a pool.
+            db.execute("set local vayad.review_missed = 'on'")
             row = db.execute("select * from vayad_private.claim_group_collection_candidate()").fetchone()
             if row is None:
                 break
@@ -41,7 +44,7 @@ def discover_due_invoices(db: Connection[tuple[object, ...]]) -> dict[str, int]:
             if recorded == (0,):
                 # Eligibility changed. The next invocation starts with a fresh view.
                 break
-            if schedule is None and recorded == (-1,):
+            if recorded == (-1,):
                 counts["review"] += 1
             elif schedule is not None and recorded == (len(schedule),):
                 counts["enrolled"] += 1

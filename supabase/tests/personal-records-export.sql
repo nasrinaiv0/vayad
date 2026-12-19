@@ -1,6 +1,9 @@
 begin;
 insert into auth.users(id) values
   ('81000000-0000-4000-8000-000000000001'), ('81000000-0000-4000-8000-000000000002');
+insert into auth.sessions(id,user_id,aal) values
+  ('85000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000001','aal1'),
+  ('85000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-000000000001','aal2');
 insert into public.workspaces(id, name, created_by) values
   ('84000000-0000-4000-8000-000000000001', 'Organization', '81000000-0000-4000-8000-000000000001');
 insert into public.workspace_members(workspace_id, user_id, role) values
@@ -21,7 +24,7 @@ insert into public.privacy_requests(requester_id, kind) values
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '81000000-0000-4000-8000-000000000001', true);
-select set_config('request.jwt.claims', '{"aal":"aal1"}', true);
+select set_config('request.jwt.claims', '{"aal":"aal1","session_id":"85000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":false}', true);
 do $$
 declare snapshot jsonb := public.export_personal_records();
 begin
@@ -44,7 +47,7 @@ do $$ begin
     raise exception 'Password-only account exported despite MFA';
   exception when insufficient_privilege then null; end;
 end $$;
-select set_config('request.jwt.claims', '{"aal":"aal2"}', true);
+select set_config('request.jwt.claims', '{"aal":"aal2","session_id":"85000000-0000-4000-8000-000000000002","role":"authenticated","is_anonymous":false}', true);
 select public.export_personal_records() ->> 'version' as export_version;
 reset role;
 

@@ -13,7 +13,24 @@ def git_blob(data: bytes) -> str:
     return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\x00" + data).hexdigest()
 
 
+def verify_inventory(root: Path) -> None:
+    """Pin the entire ordered chain, including post-CX13 additions."""
+    files = sorted((root / "supabase/migrations").glob("*.sql"))
+    versions = set()
+    lines = []
+    for path in files:
+        version = path.name.partition("_")[0]
+        if not re.fullmatch(r"[0-9]{12,14}_[a-z0-9_]+\.sql", path.name) or version in versions:
+            raise ValueError(f"Invalid or duplicate migration version: {path.name}")
+        versions.add(version)
+        lines.append(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(root).as_posix()}")
+    expected = (root / "supabase/operations/migrations.sha256").read_text().splitlines()
+    if not lines or lines != expected:
+        raise ValueError("Migration order or content changed. Review the SHA-256 inventory.")
+
+
 def verify(root: Path) -> None:
+    verify_inventory(root)
     manifest = json.loads((root / "supabase/operations/cx13-tracked-migrations.json").read_text())
     legacy = manifest["legacy_migrations"]
     promoted = manifest["files"]
