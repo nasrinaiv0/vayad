@@ -90,3 +90,7 @@ Names and scopes only. No values inspected. Mail presence cannot establish valid
 ## Isolated database and worker candidate
 
 Codex on Linux, PostgreSQL 17.12, Python 3.14.4, Node 24.23.0. 380 pytest passed (two upstream warnings), 12 unittest passed. Strict mypy 75 files, Ruff services/api, npm build and immutable SQL verified. 36 migrations now covered. Clean and synthetic 019 dump/restore passed, including two distinct reservations, Free vs paid access after settings, group RPC concurrency, one missed hold and replay. Separate test cluster rejected extra, delegable, inheritable, non-settable and nested worker roles. Legacy 009 rehearsal passed on the prior checkpoint, including save and delete races, mailbox replay and refresh race, group settlement, issuance idempotency and worker recovery. Dependency audits for web, Android npm and Python returned no known vulnerabilities. All isolated. Browser run in progress. No deployment or provider acceptance.
+
+## Personal export regression
+
+On #35 ccce670 the expanded personal-records-export test failed on subscription-aware tables. With migration 20261219161300 the complete 37-file chain passed on clean and restored synthetic 019 installations and the legacy 009 suite passed with updated session fixtures. The checks include browser-role grants, explicit cross-workspace exclusion and revoked session denial. No hosted execution. Fresh exact-head CI required.

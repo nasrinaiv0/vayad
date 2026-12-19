@@ -19,3 +19,11 @@ Next checkpoint JOB1 and DB4. Require collection reviews for eligible missed dat
 ## 19 December · worker checkpoint
 
 Before commit and draft PR, Codex on a6f45884f970ff120ab29805c0daa5da4c57d752. DB4 restricts worker roles, JOB1 routes missed discoveries to existing review holds. Full chain inventory now 36. [Isolated tests](production-release-evidence.md) passed for worker and DB scope. No UI change. Confirm overview holds on devices, independent review, production-volume plans, dedicated monitor, backup rehearsal and approval before any activation. No deployment.
+
+## PRIV1 · post-subscription export before changes
+
+Reconcile the legacy personal export with restrictive subscription policies. The browser uses the bounded RPC while the paged proposal is disabled. Test that cancellation or expiry cannot silently drop the caller's personal items while ordinary cloud reads still stay locked. Reuse existing owner filters, verify active sessions, MFA, row limits, tenant separation and no new client grants. Codex on #35 ccce670, isolated sessions only.
+
+## 19 December · PRIV1 checkpoint before commit
+
+Codex on #35 ccce670. Protect the existing personal download in Settings after subscription enforcement. No UI or payload changes. The original error, scoped privilege change, tests and rollout restrictions are in [database reconciliation](database-reconciliation.md). PostgreSQL 17.12 synthetic 009, 019 and clean checks passed. Require independent review of owner filters and PostgREST cache acceptance before any execution. No activation.

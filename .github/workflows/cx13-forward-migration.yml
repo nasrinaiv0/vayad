@@ -67,6 +67,7 @@ jobs:
           done
           sql vayad_snapshot_rehearsal supabase/migrations/20261219155400_quota_attempt_identity.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261219155800_missed_collection_review.sql
+          sql vayad_snapshot_rehearsal supabase/migrations/20261219161300_verified_personal_export.sql
           sql vayad_snapshot_rehearsal supabase/tests/upgrade-preservation.sql
           for check in subscription-access draft-archive collection-plan-guard group-collection-runtime group-collection-subscription; do
             sql vayad_snapshot_rehearsal "supabase/tests/$check.sql"
@@ -76,6 +77,7 @@ jobs:
             sql "$db" supabase/operations/forward-migration-preflight.sql
             sql "$db" supabase/proposals/settings-session-assurance.sql
             sql "$db" supabase/tests/subscription-access.sql
+            sql "$db" supabase/tests/personal-records-export.sql
           done
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -v runner="$(id -un)" <<'SQL'
           select format('create role %I login', :'runner')

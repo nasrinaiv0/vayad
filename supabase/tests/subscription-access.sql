@@ -49,6 +49,14 @@ update vayad_private.subscription_entitlements set revoked_at=null,valid_until=n
 set local role authenticated;
 do $$ begin
   if exists(select from public.workspace_clients) then raise exception 'Expired plan unlocked storage'; end if;
+  if jsonb_array_length(public.export_personal_records()->'clients') is distinct from 2 then
+    raise exception 'Subscription expiry changed the personal export';
+  end if;
+  if to_regprocedure('vayad_private.export_personal_records()') is not null
+    or has_function_privilege('anon','vayad_private.export_verified_personal_records()','execute')
+    or (select prosecdef from pg_proc where oid='public.export_personal_records()'::regprocedure) then
+    raise exception 'Export grants or public security mode changed';
+  end if;
 end $$;
 reset role;
 update vayad_private.subscription_entitlements set valid_until=now()+interval '1 day' where owner_id='fc000000-0000-4000-8000-000000000001';
@@ -57,5 +65,9 @@ set local role authenticated;
 do $$ begin
   if public.verify_workspace_access('personal') is not null or exists(select from public.workspace_clients)
     then raise exception 'Revoked session retained access'; end if;
+  begin
+    perform public.export_personal_records();
+    raise exception 'Revoked session could export';
+  exception when insufficient_privilege then null; end;
 end $$;
 rollback;

@@ -32,6 +32,7 @@ with required(stage,kind,identity) as (values
  ('QUOTA','relation','vayad_private.design_generation_attempts_pkey'),
  ('SETTINGS','function','vayad_private.stamp_business_profile()'),
  ('PRIVACY','function','public.export_personal_records()'),
+ ('EXPORT','function','vayad_private.export_verified_personal_records()'),
  ('PRIVACY','function','vayad_private.export_personal_page(uuid,uuid,text,text,uuid)'),
  ('PRIVACY','function','vayad_private.account_deletion_preflight(uuid)'),
  ('HOME','function','vayad_private.read_personal_summary(uuid,uuid,text,integer)'),

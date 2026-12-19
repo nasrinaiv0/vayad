@@ -27,3 +27,5 @@ DB1 and DB2 implementation checks are Verified in isolation for the initial 35-f
 |---|---|---|---|---|
 | DB4 | P0 | services/api/database.py | Verified in isolation | Previously checked membership only. Require one safe role, no parent permissions. Disposable login tests passed. Require monitor provisioning. |
 | JOB1 update | P1 | group_discovery.py and 20261219155800 | Verified in isolation | Two workers, restart, one missed hold, no late assignments and one timely enrollment. Production disabled pending volume and owner review. |
+
+PRIV1 bounded personal export is Verified in isolation. On a synthetic post-subscription database the previous export failed the cross-tenant retention test. The new private projection passed post-upgrade and fresh tests including Free, expired entitlement, revoked session, MFA, size limits and tenant separation. Other PRIV1 features remain Partially implemented.
