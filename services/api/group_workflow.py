@@ -22,7 +22,8 @@ from pydantic import Field, Strict, TypeAdapter, model_validator
 
 from .auth import Identity
 from .automation import RuleDefinition, validate_group_schedule
-from .collection_api import GroupSelection, InputUUID, require_workspace
+from .collection_api import Cursor, GroupSelection, InputUUID, require_workspace
+from .collection_history import CollectionHistoryPage, history_page
 from .database import validate_database_url
 from .domain import StrictModel
 
@@ -197,6 +198,22 @@ def read_workflow(db: Connection[tuple[object, ...]], manager: tuple[UUID, UUID,
     if workflow.id != workflow_id:
         raise psycopg.DatabaseError("Unexpected collection workflow")
     return workflow
+
+
+@router.get("/history", operation_id="readGroupCollectionHistory", responses=ERRORS)
+def group_collection_history(
+    manager: GroupManager, before: Cursor | None = None, review_only: bool = False,
+    limit: Annotated[int, Query(ge=1, le=25)] = 25,
+) -> CollectionHistoryPage:
+    cursor = int(before) if before is not None else None
+    if cursor is not None and cursor > 2**63 - 1:
+        raise HTTPException(422, "Invalid history cursor")
+    with group_database() as db:
+        rows = db.execute(
+            "select vayad_private.read_group_collection_history(%s,%s,%s,%s,%s,%s,%s)",
+            (*manager, cursor, limit + 1, review_only),
+        ).fetchall()
+        return history_page([row[0] for row in rows], cursor, limit, review_only)
 
 
 @router.get("/{workflow_id}", operation_id="readGroupWorkflow", responses=ERRORS)

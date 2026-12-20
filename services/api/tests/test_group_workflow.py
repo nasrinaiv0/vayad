@@ -97,6 +97,57 @@ def sandbox_database(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     return db
 
 
+def test_collection_history_requires_an_active_paid_manager(monkeypatch: pytest.MonkeyPatch) -> None:
+    db = sandbox_database(monkeypatch)
+    for denied, status in ((None, 401), (replace(MANAGER, role="viewer"), 403),
+                           (replace(MANAGER, session_id=None), 403), (replace(MANAGER, premium=False), 403)):
+        monkeypatch.setattr(auth, "verify", MagicMock(return_value=denied))
+        assert client_with_claims().get(PATH + "/history").status_code == status
+    db.execute.assert_not_called()
+
+
+def test_collection_history_uses_exclusive_integer_cursors_and_checks_evidence(monkeypatch: pytest.MonkeyPatch) -> None:
+    db = sandbox_database(monkeypatch)
+    db.execute.return_value.fetchone.return_value = (True,)
+    client = client_with_claims()
+    path = PATH + "/history"
+    for query in ("before=0", "before=-1", "before=9223372036854775808", "limit=26"):
+        assert client.get(path + "?" + query).status_code == 422
+    db.execute.assert_not_called()
+    held = {"id": "9007199254740993", "recorded_at": "2026-12-20T04:30:00Z", "revision": 2,
+            "workflow_name": "Retainers", "timezone": "Asia/Manila", "invoice_number": "INV-11",
+            "status": "held", "hold": "missed_date", "steps": []}
+    steps = [{"step_index": index, "name": str(index), "state": "cancelled", "retry_at": None,
+              "run_at": f"2026-12-2{index}T01:00:00Z"} for index in range(4)]
+    assigned = {**held, "id": "9007199254740992", "invoice_number": "INV-10",
+                "status": "stopped", "hold": None, "steps": steps}
+    rows = db.execute.return_value.fetchall
+    rows.return_value = [(held,), (assigned,)]
+    result = client.get(path + "?limit=1")
+    assert result.status_code == 200, result.text
+    assert result.json()["next_before"] == held["id"] and len(result.json()["items"]) == 1
+    rows.return_value = [(assigned,)]
+    response = client.get(path + "?before=" + str(held["id"]))
+    assert response.status_code == 200 and response.json()["next_before"] is None
+    assert response.json()["items"][0]["steps"] == steps
+    sql, args = db.execute.call_args.args
+    assert "read_group_collection_history" in sql
+    assert args == (WORKSPACE, UUID(MANAGER.subject), UUID(str(MANAGER.session_id)), "aal2", 9007199254740993, 26, False)
+    assert client.get(path + "?review_only=true").status_code == 503
+    rows.return_value = [(held,)]
+    assert client.get(path + "?review_only=true").status_code == 200
+    assert db.execute.call_args.args[1][-1] is True
+    assert client.get(path + "?before=" + str(held["id"])).status_code == 503
+    rows.return_value = [(assigned,), (held,)]
+    assert client.get(path).status_code == 503
+    for invalid in ({"steps": steps}, {"hold": None}, {"timezone": "invalid"},
+                    {"id": "9223372036854775808"}, {"actor": "internal-only"},
+                    {"status": "active", "hold": None, "steps": [steps[0]] * 4}):
+        rows.return_value = [({**held, **invalid},)]
+        error = client.get(path)
+        assert error.status_code == 503 and "internal-only" not in error.text
+
+
 @pytest.mark.parametrize(("changed", "expected"), [
     ({}, 200), ({"rule": {"retired": True}}, 200), ({"status": "stopped"}, 409), ({"revision": 4}, 409),
     ({"active_revision": 3}, 409), ({"id": str(UUID(int=999))}, 503),

@@ -657,6 +657,186 @@
         "title": "CollectionCheckpoint",
         "type": "object"
       },
+      "CollectionHistoryEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "hold": {
+            "anyOf": [
+              {
+                "enum": [
+                  "missed_date",
+                  "invalid_schedule",
+                  "schedule_review"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold"
+          },
+          "id": {
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_number": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 1000001.0,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "held",
+              "active",
+              "paused",
+              "stopped",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionHistoryStep"
+            },
+            "maxItems": 4,
+            "title": "Steps",
+            "type": "array"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "workflow_name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Workflow Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "recorded_at",
+          "workflow_name",
+          "revision",
+          "timezone",
+          "invoice_number",
+          "status",
+          "hold",
+          "steps"
+        ],
+        "title": "CollectionHistoryEntry",
+        "type": "object"
+      },
+      "CollectionHistoryPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionHistoryEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          }
+        },
+        "required": [
+          "items",
+          "next_before"
+        ],
+        "title": "CollectionHistoryPage",
+        "type": "object"
+      },
+      "CollectionHistoryStep": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At"
+          },
+          "run_at": {
+            "format": "date-time",
+            "title": "Run At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "scheduled",
+              "leased",
+              "dispatch_pending",
+              "retry_scheduled",
+              "provider_accepted",
+              "delivered",
+              "bounced",
+              "unknown",
+              "skipped",
+              "cancelled",
+              "failed",
+              "dead_letter",
+              "completed",
+              "review"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "step_index": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Step Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step_index",
+          "name",
+          "run_at",
+          "retry_at",
+          "state"
+        ],
+        "title": "CollectionHistoryStep",
+        "type": "object"
+      },
       "CollectionProfilePage": {
         "additionalProperties": false,
         "properties": {
@@ -5241,6 +5421,80 @@
           }
         },
         "summary": "List Group Workflows"
+      }
+    },
+    "/api/v1/automation/group-collection/workflows/history": {
+      "get": {
+        "operationId": "readGroupCollectionHistory",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[1-9][0-9]{0,18}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "review_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Review Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 25,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionHistoryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "Active workspace manager and authorized scope required"
+          },
+          "409": {
+            "description": "Workflow revision, lifecycle or command changed"
+          },
+          "422": {
+            "description": "Workflow definition, scope or command is invalid"
+          },
+          "503": {
+            "description": "Isolated workflow storage unavailable"
+          }
+        },
+        "summary": "Group Collection History"
       }
     },
     "/api/v1/automation/group-collection/workflows/overview": {
