@@ -159,6 +159,83 @@ test('a matched invoice can be inspected and traced without writing or reusing s
   expect(writes).toEqual([]);
 });
 
+const overview={active_workflows:1,paused_workflows:0,upcoming_jobs:3,due_jobs:0,running_jobs:0,
+  awaiting_payment:0,completed_collections:0,failed_jobs:0,dead_letter_jobs:0,unknown_jobs:0,review_required_jobs:0,discovery_holds:0};
+
+async function openWorkflow(page:Page,initial:'active'|'draft'='active') {
+  const rule=await (await page.request.get('/api/v1/automation/group-collection/template')).json();
+  const record={id:owner,name:rule.name,revision:3,active_revision:initial==='draft'?null:2,status:initial as string};
+  const commands:Array<{command_id:string;expected_revision:number;action:string;expected_status:string}>=[];
+  await page.route('**/group-collection/workflows**',route=>{
+    const request=route.request();
+    const path=new URL(request.url()).pathname;
+    if(path.endsWith('/workflows'))return route.fulfill({json:{items:[record],next_after:null}});
+    if(path.endsWith('/overview'))return route.fulfill({json:overview});
+    if(path.endsWith('/control')){
+      const command=request.postDataJSON();
+      commands.push(command);
+      if(command.action==='pause' && commands.length===1)
+        return route.fulfill({json:{...record,status:'paused',revision:4}});
+      record.status=command.action==='pause'?'paused':command.action==='stop'?'stopped':'active';
+      if(command.action==='activate')record.active_revision=record.revision;
+      return route.fulfill({json:record});
+    }
+    return route.fulfill({json:{...record,rule,connection_id:connection,scope:{all_folders:true,all_clients:false,client_ids:[client]}}});
+  });
+  await setup(page,'owner',true);
+  await page.getByLabel('Saved workflow').selectOption(owner);
+  const controls=page.getByRole('region',{name:'Sandbox workflows'});
+  await expect(controls).toContainText('Saved v3');
+  return {commands,controls};
+}
+
+test('pause and stop protect the approved revision during edits and a failed confirmation is safe to retry',async({page})=>{
+  const {commands,controls}=await openWorkflow(page);
+  const dialog=page.getByRole('dialog');
+  await page.getByRole('button',{name:/3 days before/i}).click();
+  await dialog.getByLabel('Workflow name').fill('My unsaved change');
+  await dialog.getByRole('button',{name:'Save changes'}).click();
+  await expect(controls.getByText('Approve sandbox schedule')).toHaveCount(0);
+  await controls.getByRole('button',{name:'Pause',exact:true}).click({timeout:8000});
+  await expect(dialog).toContainText('Approved v2');
+  await expect(dialog).toContainText('Unsaved edits');
+  await dialog.getByRole('button',{name:'Confirm pause'}).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await dialog.getByRole('button',{name:'Confirm pause'}).click();
+  await expect(controls).toContainText('Saved v3 · paused · Approved v2');
+  expect(commands).toHaveLength(2);
+  expect(commands[0]).toEqual(commands[1]);
+  expect(commands[0]).toMatchObject({action:'pause',expected_status:'active',expected_revision:3});
+  await expect(controls.getByRole('button',{name:'Resume'})).toHaveCount(0);
+  await controls.getByRole('button',{name:'Stop',exact:true}).click();
+  await dialog.getByRole('button',{name:'Confirm stop'}).click();
+  await expect(controls).toContainText('Saved v3 · stopped · Approved v2');
+  expect(commands[2]).toMatchObject({action:'stop',expected_status:'paused',expected_revision:3});
+  expect(commands[2]?.command_id).not.toBe(commands[0]?.command_id);
+  await expect(page.getByRole('heading',{name:'My unsaved change'})).toBeVisible();
+  await controls.getByRole('button',{name:'Discard edits'}).click();
+  await expect(controls).toContainText('Saved v3 · stopped · Approved v2');
+});
+
+test('approval requires the current forecast, then checks the exact revision returned',async({page})=>{
+  const {commands,controls}=await openWorkflow(page,'draft');
+  const approve=controls.getByRole('button',{name:'Approve sandbox schedule'});
+  await expect(approve).toBeEnabled();
+  const preview=page.locator('[aria-labelledby="group-schedule"]');
+  await preview.getByLabel('Issue date').fill('2027-05-20');
+  await preview.getByLabel('Due date').fill('2027-05-19');
+  await expect(preview.getByRole('alert')).toContainText('Due date');
+  await expect(approve).toBeDisabled();
+  expect(commands).toHaveLength(0);
+  await preview.getByLabel('Due date').fill('2027-06-20');
+  await expect(approve).toBeEnabled();
+  await approve.click();
+  await page.getByRole('button',{name:'Confirm activate'}).click();
+  await expect(controls).toContainText('Saved v3 · active · Approved v3');
+  expect(commands).toHaveLength(1);
+  expect(commands[0]).toMatchObject({action:'activate',expected_status:'draft',expected_revision:3});
+});
+
 test('read-only members see verified checkpoint history and no workflow commands', async ({page})=>{
   const cursor='9007199254740999';
   await page.route('**/collection-profile**',route=>{

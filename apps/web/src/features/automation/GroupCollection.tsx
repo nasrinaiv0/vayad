@@ -148,7 +148,8 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
         </details>
       </section>
       {member?.manage && <MailPrompt member={member}/>}
-      {member?.manage && sandbox && <SavedWorkflows optionsReady={optionsReady} options={options} onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
+      {member?.manage && sandbox && <SavedWorkflows optionsReady={optionsReady} options={options} forecastReady={!!preview.forecast}
+        onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
       {member?.manage && <Matches member={member} scope={scope} rule={rule} key={JSON.stringify(draft)}
         trace={trace} clear={clearMatch}/>}
       {!match && <PreviewPanels group preview={preview}/>}

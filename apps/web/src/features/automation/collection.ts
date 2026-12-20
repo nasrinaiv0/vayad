@@ -65,14 +65,26 @@ export const isCheckpoints: Guard<Schema['CollectionProfilePage']> = (v):v is Sc
     isInt(r.data.original_minor) && isInt(r.data.outstanding_minor) && typeof r.data.prior_delivery_confirmed === 'boolean');
 
 export const isState = (v:unknown):v is Schema['GroupState'] => isObject(v) && isUuid(v.id) && isInt(v.revision) &&
-  v.revision > 0 && (v.active_revision === null || isInt(v.active_revision)) &&
-  ['draft','active','paused','stopped'].some(status => v.status === status);
+  v.revision > 0 && v.revision<=1_000_001 && (v.status==='draft' ? v.active_revision===null :
+    (v.status==='active'||v.status==='paused'||v.status==='stopped') &&
+    isInt(v.active_revision) && v.active_revision>0 && v.active_revision<=v.revision);
+
+const transitions={activate:'active',resume:'active',pause:'paused',stop:'stopped'} as const;
+export function confirmsCommand(current:Workflow,command:Command):Guard<Schema['GroupState']> {
+  return (value):value is Schema['GroupState']=>isState(value) && value.id===current.id &&
+    value.revision===command.expected_revision && value.status===transitions[command.action] &&
+    value.active_revision===(command.action==='activate'?command.expected_revision:current.active_revision);
+}
 export const isList: Guard<Schema['GroupWorkflowPage']> = (v):v is Schema['GroupWorkflowPage'] =>
   page(v, row => isObject(row) && typeof row.name === 'string' && isState(row));
+const validIds=(ids:unknown):ids is string[]|undefined=>ids===undefined ||
+  (Array.isArray(ids) && ids.length<=100 && ids.every(isUuid) && new Set(ids).size===ids.length);
 export const isWorkflow = (v:unknown):v is Workflow => isObject(v) && typeof v.name === 'string' &&
   (v.connection_id === null || isUuid(v.connection_id)) && isRule(v.rule) && isObject(v.scope) &&
   typeof v.scope.all_clients === 'boolean' && typeof v.scope.all_folders === 'boolean' &&
-  [v.scope.folder_ids,v.scope.client_ids,v.scope.client_group_ids].every(ids=> ids === undefined || (Array.isArray(ids) && ids.length <= 100 && ids.every(isUuid))) && isState(v);
+  validIds(v.scope.folder_ids) && validIds(v.scope.client_ids) && validIds(v.scope.client_group_ids) &&
+  v.scope.all_folders!==!!v.scope.folder_ids?.length &&
+  v.scope.all_clients!==!!(v.scope.client_ids?.length||v.scope.client_group_ids?.length) && isState(v);
 export const metrics: Record<keyof Overview,string> = {
   active_workflows:'Active', paused_workflows:'Paused', upcoming_jobs:'Upcoming', due_jobs:'Due', running_jobs:'Running',
   awaiting_payment:'Awaiting payment', completed_collections:'Completed', failed_jobs:'Failed', dead_letter_jobs:'Retries exhausted',

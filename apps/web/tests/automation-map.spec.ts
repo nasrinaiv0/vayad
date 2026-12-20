@@ -74,7 +74,7 @@ test('the dotted canvas traces the route and respects both motion preferences',a
   const sweeps=await map.locator('.map-wires').evaluateAll(wires=>wires.map(wire=>{
     const pulse=wire.querySelector('.map-pulse')!;
     const animation=pulse.getAnimations()[0]!;
-    const {delay,duration}=animation.effect!.getComputedTiming();
+    const {delay=0,duration}=animation.effect!.getComputedTiming();
     const running=animation.playState==='running';
     animation.pause();
     animation.currentTime=delay+Number(duration)*.04;
