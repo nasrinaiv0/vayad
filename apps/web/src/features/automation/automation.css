@@ -5,7 +5,6 @@
 .automation-head .link-button { font-size:.84rem; color:var(--text-2); min-width:44px; justify-content:center; }
 .automation-page > .segmented { width:min(100%, 30rem); }
 .automation-page .studio { max-width:60rem; margin-inline:auto; }
-.automation-page .field:has(+ .collection-layout) { margin-bottom:14px; }
 .collection-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
 .flow-preview { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); scroll-margin-top:12px; }
 .flow-preview > section { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
@@ -33,6 +32,12 @@
   background-size:16px 16px;
 }
 .flow-title h2 { font-weight:680; font-size:1.06rem; overflow-wrap:anywhere; }
+.flow-title .map-name { flex-basis:100%; order:2; }
+.map-workspace { position:relative; flex:1 1 9rem; margin-block:-6px; }
+.map-workspace > svg { position:absolute; inset-inline-start:4px; top:50%; transform:translateY(-50%); pointer-events:none; color:var(--accent-text); }
+.map-workspace select { min-height:44px; padding-inline-start:30px; background-color:transparent; font-weight:640; }
+.map-workspace select option { background:var(--surface); }
+.map-workspace:focus-within { background:var(--surface); border-radius:var(--radius-md); }
 .flow-canvas .map-note { margin:10px 0 0; text-align:center; font-size:.8rem; color:var(--muted); }
 .flow-preview .map-follow-up { padding:15px; gap:6px; }
 .map-follow-up > p { font-size:.875rem; line-height:1.4; color:var(--text-2); }

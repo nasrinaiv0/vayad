@@ -43,6 +43,8 @@ async function setup(page:Page,role:'owner'|'viewer',extended=false) {
 }
 
 test('group scope, pagination and versioned sandbox changes stay in the selected workspace',async({page})=>{
+  let finishSaving!:()=>void;
+  const saving=new Promise<void>(resolve=>{finishSaving=resolve;});
   const bodies:Record<string,unknown>[]=[];
   await page.route('**/group-collection/preview',route=>{
     const req=route.request();
@@ -52,7 +54,7 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
     return route.fulfill({json:{items:[{invoice_id:body.after?connection:next,client_id:client,invoice_number:body.after?'INV-2':'INV-1',due_date:'2027-01-20',currency:'PHP',outstanding_minor:2500000}],next_after:body.after?null:next}});
   });
   let saved:Record<string,unknown>|null=null;
-  await page.route('**/group-collection/workflows**',route=>{
+  await page.route('**/group-collection/workflows**',async route=>{
     const req=route.request();
     const path=new URL(req.url()).pathname;
     expect(req.headers()['x-vayad-workspace']).toBe(workspace);
@@ -63,6 +65,7 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
       const {expected_revision,rule,scope,connection_id}=req.postDataJSON();
       if (saved) return route.fulfill({status:409,json:{}});
       expect(expected_revision).toBe(0);
+      await saving;
       expect(rule.steps.map((s:{profile_checkpoint?:number})=>s.profile_checkpoint??null)).toEqual([null,null,7,30]);
       saved={id:path.split('/').pop(),name:rule.name,rule,scope,connection_id,status:'draft',revision:1,active_revision:null};
       return route.fulfill({json:saved});
@@ -84,6 +87,9 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
   expect(bodies).toHaveLength(2);
   expect(bodies[1]).toEqual({...bodies[0],all_clients:true,all_folders:true,after:next});
   await page.getByRole('button',{name:'Save draft',exact:true}).click();
+  try {
+    await expect(page.getByLabel('Business workspace',{exact:true})).toBeDisabled();
+  }finally{finishSaving();}
   await expect(page.getByText('Draft saved. Approval is separate.')).toBeVisible();
   await page.getByRole('button',{name:/Find invoices due/}).click();
   await page.getByLabel('Workflow name',{exact:true}).fill('My local edit');
@@ -92,6 +98,7 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
   await expect(page.getByText(/Latest saved version/)).toContainText('v2');
   await expect(page.getByRole('heading',{name:'My local edit'})).toBeVisible();
   await page.getByLabel('Business workspace',{exact:true}).selectOption('');
+  await page.getByRole('dialog').getByRole('button',{name:'Discard and switch'}).click();
   await expect(page.getByText(/INV-1 ·/)).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'My local edit'})).toHaveCount(0);
 });
@@ -477,9 +484,25 @@ test('the map edits real selections and forgets them on workspace change',async(
   await save.click();
   await expect(map).toContainText('Wholesale');
   await expect(map).not.toContainText('Haven Coffee');
-  await page.getByLabel('Business workspace',{exact:true}).selectOption('');
+  const picker=page.getByLabel('Business workspace',{exact:true});
+  await picker.selectOption('');
+  await expect(dialog).toHaveAccessibleName('Switch workspace?');
+  await expect(picker).toHaveValue(workspace);
+  await dialog.getByRole('button',{name:'Keep editing'}).click();
+  await expect(map).toContainText('Wholesale');
+  await expect(map).toContainText('December');
+  await picker.selectOption('');
+  await dialog.getByRole('button',{name:'Discard and switch'}).click();
   await expect(map).not.toContainText('Wholesale');
   await expect(map).not.toContainText('December');
+  await picker.selectOption(workspace);
+  await map.getByRole('button',{name:'Invoice folders'}).click();
+  await dialog.getByLabel('December').check();
+  await dialog.getByLabel('December').uncheck();
+  await save.click();
+  await picker.selectOption('');
+  await expect(picker).toHaveValue('');
+  await expect(dialog).toHaveCount(0);
 });
 
 test('a saved schedule must show every recipient and the actual condition before approval',async({page})=>{

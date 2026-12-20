@@ -1,7 +1,7 @@
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {CollectionMap, type ClientIntent, type Recipient} from './CollectionMap';
 import {MailPrompt} from '../mail/MailPrompt';
-import {CalendarClock, CheckCheck, FolderOpen, GitBranch, Mail, Phone, ReceiptText, Users, X, type LucideIcon} from 'lucide-react';
+import {Building2, CalendarClock, CheckCheck, FolderOpen, GitBranch, Mail, Phone, ReceiptText, Users, X, type LucideIcon} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, ErrorState, Icon, Toggle} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
@@ -16,6 +16,18 @@ import {ClientHistory, SavedWorkflows} from './WorkspaceControls';
 import {InvoiceForecast, Matches} from './Matches';
 
 export type Draft = {rule:Rule; scope:Scope; connection_id:string|null};
+
+function sameDraft(a:Draft,b:Draft) {
+  // Folder and recipient order have no effect on enrollment. Clause order does.
+  const same=(left:string[]=[],right:string[]=[])=>{
+    const ids=new Set(left);
+    return ids.size===right.length && right.every(id=>ids.has(id));
+  };
+  return a.connection_id===b.connection_id && a.scope.all_clients===b.scope.all_clients &&
+    a.scope.all_folders===b.scope.all_folders && same(a.scope.client_ids,b.scope.client_ids) &&
+    same(a.scope.client_group_ids,b.scope.client_group_ids) && same(a.scope.folder_ids,b.scope.folder_ids) &&
+    (a.rule===b.rule || JSON.stringify(a.rule)===JSON.stringify(b.rule));
+}
 type Node = {title:string; hint:string; icon:LucideIcon; kind:'folders'|'schedule'|'clients'|'send'|'decision'|'records'|'finish'|'sms'; index?:number; clientIntent?:ClientIntent; recipient?:Recipient|undefined};
 
 export function GroupCollection({owner}:{owner:string|null}) {
@@ -42,25 +54,24 @@ export function GroupCollection({owner}:{owner:string|null}) {
   const member = businesses.find(b => b.id === business && b.owner === owner);
   return <>
     {access && <ErrorState message={access} onRetry={() => retry(attempt+1)}/>}
-    {!!businesses.length && <label className="field"><span className="field-label">Business workspace</span>
-      <select aria-label="Business workspace" aria-describedby="workspace-note" value={business} onChange={e=>setBusiness(e.target.value)}>
-        <option value="">Choose a business</option>
-        {businesses.map(b => <option key={b.id} value={b.id}>{b.name}{b.manage?'':' · Read only'}</option>)}
-      </select>
-      <small id="workspace-note">Switching workspaces clears unsaved workflow edits.</small></label>}
     <Editor key={member?.id ?? 'unassigned'} template={template} member={member}
+      businesses={businesses} switchBusiness={setBusiness}
       sandbox={capabilities?.group_collection_sandbox_configured === true}/>
   </>;
 }
 
-function Editor({template,member,sandbox}:{template:Rule;member:Membership|undefined;sandbox:boolean}) {
-  const [draft,update] = useState<Draft>({rule:template,scope:emptyScope,connection_id:null});
-  const [dirty,setDirty] = useState(false);
+function Editor({template,member,sandbox,businesses,switchBusiness}:{
+  template:Rule;member:Membership|undefined;sandbox:boolean;businesses:Membership[];switchBusiness:(id:string)=>void;
+}) {
+  const [initial]=useState<Draft>({rule:template,scope:emptyScope,connection_id:null});
+  const [draft,update] = useState(initial);
+  const [switchTo,requestSwitch]=useState<string>();
   const [editing,edit] = useState<Node>();
   const [resolved,setResolved] = useState<{
     member:Membership; selection:Workflow|null; attempt:number; sandbox:boolean; options:Options;
   }>();
   const [savedSelection,setSavedSelection] = useState<Workflow|null>(null);
+  const dirty=useMemo(()=>!sameDraft(draft,savedSelection??initial),[draft,savedSelection,initial]);
   const [failure,setFailure] = useState('');
   const [attempt,retry] = useState(0);
   // Never reuse a previous revision's choices while a fresh lookup is pending or unavailable.
@@ -75,10 +86,10 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   const [matchEpoch,expireMatches]=useState(0);
   const canvas=useRef<HTMLDivElement>(null);
   const clearMatch=()=>setMatch(undefined);
+  const expire=useCallback(()=>{setMatch(undefined);expireMatches(n=>n+1);},[]);
   useEffect(()=>{
     // Clear read-only invoice evidence and abort any pending page on hide.
     // Edits to the workflow itself remain in the editor.
-    const expire=()=>{setMatch(undefined);expireMatches(n=>n+1);};
     const hide=()=>{if(document.hidden)expire();};
     window.addEventListener('pagehide',expire);
     document.addEventListener('visibilitychange',hide);
@@ -89,7 +100,7 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
       // calendar check from the previous visit must not reappear on return.
       expire();
     };
-  },[]);
+  },[expire]);
   const trace=(row:TimedMatch)=>{
     setMatch(row);
     requestAnimationFrame(()=>{
@@ -111,12 +122,12 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   },[member,attempt,sandbox,savedSelection]);
   const load = (record:Workflow|null) => {
     setSavedSelection(record);
-    clearMatch();
-    update(record ? {rule:record.rule,scope:record.scope,connection_id:record.connection_id} :
-      {rule:template,scope:emptyScope,connection_id:null});
-    setDirty(false);
+    expire();
+    update(record ? {rule:record.rule,scope:record.scope,connection_id:record.connection_id} : initial);
   };
-  const change = (next:Draft) => {clearMatch();update(next); setDirty(true);};
+  const change = (next:Draft) => {
+    if(!sameDraft(next,draft)){expire();update(next);}
+  };
   const node = (item:Node) => <button type="button" className={'flow-node flow-'+item.kind} aria-haspopup="dialog" onClick={()=>edit(item)}>
     <span><Icon as={item.icon} size={19}/></span>
     <span><strong>{item.title}</strong><small>{item.hint}</small></span>
@@ -133,7 +144,20 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   };
   return <div className="collection-layout">
     <div className="flow-canvas" ref={canvas} tabIndex={-1}>
-      <div className="flow-title"><h2>{rule.name}</h2><Badge tone="accent">{!writable?'Read only':member && sandbox?'Sandbox':'Preview only'}</Badge></div>
+      <div className="flow-title">
+        {!!businesses.length && <label className="field map-workspace">
+          <Icon as={Building2} size={18}/>
+          <select aria-label="Business workspace" value={member?.id??''} disabled={saving} onChange={e=>{
+            if(dirty)requestSwitch(e.target.value);
+            else switchBusiness(e.target.value);
+          }}>
+            <option value="">Choose a business</option>
+            {businesses.map(b=><option key={b.id} value={b.id}>{b.name}{b.manage?'':' · Read only'}</option>)}
+          </select>
+        </label>}
+        <h2 className={!businesses.length?'':rule.name===template.name && !savedSelection?'visually-hidden':'map-name'}>{rule.name}</h2>
+        <Badge tone="accent">{!writable?'Read only':member && sandbox?'Sandbox':'Preview only'}</Badge>
+      </div>
       {failure && <ErrorState message={failure} onRetry={()=>retry(attempt+1)}/>}
       <CollectionMap rule={rule} scope={scope} options={options} busy={saving} matchedClient={match?.client_id}
         held={!!match?.forecast.discovery_hold}
@@ -168,11 +192,18 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
       {member?.manage && sandbox && <SavedWorkflows optionsReady={optionsReady} options={options} forecastReady={!!preview.forecast}
         onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
       {member?.manage && <Matches member={member} scope={scope} rule={rule} epoch={matchEpoch}
-        key={JSON.stringify([savedSelection?.id,savedSelection?.revision,draft])}
+        key={[savedSelection?.id,savedSelection?.revision,rule.timezone].join('/')}
         trace={trace} clear={clearMatch}/>}
       {!match && <PreviewPanels group preview={preview}/>}
       {!member && <p className="fine-print">Choose a business workspace to check eligible invoices. Live sending is unavailable.</p>}
     </aside>
+    {switchTo!==undefined && <Dialog open title="Switch workspace?" size="sm" onClose={()=>requestSwitch(undefined)}>
+      <p>Switching will discard your unsaved changes to <bdi>{rule.name}</bdi>.</p>
+      <div className="button-row stretch">
+        <button type="button" className="button secondary" onClick={()=>requestSwitch(undefined)}>Keep editing</button>
+        <button type="button" className="button primary" disabled={saving} onClick={()=>switchBusiness(switchTo)}>Discard and switch</button>
+      </div>
+    </Dialog>}
     {testing && <OutcomeTest path={testing} scenario={preview.test.value} close={()=>setTesting(undefined)} apply={scenario=>{
       clearMatch();
       preview.selectScenario(scenario);
