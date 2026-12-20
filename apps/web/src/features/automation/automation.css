@@ -144,3 +144,26 @@
 .test-cases .segmented button { padding-inline:7px; }
 .test-cases .field select { background-color:var(--surface-2); }
 .test-cases .fine-print { margin:0; }
+.flow-canvas:focus { outline:none; }
+.match-trace {
+  display:flex; align-items:center; justify-content:center; gap:6px; margin:6px auto 0;
+  max-width:100%; min-height:44px; padding:6px 12px; font-size:.86rem; font-weight:600;
+  color:var(--text); background:var(--surface); border:0; border-radius:22px;
+}
+.match-trace bdi { min-width:0; overflow-wrap:anywhere; }
+.matched-invoice, .match-timeline li {
+  display:flex; justify-content:space-between; align-items:center; gap:10px;
+  min-width:0; width:100%; text-align:start; color:var(--text); overflow-wrap:anywhere;
+}
+.matched-invoice { background:var(--surface-2); border:0; border-radius:15px; padding:12px; }
+.matched-invoice > span, .match-timeline li > span:first-child { min-width:0; flex:1; }
+.matched-invoice svg { flex:none; color:var(--accent-text); }
+.matched-invoice strong, .match-timeline strong { font-size:.92rem; font-weight:660; }
+.matched-invoice small, .match-timeline small { display:block; color:var(--text-2); font-size:.82rem; line-height:1.5; }
+.matched-invoice:hover { background:var(--surface-3); }
+.invoice-forecast { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; }
+.invoice-forecast .fine-print { margin:4px 0 0; }
+.match-balance { font-size:1.52rem; font-weight:680; margin-inline-end:10px; font-variant-numeric:tabular-nums; }
+.match-hold { font-size:.9rem; line-height:1.45; padding:10px 12px; border-radius:14px; background:var(--warning-bg); }
+.match-timeline { display:grid; gap:12px; list-style:none; padding:0; margin:0; }
+.match-timeline li::before { content:""; flex:none; width:6px; height:6px; border-radius:50%; background:var(--accent-text); }

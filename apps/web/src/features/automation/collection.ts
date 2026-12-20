@@ -4,6 +4,7 @@ import {isDraftCurrency} from '../../lib/markets';
 import type {components} from '../../schema';
 import {workspace} from '../../utils/supabase/client';
 import {ACTIONS} from './ruleModel';
+import {isForecast,type Forecast} from './forecast';
 
 type Schema = components['schemas'];
 export type Rule = Schema['RuleDefinition-Input'];
@@ -13,6 +14,7 @@ export type Command = Schema['GroupCommand'];
 export type Summary = Schema['GroupSummary'];
 export type Overview = Schema['GroupOverview'];
 export type Candidate = Schema['EligibleInvoice'];
+export type TimedMatch = Candidate & {forecast:Schema['MatchForecast'] & Forecast};
 export type Checkpoint = Schema['CollectionActivity'];
 export type Choice = {id: string; name: string};
 export type Membership = Choice & {manage:boolean; owner:string};
@@ -36,9 +38,24 @@ export function isRule(value:unknown): value is Rule {
 
 const page = (v:unknown, item:(r:unknown) => boolean) => isObject(v) && Array.isArray(v.items) &&
   v.items.length <= 25 && v.items.every(item) && (v.next_after === null || (isUuid(v.next_after) && v.items.length > 0));
-export const isCandidates: Guard<Schema['CollectionScopePage']> = (v):v is Schema['CollectionScopePage'] =>
-  page(v, row => isObject(row) && isUuid(row.invoice_id) && isUuid(row.client_id) && typeof row.invoice_number === 'string' &&
-    typeof row.due_date === 'string' && typeof row.currency === 'string' && isDraftCurrency(row.currency) && isInt(row.outstanding_minor));
+const isDate=(v:unknown):v is string=>typeof v==='string' && /^\d{4}-\d\d-\d\d$/.test(v) &&
+  Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
+
+export function candidatePage(rule:Rule):Guard<Schema['CollectionScopePage']> {
+  return (v):v is Schema['CollectionScopePage']=>page(v,row=>{
+    if(!isObject(row) || !isUuid(row.invoice_id) || !isUuid(row.client_id) || typeof row.invoice_number!=='string' ||
+      !isDate(row.due_date) || typeof row.currency!=='string' || !isDraftCurrency(row.currency) ||
+      !isInt(row.outstanding_minor) || row.outstanding_minor<=0)return false;
+    // An older service can return a balance, but it must never light a route.
+    const detail=row.forecast;
+    if(detail===undefined)return true;
+    if(!isObject(detail) || typeof detail.reply_observed!=='boolean')return false;
+    const path=detail.reply_observed?'review':'outstanding';
+    return isDate(detail.issue_date) && detail.issue_date<=row.due_date &&
+      (detail.payment_status==='partially_paid'||detail.payment_status==='unpaid') &&
+      isForecast(detail,rule) && detail.simulation[0]?.path===path;
+  });
+}
 export const isCheckpoints: Guard<Schema['CollectionProfilePage']> = (v):v is Schema['CollectionProfilePage'] =>
   isObject(v) && Array.isArray(v.items) && v.items.length <= 25 &&
   (v.next_before === null || (typeof v.next_before === 'string' && /^[1-9]\d{0,18}$/.test(v.next_before) && v.items.length > 0)) &&

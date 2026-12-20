@@ -95,6 +95,70 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
   await expect(page.getByRole('heading',{name:'My local edit'})).toHaveCount(0);
 });
 
+test('a matched invoice can be inspected and traced without writing or reusing stale evidence',async({page})=>{
+  const writes:string[]=[];
+  let broken=false;
+  await page.route('**/group-collection/workflows**',route=>{
+    if(route.request().method()!=='GET')writes.push(route.request().url());
+    return route.fulfill({status:503,json:{}});
+  });
+  await page.route('**/group-collection/preview',async route=>{
+    const body=route.request().postDataJSON();
+    expect(route.request().headers()['x-vayad-workspace']).toEqual(workspace);
+    expect(body).not.toHaveProperty('facts');
+    if(!body.rule)return route.fulfill({json:{items:[],next_after:null}});
+    const reply=await page.request.post('/api/v1/automation/preview',{data:{
+      issue_date:'2027-01-03',due_date:'2027-01-20',approved_at:'2027-01-03T08:00:00Z',
+      rule:body.rule,facts:{payment_status:'partially_paid',outstanding_minor:125050,
+        overdue:false,days_past_due:0,reply_observed:true},
+    }});
+    expect(reply.ok()).toBe(true);
+    const forecast={...await reply.json(),payment_status:'partially_paid',issue_date:'2027-01-03',reply_observed:true};
+    if(broken)forecast.simulation[1].path='outstanding';
+    await route.fulfill({json:{items:[{invoice_id:next,client_id:client,invoice_number:'INV-41',
+      due_date:'2027-01-20',currency:'PHP',outstanding_minor:125050,forecast}],next_after:null}});
+  });
+  await setup(page,'owner',true);
+  for(const [box,item] of [['Invoice folders','All folders'],['Choose clients','All eligible clients']] as const){
+    await page.getByRole('button',{name:new RegExp(box)}).click();
+    await page.getByLabel(item,{exact:true}).check();
+    await page.getByRole('button',{name:'Save changes'}).click();
+  }
+  await page.getByLabel('Check from',{exact:false}).fill('2027-01-17');
+  const check=page.getByRole('button',{name:'Preview matches'});
+  await check.click();
+  const match=page.getByRole('button',{name:/Preview INV-41/});
+  await match.click();
+  const sheet=page.getByRole('dialog');
+  await expect(sheet).toContainText('₱1,250.50');
+  await expect(sheet).toContainText('Partly paid');
+  await expect(sheet).toContainText('Reply recorded');
+  await expect(sheet).toContainText('19 Feb');
+  await expect(sheet.getByText('Would send')).toHaveCount(0);
+  await sheet.getByRole('button',{name:'Show on map'}).click();
+  const map=page.getByRole('group',{name:'Invoice workflow'});
+  await expect(map).toHaveAttribute('data-path','review');
+  await expect(page.locator('.flow-canvas')).toContainText('INV-41');
+  await expect(page.locator('#group-preview').getByText('Would send')).toHaveCount(0);
+  await page.getByLabel('Check from',{exact:false}).fill('2027-01-18');
+  await expect(page.getByText(/INV-41/)).toHaveCount(0);
+  await expect(map).toHaveAttribute('data-path','outstanding');
+  await page.getByLabel('Check from',{exact:false}).fill('2027-01-17');
+  await check.click();
+  await match.click();
+  await sheet.getByRole('button',{name:'Show on map'}).click();
+  await map.getByRole('button',{name:/Due today/}).click();
+  await sheet.getByLabel('Local time').fill('11:05');
+  await sheet.getByRole('button',{name:'Save changes'}).click();
+  await expect(page.getByText(/INV-41/)).toHaveCount(0);
+  await expect(map).toHaveAttribute('data-path','outstanding');
+  broken=true;
+  await check.click();
+  await expect(page.locator('.matches').getByRole('alert')).toBeVisible();
+  await expect(match).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
 test('read-only members see verified checkpoint history and no workflow commands', async ({page})=>{
   const cursor='9007199254740999';
   await page.route('**/collection-profile**',route=>{

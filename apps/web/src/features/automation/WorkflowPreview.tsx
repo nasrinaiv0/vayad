@@ -2,17 +2,16 @@ import {useEffect, useState} from 'react';
 import {CalendarClock, FlaskConical} from 'lucide-react';
 import {Badge, Icon, Segmented} from '../../components/ui/primitives';
 import {LoadingRegion, RowsSkeleton} from '../../components/ui/Skeletons';
-import {ApiError, isAbort, isArrayOf, isObject, isInt} from '../../lib/api';
+import {ApiError, isAbort} from '../../lib/api';
 import {addDays, useDraft} from '../../lib/draft';
 import {formatInstant} from '../../lib/format';
 import {usePlanRequest} from '../../lib/planRequest';
 import type {components} from '../../schema';
-import {ACTIONS, branchLabel, labelFor, type RuleInput} from './ruleModel';
+import {isForecast,type Forecast} from './forecast';
+import {branchLabel, labelFor, type RuleInput} from './ruleModel';
 
-type Simulated = components['schemas']['SimulatedStep'];
-type Forecast = components['schemas']['SchedulePreview'] & {simulation:Simulated[]};
 type Facts = components['schemas']['ScenarioFacts'];
-export type Outcome = Simulated['path'];
+export type Outcome = Forecast['simulation'][number]['path'];
 export type Scenario = 'unpaid'|'partial'|'paid'|'reply'|'disputed'|'proof'|'pending'|'optout'|'extension'|'disconnected';
 
 const BASE:Facts={payment_status:'unpaid',outstanding_minor:2500000,overdue:false,days_past_due:0,
@@ -45,39 +44,6 @@ const guidance:Record<Scenario,string>={
   optout:'This client has opted out of email.',
   disconnected:'Reconnect email before sending reminders.',
 };
-
-function agreesWithRule(row:Simulated,step:RuleInput['steps'][number],previous:Simulated|undefined) {
-  if(previous?.action==='stop') return row.branch==='stopped' && row.action==='stop' &&
-    row.profile_checkpoint===null && !!row.blocked_by_safety;
-  if(row.blocked_by_safety && !row.action.startsWith('send_'))return false;
-  if(row.branch==='else')return row.action===(step.otherwise??'record_activity');
-  const match=/^else-if-([1-5])$/.exec(row.branch);
-  const index=row.branch==='if'?0:match?Number(match[1]):-1;
-  return step.clauses?.[index]?.then===row.action;
-}
-
-function isForecast(value:unknown,rule:RuleInput):value is Forecast {
-  if(!isObject(value) || typeof value.digest!=='string'|| !/^[a-f0-9]{64}$/.test(value.digest))return false;
-  const {occurrences,simulation}=value;
-  if(!isArrayOf(occurrences,(o):o is Forecast['occurrences'][number]=>isObject(o) &&
-    isInt(o.step_index) && typeof o.step_name==='string' && typeof o.note==='string' &&
-    typeof o.local==='string' && typeof o.utc==='string' && /(?:Z|\+00:00)$/.test(o.utc) &&
-    Date.parse(o.local)===Date.parse(o.utc)) || !isArrayOf(simulation,(s):s is Simulated=>isObject(s) &&
-    typeof s.step==='string' && ACTIONS.some(a=>a.value===s.action) && typeof s.branch==='string' &&
-    (s.path==='outstanding'||s.path==='paid'||s.path==='review') &&
-    (s.profile_checkpoint===null||s.profile_checkpoint===7||s.profile_checkpoint===30) &&
-    (s.blocked_by_safety===null || typeof s.blocked_by_safety==='string' && s.blocked_by_safety.length>0)))return false;
-  return occurrences.length===rule.steps.length && simulation.length===occurrences.length &&
-    new Set(occurrences.map(o=>o.step_index)).size===occurrences.length &&
-    occurrences.every((o,i)=>{
-      const step=rule.steps[o.step_index],row=simulation[i]!;
-      return step?.name===o.step_name && row.step_index===o.step_index && row.step===o.step_name &&
-        agreesWithRule(row,step,simulation[i-1]) &&
-        (i===0 || Date.parse(o.utc)>Date.parse(occurrences[i-1]!.utc)) &&
-        (row.profile_checkpoint===null || row.profile_checkpoint===step.profile_checkpoint) &&
-        row.path===simulation[0]!.path && (row.path==='outstanding' || !row.action.startsWith('send_') || !!row.blocked_by_safety);
-    });
-}
 
 type Result = {key:string; status:'ready'; forecast:Forecast}|{key:string; status:'error'; message:string};
 

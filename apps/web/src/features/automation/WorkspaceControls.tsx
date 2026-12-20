@@ -3,15 +3,15 @@ import {ApiError} from '../../lib/api';
 import {formatDate, formatMinor} from '../../lib/format';
 import {Dialog} from '../../components/ui/Dialog';
 import type {Draft} from './GroupCollection';
-import {clientPage, memberships, collectionPath, completeScope, groupRequest, isCandidates, isCheckpoints, isList, isOverview, isState, isWorkflow,
-  message, metrics, workflows, missingChoices, type Options, type Candidate, type Checkpoint, type Choice, type Command, type Membership,
-  type Overview, type Scope, type Summary, type Workflow} from './collection';
+import {clientPage, memberships, collectionPath, completeScope, groupRequest, isCheckpoints, isList, isOverview, isState, isWorkflow,
+  message, metrics, workflows, missingChoices, type Options, type Checkpoint, type Choice, type Command, type Membership,
+  type Overview, type Summary, type Workflow} from './collection';
 
 // One request at a time per control. Reads are aborted when the control unmounts or React
 // Activity hides its tab. Writes are never aborted: the server may already have applied them, so
 // the control stays busy until the answer arrives and then shows the real outcome.
 type Operation = {controller: AbortController; write: boolean};
-function useOperation() {
+export function useOperation() {
   const current = useRef<Operation|null>(null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
@@ -33,35 +33,6 @@ function useOperation() {
     finally { if (current.current===operation) { current.current=null; setBusy(false); } }
   }
   return {busy,error,run};
-}
-
-function localDate(zone:string) {
-  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
-  return ['year','month','day'].map(name=>parts.find(p=>p.type===name)?.value).join('-');
-}
-
-export function Matches({member,scope,zone}:{member:Membership;scope:Scope;zone:string}) {
-  const [date,setDate]=useState(()=>localDate(zone));
-  const [rows,setRows]=useState<Candidate[]>();
-  const [cursor,setCursor]=useState<string|null>(null);
-  const {busy,run,error}=useOperation();
-  const preview=(after:string|null)=>run(async signal=>{
-    const page=await groupRequest(member,collectionPath+'/preview',isCandidates,signal,'POST',
-      {...scope,as_of:date,limit:25,...(after?{after}:{})});
-    setRows([...(after?rows??[]:[]),...page.items]);
-    setCursor(page.next_after);
-  });
-  return <section className="card panel-card" aria-busy={busy}>
-    <h3>Matching invoices</h3>
-    <label className="field">Check from ({zone})<input type="date" value={date} disabled={busy}
-      onChange={e=>{setRows(undefined);setCursor(null);setDate(e.target.value);}}/></label>
-    <p className="fine-print">{completeScope(scope)?'Check for invoices due three days later. No reminders will be scheduled.':'Choose invoice folders and clients first.'}</p>
-    <button className="button secondary" disabled={!completeScope(scope)||busy||!date} onClick={()=>void preview(null)}>{busy?'Checking…':'Preview matches'}</button>
-    {error && <p role="alert">{error}</p>}
-    {rows && <p role="status">{rows.length?rows.length+' matches shown':'No matching invoices.'}</p>}
-    {rows?.map(row=><p key={row.invoice_id}>{row.invoice_number} · {formatDate(row.due_date)} · {formatMinor(row.currency,row.outstanding_minor)} outstanding</p>)}
-    {cursor && <button className="button secondary" disabled={busy} onClick={()=>void preview(cursor)}>More invoices</button>}
-  </section>;
 }
 
 export function BusinessActivity({owner}:{owner:string}) {

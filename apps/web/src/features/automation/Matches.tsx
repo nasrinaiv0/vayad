@@ -1,0 +1,92 @@
+import {useState} from 'react';
+import {CalendarClock, GitBranch} from 'lucide-react';
+import {Dialog} from '../../components/ui/Dialog';
+import {Badge, Icon} from '../../components/ui/primitives';
+import {formatDate,formatInstant,formatMinor} from '../../lib/format';
+import {candidatePage,collectionPath,completeScope,groupRequest,type Candidate,type Membership,
+  type Rule,type Scope,type TimedMatch} from './collection';
+import {labelFor} from './ruleModel';
+import {useOperation} from './WorkspaceControls';
+
+function localDate(zone:string) {
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  return ['year','month','day'].map(name=>parts.find(p=>p.type===name)?.value).join('-');
+}
+
+function hasForecast(row:Candidate):row is TimedMatch {
+  return !!row.forecast?.simulation;
+}
+
+export function InvoiceForecast({row,zone}:{row:TimedMatch;zone:string}) {
+  const {forecast}=row;
+  return <div className="invoice-forecast">
+    <div>
+      <p className="field-label">Outstanding · {row.invoice_number}</p>
+      <strong className="match-balance">{formatMinor(row.currency,row.outstanding_minor,{cents:true})}</strong>
+      <Badge tone={forecast.reply_observed?'warning':'neutral'}>{forecast.payment_status==='partially_paid'?'Partly paid':'Unpaid'}</Badge>
+      <p className="fine-print">Issued {formatDate(forecast.issue_date)} · Due {formatDate(row.due_date)}</p>
+    </div>
+    {forecast.reply_observed && <p className="match-hold">Reply recorded. Review this invoice before sending another reminder.</p>}
+    <ol className="match-timeline">
+      {forecast.occurrences.map((occurrence,i)=>{
+        const result=forecast.simulation[i]!;
+        const sends=result.action.startsWith('send_') && !result.blocked_by_safety;
+        return <li key={occurrence.step_index}>
+          <span><strong>{occurrence.step_name}</strong><small>{formatInstant(occurrence.local,zone)}</small>
+            <small>{result.blocked_by_safety||labelFor(result.action)}</small>
+            {occurrence.note && <small>{occurrence.note}</small>}
+          </span>
+          <Badge tone={sends?'positive':'neutral'}>{sends?'Would send':'No email'}</Badge>
+        </li>;
+      })}
+    </ol>
+    <p className="fine-print">{zone} · Preview only. Assumes a connected sender and no further changes. Nothing is scheduled.</p>
+  </div>;
+}
+
+export function Matches({member,scope,rule,trace,clear}:{
+  member:Membership;scope:Scope;rule:Rule;trace:(row:TimedMatch)=>void;clear:()=>void;
+}) {
+  const [date,setDate]=useState(()=>localDate(rule.timezone));
+  const [rows,setRows]=useState<Candidate[]>();
+  const [selected,select]=useState<TimedMatch>();
+  const [cursor,setCursor]=useState<string|null>(null);
+  const {busy,run,error}=useOperation();
+  const reset=()=>{setRows(undefined);setCursor(null);select(undefined);clear();};
+  const preview=(after:string|null)=>run(async signal=>{
+    if(!after)reset();
+    const result=await groupRequest(member,collectionPath+'/preview',candidatePage(rule),signal,'POST',
+      {...scope,as_of:date,limit:25,...(after?{after}:{}),rule});
+    if(signal.aborted)return;
+    const merged=new Map((after?rows??[]:[]).map(row=>[row.invoice_id,row]));
+    for(const row of result.items)merged.set(row.invoice_id,row);
+    setRows([...merged.values()]);
+    setCursor(result.next_after);
+  });
+  return <section className="card panel-card matches" aria-busy={busy}>
+    <h3>Matching invoices</h3>
+    <label className="field">Check from ({rule.timezone})<input type="date" value={date} disabled={busy}
+      min="1900-01-01" max="9999-12-28" onChange={e=>{reset();setDate(e.target.value);}}/></label>
+    <p className="fine-print">{completeScope(scope)?'Check invoices due three days later. Nothing will be scheduled.':'Choose invoice folders and clients first.'}</p>
+    <button className="button secondary" disabled={!completeScope(scope)||busy||!date} onClick={()=>void preview(null)}>{busy?'Checking…':'Preview matches'}</button>
+    {error && <p role="alert">{error}</p>}
+    {rows && <p role="status">{rows.length?rows.length+(rows.length===1?' match':' matches')+' shown':'No matching invoices.'}</p>}
+    {rows?.map(row=>hasForecast(row)?
+      <button type="button" key={row.invoice_id} className="matched-invoice" onClick={()=>select(row)} aria-haspopup="dialog">
+        <span><strong><span className="visually-hidden">Preview </span>{row.invoice_number}</strong>
+          <small>{row.forecast.reply_observed?'Reply recorded':row.forecast.payment_status==='partially_paid'?'Partly paid':'Unpaid'} · Due {formatDate(row.due_date,'short')}</small>
+        </span>
+        <strong>{formatMinor(row.currency,row.outstanding_minor,{cents:true})}</strong><Icon as={CalendarClock} size={18}/>
+      </button>:
+      <p key={row.invoice_id}>{row.invoice_number} · {formatDate(row.due_date)} · {formatMinor(row.currency,row.outstanding_minor)} outstanding</p>)}
+    {cursor && <button className="button secondary" disabled={busy} onClick={()=>void preview(cursor)}>More invoices</button>}
+    {selected && <Dialog open title="Invoice schedule" size="md" onClose={()=>select(undefined)}>
+      <div className="form-stack">
+        <InvoiceForecast row={selected} zone={rule.timezone}/>
+        <button type="button" className="button primary" onClick={()=>{select(undefined);trace(selected);}}>
+          <Icon as={GitBranch} size={18}/>Show on map
+        </button>
+      </div>
+    </Dialog>}
+  </section>;
+}

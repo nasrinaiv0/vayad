@@ -1,7 +1,7 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {CollectionMap, type ClientIntent, type Recipient} from './CollectionMap';
 import {MailPrompt} from '../mail/MailPrompt';
-import {CalendarClock, CheckCheck, FolderOpen, GitBranch, Mail, Phone, ReceiptText, Users, type LucideIcon} from 'lucide-react';
+import {CalendarClock, CheckCheck, FolderOpen, GitBranch, Mail, Phone, ReceiptText, Users, X, type LucideIcon} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, ErrorState, Icon, Toggle} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
@@ -11,8 +11,9 @@ import {ACTIONS, describeCondition} from './ruleModel';
 import {ZONES} from './AutomationStudio';
 import {PreviewPanels, SCENARIOS, useWorkflowPreview, type Outcome, type Scenario} from './WorkflowPreview';
 import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, memberships, message, missingChoices,
-  type Choice, type Membership, type Options, type Rule, type Scope, type Workflow} from './collection';
-import {ClientHistory, Matches, SavedWorkflows} from './WorkspaceControls';
+  type Choice, type Membership, type Options, type Rule, type Scope, type TimedMatch, type Workflow} from './collection';
+import {ClientHistory, SavedWorkflows} from './WorkspaceControls';
+import {InvoiceForecast, Matches} from './Matches';
 
 export type Draft = {rule:Rule; scope:Scope; connection_id:string|null};
 type Node = {title:string; hint:string; icon:LucideIcon; kind:'folders'|'schedule'|'clients'|'send'|'decision'|'records'|'finish'|'sms'; index?:number; clientIntent?:ClientIntent; recipient?:Recipient|undefined};
@@ -71,6 +72,16 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   const [saving,setSaving] = useState(false);
   const {rule,scope} = draft;
   const preview = useWorkflowPreview(rule);
+  const [match,setMatch]=useState<TimedMatch>();
+  const canvas=useRef<HTMLDivElement>(null);
+  const clearMatch=()=>setMatch(undefined);
+  const trace=(row:TimedMatch)=>{
+    setMatch(row);
+    requestAnimationFrame(()=>{
+      canvas.current?.focus({preventScroll:true});
+      canvas.current?.scrollIntoView({block:'center'});
+    });
+  };
   const [testing,setTesting] = useState<'paid'|'review'>();
   useEffect(() => {
     if (!member) return;
@@ -85,11 +96,12 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   },[member,attempt,sandbox,savedSelection]);
   const load = (record:Workflow|null) => {
     setSavedSelection(record);
+    clearMatch();
     update(record ? {rule:record.rule,scope:record.scope,connection_id:record.connection_id} :
       {rule:template,scope:emptyScope,connection_id:null});
     setDirty(false);
   };
-  const change = (next:Draft) => {update(next); setDirty(true);};
+  const change = (next:Draft) => {clearMatch();update(next); setDirty(true);};
   const node = (item:Node) => <button type="button" className={'flow-node flow-'+item.kind} aria-haspopup="dialog" onClick={()=>edit(item)}>
     <span><Icon as={item.icon} size={19}/></span>
     <span><strong>{item.title}</strong><small>{item.hint}</small></span>
@@ -105,7 +117,7 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
     else setTesting(path);
   };
   return <div className="collection-layout">
-    <div className="flow-canvas">
+    <div className="flow-canvas" ref={canvas} tabIndex={-1}>
       <div className="flow-title"><h2>{rule.name}</h2><Badge tone="accent">{!writable?'Read only':member && sandbox?'Sandbox':'Preview only'}</Badge></div>
       {failure && <ErrorState message={failure} onRetry={()=>retry(attempt+1)}/>}
       <CollectionMap rule={rule} scope={scope} options={options} busy={saving}
@@ -114,11 +126,18 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
         clients={(clientIntent,recipient)=>edit({title:recipient?.name ?? (clientIntent==='groups'?'Choose groups':clientIntent==='all'?'All clients':'Choose clients'),
           kind:'clients',icon:Users,hint:'',clientIntent,recipient})}
         decision={()=>edit({title:'Check payment & replies',kind:'decision',icon:GitBranch,hint:''})}
-        testPath={testPath} results={preview.forecast?.simulation}/>
-      <p className="map-note" aria-live="polite">{member && dirty && 'Unsaved edits · '}
+        testPath={testPath} results={match?.forecast.simulation??preview.forecast?.simulation}/>
+      {match?<button type="button" className="match-trace" aria-label={'Exit preview for '+match.invoice_number} onClick={clearMatch}>
+        <bdi>{match.invoice_number}</bdi> · {match.forecast.reply_observed?'Reply recorded':match.forecast.payment_status==='partially_paid'?'Partly paid':'Unpaid'} <Icon as={X} size={15}/>
+      </button>:<p className="map-note" aria-live="polite">{member && dirty && 'Unsaved edits · '}
         {preview.loading?'Checking schedule…':preview.error?'Check the schedule below':preview.test.label+' preview'} · No live messages are sent.</p>
+      }
     </div>
     <aside id="group-preview" tabIndex={-1} className="flow-preview" aria-label="Test this workflow">
+      {match && <section className="card panel-card">
+        <InvoiceForecast row={match} zone={rule.timezone}/>
+        <button type="button" className="button secondary" onClick={clearMatch}>Return to test dates</button>
+      </section>}
       <section className="card map-follow-up" inert={saving}>
         <details>
           <summary>Activity and delivery</summary>
@@ -130,17 +149,19 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
       </section>
       {member?.manage && <MailPrompt member={member}/>}
       {member?.manage && sandbox && <SavedWorkflows optionsReady={optionsReady} options={options} onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
-      {member?.manage && <Matches member={member} scope={scope} zone={rule.timezone} key={JSON.stringify(scope)+rule.timezone}/>}
-      <PreviewPanels group preview={preview}/>
+      {member?.manage && <Matches member={member} scope={scope} rule={rule} key={JSON.stringify(draft)}
+        trace={trace} clear={clearMatch}/>}
+      {!match && <PreviewPanels group preview={preview}/>}
       {!member && <p className="fine-print">Choose a business workspace to check eligible invoices. Live sending is unavailable.</p>}
     </aside>
     {testing && <OutcomeTest path={testing} scenario={preview.test.value} close={()=>setTesting(undefined)} apply={scenario=>{
+      clearMatch();
       preview.selectScenario(scenario);
       setTesting(undefined);
     }}/>}
     {editing && <NodeEditor item={editing} draft={draft} options={options} member={member}
-      close={()=>edit(undefined)} save={change} testUnpaid={editing.index===3 && preview.test.value!=='unpaid'
-        ?()=>{preview.selectScenario('unpaid');edit(undefined);}:undefined}/>}
+      close={()=>edit(undefined)} save={change} testUnpaid={editing.index===3 && (match || preview.test.value!=='unpaid')
+        ?()=>{clearMatch();preview.selectScenario('unpaid');edit(undefined);}:undefined}/>}
   </div>;
 }
 
