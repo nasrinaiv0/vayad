@@ -35,6 +35,12 @@ code exists: each "verified" row names its evidence.
 `Verified` (evidence named) · `Implemented, unverified` · `Partial` · `Missing` · `Blocked: backend` ·
 `Blocked: owner` · `Blocked: infrastructure`
 
+## 19 December · authentication and mailbox returns
+
+Before commit and draft PR, Codex from 6814b31 adapted the unmerged sign-in parser and fixtures in 6d73a2a. Changes cover account/privateWorkspace, signInReturn, Landing, App, mailReturn and browser tests. Scrub duplicate, malformed or unexpected callback credentials before exchange. Never echo provider text. Reject ambiguous mailbox completions. Preserve PKCE and manual email-code recovery, older expired-link navigation and the five destinations.
+
+Typecheck and production build passed. 46 focused callback, onboarding-hardening and mail tests passed before the layout adjustment. A separate final run on alternate loopback ports passed 45 of 46. The original onboarding assertion expected port 4173 and received the actual alternate origin on 4273. Keep the original check and require a standard-port rerun. Chromium captured the synthetic cancellation screen before and after at all ten requested widths, light larger text and dark standard text, reduced motion, no main horizontal overflow. Single-pass dev-server lab medians for LCP were 1520 and 1598 ms. Maximum observed layout shift decreased from 0.06074 to 0.00031 by rendering the resolved notice on the first layout. 19/20 at or below 2.5 s in each run. No field, INP or full visual acceptance claim. Runtime captures supplied privately. Independent review, real-device provider verification, Apple service configuration, MFA recovery and release approval outstanding. No deployment.
+
 ## Baseline checks on `3675123` (local, this session)
 
 | Check | Result |
@@ -154,6 +160,10 @@ tablet 834×1194 / desktop 1440×1024 × light/dark, each paired with its SHA-25
 Composites stay private (they contain the originals). Largest coarse differences, for human review first:
 template preview and library in dark (the runtime shows light paper previews), invoice detail in dark, share
 panel. These are triage scores, not acceptance; screen-by-screen visual sign-off remains with the reviewer.
+
+## 19 December 2026 · MAIL1 · reconnect recovery
+
+Codex on codex/atomic-mail-reconnect from 6814b31, before commit. [Mail safety](mail-reconnect-safety.md) records the failed PostgreSQL and identity tests, atomic repair, proof and remaining provider requirements. 387 API tests passed, strict mypy and Ruff passed. No change to scopes, deployments or live delivery. Independent review pending.
 
 ## Independent review
 
@@ -580,6 +590,18 @@ Codex implemented the three-action landing screen, responsive header, animated i
 
 The independent PR #34 recheck by Codex pr34_review found two additional defects in db7f02fc. Codex corrected stale sandbox recipient or sender readiness after failed lookups and stopped payment acknowledgments after refunds and disputes. Cases failed before each fix. With these changes 380 API tests, 11 group browser cases, TypeScript, Ruff and mypy passed. The independent reviewer accepted gated source integration with these changes. No live dispatch is authorized.
 
+## 20 December 2026 — mailbox readback rollback
+
+Codex review of PR 39 at 20a09dc. The independent review39 session found no blocker in the atomic replacement and requested a failure after insertion. tools/verify_mail_connections.py now interrupts the final ready-row validation, then checks the previous credential from a separate connection and attempts a replay. A restored synthetic 019 on PostgreSQL 17.12, the mailbox proposals, concurrent refresh, 15 mail tests, mypy and Ruff passed. No provider communication or UI change.
+
+## 20 December 2026 — reject mixed account and mailbox callbacks
+
+Codex on e05211d. Independent reviewer review37 identified fragment mailbox fields, mixed callbacks, invalid code or state, missing browser verifier recovery and recurring notices. Added real fixture verifier and retry-through-logout coverage. Eleven tests failed first. On the stable tree all 56 sign-in, onboarding and mailbox tests passed with a production build and TypeScript. No live exchanges.
+
+## 20 December 2026 — code entry feedback
+
+The independent follow-up on fd30284 verified callback cleanup and found a stale alert when a new code was requested. Reproduced before the fix. The form now clears its old notice when the next attempt starts. The accessibility screenshot captures the settled frame. All 56 related browser tests and TypeScript passed.
+
 ## 17 December 2026 — Local-only estimate and storage checks
 
 Codex integrated the reviewed PR #34 follow-up ca15a96. Account calculations still use the verified service. Signed-out local mode maintains a separate device draft and renders a provisional, display-only estimate. It cannot authorize a save, generate a PDF, issue an invoice, send mail or collect money. The Python contract test compares the BigInt presentation to Decimal output across all 165 supported currency precisions, including invalid and inclusive-tax inputs. Device exports and deletion are scoped by owner. A generation marker clears other local tabs and invalidates pending saves. Local Settings omit account actions. TypeScript, the calculation contract test and 44 browser cases passed.
@@ -587,3 +609,7 @@ Codex integrated the reviewed PR #34 follow-up ca15a96. Account calculations sti
 ## 20 December 2026 — privacy and deletion entry
 
 Codex on 4e0d93b with main 6814b31. One versioned policy source in contracts/policies serves the API and accessible public pages for privacy, terms, retention, deletion and support. NasrinAI and support@nasrinai.com were supplied by the owner. The policies remain drafts. Public deletion verifies an existing account and MFA separately from plans and invoice access, then requires a second confirmation. Leaving a deletion request returns to Settings without onboarding. Tests first reproduced an interruption by profile setup and a block during a plan outage. 27 Chromium tests, five policy and guest API tests, mypy, Ruff, TypeScript and the build passed. Codex will integrate the pending callback review and check all three browser engines.
+
+## 20 December 2026 — integrated recovery and local entry
+
+Codex combined #37 f60322c with cba58d1. First web CI showed 358 passes and three return-path or sign-in failures. Keep the signed-out home and direct sign-in distinct. Deletion redirects stay in the verified deletion path even on link failure. Preserve email entry when a visitor opens policy details. Check the three failures, authenticated PKCE, confirmation and browser recovery again before acceptance.

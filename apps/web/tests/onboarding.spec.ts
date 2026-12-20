@@ -52,7 +52,7 @@ test('sign-in offers Apple, Google and an emailed code, with no password', async
 
 test('a failed sign-in return is reported and the code is removed from the address bar', async ({page}) => {
   await page.goto('/?code=not-a-real-code#home');
-  await expect(page.getByText('Sign-in did not complete. Please try again.')).toBeVisible();
+  await expect(page.getByText(/Start again in the same browser/)).toBeVisible();
   expect(new URL(page.url()).searchParams.has('code')).toBe(false);
   await expect(page).toHaveURL(/#home$/);
 });

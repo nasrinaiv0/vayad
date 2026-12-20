@@ -3,6 +3,16 @@
 ## Scope and safeguards recorded before commit
 This integration candidate is based on PR #19 `fb789a05bf22ac55aa542943a990e8ff780a2166`, not a merge into main. Source heads: PR #16 `c6c352c3ab592db9c8d7b2a456a4c0b6ef0306b9`, PR #18 `df475f99d9ef8b08135ed43ec5ce3fd72dd151f1`, common baseline `381b07d977829d510db11a6551c8ac2fa45acae9`. Preserve all existing refs and PRs. Main remains `a81c4ce3594f73f44ec7c3979f909ba897531b20`. Production alias was `7d07d4c90662c8568df40fd56637d594be460fa1` at audit. No deployment, signing, paid execution, provider activation or branch merge authorized. Public repository; do not commit private artwork, data or credentials. The candidate disables Git-triggered Vercel deployments globally in its configuration. Standard public GitHub Linux CI only; Apple workflows stay manual.
 
+## 19 December · AUTH1 before source changes
+
+Codex, separate worktree on 6814b31. DB scope in #35. Recover the sign-in return parser and tests from 6d73a2a, adapt to the newer account gate. Reject ambiguous callbacks, scrub secrets before network activity and display local recovery text. Preserve existing expired-link navigation, paid decisions and mail routing. Before evidence captured in the isolated non-demo sign-in server in Chromium for both themes at ten sizes. Repeat after changes and check browser, accessibility and builds. No hosted provider or release change.
+
+## 19 December · authentication and mailbox returns
+
+Before commit and draft PR, Codex from 6814b31 adapted the unmerged sign-in parser and fixtures in 6d73a2a. Changes cover account/privateWorkspace, signInReturn, Landing, App, mailReturn and browser tests. Scrub duplicate, malformed or unexpected callback credentials before exchange. Never echo provider text. Reject ambiguous mailbox completions. Preserve PKCE and manual email-code recovery, older expired-link navigation and the five destinations.
+
+Typecheck and production build passed. 46 focused callback, onboarding-hardening and mail tests passed before the layout adjustment. A separate final run on alternate loopback ports passed 45 of 46. The original onboarding assertion expected port 4173 and received the actual alternate origin on 4273. Keep the original check and require a standard-port rerun. Chromium captured the synthetic cancellation screen before and after at all ten requested widths, light larger text and dark standard text, reduced motion, no main horizontal overflow. Single-pass dev-server lab medians for LCP were 1520 and 1598 ms. Maximum observed layout shift decreased from 0.06074 to 0.00031 by rendering the resolved notice on the first layout. 19/20 at or below 2.5 s in each run. No field, INP or full visual acceptance claim. Runtime captures supplied privately. Independent review, real-device provider verification, Apple service configuration, MFA recovery and release approval outstanding. No deployment.
+
 ## Changes
 - Reuse exact three-way nonconflicting blobs for the four PR #16 changes (including blob-URL CSP logo fix), and the three PR #18 rate-limit operator/test/doc files. Reconcile env configuration, rate-limit guidance and deployment controls with the backend candidate. Restore main's README and owner-approved frontend-quality directive, retain backend's more recent AGENTS/CLAUDE charter. No new frontend implementation or claim of Claude execution.
 - New `services/api/draft_snapshots.py`: versioned complete personal-draft input, strict terms/dates and existing storage compatibility, canonical bounded encoding and SHA-256 retry identity, authoritative Decimal totals, fail-closed restore. Digest is corruption/retry evidence, not an authorization mechanism. No route or storage is exposed. Preserve legacy rows; never synthesize missing financial inputs.
@@ -46,6 +56,10 @@ Local evidence: Python 3.14.4 passed 118 pytest and 11 importer/config tests. Ru
 [CI 47837766162](https://github.com/nasrinaiv0/vayad/actions/runs/47837766162) passed the database job on `144d7b30c4ad3274e2278ffe34dafcfd7a607def` and passed 82 of 83 browser cases. The sign-in contrast scan sampled partially transparent elements during the opening transition. The browser test now waits for the dialog's finite opening animations before running the same assertions. Two different onboarding timeouts in local Chromium runs also reproduced on pre-change head `68558a9a4e93e06fd7f329d19f2aecf8a983c497`; both cases passed in that exact-head CI run for `144d7b3`. The local production bundle mounted under the candidate CSP without violations. Vercel showed no deployment for `144d7b3` and the production SHA retained its previous value.
 
 The corrected sign-in contrast check passed in the pinned Chromium build. A read-only check of the production web response showed HSTS `max-age=63072000`. The candidate uses the same two-year duration to preserve the live transport policy.
+
+## 19 December 2026 · MAIL1 · reconnect recovery
+
+Codex on codex/atomic-mail-reconnect from 6814b31, before commit. [Mail safety](mail-reconnect-safety.md) records the failed PostgreSQL and identity tests, atomic repair, proof and remaining provider requirements. 387 API tests passed, strict mypy and Ruff passed. No change to scopes, deployments or live delivery. Independent review pending.
 
 ## Checkpoint 4 — P0 upgrade rehearsal and P1 recurrence cutover
 

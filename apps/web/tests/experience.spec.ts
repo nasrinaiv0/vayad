@@ -8,6 +8,7 @@ test('a guest can read policies during sign-in without losing their progress', a
     await route.fulfill({response, json: {...await response.json(), demo_fixtures: false}});
   });
   await page.goto('/');
+  await page.getByRole('button', {name:'Sign in',exact:true}).click();
   await page.getByLabel('Email address').fill('studio@example.test');
   await page.getByRole('button', {name: 'Privacy Policy'}).click();
   await expect(page.getByRole('dialog')).toContainText('Draft for review');

@@ -20,6 +20,12 @@ Codex maintains this queue and the [work record](claude-completion-record.md) to
 | Optional export | Draft review and Apple template details | Keep download secondary. Honor authentication, layout support and entitlement restrictions. |
 | Release | [Release checklist](master-release-checklist.md) | Confirm native builds, hosted provider behavior, independent verification and authorizations before release. |
 
+## 19 December · authentication and mailbox returns
+
+Before commit and draft PR, Codex from 6814b31 adapted the unmerged sign-in parser and fixtures in 6d73a2a. Changes cover account/privateWorkspace, signInReturn, Landing, App, mailReturn and browser tests. Scrub duplicate, malformed or unexpected callback credentials before exchange. Never echo provider text. Reject ambiguous mailbox completions. Preserve PKCE and manual email-code recovery, older expired-link navigation and the five destinations.
+
+Typecheck and production build passed. 46 focused callback, onboarding-hardening and mail tests passed before the layout adjustment. A separate final run on alternate loopback ports passed 45 of 46. The original onboarding assertion expected port 4173 and received the actual alternate origin on 4273. Keep the original check and require a standard-port rerun. Chromium captured the synthetic cancellation screen before and after at all ten requested widths, light larger text and dark standard text, reduced motion, no main horizontal overflow. Single-pass dev-server lab medians for LCP were 1520 and 1598 ms. Maximum observed layout shift decreased from 0.06074 to 0.00031 by rendering the resolved notice on the first layout. 19/20 at or below 2.5 s in each run. No field, INP or full visual acceptance claim. Runtime captures supplied privately. Independent review, real-device provider verification, Apple service configuration, MFA recovery and release approval outstanding. No deployment.
+
 ## Historical dependencies
 
 The earlier queue below records original branch context, owners and provider dependencies. Reconcile its statuses with the work record and current source.
@@ -125,6 +131,10 @@ Use the [frontend requirements](claude-execution-handoff.md) with the current wo
 
 - **8 Dec:** queue created. CX1 (Premium billing), CX2 (assistant privacy) and CX4 (design collection review)
   added. The later Codex slice restricted the model request to static help and kept activation gated.
+
+## 19 December 2026 · MAIL1 · reconnect recovery
+
+Codex on codex/atomic-mail-reconnect from 6814b31, before commit. [Mail safety](mail-reconnect-safety.md) records the failed PostgreSQL and identity tests, atomic repair, proof and remaining provider requirements. 387 API tests passed, strict mypy and Ruff passed. No change to scopes, deployments or live delivery. Independent review pending.
 
 ## Group workflow contract — 2026-12-09
 
@@ -363,6 +373,18 @@ Codex owns the landing, device, invoice editor and shared shell changes on codex
 
 The approved selection must match the latest lookup for its workspace, revision and sandbox. Changes are in GroupCollection, WorkspaceControls and engine.py. Recheck exact-head CI on PR #34. Preserve verified identity, worker grants, device testing and separate rollout approvals.
 
+## 20 December 2026 — mailbox readback rollback
+
+Preserve atomic mail replacement including the final read. Require stable sender binding, verified Microsoft identity, revocation and provider validation before any activation. The synthetic rollback test is source evidence only.
+
+## 20 December 2026 — reject mixed account and mailbox callbacks
+
+Mail and sign-in callbacks now share the same field names and code constraints. A mailbox return must be in the main query by itself. The auth boot parser runs first and clears ambiguous credentials. Integration with local entry must preserve the verified deletion route and show sign-in recovery even for a callback without an initial hash.
+
+## 20 December 2026 — code entry feedback
+
+The follow-up sign-in check covers retry before entering the code, after successful sign-in and on logout. Complete real provider and native return-path checks in the approved staging environment.
+
 ## 17 December 2026 — Local-only estimate and storage checks
 
 Codex owns local-entry work in apps/web/src/lib, Settings and InvoiceEditor, tested by local-entry.spec.ts and test_local_estimate.py. Verify the new policy, access and deletion pages, native entry and account gating before a release. Online totals remain authoritative and must never fall back to the display-only estimate.
@@ -370,3 +392,7 @@ Codex owns local-entry work in apps/web/src/lib, Settings and InvoiceEditor, tes
 ## 20 December 2026 — privacy and deletion entry
 
 Web and API use contracts/policies/documents.json. Direct /delete-account starts at /#settings/delete, uses the verified identity and intake availability, and neither creates accounts nor performs deletion. Recheck PKCE and blocked device slots on integration. Confirm operator address, retention, backup expiry, staffed privacy request handling, App Store and Play submissions and region-specific legal approval separately. No live publication or provider operations.
+
+## 20 December 2026 — integrated recovery and local entry
+
+The account callback parser precedes mailbox capture at module initialization. Only a single exact deletion intent can switch the redirect to account verification. No callback submits a request. Verify all paths on the integrated candidate.
