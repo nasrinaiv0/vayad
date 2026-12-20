@@ -57,6 +57,14 @@ class GroupState(StrictModel):
     active_revision: int | None
     status: GroupStatus
 
+    @model_validator(mode="after")
+    def consistent_revisions(self) -> Self:
+        if not 1 <= self.revision <= 1_000_001 or (self.status == "draft") != (self.active_revision is None):
+            raise ValueError("Invalid workflow state")
+        if self.active_revision is not None and not 1 <= self.active_revision <= self.revision:
+            raise ValueError("Invalid approved revision")
+        return self
+
 
 class GroupSummary(GroupState):
     name: str
@@ -66,6 +74,13 @@ class GroupWorkflow(GroupSummary):
     rule: RuleDefinition
     scope: GroupSelection
     connection_id: InputUUID | None
+
+    @model_validator(mode="after")
+    def consistent_rule(self) -> Self:
+        validate_group_schedule(self.rule)
+        if self.name != self.rule.name:
+            raise ValueError("Workflow name does not match the saved rule")
+        return self
 
 
 class GroupWorkflowPage(StrictModel):
@@ -178,7 +193,10 @@ def read_workflow(db: Connection[tuple[object, ...]], manager: tuple[UUID, UUID,
     row = db.execute(READ, (*manager, workflow_id, None, 1)).fetchone()
     if row is None:
         raise HTTPException(404, "Collection workflow unavailable")
-    return GroupWorkflow.model_validate(row[0])
+    workflow = GroupWorkflow.model_validate(row[0])
+    if workflow.id != workflow_id:
+        raise psycopg.DatabaseError("Unexpected collection workflow")
+    return workflow
 
 
 @router.get("/{workflow_id}", operation_id="readGroupWorkflow", responses=ERRORS)
@@ -189,17 +207,25 @@ def get_group_workflow(workflow_id: UUID, manager: GroupManager) -> GroupWorkflo
 
 @router.put("/{workflow_id}", operation_id="saveGroupWorkflow", responses=ERRORS)
 def save_group_workflow(workflow_id: UUID, draft: DraftWorkflow, manager: GroupManager) -> GroupWorkflow:
-    scope = draft.scope
+    scope = draft.scope.model_copy(update={
+        "folder_ids": sorted(set(draft.scope.folder_ids)),
+        "client_ids": sorted(set(draft.scope.client_ids)),
+        "client_group_ids": sorted(set(draft.scope.client_group_ids)),
+    })
     with group_database() as db:
         db.execute(
             "select vayad_private.save_group_collection"
             "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
             (*manager, workflow_id, draft.expected_revision,
              Jsonb(draft.rule.model_dump(mode="json", by_alias=True)), draft.rule.digest(),
-             draft.connection_id, scope.all_folders, sorted(set(scope.folder_ids)), scope.all_clients,
-             sorted(set(scope.client_ids)), sorted(set(scope.client_group_ids))),
+             draft.connection_id, scope.all_folders, scope.folder_ids, scope.all_clients,
+             scope.client_ids, scope.client_group_ids),
         )
-        return read_workflow(db, manager, workflow_id)
+        saved = read_workflow(db, manager, workflow_id)
+        if (saved.revision != draft.expected_revision + 1 or saved.scope != scope
+                or saved.rule != draft.rule or saved.connection_id != draft.connection_id):
+            raise psycopg.DatabaseError("Unexpected collection draft confirmation")
+        return saved
 
 
 @router.post("/{workflow_id}/control", operation_id="controlGroupWorkflow", responses=ERRORS)
@@ -212,4 +238,21 @@ def control_group_workflow(workflow_id: UUID, command: GroupCommand, manager: Gr
         ).fetchone()
         if result is None:
             raise psycopg.DatabaseError("Missing collection command result")
-        return GroupState.model_validate(result[0])
+        receipt = GroupState.model_validate(result[0])
+        target = {"activate": "active", "resume": "active", "pause": "paused", "stop": "stopped"}[command.action]
+        if (receipt.id != workflow_id or receipt.revision != command.expected_revision
+                or receipt.status != target
+                or (command.action == "activate" and receipt.active_revision != receipt.revision)):
+            raise psycopg.DatabaseError("Unexpected collection command confirmation")
+        # Replays return the original audit receipt. The RPC still holds the
+        # workflow lock here, so a second manager's intervening change is visible.
+        # Only the state is needed. A retired rule format must not block a pause.
+        row = db.execute(READ, (*manager, workflow_id, None, 1)).fetchone()
+        if row is None:
+            raise psycopg.DatabaseError("Missing workflow after control")
+        current = GroupState.model_validate(row[0], extra="ignore")
+        if current.id != workflow_id:
+            raise psycopg.DatabaseError("Unexpected collection workflow")
+        if current != receipt:
+            raise HTTPException(409, "Collection workflow changed")
+        return receipt

@@ -84,16 +84,75 @@ def test_group_put_rejects_large_or_non_json_bodies_before_authentication() -> N
     assert client.put(url, content=b"test", headers={"Content-Type": "text/plain"}).status_code == 415
 
 
-def test_invalid_drafts_are_reported_as_invalid_not_as_conflicts_or_outages(monkeypatch: pytest.MonkeyPatch) -> None:
+def sandbox_database(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     monkeypatch.setattr(auth, "verify", lambda *_: MANAGER)
     monkeypatch.setenv("VAYAD_GROUP_COLLECTION_SANDBOX", "1")
     monkeypatch.setenv("VERCEL_ENV", "preview")
     monkeypatch.setenv("VAYAD_GROUP_COLLECTION_DATABASE_URL",
                        "postgresql://vayad_group_collection_login@fixture.example/fixtures")
     connect = MagicMock()
-    db = connect.return_value.__enter__.return_value
-    db.execute.return_value.fetchone.return_value = (True,)
     monkeypatch.setattr(psycopg, "connect", connect)
+    db = MagicMock()
+    connect.return_value.__enter__.return_value = db
+    return db
+
+
+@pytest.mark.parametrize(("changed", "expected"), [
+    ({}, 200), ({"rule": {"retired": True}}, 200), ({"status": "stopped"}, 409), ({"revision": 4}, 409),
+    ({"active_revision": 3}, 409), ({"id": str(UUID(int=999))}, 503),
+])
+def test_replayed_command_cannot_present_old_status_as_current(
+    monkeypatch: pytest.MonkeyPatch, changed: dict[str, object], expected: int,
+) -> None:
+    db = sandbox_database(monkeypatch)
+    rule = group_collection_rule()
+    result = {"id": str(WORKFLOW), "revision": 3, "active_revision": 2, "status": "paused"}
+    current = {**result, "name": rule.name, "rule": rule.model_dump(mode="json", by_alias=True),
+               "scope": SCOPE, "connection_id": str(UUID(int=9)), **changed}
+    db.execute.return_value.fetchone.side_effect = [(True,), (result,), (current,)]
+    command = {"command_id": str(UUID(int=321)), "expected_revision": 3, "expected_status": "active", "action": "pause"}
+    response = client_with_claims().post(f"{PATH}/{WORKFLOW}/control", json=command)
+    assert response.status_code == expected, response.text
+    if expected == 200:
+        assert response.json() == result
+    assert len([call for call in db.execute.call_args_list if "control_group_collection" in call.args[0]]) == 1
+
+
+@pytest.mark.parametrize("changed", [
+    {"id": str(UUID(int=999))}, {"revision": 4}, {"active_revision": None}, {"active_revision": 5},
+    {"status": "draft"}, {"status": "active"},
+])
+def test_invalid_command_receipt_is_rejected_before_commit(
+    monkeypatch: pytest.MonkeyPatch, changed: dict[str, object],
+) -> None:
+    db = sandbox_database(monkeypatch)
+    result = {"id": str(WORKFLOW), "revision": 3, "active_revision": 2, "status": "paused", **changed}
+    db.execute.return_value.fetchone.side_effect = [(True,), (result,)]
+    command = {"command_id": str(UUID(int=321)), "expected_revision": 3, "expected_status": "active", "action": "pause"}
+    response = client_with_claims().post(f"{PATH}/{WORKFLOW}/control", json=command)
+    assert response.status_code == 503, response.text
+
+
+@pytest.mark.parametrize("changed", [
+    {"revision": 2}, {"id": str(UUID(int=999))}, {"connection_id": str(UUID(int=9))},
+    {"scope": {**SCOPE, "all_clients": False, "client_ids": [str(UUID(int=22))]}},
+    {"rule": group_collection_rule("Europe/Paris").model_dump(mode="json", by_alias=True)},
+])
+def test_saving_does_not_accept_a_different_revision(
+    monkeypatch: pytest.MonkeyPatch, changed: dict[str, object],
+) -> None:
+    db = sandbox_database(monkeypatch)
+    rule = group_collection_rule().model_dump(mode="json", by_alias=True)
+    current = {"id": str(WORKFLOW), "revision": 1, "active_revision": None, "status": "draft",
+               "name": rule["name"], "rule": rule, "scope": SCOPE, "connection_id": None, **changed}
+    db.execute.return_value.fetchone.side_effect = [(True,), (current,)]
+    body = {"expected_revision": 0, "rule": rule, "scope": SCOPE}
+    response = client_with_claims().put(f"{PATH}/{WORKFLOW}", json=body)
+    assert response.status_code == 503, response.text
+
+
+def test_invalid_drafts_are_reported_as_invalid_not_as_conflicts_or_outages(monkeypatch: pytest.MonkeyPatch) -> None:
+    db = sandbox_database(monkeypatch)
     rule = group_collection_rule("UTC").model_dump(mode="json", by_alias=True)
 
     def fail_with_invalid_zone(statement: str, *args: object) -> MagicMock:
