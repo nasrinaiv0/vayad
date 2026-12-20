@@ -6,7 +6,7 @@ import {formatDate,formatInstant,formatMinor} from '../../lib/format';
 import {candidatePage,collectionPath,completeScope,groupRequest,matchLabel,type Candidate,type Membership,
   type Rule,type Scope,type TimedMatch} from './collection';
 import {labelFor} from './ruleModel';
-import {useOperation} from './WorkspaceControls';
+import {useOperation} from './useOperation';
 
 function localDate(zone:string) {
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
@@ -48,10 +48,18 @@ export function InvoiceForecast({row,zone}:{row:TimedMatch;zone:string}) {
   </div>;
 }
 
-export function Matches({member,scope,rule,trace,clear}:{
+type MatchProps={
   member:Membership;scope:Scope;rule:Rule;trace:(row:TimedMatch)=>void;clear:()=>void;
-}) {
-  const [date,setDate]=useState(()=>localDate(rule.timezone));
+};
+
+export function Matches({epoch,...props}:MatchProps & {epoch:number}) {
+  // Keep the selected date in the editor. Remount only the lookup and its
+  // invoice results when returning to the app or switching automation tabs.
+  const [date,setDate]=useState<string>();
+  return <MatchLookup key={epoch} {...props} date={date??localDate(props.rule.timezone)} setDate={setDate}/>;
+}
+
+function MatchLookup({member,scope,rule,trace,clear,date,setDate}:MatchProps & {date:string;setDate:(date:string)=>void}) {
   const [rows,setRows]=useState<Candidate[]>();
   const [selected,select]=useState<TimedMatch>();
   const [cursor,setCursor]=useState<string|null>(null);

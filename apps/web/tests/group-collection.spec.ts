@@ -198,6 +198,14 @@ test('a selection through a group traces the actual recipient and clears when th
   await dialog.getByRole('button',{name:'Show on map'}).click();
   await expect(map.locator('.map-clients [aria-current=true]')).toContainText('Haven Coffee');
   await expect(map.locator('[data-stage="3"] .map-pulse')).toHaveCount(1);
+  await page.getByRole('radio',{name:'Custom rules'}).click();
+  await page.getByRole('radio',{name:'Group collection'}).click();
+  await expect(page.getByText(/INV-49/)).toHaveCount(0);
+  await expect(map.getByRole('button',{name:/Wholesale/})).toBeVisible();
+  await expect(page.getByLabel('Check from',{exact:false})).toHaveValue('2027-01-17');
+  await page.getByRole('button',{name:'Preview matches'}).click();
+  await page.getByRole('button',{name:/Preview INV-49/}).click();
+  await dialog.getByRole('button',{name:'Show on map'}).click();
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
   await expect(page.getByText(/INV-49/)).toHaveCount(0);
   await expect(map.getByRole('button',{name:/Wholesale/})).toBeVisible();
@@ -318,6 +326,88 @@ test('approval requires the current forecast, then checks the exact revision ret
   await expect(controls).toContainText('Saved v3 · active · Approved v3');
   expect(commands).toHaveLength(1);
   expect(commands[0]).toMatchObject({action:'activate',expected_status:'draft',expected_revision:3});
+});
+
+test('History separates actual collection records from recurring drafts, with filters and a safe return',async({page})=>{
+  const cursor='9007199254740993';
+  const record={id:cursor,recorded_at:'2026-12-20T04:30:00Z',revision:2,workflow_name:'Retainers',
+    timezone:'Asia/Manila',invoice_number:'INV-41',status:'held',hold:'missed_date',steps:[]};
+  const active={...record,id:'9007199254740992',invoice_number:'INV-45',hold:null,status:'active',
+    steps:['provider_accepted','retry_scheduled','scheduled','scheduled'].map((state,i)=>({
+      step_index:i,name:'Reminder '+(i+1),run_at:'2026-12-2'+i+'T05:30:00Z',state,
+      retry_at:i===1?'2026-12-21T06:00:00Z':null,
+    }))};
+  let invalid=false;
+  const reads:string[]=[];
+  await page.route('**/workflows/history**',route=>{
+    const req=route.request(),params=new URL(req.url()).searchParams;
+    expect(req.method()).toBe('GET');
+    expect(req.headers()['x-vayad-workspace']).toBe(workspace);
+    const before=params.get('before'),review=params.get('review_only')==='true';
+    reads.push(before??(review?'review':'all'));
+    if(before)expect(before).toBe(cursor);
+    if(invalid)return route.fulfill({json:{items:[{...record,steps:active.steps}],next_before:null}});
+    return route.fulfill({json:{items:before?[active]:[record],next_before:review||before?null:cursor}});
+  });
+  await setup(page,'owner',true);
+  await page.setViewportSize({width:355,height:720});
+  await page.getByRole('button',{name:'History',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Automation history'})).toBeVisible();
+  await expect(page.getByLabel('History workspace')).toHaveValue(workspace);
+  const first=page.getByRole('button',{name:/INV-41/});
+  await first.click();
+  const dialog=page.getByRole('dialog');
+  await expect(dialog).toContainText('start date');
+  await expect(dialog).toContainText('Retainers · v2');
+  await expect(dialog).toContainText('Asia/Manila');
+  await expect(dialog).not.toContainText('Scheduled');
+  await dialog.getByRole('button',{name:'Close'}).click();
+  await page.getByRole('button',{name:'Older collections'}).click();
+  await page.getByRole('button',{name:/INV-45/}).click();
+  await expect(dialog).toContainText('Accepted');
+  await expect(dialog).toContainText('14:00');
+  await expect(dialog).not.toContainText('Delivered');
+  await expect(dialog.getByRole('listitem')).toHaveCount(4);
+  await dialog.getByRole('button',{name:'Close'}).click();
+  await page.getByRole('switch',{name:'Review only'}).click();
+  await expect(first).toBeVisible();
+  await expect(page.getByText(/INV-45/)).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Older collections'})).toHaveCount(0);
+  expect(reads).toEqual(['all',cursor,'review']);
+  await first.click();
+  // Switching apps does not restore a cached document. A real cache restore
+  // deliberately reloads the whole session before showing private data.
+  const background=(hidden:boolean)=>page.evaluate(value=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value});
+    document.dispatchEvent(new Event('visibilitychange'));
+  },hidden);
+  await background(true);
+  await expect(dialog).toHaveCount(0);
+  await expect(first).toHaveCount(0);
+  await background(false);
+  await expect(first).toBeVisible();
+  expect(reads.at(-1)).toBe('all');
+  invalid=true;
+  await page.getByRole('button',{name:'Refresh collections'}).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(first).toHaveCount(0);
+  await page.getByRole('radio',{name:'Recurring drafts'}).click();
+  await expect(page.getByText('No recurring drafts have been created yet.')).toBeVisible();
+  await page.getByRole('button',{name:/Back to automation/i}).click();
+  await expect(page.getByRole('heading',{name:'Automation',exact:true})).toBeVisible();
+  await expect(page.getByLabel('Business workspace',{exact:true})).toHaveValue(workspace);
+});
+
+test('viewers can open draft history without reading the manager queue', async ({page})=>{
+  let reads=0;
+  await page.route('**/workflows/history**',route=>{reads++;return route.fulfill({status:403});});
+  await setup(page,'viewer');
+  await page.getByRole('button',{name:'History',exact:true}).click();
+  await expect(page.getByText(/business owners and admins/)).toBeVisible();
+  await expect(page.getByLabel('History workspace')).toHaveCount(0);
+  await page.getByRole('radio',{name:'Recurring drafts'}).click();
+  await expect(page.getByText('No recurring drafts have been created yet.')).toBeVisible();
+  expect(reads).toBe(0);
 });
 
 test('read-only members see verified checkpoint history and no workflow commands', async ({page})=>{

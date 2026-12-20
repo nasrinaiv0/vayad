@@ -1,42 +1,15 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useState} from 'react';
 import {ChevronDown} from 'lucide-react';
 import {ApiError} from '../../lib/api';
 import {formatDate, formatMinor} from '../../lib/format';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon} from '../../components/ui/primitives';
+import {useOperation} from './useOperation';
 import {COLLECTION_TIMING, describeCondition, labelFor} from './ruleModel';
 import type {Draft} from './GroupCollection';
 import {clientPage, memberships, collectionPath, completeScope, confirmsCommand, groupRequest, isCheckpoints, isList, isOverview, isWorkflow,
   message, metrics, workflows, missingChoices, type Options, type Checkpoint, type Choice, type Command, type Membership,
   type Overview, type Summary, type Workflow} from './collection';
-
-// One request at a time per control. Reads are aborted when the control unmounts or React
-// Activity hides its tab. Writes are never aborted: the server may already have applied them, so
-// the control stays busy until the answer arrives and then shows the real outcome.
-type Operation = {controller: AbortController; write: boolean};
-export function useOperation() {
-  const current = useRef<Operation|null>(null);
-  const [busy,setBusy] = useState(false);
-  const [error,setError] = useState('');
-  useEffect(() => {
-    // Activity re-runs this when a hidden tab is shown again: an aborted read has ended, a write may still be running.
-    if (!current.current) setBusy(false);
-    return () => {
-      if (current.current && !current.current.write) { current.current.controller.abort(); current.current=null; }
-    };
-  }, []);
-  async function run(fn:(signal:AbortSignal)=>Promise<void>, kind:'read'|'write'='read') {
-    if (current.current) return;
-    const operation:Operation = {controller:new AbortController(), write:kind==='write'};
-    current.current=operation;
-    setBusy(true);
-    setError('');
-    try { await fn(operation.controller.signal); }
-    catch(e) { if (!operation.controller.signal.aborted) setError(message(e)); }
-    finally { if (current.current===operation) { current.current=null; setBusy(false); } }
-  }
-  return {busy,error,run};
-}
 
 export function BusinessActivity({owner}:{owner:string}) {
   const [workspaces,setWorkspaces]=useState<Membership[]>();

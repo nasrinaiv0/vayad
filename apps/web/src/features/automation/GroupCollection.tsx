@@ -85,6 +85,9 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
     return ()=>{
       window.removeEventListener('pagehide',expire);
       document.removeEventListener('visibilitychange',hide);
+      // React Activity disconnects effects while preserving the editor. A
+      // calendar check from the previous visit must not reappear on return.
+      expire();
     };
   },[]);
   const trace=(row:TimedMatch)=>{
@@ -163,8 +166,8 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
       {member?.manage && <MailPrompt member={member}/>}
       {member?.manage && sandbox && <SavedWorkflows optionsReady={optionsReady} options={options} forecastReady={!!preview.forecast}
         onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
-      {member?.manage && <Matches member={member} scope={scope} rule={rule}
-        key={JSON.stringify([matchEpoch,savedSelection?.id,savedSelection?.revision,draft])}
+      {member?.manage && <Matches member={member} scope={scope} rule={rule} epoch={matchEpoch}
+        key={JSON.stringify([savedSelection?.id,savedSelection?.revision,draft])}
         trace={trace} clear={clearMatch}/>}
       {!match && <PreviewPanels group preview={preview}/>}
       {!member && <p className="fine-print">Choose a business workspace to check eligible invoices. Live sending is unavailable.</p>}
