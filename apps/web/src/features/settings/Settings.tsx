@@ -158,7 +158,7 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
         <div className="button-row"><button type="button" className="button primary" onClick={() => onOpen({view: 'premium'})}>See Vayad Premium</button></div></div></>;
     case 'privacy': return !paid ? <><Info rows={[['Storage','Drafts and contacts are cleared when you log out.'],['Local weather','Optional until reload or logout.']]} />
       <PrivacyRequests user={user} onSignIn={onSignIn}/>
-      {capabilities?.draft_privacy_configured && <PersonalExport key={user?.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/>}</> : <div className="panel-stack">
+      {user && <PersonalExport key={user?.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/>}</> : <div className="panel-stack">
       <Info rows={[["Cloud records", "Restricted to your authorized workspace"], ["Drafts on this device", "Stored in this browser for your current account"], ["AI data sharing", allowHelp?"Preset help questions only":"Off"]]}/>
       <section className="settings-group" aria-labelledby="security-links"><h2 id="security-links">Account security</h2>
         <ul className="card grouped">

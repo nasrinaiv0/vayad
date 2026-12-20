@@ -1,0 +1,29 @@
+# Vayad remediation · 19 December 2026
+
+Codex owns implementation. Clean base [6814b31](https://github.com/nasrinaiv0/vayad/commit/6814b31a14fa8842a92a5a28f00913c8a940af90), after #34. [Findings](feature-completion-matrix.md) · [Database](database-reconciliation.md) · [Evidence](production-release-evidence.md).
+
+Before implementation, reconciled the owner charter, working memory, handoffs, implementation records, release checklists and runbook. The current account contract and server-verified entitlements supersede historical anonymous calculation instructions. Preserve every migration through the collection plan guard. Keep the eight proposals separate. Do not rerun dedicated login creation. Git deployments remain disabled. No production writes, billing, messages, external AI calls, native signing or release.
+
+First test migration identity, advisor controls, retention through a synthetic restore, then missed collection admission with concurrent workers. Use the existing review queue, no new eligibility window. Inspect auth callback recovery from unmerged 6d73a2a against newer main before reuse. Validate the controlled release checks separately. Preserve interaction and brand contracts. Run pinned synthetic tests, compare schema and smoke evidence, and obtain separate independent review before promotion.
+
+Supabase and Vercel guidance checked against official Data API, RLS, Sessions and Node runtime documentation, PostgreSQL 17 ALTER TABLE and GitHub branch protection. GitHub source review: supabase/agent-skills (MIT), microsoft/playwright-cli (Apache-2.0), trailofbits/skills (CC BY-SA 4.0), vercel-labs/agent-skills (repository license unresolved) updated December 11–17. Additional accessibility/performance results included irfanirsyad/web-quality-skills (MIT). No outside skill code or application dependency imported. Follow WAI dialog guidance, MDN reduced motion and the existing frontend contract.
+
+DB3 (P0) discovered before proposal acceptance. The pending settings SQL replaces the subscription-gated create_workspace entry point when run in the documented post-migration order. Reproduce on the synthetic clean schema, preserve the subscriber wrapper and rerun the existing Free/Premium test after proposal application. Historical numbered SQL remains immutable.
+
+## 19 December · DB1–DB3 checkpoint
+
+Before commit on codex/reconcile-release-safety. Codex extended the SQL preflight and checksum coverage, added quota row identity, corrected the pending Settings proposal and exercised active, revoked, Free and expired access after it. PostgreSQL 17.12 synthetic clean and 019 restore passed, as did the legacy 009 path using the local socket option. 12 unittest cases and immutable SQL checks passed. See [database evidence](database-reconciliation.md) and [open work](feature-completion-matrix.md). No hosted SQL changes, activation, UI change or independent review. Next verify missed-date review, auth recovery and release controls.
+
+Next checkpoint JOB1 and DB4. Require collection reviews for eligible missed dates, preserving exact-day enrollment and older workers. Worker login validation in services/api/database.py currently allows unrelated memberships. Test real private logins on PostgreSQL 17 for least privilege and reject extra memberships without changing hosted grants.
+
+## 19 December · worker checkpoint
+
+Before commit and draft PR, Codex on a6f45884f970ff120ab29805c0daa5da4c57d752. DB4 restricts worker roles, JOB1 routes missed discoveries to existing review holds. Full chain inventory now 36. [Isolated tests](production-release-evidence.md) passed for worker and DB scope. No UI change. Confirm overview holds on devices, independent review, production-volume plans, dedicated monitor, backup rehearsal and approval before any activation. No deployment.
+
+## PRIV1 · post-subscription export before changes
+
+Reconcile the legacy personal export with restrictive subscription policies. The browser uses the bounded RPC while the paged proposal is disabled. Test that cancellation or expiry cannot silently drop the caller's personal items while ordinary cloud reads still stay locked. Reuse existing owner filters, verify active sessions, MFA, row limits, tenant separation and no new client grants. Codex on #35 ccce670, isolated sessions only.
+
+## 19 December · PRIV1 checkpoint before commit
+
+Codex on #35 ccce670. Protect the existing personal download in Settings after subscription enforcement. No UI or payload changes. The original error, scoped privilege change, tests and rollout restrictions are in [database reconciliation](database-reconciliation.md). PostgreSQL 17.12 synthetic 009, 019 and clean checks passed. Require independent review of owner filters and PostgREST cache acceptance before any execution. No activation.

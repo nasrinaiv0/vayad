@@ -1,6 +1,8 @@
 -- Apply after migration 014 and the complete-draft storage proposal.
 -- The browser uses the Data API directly for these Settings and personal records.
 begin;
+set local lock_timeout = '3s';
+set local statement_timeout = '30s';
 
 do $$
 declare relation text;
@@ -30,7 +32,21 @@ create trigger stamp_business_profile
   for each row execute function vayad_private.stamp_business_profile();
 
 -- Workspace creation writes as the migration owner and needs its own check.
-create or replace function vayad_private.create_workspace(ws_name text, ws_timezone text default 'Asia/Manila')
+-- On a subscription-aware schema, upgrade the private implementation only.
+-- Replacing the public-facing wrapper would remove the subscription check.
+do $install$
+declare
+  target regprocedure := 'vayad_private.create_workspace(text,text)'::regprocedure;
+begin
+  if to_regclass('vayad_private.subscription_entitlements') is not null then
+    target := 'vayad_private.create_workspace_for_subscriber(text,text)'::regprocedure;
+    if has_function_privilege('authenticated',target,'execute')
+       or has_function_privilege('anon',target,'execute') then
+      raise exception 'Unsafe workspace implementation grants';
+    end if;
+  end if;
+  execute format($definition$
+create or replace function vayad_private.%I(ws_name text, ws_timezone text default 'Asia/Manila')
 returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare caller uuid := (select auth.uid()); ws uuid;
@@ -46,6 +62,8 @@ begin
   insert into public.workspace_members(workspace_id, user_id, role) values (ws, caller, 'owner');
   return ws;
 end $$;
+$definition$, (select proname from pg_proc where oid = target));
+end $install$;
 
 create or replace function public.privacy_intake_available() returns boolean
 language sql stable security invoker set search_path = '' as $$
