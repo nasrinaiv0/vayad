@@ -190,6 +190,42 @@
         "title": "ApiErrorDetail",
         "type": "object"
       },
+      "ApprovedRevision": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 1000001.0,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/RuleDefinition-Output"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/GroupSelection"
+          }
+        },
+        "required": [
+          "revision",
+          "approved_at",
+          "rule",
+          "scope",
+          "connection_id"
+        ],
+        "title": "ApprovedRevision",
+        "type": "object"
+      },
       "AssistantReply": {
         "additionalProperties": false,
         "properties": {
@@ -2272,6 +2308,54 @@
           "outstanding_minor"
         ],
         "title": "EligibleInvoice",
+        "type": "object"
+      },
+      "GroupApproval": {
+        "additionalProperties": false,
+        "description": "The latest saved state, with the separately approved, immutable definition.",
+        "properties": {
+          "active_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Revision"
+          },
+          "approval": {
+            "$ref": "#/components/schemas/ApprovedRevision"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "active",
+              "paused",
+              "stopped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "active_revision",
+          "status",
+          "approval"
+        ],
+        "title": "GroupApproval",
         "type": "object"
       },
       "GroupCommand": {
@@ -5641,6 +5725,54 @@
           }
         },
         "summary": "Save Group Workflow"
+      }
+    },
+    "/api/v1/automation/group-collection/workflows/{workflow_id}/approval": {
+      "get": {
+        "operationId": "readGroupApproval",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupApproval"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "Active workspace manager and authorized scope required"
+          },
+          "404": {
+            "description": "No approved schedule available"
+          },
+          "409": {
+            "description": "Workflow revision, lifecycle or command changed"
+          },
+          "422": {
+            "description": "Workflow definition, scope or command is invalid"
+          },
+          "503": {
+            "description": "Isolated workflow storage unavailable"
+          }
+        },
+        "summary": "Get Group Approval"
       }
     },
     "/api/v1/automation/group-collection/workflows/{workflow_id}/control": {
