@@ -20,6 +20,12 @@ Codex maintains this queue and the [work record](claude-completion-record.md) to
 | Optional export | Draft review and Apple template details | Keep download secondary. Honor authentication, layout support and entitlement restrictions. |
 | Release | [Release checklist](master-release-checklist.md) | Confirm native builds, hosted provider behavior, independent verification and authorizations before release. |
 
+## 19 December · authentication and mailbox returns
+
+Before commit and draft PR, Codex from 6814b31 adapted the unmerged sign-in parser and fixtures in 6d73a2a. Changes cover account/privateWorkspace, signInReturn, Landing, App, mailReturn and browser tests. Scrub duplicate, malformed or unexpected callback credentials before exchange. Never echo provider text. Reject ambiguous mailbox completions. Preserve PKCE and manual email-code recovery, older expired-link navigation and the five destinations.
+
+Typecheck and production build passed. 46 focused callback, onboarding-hardening and mail tests passed before the layout adjustment. A separate final run on alternate loopback ports passed 45 of 46. The original onboarding assertion expected port 4173 and received the actual alternate origin on 4273. Keep the original check and require a standard-port rerun. Chromium captured the synthetic cancellation screen before and after at all ten requested widths, light larger text and dark standard text, reduced motion, no main horizontal overflow. Single-pass dev-server lab medians for LCP were 1520 and 1598 ms. Maximum observed layout shift decreased from 0.06074 to 0.00031 by rendering the resolved notice on the first layout. 19/20 at or below 2.5 s in each run. No field, INP or full visual acceptance claim. Runtime captures supplied privately. Independent review, real-device provider verification, Apple service configuration, MFA recovery and release approval outstanding. No deployment.
+
 ## Historical dependencies
 
 The earlier queue below records original branch context, owners and provider dependencies. Reconcile its statuses with the work record and current source.
@@ -374,3 +380,11 @@ Source-only Play sandbox code has no purchase endpoint, UI, access grant or real
 ## 20 December 2026 — mailbox readback rollback
 
 Preserve atomic mail replacement including the final read. Require stable sender binding, verified Microsoft identity, revocation and provider validation before any activation. The synthetic rollback test is source evidence only.
+
+## 20 December 2026 — reject mixed account and mailbox callbacks
+
+Mail and sign-in callbacks now share the same field names and code constraints. A mailbox return must be in the main query by itself. The auth boot parser runs first and clears ambiguous credentials. Integration with local entry must preserve the verified deletion route and show sign-in recovery even for a callback without an initial hash.
+
+## 20 December 2026 — code entry feedback
+
+The follow-up sign-in check covers retry before entering the code, after successful sign-in and on logout. Complete real provider and native return-path checks in the approved staging environment.

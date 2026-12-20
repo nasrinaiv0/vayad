@@ -19,6 +19,7 @@ import {useKeyboardInset} from '../lib/useKeyboardInset';
 import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
 import {Landing} from '../features/landing/Landing';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
+import {dismissSignInNotice, pendingSignInNotice} from '../features/account/signInReturn';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
 import type {InvoiceListPosition} from '../features/invoices/InvoiceList';
 import type {DraftProposal} from '../features/assistant/proposal';
@@ -63,15 +64,15 @@ function focusContent() {
   });
 }
 
-let redirectReported = false;
 /** Tells the user when an Apple, Google or email-link sign-in came back without a session. */
 function useSignInRedirectNotice() {
   const toast = useToast();
   useEffect(() => {
     void signInRedirect.then(result => {
-      if ((result !== 'failed' && result !== 'expired') || redirectReported) return;
-      redirectReported = true;
-      toast(result === 'expired' ? 'That sign-in link has expired. Request a new code.' : 'Sign-in did not complete. Please try again.', 'error');
+      const message = pendingSignInNotice(result);
+      if (!message) return;
+      dismissSignInNotice();
+      if (!['#signin', '#start'].includes(location.hash)) toast(message, 'error');
     });
   }, [toast]);
 }

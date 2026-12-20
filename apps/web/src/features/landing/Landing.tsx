@@ -1,9 +1,10 @@
 import {FoxChase} from '../../components/ui/FoxChase';
-import {useEffect, useState} from 'react';
+import {use, useLayoutEffect, useState} from 'react';
 import {Pause, Play} from 'lucide-react';
 import {BrandMark} from '../../components/ui/BrandMark';
 import {SignInForm} from '../account/AccountDialog';
 import {privateStorageConfigured, signInRedirect} from '../account/privateWorkspace';
+import {dismissSignInNotice, pendingSignInNotice} from '../account/signInReturn';
 import {navigate} from '../../lib/router';
 import {useKeyboardInset} from '../../lib/useKeyboardInset';
 import './landing.css';
@@ -11,14 +12,12 @@ import './landing.css';
 export function Landing() {
   const [busy, setBusy] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [notice, setNotice] = useState('');
+  // The auth gate already waits for this single startup promise. Include
+  // the notice in the first layout instead of moving the form after paint.
+  const result = use(signInRedirect);
+  const [notice, setNotice] = useState(() => pendingSignInNotice(result));
+  useLayoutEffect(() => { if (notice) dismissSignInNotice(); }, [notice]);
   useKeyboardInset();
-  useEffect(() => {
-    void signInRedirect.then(result => {
-      if (result === 'expired') setNotice('That link expired. Request a new code below.');
-      if (result === 'failed') setNotice('Sign-in didn’t finish. Try again or use an email code.');
-    });
-  }, []);
   return <div className="arrival access" data-paused={paused}>
     <div className="access-light" aria-hidden="true"/>
     <section className="access-main">
@@ -38,7 +37,7 @@ export function Landing() {
         <div className="access-form">
           <h1>Sign in to Vayad</h1>
           {notice && <p role="alert" className="access-notice">{notice}</p>}
-          {privateStorageConfigured ? <SignInForm busy={busy} setBusy={setBusy} onExit={() => navigate({view:'home'}, {replace:true})} onBack={null}/>
+          {privateStorageConfigured ? <SignInForm busy={busy} setBusy={active => { if (active) setNotice(''); setBusy(active); }} onExit={() => navigate({view:'home'}, {replace:true})} onBack={null}/>
             : <p role="status">Sign-in is unavailable in this build. Your workspace is locked.</p>}
         </div>
       </div>
