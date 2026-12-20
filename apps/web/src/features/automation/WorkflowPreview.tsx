@@ -31,6 +31,31 @@ export const SCENARIOS:ReadonlyArray<{value:Scenario; label:string; facts:Facts}
   {value:'disconnected',label:'Email disconnected',facts:{...BASE,connection_healthy:false}},
 ];
 
+const commonCases=SCENARIOS.slice(0,4).map(({value,label})=>({value,label}));
+const otherCases=SCENARIOS.slice(4);
+const guidance:Record<Scenario,string>={
+  unpaid:'Check the balance before each reminder.',
+  partial:'Reminders cover only the remaining balance.',
+  paid:'Payment is complete. No more collection reminders.',
+  reply:'Read the reply before following up.',
+  disputed:'Review the dispute before following up.',
+  pending:'Wait for the payment to clear.',
+  proof:'Check the proof of payment before following up.',
+  extension:'Review the new due date with your client.',
+  optout:'This client has opted out of email.',
+  disconnected:'Reconnect email before sending reminders.',
+};
+
+function agreesWithRule(row:Simulated,step:RuleInput['steps'][number],previous:Simulated|undefined) {
+  if(previous?.action==='stop') return row.branch==='stopped' && row.action==='stop' &&
+    row.profile_checkpoint===null && !!row.blocked_by_safety;
+  if(row.blocked_by_safety && !row.action.startsWith('send_'))return false;
+  if(row.branch==='else')return row.action===(step.otherwise??'record_activity');
+  const match=/^else-if-([1-5])$/.exec(row.branch);
+  const index=row.branch==='if'?0:match?Number(match[1]):-1;
+  return step.clauses?.[index]?.then===row.action;
+}
+
 function isForecast(value:unknown,rule:RuleInput):value is Forecast {
   if(!isObject(value) || typeof value.digest!=='string'|| !/^[a-f0-9]{64}$/.test(value.digest))return false;
   const {occurrences,simulation}=value;
@@ -47,6 +72,7 @@ function isForecast(value:unknown,rule:RuleInput):value is Forecast {
     occurrences.every((o,i)=>{
       const step=rule.steps[o.step_index],row=simulation[i]!;
       return step?.name===o.step_name && row.step_index===o.step_index && row.step===o.step_name &&
+        agreesWithRule(row,step,simulation[i-1]) &&
         (i===0 || Date.parse(o.utc)>Date.parse(occurrences[i-1]!.utc)) &&
         (row.profile_checkpoint===null || row.profile_checkpoint===step.profile_checkpoint) &&
         row.path===simulation[0]!.path && (row.path==='outstanding' || !row.action.startsWith('send_') || !!row.blocked_by_safety);
@@ -78,6 +104,7 @@ export function useWorkflowPreview(rule:RuleInput) {
       setResult({key,status:'error',message:'Due date must be on or after the issue date.'});
       return;
     }
+    setResult(undefined);
     const timer=window.setTimeout(()=>{
       const input=JSON.parse(key) as typeof body;
       request('/api/v1/automation/preview',(v):v is Forecast=>isForecast(v,input.rule),signal,input)
@@ -108,6 +135,7 @@ export function PreviewPanels({preview,group=false}:{preview:Preview;group?:bool
   const {rule,forecast,issue,setIssue,due,setDue,approval,setApproval,error,retry,loading,test,selectScenario}=preview;
   const titleId=group?'group-schedule':'preview-title';
   const runId=group?'group-test':'sim-title';
+  const other=otherCases.find(s=>s.value===test.value);
   return <>
     <section className="card preview-panel" aria-labelledby={titleId} aria-busy={loading}>
       <div className="section-header"><h3 id={titleId} tabIndex={-1}><Icon as={CalendarClock} size={18}/>Schedule preview</h3>
@@ -132,8 +160,19 @@ export function PreviewPanels({preview,group=false}:{preview:Preview;group?:bool
     </section>
     <section className="card preview-panel" aria-labelledby={runId}>
       <div className="section-header"><h3 id={runId}><Icon as={FlaskConical} size={18}/>Dry run</h3><span className="muted-note">Sends nothing</span></div>
-      <Segmented label="Test scenario" value={test.value} onChange={selectScenario}
-        options={SCENARIOS.map(({value,label})=>({value,label}))}/>
+      <div className="test-cases">
+        <Segmented label="Test scenario" value={test.value} onChange={selectScenario} options={commonCases}/>
+        <label className="field">
+          <select aria-label="Other situations" value={other?.value??''} onChange={e=>{
+            const next=otherCases.find(s=>s.value===e.target.value);
+            if(next)selectScenario(next.value);
+          }}>
+            <option disabled value="">Other situations</option>
+            {otherCases.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}
+          </select>
+        </label>
+        {forecast && <p className="fine-print" role="status">{guidance[test.value]}</p>}
+      </div>
       {loading && <LoadingRegion label="Running test"><RowsSkeleton rows={2} shape="tile" end={false}/></LoadingRegion>}
       {error && <p className="fine-print">Check the schedule above before testing this workflow.</p>}
       {forecast && <ul className="sim-list" aria-live="polite">{forecast.simulation.map(r=><li key={r.step_index}>

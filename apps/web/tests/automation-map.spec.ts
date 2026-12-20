@@ -155,7 +155,28 @@ test('the selected outcome lights only its own connector and never schedules a m
   await dialog.getByRole('button',{name:'Save changes'}).click();
   await expect(results.getByText('Would send')).toHaveCount(1);
   await expect(results).toContainText('send limit reached');
+  await expect(map.locator('[data-stage="1"] .map-pulse')).toHaveCount(1);
+  await expect(map.locator('[data-stage="2"] .map-pulse')).toHaveCount(1);
+  await expect(map.getByRole('button',{name:/Still due/})).toContainText('Limit met');
   expect(writes).toEqual([]);
+});
+
+test('editing the last reminder preserves a payment test until the user chooses a new scenario',async({page})=>{
+  await page.goto('/#automation');
+  const map=page.getByRole('group',{name:'Invoice workflow'});
+  await map.getByRole('button',{name:/Paid in full/}).click();
+  await page.getByRole('button',{name:'Test this path'}).click();
+  await expect(map).toHaveAttribute('data-path','paid');
+  await map.getByRole('button',{name:/Still due/}).click();
+  await page.getByLabel('Local time').fill('12:35');
+  await page.getByRole('button',{name:'Save changes'}).click();
+  await expect(page.locator('#group-preview .timeline')).toContainText('12:35');
+  await expect(map).toHaveAttribute('data-path','paid');
+  await expect(page.getByText('Would send')).toHaveCount(0);
+  await map.getByRole('button',{name:/Still due/}).click();
+  await page.getByRole('button',{name:'Test unpaid path'}).click();
+  await expect(map).toHaveAttribute('data-path','outstanding');
+  await expect(page.getByText('Would send')).toHaveCount(4);
 });
 
 test('a broken forecast cannot leave stale routes or would-send badges on screen',async({page})=>{

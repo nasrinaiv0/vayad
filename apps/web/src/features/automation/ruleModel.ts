@@ -1,4 +1,5 @@
 import {isObject} from '../../lib/api';
+import {formatMinor} from '../../lib/format';
 import type {components} from '../../schema';
 
 export type RuleInput = components['schemas']['RuleDefinition-Input'];
@@ -13,6 +14,7 @@ export const ACTIONS: ReadonlyArray<{value: Action; label: string}> = [
   {value: 'record_activity', label: 'Make a note'}, {value: 'stop', label: 'Stop here'},
 ];
 
+const LARGE_BALANCE = 1_000_000;
 export const PRESETS: ReadonlyArray<{id:string; label:string; condition:Condition}> = [
   {id: 'unpaid', label: 'Money is still owed', condition: {all: [{fact: 'payment_status', any_of: ['unpaid', 'partially_paid']}, {fact: 'recipient_valid', equals: true}]}},
   {id: 'disputed', label: 'A payment is disputed', condition: {fact: 'disputed', equals: true}},
@@ -21,7 +23,7 @@ export const PRESETS: ReadonlyArray<{id:string; label:string; condition:Conditio
   {id: 'reply', label: 'The client replied', condition: {fact: 'reply_observed', equals: true}},
   {id: 'proof', label: 'Proof needs a check', condition: {fact: 'proof_pending', equals: true}},
   {id: 'extension', label: 'The client needs more time', condition: {fact: 'extension_requested', equals: true}},
-  {id: 'large', label: 'Over 1,000,000 minor units is due', condition: {fact: 'outstanding_minor', op: 'gt', value: 1000000}},
+  {id: 'large', label: 'Large balance', condition: {fact: 'outstanding_minor', op: 'gt', value: LARGE_BALANCE}},
 ];
 
 function canonical(value: unknown): string {
@@ -60,6 +62,10 @@ export function conditionFor(id:string) {
   const preset=PRESETS.find(p=>p.id===id);
   if(!preset) throw new Error('Unsupported condition');
   return preset;
+}
+
+export function conditionLabel(id:string,currency:string) {
+  return id==='large'?'More than '+formatMinor(currency,LARGE_BALANCE)+' is due':conditionFor(id).label;
 }
 
 export const labelFor = (value:Action) => ACTIONS.find(a=>a.value===value)!.label;

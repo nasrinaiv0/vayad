@@ -107,10 +107,12 @@
   padding:10px; background:var(--surface-2); border-radius:var(--radius-md);
   display:grid; gap:8px; grid-template-columns:minmax(0,1fr) 40px; align-items:center;
 }
-.clause > .field:first-child { grid-column:1 / -1; }
+.clause:first-child > .field:first-child { grid-column:1 / -1; }
 .clause > .field .field-label { font-weight:560; color:var(--text-2); }
 .clause > .field select { background-color:var(--surface); min-height:44px; }
-.clause .remove-condition { margin-inline:-2px; align-self:end; background:transparent; color:var(--text-2); }
+.clause :is(.move-condition,.remove-condition) { margin-inline:-2px; align-self:end; background:transparent; color:var(--text-2); }
+.clause .move-condition { color:var(--accent-text); }
+.condition-priority { grid-column:1 / -1; font-size:.8rem; color:var(--text-2); line-height:1.4; }
 .clause .remove-condition:hover { color:var(--danger); }
 .studio .button.add-condition {
   width:100%; justify-self:center; justify-content:center; min-height:44px; text-align:center;
@@ -120,8 +122,8 @@
 .studio .remove-step { justify-self:center; color:var(--danger); font-size:.875rem; }
 @container studio (min-width:40rem) {
   .step-fields .rule-timing { grid-template-columns:.7fr 1fr 1fr 1fr; }
-  .clause { grid-template-columns:repeat(2,minmax(0,1fr)) 40px; align-items:end; }
-  .clause > .field:first-child { grid-column:auto; }
+  .clause { grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr) 40px; align-items:end; }
+  .clause:first-child > .field:first-child { grid-column:1/3; }
 }
 @container studio (max-width:22rem) {
   .studio .rule-identity { grid-template-columns:minmax(0,1fr); }
@@ -129,11 +131,16 @@
 }
 @container studio (max-width:18rem) {
   .step-fields .rule-timing { grid-template-columns:minmax(0,1fr); }
-  .clause { grid-template-columns:minmax(0,1fr); }
-  .clause .remove-condition { justify-self:center; }
+  .clause { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .clause > .field { grid-column:1 / -1; }
+  .clause :is(.move-condition,.remove-condition) { justify-self:center; grid-row:3; }
 }
 
 .studio .preview-panel { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
 .preview-panel .section-header h3 { display:flex; gap:7px; align-items:center; }
 .preview-panel .section-header svg { color:var(--accent-text); }
 .flow-preview .map-follow-up { padding-block:4px; }
+.test-cases { display:grid; gap:8px; grid-template-columns:minmax(0,1fr); }
+.test-cases .segmented button { padding-inline:7px; }
+.test-cases .field select { background-color:var(--surface-2); }
+.test-cases .fine-print { margin:0; }

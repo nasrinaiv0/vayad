@@ -138,11 +138,9 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
       preview.selectScenario(scenario);
       setTesting(undefined);
     }}/>}
-    {editing && <NodeEditor item={editing} draft={draft} options={options} member={member} close={()=>edit(undefined)}
-      save={next=>{
-        if(editing.index===3 && preview.path!=='outstanding') preview.selectScenario('unpaid');
-        change(next);
-      }}/>}
+    {editing && <NodeEditor item={editing} draft={draft} options={options} member={member}
+      close={()=>edit(undefined)} save={change} testUnpaid={editing.index===3 && preview.test.value!=='unpaid'
+        ?()=>{preview.selectScenario('unpaid');edit(undefined);}:undefined}/>}
   </div>;
 }
 
@@ -184,8 +182,9 @@ function Selector({label,choices,selected,change}:{label:string;choices:Choice[]
   </fieldset>;
 }
 
-function NodeEditor({item,draft,options,member,close,save}:{
+function NodeEditor({item,draft,options,member,close,save,testUnpaid}:{
   item:Node;draft:Draft;options:Options;member:Membership|undefined;close:()=>void;save:(next:Draft)=>void;
+  testUnpaid:(()=>void)|undefined;
 }) {
   const [value,setValue] = useState<Draft>(()=> item.clientIntent==='all' && (!member || member.manage) ?
     {...draft,scope:{...draft.scope,all_clients:true,client_ids:[],client_group_ids:[]}} : draft);
@@ -265,6 +264,9 @@ function NodeEditor({item,draft,options,member,close,save}:{
         {item.kind==='finish' && <p>Verified settlement closes the balance. A reply goes to review while an amount remains unpaid. Delivery, payments and collection history stay separate.</p>}
         {item.kind==='sms' && <><p>The courtesy message is excluded. Attempts fall on the due date, day 7 and day 30. Owner SMS requires a verified phone, confirmed policy and an approved provider.</p><Toggle label="Notify by SMS" checked={false} disabled onChange={()=>undefined}/></>}
       </fieldset>
+      {testUnpaid && value===draft && <button type="button" className="button secondary" onClick={testUnpaid}>
+        Test unpaid path
+      </button>}
       {editable && <><p className="fine-print">Draft only. No messages will be sent.</p>
         <div className="button-row stretch"><button type="button" className="button secondary" onClick={close}>Cancel</button>
           <button type="submit" className="button primary">Save changes</button></div></>}

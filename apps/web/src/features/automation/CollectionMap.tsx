@@ -58,7 +58,10 @@ export function CollectionMap({rule,scope,options,busy,folders,reminder,clients,
   const shown=selected.slice(0,3);
   const columns=selected.length?shown.length+1:3;
   const path=results?.[0]?.path;
-  const timed=(index:number)=>!!results?.some(s=>s.step_index===index && s.branch!=='stopped');
+  const timed=(index:number)=>!!results?.some(s=>s.step_index===index && !s.blocked_by_safety);
+  const last=results?.find(s=>s.step_index===3);
+  const lastHint=last?.blocked_by_safety==='send limit reached'?'Limit met':
+    last?.branch==='stopped'?'Stopped':last?.action==='stop'?'Stop on day 30':undefined;
   const included=(index:number)=>!!path && index<(shown.length || columns);
   return <div role="group" data-path={path} aria-label="Invoice workflow" className="flow-path collection-map" inert={busy}>
     <button type="button" className="map-source" aria-haspopup="dialog" onClick={folders}>
@@ -101,7 +104,8 @@ export function CollectionMap({rule,scope,options,busy,folders,reminder,clients,
     <div role="group" aria-label="Collection outcomes" className="map-outcomes">
       {outcomes.map(item=><button key={item.path} type="button" aria-haspopup="dialog" data-outcome={item.path}
         aria-current={path===item.path?'step':undefined} onClick={()=>testPath(item.path)}>
-        <Icon as={item.icon} size={19}/><strong>{item.label}</strong><small>{item.hint}</small>
+        <Icon as={item.icon} size={19}/><strong>{item.label}</strong>
+        <small>{item.path==='outstanding' && path===item.path && lastHint ? lastHint : item.hint}</small>
       </button>)}
     </div>
   </div>;
