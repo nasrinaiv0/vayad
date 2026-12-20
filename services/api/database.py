@@ -40,9 +40,18 @@ def validate_database_url(database_url: str, *, expected_user: str | None = None
 def verify_worker_login(db: Connection[tuple[object, ...]], role: WorkerRole) -> None:
     """Reject elevated or unrelated login roles before running any worker operation."""
     verified = db.execute(
-        "select not (rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls)"
-        " and pg_catalog.pg_has_role(session_user, pg_catalog.to_regrole(%s), 'MEMBER')"
-        " from pg_catalog.pg_roles where rolname = session_user",
+        """
+        select u.rolcanlogin and not u.rolinherit and not r.rolcanlogin
+          and not (u.rolsuper or u.rolcreatedb or u.rolcreaterole or u.rolreplication or u.rolbypassrls
+                or r.rolsuper or r.rolcreatedb or r.rolcreaterole or r.rolreplication or r.rolbypassrls)
+          and exists (select from pg_catalog.pg_auth_members m
+                      where m.member = u.oid and m.roleid = r.oid and m.set_option)
+          and not exists (select from pg_catalog.pg_auth_members m
+                          where m.member = r.oid or (m.member = u.oid and
+                            (m.roleid <> r.oid or m.admin_option or m.inherit_option)))
+        from pg_catalog.pg_roles u, pg_catalog.pg_roles r
+        where u.rolname = session_user and r.rolname = %s
+        """,
         (role,),
     ).fetchone()
     if verified != (True,):

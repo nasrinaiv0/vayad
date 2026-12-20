@@ -361,6 +361,22 @@ reserved content area.
 
 Codex reconciled PR #32 with #33, including weather, account limits, draft clearing and explicit subscription checks. Preserve legacy link targets, privacy access and disabled sending. Review the PR check results before source merge. Native visual acceptance and production promotion remain separate.
 
+## 19 December · DB1–DB3 checkpoint
+
+Before commit on codex/reconcile-release-safety. Codex extended the SQL preflight and checksum coverage, added quota row identity, corrected the pending Settings proposal and exercised active, revoked, Free and expired access after it. PostgreSQL 17.12 synthetic clean and 019 restore passed, as did the legacy 009 path using the local socket option. 12 unittest cases and immutable SQL checks passed. See [database evidence](database-reconciliation.md) and [open work](feature-completion-matrix.md). No hosted SQL changes, activation, UI change or independent review. Next verify missed-date review, auth recovery and release controls.
+
+## 19 December · worker checkpoint
+
+Before commit and draft PR, Codex on a6f45884f970ff120ab29805c0daa5da4c57d752. DB4 restricts worker roles, JOB1 routes missed discoveries to existing review holds. Full chain inventory now 36. [Isolated tests](production-release-evidence.md) passed for worker and DB scope. No UI change. Confirm overview holds on devices, independent review, production-volume plans, dedicated monitor, backup rehearsal and approval before any activation. No deployment.
+
+## 19 December · PRIV1 checkpoint before commit
+
+Codex on #35 ccce670. Protect the existing personal download in Settings after subscription enforcement. No UI or payload changes. The original error, scoped privilege change, tests and rollout restrictions are in [database reconciliation](database-reconciliation.md). PostgreSQL 17.12 synthetic 009, 019 and clean checks passed. Require independent review of owner filters and PostgREST cache acceptance before any execution. No activation.
+
+## 20 December 2026 — preserve personal access and today’s invoices
+
+Settings must preserve bounded authenticated personal export regardless of plan or optional paging. Never expose account downloads in local mode. Verify effective grants, release contracts, representative lock and scan costs, quota table rewrite and recovery with an approved backup before a hosted upgrade.
+
 ## 17 December 2026 — PR #34 access, delivery and archive checks
 
 Codex owns the final CI and merge for PR #34, integrating Settings from #32. The related paths are services/api/auth.py, automation.py, collection_decisions.py, collection_worker.py, engine.py, apps/web/src/features/automation and invoices, Apple Core, TemplatesView and InvoicesView. The active group tests in supabase/tests now exercise the restricted runner after the migration installing the plan guard. No migration was edited. Verify an approved backup, real restored rehearsal, account and device builds before any hosted rollout. Independent implementation review remains separate from owner, legal and platform approval.

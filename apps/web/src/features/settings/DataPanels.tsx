@@ -125,8 +125,9 @@ export function PersonalExport({user, onSignIn, onOpen}: {user: User | null; onS
     setBusy(true);
     setMessage('');
     try {
-      await assertPersonalSession(user.id, controller.signal);
-      const {data, error} = await workspace.rpc('export_personal_records').abortSignal(controller.signal);
+      const token = await assertPersonalSession(user.id, controller.signal);
+      const {data, error} = await workspace.rpc('export_personal_records')
+        .setHeader('Authorization', 'Bearer ' + token).abortSignal(controller.signal);
       await assertPersonalSession(user.id, controller.signal);
       if (error?.code === '54000') {
         if (capabilities?.draft_privacy_configured === true) {
@@ -217,7 +218,7 @@ export function DataStorage({user, owner, onSignIn, onOpen, onClear}: {
     </Block>
     <Block anchor="storage" title="Storage on this device" scope="device"><Storage owner={owner}/></Block>
     <Block anchor="backup" title="Backup & restore"><DraftBackup onOpen={onOpen}/></Block>
-    <Block anchor="export" title="Export"><DeviceExport owner={owner}/>{paid && <PersonalExport key={user?.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/>}</Block>
+    <Block anchor="export" title="Export"><DeviceExport owner={owner}/>{(user || paid) && <PersonalExport key={user?.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/>}</Block>
     <Block anchor="reset" title="Reset preferences" scope="device"><ResetPreferences/></Block>
     <Block anchor="clear" title="Clear records" scope="device"><ClearData onClear={onClear}/></Block>
   </div>;
