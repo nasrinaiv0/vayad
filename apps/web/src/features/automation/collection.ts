@@ -4,7 +4,7 @@ import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {isDraftCurrency} from '../../lib/markets';
 import type {components} from '../../schema';
 import {workspace} from '../../utils/supabase/client';
-import {ACTIONS} from './ruleModel';
+import {isCollectionRule} from './ruleValidation';
 import {isDigest,isForecast,type Forecast} from './forecast';
 
 type Schema = components['schemas'];
@@ -25,18 +25,6 @@ export const workflows = collectionPath + '/workflows';
 export const emptyScope: Scope = {all_folders:false, all_clients:false};
 export const completeScope = (scope:Scope) => (scope.all_folders || !!scope.folder_ids?.length) &&
   (scope.all_clients || !!scope.client_ids?.length || !!scope.client_group_ids?.length);
-
-const action = (v:unknown) => ACTIONS.some(a => a.value === v);
-export function isRule(value:unknown): value is Rule {
-  if (!isObject(value) || typeof value.name !== 'string' || typeof value.timezone !== 'string' ||
-    !isObject(value.policy) || !isInt(value.policy.max_sends) || !Array.isArray(value.steps) || value.steps.length !== 4) return false;
-  try { new Intl.DateTimeFormat('en',{timeZone:value.timezone}); } catch { return false; }
-  return value.steps.every((s,i) => isObject(s) && typeof s.name === 'string' && isObject(s.schedule) &&
-    s.schedule.anchor === 'due_date' && s.schedule.offset_days === [-3,0,7,30][i] &&
-    (s.profile_checkpoint ?? null) === [null,null,7,30][i] && typeof s.schedule.local_time === 'string' &&
-    /^([01]\d|2[0-3]):[0-5]\d$/.test(s.schedule.local_time) && action(s.otherwise) &&
-    (s.clauses === undefined || (Array.isArray(s.clauses) && s.clauses.every(c => isObject(c) && action(c.then) && isObject(c.when)))));
-}
 
 const page = (v:unknown, item:(r:unknown) => boolean) => isObject(v) && Array.isArray(v.items) &&
   v.items.length <= 25 && v.items.every(item) && (v.next_after === null || (isUuid(v.next_after) && v.items.length > 0));
@@ -94,7 +82,7 @@ export const isList: Guard<Schema['GroupWorkflowPage']> = (v):v is Schema['Group
 const validIds=(ids:unknown):ids is string[]|undefined=>ids===undefined ||
   (Array.isArray(ids) && ids.length<=100 && ids.every(isUuid) && new Set(ids).size===ids.length);
 const hasDefinition = (v:unknown):v is Pick<Workflow,'scope'|'connection_id'|'rule'> => isObject(v) &&
-  (v.connection_id === null || isUuid(v.connection_id)) && isRule(v.rule) && isObject(v.scope) &&
+  (v.connection_id === null || isUuid(v.connection_id)) && isCollectionRule(v.rule) && isObject(v.scope) &&
   typeof v.scope.all_clients === 'boolean' && typeof v.scope.all_folders === 'boolean' &&
   validIds(v.scope.folder_ids) && validIds(v.scope.client_ids) && validIds(v.scope.client_group_ids) &&
   v.scope.all_folders!==!!v.scope.folder_ids?.length &&

@@ -414,11 +414,45 @@ test('inspect and resume the approved schedule without substituting a newer draf
   expect(commands[0]).toMatchObject({action:'resume',expected_revision:3,expected_active_revision:2,expected_status:'paused'});
 });
 
+test('the approved email limit counts sending steps, including fallbacks, once each',async({page})=>{
+  const {commands,controls}=await openWorkflow(page,'paused');
+  const snapshot=await approvedSnapshot(page);
+  const {steps,policy}=snapshot.approval.rule;
+  policy.quiet_hours={start:'22:00',end:'08:00'};
+  for(const step of steps)step.clauses=[{when:{fact:'disputed',equals:true},then:'request_review'}];
+  await page.route('**/workflows/*/approval',route=>route.fulfill({json:snapshot}));
+  const inspect=controls.getByRole('button',{name:'View approved schedule'});
+  const sheet=page.getByRole('dialog');
+  await inspect.click();
+  await expect(sheet).toContainText('No reminder emails');
+  await expect(sheet).not.toContainText('hours apart');
+  await sheet.getByRole('button',{name:'Done'}).click();
+  steps[0].otherwise='send_invoice';
+  await inspect.click();
+  await expect(sheet).toContainText('Up to 1 email per invoice');
+  await expect(sheet).not.toContainText('hours apart');
+  await sheet.getByRole('button',{name:'Done'}).click();
+  steps[1].clauses=[
+    {when:{fact:'overdue',equals:true},then:'send_reminder'},
+    {when:{not:{any:[{fact:'payment_pending',equals:true},{fact:'reply_observed',equals:true}]}},then:'send_due_notice'},
+  ];
+  await inspect.click();
+  await expect(sheet).toContainText('Up to 2 emails per invoice');
+  await expect(sheet).toContainText('At least 20 hours apart');
+  await expect(sheet).toContainText('Quiet hours 22:00–08:00');
+  expect(commands).toEqual([]);
+});
+
 test('an unavailable or stale approval cannot resume and does not block stop',async({page})=>{
   const {commands,controls}=await openWorkflow(page,'paused');
   const snapshot=await approvedSnapshot(page);
+  const invalid=structuredClone(snapshot.approval);
+  invalid.rule.steps[0].clauses[0].when={all:[{fact:'payment_status',any_of:null}]};
+  const invalidHours=structuredClone(snapshot.approval);
+  invalidHours.rule.policy.quiet_hours={start:'11:30',end:'11:30'};
   const changed=[{id:next},{status:'active'},{revision:4},{active_revision:3},
-    {approval:{...snapshot.approval,revision:3}}];
+    {approval:{...snapshot.approval,revision:3}},{approval:invalidHours},{approval:invalid}];
+  const attempts=changed.length+1;
   await page.route('**/workflows/*/approval',route=>{
     const patch=changed.shift();
     return patch?route.fulfill({json:{...snapshot,...patch}}):route.fulfill({status:403,json:{}});
@@ -426,11 +460,11 @@ test('an unavailable or stale approval cannot resume and does not block stop',as
   await controls.getByRole('button',{name:'Resume',exact:true}).click();
   const sheet=page.getByRole('dialog');
   const confirm=sheet.getByRole('button',{name:'Confirm resume'});
-  for(let i=0;i<6;++i) {
+  for(let i=0;i<attempts;++i) {
     await expect(sheet.getByRole('alert')).toBeVisible();
     await expect(sheet).not.toContainText('Quarterly services');
     await expect(confirm).toBeDisabled();
-    if(i<5)await sheet.getByRole('button',{name:'Retry'}).click();
+    if(i+1<attempts)await sheet.getByRole('button',{name:'Retry'}).click();
   }
   await expect(sheet.getByRole('alert')).toContainText('workspace');
   await sheet.getByRole('button',{name:'Cancel'}).click();

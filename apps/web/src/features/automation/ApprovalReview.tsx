@@ -10,7 +10,11 @@ import {useOperation} from './useOperation';
 
 function ApprovalSchedule({rule}:{rule:Workflow['rule']}) {
   const {policy}=rule;
-  const cap=Math.min(policy.max_sends,rule.steps.length);
+  // First matching action wins. A step can send at most once, even if
+  // several conditions and its fallback would each allow an email.
+  const sendingSteps=rule.steps.filter(step=>step.otherwise.startsWith('send_') ||
+    step.clauses?.some(c=>c.then.startsWith('send_')));
+  const cap=Math.min(policy.max_sends,sendingSteps.length);
   return <div className="approval-schedule">
     <p><strong>Local times</strong> · {rule.timezone}</p>
     <ol aria-label="Reminder schedule" role="list">
@@ -34,7 +38,8 @@ function ApprovalSchedule({rule}:{rule:Workflow['rule']}) {
         </li>;
       })}
     </ol>
-    <p className="fine-print">Up to {cap} {cap===1?'email':'emails'} per invoice · At least {policy.min_spacing_hours} {policy.min_spacing_hours===1?'hour':'hours'} apart
+    <p className="fine-print">{cap===0?'No reminder emails':<>Up to {cap} {cap===1?'email':'emails'} per invoice</>}
+      {cap>1 && <> · At least {policy.min_spacing_hours} {policy.min_spacing_hours===1?'hour':'hours'} apart</>}
       {policy.business_days_only && ' · Weekdays only'}
       {policy.quiet_hours && ' · Quiet hours '+policy.quiet_hours.start+'–'+policy.quiet_hours.end}</p>
   </div>;

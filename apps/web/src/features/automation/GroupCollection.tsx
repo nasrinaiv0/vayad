@@ -8,10 +8,11 @@ import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {usePlanRequest} from '../../lib/planRequest';
 import {useWorkspaceData} from '../../lib/workspace';
 import {ACTIONS, COLLECTION_TIMING as timing, describeCondition} from './ruleModel';
+import {isCollectionRule} from './ruleValidation';
 import {ZONES} from './AutomationStudio';
 import {PreviewPanels, SCENARIOS, useWorkflowPreview, type Outcome, type Scenario} from './WorkflowPreview';
 import {MoreChoices, ScopePicker, type ChoiceSource, type LoadChoices} from './ScopePicker';
-import {appendChoices, choicePage, collectionPath, emptyOptions, emptyScope, isRule, loadOptions, matchLabel, memberships, message,
+import {appendChoices, choicePage, collectionPath, emptyOptions, emptyScope, loadOptions, matchLabel, memberships, message,
   type Membership, type Options, type Rule, type Scope, type TimedMatch, type Workflow} from './collection';
 import {ClientHistory, SavedWorkflows} from './WorkspaceControls';
 import {InvoiceForecast, Matches} from './Matches';
@@ -44,7 +45,7 @@ export function GroupCollection({owner}:{owner:string|null}) {
     const controller = new AbortController();
     const {signal} = controller;
     setError(''); setAccess('');
-    request(collectionPath+'/template',isRule,signal).then(rule => { if (!signal.aborted) setTemplate(rule); })
+    request(collectionPath+'/template',isCollectionRule,signal).then(rule => { if (!signal.aborted) setTemplate(rule); })
       .catch(() => { if (!signal.aborted) setError('Could not load the collection schedule.'); });
     if (owner) void memberships(owner,signal).then(rows => { if (!signal.aborted) setBusinesses(rows); })
       .catch(e => { if (!signal.aborted) setAccess(message(e)); });

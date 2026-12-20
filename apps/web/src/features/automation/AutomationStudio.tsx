@@ -1,12 +1,13 @@
 import {usePlanRequest} from '../../lib/planRequest';
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {ACTIONS, ANCHORS, conditionFor, presetFor, type Anchor, type RuleInput, type StepModel} from './ruleModel';
+import {conditionFor, presetFor, type RuleInput, type StepModel} from './ruleModel';
 import {RuleStep} from './RuleStep';
 import './automation.css';
 import {WorkflowPreview} from './WorkflowPreview';
 import {FlaskConical, Lock, Plus} from 'lucide-react';
 import {Badge, Icon, Toggle} from '../../components/ui/primitives';
-import {isAbort, isObject, isInt} from '../../lib/api';
+import {isCustomRule} from './ruleValidation';
+import {isAbort} from '../../lib/api';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 type Policy = NonNullable<RuleInput['policy']>;
@@ -14,20 +15,6 @@ type Policy = NonNullable<RuleInput['policy']>;
 export const ZONES = Array.from(new Set(['Asia/Manila', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney', 'Europe/London', 'America/New_York', 'America/Los_Angeles', 'UTC',
   Intl.DateTimeFormat().resolvedOptions().timeZone, ...(Intl.supportedValuesOf?.('timeZone') ?? [])]));
 
-const action = (name:unknown) => ACTIONS.some(a=>a.value===name);
-const validTime = (input:unknown) => typeof input === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(input);
-function isRule(v:unknown):v is RuleInput {
-  if (!isObject(v) || typeof v.name!=='string' || typeof v.timezone!=='string' ||
-      !Array.isArray(v.steps) || !v.steps.length || v.steps.length>12 ||
-      (v.policy!==undefined && !isObject(v.policy))) return false;
-  try { new Intl.DateTimeFormat('en',{timeZone:v.timezone}); } catch { return false; }
-  return v.steps.every(s=>isObject(s) && typeof s.name==='string' && isObject(s.schedule) &&
-    ANCHORS.includes(s.schedule.anchor as Anchor) && isInt(s.schedule.offset_days) &&
-    s.schedule.offset_days>=-60 && s.schedule.offset_days<=120 && validTime(s.schedule.local_time) &&
-    (s.otherwise===undefined || action(s.otherwise)) && s.profile_checkpoint==null &&
-    (s.clauses===undefined || (Array.isArray(s.clauses) && s.clauses.length<=6 &&
-      s.clauses.every(c=>isObject(c) && isObject(c.when) && action(c.then)))));
-}
 export function AutomationStudio() {
   const request = usePlanRequest();
   const [rule, setRule] = useState<{name: string; timezone: string; steps: StepModel[]; policy: Policy} | null>(null);
@@ -40,13 +27,13 @@ export function AutomationStudio() {
     if (rule) return;
     setLoadError('');
     const controller = new AbortController();
-    request('/api/v1/automation/example-rule', isRule, controller.signal).then(r => {
+    request('/api/v1/automation/example-rule', isCustomRule, controller.signal).then(r => {
       if (controller.signal.aborted) return;
       setExpanded(key.current);
       setRule({
-        name: r.name, timezone: r.timezone, policy: r.policy ?? {},
+        name: r.name, timezone: r.timezone, policy: r.policy,
       steps: r.steps.map(s => ({key: key.current++, name: s.name, anchor: s.schedule.anchor, offset: s.schedule.offset_days, time: s.schedule.local_time,
-        otherwise: s.otherwise ?? 'record_activity', clauses: (s.clauses ?? []).map(c => ({key: key.current++, preset: presetFor(c.when), then: c.then}))})),
+        otherwise: s.otherwise, clauses: (s.clauses ?? []).map(c => ({key: key.current++, preset: presetFor(c.when), then: c.then}))})),
       });
     }).catch((e: unknown) => { if (!controller.signal.aborted && !isAbort(e)) setLoadError(e instanceof Error ? e.message : 'Unavailable'); });
     return () => controller.abort();
