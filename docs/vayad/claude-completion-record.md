@@ -111,6 +111,10 @@ changes. Fixed in `e247809` and `66e2d37`:
 
 Evidence: `settings-ux.spec.ts` (5 regressions), updated `settings.spec.ts`, `header-navigation.spec.ts`.
 
+## 19 December 2026 · BILL1 · Play test verification
+
+Codex before commit on codex/play-sandbox-verification from 6814b31. [Google Play test purchase assessment](play-billing-sandbox.md) adds play_billing.py and a bounded HTTPS read in provider_http.py. Synthetic lifecycle tests cover monthly and annual plans, expiry, cancellation, grace, malformed responses and wrong account. 421 API tests passed with two warnings, 11 repository tests passed, strict mypy and Ruff passed. Independent review, real sandbox purchases, product configuration and store integration remain outstanding. No live entitlement or deployment.
+
 ## Visual acceptance
 
 Sweep at `ccac515` (dev server, synthetic data, `reducedMotion: reduce`): 13 screen families × 6 viewports
@@ -579,6 +583,10 @@ Evidence includes 374 Python API tests, 11 repository tests, TypeScript, web bui
 ## 17 December 2026 — Reversals and recipient verification
 
 The independent PR #34 recheck by Codex pr34_review found two additional defects in db7f02fc. Codex corrected stale sandbox recipient or sender readiness after failed lookups and stopped payment acknowledgments after refunds and disputes. Cases failed before each fix. With these changes 380 API tests, 11 group browser cases, TypeScript, Ruff and mypy passed. The independent reviewer accepted gated source integration with these changes. No live dispatch is authorized.
+
+## 20 December 2026 — restrict Play test verification
+
+Codex on 9d860ef. Independent review38 identified unguarded requests when environment details were missing and truncation at Google’s nanosecond boundaries. Both were reproduced locally with synthetic data. Guard the assessment and transport and compare each boundary at the first observable clock tick. Nine regression cases failed before the change. All 51 Play tests, mypy and Ruff passed.
 
 ## 20 December 2026 — mailbox readback rollback
 
