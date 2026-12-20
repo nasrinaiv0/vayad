@@ -6,6 +6,7 @@ export type RuleInput = components['schemas']['RuleDefinition-Input'];
 type Condition = NonNullable<RuleInput['steps'][number]['clauses']>[number]['when'];
 export type Action = components['schemas']['SimulatedStep']['action'];
 export type Anchor = components['schemas']['Schedule']['anchor'];
+export const COLLECTION_TIMING = ['3 days before','On the due date','7 days after','30 days after'] as const;
 
 export const ACTIONS: ReadonlyArray<{value: Action; label: string}> = [
   {value: 'send_invoice', label: 'Send the invoice'}, {value: 'send_reminder', label: 'Send a reminder'},
@@ -31,8 +32,18 @@ function canonical(value: unknown): string {
   if (isObject(value)) return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
   return JSON.stringify(value);
 }
+
+// Keep the short description tied to the *whole* saved condition. If the
+// checks change, describe each test in order instead of claiming the default.
+const collectionCondition=canonical({all:[
+  {fact:'payment_status',any_of:['unpaid','partially_paid']},
+  {fact:'reply_observed',equals:false},{fact:'disputed',equals:false},
+  {fact:'payment_pending',equals:false},{fact:'proof_pending',equals:false},
+]});
 export function describeCondition(condition: Condition):string {
-  const preset=PRESETS.find(p=>canonical(p.condition)===canonical(condition));
+  const key=canonical(condition);
+  if(key===collectionCondition)return 'Money is still owed, with no reply, dispute, pending payment or proof to check';
+  const preset=PRESETS.find(p=>canonical(p.condition)===key);
   if(preset)return preset.label;
   if('all' in condition && Array.isArray(condition.all))return condition.all.map(describeCondition).join(' and ');
   if('any' in condition && Array.isArray(condition.any))return '('+condition.any.map(describeCondition).join(' or ')+')';

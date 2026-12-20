@@ -1,7 +1,10 @@
 import {useEffect, useRef, useState} from 'react';
+import {ChevronDown} from 'lucide-react';
 import {ApiError} from '../../lib/api';
 import {formatDate, formatMinor} from '../../lib/format';
 import {Dialog} from '../../components/ui/Dialog';
+import {Icon} from '../../components/ui/primitives';
+import {COLLECTION_TIMING, describeCondition, labelFor} from './ruleModel';
 import type {Draft} from './GroupCollection';
 import {clientPage, memberships, collectionPath, completeScope, confirmsCommand, groupRequest, isCheckpoints, isList, isOverview, isWorkflow,
   message, metrics, workflows, missingChoices, type Options, type Checkpoint, type Choice, type Command, type Membership,
@@ -109,12 +112,45 @@ function Records({member,id,day}:{member:Membership;id:string;day:number|undefin
 }
 
 const instructions = {
-  activate:'Approve this saved revision for future sandbox schedules. Earlier assignments keep their original rules.',
+  activate:'These rules apply to new collections in the sandbox. No real emails will be sent.',
   pause:'Hold active assignments and future scheduling.',
   resume:'Resume the previously approved revision. Ambiguous or corrected assignments stay on hold.',
   stop:'Cancel jobs that have not been dispatched. Existing activity stays on record.',
 };
 type Action=Command['action'];
+
+function ApprovalSchedule({rule}:{rule:Workflow['rule']}) {
+  const {policy}=rule;
+  const cap=Math.min(policy.max_sends,rule.steps.length);
+  return <div className="approval-schedule">
+    <p><strong>Local times</strong> · {rule.timezone}</p>
+    <ol aria-label="Reminder schedule" role="list">
+      {rule.steps.map((step,index)=>{
+        const clauses=step.clauses??[];
+        const otherwise=labelFor(step.otherwise);
+        return <li key={index}>
+          <details>
+            <summary>
+              <time>{step.schedule.local_time}</time>
+              <span>{COLLECTION_TIMING[index]}<small>{clauses.length?labelFor(clauses[0]!.then):otherwise}
+                {clauses.length>1 && ' +'+(clauses.length-1)}</small></span>
+              <Icon as={ChevronDown} size={16}/>
+            </summary>
+            <div>
+              <strong>{step.name}</strong>
+              {clauses.map((clause,i)=><p key={i}>{i>0 && 'Next · '}{describeCondition(clause.when)} · <b>{labelFor(clause.then)}</b></p>)}
+              <p>{clauses.length?'Otherwise':'Every time'} · <b>{otherwise}</b></p>
+            </div>
+          </details>
+        </li>;
+      })}
+    </ol>
+    <p className="fine-print">Up to {cap} {cap===1?'email':'emails'} per invoice · At least {policy.min_spacing_hours} {policy.min_spacing_hours===1?'hour':'hours'} apart
+      {policy.business_days_only && ' · Weekdays only'}
+      {policy.quiet_hours && ' · Quiet hours '+policy.quiet_hours.start+'–'+policy.quiet_hours.end}</p>
+  </div>;
+}
+
 type WorkflowProps={
   optionsReady:boolean; options:Options; forecastReady:boolean; onBusy:(busy:boolean)=>void;
   member:Membership; draft:Draft; dirty:boolean; load:(record:Workflow|null)=>void;
@@ -222,19 +258,24 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
     {overview && <details><summary>Workspace activity</summary><dl className="facts">
       {(Object.keys(metrics) as Array<keyof Overview>).map(key=><div key={key}><dt>{metrics[key]}</dt><dd>{overview[key]}</dd></div>)}
     </dl></details>}
-    {command && <Dialog open title="Confirm sandbox change" busy={busy} onClose={()=>confirm(undefined)}>
+    {command && <Dialog open title={command.action==='activate'?'Review schedule':'Confirm sandbox change'} busy={busy} onClose={()=>confirm(undefined)}>
       <div className="form-stack"><p>{member.name} · {current?.name} · Saved v{command.expected_revision}</p>
         {command.action!=='activate' && <strong>Approved v{current?.active_revision}</strong>}
         <p>{instructions[command.action]}</p>
         {dirty && <p className="fine-print">Unsaved edits stay in this editor.</p>}
-        {command.action==='activate' && <dl className="facts">
-          <dt>Folders</dt><dd>{scope.all_folders?'All folders':names(options.folders,scope.folder_ids)}</dd>
-          <dt>Clients</dt><dd>{scope.all_clients?'All eligible clients':[names(options.clients,scope.client_ids),names(options.groups,scope.client_group_ids)].filter(Boolean).join(', ')}</dd>
-          <dt>Sender</dt><dd>{options.connections.find(c=>c.id===connection_id)?.name}</dd>
-        </dl>}
+        {command.action==='activate' && current && <>
+          <dl className="approval-scope">
+            <dt>Folders</dt><dd>{scope.all_folders?'All folders':names(options.folders,scope.folder_ids)}</dd>
+            <dt>Clients</dt><dd>{scope.all_clients?'All eligible clients':[names(options.clients,scope.client_ids),names(options.groups,scope.client_group_ids)].filter(Boolean).join(', ')}</dd>
+            <dt>Sender</dt><dd>{options.connections.find(c=>c.id===connection_id)?.name}</dd>
+          </dl>
+          <ApprovalSchedule rule={current.rule}/>
+        </>}
         {error && <p role="alert">{error}</p>}
-        <div className="button-row"><button className="button secondary" disabled={busy} onClick={()=>confirm(undefined)}>Cancel</button>
-          <button className="button primary" disabled={busy||!allowed(command.action)} onClick={()=>void execute()}>Confirm {command.action}</button></div>
+        <div className="button-row stretch"><button className="button secondary" disabled={busy} onClick={()=>confirm(undefined)}>Cancel</button>
+          <button className="button primary" disabled={busy||!allowed(command.action)} onClick={()=>void execute()}>
+            {command.action==='activate'?'Approve schedule':'Confirm '+command.action}
+          </button></div>
       </div>
     </Dialog>}
   </section>;

@@ -10,6 +10,22 @@
 .flow-preview { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); scroll-margin-top:12px; }
 .flow-preview > section { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
 .flow-preview summary { cursor:pointer; padding-block:12px; }
+.approval-scope { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 12px; font-size:.9rem; }
+.approval-scope dt, .approval-schedule small { color:var(--text-2); }
+.approval-scope dd { margin:0; text-align:end; }
+.approval-schedule { display:grid; gap:8px; font-size:.9rem; }
+.approval-schedule ol { margin:0; list-style:none; padding:4px 12px; background:var(--surface-2); border-radius:16px; }
+.approval-schedule summary {
+  cursor:pointer; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center;
+  padding-block:8px; min-height:48px; line-height:1.35; list-style:none;
+}
+.approval-schedule summary::-webkit-details-marker { display:none; }
+.approval-schedule time { color:var(--accent-text); font-variant-numeric:tabular-nums; font-weight:660; }
+.approval-schedule small { display:block; font-size:.82rem; }
+.approval-schedule summary svg { color:var(--muted); }
+.approval-schedule details[open] svg { transform:rotate(180deg); }
+.approval-schedule details > div { display:grid; gap:6px; padding:4px 0 12px; font-size:.86rem; color:var(--text-2); }
+.approval-schedule details b { font-weight:630; color:var(--text); }
 .flow-canvas {
   padding:clamp(12px,2.1vw,24px); border-radius:var(--radius-lg);
   background-color:var(--surface-2);

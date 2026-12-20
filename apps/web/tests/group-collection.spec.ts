@@ -227,6 +227,11 @@ const overview={active_workflows:1,paused_workflows:0,upcoming_jobs:3,due_jobs:0
 
 async function openWorkflow(page:Page,initial:'active'|'draft'='active') {
   const rule=await (await page.request.get('/api/v1/automation/group-collection/template')).json();
+  if(initial==='draft'){
+    rule.steps[1].schedule.local_time='13:30';
+    rule.steps[2].clauses.push({when:{fact:'disputed',equals:true},then:'request_review'});
+    rule.policy.max_sends=3;
+  }
   const record={id:owner,name:rule.name,revision:3,active_revision:initial==='draft'?null:2,status:initial as string};
   const commands:Array<{command_id:string;expected_revision:number;action:string;expected_status:string}>=[];
   await page.route('**/group-collection/workflows**',route=>{
@@ -292,8 +297,24 @@ test('approval requires the current forecast, then checks the exact revision ret
   expect(commands).toHaveLength(0);
   await preview.getByLabel('Due date').fill('2027-06-20');
   await expect(approve).toBeEnabled();
+  await page.setViewportSize({width:320,height:640});
   await approve.click();
-  await page.getByRole('button',{name:'Confirm activate'}).click();
+  const sheet=page.getByRole('dialog');
+  await expect(sheet).toContainText('Haven Coffee');
+  await expect(sheet).toContainText('Asia/Manila');
+  await expect(sheet).toContainText('Up to 3 emails per invoice');
+  const steps=sheet.getByRole('list',{name:'Reminder schedule'}).getByRole('listitem');
+  await expect(steps).toHaveCount(4);
+  await expect(steps.nth(1)).toContainText('13:30');
+  await expect(steps.nth(1)).toContainText('Send a due notice');
+  await steps.nth(2).locator('summary').click();
+  await expect(steps.nth(2)).toContainText('A payment is disputed');
+  await expect(steps.nth(2)).toContainText('Ask me to review');
+  await expect(steps.nth(2)).toContainText('Make a note');
+  await expect(steps.nth(2)).not.toContainText('is false');
+  expect(await sheet.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(commands).toHaveLength(0);
+  await sheet.getByRole('button',{name:'Approve schedule',exact:true}).click();
   await expect(controls).toContainText('Saved v3 · active · Approved v3');
   expect(commands).toHaveLength(1);
   expect(commands[0]).toMatchObject({action:'activate',expected_status:'draft',expected_revision:3});

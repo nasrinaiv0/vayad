@@ -7,7 +7,7 @@ import {Badge, ErrorState, Icon, Toggle} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {usePlanRequest} from '../../lib/planRequest';
 import {useWorkspaceData} from '../../lib/workspace';
-import {ACTIONS, describeCondition} from './ruleModel';
+import {ACTIONS, COLLECTION_TIMING as timing, describeCondition} from './ruleModel';
 import {ZONES} from './AutomationStudio';
 import {PreviewPanels, SCENARIOS, useWorkflowPreview, type Outcome, type Scenario} from './WorkflowPreview';
 import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, matchLabel, memberships, message, missingChoices,
@@ -17,7 +17,6 @@ import {InvoiceForecast, Matches} from './Matches';
 
 export type Draft = {rule:Rule; scope:Scope; connection_id:string|null};
 type Node = {title:string; hint:string; icon:LucideIcon; kind:'folders'|'schedule'|'clients'|'send'|'decision'|'records'|'finish'|'sms'; index?:number; clientIntent?:ClientIntent; recipient?:Recipient|undefined};
-const timing = ['3 days before','On the due date','7 days after','30 days after'];
 
 export function GroupCollection({owner}:{owner:string|null}) {
   const request = usePlanRequest();
@@ -275,7 +274,7 @@ function NodeEditor({item,draft,options,member,close,save,testUnpaid}:{
         {(item.kind==='send' || item.kind==='schedule') && step && <>
           <label className="field">Reminder name<input required maxLength={80} pattern=".*\S.*" value={step.name} onChange={e=>setStep({name:e.target.value})}/></label>
           {item.kind==='send' && <>
-            <p>{timing[index]} · {rule.timezone}. Payment stops reminders.</p>
+            <p>{timing[index]} · {rule.timezone}. Full payment stops reminders.</p>
             <label className="field">Local time<input required type="time" value={step.schedule.local_time} onChange={e=>setStep({schedule:{...step.schedule,local_time:e.target.value}})}/></label>
           </>}
           {step.clauses?.map((clause,n)=><label className="field" key={n}>{describeCondition(clause.when)}
