@@ -147,51 +147,83 @@ export async function memberships(owner:string, signal:AbortSignal):Promise<Memb
   });
 }
 
-export async function clientPage(member:Membership, offset:number, signal:AbortSignal) {
-  if (!workspace) throw new ApiError('Unavailable',503);
-  const token=await assertPersonalSession(member.owner,signal);
-  const {data,error}=await workspace.from('workspace_clients').select('id,name').eq('workspace_id',member.id)
-    .setHeader('Authorization','Bearer '+token).order('name').order('id').range(offset,offset+100).abortSignal(signal);
-  await assertPersonalSession(member.owner,signal);
-  if (error || !data || !data.every(row=>isUuid(row.id) && typeof row.name==='string')) throw new ApiError('Unavailable',503);
-  return {items:data.slice(0,100),more:data.length>100};
-}
-
-export type Options = {folders:Choice[]; groups:Choice[]; clients:Choice[]; connections:Choice[]};
-export const emptyOptions:Options = {folders:[],groups:[],clients:[],connections:[]};
+const choiceTables={
+  folders:'invoice_folders',groups:'collection_client_groups',clients:'workspace_clients',connections:'email_connections',
+} as const;
+export type ChoiceKind = keyof typeof choiceTables;
+type Page = {items:Choice[];next:number|null};
+export type Options = Record<ChoiceKind,Choice[]> & {next:Partial<Record<ChoiceKind,number>>};
+export const emptyOptions:Options = {folders:[],groups:[],clients:[],connections:[],next:{}};
 export const missingChoices = (choices:Choice[], ids:string[]=[]) =>
   ids.filter(id=>!choices.some(choice=>choice.id===id));
 
-export async function loadOptions(member:Membership, signal:AbortSignal, sandbox:boolean, selected:Scope,
-  sender:string|null, mode:'editor'|'selected'='editor'):Promise<Options> {
-  const client = workspace;
-  if (!client) throw new ApiError('Unavailable',503);
-  const token=await assertPersonalSession(member.owner, signal);
-  const read = async (table:string, selectedIds:string[]=[]) => {
-    const mail = table === 'email_connections';
-    const fetchNames=async (ids?:string[])=>{
-      const query = client.from(table).select(mail ? 'id,name:sender' : 'id,name').eq('workspace_id',member.id)
-        .setHeader('Authorization','Bearer '+token);
-      if (mail) query.eq('provider','fake').eq('status','connected');
-      if (ids) query.in('id',ids);
-      const {data,error} = await query.order(mail?'sender':'name').order('id').limit(100).abortSignal(signal);
-      if (error || !data) throw new ApiError('Unavailable',503);
-      return data.flatMap((r:unknown) => isObject(r) && isUuid(r.id) && typeof r.name === 'string' && r.name.trim()
-        && (!ids || ids.includes(r.id)) ? [{id:r.id,name:r.name}] : []);
-    };
-    const rows:Choice[]=mode==='selected'?[]:await fetchNames();
-    // Saved scopes can refer to records beyond the first page. Keep the workspace and sender filters.
-    const missing=missingChoices(rows,selectedIds);
-    for(let n=0;n<missing.length;n+=25) rows.push(...await fetchNames(missing.slice(n,n+25)));
+const pageSize=100;
+// One stable ordering for the editor, activity and approval sheets. A name
+// is never a cursor or part of the request. Exact lookups use the same scope.
+async function readChoices(member:Membership,token:string,kind:ChoiceKind,signal:AbortSignal,
+  selection:number|string[]):Promise<Page> {
+  if (!workspace) throw new ApiError('Unavailable',503);
+  const mail=kind==='connections';
+  if(mail && !member.manage)throw new ApiError('Unavailable',403);
+  const query=workspace.from(choiceTables[kind]).select(mail?'id,name:sender':'id,name').eq('workspace_id',member.id)
+    .setHeader('Authorization','Bearer '+token);
+  if(mail)query.eq('provider','fake').eq('status','connected');
+  if(typeof selection==='number')query.range(selection,selection+pageSize);
+  else query.in('id',selection);
+  const {data,error}=await query.order(mail?'sender':'name').order('id').abortSignal(signal);
+  if(error||!data)throw new ApiError('Unavailable',503);
+  const items=data.slice(0,pageSize).flatMap((r:unknown)=>
+    isObject(r) && isUuid(r.id) && typeof r.name==='string' && r.name.trim() &&
+    (typeof selection==='number'||selection.includes(r.id))?[{id:r.id,name:r.name}]:[]);
+  return {items,next:typeof selection==='number' && data.length>pageSize?selection+pageSize:null};
+}
+
+export async function choicePage(member:Membership,kind:ChoiceKind,offset:number,signal:AbortSignal) {
+  const token=await assertPersonalSession(member.owner,signal);
+  const page=await readChoices(member,token,kind,signal,offset);
+  await assertPersonalSession(member.owner,signal);
+  return page;
+}
+
+// Later pages can overlap when a name changes or a selected ID was fetched
+// separately. Keep the original order and at most one entry for each ID.
+export function mergeChoices(previous:Choice[],items:Choice[]) {
+  const byId=new Map(previous.map(item=>[item.id,item]));
+  for(const item of items)byId.set(item.id,item);
+  return [...byId.values()];
+}
+
+export function appendChoices(options:Options,kind:ChoiceKind,page:Page):Options {
+  const next={...options.next};
+  if(page.next===null)delete next[kind];
+  else next[kind]=page.next;
+  return {...options,[kind]:mergeChoices(options[kind],page.items),next};
+}
+
+export async function loadOptions(member:Membership,signal:AbortSignal,sandbox:boolean,selected:Scope,
+  sender:string|null,mode:'editor'|'selected'='editor'):Promise<Options> {
+  const token=await assertPersonalSession(member.owner,signal);
+  const next:Options['next']={};
+  const read=async (kind:ChoiceKind,ids:string[]=[])=>{
+    let rows:Choice[]=[];
+    if(mode==='editor'){
+      const page=await readChoices(member,token,kind,signal,0);
+      rows=page.items;
+      if(page.next!==null)next[kind]=page.next;
+    }
+    const missing=missingChoices(rows,ids);
+    for(let n=0;n<missing.length;n+=25){
+      const page=await readChoices(member,token,kind,signal,missing.slice(n,n+25));
+      rows=mergeChoices(rows,page.items);
+    }
     return rows;
   };
-  const [folders,groups,clients,connections] = await Promise.all([
-    read('invoice_folders',selected.folder_ids),read('collection_client_groups',selected.client_group_ids),
-    read('workspace_clients',selected.client_ids),
-    sandbox && member.manage ? read('email_connections',sender?[sender]:[]) : [],
+  const [folders,groups,clients,connections]=await Promise.all([
+    read('folders',selected.folder_ids),read('groups',selected.client_group_ids),read('clients',selected.client_ids),
+    sandbox && member.manage?read('connections',sender?[sender]:[]):[],
   ]);
   await assertPersonalSession(member.owner,signal);
-  return {folders,groups,clients,connections};
+  return {folders,groups,clients,connections,next};
 }
 
 export function message(error:unknown):string {

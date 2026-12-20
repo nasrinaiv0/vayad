@@ -10,8 +10,9 @@ import {useWorkspaceData} from '../../lib/workspace';
 import {ACTIONS, COLLECTION_TIMING as timing, describeCondition} from './ruleModel';
 import {ZONES} from './AutomationStudio';
 import {PreviewPanels, SCENARIOS, useWorkflowPreview, type Outcome, type Scenario} from './WorkflowPreview';
-import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, matchLabel, memberships, message, missingChoices,
-  type Choice, type Membership, type Options, type Rule, type Scope, type TimedMatch, type Workflow} from './collection';
+import {MoreChoices, ScopePicker, type ChoiceSource, type LoadChoices} from './ScopePicker';
+import {appendChoices, choicePage, collectionPath, emptyOptions, emptyScope, isRule, loadOptions, matchLabel, memberships, message,
+  type Membership, type Options, type Rule, type Scope, type TimedMatch, type Workflow} from './collection';
 import {ClientHistory, SavedWorkflows} from './WorkspaceControls';
 import {InvoiceForecast, Matches} from './Matches';
 
@@ -79,6 +80,17 @@ function Editor({template,member,sandbox,businesses,switchBusiness}:{
     resolved.attempt===attempt && resolved.sandbox===sandbox && !failure;
   const options=optionsReady ? resolved.options : emptyOptions;
   const writable = !member || member.manage;
+  const loadChoices:LoadChoices=async(kind,signal)=>{
+    const offset=options.next[kind];
+    if(!member || !optionsReady || offset===undefined)return;
+    const page=await choicePage(member,kind,offset,signal);
+    if(signal.aborted)return;
+    setResolved(old=>{
+      if(!old || old.member!==member || old.selection!==savedSelection || old.attempt!==attempt ||
+        old.sandbox!==sandbox || old.options.next[kind]!==offset)return old;
+      return {...old,options:appendChoices(old.options,kind,page)};
+    });
+  };
   const [saving,setSaving] = useState(false);
   const {rule,scope} = draft;
   const preview = useWorkflowPreview(rule);
@@ -209,7 +221,7 @@ function Editor({template,member,sandbox,businesses,switchBusiness}:{
       preview.selectScenario(scenario);
       setTesting(undefined);
     }}/>}
-    {editing && <NodeEditor item={editing} draft={draft} options={options} member={member}
+    {editing && <NodeEditor item={editing} draft={draft} source={{options,loadChoices}} member={member}
       close={()=>edit(undefined)} save={change} testUnpaid={editing.index===3 && (match || preview.test.value!=='unpaid')
         ?()=>{clearMatch();preview.selectScenario('unpaid');edit(undefined);}:undefined}/>}
   </div>;
@@ -241,24 +253,13 @@ function OutcomeTest({path,scenario,close,apply}:{
   </Dialog>;
 }
 
-function Selector({label,choices,selected,change}:{label:string;choices:Choice[];selected:string[];change:(ids:string[])=>void}) {
-  const unavailable=missingChoices(choices,selected);
-  if (!choices.length && !unavailable.length) return <p className="fine-print">No {label.toLowerCase()} available here.</p>;
-  return <fieldset className="scope-list"><legend>{label}</legend>
-    {unavailable.map(id=><label key={id}><input type="checkbox" checked
-      onChange={()=>change(selected.filter(key=>key!==id))}/>Unavailable · {id.slice(-8)}</label>)}
-    {choices.map(c=><label key={c.id}><input type="checkbox" checked={selected.includes(c.id)}
-      disabled={selected.length>=100 && !selected.includes(c.id)}
-      onChange={e=>change(e.target.checked?[...selected,c.id]:selected.filter(id=>id!==c.id))}/>{c.name}</label>)}
-  </fieldset>;
-}
-
-function NodeEditor({item,draft,options,member,close,save,testUnpaid}:{
-  item:Node;draft:Draft;options:Options;member:Membership|undefined;close:()=>void;save:(next:Draft)=>void;
+function NodeEditor({item,draft,source,member,close,save,testUnpaid}:{
+  item:Node;draft:Draft;source:ChoiceSource;member:Membership|undefined;close:()=>void;save:(next:Draft)=>void;
   testUnpaid:(()=>void)|undefined;
 }) {
+  const {options}=source;
   const [value,setValue] = useState<Draft>(()=> item.clientIntent==='all' && (!member || member.manage) ?
-    {...draft,scope:{...draft.scope,all_clients:true,client_ids:[],client_group_ids:[]}} : draft);
+    {...draft,scope:{...draft.scope,all_clients:true}} : draft);
   const {rule,scope} = value;
   const index = item.index ?? 0;
   const step = rule.steps[index];
@@ -270,15 +271,25 @@ function NodeEditor({item,draft,options,member,close,save,testUnpaid}:{
   const recipient = item.recipient;
   const recipientKey = recipient?.group ? 'client_group_ids' : 'client_ids';
   const included = scope[recipientKey] ?? [];
-  const people = <Selector label="Clients" choices={options.clients} selected={scope.client_ids??[]} change={client_ids=>select({client_ids})}/>;
-  const groups = <Selector label="Client groups" choices={options.groups} selected={scope.client_group_ids??[]} change={client_group_ids=>select({client_group_ids})}/>;
+  const people = <ScopePicker kind="clients" source={source} selected={scope.client_ids??[]} change={client_ids=>select({client_ids})}/>;
+  const groups = <ScopePicker kind="groups" source={source} selected={scope.client_group_ids??[]} change={client_group_ids=>select({client_group_ids})}/>;
+  // Keep individual choices while All is checked so an accidental toggle
+  // can be undone. Only send a single, unambiguous scope to the server.
+  const apply=()=>{
+    if(!editable)return;
+    const next={...scope};
+    if(scope.all_clients){next.client_ids=[];next.client_group_ids=[];}
+    if(scope.all_folders)next.folder_ids=[];
+    save({...value,scope:next});
+    close();
+  };
   return <Dialog open title={item.title} onClose={close} size="md">
-    <form className="form-stack" onSubmit={e=>{e.preventDefault(); if (editable) {save(value);close();}}}>
+    <form className="form-stack" onSubmit={e=>{e.preventDefault(); apply();}}>
       <fieldset className="node-fields" disabled={!editable && item.kind !== 'records'}>
         {item.kind==='folders' && <>
           <p>Select folders with issued invoices.</p>
-          <label><input type="checkbox" checked={scope.all_folders} onChange={e=>select({all_folders:e.target.checked,folder_ids:[]})}/> All folders</label>
-          {!scope.all_folders && <Selector label="Folders" choices={options.folders} selected={scope.folder_ids??[]} change={folder_ids=>select({folder_ids})}/>}
+          <label><input type="checkbox" checked={scope.all_folders} onChange={e=>select({all_folders:e.target.checked})}/> All folders</label>
+          {!scope.all_folders && <ScopePicker kind="folders" source={source} selected={scope.folder_ids??[]} change={folder_ids=>select({folder_ids})}/>}
         </>}
         {item.kind==='clients' && recipient && <>
           <p>Choose whether to include this {recipient.group?'group':'client'} in this workflow.</p>
@@ -291,7 +302,7 @@ function NodeEditor({item,draft,options,member,close,save,testUnpaid}:{
         {item.kind==='clients' && !recipient && <>
           <p>{item.clientIntent==='groups' ? 'Select groups to include their clients. Each invoice is counted once.' :
             'Choose who to include. Each invoice is counted once.'}</p>
-          <label><input type="checkbox" checked={scope.all_clients} onChange={e=>select({all_clients:e.target.checked,client_ids:[],client_group_ids:[]})}/> All eligible clients</label>
+          <label><input type="checkbox" checked={scope.all_clients} onChange={e=>select({all_clients:e.target.checked})}/> All eligible clients</label>
           {!scope.all_clients && <>
             {item.clientIntent==='groups' ? groups : people}
             {item.clientIntent==='groups' ? people : groups}
@@ -324,13 +335,14 @@ function NodeEditor({item,draft,options,member,close,save,testUnpaid}:{
               <option value={value.connection_id} disabled>Unavailable sender</option>}
             <option value="">No connected sender</option>{options.connections.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
           </select></label>}
+          <MoreChoices kind="connections" source={source}/>
         </>}
         {item.kind==='decision' && <>
           <p>Verified full payment ends collection. A recorded reply, dispute or pending proof needs review. A payment claim alone cannot settle an invoice. Partial payments reduce the outstanding amount.</p>
           <label className="field">Maximum sends, including courtesy<input type="number" min={1} max={10} required value={rule.policy.max_sends} onChange={e=>setRule({policy:{...rule.policy,max_sends:Number(e.target.value)}})}/></label>
           <p className="fine-print">Payment and reply checks are enforced by the service. Use Custom rules for additional conditions.</p>
         </>}
-        {item.kind==='records' && (member?<ClientHistory member={member} clients={options.clients} day={index}/>:
+        {item.kind==='records' && (member?<><ClientHistory member={member} clients={options.clients} day={index}/><MoreChoices kind="clients" source={source}/></>:
           <p>Sign in to a business workspace to see day {index} records. A missing reply does not confirm email delivery.</p>)}
         {item.kind==='finish' && <p>Verified settlement closes the balance. A reply goes to review while an amount remains unpaid. Delivery, payments and collection history stay separate.</p>}
         {item.kind==='sms' && <><p>The courtesy message is excluded. Attempts fall on the due date, day 7 and day 30. Owner SMS requires a verified phone, confirmed policy and an approved provider.</p><Toggle label="Notify by SMS" checked={false} disabled onChange={()=>undefined}/></>}

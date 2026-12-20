@@ -103,6 +103,85 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
   await expect(page.getByRole('heading',{name:'My local edit'})).toHaveCount(0);
 });
 
+test('choose folders, clients and groups past the first page without losing earlier choices',async({page})=>{
+  await page.setViewportSize({width:360,height:740});
+  let scope:unknown;
+  await page.route('**/group-collection/preview',route=>{
+    scope=route.request().postDataJSON();
+    return route.fulfill({json:{items:[],next_after:null}});
+  });
+  await page.route('**/group-collection/workflows**',route=>
+    route.fulfill({json:route.request().url().endsWith('/overview')?overview:{items:[],next_after:null}}));
+  await setup(page,'owner',true);
+  const workspaceField=page.getByLabel('Business workspace',{exact:true});
+  await workspaceField.selectOption('');
+  const lists:Record<string,{name:string;id:string}>={
+    workspace_clients:{name:'Zoë Wren',id:client},
+    invoice_folders:{name:'Winter invoices',id:owner},
+    collection_client_groups:{name:'Wholesale',id:connection},
+  };
+  const earlier=Array.from({length:100},(_,i)=>({
+    id:'99999999-9999-4999-8999-'+String(i).padStart(12,'0'),name:'Account '+(i+1),
+  }));
+  let retry=true;
+  await page.route('https://vayad-fixture.supabase.co/rest/v1/**',route=>{
+    const url=new URL(route.request().url());
+    const item=lists[url.pathname.split('/').pop()!];
+    if(!item)return route.fallback();
+    expect(url.searchParams.get('workspace_id')).toBe('eq.'+workspace);
+    expect(route.request().headers().authorization).toBe('Bearer '+token);
+    expect(url.searchParams.get('order')).toBe('name.asc,id.asc');
+    const start=Number(url.searchParams.get('offset'));
+    if(start && item.id===client && retry){
+      retry=false;
+      return route.fulfill({status:400,json:{}});
+    }
+    // A row can move between requests. Keep its selection and render it once.
+    return route.fulfill({json:start?[earlier[99],item]:[...earlier,item]});
+  });
+  await workspaceField.selectOption(workspace);
+  const dialog=page.getByRole('dialog');
+  const save=dialog.getByRole('button',{name:'Save changes'});
+  await page.getByRole('button',{name:/Invoice folders/}).click();
+  await expect(dialog.getByRole('searchbox',{name:'Search folders'})).toBeVisible();
+  await dialog.getByRole('button',{name:'Load more folders'}).click();
+  await dialog.getByLabel('Winter invoices',{exact:true}).check();
+  await dialog.getByLabel('All folders',{exact:true}).check();
+  await dialog.getByLabel('All folders',{exact:true}).uncheck();
+  await expect(dialog.getByLabel('Winter invoices',{exact:true})).toBeChecked();
+  await save.click();
+  await page.getByRole('button',{name:/Choose clients/}).click();
+  const clients=dialog.getByRole('group',{name:'Clients',exact:true});
+  await expect(save).toBeInViewport({ratio:1});
+  await clients.getByLabel('Account 100',{exact:true}).check();
+  const search=clients.getByRole('searchbox');
+  await search.fill('zoe');
+  await search.press('Enter');
+  await expect(dialog).toBeVisible();
+  await expect(clients.getByText(/No match/)).toBeVisible();
+  const more=clients.getByRole('button',{name:'Load more clients'});
+  await more.click();
+  await expect(clients.getByRole('alert')).toBeVisible();
+  await more.click();
+  await clients.getByLabel('Zoë Wren').check();
+  await search.clear();
+  await expect(clients.getByLabel('Account 100',{exact:true})).toBeChecked();
+  await expect(more).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Load more client groups'}).click();
+  await dialog.getByLabel('Wholesale',{exact:true}).check();
+  await dialog.getByLabel('All eligible clients').check();
+  await dialog.getByLabel('All eligible clients').uncheck();
+  await expect(clients.getByLabel('Zoë Wren')).toBeChecked();
+  await expect(dialog.getByLabel('Wholesale',{exact:true})).toBeChecked();
+  expect(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+  await save.click();
+  await expect(page.locator('.collection-map')).toContainText('Zoë Wren');
+  await page.getByRole('button',{name:'Preview matches'}).click();
+  await expect(page.getByText('No matching invoices.')).toBeVisible();
+  expect(scope).toMatchObject({all_clients:false,all_folders:false,folder_ids:[owner],
+    client_ids:[earlier[99]!.id,client],client_group_ids:[connection]});
+});
+
 test('a matched invoice can be inspected and traced without writing or reusing stale evidence',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   // A label below the map must stay in the scrolling list. A second page

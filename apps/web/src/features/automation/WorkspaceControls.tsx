@@ -7,7 +7,7 @@ import {Icon} from '../../components/ui/primitives';
 import {useOperation} from './useOperation';
 import {ApprovalDetails,ApprovalReview} from './ApprovalReview';
 import type {Draft} from './GroupCollection';
-import {clientPage, memberships, collectionPath, completeScope, confirmsCommand, groupRequest, isCheckpoints, isList, isOverview, isWorkflow,
+import {choicePage, mergeChoices, memberships, collectionPath, completeScope, confirmsCommand, groupRequest, isCheckpoints, isList, isOverview, isWorkflow,
   message, metrics, workflows, missingScope, type Options, type Checkpoint, type Choice, type Command, type Membership,
   type Overview, type Summary, type Workflow} from './collection';
 
@@ -31,19 +31,20 @@ export function BusinessActivity({owner}:{owner:string}) {
 
 function BusinessClients({member}:{member:Membership}) {
   const [rows,setRows]=useState<Choice[]>([]);
-  const [more,setMore]=useState(false);
+  const [next,setNext]=useState<number|null>(0);
   const {error,busy,run}=useOperation();
   const fetchClients=(offset:number)=>run(async signal=>{
-    const page=await clientPage(member,offset,signal);
-    setRows(old=>[...old.slice(0,offset),...page.items]);
-    setMore(page.more);
+    const page=await choicePage(member,'clients',offset,signal);
+    if(signal.aborted)return;
+    setRows(old=>mergeChoices(offset?old:[],page.items));
+    setNext(page.next);
   });
   useEffect(()=>{void fetchClients(0);},[member]);
   return <>
     {busy && <p role="status">Loading clients…</p>}
-    {error && <p role="alert">{error} <button className="link-button" onClick={()=>void fetchClients(rows.length)}>Retry</button></p>}
+    {error && <p role="alert">{error} <button className="link-button" onClick={()=>void fetchClients(next??0)}>Retry</button></p>}
     {!busy && !error && !rows.length && <p>No clients found in this workspace.</p>}
-    {more && !error && <button className="link-button" disabled={busy} onClick={()=>void fetchClients(rows.length)}>Load more clients</button>}
+    {!!next && !error && <button className="link-button" disabled={busy} onClick={()=>void fetchClients(next)}>Load more clients</button>}
     {!!rows.length && <ClientHistory member={member} clients={rows}/>}
   </>;
 }
