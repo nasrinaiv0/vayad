@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from psycopg import Connection, Error, OperationalError
+from psycopg.pq import TransactionStatus
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from .auth import VerifiedPrincipal
@@ -118,12 +119,13 @@ class MailCredentialKeys:
         return AESGCM(key)
 
 
-def install_mail_credentials(
+def install_in_mail_transaction(
     db: Connection[tuple[object, ...]], *, principal: VerifiedPrincipal, connection: MailConnection,
     keys: MailCredentialKeys, tokens: MailTokens,
 ) -> bool:
-    """Install for an existing connection after one-time OAuth and mailbox identity verification."""
-    require_idle_connection(db)
+    """Require finish_connection's transaction so a failed install rolls back preparation."""
+    if not db.autocommit or db.info.transaction_status != TransactionStatus.INTRANS:
+        raise MailCredentialUnavailable("Mail installation requires an active transaction")
     if principal.role not in ("owner", "admin") or principal.session_id is None:
         raise MailCredentialUnavailable("Mail credentials unavailable")
     try:
@@ -131,12 +133,9 @@ def install_mail_credentials(
             raise MailCredentialUnavailable("Mail credentials unavailable")
         args = (connection.workspace, UUID(principal.subject), UUID(principal.session_id),
                 principal.assurance, *connection.binding[1:], keys.seal(connection, tokens), tokens.expires_at)
-        with db.transaction():
-            db.execute("set local role vayad_mail_oauth")
-            db.execute("set local statement_timeout = '5s'")
-            row = db.execute(
-                "select vayad_private.install_mail_credential(%s,%s,%s,%s,%s,%s,%s,%s,%s)", args,
-            ).fetchone()
+        row = db.execute(
+            "select vayad_private.install_mail_credential(%s,%s,%s,%s,%s,%s,%s,%s,%s)", args,
+        ).fetchone()
     except (Error, ValueError):
         raise MailCredentialUnavailable("Mail credentials unavailable") from None
     return row == (True,)

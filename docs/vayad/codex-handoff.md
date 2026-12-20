@@ -126,6 +126,10 @@ Use the [frontend requirements](claude-execution-handoff.md) with the current wo
 - **8 Dec:** queue created. CX1 (Premium billing), CX2 (assistant privacy) and CX4 (design collection review)
   added. The later Codex slice restricted the model request to static help and kept activation gated.
 
+## 19 December 2026 · MAIL1 · reconnect recovery
+
+Codex on codex/atomic-mail-reconnect from 6814b31, before commit. [Mail safety](mail-reconnect-safety.md) records the failed PostgreSQL and identity tests, atomic repair, proof and remaining provider requirements. 387 API tests passed, strict mypy and Ruff passed. No change to scopes, deployments or live delivery. Independent review pending.
+
 ## Group workflow contract — 2026-12-09
 
 Codex owns the durable workflow, overview and isolated discovery on PR #24.
@@ -351,14 +355,6 @@ reserved content area.
 
 Codex reconciled PR #32 with #33, including weather, account limits, draft clearing and explicit subscription checks. Preserve legacy link targets, privacy access and disabled sending. Review the PR check results before source merge. Native visual acceptance and production promotion remain separate.
 
-## 17 December 2026 — PR #34 access, delivery and archive checks
-
-Codex owns the final CI and merge for PR #34, integrating Settings from #32. The related paths are services/api/auth.py, automation.py, collection_decisions.py, collection_worker.py, engine.py, apps/web/src/features/automation and invoices, Apple Core, TemplatesView and InvoicesView. The active group tests in supabase/tests now exercise the restricted runner after the migration installing the plan guard. No migration was edited. Verify an approved backup, real restored rehearsal, account and device builds before any hosted rollout. Independent implementation review remains separate from owner, legal and platform approval.
-
-## 17 December 2026 — Reversals and recipient verification
-
-The approved selection must match the latest lookup for its workspace, revision and sandbox. Changes are in GroupCollection, WorkspaceControls and engine.py. Recheck exact-head CI on PR #34. Preserve verified identity, worker grants, device testing and separate rollout approvals.
-
 ## 19 December · DB1–DB3 checkpoint
 
 Before commit on codex/reconcile-release-safety. Codex extended the SQL preflight and checksum coverage, added quota row identity, corrected the pending Settings proposal and exercised active, revoked, Free and expired access after it. PostgreSQL 17.12 synthetic clean and 019 restore passed, as did the legacy 009 path using the local socket option. 12 unittest cases and immutable SQL checks passed. See [database evidence](database-reconciliation.md) and [open work](feature-completion-matrix.md). No hosted SQL changes, activation, UI change or independent review. Next verify missed-date review, auth recovery and release controls.
@@ -374,3 +370,15 @@ Codex on #35 ccce670. Protect the existing personal download in Settings after s
 ## 20 December 2026 — preserve personal access and today’s invoices
 
 Settings must preserve bounded authenticated personal export regardless of plan or optional paging. Never expose account downloads in local mode. Verify effective grants, release contracts, representative lock and scan costs, quota table rewrite and recovery with an approved backup before a hosted upgrade.
+
+## 17 December 2026 — PR #34 access, delivery and archive checks
+
+Codex owns the final CI and merge for PR #34, integrating Settings from #32. The related paths are services/api/auth.py, automation.py, collection_decisions.py, collection_worker.py, engine.py, apps/web/src/features/automation and invoices, Apple Core, TemplatesView and InvoicesView. The active group tests in supabase/tests now exercise the restricted runner after the migration installing the plan guard. No migration was edited. Verify an approved backup, real restored rehearsal, account and device builds before any hosted rollout. Independent implementation review remains separate from owner, legal and platform approval.
+
+## 17 December 2026 — Reversals and recipient verification
+
+The approved selection must match the latest lookup for its workspace, revision and sandbox. Changes are in GroupCollection, WorkspaceControls and engine.py. Recheck exact-head CI on PR #34. Preserve verified identity, worker grants, device testing and separate rollout approvals.
+
+## 20 December 2026 — mailbox readback rollback
+
+Preserve atomic mail replacement including the final read. Require stable sender binding, verified Microsoft identity, revocation and provider validation before any activation. The synthetic rollback test is source evidence only.

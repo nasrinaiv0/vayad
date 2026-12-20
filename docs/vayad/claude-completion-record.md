@@ -155,6 +155,10 @@ Composites stay private (they contain the originals). Largest coarse differences
 template preview and library in dark (the runtime shows light paper previews), invoice detail in dark, share
 panel. These are triage scores, not acceptance; screen-by-screen visual sign-off remains with the reviewer.
 
+## 19 December 2026 · MAIL1 · reconnect recovery
+
+Codex on codex/atomic-mail-reconnect from 6814b31, before commit. [Mail safety](mail-reconnect-safety.md) records the failed PostgreSQL and identity tests, atomic repair, proof and remaining provider requirements. 387 API tests passed, strict mypy and Ruff passed. No change to scopes, deployments or live delivery. Independent review pending.
+
 ## Independent review
 
 A separate Claude Opus 5.5 reviewer session (not the author) reviewed `3675123..339f561` with runtime checks.
@@ -564,18 +568,6 @@ Codex reviewed PR #34 at a296136 after Settings merged. Its CI found one large-t
 
 With this change 362 API tests, 11 repository tests, Ruff, mypy and five focused browser tests passed. Disposable PostgreSQL 17 passed subscription access, archive and collection plan guard checks on a new database and a restored synthetic 019 baseline. No customer data or hosted schema changes were involved. The remaining review covers archived revisions, Apple catalog parity, CI and the combined candidate.
 
-## 17 December 2026 — PR #34 access, delivery and archive checks
-
-Codex reconciled PR #34 at a296136 with main 42f4fd7. The web and Apple draft lists can reach older records. Earlier revisions open as separate copies on web. Conflicting archive writes reload the authoritative folder. Apple displays Standard and the eight current design previews. The public catalog remains readable during identity outages. Protected paths distinguish an unavailable verifier (503 with Retry-After) from a rejected session (401).
-
-Independent Codex review sessions access_branch_review and pr34_review identified stale delivery and approval details, missed or late schedules, unreachable contacts, older archive pages and hidden recipients. Codex added regression tests and corrected the guards, preview and approval flows. The group confirmation lists the scope and sender and prevents approving unresolved choices. The eligibility worker never sends external email. The in-memory dispatch checks use synthetic providers.
-
-Evidence includes 374 Python API tests, 11 repository tests, TypeScript, web build, Ruff, mypy, contract regeneration, pose checks and Swift syntax. Swift decoded the current service collection in an isolated Foundation harness. Disposable PostgreSQL 17 passed the three plan and archive suites on a clean database and restored synthetic 019. Freshly upgraded worker RPCs passed concurrent discovery, command replay, manager reassignment, folder changes and lifecycle checks. Hosted data, store signing, real mail and deployment are outside this checkpoint. See the PR for the exact head and CI status.
-
-## 17 December 2026 — Reversals and recipient verification
-
-The independent PR #34 recheck by Codex pr34_review found two additional defects in db7f02fc. Codex corrected stale sandbox recipient or sender readiness after failed lookups and stopped payment acknowledgments after refunds and disputes. Cases failed before each fix. With these changes 380 API tests, 11 group browser cases, TypeScript, Ruff and mypy passed. The independent reviewer accepted gated source integration with these changes. No live dispatch is authorized.
-
 ## 19 December · DB1–DB3 checkpoint
 
 Before commit on codex/reconcile-release-safety. Codex extended the SQL preflight and checksum coverage, added quota row identity, corrected the pending Settings proposal and exercised active, revoked, Free and expired access after it. PostgreSQL 17.12 synthetic clean and 019 restore passed, as did the legacy 009 path using the local socket option. 12 unittest cases and immutable SQL checks passed. See [database evidence](database-reconciliation.md) and [open work](feature-completion-matrix.md). No hosted SQL changes, activation, UI change or independent review. Next verify missed-date review, auth recovery and release controls.
@@ -591,3 +583,19 @@ Codex on #35 ccce670. Protect the existing personal download in Settings after s
 ## 20 December 2026 — preserve personal access and today’s invoices
 
 Codex on 3c9599d. Independent database35 review identified a hidden Free export, unexpected execution grants and a backlog lock. Reproduced all three. Updated two proposed files and their hashes within this unmerged branch. Main history is unchanged. Free and paged download tests, clean and synthetic restored 019 PostgreSQL 17.12, role checks, ACL drift, locked backlog, replay, 380 API tests, 12 unit tests, type checks, Ruff and web build passed. See database-reconciliation.md.
+
+## 17 December 2026 — PR #34 access, delivery and archive checks
+
+Codex reconciled PR #34 at a296136 with main 42f4fd7. The web and Apple draft lists can reach older records. Earlier revisions open as separate copies on web. Conflicting archive writes reload the authoritative folder. Apple displays Standard and the eight current design previews. The public catalog remains readable during identity outages. Protected paths distinguish an unavailable verifier (503 with Retry-After) from a rejected session (401).
+
+Independent Codex review sessions access_branch_review and pr34_review identified stale delivery and approval details, missed or late schedules, unreachable contacts, older archive pages and hidden recipients. Codex added regression tests and corrected the guards, preview and approval flows. The group confirmation lists the scope and sender and prevents approving unresolved choices. The eligibility worker never sends external email. The in-memory dispatch checks use synthetic providers.
+
+Evidence includes 374 Python API tests, 11 repository tests, TypeScript, web build, Ruff, mypy, contract regeneration, pose checks and Swift syntax. Swift decoded the current service collection in an isolated Foundation harness. Disposable PostgreSQL 17 passed the three plan and archive suites on a clean database and restored synthetic 019. Freshly upgraded worker RPCs passed concurrent discovery, command replay, manager reassignment, folder changes and lifecycle checks. Hosted data, store signing, real mail and deployment are outside this checkpoint. See the PR for the exact head and CI status.
+
+## 17 December 2026 — Reversals and recipient verification
+
+The independent PR #34 recheck by Codex pr34_review found two additional defects in db7f02fc. Codex corrected stale sandbox recipient or sender readiness after failed lookups and stopped payment acknowledgments after refunds and disputes. Cases failed before each fix. With these changes 380 API tests, 11 group browser cases, TypeScript, Ruff and mypy passed. The independent reviewer accepted gated source integration with these changes. No live dispatch is authorized.
+
+## 20 December 2026 — mailbox readback rollback
+
+Codex review of PR 39 at 20a09dc. The independent review39 session found no blocker in the atomic replacement and requested a failure after insertion. tools/verify_mail_connections.py now interrupts the final ready-row validation, then checks the previous credential from a separate connection and attempts a replay. A restored synthetic 019 on PostgreSQL 17.12, the mailbox proposals, concurrent refresh, 15 mail tests, mypy and Ruff passed. No provider communication or UI change.

@@ -14,17 +14,27 @@ from .mail import OAuthProviderConfig, valid_email
 from .mail_tokens import TokenExchangeError
 
 GOOGLE_ISSUERS = frozenset({"https://accounts.google.com", "accounts.google.com"})
-MICROSOFT_ISSUER = re.compile(r"https://login\.microsoftonline\.com/[0-9a-f-]{36}/v2\.0")
+MICROSOFT_ISSUER = re.compile(
+    r"https://login\.microsoftonline\.com/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/v2\.0"
+)
 MAX_ID_TOKEN_CHARS = 8192
+
+
+def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Ambiguous mailbox identity")
+    return result
 
 
 def _claims(id_token: str) -> dict[str, object]:
     parts = id_token.split(".")
-    if len(id_token) > MAX_ID_TOKEN_CHARS or len(parts) != 3:
+    if (len(id_token) > MAX_ID_TOKEN_CHARS or len(parts) != 3
+            or not all(re.fullmatch(r"[a-zA-Z0-9_-]+", part) for part in parts)):
         raise TokenExchangeError("Mail provider did not identify the mailbox")
     encoded = parts[1] + "=" * (-len(parts[1]) % 4)
     try:
-        claims = json.loads(base64.urlsafe_b64decode(encoded.encode("ascii")))
+        claims = json.loads(base64.urlsafe_b64decode(encoded.encode("ascii")), object_pairs_hook=_unique)
     except (ValueError, UnicodeError, RecursionError):
         raise TokenExchangeError("Mail provider did not identify the mailbox") from None
     if not isinstance(claims, dict):
@@ -41,7 +51,9 @@ def connected_mailbox(cfg: OAuthProviderConfig, id_token: str | None, *, now: da
     expires = claims.get("exp")
     issuer = claims.get("iss")
     audiences = audience if isinstance(audience, list) else [audience]
-    if (cfg.client_id not in audiences or not isinstance(expires, int) or isinstance(expires, bool)
+    # Each provider has exactly one trusted audience in this deployment.
+    if (audiences != [cfg.client_id] or claims.get("azp", cfg.client_id) != cfg.client_id
+            or not isinstance(expires, int) or isinstance(expires, bool)
             or expires <= now.timestamp() or not isinstance(issuer, str)):
         raise TokenExchangeError("Mail provider identity could not be verified")
     if cfg.name == "gmail":
@@ -49,7 +61,8 @@ def connected_mailbox(cfg: OAuthProviderConfig, id_token: str | None, *, now: da
             raise TokenExchangeError("Mail provider identity could not be verified")
         address = claims.get("email")
     else:
-        if not MICROSOFT_ISSUER.fullmatch(issuer):
+        tenant = MICROSOFT_ISSUER.fullmatch(issuer)
+        if not tenant or claims.get("tid", tenant[1]) != tenant[1]:
             raise TokenExchangeError("Mail provider identity could not be verified")
         address = claims.get("email") or claims.get("preferred_username")
     if not isinstance(address, str) or not valid_email(address):
