@@ -159,6 +159,10 @@ Composites stay private (they contain the originals). Largest coarse differences
 template preview and library in dark (the runtime shows light paper previews), invoice detail in dark, share
 panel. These are triage scores, not acceptance; screen-by-screen visual sign-off remains with the reviewer.
 
+## 19 December 2026 · MAIL1 · reconnect recovery
+
+Codex on codex/atomic-mail-reconnect from 6814b31, before commit. [Mail safety](mail-reconnect-safety.md) records the failed PostgreSQL and identity tests, atomic repair, proof and remaining provider requirements. 387 API tests passed, strict mypy and Ruff passed. No change to scopes, deployments or live delivery. Independent review pending.
+
 ## Independent review
 
 A separate Claude Opus 5.5 reviewer session (not the author) reviewed `3675123..339f561` with runtime checks.
@@ -583,3 +587,7 @@ The independent PR #34 recheck by Codex pr34_review found two additional defects
 ## 20 December 2026 — restrict Play test verification
 
 Codex on 9d860ef. Independent review38 identified unguarded requests when environment details were missing and truncation at Google’s nanosecond boundaries. Both were reproduced locally with synthetic data. Guard the assessment and transport and compare each boundary at the first observable clock tick. Nine regression cases failed before the change. All 51 Play tests, mypy and Ruff passed.
+
+## 20 December 2026 — mailbox readback rollback
+
+Codex review of PR 39 at 20a09dc. The independent review39 session found no blocker in the atomic replacement and requested a failure after insertion. tools/verify_mail_connections.py now interrupts the final ready-row validation, then checks the previous credential from a separate connection and attempts a replay. A restored synthetic 019 on PostgreSQL 17.12, the mailbox proposals, concurrent refresh, 15 mail tests, mypy and Ruff passed. No provider communication or UI change.

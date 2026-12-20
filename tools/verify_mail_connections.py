@@ -9,6 +9,7 @@ import json
 import os
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
@@ -19,6 +20,7 @@ from services.api.auth import VerifiedPrincipal
 from services.api.mail import GMAIL_SCOPES, MailCredentialUnavailable, OAuthProviderConfig
 from services.api.mail_connections import (
     MailCompletion,
+    MailConnectionView,
     MailSetup,
     disconnect,
     finish_connection,
@@ -80,6 +82,25 @@ def main() -> None:
         db.execute("set role vayad_mail_oauth")
         assert list_connections(db, OWNER) == []
 
+        def failed_install() -> None:
+            code, state = google.authorize(start_connection(db, setup, OWNER, "gmail"))
+            completion = MailCompletion(code=code, state=state)
+            unavailable = replace(setup, keys=MailCredentialKeys(1, {}))
+            try:
+                finish_connection(db, unavailable, OWNER, "gmail", completion, google, datetime.now(UTC))
+            except MailCredentialUnavailable:
+                pass
+            else:
+                raise AssertionError("An unavailable key installed a mailbox")
+            try:
+                finish_connection(db, setup, OWNER, "gmail", completion, google, datetime.now(UTC))
+            except PermissionError:
+                pass
+            else:
+                raise AssertionError("A failed vault write reopened spent authorization state")
+
+        failed_install()
+        assert list_connections(db, OWNER) == [], "A failed connection left an empty mailbox"
         code, state = google.authorize(start_connection(db, setup, OWNER, "gmail"))
         first = finish_connection(db, setup, OWNER, "gmail", MailCompletion(code=code, state=state), google,
                                   datetime.now(UTC))
@@ -107,7 +128,33 @@ def main() -> None:
         mailbox = MailConnection(UUID(WORKSPACE), first.id, "gmail", "owner@example.test")
         with psycopg.connect(dbname=DATABASE, autocommit=True) as delivery:
             vault = PostgresMailVault(delivery, mailbox, keys)
-            assert vault.access_token(mailbox.ref, provider="gmail", sender=mailbox.sender) == "sandbox-access-2"
+            assert vault.access_token(mailbox.ref, provider="gmail", sender=mailbox.sender) == "sandbox-access-3"
+            failed_install()
+            assert list_connections(db, OWNER) == [again], "A failed reconnect changed mailbox state"
+            assert vault.access_token(mailbox.ref, provider="gmail", sender=mailbox.sender) == "sandbox-access-3"
+
+            # The database has returned a ready row after installation. Fail only its final
+            # validation and verify rollback from a different database session.
+            code, state = google.authorize(start_connection(db, setup, OWNER, "gmail"))
+            completion = MailCompletion(code=code, state=state)
+            with patch.object(MailConnectionView, "model_validate",
+                              side_effect=MailCredentialUnavailable("Synthetic readback failure")) as readback:
+                try:
+                    finish_connection(db, setup, OWNER, "gmail", completion, google, datetime.now(UTC))
+                except MailCredentialUnavailable:
+                    pass
+                else:
+                    raise AssertionError("A failed readback committed the replacement")
+                readback.assert_called_once()
+                assert readback.call_args.args[0]["ready"] is True
+            assert list_connections(db, OWNER) == [again]
+            assert vault.access_token(mailbox.ref, provider="gmail", sender=mailbox.sender) == "sandbox-access-3"
+            try:
+                finish_connection(db, setup, OWNER, "gmail", completion, google, datetime.now(UTC))
+            except PermissionError:
+                pass
+            else:
+                raise AssertionError("Readback failure reopened spent authorization state")
 
             revoked = disconnect(db, OWNER, first.id)
             assert revoked.status == "revoked" and not revoked.ready

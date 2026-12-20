@@ -130,6 +130,10 @@ Use the [frontend requirements](claude-execution-handoff.md) with the current wo
 - **8 Dec:** queue created. CX1 (Premium billing), CX2 (assistant privacy) and CX4 (design collection review)
   added. The later Codex slice restricted the model request to static help and kept activation gated.
 
+## 19 December 2026 · MAIL1 · reconnect recovery
+
+Codex on codex/atomic-mail-reconnect from 6814b31, before commit. [Mail safety](mail-reconnect-safety.md) records the failed PostgreSQL and identity tests, atomic repair, proof and remaining provider requirements. 387 API tests passed, strict mypy and Ruff passed. No change to scopes, deployments or live delivery. Independent review pending.
+
 ## Group workflow contract — 2026-12-09
 
 Codex owns the durable workflow, overview and isolated discovery on PR #24.
@@ -366,3 +370,7 @@ The approved selection must match the latest lookup for its workspace, revision 
 ## 20 December 2026 — restrict Play test verification
 
 Source-only Play sandbox code has no purchase endpoint, UI, access grant or real credentials. Keep it isolated. Confirm Publisher registration, test accounts and billing lifecycle separately before any provider trial.
+
+## 20 December 2026 — mailbox readback rollback
+
+Preserve atomic mail replacement including the final read. Require stable sender binding, verified Microsoft identity, revocation and provider validation before any activation. The synthetic rollback test is source evidence only.
