@@ -446,3 +446,7 @@ Owner requested continuous illustration playback with no header control. Keep th
 ## 20 December 2026 — readable Settings, storage and provider states
 
 Provider availability is distinct from an application in progress. The previous GitHub mailbox assertion expected a pending badge even with no enrollment. It now checks both unavailable providers. The new Settings layout keeps the legal links in the default 390 by 844 phone viewport.
+
+## 20 December 2026 — Respect device clearing and privacy choices
+
+TypeScript passed. Browser regressions reproduced the stale writes, revocation and email recovery failures before the changes. The targeted pass had 27 successes and a signed-in test teardown race. Wait for capabilities on return. Both affected paths passed twice. These checks use mock accounts, forecasts and privacy intake. No hosted service configuration changed.

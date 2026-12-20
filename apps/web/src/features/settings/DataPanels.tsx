@@ -6,7 +6,7 @@ import {FilePicker} from '../../components/ui/FilePicker';
 import {ApiError, isObject} from '../../lib/api';
 import {deviceRecordsFor, parseDraft, useDraft, type Draft} from '../../lib/draft';
 import {assertPersonalSession, collectPersonalRecords} from '../../lib/personalRecords';
-import {resetPreferences} from '../../lib/preferences';
+import {PREFERENCE_DEFAULTS, resetPreferences} from '../../lib/preferences';
 import {useProfile} from '../../lib/profile';
 import type {Route} from '../../lib/router';
 import {useWorkspaceData} from '../../lib/workspace';
@@ -39,9 +39,12 @@ export function ClearData({onClear}:{onClear:()=>void}) {
       <div className="button-row stretch">
         <button type="button" className="button secondary" onClick={() => setConfirm(false)}>Cancel</button>
         <button type="button" className="button danger" onClick={() => {
-          onClear();
-          const cleared = clearDeviceDraft(resetPreferences());
-          forgetOnDevice();
+          const cleared = clearDeviceDraft(PREFERENCE_DEFAULTS);
+          if (cleared) {
+            resetPreferences();
+            onClear();
+            forgetOnDevice();
+          }
           setMessage(cleared ? 'Device draft cleared and preferences reset.' : 'This browser did not allow Vayad to clear the saved draft.');
           setConfirm(false);
         }}>Clear</button>

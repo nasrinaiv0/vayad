@@ -663,3 +663,7 @@ Codex removed play and pause buttons from the entry, sign-in background and the 
 ## 20 December 2026 — readable Settings, storage and provider states
 
 Codex put exports first, removed example buttons and repeated rows, clarified weather disclosure, shortened format notes and made the help shortcut focus support. Explicitly reject duplicate, misclassified and incomplete provider metadata, and refuse empty exports when reading storage fails. Six browser cases failed before correction. All six passed alongside 101 other checks including assisted keyboard access, the old mailbox navigation path and portal availability. TypeScript passed.
+
+## 20 December 2026 — Respect device clearing and privacy choices
+
+Independent review identified a stale guest write after clearing. Reproduced immediate draft, sender and contact restores with the storage event withheld. Capture a clear marker before restoration, check each immediate and pending write, and invalidate older writers before removing records. Guard signed-in clearing links, provide a non-destructive return from account deletion, show email-only recovery instructions and match the spoken and visual device setup to guest capabilities. Stop weather refresh on permission loss, or take one reading where permission monitoring is unavailable.

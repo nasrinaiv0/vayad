@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {ChevronLeft, X} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
 import {FoxChase} from '../../components/ui/FoxChase';
+import {useWorkspaceData} from '../../lib/workspace';
 import {currencies} from '../../lib/markets';
 import {PAYMENT_TERMS, usePreferences} from '../../lib/preferences';
 import {blankDraft, useDraft} from '../../lib/draft';
@@ -13,6 +14,7 @@ const steps = ['sender','currency','terms','ready'] as const;
 
 /** Personal setup uses device settings only. No business profile, upload or design request. */
 export function DeviceSetup({onClose, onStart}:{onClose:()=>void;onStart:()=>void}) {
+  const {local}=useWorkspaceData();
   const [index,setIndex]=useState(0);
   const [prefs,setPref]=usePreferences();
   const {draftSender,saveDraftSender,dirty,replace}=useDraft();
@@ -58,7 +60,7 @@ export function DeviceSetup({onClose, onStart}:{onClose:()=>void;onStart:()=>voi
         </div>
         {error && <p role="alert">Allow browser storage, then try again.</p>}
       </>}
-      {step==='ready' && <StepHeading title="You’re all set" lead={currency+' · '+terms+' days. '+(dirty?'Your current draft stays unchanged. ':'')+'Download the PDF before you log out.'}/>}
+      {step==='ready' && <StepHeading title="You’re all set" lead={currency+' · '+terms+' days. '+(dirty?'Your current draft stays unchanged. ':'')+(local?'Your draft stays in this browser.':'Download the PDF before you log out.')}/>}
     </form>
     <div className="ob-footer">
       <StepGuide step={step} index={index} count={3} needsChoice={false} fallback={false} clientsSaved={false}/>

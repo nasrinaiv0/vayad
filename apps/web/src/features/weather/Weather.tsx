@@ -36,7 +36,17 @@ export function WeatherProvider({children}:{children:ReactNode}) {
     navigator.geolocation.getCurrentPosition(({coords})=>{
       if (signal.aborted) return;
       const query = new URLSearchParams({lat:coords.latitude.toFixed(1),lon:coords.longitude.toFixed(1)});
+      // Use one forecast if the browser cannot monitor permission. Never schedule another
+      // request with cached coordinates after permission has changed or become unknown.
+      let permission: PermissionStatus | undefined;
+      const revoked = () => {
+        if (!signal.aborted && permission?.state !== 'granted') {
+          controller.abort();
+          setStatus('denied');
+        }
+      };
       const refresh = async () => {
+        if (permission) revoked();
         if (signal.aborted) return;
         if (document.hidden) {
           document.addEventListener('visibilitychange', () => void refresh(), {once:true,signal});
@@ -52,12 +62,20 @@ export function WeatherProvider({children}:{children:ReactNode}) {
           const condition = sky((data.next_1_hours ?? data.next_6_hours)?.summary?.symbol_code);
           if (signal.aborted) return;
           setStatus(condition);
+          if (!permission) return;
           const timer = window.setTimeout(()=>void refresh(), 60*60*1000);
           signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
         } catch { if (!signal.aborted) setStatus('unavailable'); }
         finally { clearTimeout(timeout); }
       };
-      void refresh();
+      void (async () => {
+        try {
+          permission = await navigator.permissions.query({name:'geolocation'});
+          if (signal.aborted) return;
+          permission.addEventListener('change', revoked, {signal});
+        } catch { permission = undefined; }
+        await refresh();
+      })();
     },error=>{ if (!signal.aborted) setStatus(error.code === 1 ? 'denied' : 'unavailable'); },
     {maximumAge:900000,timeout:10000,enableHighAccuracy:false});
   }

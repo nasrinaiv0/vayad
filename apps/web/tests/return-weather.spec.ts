@@ -144,3 +144,23 @@ test('vertical scrollbars stay hidden while pages, settings and dialogs scroll n
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
 });
+
+test('revoking location cancels the weather scene and any refresh',async({page,context})=>{
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({latitude:14.6,longitude:121.0});
+  let forecasts=0;
+  await page.route('https://api.met.no/**',route=>{
+    forecasts++;
+    return route.fulfill({json:{properties:{timeseries:[{data:{next_1_hours:{summary:{symbol_code:'rain'}}}}]}}});
+  });
+  await page.clock.install();
+  await page.goto('/#settings/theme');
+  const toggle=page.getByRole('switch',{name:'Local weather'});
+  await toggle.click();
+  await expect(page.locator('.weather-scene')).toHaveAttribute('data-sky','rain');
+  await context.clearPermissions();
+  await expect(toggle).not.toBeChecked();
+  await expect(page.locator('.weather-scene')).toHaveCount(0);
+  await page.clock.fastForward(3601000);
+  expect(forecasts).toBe(1);
+});

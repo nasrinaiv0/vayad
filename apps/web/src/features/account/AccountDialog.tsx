@@ -102,6 +102,12 @@ export function SignInForm({busy, setBusy, onExit, onBack, existingOnly=false}: 
   const [stepBack, setStepBack] = useState(false);
   const sound = useSound();
 
+  function emailFailure(reason: EmailAuthFailure) {
+    if (existingOnly && (reason === 'email-unavailable' || reason === 'disabled')) {
+      return 'Email sign-in is unavailable. Try again later or open Deletion help to reach our privacy team.';
+    }
+    return EMAIL_FAILURE[reason];
+  }
   async function attempt(action: () => Promise<boolean | EmailAuthResult>, fallback: string, onSuccess: () => void, source: 'provider' | 'email' = 'email') {
     if (busy) return;
     setBusy(true);
@@ -112,7 +118,7 @@ export function SignInForm({busy, setBusy, onExit, onBack, existingOnly=false}: 
       if (outcome === true || (typeof outcome === 'object' && outcome.ok)) { onSuccess(); return; }
       const reason = typeof outcome === 'object' && !outcome.ok ? outcome.reason : null;
       setFailure({source, invalidAddress: reason === 'invalid-address'});
-      setMessage(reason ? EMAIL_FAILURE[reason] ?? fallback : fallback);
+      setMessage(reason ? emailFailure(reason) : fallback);
     } catch {
       setMessage('Sign-in is unavailable. Try again.');
     } finally {
@@ -144,11 +150,12 @@ export function SignInForm({busy, setBusy, onExit, onBack, existingOnly=false}: 
         </form>
       </div> : <div className="signin-step" key="code" data-direction="forward">
         <EmailCode email={codeSentTo} verify={code => verifyEmailCode(codeSentTo, code)} resend={() => sendEmailCode(codeSentTo, existingOnly)}
-          messageFor={result => result.ok ? '' : EMAIL_FAILURE[result.reason]}
+          messageFor={result => result.ok ? '' : emailFailure(result.reason)}
           onDifferentEmail={() => { setStepBack(true); setCodeSentTo(null); setMessage(''); }}
           onSignedIn={onExit}/>
       </div>}
       {!existingOnly && codeSentTo === null && <p className="field-hint signin-fine">New here? Signing in creates your account.</p>}
+      {existingOnly && <a className="link-button" href="/delete-account">Deletion help</a>}
       <PolicyLinks compact/>
       {onBack && codeSentTo === null && <button type="button" className="button ghost block" onClick={onBack}>Back</button>}
     </div>;

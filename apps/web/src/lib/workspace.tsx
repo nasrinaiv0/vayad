@@ -67,7 +67,7 @@ export const LOCAL_OWNER = 'local-v1';
 // A random generation marker carries no draft data. Clearing never broadcasts client information.
 export const LOCAL_CLEAR = 'vayad.local-cleared';
 export function localGeneration() {
-  try { return localStorage.getItem(LOCAL_CLEAR); } catch { return null; }
+  try { return localStorage.getItem(LOCAL_CLEAR); } catch { return undefined; }
 }
 
 interface WorkspaceContextValue {
@@ -91,6 +91,7 @@ export function LocalWorkspaceProvider({children}: {children: ReactNode}) {
     const changed=(event:StorageEvent)=>{
       if(event.key===LOCAL_CLEAR || event.key===null)check();
     };
+    check();
     window.addEventListener('storage',changed);
     window.addEventListener('pageshow',check);
     return ()=>{

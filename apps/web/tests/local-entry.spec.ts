@@ -197,3 +197,45 @@ test('local settings, download and clear are isolated from accounts and other op
   await expect(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible();
   expect(requests).toEqual([]);
 });
+
+test('local setup explains the guest workflow and keeps every illustration looping',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('/#local/home');
+  await page.getByRole('button',{name:/Quick setup/}).click();
+  await expect(page.locator('.fox-walk')).toHaveCSS('animation-iteration-count','infinite');
+  await page.getByLabel('Your name').fill('Studio North');
+  await action(page,'Continue').click();
+  await action(page,'Continue').click();
+  await action(page,'Finish setup').click();
+  await expect(page.locator('.device-setup')).toContainText('this browser');
+  await expect(page.locator('.device-setup')).not.toContainText(/PDF|log out/i);
+  await action(page,'Start invoicing').click();
+  await expect(page).toHaveURL(/#local\/invoices\/new$/);
+});
+
+// Change storage in this tab to simulate another tab's clear before the storage event arrives.
+for (const kind of ['draft','draft-sender','contacts'] as const) {
+  test('a delayed clear notification cannot restore local '+kind,async({page})=>{
+    const path={draft:'invoices/new','draft-sender':'settings/invoice-defaults',contacts:'clients'}[kind];
+    await page.goto('/#local/'+path);
+    if(kind==='draft') {
+      await setDetails(page,{client:'Erased client'});
+      await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toContain('Erased client');
+    } else if(kind==='contacts') {
+      await action(page,'Add client').click();
+      await page.getByLabel('Client name').fill('Old client');
+    } else {
+      await page.getByLabel('Draft sender name').fill('Old studio');
+    }
+    const key='vayad.'+kind+'.local-v1';
+    await page.evaluate(key=>{
+      localStorage.setItem('vayad.local-cleared',crypto.randomUUID());
+      localStorage.removeItem(key);
+    },key);
+    if(kind==='draft') await setDetails(page,{currency:'USD'});
+    if(kind==='draft-sender') await action(page,'Save sender name').click();
+    if(kind==='contacts') await action(page,'Save client').click();
+    await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+    expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBeNull();
+  });
+}

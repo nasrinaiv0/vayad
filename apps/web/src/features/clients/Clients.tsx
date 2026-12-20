@@ -1,5 +1,5 @@
 import {LOCAL_OWNER} from '../../lib/workspace';
-import {contactsKey} from '../../lib/draft';
+import {contactsKey, useDraft} from '../../lib/draft';
 import {useSubscription} from '../../lib/entitlement';
 import {assertPersonalSession} from '../../lib/personalRecords';
 import {lazy, Suspense, useEffect, useRef, useState, type FormEvent} from 'react';
@@ -179,6 +179,7 @@ function ContactDialog({owner,paid,contact, onClose, onSaved}: {owner:string; pa
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const lock = useRef(false);
+  const {assertDeviceSession} = useDraft();
   const existing = contact.name !== '';
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -193,6 +194,7 @@ function ContactDialog({owner,paid,contact, onClose, onSaved}: {owner:string; pa
     try {
       if (!paid) {
         const contacts=localContacts(owner).filter(entry=>entry.id!==contact.id);
+        assertDeviceSession();
         localStorage.setItem(contactsKey(owner), JSON.stringify([...contacts,{id:contact.id,name,email}]));
         onSaved();
         return;

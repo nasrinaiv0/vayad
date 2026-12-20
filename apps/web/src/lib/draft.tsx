@@ -181,6 +181,7 @@ interface DraftContextValue {
   draft: Draft;
   dirty: boolean;
   saveState: SaveState;
+  assertDeviceSession: () => void;
   update: (patch: Partial<Omit<Draft, 'lines'>>) => void;
   updateLine: (id: number, patch: Partial<Omit<DraftLine, 'id'>>) => void;
   addLine: () => number;
@@ -202,6 +203,14 @@ const DraftContext = createContext<DraftContextValue | null>(null);
 
 export function DraftProvider({owner, children}: {owner: string; children: ReactNode}) {
   const [prefs] = usePreferences();
+  // Capture before restoring any records. A clear in another tab may not have delivered its
+  // storage event when a currency change, file read or pagehide handler tries to write.
+  const [generation,setGeneration] = useState(() => owner === LOCAL_OWNER ? localGeneration() : null);
+  const assertDeviceSession = useCallback(() => {
+    if (owner === LOCAL_OWNER && (generation === undefined || localStorage.getItem(LOCAL_CLEAR) !== generation)) {
+      throw new Error('Local data changed. Reopen the local workspace.');
+    }
+  }, [generation, owner]);
   const [draft, setDraft] = useState<Draft>(() => restore(owner) ?? blankDraft(prefs.homeCurrency, prefs.paymentTermsDays));
   const [draftSender, setDraftSender] = useState(() => {
     try { return cleanSender(localStorage.getItem(senderKey(owner)) ?? ''); } catch { return ''; }
@@ -222,20 +231,19 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   // is still waiting is finished, never dropped, when the page hides or the provider unmounts, so
   // an edit made just before a reload, tab close or workspace switch is kept.
   const pending = useRef<{owner: string; draft: Draft} | null>(null);
-  const generation=useRef(owner===LOCAL_OWNER ? localGeneration() : null);
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
     const write = pending.current;
     if (!write) return;
     pending.current = null;
-    if (write.owner===LOCAL_OWNER && generation.current!==localGeneration()) return;
     try {
+      assertDeviceSession();
       localStorage.setItem(storageKey(write.owner), JSON.stringify(write.draft));
       setSaveState('saved');
     } catch {
       setSaveState('unavailable');
     }
-  }, []);
+  }, [assertDeviceSession]);
   useEffect(() => {
     if (draft === initial.current || draft === cleared.current) return undefined;
     pending.current = {owner, draft};
@@ -275,6 +283,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     pending.current = null;
     setDraft(next);
     try {
+      assertDeviceSession();
       localStorage.setItem(storageKey(owner), JSON.stringify(next));
       cleared.current = next;
       setSaveState('saved');
@@ -283,7 +292,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       setSaveState('unavailable');
       return false;
     }
-  }, [owner]);
+  }, [assertDeviceSession, owner]);
   const forgetCurrentDraft = useCallback(() => {
     window.clearTimeout(timer.current);
     pending.current = null;
@@ -291,6 +300,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     cleared.current = next;
     setDraft(next);
     try {
+      assertDeviceSession();
       localStorage.removeItem(storageKey(owner));
       setSaveState('idle');
       return true;
@@ -298,16 +308,17 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       setSaveState('unavailable');
       return false;
     }
-  }, [owner, prefs.homeCurrency, prefs.paymentTermsDays]);
+  }, [assertDeviceSession, owner, prefs.homeCurrency, prefs.paymentTermsDays]);
   const saveDraftSender = useCallback((value: string) => {
     const sender = cleanSender(value);
     try {
+      assertDeviceSession();
       if (sender) localStorage.setItem(senderKey(owner), sender);
       else localStorage.removeItem(senderKey(owner));
       setDraftSender(sender);
       return true;
     } catch { return false; }
-  }, [owner]);
+  }, [assertDeviceSession, owner]);
   const clearDeviceDraft = useCallback(({homeCurrency, paymentTermsDays}: DraftDefaults) => {
     window.clearTimeout(timer.current);
     pending.current = null;
@@ -315,14 +326,16 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     cleared.current = next;
     setDraft(next);
     try {
+      assertDeviceSession();
+      if (owner === LOCAL_OWNER) {
+        const marker = crypto.randomUUID();
+        localStorage.setItem(LOCAL_CLEAR, marker);
+        setGeneration(marker);
+      }
       localStorage.removeItem(storageKey(owner));
       localStorage.removeItem(senderKey(owner));
       localStorage.removeItem(logoKey(owner));
       localStorage.removeItem(contactsKey(owner));
-      if(owner===LOCAL_OWNER) {
-        generation.current=crypto.randomUUID();
-        localStorage.setItem(LOCAL_CLEAR,generation.current);
-      }
       setDraftSender('');
       setDraftLogo('');
       setSaveState('idle');
@@ -331,21 +344,22 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       setSaveState('unavailable');
       return false;
     }
-  }, [owner]);
+  }, [assertDeviceSession, owner]);
   const saveDraftLogo = useCallback((value: string) => {
     if (value && !isDraftLogo(value)) return false;
     try {
+      assertDeviceSession();
       if (value) localStorage.setItem(logoKey(owner), value);
       else localStorage.removeItem(logoKey(owner));
       setDraftLogo(value);
       return true;
     } catch { return false; }
-  }, [owner]);
+  }, [assertDeviceSession, owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
     draft, dirty: isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, replace, remember, forgetCurrentDraft, reset,
-    clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo,
-  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, replace, remember, forgetCurrentDraft, reset, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
+    assertDeviceSession, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo,
+  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, replace, remember, forgetCurrentDraft, reset, assertDeviceSession, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 

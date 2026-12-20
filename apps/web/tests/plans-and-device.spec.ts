@@ -439,3 +439,24 @@ test('personal settings do not offer switches limited to the demo dashboard',asy
   await expect(page.getByRole('heading',{name:'Invoice defaults'})).toBeVisible();
   await expect(page.getByRole('switch',{name:'Show outstanding balances'})).toHaveCount(0);
 });
+
+test('a signed-in local clearing link cannot erase account records or expose local work',async({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.evaluate(()=>{
+    localStorage.setItem('vayad.draft.local-v1','private guest text');
+    localStorage.setItem('vayad.draft.00000000-0000-4000-8000-000000000001','private account text');
+  });
+  await page.goto('/#local/settings/data');
+  await expect(page.getByRole('heading',{name:'Local data is separate'})).toBeVisible();
+  await expect(page.getByText(/Save your account draft/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Clear data on this device'})).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('private guest text');
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBe('private guest text');
+  const response=page.waitForResponse('**/api/v1/capabilities');
+  await page.getByRole('button',{name:'Back to Vayad'}).click();
+  await response;
+  await expect(page.getByRole('navigation',{name:'Primary'})).toBeVisible();
+  await expect(page).toHaveURL(/#home$/);
+});

@@ -50,6 +50,9 @@ function Root() {
   const {user, challengeFor, resolved, unavailable} = useWorkspaceIdentity();
   const hash = useHash();
   const local = isLocalHash(hash);
+  // A signed-in visitor following public clearing instructions must not land in a
+  // different account's data controls. Only the guest workspace can clear guest data.
+  const localData = hash === '#local/settings/data';
   const directDeletion = useRef(hash === '#settings/delete');
   useLayoutEffect(() => {
     if (hash !== '#settings/delete') directDeletion.current = false;
@@ -58,8 +61,8 @@ function Root() {
   // from the sign-in page would otherwise replace the first-run walkthrough.
   const entryPage = local || ['start', 'signin'].includes(parseRoute(hash).view);
   useLayoutEffect(() => {
-    if (user && resolved && entryPage) navigate({view: 'home'}, {replace: true, local: false});
-  }, [user, resolved, entryPage]);
+    if (user && resolved && entryPage && !localData) navigate({view: 'home'}, {replace: true, local: false});
+  }, [user, resolved, entryPage, localData]);
   const [showWelcome, setShowWelcome] = useState(false);
   useEffect(() => {
     if (resolved && !user && !unavailable) setShowWelcome(true);
@@ -84,6 +87,14 @@ function Root() {
   </main>;
   if (!resolved && !fixtureWorkspace) return <Boot/>;
   if (challengeFor) return <AuthenticatorChallenge key={challengeFor}/>;
+  if (user && localData) return <main className="content full-screen">
+    <div className="deletion-review panel-stack">
+      <h1>Local data is separate</h1>
+      <p>Save your account draft and contacts before logging out. Logging out removes this account’s device copies.</p>
+      <p>In the same browser, choose Create an invoice to open local mode. In Settings, open Data &amp; storage and choose Clear data on this device.</p>
+      <button type="button" className="button secondary" onClick={() => navigate({view:'home'}, {replace:true, local:false})}>Back to Vayad</button>
+    </div>
+  </main>;
   if (entryPage && user) return <Boot/>;
   if (!user && local) return <LocalWorkspaceProvider>
     <ToastProvider><WeatherProvider>

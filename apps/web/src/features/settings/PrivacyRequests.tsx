@@ -36,7 +36,9 @@ export function DeletionPage({user}: {user: User}) {
       <h1>Delete account</h1>
       <p>Signed in as <strong>{user.email}</strong></p>
       <PrivacyRequests user={user} deletionOnly onSignIn={() => void logout()}/>
-      <button type="button" className="button secondary" onClick={() => void logout()}>Log out</button>
+      <a className="button secondary" href="/delete-account">Back to deletion details</a>
+      <p className="fine-print">Logging out removes this account’s draft, contacts and business details from this device. Save a copy first.</p>
+      <button type="button" className="button ghost" onClick={() => void logout()}>Log out</button>
       {failed && <p role="alert">We couldn’t log you out. Check your connection and try again.</p>}
     </div>
   </main>;

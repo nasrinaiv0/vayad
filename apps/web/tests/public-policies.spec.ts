@@ -92,4 +92,16 @@ test('deletion link returns to verification without creating an account or filin
   expect(writes).toBe(1);
   expect(workspaceRequests).toEqual([]);
   await expect(page.getByRole('button',{name:'Log out',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Back to deletion details'})).toHaveAttribute('href','/delete-account');
+});
+
+test('deletion email failure offers a real recovery route without suggesting hidden providers',async({page})=>{
+  await page.route('https://vayad-fixture.supabase.co/auth/v1/otp**',route=>
+    route.fulfill({status:400,json:{error_code:'email_provider_disabled',message:'Disabled'}}));
+  await page.goto('/#settings/delete');
+  await page.getByLabel('Email address').fill('person@example.test');
+  await page.getByRole('button',{name:'Email me a sign-in code'}).click();
+  await expect(page.getByRole('alert')).toContainText('privacy team');
+  await expect(page.getByRole('alert')).not.toContainText(/Apple|Google/);
+  await expect(page.getByRole('link',{name:'Deletion help'})).toHaveAttribute('href','/delete-account');
 });
