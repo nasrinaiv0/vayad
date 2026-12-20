@@ -11,6 +11,7 @@ type Schema = components['schemas'];
 export type Rule = Schema['RuleDefinition-Input'];
 export type Scope = Schema['GroupSelection'];
 export type Workflow = Schema['GroupWorkflow'];
+export type Approval = Schema['GroupApproval'];
 export type Command = Schema['GroupCommand'];
 export type Summary = Schema['GroupSummary'];
 export type Overview = Schema['GroupOverview'];
@@ -92,12 +93,30 @@ export const isList: Guard<Schema['GroupWorkflowPage']> = (v):v is Schema['Group
   page(v, row => isObject(row) && typeof row.name === 'string' && isState(row));
 const validIds=(ids:unknown):ids is string[]|undefined=>ids===undefined ||
   (Array.isArray(ids) && ids.length<=100 && ids.every(isUuid) && new Set(ids).size===ids.length);
-export const isWorkflow = (v:unknown):v is Workflow => isObject(v) && typeof v.name === 'string' &&
+const hasDefinition = (v:unknown):v is Pick<Workflow,'scope'|'connection_id'|'rule'> => isObject(v) &&
   (v.connection_id === null || isUuid(v.connection_id)) && isRule(v.rule) && isObject(v.scope) &&
   typeof v.scope.all_clients === 'boolean' && typeof v.scope.all_folders === 'boolean' &&
   validIds(v.scope.folder_ids) && validIds(v.scope.client_ids) && validIds(v.scope.client_group_ids) &&
   v.scope.all_folders!==!!v.scope.folder_ids?.length &&
-  v.scope.all_clients!==!!(v.scope.client_ids?.length||v.scope.client_group_ids?.length) && isState(v);
+  v.scope.all_clients!==!!(v.scope.client_ids?.length||v.scope.client_group_ids?.length);
+export const isWorkflow = (v:unknown):v is Workflow => isObject(v) && typeof v.name==='string' &&
+  hasDefinition(v) && isState(v);
+
+// The latest save and the immutable approval may be different. Never let
+// the definition from a different approval stand in for the one reviewed.
+export function isApproval(v:unknown):v is Approval {
+  if(!isObject(v) || !isState(v) || v.active_revision===null || !('approval' in v))return false;
+  const a=v.approval;
+  return isObject(a) && a.revision===v.active_revision && isUuid(a.connection_id) &&
+    typeof a.approved_at==='string' && /(?:Z|[+-]\d\d:\d\d)$/.test(a.approved_at) &&
+    Number.isFinite(Date.parse(a.approved_at)) && hasDefinition(a);
+}
+
+export const missingScope=(options:Options,scope:Scope,sender:string|null)=>
+  missingChoices(options.clients,scope.client_ids).length>0 ||
+  missingChoices(options.folders,scope.folder_ids).length>0 ||
+  missingChoices(options.groups,scope.client_group_ids).length>0 ||
+  (!!sender && !options.connections.some(row=>row.id===sender));
 export const metrics: Record<keyof Overview,string> = {
   active_workflows:'Active', paused_workflows:'Paused', upcoming_jobs:'Upcoming', due_jobs:'Due', running_jobs:'Running',
   awaiting_payment:'Awaiting payment', completed_collections:'Completed', failed_jobs:'Failed', dead_letter_jobs:'Retries exhausted',
@@ -144,7 +163,7 @@ export const missingChoices = (choices:Choice[], ids:string[]=[]) =>
   ids.filter(id=>!choices.some(choice=>choice.id===id));
 
 export async function loadOptions(member:Membership, signal:AbortSignal, sandbox:boolean, selected:Scope,
-  sender:string|null):Promise<Options> {
+  sender:string|null, mode:'editor'|'selected'='editor'):Promise<Options> {
   const client = workspace;
   if (!client) throw new ApiError('Unavailable',503);
   const token=await assertPersonalSession(member.owner, signal);
@@ -160,7 +179,7 @@ export async function loadOptions(member:Membership, signal:AbortSignal, sandbox
       return data.flatMap((r:unknown) => isObject(r) && isUuid(r.id) && typeof r.name === 'string' && r.name.trim()
         && (!ids || ids.includes(r.id)) ? [{id:r.id,name:r.name}] : []);
     };
-    const rows=await fetchNames();
+    const rows:Choice[]=mode==='selected'?[]:await fetchNames();
     // Saved scopes can refer to records beyond the first page. Keep the workspace and sender filters.
     const missing=missingChoices(rows,selectedIds);
     for(let n=0;n<missing.length;n+=25) rows.push(...await fetchNames(missing.slice(n,n+25)));

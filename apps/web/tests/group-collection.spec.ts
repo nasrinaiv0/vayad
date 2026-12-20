@@ -249,7 +249,7 @@ test('a selection through a group traces the actual recipient and clears when th
 const overview={active_workflows:1,paused_workflows:0,upcoming_jobs:3,due_jobs:0,running_jobs:0,
   awaiting_payment:0,completed_collections:0,failed_jobs:0,dead_letter_jobs:0,unknown_jobs:0,review_required_jobs:0,discovery_holds:0};
 
-async function openWorkflow(page:Page,initial:'active'|'draft'='active') {
+async function openWorkflow(page:Page,initial:'active'|'draft'|'paused'='active') {
   const rule=await (await page.request.get('/api/v1/automation/group-collection/template')).json();
   if(initial==='draft'){
     rule.steps[1].schedule.local_time='13:30';
@@ -285,6 +285,83 @@ async function openWorkflow(page:Page,initial:'active'|'draft'='active') {
   await expect(controls).toContainText('Saved v3');
   return {commands,controls};
 }
+
+async function approvedSnapshot(page:Page) {
+  const rule=await (await page.request.get('/api/v1/automation/group-collection/template')).json();
+  rule.name='Quarterly services';
+  rule.timezone='Europe/Paris';
+  rule.steps[1].schedule.local_time='14:15';
+  return {id:owner,revision:3,status:'paused',active_revision:2,
+    approval:{revision:2,approved_at:'2026-11-18T09:12:00Z',connection_id:connection,rule,
+      scope:{all_folders:false,folder_ids:[owner],all_clients:false,client_ids:[next],client_group_ids:[workspace]}}};
+}
+
+test('inspect and resume the approved schedule without substituting a newer draft',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  const {commands,controls}=await openWorkflow(page,'paused');
+  const snapshot=await approvedSnapshot(page);
+  let reads=0;
+  await page.route('**/workflows/*/approval',route=>{
+    expect(route.request().method()).toBe('GET');
+    expect(route.request().headers()['x-vayad-workspace']).toBe(workspace);
+    ++reads;
+    return route.fulfill({json:snapshot});
+  });
+  const inspect=controls.getByRole('button',{name:'View approved schedule'});
+  await expect(inspect).toBeVisible();
+  await inspect.click();
+  const sheet=page.getByRole('dialog');
+  await expect(sheet).toHaveAccessibleName('Approved schedule');
+  for(const text of ['Approved v2','Quarterly services','December','Oak & Oak','Wholesale','Europe/Paris','14:15','Sandbox']){
+    await expect(sheet).toContainText(text);
+  }
+  await expect(sheet).not.toContainText('Haven Coffee');
+  await expect(sheet).not.toContainText('Asia/Manila');
+  await expect(sheet.getByRole('button',{name:'Confirm resume'})).toHaveCount(0);
+  expect(await sheet.evaluate(dialog=>dialog.scrollWidth-dialog.clientWidth)).toBe(0);
+  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+  await expect(sheet).toHaveCount(0);
+  expect(commands).toEqual([]);
+  await controls.getByRole('button',{name:'Resume',exact:true}).click();
+  await expect(sheet).toHaveAccessibleName('Resume schedule?');
+  await expect(sheet).toContainText('Quarterly services');
+  await expect(sheet).toContainText('Saved v3');
+  expect(reads).toBe(2);
+  const resume=sheet.getByRole('button',{name:'Confirm resume'});
+  await expect(resume).toBeEnabled();
+  await resume.click();
+  await expect(controls).toContainText('Saved v3 · active · Approved v2');
+  expect(commands).toHaveLength(1);
+  expect(commands[0]).toMatchObject({action:'resume',expected_revision:3,expected_active_revision:2,expected_status:'paused'});
+});
+
+test('an unavailable or stale approval cannot resume and does not block stop',async({page})=>{
+  const {commands,controls}=await openWorkflow(page,'paused');
+  const snapshot=await approvedSnapshot(page);
+  const changed=[{id:next},{status:'active'},{revision:4},{active_revision:3},
+    {approval:{...snapshot.approval,revision:3}}];
+  await page.route('**/workflows/*/approval',route=>{
+    const patch=changed.shift();
+    return patch?route.fulfill({json:{...snapshot,...patch}}):route.fulfill({status:403,json:{}});
+  });
+  await controls.getByRole('button',{name:'Resume',exact:true}).click();
+  const sheet=page.getByRole('dialog');
+  const confirm=sheet.getByRole('button',{name:'Confirm resume'});
+  for(let i=0;i<6;++i) {
+    await expect(sheet.getByRole('alert')).toBeVisible();
+    await expect(sheet).not.toContainText('Quarterly services');
+    await expect(confirm).toBeDisabled();
+    if(i<5)await sheet.getByRole('button',{name:'Retry'}).click();
+  }
+  await expect(sheet.getByRole('alert')).toContainText('workspace');
+  await sheet.getByRole('button',{name:'Cancel'}).click();
+  expect(commands).toEqual([]);
+  await controls.getByRole('button',{name:'Stop',exact:true}).click();
+  await sheet.getByRole('button',{name:'Confirm stop'}).click();
+  await expect(controls).toContainText('Saved v3 · stopped · Approved v2');
+  expect(commands).toHaveLength(1);
+  expect(commands[0]?.action).toBe('stop');
+});
 
 test('pause and stop protect the approved revision during edits and a failed confirmation is safe to retry',async({page})=>{
   const {commands,controls}=await openWorkflow(page);
