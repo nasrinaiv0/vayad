@@ -103,6 +103,11 @@
   background: var(--warning-bg); color: var(--warning); font-size: 0.8125rem; font-weight: 600; backdrop-filter: blur(12px);
   animation: toast-in 260ms var(--ease-spring) both;
 }
+@media (max-height:640px) {
+  #root:has(.onboarding) > .offline {
+    padding:4px 10px; font-size:.8rem; line-height:1.25; border-radius:14px;
+  }
+}
 
 /* ---- Dialog and menu choreography ----------------------------------------------------------------- */
 .sheet[open] .sheet-content > * { animation: rise-in 205ms var(--ease-out) both; }

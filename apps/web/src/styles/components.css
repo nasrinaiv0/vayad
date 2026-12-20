@@ -487,7 +487,9 @@
   background: var(--canvas); gap: 10px; padding-inline: 16px; min-height: 48px;
 }
 :root:not([data-pointer]) .signin-email:focus-within { box-shadow: inset 0 -2px var(--focus-ring); }
-.signin-email:has([aria-invalid=true]) { outline: 2px solid var(--danger); }
+.signin-email:has([aria-invalid=true]) {
+  background:color-mix(in srgb,var(--danger) 9%,var(--canvas)); color:var(--danger);
+}
 .signin .signin-email input, .signin .signin-email input:focus-visible {
   padding-inline: 0; background: none; color: var(--text); box-shadow: none; border: none; flex: 1;
 }
@@ -527,13 +529,13 @@
 }
 .otp-cell {
   height: 56px; display: grid; place-items: center; border-radius: 14px; background: var(--surface-2);
-  border: var(--line) solid transparent; font-family: var(--font-mono, ui-monospace, monospace); font-size: 1.5rem; font-weight: 700;
+  border: 0; font-family: var(--font-mono, ui-monospace, monospace); font-size: 1.5rem; font-weight: 700;
   font-variant-numeric: tabular-nums; color: var(--text);
-  transition: border-color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
+  transition: background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
 }
 .otp-cell b { display: block; animation: otp-digit 260ms cubic-bezier(.2, 1.6, .35, 1) both; }
 @keyframes otp-digit { from { opacity: 0; transform: translateY(6px) scale(.6); } }
-.otp-cells:focus-within .otp-cell.active { border-color: var(--text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 50%, transparent); }
+.otp-cells:focus-within .otp-cell.active { background:color-mix(in srgb,var(--accent) 26%,var(--surface-2)); }
 .otp-cells:focus-within .otp-cell.active::after { content: ''; width: 2px; height: 26px; border-radius: 1px; background: var(--text); animation: otp-caret 1s steps(1) infinite; }
 @keyframes otp-caret { 50% { opacity: 0; } }
 .otp-cell.filled { background: var(--surface-3); }
@@ -608,7 +610,11 @@
 .signin-prompt > .button-row, .signin-prompt > .fine-print { grid-column: 1 / -1; }
 .file-picker { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); min-width: 0; }
 .file-picker-button { gap: 8px; cursor: pointer; }
-.file-picker-button:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+:root:not([data-pointer]) .file-picker-button:focus-within { box-shadow: inset 0 -2px currentColor; }
+@media(forced-colors:active) {
+  .otp-cell { border:1px solid FieldText; }
+  .otp-cells:focus-within .otp-cell.active, .file-picker-button:focus-within { outline:2px solid Highlight; }
+}
 .file-picker-button.is-disabled { opacity: .5; cursor: not-allowed; }
 .file-picker-name { min-width: 0; color: var(--muted); font-size: var(--label-size); overflow-wrap: anywhere; white-space: normal; }
 .choice-card { gap: var(--space-3); }
