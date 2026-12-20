@@ -6,10 +6,12 @@ import {expect, test} from '@playwright/test';
 test.use({viewport: {width: 390, height: 844}});
 
 test('premium opens from Plan & Usage, compares plans and cannot start a purchase', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto('/#settings/plan');
   await page.getByRole('button', {name: 'See Vayad Premium'}).click();
   await expect(page).toHaveURL(/#premium$/);
   await expect(page.getByRole('heading', {name: /Vayad\s*Premium/, level: 1})).toBeVisible();
+  await expect(page.locator('.premium-light')).toHaveCSS('animation-iteration-count','infinite');
   const plans = page.getByRole('radiogroup', {name: 'Choose a plan'});
   await expect(plans.getByRole('radio', {name: /Annual/})).toBeChecked();
   await plans.getByRole('radio', {name: /Monthly/}).click();

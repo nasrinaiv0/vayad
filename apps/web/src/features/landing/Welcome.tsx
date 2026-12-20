@@ -1,5 +1,3 @@
-import {useState} from 'react';
-import {Pause, Play} from 'lucide-react';
 import {BrandMark} from '../../components/ui/BrandMark';
 import {navigate} from '../../lib/router';
 import {PolicyLinks} from '../settings/Policies';
@@ -46,14 +44,11 @@ function InvoiceFlight() {
 }
 
 export function Welcome() {
-  const [paused, setPaused] = useState(false);
-  return <div className="arrival welcome-page" data-paused={paused}>
+  return <div className="arrival welcome-page">
     <div className="welcome-light" aria-hidden="true"/>
     <div className="welcome-frame">
       <div className="welcome-top">
         <div className="welcome-brand"><BrandMark size={34}/>Vayad</div>
-        <button type="button" className="icon-button welcome-motion" aria-label={paused ? 'Play animation' : 'Pause animation'}
-          onClick={() => setPaused(value => !value)}>{paused ? <Play size={17}/> : <Pause size={17}/>}</button>
       </div>
       <h1 className="welcome-title">Invoicing,<br/> minus the <span>fuss.<svg viewBox="0 0 160 18" aria-hidden="true">
         <path pathLength="1" d="M4 14Q61 0 155 10" stroke="currentColor" strokeWidth="7" strokeLinecap="round" fill="none"/>

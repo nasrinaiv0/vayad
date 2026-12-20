@@ -285,12 +285,13 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await expect(page.getByRole('button',{name:/Edit line 1: Design services/})).toBeVisible();
 });
 
-test('the plane leads the fox in both directions and respects pause and reduced motion',async ({page})=>{
+test('the plane and fox loop automatically in both directions and respect reduced motion',async ({page})=>{
   await page.emulateMedia({reducedMotion:'no-preference'});
   await prepare(page);
   await page.locator('.fox-footfall').waitFor({state:'attached'});
-  const pause=page.getByRole('button',{name:'Pause background'});
-  await pause.click();
+  await expect(page.getByRole('button',{name:/play background|pause background/i})).toHaveCount(0);
+  await expect.poll(()=>page.locator('.access-light').evaluate(el=>el.getAnimations({subtree:true}).some(a=>
+    a.playState==='running' && a.effect?.getTiming().iterations===Infinity))).toBe(true);
   const chase=page.locator('.fox-chase');
   const frames=await chase.evaluate(stage=>{
     const animations=stage.getAnimations({subtree:true});
@@ -303,9 +304,9 @@ test('the plane leads the fox in both directions and respects pause and reduced 
       return {fox:x('.fox-walk'),plane:x('.fox-glider'),pose:getComputedStyle(stage.querySelector('.fox-footfall')!).backgroundPosition,
         inside:[glider,runner].every(b=>b.left>=bounds.left-1 && b.right<=bounds.right+1 && b.top>=bounds.top-1)};
     });
-    return {positions,paused:animations.length>=4 && animations.every(a=>a.playState==='paused')};
+    return {positions,looping:animations.length>=4 && animations.every(a=>a.playState==='running' && a.effect?.getTiming().iterations===Infinity)};
   });
-  expect(frames.paused).toBeTruthy();
+  expect(frames.looping).toBeTruthy();
   expect(frames.positions.every(p=>p.inside)).toBeTruthy();
   expect(new Set(frames.positions.map(p=>p.pose)).size).toBeGreaterThan(2);
   const [a,b,c,d,e,f]=frames.positions;
@@ -315,7 +316,6 @@ test('the plane leads the fox in both directions and respects pause and reduced 
   expect(a!.plane).toBeGreaterThan(a!.fox);
   expect(d!.plane).toBeLessThan(d!.fox);
   expect(f!.plane).toBeGreaterThan(f!.fox);
-  await page.getByRole('button',{name:'Play background'}).click();
   await page.emulateMedia({reducedMotion:'reduce'});
   await expect(chase.locator('.fox-walk')).toBeHidden();
   await expect(chase.locator('.fox-wave')).toBeVisible();

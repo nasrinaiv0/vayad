@@ -29,10 +29,9 @@
   padding: max(12px, env(safe-area-inset-top)) max(var(--entry-gutter),env(safe-area-inset-right))
     6px max(var(--entry-gutter),env(safe-area-inset-left));
 }
-.welcome-top { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.welcome-top { display: flex; align-items: center; width: 100%; }
 .welcome-brand { display: flex; align-items: center; gap: .36em; font-weight: 790; font-size: 1.43rem; letter-spacing: -.05em; min-height: 44px; }
 .welcome-brand svg { width: 1.38em; height: auto; }
-.welcome-motion { width: 44px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .welcome-title {
   text-align: center; font-size: clamp(2.25rem, min(10.9vw,6.15svh),4.9rem);
   font-weight: 690; line-height: 1.065; letter-spacing: -.034em; text-wrap: balance;
@@ -162,7 +161,7 @@
   :root[data-text-size=larger] .welcome-action { font-size: 1rem; }
 }
 
-/* The path is shared by the dotted trail and glider. All motion stops together. */
+/* The dotted trail and glider share a path. Device and app motion preferences apply together. */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion=reduce]) .welcome-page {
     & .welcome-light::before { animation: welcome-amber 13s ease-in-out infinite; }
@@ -177,12 +176,7 @@
     & .sample-signature path, & .welcome-title path { stroke-dasharray: 1; animation: welcome-write var(--lap,10s) ease-in-out infinite; }
     & .sample-signature path { animation-delay: -7s; }
   }
-  .welcome-page[data-paused=true] *, .welcome-page[data-paused=true] *::before, .welcome-page[data-paused=true] *::after {
-    animation-play-state: paused !important;
-  }
 }
-:root[data-motion=reduce] .welcome-motion { display: none; }
-@media (prefers-reduced-motion: reduce) { .welcome-motion { display: none; } }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .welcome-light { display: none; }
 }

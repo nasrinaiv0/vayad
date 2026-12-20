@@ -655,3 +655,7 @@ Codex combined #35, #36, #37, #38 and #39 with the local entry work. Reproduced 
 ## 20 December 2026 — compact Settings and business details
 
 Codex combined secondary navigation under Profile & plan, Automation & AI, and Privacy & security. The six local entries have no account controls. Free privacy tools remain accessible. Policy links stay visible on the index and support page. Sender name works locally and payment availability has a single source. A layout test reproduced clipped categories at 375 px before the sizing change. Four new browser cases now pass with 53 existing cases covering compact views, axe, keyboard, plans, providers, export and related routes. TypeScript passed. Reviewed runtime captures at phone and desktop widths.
+
+## 20 December 2026 — automatic decorative motion
+
+Codex removed play and pause buttons from the entry, sign-in background and the Three.js itinerary. Repeated motion follows the OS and app accessibility preferences. Hidden tabs and offscreen flight still suspend work. Mascot loops and plan lighting now repeat while present. Task feedback and real schedule controls keep their original meaning. No standalone video assets were present. Five new control checks failed before the change. The revised tests verify automatic motion, a full cycle, all four stops and static reduced motion.

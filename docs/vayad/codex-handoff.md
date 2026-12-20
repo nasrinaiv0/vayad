@@ -438,3 +438,7 @@ Keep first-run sender setup optional. Verified Free accounts retain the personal
 ## 20 December 2026 — compact Settings and business details
 
 Settings search and old routes retain nested destinations. Use #settings/plan for plan details and #settings/methods for payment providers. Public policy text is under review. No changes to issuance, subscription entitlements or live sends. Additional visual and privacy validation continues before acceptance.
+
+## 20 December 2026 — automatic decorative motion
+
+Owner requested continuous illustration playback with no header control. Keep the two reduced motion paths and the real pause action on recurring invoices. TypeScript and 107 targeted browser cases across motion, Settings, sign-in and workspace navigation passed locally.

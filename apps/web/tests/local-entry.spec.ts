@@ -88,9 +88,8 @@ for(const colorScheme of ['dark','light'] as const) {
     await page.emulateMedia({colorScheme,reducedMotion:'no-preference'});
     await arrive(page);
     const scene=page.locator('.welcome-page');
-    await action(page,'Pause animation').click();
-    await expect.poll(()=>scene.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations===Infinity && a.playState==='running').length)).toBe(0);
-    await action(page,'Play animation').click();
+    await expect(page.locator('.welcome-top button')).toHaveCount(0);
+    await expect(page.getByRole('button',{name:/play|pause/i})).toHaveCount(0);
     await expect.poll(()=>scene.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations===Infinity && a.playState==='running').length)).toBeGreaterThan(2);
     for (const [width,height] of [[320,568],[390,844],[430,932],[834,1194],[1440,900],[844,390]] as const) {
       await page.setViewportSize({width,height});
@@ -106,7 +105,7 @@ for(const colorScheme of ['dark','light'] as const) {
     }
     await page.setViewportSize({width:390,height:844});
     await page.emulateMedia({reducedMotion:'reduce'});
-    await expect(action(page,'Pause animation')).toBeHidden();
+    await expect(page.locator('.welcome-top button')).toHaveCount(0);
     expect(await scene.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations===Infinity).length)).toBe(0);
     const audit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
     expect(audit.violations).toEqual([]);
@@ -116,11 +115,11 @@ for(const colorScheme of ['dark','light'] as const) {
 test('the glider completes a visible loop and the desktop header stays clear of the artwork',async ({page})=>{
   await page.emulateMedia({reducedMotion:'no-preference'});
   await arrive(page);
-  await action(page,'Pause animation').click();
   for (const [width,height] of [[320,568],[390,844],[428,926],[844,390],[1024,768],[1440,900]] as const) {
     await page.setViewportSize({width,height});
     const result=await page.locator('.welcome-plane').evaluate(plane=>{
       const loop=plane.getAnimations()[0]!;
+      if(loop.playState!=='running'||loop.effect?.getTiming().iterations!==Infinity) throw new Error('Glider must loop automatically');
       const time=Number(loop.effect!.getTiming().duration);
       const frames=Array.from({length:61},(_,i)=>{
         loop.currentTime=time*i/60;
@@ -155,8 +154,11 @@ test('local designs lead with the usable invoice and automation demonstrates all
   const preview=page.locator('.automation-flight');
   await expect(preview.getByRole('listitem')).toHaveText(['Schedule','Invoice template','Client','Email preview']);
   await expect(preview.locator('.flight-course svg').first()).toBeVisible();
-  await action(page,'Pause automation animation').click();
-  await expect(action(page,'Play automation animation')).toBeVisible();
+  await expect(preview.getByRole('button')).toHaveCount(0);
+  const trail=preview.locator('.flight-thread path').last();
+  await expect(trail).toHaveAttribute('stroke-dashoffset',/.+/);
+  const start=await trail.getAttribute('stroke-dashoffset');
+  await expect.poll(()=>trail.getAttribute('stroke-dashoffset')).not.toBe(start);
   await expect(action(page,'Compare plans')).toBeVisible();
 });
 
