@@ -83,6 +83,22 @@ test('a partial-payment exception can take priority over the general reminder',a
   await expect(testResult.locator('li').first()).toContainText('Condition 3 · Send the invoice');
 });
 
+test('a missed stop leaves the next reminder available while an executed stop closes it',async({page})=>{
+  await page.goto('/#settings/automation');
+  await page.getByLabel('Step 1 action 2').selectOption('stop');
+  const schedule=page.locator('[aria-labelledby="preview-title"]');
+  const results=page.locator('[aria-labelledby="sim-title"] .sim-list li');
+  await schedule.getByLabel('Issue date').fill('2027-01-03');
+  await schedule.getByLabel('Due date').fill('2027-01-20');
+  await schedule.getByLabel('Approval time (UTC)').fill('2027-01-19T00:00');
+  await expect(results.first()).toContainText('missed run');
+  await expect(results.nth(1)).toContainText('Would send');
+  await schedule.getByLabel('Approval time (UTC)').fill('2027-01-14T00:00');
+  await expect(results.first()).toContainText('Stop here');
+  await expect(results.nth(1)).toContainText('Stopped earlier');
+  await expect(results.filter({hasText:'Would send'})).toHaveCount(0);
+});
+
 test('contact holds are plain language and large balances use the draft currency',async({page})=>{
   await page.goto('/#settings/automation');
   const step=page.locator('.step-fields:visible').first();

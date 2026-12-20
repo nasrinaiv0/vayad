@@ -69,8 +69,23 @@ test('the dotted canvas traces the route and respects both motion preferences',a
     await expect(pulse).not.toHaveCSS('animation-name','none');
   }
   const trace=paths.first().locator('.map-pulse').first();
-  const initial=await trace.evaluate(e=>getComputedStyle(e).strokeDashoffset);
-  await expect.poll(()=>trace.evaluate(e=>getComputedStyle(e).strokeDashoffset)).not.toBe(initial);
+  // Sample the moving part of each pulse. Polling a random instant can miss
+  // the short sweep between the other four stages on a busy device.
+  const sweeps=await map.locator('.map-wires').evaluateAll(wires=>wires.map(wire=>{
+    const pulse=wire.querySelector('.map-pulse')!;
+    const animation=pulse.getAnimations()[0]!;
+    const {delay,duration}=animation.effect!.getComputedTiming();
+    const running=animation.playState==='running';
+    animation.pause();
+    animation.currentTime=delay+Number(duration)*.04;
+    const start=parseFloat(getComputedStyle(pulse).strokeDashoffset);
+    animation.currentTime=delay+Number(duration)*.13;
+    const end=parseFloat(getComputedStyle(pulse).strokeDashoffset);
+    const visible=Number(getComputedStyle(pulse).opacity)>.8;
+    animation.play();
+    return {delay,running,visible,forward:wire.classList.contains('join')?end>start:end<start};
+  }));
+  expect(sweeps.every((s,i)=>s.running&&s.visible&&s.forward&&(!i||s.delay>sweeps[i-1]!.delay))).toBe(true);
   await page.emulateMedia({reducedMotion:'reduce'});
   await expect(trace).toHaveCSS('animation-name','none');
   await page.emulateMedia({reducedMotion:'no-preference'});

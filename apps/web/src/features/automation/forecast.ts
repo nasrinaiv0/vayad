@@ -6,9 +6,12 @@ type Simulated = components['schemas']['SimulatedStep'];
 export type Forecast = components['schemas']['SchedulePreview'] & {simulation:Simulated[]};
 
 function agreesWithRule(row:Simulated,step:RuleInput['steps'][number],previous:Simulated|undefined) {
-  if(previous?.action==='stop') return row.branch==='stopped' && row.action==='stop' &&
-    row.profile_checkpoint===null && !!row.blocked_by_safety;
-  if(row.blocked_by_safety && !row.action.startsWith('send_'))return false;
+  // A missed step never ran. Only a stop that executed can close the later steps.
+  if(previous?.branch==='stopped' || (previous?.action==='stop' && !previous.blocked_by_safety))
+    return row.branch==='stopped' && row.action==='stop' && row.profile_checkpoint===null &&
+      row.blocked_by_safety==='workflow stopped earlier';
+  if(row.branch==='stopped' || row.blocked_by_safety==='workflow stopped earlier')return false;
+  if(row.blocked_by_safety && row.blocked_by_safety!=='missed run' && !row.action.startsWith('send_'))return false;
   if(row.branch==='else')return row.action===(step.otherwise??'record_activity');
   const match=/^else-if-([1-5])$/.exec(row.branch);
   const index=row.branch==='if'?0:match?Number(match[1]):-1;
