@@ -16,7 +16,9 @@ AUTH = "fixture-oauth"
 
 @pytest.fixture
 def transport(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-    monkeypatch.delenv("VERCEL_ENV", raising=False)
+    monkeypatch.setenv("VERCEL_ENV", "development")
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.delenv("VERCEL_TARGET_ENV", raising=False)
     factory = MagicMock()
     monkeypatch.setattr(provider_http, "HTTPSConnection", factory)
     return factory
@@ -202,3 +204,39 @@ def test_catalog_and_request_validation(transport: MagicMock) -> None:
         with pytest.raises(VerificationError):
             client.inspect(PURCHASE, access_token=auth, expected_account=account, now=now)
     transport.assert_not_called()
+
+
+@pytest.mark.parametrize("environment,hosted,target", [
+    (None, False, None), (None, True, None), ("", False, None), ("preview", False, None),
+    ("production", False, None), ("development", True, None), ("development", False, "production"),
+])
+def test_publisher_requires_explicit_local_development(
+    transport: MagicMock, monkeypatch: pytest.MonkeyPatch, environment: str | None, hosted: bool, target: str | None,
+) -> None:
+    if environment is None:
+        monkeypatch.delenv("VERCEL_ENV")
+    else:
+        monkeypatch.setenv("VERCEL_ENV", environment)
+    if hosted:
+        monkeypatch.setenv("VERCEL", "1")
+    if target:
+        monkeypatch.setenv("VERCEL_TARGET_ENV", target)
+    with pytest.raises(VerificationError):
+        verify()
+    with pytest.raises(provider_http.ProviderTransportError):
+        provider_http.ProviderHttpTransport().play_test_purchase(PURCHASE, access_token=AUTH)
+    transport.assert_not_called()
+
+
+@pytest.mark.parametrize("offset,expected_start,expected_expiry", [
+    ("000000000", True, False), ("000000001", False, True), ("000000999", False, True),
+])
+def test_submicrosecond_purchase_boundaries(
+    transport: MagicMock, purchase: dict[str, Any], offset: str, expected_start: bool, expected_expiry: bool,
+) -> None:
+    instant = f"2026-12-19T00:00:00.{offset}Z"
+    answer(transport, {**purchase, "startTime": instant})
+    assert verify().test_access is expected_start
+    purchase["lineItems"][0]["expiryTime"] = instant
+    answer(transport, purchase)
+    assert verify().test_access is expected_expiry

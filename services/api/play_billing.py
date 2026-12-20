@@ -1,13 +1,12 @@
 """Read-only server assessment of Google Play test purchases, never a paid grant."""
 import hmac
 import json
-import os
 import re
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from .provider_http import ProviderHttpTransport, ProviderTransportError
+from .provider_http import ProviderHttpTransport, ProviderTransportError, play_sandbox_available
 
 
 class VerificationError(ValueError):
@@ -41,7 +40,11 @@ def _timestamp(value: object) -> datetime:
         r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?Z", value,
     ):
         raise VerificationError("Invalid Play timestamp")
-    return datetime.fromisoformat(value)
+    # datetime drops nanoseconds. Round *up* to the first representable clock tick
+    # on or after either boundary, preserving start <= now < expiry at microsecond precision.
+    stamp = datetime.fromisoformat(value)
+    tail = value.removesuffix("Z").partition(".")[2][6:]
+    return stamp + timedelta(microseconds=1) if tail.strip("0") else stamp
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,7 +65,7 @@ class PlaySandbox:
         self, purchase_token: str, *, access_token: str, expected_account: str, now: datetime,
     ) -> TestPurchaseStatus:
         """Use server-known account binding and time. Re-query for each new observation."""
-        if (os.getenv("VERCEL_ENV") not in (None, "development")
+        if (not play_sandbox_available()
                 or now.utcoffset() is None or not re.fullmatch(r"[a-f0-9]{64}", expected_account)):
             raise VerificationError("Play test lookup unavailable")
         try:

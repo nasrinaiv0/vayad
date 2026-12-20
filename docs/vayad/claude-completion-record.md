@@ -579,3 +579,7 @@ Evidence includes 374 Python API tests, 11 repository tests, TypeScript, web bui
 ## 17 December 2026 — Reversals and recipient verification
 
 The independent PR #34 recheck by Codex pr34_review found two additional defects in db7f02fc. Codex corrected stale sandbox recipient or sender readiness after failed lookups and stopped payment acknowledgments after refunds and disputes. Cases failed before each fix. With these changes 380 API tests, 11 group browser cases, TypeScript, Ruff and mypy passed. The independent reviewer accepted gated source integration with these changes. No live dispatch is authorized.
+
+## 20 December 2026 — restrict Play test verification
+
+Codex on 9d860ef. Independent review38 identified unguarded requests when environment details were missing and truncation at Google’s nanosecond boundaries. Both were reproduced locally with synthetic data. Guard the assessment and transport and compare each boundary at the first observable clock tick. Nine regression cases failed before the change. All 51 Play tests, mypy and Ruff passed.
