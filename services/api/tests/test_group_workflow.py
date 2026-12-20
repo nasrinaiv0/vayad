@@ -161,7 +161,8 @@ def test_replayed_command_cannot_present_old_status_as_current(
     current = {**result, "name": rule.name, "rule": rule.model_dump(mode="json", by_alias=True),
                "scope": SCOPE, "connection_id": str(UUID(int=9)), **changed}
     db.execute.return_value.fetchone.side_effect = [(True,), (result,), (current,)]
-    command = {"command_id": str(UUID(int=321)), "expected_revision": 3, "expected_status": "active", "action": "pause"}
+    command = {"command_id": str(UUID(int=321)), "expected_revision": 3,
+               "expected_status": "active", "expected_active_revision": 2, "action": "pause"}
     response = client_with_claims().post(f"{PATH}/{WORKFLOW}/control", json=command)
     assert response.status_code == expected, response.text
     if expected == 200:
@@ -179,7 +180,8 @@ def test_invalid_command_receipt_is_rejected_before_commit(
     db = sandbox_database(monkeypatch)
     result = {"id": str(WORKFLOW), "revision": 3, "active_revision": 2, "status": "paused", **changed}
     db.execute.return_value.fetchone.side_effect = [(True,), (result,)]
-    command = {"command_id": str(UUID(int=321)), "expected_revision": 3, "expected_status": "active", "action": "pause"}
+    command = {"command_id": str(UUID(int=321)), "expected_revision": 3,
+               "expected_status": "active", "expected_active_revision": 2, "action": "pause"}
     response = client_with_claims().post(f"{PATH}/{WORKFLOW}/control", json=command)
     assert response.status_code == 503, response.text
 
@@ -214,3 +216,34 @@ def test_invalid_drafts_are_reported_as_invalid_not_as_conflicts_or_outages(monk
     db.execute.side_effect = fail_with_invalid_zone
     body = {"expected_revision": 0, "rule": rule, "scope": SCOPE}
     assert client_with_claims().put(f"{PATH}/{WORKFLOW}", json=body).status_code == 422
+
+
+@pytest.mark.parametrize(("action", "before", "after"), [
+    ("pause", "active", "paused"), ("resume", "paused", "active"),
+    ("stop", "paused", "stopped"), ("stop", "active", "stopped"),
+])
+def test_command_cannot_change_a_newly_approved_revision(
+    monkeypatch: pytest.MonkeyPatch, action: str, before: str, after: str,
+) -> None:
+    db = sandbox_database(monkeypatch)
+    # Manager A saw saved v3 and approved v2. Manager B approved v3 without
+    # changing the saved revision. Even a matching read-back must not commit.
+    result = {"id": str(WORKFLOW), "revision": 3, "active_revision": 3, "status": after}
+    db.execute.return_value.fetchone.side_effect = [(True,), (result,), (result,)]
+    command = {"command_id": str(UUID(int=321)), "expected_revision": 3,
+               "expected_status": before, "expected_active_revision": 2, "action": action}
+    response = client_with_claims().post(f"{PATH}/{WORKFLOW}/control", json=command)
+    assert response.status_code == 409, response.text
+    # psycopg rolls back only when the exception escapes the connection context.
+    connection = psycopg.connect.return_value  # type: ignore[attr-defined]
+    assert connection.__exit__.call_args.args[1].status_code == 409
+
+
+@pytest.mark.parametrize("extra", [{}, {"expected_active_revision": None}, {"expected_active_revision": 4}])
+def test_control_requires_a_reviewed_revision(monkeypatch: pytest.MonkeyPatch, extra: dict[str, object]) -> None:
+    db = sandbox_database(monkeypatch)
+    command = {"command_id": str(UUID(int=321)), "expected_revision": 3,
+               "expected_status": "active", "action": "pause", **extra}
+    response = client_with_claims().post(f"{PATH}/{WORKFLOW}/control", json=command)
+    assert response.status_code == 422, response.text
+    db.execute.assert_not_called()

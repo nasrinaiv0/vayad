@@ -2,6 +2,7 @@ import json
 from dataclasses import replace
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,6 +10,7 @@ from starlette.datastructures import State
 
 from services.api import auth, collection_api
 from services.api.automation import Policy, example_rule, group_collection_rule
+from services.api.collection_decisions import ScenarioFacts, forecast
 from services.api.main import app
 from services.api.payments import create_portal_link
 
@@ -214,3 +216,53 @@ def test_open_items_never_record_no_reply_checkpoints(open_item: str) -> None:
     for at in (manila(2027, 1, 17, 9), manila(2027, 1, 20, 9), manila(2027, 1, 27, 9), manila(2027, 2, 19, 9)):
         w.engine.run_due("collection", at)
     assert not [e for e in w.store.state.activity if e.kind == "collection.no_response"]
+
+
+@pytest.mark.parametrize("fact", ["recipient_valid", "extension_requested"])
+def test_match_cannot_assume_undocumented_recipient_or_extension_facts(fact: str) -> None:
+    row = collection_api.MatchEvidence.model_validate_json(json.dumps({
+        "invoice_id": str(UUID(int=801)), "client_id": str(UUID(int=802)), "invoice_number": "DUE-1",
+        "issue_date": "2027-01-02", "due_date": "2027-01-20", "currency": "PHP",
+        "outstanding_minor": 1000, "partly_paid": False, "reply_observed": False,
+    }))
+    rule = group_collection_rule()
+    checked = datetime(2027, 1, 16, 17, tzinfo=UTC)
+    rule.steps[0].clauses[0] = rule.steps[0].clauses[0].model_validate({
+        "when": {"fact": fact, "equals": fact == "recipient_valid"}, "then": "send_invoice",
+    })
+    preview = row.preview(rule, checked).forecast
+    assert preview and preview.discovery_hold == "missing_facts"
+    assert preview.simulation == [] and preview.occurrences == []
+    # Explicit test scenarios retain the user's supplied facts.
+    facts = ScenarioFacts(payment_status="unpaid", outstanding_minor=1000,
+                          overdue=False, days_past_due=0)
+    demo = forecast(rule, row.issue_date, row.due_date, checked, facts)
+    assert demo.simulation and demo.simulation[0].action == "send_invoice"
+    assert demo.simulation[0].blocked_by_safety is None
+
+
+def test_full_group_preview_accepts_a_valid_scope_but_keeps_a_bounded_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    ws = str(UUID(int=900))
+    manager = auth.VerifiedPrincipal(subject="synthetic", workspace=ws, premium=True, role="owner")
+    monkeypatch.setattr(auth, "verify", lambda *_: manager)
+    monkeypatch.setattr(collection_api, "read_rpc", MagicMock(return_value=b"[]"))
+    client = TestClient(app, base_url="http://localhost", headers={
+        "Authorization": "Bearer synthetic", "X-Vayad-Workspace": ws, "Content-Type": "application/json",
+    })
+    definition = group_collection_rule().model_dump(mode="json", by_alias=True)
+    for step in definition["steps"]:
+        step["name"] = "備" * 80
+        step["clauses"] = [{"when": {"not": {"not": {"not": {
+            "fact": "outstanding_minor", "op": "gte", "value": 10**15,
+        }}}}, "then": "send_final_notice"}] * 6
+    payload = {"as_of": "2027-01-17", "rule": definition,
+               **{key: [str(UUID(int=i+1)) for i in range(100)]
+                  for key in ("client_ids", "folder_ids", "client_group_ids")}}
+    body = json.dumps(payload, separators=(",", ":")).encode()
+    collection_api.CollectionScope.model_validate_json(body)
+    assert 16_384 < len(body) < 48 * 1024
+    path = "/api/v1/automation/group-collection/preview"
+    response = client.post(path, content=body)
+    assert response.status_code == 200, response.text
+    assert client.post(path, content=b" " * (48 * 1024) + body).status_code == 413
+    assert client.post("/api/v1/automation/simulate", content=body).status_code == 413

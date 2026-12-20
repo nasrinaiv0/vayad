@@ -185,10 +185,11 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
     !dirty && current.status!=='paused' && current.active_revision!==current.revision && canActivate
   );
   const control=(action:Action)=>current && allowed(action) &&
-    confirm({command_id:crypto.randomUUID(),action,expected_revision:current.revision,expected_status:current.status});
+    confirm({command_id:crypto.randomUUID(),action,expected_revision:current.revision,
+      expected_status:current.status,expected_active_revision:current.active_revision});
   const execute=()=>run(async signal=>{
     if (!command || !current || !allowed(command.action) || current.revision!==command.expected_revision ||
-        current.status!==command.expected_status) return;
+        current.status!==command.expected_status || current.active_revision!==command.expected_active_revision) return;
     try {
       const state=await groupRequest(member,workflows+'/'+id+'/control',confirmsCommand(current,command),signal,'POST',command);
       setCurrent({...current,...state}); setRefresh(n=>n+1);confirm(undefined); setNotice('Sandbox status updated.');
@@ -233,7 +234,7 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
     </dl></details>}
     {command && <Dialog open title={command.action==='activate'?'Review schedule':'Confirm sandbox change'} busy={busy} onClose={()=>confirm(undefined)}>
       <div className="form-stack"><p>{member.name} · {current?.name} · Saved v{command.expected_revision}</p>
-        {command.action!=='activate' && <strong>Approved v{current?.active_revision}</strong>}
+        {command.action!=='activate' && <strong>Approved v{command.expected_active_revision}</strong>}
         <p>{instructions[command.action]}</p>
         {dirty && <p className="fine-print">Unsaved edits stay in this editor.</p>}
         {command.action==='activate' && current && <>

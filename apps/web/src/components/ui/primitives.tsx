@@ -110,9 +110,12 @@ export function moveRadio(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 export function Segmented<T extends string>({label, options, value, onChange, disabled = false}: {label: string; disabled?: boolean; options: ReadonlyArray<{value: T; label: string}>; value: T; onChange: (value: T) => void}) {
-  return <div className="segmented" role="radiogroup" onKeyDown={moveRadio} aria-label={label} style={{'--count': options.length, '--index': Math.max(0, options.findIndex(o => o.value === value))} as CSSProperties}>
-    <span className="segmented-thumb" aria-hidden="true"/>
-    {options.map(option => <button type="button" role="radio" disabled={disabled} tabIndex={option.value === value ? 0 : -1} key={option.value} aria-checked={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>)}
+  // An alternate scenario can be selected outside this group. Keep its
+  // first radio keyboard-accessible without implying it is selected.
+  const index = options.findIndex(option => option.value === value);
+  return <div className="segmented" role="radiogroup" onKeyDown={moveRadio} aria-label={label} style={{'--count': options.length, '--index': Math.max(0, index)} as CSSProperties}>
+    {index >= 0 && <span className="segmented-thumb" aria-hidden="true"/>}
+    {options.map((option,i) => <button type="button" role="radio" disabled={disabled} tabIndex={i === Math.max(0, index) ? 0 : -1} key={option.value} aria-checked={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>)}
   </div>;
 }
 

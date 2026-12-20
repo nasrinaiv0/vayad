@@ -49,7 +49,16 @@ class GroupCommand(StrictModel):
     command_id: InputUUID
     expected_revision: Annotated[int, Field(ge=1, le=1_000_001)]
     expected_status: GroupStatus
+    expected_active_revision: Annotated[int, Field(ge=1, le=1_000_001)] | None
     action: Literal["activate", "pause", "resume", "stop"]
+
+    @model_validator(mode="after")
+    def checked_approval(self) -> Self:
+        if ((self.expected_status == "draft") != (self.expected_active_revision is None)
+                or (self.expected_active_revision is not None
+                    and self.expected_active_revision > self.expected_revision)):
+            raise ValueError("Inspect the approved workflow revision before making a change")
+        return self
 
 
 class GroupState(StrictModel):
@@ -261,6 +270,11 @@ def control_group_workflow(workflow_id: UUID, command: GroupCommand, manager: Gr
                 or receipt.status != target
                 or (command.action == "activate" and receipt.active_revision != receipt.revision)):
             raise psycopg.DatabaseError("Unexpected collection command confirmation")
+        # Pause, resume and stop keep the approved version unchanged in the
+        # locked RPC. The saved version can be newer. Throw *inside* the database
+        # context to roll the command, audit and assignment updates back together.
+        if command.action != "activate" and receipt.active_revision != command.expected_active_revision:
+            raise HTTPException(409, "Collection approval changed")
         # Replays return the original audit receipt. The RPC still holds the
         # workflow lock here, so a second manager's intervening change is visible.
         # Only the state is needed. A retired rule format must not block a pause.

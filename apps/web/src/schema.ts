@@ -1538,6 +1538,8 @@ export interface components {
              * Format: uuid
              */
             command_id: string;
+            /** Expected Active Revision */
+            expected_active_revision: number | null;
             /** Expected Revision */
             expected_revision: number;
             /**
@@ -1955,7 +1957,7 @@ export interface components {
             /** Digest */
             digest: string;
             /** Discovery Hold */
-            discovery_hold?: ("missed_date" | "invalid_schedule") | null;
+            discovery_hold?: ("missed_date" | "invalid_schedule" | "missing_facts") | null;
             /**
              * Issue Date
              * Format: date

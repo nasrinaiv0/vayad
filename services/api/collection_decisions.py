@@ -4,6 +4,7 @@ The preview accepts only the fields a rule can inspect. It has no access to
 recipients, delivery providers, payment events or persistent jobs.
 """
 from datetime import date, datetime, timedelta
+from itertools import product
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -16,6 +17,7 @@ from .automation import (
     Occurrence,
     Policy,
     RuleDefinition,
+    Step,
     choose,
     delivery_block,
     missed_run,
@@ -25,6 +27,23 @@ from .domain import StrictModel
 from .invoicing import is_overdue
 
 CollectionPath = Literal["paid", "review", "outstanding"]
+
+
+class MissingDecisionFacts(ValueError):
+    """A recipient or extension fact would change the selected branch."""
+
+
+def invoice_decision(step: Step, facts: Facts, recipient_valid: bool | None) -> tuple[Action, str]:
+    # Extensions have no durable evidence. An unsuppressed recipient is also
+    # unknown until checked. Never present one possible branch as authoritative.
+    recipients = (False, True) if recipient_valid is None else (recipient_valid,)
+    branches = {
+        choose(step, {**facts, "extension_requested": extension, "recipient_valid": recipient})
+        for extension, recipient in product((False, True), recipients)
+    }
+    if len(branches) != 1:
+        raise MissingDecisionFacts()
+    return branches.pop()
 
 
 def response_reason(facts: Facts) -> str | None:
@@ -117,16 +136,17 @@ class SchedulePreview(StrictModel):
 
 
 def forecast(rule: RuleDefinition, issue: date, due: date, approved: datetime,
-             facts: ScenarioFacts | None) -> SchedulePreview:
+             facts: ScenarioFacts | None, *, invoice_backed: bool = False) -> SchedulePreview:
     occurrences = schedule(rule, issue_date=issue, due_date=due, approved_at=approved)
-    simulation = simulate_steps(rule, facts, occurrences=occurrences, due=due, approved_at=approved) if facts else None
+    simulation = simulate_steps(rule, facts, occurrences=occurrences, due=due,
+                                approved_at=approved, invoice_backed=invoice_backed) if facts else None
     return SchedulePreview(digest=rule.digest(), occurrences=occurrences, simulation=simulation)
 
 
 def simulate_steps(
     rule: RuleDefinition, scenario: ScenarioFacts,
     *, occurrences: list[Occurrence] | None = None, due: date | None = None,
-    approved_at: datetime | None = None,
+    approved_at: datetime | None = None, invoice_backed: bool = False,
 ) -> list[SimulatedStep]:
     """Walk one scenario in schedule order, carrying the send count and stop decision.
 
@@ -155,7 +175,10 @@ def simulate_steps(
             branch = "stopped"
             block: str | None = "workflow stopped earlier"
         else:
-            action, branch = choose(step, facts)
+            if invoice_backed and not expired:
+                action, branch = invoice_decision(step, facts, recipient_valid=None)
+            else:
+                action, branch = choose(step, facts)
             block = "missed run" if expired else None
             if action in SEND_ACTIONS and not expired:
                 block = reminder_block(facts, rule.policy)

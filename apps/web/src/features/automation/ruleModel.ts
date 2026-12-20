@@ -44,14 +44,21 @@ export function describeCondition(condition: Condition):string {
   const key=canonical(condition);
   if(key===collectionCondition)return 'Money is still owed, with no reply, dispute, pending payment or proof to check';
   const preset=PRESETS.find(p=>canonical(p.condition)===key);
-  if(preset)return preset.label;
+  // Group approvals may cover more than one currency. Show the actual
+  // comparison in ledger units, including when it coincides with a preset.
+  if(preset?.id==='unpaid')return 'Unpaid or partly paid and the recipient is valid';
+  if(preset && preset.id!=='large')return preset.label;
   if('all' in condition && Array.isArray(condition.all))return condition.all.map(describeCondition).join(' and ');
   if('any' in condition && Array.isArray(condition.any))return '('+condition.any.map(describeCondition).join(' or ')+')';
   if('not' in condition && isObject(condition.not))return 'Except when ('+describeCondition(condition.not)+')';
   if('fact' in condition && typeof condition.fact==='string'){
     const label=condition.fact.replaceAll('_',' ');
     if('any_of' in condition)return label+' is '+condition.any_of.join(' or ').replaceAll('_',' ');
-    if('op' in condition)return label+' '+({gt:'>',gte:'≥',lt:'<',lte:'≤',eq:'='}[condition.op])+' '+condition.value;
+    if('op' in condition){
+      const operator={gt:'>',gte:'≥',lt:'<',lte:'≤',eq:'='}[condition.op];
+      if(condition.fact==='outstanding_minor')return 'Outstanding balance '+operator+' '+condition.value+' minor units in each invoice currency';
+      return label+' '+operator+' '+condition.value;
+    }
     return label+(condition.equals===false?' is false':' is true');
   }
   return 'Custom condition';

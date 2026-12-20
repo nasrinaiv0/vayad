@@ -29,6 +29,7 @@ export function InvoiceForecast({row,zone}:{row:TimedMatch;zone:string}) {
     </div>
     {hold && <p className="match-hold">{hold==='missed_date'?
       'The start date has passed. Review this invoice before following up.':
+      hold==='missing_facts'?'Check the recipient or extension details before choosing a follow-up.':
       'These reminders can’t run on these dates. Check their timing and spacing.'}</p>}
     {forecast.reply_observed && <p className="match-hold">Reply recorded. Review this invoice before sending another reminder.</p>}
     {!hold && <ol className="match-timeline">
@@ -56,24 +57,41 @@ export function Matches({epoch,...props}:MatchProps & {epoch:number}) {
   // Keep the selected date in the editor. Remount only the lookup and its
   // invoice results when returning to the app or switching automation tabs.
   const [date,setDate]=useState<string>();
-  return <MatchLookup key={epoch} {...props} date={date??localDate(props.rule.timezone)} setDate={setDate}/>;
+  return <MatchLookup key={epoch} {...props} chosenDate={date} setDate={setDate}/>;
 }
 
-function MatchLookup({member,scope,rule,trace,clear,date,setDate}:MatchProps & {date:string;setDate:(date:string)=>void}) {
+function MatchLookup({member,scope,rule,trace,clear,chosenDate,setDate}:MatchProps & {
+  chosenDate:string|undefined;setDate:(date:string)=>void;
+}) {
+  // The implicit date belongs to this lookup, while a date the user chose
+  // belongs to the editor. Keep every page on the original calendar day.
+  const [lookupDate,pinDate]=useState<string>();
+  const date=chosenDate??lookupDate??localDate(rule.timezone);
   const [rows,setRows]=useState<Candidate[]>();
   const [selected,select]=useState<TimedMatch>();
   const [cursor,setCursor]=useState<string|null>(null);
   const {busy,run,error}=useOperation();
   const reset=()=>{setRows(undefined);setCursor(null);select(undefined);clear();};
   const preview=(after:string|null)=>run(async signal=>{
-    if(!after)reset();
-    const result=await groupRequest(member,collectionPath+'/preview',candidatePage(rule,scope,date),signal,'POST',
-      {...scope,as_of:date,limit:25,...(after?{after}:{}),rule});
-    if(signal.aborted)return;
-    const merged=new Map((after?rows??[]:[]).map(row=>[row.invoice_id,row]));
-    for(const row of result.items)merged.set(row.invoice_id,row);
-    setRows([...merged.values()]);
-    setCursor(result.next_after);
+    if(!after) {
+      reset();
+      pinDate(date);
+    }
+    try {
+      const result=await groupRequest(member,collectionPath+'/preview',candidatePage(rule,scope,date),signal,'POST',
+        {...scope,as_of:date,limit:25,...(after?{after}:{}),rule});
+      if(signal.aborted)return;
+      const merged=new Map((after?rows??[]:[]).map(row=>[row.invoice_id,row]));
+      for(const row of result.items)merged.set(row.invoice_id,row);
+      setRows([...merged.values()]);
+      setCursor(result.next_after);
+    } catch (error) {
+      if(!signal.aborted) {
+        reset();
+        pinDate(undefined);
+      }
+      throw error;
+    }
   });
   return <section className="card panel-card matches" aria-busy={busy}>
     <h3>Matching invoices</h3>

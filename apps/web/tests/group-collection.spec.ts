@@ -219,7 +219,7 @@ test('a selection through a group traces the actual recipient and clears when th
   await expect(page.getByText(/INV-49/)).toHaveCount(0);
   await expect(map.getByRole('button',{name:/Wholesale/})).toBeVisible();
   await page.getByLabel('Check from',{exact:false}).fill('2020-01-17');
-  for(const [hold,explanation] of [['missed_date','start date has passed'],['invalid_schedule','timing and spacing']] as const){
+  for(const [hold,explanation] of [['missed_date','start date has passed'],['invalid_schedule','timing and spacing'],['missing_facts','recipient or extension details']] as const){
     reason=hold;
     await page.getByRole('button',{name:'Preview matches'}).click();
     await page.getByRole('button',{name:/Preview INV-49.*Needs review/}).click({timeout:5000});
@@ -246,6 +246,11 @@ async function openWorkflow(page:Page,initial:'active'|'draft'='active') {
   const rule=await (await page.request.get('/api/v1/automation/group-collection/template')).json();
   if(initial==='draft'){
     rule.steps[1].schedule.local_time='13:30';
+    rule.steps[0].clauses = [
+      {when:{fact:'outstanding_minor',op:'gt',value:1000000},then:'send_invoice'},
+      {when:{all:[{fact:'payment_status',any_of:['unpaid','partially_paid']},{fact:'recipient_valid',equals:true}]},
+        then:'request_review'},
+    ];
     rule.steps[2].clauses.push({when:{fact:'disputed',equals:true},then:'request_review'});
     rule.policy.max_sends=3;
   }
@@ -290,12 +295,12 @@ test('pause and stop protect the approved revision during edits and a failed con
   await expect(controls).toContainText('Saved v3 · paused · Approved v2');
   expect(commands).toHaveLength(2);
   expect(commands[0]).toEqual(commands[1]);
-  expect(commands[0]).toMatchObject({action:'pause',expected_status:'active',expected_revision:3});
+  expect(commands[0]).toMatchObject({action:'pause',expected_status:'active',expected_revision:3,expected_active_revision:2});
   await expect(controls.getByRole('button',{name:'Resume'})).toHaveCount(0);
   await controls.getByRole('button',{name:'Stop',exact:true}).click();
   await dialog.getByRole('button',{name:'Confirm stop'}).click();
   await expect(controls).toContainText('Saved v3 · stopped · Approved v2');
-  expect(commands[2]).toMatchObject({action:'stop',expected_status:'paused',expected_revision:3});
+  expect(commands[2]).toMatchObject({action:'stop',expected_status:'paused',expected_revision:3,expected_active_revision:2});
   expect(commands[2]?.command_id).not.toBe(commands[0]?.command_id);
   await expect(page.getByRole('heading',{name:'My unsaved change'})).toBeVisible();
   await controls.getByRole('button',{name:'Discard edits'}).click();
@@ -322,6 +327,9 @@ test('approval requires the current forecast, then checks the exact revision ret
   await expect(sheet).toContainText('Up to 3 emails per invoice');
   const steps=sheet.getByRole('list',{name:'Reminder schedule'}).getByRole('listitem');
   await expect(steps).toHaveCount(4);
+  await steps.nth(0).locator('summary').click();
+  await expect(steps.nth(0)).toContainText('Outstanding balance > 1000000 minor units');
+  await expect(steps.nth(0)).toContainText('recipient is valid');
   await expect(steps.nth(1)).toContainText('13:30');
   await expect(steps.nth(1)).toContainText('Send a due notice');
   await steps.nth(2).locator('summary').click();
@@ -334,7 +342,7 @@ test('approval requires the current forecast, then checks the exact revision ret
   await sheet.getByRole('button',{name:'Approve schedule',exact:true}).click();
   await expect(controls).toContainText('Saved v3 · active · Approved v3');
   expect(commands).toHaveLength(1);
-  expect(commands[0]).toMatchObject({action:'activate',expected_status:'draft',expected_revision:3});
+  expect(commands[0]).toMatchObject({action:'activate',expected_status:'draft',expected_revision:3,expected_active_revision:null});
 });
 
 test('History separates actual collection records from recurring drafts, with filters and a safe return',async({page})=>{
@@ -576,3 +584,55 @@ test('approval cannot reuse a cached client or sender after a failed lookup',asy
   await expect(page.getByRole('dialog')).toContainText('Haven Coffee');
   await expect(page.getByRole('dialog')).toContainText('Sandbox');
 });
+
+
+test('alternate scenarios leave the common choices reachable by keyboard',async({page})=>{
+  await page.goto('/#automation');
+  const alternate=page.getByLabel('Other situations').first();
+  await alternate.selectOption('disputed');
+  const choices=page.getByRole('radiogroup',{name:'Test scenario'}).first();
+  await expect(choices.locator('[aria-checked=true],.segmented-thumb')).toHaveCount(0);
+  await alternate.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(choices.getByRole('radio',{name:'Unpaid',exact:true})).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(choices.getByRole('radio',{name:'Partly paid'})).toBeChecked();
+  await expect(alternate).toHaveValue('');
+});
+
+for(const failure of [401,403]) {
+  test('pagination keeps one date and clears the preview if access changes to '+failure,async({page})=>{
+    const requests:string[]=[];
+    await page.clock.setFixedTime(new Date('2027-01-17T15:56:00Z'));
+    await page.route('**/group-collection/preview',async route=>{
+      const {after,as_of}=route.request().postDataJSON();
+      requests.push(as_of);
+      if(after)return route.fulfill({status:failure,json:{}});
+      return route.fulfill({json:{items:[{invoice_id:next,client_id:client,invoice_number:'INV-SECRET',
+        due_date:'2027-01-20',currency:'PHP',outstanding_minor:125050,forecast:{
+          issue_date:'2027-01-01',payment_status:'unpaid',reply_observed:false,digest:'a'.repeat(64),
+          discovery_hold:'missed_date',simulation:[],occurrences:[],
+        }}],next_after:next}});
+    });
+    await setup(page,'owner',true);
+    for(const [box,item] of [['Invoice folders','All folders'],['Choose clients','Haven Coffee']] as const){
+      await page.getByRole('button',{name:new RegExp(box)}).click();
+      await page.getByLabel(item,{exact:true}).check();
+      await page.getByRole('button',{name:'Save changes'}).click();
+    }
+    const date=page.getByLabel('Check from',{exact:false});
+    await expect(date).toHaveValue('2027-01-17');
+    await page.getByRole('button',{name:'Preview matches'}).click();
+    await page.getByRole('button',{name:/Preview INV-SECRET/}).click();
+    await page.clock.setFixedTime(new Date('2027-01-17T16:01:00Z'));
+    await page.getByRole('dialog').getByRole('button',{name:'Show on map'}).click();
+    await expect(page.locator('.match-trace')).toContainText('INV-SECRET');
+    await expect.soft(date).toHaveValue('2027-01-17',{timeout:500});
+    await page.getByRole('button',{name:'More invoices'}).click();
+    await expect(page.locator('.matches').getByRole('alert')).toBeVisible();
+    expect.soft(requests).toEqual(['2027-01-17','2027-01-17']);
+    await expect(page.getByText(/INV-SECRET/)).toHaveCount(0);
+    await expect(page.locator('.match-trace')).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'More invoices'})).toHaveCount(0);
+  });
+}

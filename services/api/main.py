@@ -138,7 +138,8 @@ class BoundedRequests:
         path = scope["path"]
         limit = (MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
                  or DRAFT_PDF_PATH.fullmatch(path) else 16_384)
-        if scope["method"] == "PUT" and path.startswith(f"{group_workflow_router.prefix}/"):
+        if ((scope["method"] == "PUT" and path.startswith(f"{group_workflow_router.prefix}/"))
+                or (scope["method"] == "POST" and path == f"{collection_router.prefix}/group-collection/preview")):
             limit = 48 * 1024
         body = bytearray()
         while True:

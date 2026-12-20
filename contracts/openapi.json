@@ -2292,6 +2292,19 @@
             "title": "Command Id",
             "type": "string"
           },
+          "expected_active_revision": {
+            "anyOf": [
+              {
+                "maximum": 1000001.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Active Revision"
+          },
           "expected_revision": {
             "maximum": 1000001.0,
             "minimum": 1.0,
@@ -2313,6 +2326,7 @@
           "command_id",
           "expected_revision",
           "expected_status",
+          "expected_active_revision",
           "action"
         ],
         "title": "GroupCommand",
@@ -3307,7 +3321,8 @@
               {
                 "enum": [
                   "missed_date",
-                  "invalid_schedule"
+                  "invalid_schedule",
+                  "missing_facts"
                 ],
                 "type": "string"
               },

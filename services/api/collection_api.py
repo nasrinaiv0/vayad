@@ -22,7 +22,7 @@ from pydantic import (
 
 from .auth import Identity, SupabaseMembershipResolver, VerifiedPrincipal
 from .automation import RuleDefinition, validate_group_schedule
-from .collection_decisions import ScenarioFacts, SchedulePreview, forecast
+from .collection_decisions import MissingDecisionFacts, ScenarioFacts, SchedulePreview, forecast
 from .domain import IsoDate, StrictModel
 
 router = APIRouter(prefix="/api/v1/automation")
@@ -130,7 +130,7 @@ class MatchForecast(SchedulePreview):
     issue_date: date
     payment_status: Literal["unpaid", "partially_paid"]
     reply_observed: bool
-    discovery_hold: Literal["missed_date", "invalid_schedule"] | None = Field(
+    discovery_hold: Literal["missed_date", "invalid_schedule", "missing_facts"] | None = Field(
         default=None, exclude_if=lambda value: value is None,
     )
 
@@ -157,13 +157,15 @@ class MatchEvidence(InvoiceBalance):
                               reply_observed=self.reply_observed, overdue=False, days_past_due=0)
         # Discovery never backfills an older cohort. A late *time* on today's
         # cohort is different: the scheduler still decides each individual run.
-        hold: Literal["missed_date", "invalid_schedule"] | None = None
+        hold: Literal["missed_date", "invalid_schedule", "missing_facts"] | None = None
         result = None
         if (self.due_date - checked.astimezone(ZoneInfo(rule.timezone)).date()).days < 3:
             hold = "missed_date"
         else:
             try:
-                result = forecast(rule, self.issue_date, self.due_date, checked, facts)
+                result = forecast(rule, self.issue_date, self.due_date, checked, facts, invoice_backed=True)
+            except MissingDecisionFacts:
+                hold = "missing_facts"
             except ValueError:
                 hold = "invalid_schedule"
         if result is None:

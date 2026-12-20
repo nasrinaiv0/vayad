@@ -615,7 +615,8 @@
 .signin-prompt > .button-row, .signin-prompt > .fine-print { grid-column: 1 / -1; }
 .file-picker { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); min-width: 0; }
 .file-picker-button { gap: 8px; cursor: pointer; }
-:root:not([data-pointer]) .file-picker-button:focus-within { box-shadow: inset 0 -2px currentColor; }
+/* The focusable input is visually hidden. Give its visible label the keyboard focus ring. */
+.file-picker-button:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 @media(forced-colors:active) {
   .otp-cell { border:1px solid FieldText; }
   .otp-cells:focus-within .otp-cell.active, .file-picker-button:focus-within { outline:2px solid Highlight; }

@@ -55,7 +55,8 @@ export function candidatePage(rule:Rule,scope:Scope,asOf:string):Guard<Schema['C
       (!scope.all_clients && !scope.client_group_ids?.length && !scope.client_ids?.includes(row.client_id)))return false;
     if(!isDate(detail.issue_date) || detail.issue_date>row.due_date ||
       (detail.payment_status!=='partially_paid' && detail.payment_status!=='unpaid'))return false;
-    if(detail.discovery_hold!=null)return (detail.discovery_hold==='missed_date' || detail.discovery_hold==='invalid_schedule') &&
+    if(detail.discovery_hold!=null)return (detail.discovery_hold==='missed_date' || detail.discovery_hold==='invalid_schedule' ||
+      detail.discovery_hold==='missing_facts') &&
       isDigest(detail.digest) && Array.isArray(detail.occurrences) && detail.occurrences.length===0 &&
       Array.isArray(detail.simulation) && detail.simulation.length===0;
     const path=detail.reply_observed?'review':'outstanding';
@@ -85,7 +86,7 @@ const transitions={activate:'active',resume:'active',pause:'paused',stop:'stoppe
 export function confirmsCommand(current:Workflow,command:Command):Guard<Schema['GroupState']> {
   return (value):value is Schema['GroupState']=>isState(value) && value.id===current.id &&
     value.revision===command.expected_revision && value.status===transitions[command.action] &&
-    value.active_revision===(command.action==='activate'?command.expected_revision:current.active_revision);
+    value.active_revision===(command.action==='activate'?command.expected_revision:command.expected_active_revision);
 }
 export const isList: Guard<Schema['GroupWorkflowPage']> = (v):v is Schema['GroupWorkflowPage'] =>
   page(v, row => isObject(row) && typeof row.name === 'string' && isState(row));
