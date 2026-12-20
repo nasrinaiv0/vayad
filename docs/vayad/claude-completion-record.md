@@ -585,3 +585,7 @@ The independent PR #34 recheck by Codex pr34_review found two additional defects
 ## 20 December 2026 — reject mixed account and mailbox callbacks
 
 Codex on e05211d. Independent reviewer review37 identified fragment mailbox fields, mixed callbacks, invalid code or state, missing browser verifier recovery and recurring notices. Added real fixture verifier and retry-through-logout coverage. Eleven tests failed first. On the stable tree all 56 sign-in, onboarding and mailbox tests passed with a production build and TypeScript. No live exchanges.
+
+## 20 December 2026 — code entry feedback
+
+The independent follow-up on fd30284 verified callback cleanup and found a stale alert when a new code was requested. Reproduced before the fix. The form now clears its old notice when the next attempt starts. The accessibility screenshot captures the settled frame. All 56 related browser tests and TypeScript passed.

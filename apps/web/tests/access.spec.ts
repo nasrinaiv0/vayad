@@ -206,6 +206,8 @@ test('a successful retry and logout do not replay a previous provider denial', a
   await expect(page.getByRole('alert')).toContainText('denied or cancelled');
   await page.getByLabel('Email address').fill(user.email);
   await page.getByRole('button',{name:'Email me a sign-in code'}).click();
+  await expect(page.getByLabel('Sign-in code')).toBeEditable();
+  await expect(page.getByText(/denied or cancelled/)).toHaveCount(0);
   await page.getByLabel('Sign-in code').fill('123456');
   await page.getByText('Skip for now').click();
   await expect(page.getByText(/denied or cancelled/)).toHaveCount(0);

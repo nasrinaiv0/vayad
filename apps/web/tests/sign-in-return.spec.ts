@@ -50,7 +50,7 @@ test('denied Apple return presents a retryable sign-in screen without provider t
   await expect(page.getByText('Sign-in was denied or cancelled. Try again or use an email code.',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Continue with Apple'})).toBeVisible();
   await expect(page.getByText('PRIVATE_SENTINEL',{exact:false})).toHaveCount(0);
-  await page.screenshot({path:testInfo.outputPath('apple-sign-in-recovery.png')});
+  await page.screenshot({animations:'disabled',path:testInfo.outputPath('apple-sign-in-recovery.png')});
 });
 
 test('ambiguous callbacks never start an exchange or retain tokens', async ({page}) => {

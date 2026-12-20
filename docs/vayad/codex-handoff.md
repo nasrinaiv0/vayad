@@ -368,3 +368,7 @@ The approved selection must match the latest lookup for its workspace, revision 
 ## 20 December 2026 — reject mixed account and mailbox callbacks
 
 Mail and sign-in callbacks now share the same field names and code constraints. A mailbox return must be in the main query by itself. The auth boot parser runs first and clears ambiguous credentials. Integration with local entry must preserve the verified deletion route and show sign-in recovery even for a callback without an initial hash.
+
+## 20 December 2026 — code entry feedback
+
+The follow-up sign-in check covers retry before entering the code, after successful sign-in and on logout. Complete real provider and native return-path checks in the approved staging environment.
