@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import json
 from contextlib import closing
-from datetime import date
+from datetime import UTC, date, datetime
 from http.client import HTTPException as TransportError
 from http.client import HTTPSConnection
 from typing import Annotated, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import (
@@ -20,12 +21,15 @@ from pydantic import (
 )
 
 from .auth import Identity, SupabaseMembershipResolver, VerifiedPrincipal
+from .automation import RuleDefinition, validate_group_schedule
+from .collection_decisions import MissingDecisionFacts, ScenarioFacts, SchedulePreview, forecast
 from .domain import IsoDate, StrictModel
 
 router = APIRouter(prefix="/api/v1/automation")
 Cursor = Annotated[str, StringConstraints(pattern=r"^[1-9][0-9]{0,18}$")]
 InputUUID = Annotated[UUID, Field(strict=False)]
 MAX_PAGE_BYTES = 256 * 1024
+ReadOperation = Literal["read_collection_profile", "preview_collection_scope", "preview_collection_matches"]
 
 
 class CollectionCheckpoint(StrictModel):
@@ -102,21 +106,76 @@ class CollectionScope(GroupSelection):
     as_of: IsoDate | None = None
     after: InputUUID | None = None
     limit: int = Field(default=25, ge=1, le=50)
+    rule: RuleDefinition | None = None
 
     @model_validator(mode="after")
     def preview_date(self) -> CollectionScope:
         if self.as_of is not None and not date(1900, 1, 1) <= self.as_of <= date(9999, 12, 28):
             raise ValueError("Invalid preview date")
+        if self.rule is not None:
+            validate_group_schedule(self.rule)
         return self
 
 
-class EligibleInvoice(StrictModel):
+class InvoiceBalance(StrictModel):
     invoice_id: UUID
     client_id: UUID
     invoice_number: str
     due_date: date
     currency: str
-    outstanding_minor: int
+    outstanding_minor: int = Field(gt=0, le=99_999_999_999_999)
+
+
+class MatchForecast(SchedulePreview):
+    issue_date: date
+    payment_status: Literal["unpaid", "partially_paid"]
+    reply_observed: bool
+    discovery_hold: Literal["missed_date", "invalid_schedule", "missing_facts"] | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+    )
+
+
+class EligibleInvoice(InvoiceBalance):
+    forecast: MatchForecast | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class MatchEvidence(InvoiceBalance):
+    issue_date: date
+    partly_paid: bool
+    reply_observed: bool
+
+    @model_validator(mode="after")
+    def check_dates(self) -> MatchEvidence:
+        if self.issue_date > self.due_date:
+            raise ValueError("Invoice dates are inconsistent")
+        return self
+
+    def preview(self, rule: RuleDefinition, checked: datetime) -> EligibleInvoice:
+        # No identity, balance or payment claims are accepted from a browser here.
+        status: Literal["unpaid", "partially_paid"] = "partially_paid" if self.partly_paid else "unpaid"
+        facts = ScenarioFacts(payment_status=status, outstanding_minor=self.outstanding_minor,
+                              reply_observed=self.reply_observed, overdue=False, days_past_due=0)
+        # Discovery never backfills an older cohort. A late *time* on today's
+        # cohort is different: the scheduler still decides each individual run.
+        hold: Literal["missed_date", "invalid_schedule", "missing_facts"] | None = None
+        result = None
+        if (self.due_date - checked.astimezone(ZoneInfo(rule.timezone)).date()).days < 3:
+            hold = "missed_date"
+        else:
+            try:
+                result = forecast(rule, self.issue_date, self.due_date, checked, facts, invoice_backed=True)
+            except MissingDecisionFacts:
+                hold = "missing_facts"
+            except ValueError:
+                hold = "invalid_schedule"
+        if result is None:
+            result = SchedulePreview(digest=rule.digest(), occurrences=[], simulation=[])
+        details = MatchForecast(issue_date=self.issue_date, payment_status=status,
+                                reply_observed=self.reply_observed, discovery_hold=hold, **result.model_dump())
+        return EligibleInvoice(invoice_id=self.invoice_id, client_id=self.client_id,
+                               invoice_number=self.invoice_number, due_date=self.due_date,
+                               currency=self.currency, outstanding_minor=self.outstanding_minor,
+                               forecast=details)
 
 
 class CollectionScopePage(StrictModel):
@@ -125,6 +184,7 @@ class CollectionScopePage(StrictModel):
 
 
 ELIGIBLE_INVOICES = TypeAdapter(list[EligibleInvoice])
+MATCH_EVIDENCE = TypeAdapter(list[MatchEvidence])
 
 
 @router.post("/group-collection/preview", operation_id="previewGroupCollection",
@@ -137,18 +197,36 @@ def preview_group_collection(
     identity = require_workspace(identity)
     if identity.role not in ("owner", "admin"):
         raise HTTPException(403, "Active workspace manager required")
-    rows = read_records(
-        request, "preview_collection_scope", ELIGIBLE_INVOICES,
-        {"p_workspace": identity.workspace,
-         "p_as_of": scope.as_of.isoformat() if scope.as_of else None,
-         "p_all_folders": scope.all_folders, "p_folders": [str(id_) for id_ in scope.folder_ids],
-         "p_all_clients": scope.all_clients, "p_clients": [str(id_) for id_ in scope.client_ids],
-         "p_groups": [str(id_) for id_ in scope.client_group_ids],
-         "p_after": str(scope.after) if scope.after else None, "p_limit": scope.limit + 1},
-    )
-    items = rows[:scope.limit]
-    return CollectionScopePage(items=items,
-                               next_after=items[-1].invoice_id if len(rows) > scope.limit else None)
+    arguments: dict[str, object] = {
+        "p_workspace": identity.workspace, "p_as_of": scope.as_of.isoformat() if scope.as_of else None,
+        "p_all_folders": scope.all_folders, "p_folders": [str(id_) for id_ in scope.folder_ids],
+        "p_all_clients": scope.all_clients, "p_clients": [str(id_) for id_ in scope.client_ids],
+        "p_groups": [str(id_) for id_ in scope.client_group_ids],
+        "p_after": str(scope.after) if scope.after else None, "p_limit": scope.limit + 1,
+    }
+    if scope.rule is None:
+        rows = read_records(request, "preview_collection_scope", ELIGIBLE_INVOICES, arguments)
+        items = rows[:scope.limit]
+        more = len(rows) > scope.limit
+    else:
+        # One session-scoped database snapshot for the whole page, even when
+        # different invoices for the same client have different reply histories.
+        start = scope.as_of or datetime.now(UTC).astimezone(ZoneInfo(scope.rule.timezone)).date()
+        arguments["p_as_of"] = start.isoformat()
+        evidence = read_records(request, "preview_collection_matches", MATCH_EVIDENCE, arguments)
+        previous = scope.after
+        if len(evidence) > scope.limit + 1:
+            raise HTTPException(503, "Unexpected invoice results")
+        for row in evidence:
+            if ((previous is not None and row.invoice_id <= previous)
+                    or (row.due_date - start).days != 3
+                    or (not scope.all_clients and not scope.client_group_ids and row.client_id not in scope.client_ids)):
+                raise HTTPException(503, "Unexpected invoice results")
+            previous = row.invoice_id
+        checked = datetime.now(UTC)
+        items = [row.preview(scope.rule, checked) for row in evidence[:scope.limit]]
+        more = len(evidence) > scope.limit
+    return CollectionScopePage(items=items, next_after=items[-1].invoice_id if more else None)
 
 
 def require_workspace(identity: Identity) -> VerifiedPrincipal:
@@ -160,7 +238,7 @@ def require_workspace(identity: Identity) -> VerifiedPrincipal:
 
 
 def read_records[T](
-    request: Request, operation: Literal["read_collection_profile", "preview_collection_scope"],
+    request: Request, operation: ReadOperation,
     adapter: TypeAdapter[list[T]], arguments: dict[str, object],
 ) -> list[T]:
     try:
@@ -169,7 +247,7 @@ def read_records[T](
         raise HTTPException(503, "Activity storage is unavailable") from exc
 
 
-def read_rpc(request: Request, operation: Literal["read_collection_profile", "preview_collection_scope"],
+def read_rpc(request: Request, operation: ReadOperation,
              arguments: dict[str, object]) -> bytes:
     resolver = request.app.state.membership_resolver
     if not isinstance(resolver, SupabaseMembershipResolver):

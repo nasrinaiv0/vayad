@@ -1,13 +1,18 @@
 """Exercise durable approval, concurrent discovery and controls on the disposable CI fixture."""
 from argparse import ArgumentParser
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from threading import Barrier
+from unittest.mock import patch
 from uuid import UUID
 
 import psycopg
+from fastapi import HTTPException
 from psycopg.errors import InsufficientPrivilege, UniqueViolation
 from psycopg.types.json import Jsonb
 
+from services.api import group_workflow
 from services.api.automation import group_collection_rule
 from services.api.collection_worker import run_batch
 from services.api.group_discovery import discover_due_invoices
@@ -25,6 +30,35 @@ SAVE = "select vayad_private.save_group_collection(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s
 CONTROL = "select vayad_private.control_group_collection(%s,%s,%s,%s,%s,%s,%s,%s,%s)"
 READ = "select vayad_private.read_group_collection(%s,%s,%s,%s,%s,null,1)"
 DATABASE = "vayad_snapshot_rehearsal"
+
+
+def verify_stale_approval(db: psycopg.Connection) -> None:
+    """Use real database savepoints to test rejecting a command reviewed against v2."""
+    @contextmanager
+    def same_session() -> Iterator[psycopg.Connection]:
+        with db.transaction():
+            yield db
+
+    # Keep this interleaving local to the fixture. Discovery still starts from
+    # saved v3 with approved v2 after the outer transaction has rolled back.
+    with db.transaction(force_rollback=True), patch.object(group_workflow, "group_database", same_session):
+        row = db.execute(CONTROL, (*ACTOR, WORKFLOW, 3, "active", UUID(int=911), "activate")).fetchone()
+        assert row is not None and row[0]["active_revision"] == 3
+        stale = group_workflow.GroupCommand(command_id=UUID(int=912), expected_revision=3,
+                                            expected_active_revision=2, expected_status="active", action="stop")
+        try:
+            group_workflow.control_group_workflow(WORKFLOW, stale, ACTOR)
+        except HTTPException as error:
+            assert error.status_code == 409
+        else:
+            raise AssertionError("An old approval allowed a newer revision to be stopped")
+        state = db.execute(READ, (*ACTOR, WORKFLOW)).fetchone()
+        assert state is not None and state[0]["status"] == "active" and state[0]["active_revision"] == 3
+        fresh = stale.model_copy(update={"expected_active_revision": 3})
+        stopped = group_workflow.control_group_workflow(WORKFLOW, fresh, ACTOR)
+        assert (stopped.status, stopped.active_revision) == ("stopped", 3)
+        assert group_workflow.control_group_workflow(WORKFLOW, fresh, ACTOR) == stopped
+    print("Stale approval rolled back. Current approval and replay passed.")
 
 
 def verify_approval() -> None:
@@ -66,6 +100,7 @@ def verify_approval() -> None:
         ).fetchone() == (3,)
         row = db.execute(READ, (*ACTOR, WORKFLOW)).fetchone()
         assert row is not None and (row[0]["revision"], row[0]["active_revision"]) == (3, 2)
+        verify_stale_approval(db)
         invalid = WORKSPACE, UUID("91000000-0000-4000-8000-000000000002"), SESSION, "aal1"
         try:
             db.execute(READ, (*invalid, WORKFLOW))

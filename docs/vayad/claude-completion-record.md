@@ -631,3 +631,11 @@ Codex on e05211d. Independent reviewer review37 identified fragment mailbox fiel
 ## 20 December 2026 — code entry feedback
 
 The independent follow-up on fd30284 verified callback cleanup and found a stale alert when a new code was requested. Reproduced before the fix. The form now clears its old notice when the next attempt starts. The accessibility screenshot captures the settled frame. All 56 related browser tests and TypeScript passed.
+
+## 20 December 2026 — Bind sandbox commands to the reviewed approval
+
+Codex addressed the separate review of ee0fb2e. Track the reviewed active revision as well as the saved version. Stop, resume and pause now roll back if a concurrent approval replaced that revision. Preview and worker share branch evaluation for missing delivery facts. Invoice previews flag ambiguity, keep one comparison date and clear invoice details after loss of access. The command schema and the bounded preview size changed together. Show precise group thresholds and recipient checks, keep scenario choices keyboard reachable and restore the upload focus ring. Existing SQL bytes are unchanged.
+
+## 20 December 2026 — Revoked access, recipient review and legacy names
+
+Codex addressed the independent review of a345e68 on PR #41. Workflow requests expire invoice matches and map traces on denied access. The approval sheet separates named clients from groups and explains changing membership. Blank historical names use fallback labels without modifying signed-off rules. Only new revisions require nonblank names. The group API guide covers required expected_active_revision, null draft state and coordinated server and client rollout.

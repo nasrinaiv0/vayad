@@ -329,6 +329,13 @@ def unpaid() -> StatusIs:
     return StatusIs(fact="payment_status", any_of=["unpaid", "partially_paid"])
 
 
+def validate_group_schedule(rule: RuleDefinition) -> None:
+    timings = [(s.schedule.anchor, s.schedule.offset_days, s.profile_checkpoint) for s in rule.steps]
+    if timings != [("due_date", -3, None), ("due_date", 0, None),
+                   ("due_date", 7, 7), ("due_date", 30, 30)]:
+        raise ValueError("Group Collection requires the four due-date occurrences and checkpoints")
+
+
 def group_collection_rule(timezone: str = "Asia/Manila") -> RuleDefinition:
     """Built-in draft policy. The courtesy reminder precedes three collection attempts."""
     def step(name: str, offset: int, action: Action,

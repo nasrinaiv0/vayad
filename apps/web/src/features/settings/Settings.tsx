@@ -32,6 +32,7 @@ import {HelpAbout} from './SupportPanels';
 import {Info, LinkRow} from './SettingsParts';
 
 const AutomationStudio = lazy(() => import('../automation/AutomationStudio').then(m => ({default:m.AutomationStudio})));
+const CollectionHistory = lazy(() => import('../automation/CollectionHistory'));
 
 const SETTING_ROWS = SETTINGS.flatMap(group => group.rows);
 const groupId = (title: string) => 'settings-' + title.toLowerCase().replace(/[^a-z]+/g, '-');
@@ -146,7 +147,15 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
     case 'data': return <DataStorage user={user} owner={draftOwner} onSignIn={onSignIn} onOpen={onOpen} onClear={() => setAllowHelp(false)}/>;
     case 'help-about': return <HelpAbout onOpen={onOpen}/>;
     case 'automation': return <><button type="button" className="button secondary" onClick={() => onOpen({view:'automation'})}>Open Automation</button><AutomationStudio/></>;
-    case 'automation-history': return demoActive ? <DemoAutomationHistory/> : <RecurringDraftHistory key={user?.id} user={user} onSignIn={onSignIn}/>;
+    case 'automation-history': {
+      if(demoActive)return <DemoAutomationHistory/>;
+      const drafts=<RecurringDraftHistory key={user?.id} user={user} onSignIn={onSignIn}/>;
+      return user && capabilities?.group_collection_sandbox_configured
+        ? <Suspense fallback={<p role="status">Opening history…</p>}>
+            <CollectionHistory key={user.id} owner={user.id}>{drafts}</CollectionHistory>
+          </Suspense>
+        : drafts;
+    }
     case 'connected': return <Connected user={demoActive ? null : user} onSignIn={onSignIn} onOpen={onOpen}/>;
     case 'email-gmail': case 'email-outlook': return <EmailProvider provider={id === 'email-gmail' ? 'gmail' : 'outlook'}
       user={demoActive ? null : user} onSignIn={onSignIn} onOpen={onOpen}/>;

@@ -1,9 +1,11 @@
 import {ApiError, isInt, isObject, privateJson, type Guard} from '../../lib/api';
+import {addDays} from '../../lib/draft';
 import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {isDraftCurrency} from '../../lib/markets';
 import type {components} from '../../schema';
 import {workspace} from '../../utils/supabase/client';
 import {ACTIONS} from './ruleModel';
+import {isDigest,isForecast,type Forecast} from './forecast';
 
 type Schema = components['schemas'];
 export type Rule = Schema['RuleDefinition-Input'];
@@ -13,6 +15,7 @@ export type Command = Schema['GroupCommand'];
 export type Summary = Schema['GroupSummary'];
 export type Overview = Schema['GroupOverview'];
 export type Candidate = Schema['EligibleInvoice'];
+export type TimedMatch = Candidate & {forecast:Schema['MatchForecast'] & Forecast};
 export type Checkpoint = Schema['CollectionActivity'];
 export type Choice = {id: string; name: string};
 export type Membership = Choice & {manage:boolean; owner:string};
@@ -36,9 +39,36 @@ export function isRule(value:unknown): value is Rule {
 
 const page = (v:unknown, item:(r:unknown) => boolean) => isObject(v) && Array.isArray(v.items) &&
   v.items.length <= 25 && v.items.every(item) && (v.next_after === null || (isUuid(v.next_after) && v.items.length > 0));
-export const isCandidates: Guard<Schema['CollectionScopePage']> = (v):v is Schema['CollectionScopePage'] =>
-  page(v, row => isObject(row) && isUuid(row.invoice_id) && isUuid(row.client_id) && typeof row.invoice_number === 'string' &&
-    typeof row.due_date === 'string' && typeof row.currency === 'string' && isDraftCurrency(row.currency) && isInt(row.outstanding_minor));
+const isDate=(v:unknown):v is string=>typeof v==='string' && /^\d{4}-\d\d-\d\d$/.test(v) &&
+  Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
+
+export function candidatePage(rule:Rule,scope:Scope,asOf:string):Guard<Schema['CollectionScopePage']> {
+  const due=addDays(asOf,3);
+  return (v):v is Schema['CollectionScopePage']=>page(v,row=>{
+    if(!isObject(row) || !isUuid(row.invoice_id) || !isUuid(row.client_id) || typeof row.invoice_number!=='string' ||
+      !isDate(row.due_date) || typeof row.currency!=='string' || !isDraftCurrency(row.currency) ||
+      !isInt(row.outstanding_minor) || row.outstanding_minor<=0)return false;
+    // An older service can return a balance, but it must never light a route.
+    const detail=row.forecast;
+    if(detail===undefined)return true;
+    if(!isObject(detail) || typeof detail.reply_observed!=='boolean' || row.due_date!==due ||
+      (!scope.all_clients && !scope.client_group_ids?.length && !scope.client_ids?.includes(row.client_id)))return false;
+    if(!isDate(detail.issue_date) || detail.issue_date>row.due_date ||
+      (detail.payment_status!=='partially_paid' && detail.payment_status!=='unpaid'))return false;
+    if(detail.discovery_hold!=null)return (detail.discovery_hold==='missed_date' || detail.discovery_hold==='invalid_schedule' ||
+      detail.discovery_hold==='missing_facts') &&
+      isDigest(detail.digest) && Array.isArray(detail.occurrences) && detail.occurrences.length===0 &&
+      Array.isArray(detail.simulation) && detail.simulation.length===0;
+    const path=detail.reply_observed?'review':'outstanding';
+    return isForecast(detail,rule) && detail.simulation[0]?.path===path;
+  });
+}
+
+export function matchLabel({forecast}:TimedMatch) {
+  if(forecast.discovery_hold)return 'Needs review';
+  if(forecast.reply_observed)return 'Reply recorded';
+  return forecast.payment_status==='partially_paid'?'Partly paid':'Unpaid';
+}
 export const isCheckpoints: Guard<Schema['CollectionProfilePage']> = (v):v is Schema['CollectionProfilePage'] =>
   isObject(v) && Array.isArray(v.items) && v.items.length <= 25 &&
   (v.next_before === null || (typeof v.next_before === 'string' && /^[1-9]\d{0,18}$/.test(v.next_before) && v.items.length > 0)) &&
@@ -48,14 +78,26 @@ export const isCheckpoints: Guard<Schema['CollectionProfilePage']> = (v):v is Sc
     isInt(r.data.original_minor) && isInt(r.data.outstanding_minor) && typeof r.data.prior_delivery_confirmed === 'boolean');
 
 export const isState = (v:unknown):v is Schema['GroupState'] => isObject(v) && isUuid(v.id) && isInt(v.revision) &&
-  v.revision > 0 && (v.active_revision === null || isInt(v.active_revision)) &&
-  ['draft','active','paused','stopped'].some(status => v.status === status);
+  v.revision > 0 && v.revision<=1_000_001 && (v.status==='draft' ? v.active_revision===null :
+    (v.status==='active'||v.status==='paused'||v.status==='stopped') &&
+    isInt(v.active_revision) && v.active_revision>0 && v.active_revision<=v.revision);
+
+const transitions={activate:'active',resume:'active',pause:'paused',stop:'stopped'} as const;
+export function confirmsCommand(current:Workflow,command:Command):Guard<Schema['GroupState']> {
+  return (value):value is Schema['GroupState']=>isState(value) && value.id===current.id &&
+    value.revision===command.expected_revision && value.status===transitions[command.action] &&
+    value.active_revision===(command.action==='activate'?command.expected_revision:command.expected_active_revision);
+}
 export const isList: Guard<Schema['GroupWorkflowPage']> = (v):v is Schema['GroupWorkflowPage'] =>
   page(v, row => isObject(row) && typeof row.name === 'string' && isState(row));
+const validIds=(ids:unknown):ids is string[]|undefined=>ids===undefined ||
+  (Array.isArray(ids) && ids.length<=100 && ids.every(isUuid) && new Set(ids).size===ids.length);
 export const isWorkflow = (v:unknown):v is Workflow => isObject(v) && typeof v.name === 'string' &&
   (v.connection_id === null || isUuid(v.connection_id)) && isRule(v.rule) && isObject(v.scope) &&
   typeof v.scope.all_clients === 'boolean' && typeof v.scope.all_folders === 'boolean' &&
-  [v.scope.folder_ids,v.scope.client_ids,v.scope.client_group_ids].every(ids=> ids === undefined || (Array.isArray(ids) && ids.length <= 100 && ids.every(isUuid))) && isState(v);
+  validIds(v.scope.folder_ids) && validIds(v.scope.client_ids) && validIds(v.scope.client_group_ids) &&
+  v.scope.all_folders!==!!v.scope.folder_ids?.length &&
+  v.scope.all_clients!==!!(v.scope.client_ids?.length||v.scope.client_group_ids?.length) && isState(v);
 export const metrics: Record<keyof Overview,string> = {
   active_workflows:'Active', paused_workflows:'Paused', upcoming_jobs:'Upcoming', due_jobs:'Due', running_jobs:'Running',
   awaiting_payment:'Awaiting payment', completed_collections:'Completed', failed_jobs:'Failed', dead_letter_jobs:'Retries exhausted',

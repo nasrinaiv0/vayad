@@ -414,3 +414,11 @@ Mail and sign-in callbacks now share the same field names and code constraints. 
 ## 20 December 2026 — code entry feedback
 
 The follow-up sign-in check covers retry before entering the code, after successful sign-in and on logout. Complete real provider and native return-path checks in the approved staging environment.
+
+## 20 December 2026 — Bind sandbox commands to the reviewed approval
+
+The original race, over-limit preview and keyboard failures were reproduced. After changes, 470 API tests, 17 focused browser cases, TypeScript, Ruff and mypy passed. Chromium also passed 48 UI checks after the focus fix. The local PostgreSQL 17.12 rehearsal covered a fresh installation and synthetic 019 dump restore, including both new migration proposals, the stale-approval rollback, successful replay, concurrent workers and access checks. The 39 recorded SQL file hashes match. Review and full hosted CI remain required. No hosted data, release flags, messages or deployments changed.
+
+## 20 December 2026 — Revoked access, recipient review and legacy names
+
+Reproduced a denied pause leaving a private balance visible, combined recipient scopes, unreadable historical rows and two blank-name writes. All 15 Chromium group cases, 472 API tests, TypeScript, strict mypy and the service plus group verifier Ruff checks now pass. A broader optional Ruff run identified 19 existing warnings outside this change. The earlier PostgreSQL 17 clean and synthetic upgrade runs cover unchanged SQL. Source-only review and CI remain separate from any deployment, hosted migrations or live sending.

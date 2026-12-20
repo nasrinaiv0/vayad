@@ -1,22 +1,34 @@
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {CollectionMap, type ClientIntent, type Recipient} from './CollectionMap';
 import {MailPrompt} from '../mail/MailPrompt';
-import {CalendarClock, CheckCheck, FolderOpen, GitBranch, Mail, Phone, ReceiptText, Users, type LucideIcon} from 'lucide-react';
+import {Building2, CalendarClock, CheckCheck, FolderOpen, GitBranch, Mail, Phone, ReceiptText, Users, X, type LucideIcon} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, ErrorState, Icon, Toggle} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {usePlanRequest} from '../../lib/planRequest';
 import {useWorkspaceData} from '../../lib/workspace';
-import {ACTIONS, describeCondition} from './ruleModel';
+import {ACTIONS, COLLECTION_TIMING as timing, describeCondition} from './ruleModel';
 import {ZONES} from './AutomationStudio';
 import {PreviewPanels, SCENARIOS, useWorkflowPreview, type Outcome, type Scenario} from './WorkflowPreview';
-import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, memberships, message, missingChoices,
-  type Choice, type Membership, type Options, type Rule, type Scope, type Workflow} from './collection';
-import {ClientHistory, Matches, SavedWorkflows} from './WorkspaceControls';
+import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, matchLabel, memberships, message, missingChoices,
+  type Choice, type Membership, type Options, type Rule, type Scope, type TimedMatch, type Workflow} from './collection';
+import {ClientHistory, SavedWorkflows} from './WorkspaceControls';
+import {InvoiceForecast, Matches} from './Matches';
 
 export type Draft = {rule:Rule; scope:Scope; connection_id:string|null};
+
+function sameDraft(a:Draft,b:Draft) {
+  // Folder and recipient order have no effect on enrollment. Clause order does.
+  const same=(left:string[]=[],right:string[]=[])=>{
+    const ids=new Set(left);
+    return ids.size===right.length && right.every(id=>ids.has(id));
+  };
+  return a.connection_id===b.connection_id && a.scope.all_clients===b.scope.all_clients &&
+    a.scope.all_folders===b.scope.all_folders && same(a.scope.client_ids,b.scope.client_ids) &&
+    same(a.scope.client_group_ids,b.scope.client_group_ids) && same(a.scope.folder_ids,b.scope.folder_ids) &&
+    (a.rule===b.rule || JSON.stringify(a.rule)===JSON.stringify(b.rule));
+}
 type Node = {title:string; hint:string; icon:LucideIcon; kind:'folders'|'schedule'|'clients'|'send'|'decision'|'records'|'finish'|'sms'; index?:number; clientIntent?:ClientIntent; recipient?:Recipient|undefined};
-const timing = ['3 days before','On the due date','7 days after','30 days after'];
 
 export function GroupCollection({owner}:{owner:string|null}) {
   const request = usePlanRequest();
@@ -42,25 +54,24 @@ export function GroupCollection({owner}:{owner:string|null}) {
   const member = businesses.find(b => b.id === business && b.owner === owner);
   return <>
     {access && <ErrorState message={access} onRetry={() => retry(attempt+1)}/>}
-    {!!businesses.length && <label className="field"><span className="field-label">Business workspace</span>
-      <select aria-label="Business workspace" aria-describedby="workspace-note" value={business} onChange={e=>setBusiness(e.target.value)}>
-        <option value="">Choose a business</option>
-        {businesses.map(b => <option key={b.id} value={b.id}>{b.name}{b.manage?'':' · Read only'}</option>)}
-      </select>
-      <small id="workspace-note">Switching workspaces clears unsaved workflow edits.</small></label>}
     <Editor key={member?.id ?? 'unassigned'} template={template} member={member}
+      businesses={businesses} switchBusiness={setBusiness}
       sandbox={capabilities?.group_collection_sandbox_configured === true}/>
   </>;
 }
 
-function Editor({template,member,sandbox}:{template:Rule;member:Membership|undefined;sandbox:boolean}) {
-  const [draft,update] = useState<Draft>({rule:template,scope:emptyScope,connection_id:null});
-  const [dirty,setDirty] = useState(false);
+function Editor({template,member,sandbox,businesses,switchBusiness}:{
+  template:Rule;member:Membership|undefined;sandbox:boolean;businesses:Membership[];switchBusiness:(id:string)=>void;
+}) {
+  const [initial]=useState<Draft>({rule:template,scope:emptyScope,connection_id:null});
+  const [draft,update] = useState(initial);
+  const [switchTo,requestSwitch]=useState<string>();
   const [editing,edit] = useState<Node>();
   const [resolved,setResolved] = useState<{
     member:Membership; selection:Workflow|null; attempt:number; sandbox:boolean; options:Options;
   }>();
   const [savedSelection,setSavedSelection] = useState<Workflow|null>(null);
+  const dirty=useMemo(()=>!sameDraft(draft,savedSelection??initial),[draft,savedSelection,initial]);
   const [failure,setFailure] = useState('');
   const [attempt,retry] = useState(0);
   // Never reuse a previous revision's choices while a fresh lookup is pending or unavailable.
@@ -71,6 +82,32 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   const [saving,setSaving] = useState(false);
   const {rule,scope} = draft;
   const preview = useWorkflowPreview(rule);
+  const [match,setMatch]=useState<TimedMatch>();
+  const [matchEpoch,expireMatches]=useState(0);
+  const canvas=useRef<HTMLDivElement>(null);
+  const clearMatch=()=>setMatch(undefined);
+  const expire=useCallback(()=>{setMatch(undefined);expireMatches(n=>n+1);},[]);
+  useEffect(()=>{
+    // Clear read-only invoice evidence and abort any pending page on hide.
+    // Edits to the workflow itself remain in the editor.
+    const hide=()=>{if(document.hidden)expire();};
+    window.addEventListener('pagehide',expire);
+    document.addEventListener('visibilitychange',hide);
+    return ()=>{
+      window.removeEventListener('pagehide',expire);
+      document.removeEventListener('visibilitychange',hide);
+      // React Activity disconnects effects while preserving the editor. A
+      // calendar check from the previous visit must not reappear on return.
+      expire();
+    };
+  },[expire]);
+  const trace=(row:TimedMatch)=>{
+    setMatch(row);
+    requestAnimationFrame(()=>{
+      canvas.current?.focus({preventScroll:true});
+      canvas.current?.scrollIntoView({block:'center'});
+    });
+  };
   const [testing,setTesting] = useState<'paid'|'review'>();
   useEffect(() => {
     if (!member) return;
@@ -85,11 +122,12 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   },[member,attempt,sandbox,savedSelection]);
   const load = (record:Workflow|null) => {
     setSavedSelection(record);
-    update(record ? {rule:record.rule,scope:record.scope,connection_id:record.connection_id} :
-      {rule:template,scope:emptyScope,connection_id:null});
-    setDirty(false);
+    expire();
+    update(record ? {rule:record.rule,scope:record.scope,connection_id:record.connection_id} : initial);
   };
-  const change = (next:Draft) => {update(next); setDirty(true);};
+  const change = (next:Draft) => {
+    if(!sameDraft(next,draft)){expire();update(next);}
+  };
   const node = (item:Node) => <button type="button" className={'flow-node flow-'+item.kind} aria-haspopup="dialog" onClick={()=>edit(item)}>
     <span><Icon as={item.icon} size={19}/></span>
     <span><strong>{item.title}</strong><small>{item.hint}</small></span>
@@ -97,7 +135,7 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   const send = (i:number):Node => {
     const step = rule.steps[i]!;
     const action = step.clauses?.[0]?.then ?? step.otherwise;
-    return {title:step.name,kind:'send',index:i,icon:Mail,
+    return {title:step.name.trim() || 'Step '+(i+1),kind:'send',index:i,icon:Mail,
       hint:timing[i]+' · '+step.schedule.local_time+' · '+ACTIONS.find(a=>a.value===action)?.label};
   };
   const testPath = (path:Outcome) => {
@@ -105,20 +143,42 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
     else setTesting(path);
   };
   return <div className="collection-layout">
-    <div className="flow-canvas">
-      <div className="flow-title"><h2>{rule.name}</h2><Badge tone="accent">{!writable?'Read only':member && sandbox?'Sandbox':'Preview only'}</Badge></div>
+    <div className="flow-canvas" ref={canvas} tabIndex={-1}>
+      <div className="flow-title">
+        {!!businesses.length && <label className="field map-workspace">
+          <Icon as={Building2} size={18}/>
+          <select aria-label="Business workspace" value={member?.id??''} disabled={saving} onChange={e=>{
+            if(dirty)requestSwitch(e.target.value);
+            else switchBusiness(e.target.value);
+          }}>
+            <option value="">Choose a business</option>
+            {businesses.map(b=><option key={b.id} value={b.id}>{b.name}{b.manage?'':' · Read only'}</option>)}
+          </select>
+        </label>}
+        <h2 className={!businesses.length?'':rule.name===template.name && !savedSelection?'visually-hidden':'map-name'}>{rule.name.trim() || 'Untitled workflow'}</h2>
+        <Badge tone="accent">{!writable?'Read only':member && sandbox?'Sandbox':'Preview only'}</Badge>
+      </div>
       {failure && <ErrorState message={failure} onRetry={()=>retry(attempt+1)}/>}
-      <CollectionMap rule={rule} scope={scope} options={options} busy={saving}
+      <CollectionMap rule={rule} scope={scope} options={options} busy={saving} matchedClient={match?.client_id}
+        held={!!match?.forecast.discovery_hold}
         folders={()=>edit({title:'Invoice folders',kind:'folders',icon:FolderOpen,hint:''})}
         reminder={index=>edit(index===0 ? {title:'3 days before',kind:'schedule',icon:CalendarClock,hint:''}:send(index))}
         clients={(clientIntent,recipient)=>edit({title:recipient?.name ?? (clientIntent==='groups'?'Choose groups':clientIntent==='all'?'All clients':'Choose clients'),
           kind:'clients',icon:Users,hint:'',clientIntent,recipient})}
         decision={()=>edit({title:'Check payment & replies',kind:'decision',icon:GitBranch,hint:''})}
-        testPath={testPath} results={preview.forecast?.simulation}/>
-      <p className="map-note" aria-live="polite">{member && dirty && 'Unsaved edits · '}
+        testPath={testPath} results={match?.forecast.simulation??preview.forecast?.simulation}/>
+      {match?<button type="button" className="match-trace" onClick={clearMatch}>
+        <span className="visually-hidden">Exit preview for </span>
+        <bdi>{match.invoice_number}</bdi> · {matchLabel(match)} <Icon as={X} size={15}/>
+      </button>:<p className="map-note" aria-live="polite">{member && dirty && 'Unsaved edits · '}
         {preview.loading?'Checking schedule…':preview.error?'Check the schedule below':preview.test.label+' preview'} · No live messages are sent.</p>
+      }
     </div>
     <aside id="group-preview" tabIndex={-1} className="flow-preview" aria-label="Test this workflow">
+      {match && <section className="card panel-card">
+        <InvoiceForecast row={match} zone={rule.timezone}/>
+        <button type="button" className="button secondary" onClick={clearMatch}>Return to test dates</button>
+      </section>}
       <section className="card map-follow-up" inert={saving}>
         <details>
           <summary>Activity and delivery</summary>
@@ -129,20 +189,29 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
         </details>
       </section>
       {member?.manage && <MailPrompt member={member}/>}
-      {member?.manage && sandbox && <SavedWorkflows optionsReady={optionsReady} options={options} onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
-      {member?.manage && <Matches member={member} scope={scope} zone={rule.timezone} key={JSON.stringify(scope)+rule.timezone}/>}
-      <PreviewPanels group preview={preview}/>
+      {member?.manage && sandbox && <SavedWorkflows optionsReady={optionsReady} options={options} forecastReady={!!preview.forecast}
+        onBusy={setSaving} expire={expire} member={member} draft={draft} dirty={dirty} load={load}/>}
+      {member?.manage && <Matches member={member} scope={scope} rule={rule} epoch={matchEpoch}
+        key={[savedSelection?.id,savedSelection?.revision,rule.timezone].join('/')}
+        trace={trace} clear={clearMatch}/>}
+      {!match && <PreviewPanels group preview={preview}/>}
       {!member && <p className="fine-print">Choose a business workspace to check eligible invoices. Live sending is unavailable.</p>}
     </aside>
+    {switchTo!==undefined && <Dialog open title="Switch workspace?" size="sm" onClose={()=>requestSwitch(undefined)}>
+      <p>Switching will discard your unsaved changes to <bdi>{rule.name}</bdi>.</p>
+      <div className="button-row stretch">
+        <button type="button" className="button secondary" onClick={()=>requestSwitch(undefined)}>Keep editing</button>
+        <button type="button" className="button primary" disabled={saving} onClick={()=>switchBusiness(switchTo)}>Discard and switch</button>
+      </div>
+    </Dialog>}
     {testing && <OutcomeTest path={testing} scenario={preview.test.value} close={()=>setTesting(undefined)} apply={scenario=>{
+      clearMatch();
       preview.selectScenario(scenario);
       setTesting(undefined);
     }}/>}
-    {editing && <NodeEditor item={editing} draft={draft} options={options} member={member} close={()=>edit(undefined)}
-      save={next=>{
-        if(editing.index===3 && preview.path!=='outstanding') preview.selectScenario('unpaid');
-        change(next);
-      }}/>}
+    {editing && <NodeEditor item={editing} draft={draft} options={options} member={member}
+      close={()=>edit(undefined)} save={change} testUnpaid={editing.index===3 && (match || preview.test.value!=='unpaid')
+        ?()=>{clearMatch();preview.selectScenario('unpaid');edit(undefined);}:undefined}/>}
   </div>;
 }
 
@@ -184,8 +253,9 @@ function Selector({label,choices,selected,change}:{label:string;choices:Choice[]
   </fieldset>;
 }
 
-function NodeEditor({item,draft,options,member,close,save}:{
+function NodeEditor({item,draft,options,member,close,save,testUnpaid}:{
   item:Node;draft:Draft;options:Options;member:Membership|undefined;close:()=>void;save:(next:Draft)=>void;
+  testUnpaid:(()=>void)|undefined;
 }) {
   const [value,setValue] = useState<Draft>(()=> item.clientIntent==='all' && (!member || member.manage) ?
     {...draft,scope:{...draft.scope,all_clients:true,client_ids:[],client_group_ids:[]}} : draft);
@@ -239,7 +309,7 @@ function NodeEditor({item,draft,options,member,close,save}:{
         {(item.kind==='send' || item.kind==='schedule') && step && <>
           <label className="field">Reminder name<input required maxLength={80} pattern=".*\S.*" value={step.name} onChange={e=>setStep({name:e.target.value})}/></label>
           {item.kind==='send' && <>
-            <p>{timing[index]} · {rule.timezone}. Payment stops reminders.</p>
+            <p>{timing[index]} · {rule.timezone}. Full payment stops reminders.</p>
             <label className="field">Local time<input required type="time" value={step.schedule.local_time} onChange={e=>setStep({schedule:{...step.schedule,local_time:e.target.value}})}/></label>
           </>}
           {step.clauses?.map((clause,n)=><label className="field" key={n}>{describeCondition(clause.when)}
@@ -265,6 +335,9 @@ function NodeEditor({item,draft,options,member,close,save}:{
         {item.kind==='finish' && <p>Verified settlement closes the balance. A reply goes to review while an amount remains unpaid. Delivery, payments and collection history stay separate.</p>}
         {item.kind==='sms' && <><p>The courtesy message is excluded. Attempts fall on the due date, day 7 and day 30. Owner SMS requires a verified phone, confirmed policy and an approved provider.</p><Toggle label="Notify by SMS" checked={false} disabled onChange={()=>undefined}/></>}
       </fieldset>
+      {testUnpaid && value===draft && <button type="button" className="button secondary" onClick={testUnpaid}>
+        Test unpaid path
+      </button>}
       {editable && <><p className="fine-print">Draft only. No messages will be sent.</p>
         <div className="button-row stretch"><button type="button" className="button secondary" onClick={close}>Cancel</button>
           <button type="submit" className="button primary">Save changes</button></div></>}

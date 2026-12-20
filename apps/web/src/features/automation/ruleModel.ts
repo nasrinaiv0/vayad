@@ -1,10 +1,12 @@
 import {isObject} from '../../lib/api';
+import {formatMinor} from '../../lib/format';
 import type {components} from '../../schema';
 
 export type RuleInput = components['schemas']['RuleDefinition-Input'];
 type Condition = NonNullable<RuleInput['steps'][number]['clauses']>[number]['when'];
 export type Action = components['schemas']['SimulatedStep']['action'];
 export type Anchor = components['schemas']['Schedule']['anchor'];
+export const COLLECTION_TIMING = ['3 days before','On the due date','7 days after','30 days after'] as const;
 
 export const ACTIONS: ReadonlyArray<{value: Action; label: string}> = [
   {value: 'send_invoice', label: 'Send the invoice'}, {value: 'send_reminder', label: 'Send a reminder'},
@@ -13,6 +15,7 @@ export const ACTIONS: ReadonlyArray<{value: Action; label: string}> = [
   {value: 'record_activity', label: 'Make a note'}, {value: 'stop', label: 'Stop here'},
 ];
 
+const LARGE_BALANCE = 1_000_000;
 export const PRESETS: ReadonlyArray<{id:string; label:string; condition:Condition}> = [
   {id: 'unpaid', label: 'Money is still owed', condition: {all: [{fact: 'payment_status', any_of: ['unpaid', 'partially_paid']}, {fact: 'recipient_valid', equals: true}]}},
   {id: 'disputed', label: 'A payment is disputed', condition: {fact: 'disputed', equals: true}},
@@ -21,7 +24,7 @@ export const PRESETS: ReadonlyArray<{id:string; label:string; condition:Conditio
   {id: 'reply', label: 'The client replied', condition: {fact: 'reply_observed', equals: true}},
   {id: 'proof', label: 'Proof needs a check', condition: {fact: 'proof_pending', equals: true}},
   {id: 'extension', label: 'The client needs more time', condition: {fact: 'extension_requested', equals: true}},
-  {id: 'large', label: 'Over 1,000,000 minor units is due', condition: {fact: 'outstanding_minor', op: 'gt', value: 1000000}},
+  {id: 'large', label: 'Large balance', condition: {fact: 'outstanding_minor', op: 'gt', value: LARGE_BALANCE}},
 ];
 
 function canonical(value: unknown): string {
@@ -29,16 +32,33 @@ function canonical(value: unknown): string {
   if (isObject(value)) return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
   return JSON.stringify(value);
 }
+
+// Keep the short description tied to the *whole* saved condition. If the
+// checks change, describe each test in order instead of claiming the default.
+const collectionCondition=canonical({all:[
+  {fact:'payment_status',any_of:['unpaid','partially_paid']},
+  {fact:'reply_observed',equals:false},{fact:'disputed',equals:false},
+  {fact:'payment_pending',equals:false},{fact:'proof_pending',equals:false},
+]});
 export function describeCondition(condition: Condition):string {
-  const preset=PRESETS.find(p=>canonical(p.condition)===canonical(condition));
-  if(preset)return preset.label;
+  const key=canonical(condition);
+  if(key===collectionCondition)return 'Money is still owed, with no reply, dispute, pending payment or proof to check';
+  const preset=PRESETS.find(p=>canonical(p.condition)===key);
+  // Group approvals may cover more than one currency. Show the actual
+  // comparison in ledger units, including when it coincides with a preset.
+  if(preset?.id==='unpaid')return 'Unpaid or partly paid and the recipient is valid';
+  if(preset && preset.id!=='large')return preset.label;
   if('all' in condition && Array.isArray(condition.all))return condition.all.map(describeCondition).join(' and ');
   if('any' in condition && Array.isArray(condition.any))return '('+condition.any.map(describeCondition).join(' or ')+')';
   if('not' in condition && isObject(condition.not))return 'Except when ('+describeCondition(condition.not)+')';
   if('fact' in condition && typeof condition.fact==='string'){
     const label=condition.fact.replaceAll('_',' ');
     if('any_of' in condition)return label+' is '+condition.any_of.join(' or ').replaceAll('_',' ');
-    if('op' in condition)return label+' '+({gt:'>',gte:'≥',lt:'<',lte:'≤',eq:'='}[condition.op])+' '+condition.value;
+    if('op' in condition){
+      const operator={gt:'>',gte:'≥',lt:'<',lte:'≤',eq:'='}[condition.op];
+      if(condition.fact==='outstanding_minor')return 'Outstanding balance '+operator+' '+condition.value+' minor units in each invoice currency';
+      return label+' '+operator+' '+condition.value;
+    }
     return label+(condition.equals===false?' is false':' is true');
   }
   return 'Custom condition';
@@ -60,6 +80,10 @@ export function conditionFor(id:string) {
   const preset=PRESETS.find(p=>p.id===id);
   if(!preset) throw new Error('Unsupported condition');
   return preset;
+}
+
+export function conditionLabel(id:string,currency:string) {
+  return id==='large'?'More than '+formatMinor(currency,LARGE_BALANCE)+' is due':conditionFor(id).label;
 }
 
 export const labelFor = (value:Action) => ACTIONS.find(a=>a.value===value)!.label;
