@@ -1,0 +1,13 @@
+# Mail reconnect safety
+
+Before implementation, 19 December 2026. Codex on 6814b31, MAIL1. The current OAuth completion commits prepare_mail_connection before sealing the new credentials. That function first discards the previous credential. Inject a vault failure on disposable PostgreSQL and assert the previously installed mailbox remains available, a failed first connection cannot create an empty row and spent OAuth state remains spent. Keep all provider exchanges outside the write transaction. Check token audience handling and issuer format. No additional permissions or live delivery.
+
+## Findings and acceptance
+
+The pre-fix synthetic first connect failed with “A failed connection left an empty mailbox”. The same prepare function deleted the previous vault record during reconnect. In services/api/mail_connections.py and mail_vault.py the manager check, prepare, encrypted install, read and readiness confirmation now share one short transaction. A vault or read failure rolls back the row change. The provider exchange and one-time state consumption finish separately first. The old credential survives in storage, although the provider may independently revoke access.
+
+The legacy synthetic restore and concurrency suite passed on PostgreSQL 17.12. tools/verify_mail_connections.py verified failed and successful connect, replay denial even on failure, reconnect with the same ID, a failed replacement preserving the previous credential from a separate session, viewer denial, and disconnect discarding access. No provider request or email sent. Seven new identity regression cases failed before and passed after the fix. 387 pytest checks passed with two warnings. Strict mypy and Ruff passed.
+
+The mail identity parser now rejects ambiguous claims, untrusted additional audiences, mismatched authorized parties, invalid tenant issuer shapes and conflicting Microsoft tenant claims. Provider identity is accepted only over the direct token endpoint channel. See [OIDC Core §3.1.3.7](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation), [Google](https://developers.google.com/identity/openid-connect/openid-connect) and [Microsoft](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference).
+
+Production disabled. Microsoft username and email hints are mutable. Do not use a displayed address as proof of permission to send or as a stable account key. Verify authoritative mailbox identity and address changes with an approved provider design before delivery. Provider-side revocation, verified aliases, reconnect after revoked grants and real sandbox testing remain outstanding. No added scopes or credentials.

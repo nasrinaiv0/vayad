@@ -181,3 +181,28 @@ def test_mailbox_identity_requires_matching_verified_claims() -> None:
                                                preferred_username="Sam@Outlook.example"), now=NOW) == "sam@outlook.example"
     with pytest.raises(TokenExchangeError):
         connected_mailbox(OUTLOOK, id_token(iss="https://accounts.google.com"), now=NOW)
+
+
+@pytest.mark.parametrize("bad_claims", [
+    {"aud": ["fixture-client", "untrusted"]}, {"azp": "other-client"},
+    {"azp": None}, {"aud": ["fixture-client", "fixture-client"]},
+    {"iss": "https://login.microsoftonline.com/" + "-" * 36 + "/v2.0"},
+    {"iss": "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+     "tid": "ac80b48e-7782-46f1-ac80-b48e778246f1"},
+])
+def test_untrusted_oidc_audience_and_issuer(bad_claims: dict[str, object]) -> None:
+    cfg = OUTLOOK if "iss" in bad_claims else GMAIL
+    with pytest.raises(TokenExchangeError):
+        connected_mailbox(cfg, id_token(**bad_claims), now=NOW)
+
+
+def test_reject_ambiguous_identity_claims() -> None:
+    left, encoded, right = id_token().split(".")
+    raw = base64.urlsafe_b64decode(encoded + "==")
+    duplicate = base64.urlsafe_b64encode(b'{"email_verified":false,' + raw[1:]).decode().rstrip("=")
+    for token in (f"{left}.{duplicate}.{right}", f"{left}.{encoded}.", f".{encoded}.{right}"):
+        with pytest.raises(TokenExchangeError):
+            connected_mailbox(GMAIL, token, now=NOW)
+    assert connected_mailbox(
+        GMAIL, id_token(aud=["fixture-client"], azp="fixture-client"), now=NOW,
+    ) == "owner@example.test"
