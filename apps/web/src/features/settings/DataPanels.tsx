@@ -4,7 +4,7 @@ import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../../components/ui/Dialog';
 import {FilePicker} from '../../components/ui/FilePicker';
 import {ApiError, isObject} from '../../lib/api';
-import {deviceKeysFor, parseDraft, useDraft, type Draft} from '../../lib/draft';
+import {deviceRecordsFor, parseDraft, useDraft, type Draft} from '../../lib/draft';
 import {assertPersonalSession, collectPersonalRecords} from '../../lib/personalRecords';
 import {resetPreferences} from '../../lib/preferences';
 import {useProfile} from '../../lib/profile';
@@ -14,11 +14,16 @@ import {workspace} from '../../utils/supabase/client';
 import {Block, Info} from './SettingsParts';
 
 export function Storage({owner}: {owner: string}) {
-  const keys = deviceKeysFor(owner);
-  const bytes = keys.reduce((n, k) => n + (localStorage.getItem(k)?.length ?? 0) * 2, 0);
   const {local}=useWorkspaceData();
-  const note = local ? 'This browser holds the local draft and contacts. Signing in does not move or delete them.' : 'Only records for this workspace are shown. Business details may include bank information. Your draft, contacts and business details are removed when you sign out. Preferences stay on this device.';
-  return <Info rows={[['Items stored', String(keys.length)], ['Approximate size', bytes < 1024 ? 'Less than 1 KB' : Math.round(bytes / 1024).toLocaleString() + ' KB'], ['Contents', 'Preferences, draft, contacts and business details']]} note={note}/>;
+  let records: string[];
+  try {
+    records = Object.values(deviceRecordsFor(owner));
+  } catch {
+    return <p className="card panel-card">Allow storage in your browser to check what’s saved.</p>;
+  }
+  const bytes = records.reduce((n, value) => n + value.length * 2, 0);
+  const note = local ? 'This browser holds the local draft and contacts. Signing in does not move or delete them.' : 'Only records for this workspace are shown. Drafts, contacts and bank information are removed when you sign out. Preferences stay.';
+  return <Info rows={[['Items stored', String(records.length)], ['Approximate size', bytes < 1024 ? 'Less than 1 KB' : Math.round(bytes / 1024).toLocaleString() + ' KB'], ['Contents', 'Preferences, draft, contacts and business details']]} note={note}/>;
 }
 
 export function ClearData({onClear}:{onClear:()=>void}) {
@@ -70,7 +75,7 @@ export function DraftBackup({onOpen}: {onOpen: (route: Route) => void}) {
   }
   return <section className="card panel-card" aria-labelledby="draft-backup-title">
     <h2 id="draft-backup-title">Draft backup</h2>
-    <p>Download the draft you’re editing as a file, or restore one from a Vayad backup. Backups can contain client details and amounts.</p>
+    <p>Save or restore the open draft. Backups may include client details and amounts.</p>
     <div className="button-row"><button type="button" className="button secondary" onClick={download}>Download draft backup</button></div>
     <FilePicker label="Choose a backup to restore" accept="application/json,.json" hint="A Vayad .json backup under 512 KB" onFile={load}/>
     <p role="status" className="field-hint">{message}</p>
@@ -101,7 +106,7 @@ export function DeviceExport({owner}: {owner: string}) {
     <p>Includes preferences, your draft, contacts and business details, including saved bank information. Keep this file private.</p>
     <div><button type="button" className="button secondary" onClick={() => {
       try {
-        const data = Object.fromEntries(deviceKeysFor(owner).map(key => [key, localStorage.getItem(key)]));
+        const data = deviceRecordsFor(owner);
         downloadJson('vayad-device-export.json', {exported_at: new Date().toISOString(), data});
         setError(false);
       } catch {
@@ -163,7 +168,7 @@ export function PersonalExport({user, onSignIn, onOpen, inPrivacy}: {inPrivacy?:
 
   return <section className="card panel-card" aria-labelledby="personal-export-title">
     <h2 id="personal-export-title">Personal records</h2>
-    <p>Download your saved personal drafts, client contacts, business profile, draft schedules and history, and privacy requests. Your file may contain private client information.</p>
+    <p>Includes saved drafts, clients, business details, schedules, history and privacy requests. Keep this file private.</p>
     <div className="button-row">{user ? <button type="button" className="button secondary" disabled={!workspace || busy} onClick={() => void download()}>
       {busy ? 'Preparing download…' : 'Download personal records'}</button> : workspace &&
       <button type="button" className="button secondary" onClick={onSignIn}>Sign in to download</button>}
@@ -181,7 +186,7 @@ export function ResetPreferences() {
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState('');
   return <div className="card panel-card">
-    <p>Restore theme, text, density, formats, notifications and every other preference on this browser to its default. Your drafts, business details and saved records stay as they are.</p>
+    <p>Restore this browser’s defaults. Your drafts and records stay saved.</p>
     <div><button type="button" className="button secondary" onClick={() => setConfirm(true)}>Reset preferences</button></div>
     <p role="status" className="field-hint">{message}</p>
     <Dialog open={confirm} onClose={() => setConfirm(false)} title="Reset preferences?" size="sm" description="Your drafts and records are not affected.">
@@ -198,28 +203,28 @@ export function DataStorage({user, owner, onSignIn, onOpen, onClear}: {
 }) {
   const {capabilities,local} = useWorkspaceData();
   const paid = useSubscription();
-  if(local)return <div className="panel-stack">
-    <Block anchor="storage" title="Storage on this device" scope="device"><Storage owner={owner}/></Block>
-    <Block anchor="export" title="Export"><DeviceExport owner={owner}/></Block>
-    <Block anchor="clear" title="Clear records" scope="device"><ClearData onClear={onClear}/></Block>
-  </div>;
   return <div className="panel-stack">
+    <Block anchor="export" title="Export">
+      <DeviceExport owner={owner}/>
+      {!local && user && <PersonalExport key={user.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/>}
+    </Block>
+    <Block anchor="backup" title="Backup & restore"><DraftBackup onOpen={onOpen}/></Block>
+    <Block anchor="storage" title="Storage on this device"><Storage owner={owner}/></Block>
     <Block anchor="sync" title="Synchronization" scope="account">
-      <Info rows={[
-        ['Clients', user ? 'Saved to your private workspace' : 'Sign in to sync client records'],
-        ['Drafts', !user ? 'Sign in to save private drafts' : capabilities?.complete_drafts_configured === true
-          ? 'Use Save private draft to make a complete revision available from other devices'
-          : 'Cloud copies currently keep currency, quantities and prices'],
-        ['On this device', 'Your open draft, including unsaved edits'],
-      ]}/>
+      {user ? <Info rows={[
+        ['Clients', 'Saved in your private workspace'],
+        ['Drafts', capabilities?.complete_drafts_configured === true
+          ? 'Save a private draft to open it on another device.'
+          : 'Cloud copies keep currency, quantities and prices only.'],
+      ]}/> : <p className="card panel-card">Sign in to save private drafts and contacts across devices.</p>}
     </Block>
     <Block anchor="offline" title="Offline availability">
-      <Info rows={!paid ? [['On this device', 'Open draft and contacts'], ['Needs a connection', 'Sign-in, totals and PDF preparation']] : [['On this device', 'Your open draft and preferences'], ['Needs a connection', 'Totals, saved drafts, clients and templates']]}/>
+      <p className="card panel-card">{local
+        ? 'Your local draft and contacts stay in this browser. Reopening Vayad may require a connection.'
+        : paid ? 'Your open draft stays on this device. Connect for totals, saved drafts, clients and templates.'
+          : 'Your draft and contacts stay on this device until logout. Connect for totals and PDFs.'}</p>
     </Block>
-    <Block anchor="storage" title="Storage on this device" scope="device"><Storage owner={owner}/></Block>
-    <Block anchor="backup" title="Backup & restore"><DraftBackup onOpen={onOpen}/></Block>
-    <Block anchor="export" title="Export"><DeviceExport owner={owner}/>{(user || paid) && <PersonalExport key={user?.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/>}</Block>
-    <Block anchor="reset" title="Reset preferences" scope="device"><ResetPreferences/></Block>
-    <Block anchor="clear" title="Clear records" scope="device"><ClearData onClear={onClear}/></Block>
+    <Block anchor="reset" title="Reset preferences"><ResetPreferences/></Block>
+    <Block anchor="clear" title="Clear records"><ClearData onClear={onClear}/></Block>
   </div>;
 }

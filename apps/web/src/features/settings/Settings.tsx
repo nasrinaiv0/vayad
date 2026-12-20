@@ -78,7 +78,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
     </section>;
   }
   const term = query.trim().toLocaleLowerCase();
-  const matchingAliases = new Set(Object.entries(PANEL_ALIAS)
+  const matchingAliases = new Set((term ? Object.entries(PANEL_ALIAS) : [])
     .filter(([key]) => isPanel(key) && (paid || !requiresSubscription(key)) && PANEL_TITLE[key].toLocaleLowerCase().includes(term))
     .map(([, alias]) => alias.panel));
   const sections = SETTINGS.map(group => ({...group, rows: group.rows.filter(row => {
@@ -94,9 +94,9 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
       <button type="button" className="icon-button" aria-label="Help" onClick={() => {
         setQuery('');
         requestAnimationFrame(() => {
-          const target = document.getElementById('settings-help-about');
+          const target = document.querySelector<HTMLButtonElement>('[data-setting="help-about"]');
           target?.focus({preventScroll:true});
-          target?.scrollIntoView({block:'nearest'});
+          target?.scrollIntoView({block:'center'});
         });
       }}><Icon as={CircleHelp} size={20}/></button></div>
     <div className="settings-scroll" tabIndex={0}>

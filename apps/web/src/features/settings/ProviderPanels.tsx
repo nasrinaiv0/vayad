@@ -19,13 +19,15 @@ export const PROVIDERS: Record<Provider['id'], string> = {
 
 export function isProvider(value: unknown): value is Provider {
   return isObject(value) && typeof value.id === 'string' && Object.hasOwn(PROVIDERS, value.id) &&
-    (value.kind === 'email' || value.kind === 'payment') && typeof value.connection_available === 'boolean' &&
-    (value.kind === 'email' || value.connection_available === false);
+    (value.id === 'gmail' || value.id === 'outlook'
+      ? value.kind === 'email' && typeof value.connection_available === 'boolean'
+      : value.kind === 'payment' && value.connection_available === false);
 }
 
 export function isSettingsStatus(value: unknown): value is SettingsStatus {
   return isObject(value) && isCapabilities(value.capabilities) && value.automation_mode === 'preview-only' &&
-    isArrayOf(value.providers, isProvider);
+    isArrayOf(value.providers, isProvider) && value.providers.length === Object.keys(PROVIDERS).length &&
+    new Set(value.providers.map(provider => provider.id)).size === value.providers.length;
 }
 
 export function useSettingsStatus() {

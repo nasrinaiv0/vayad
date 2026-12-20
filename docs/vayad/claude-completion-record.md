@@ -659,3 +659,7 @@ Codex combined secondary navigation under Profile & plan, Automation & AI, and P
 ## 20 December 2026 — automatic decorative motion
 
 Codex removed play and pause buttons from the entry, sign-in background and the Three.js itinerary. Repeated motion follows the OS and app accessibility preferences. Hidden tabs and offscreen flight still suspend work. Mascot loops and plan lighting now repeat while present. Task feedback and real schedule controls keep their original meaning. No standalone video assets were present. Five new control checks failed before the change. The revised tests verify automatic motion, a full cycle, all four stops and static reduced motion.
+
+## 20 December 2026 — readable Settings, storage and provider states
+
+Codex put exports first, removed example buttons and repeated rows, clarified weather disclosure, shortened format notes and made the help shortcut focus support. Explicitly reject duplicate, misclassified and incomplete provider metadata, and refuse empty exports when reading storage fails. Six browser cases failed before correction. All six passed alongside 101 other checks including assisted keyboard access, the old mailbox navigation path and portal availability. TypeScript passed.

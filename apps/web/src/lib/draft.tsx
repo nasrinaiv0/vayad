@@ -147,14 +147,17 @@ export function parseDraft(value: unknown): Draft | null {
 /** Payment terms as printed and shown: 0 days is due on receipt. */
 export const termsLabel = (days: number) => days === 0 ? 'Due on receipt' : 'Net ' + days + ' days';
 
-/** Device keys that belong to this account: preferences plus its own draft, never another
- * account's draft left on a shared browser. */
-export function deviceKeysFor(owner: string): string[] {
-  try {
-    return ['vayad.appearance', 'vayad.preferences', storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), profileKey(owner)].filter(key => localStorage.getItem(key) !== null);
-  } catch {
-    return [];
+/**
+ * Snapshot only this workspace and shared display preferences. Propagate read failures so the
+ * export never presents an inaccessible store as an empty backup.
+ */
+export function deviceRecordsFor(owner: string): Record<string, string> {
+  const records: Record<string, string> = {};
+  for (const key of ['vayad.appearance', 'vayad.preferences', storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), profileKey(owner)]) {
+    const value = localStorage.getItem(key);
+    if (value !== null) records[key] = value;
   }
+  return records;
 }
 
 /** Removes one account's draft, e.g. on sign-out on a shared device. */

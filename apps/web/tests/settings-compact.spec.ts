@@ -74,3 +74,56 @@ test('business type and category show their full selection on a narrow phone',as
     expect(await noHorizontalOverflow(page)).toBe(true);
   }
 });
+
+test('a blocked storage read cannot produce an empty device export', async ({page})=>{
+  let exported=false;
+  page.on('download',()=>{exported=true;});
+  await page.goto('/#local/settings/data');
+  const download=page.getByRole('button',{name:'Export device data'});
+  await expect(download).toBeVisible();
+  await page.evaluate(()=>{
+    const get=Storage.prototype.getItem;
+    Storage.prototype.getItem=function(key){
+      if(key==='vayad.contacts.local-v1') throw new DOMException('Storage unavailable','SecurityError');
+      return get.call(this,key);
+    };
+  });
+  await download.click();
+  await expect(page.getByRole('alert')).toHaveText('Device data could not be read.');
+  expect(exported).toBe(false);
+});
+
+for(const problem of ['duplicate','wrong type','missing'] as const) {
+  test('provider status fails safely on '+problem+' metadata', async ({page})=>{
+    await page.route('**/api/v1/settings/status',async route=>{
+      const response=await route.fetch();
+      const body=await response.json();
+      const provider=body.providers.find((p:{id:string})=>p.id==='gmail');
+      if(problem==='duplicate') body.providers.push({...provider,connection_available:true});
+      if(problem==='wrong type') provider.kind='payment';
+      if(problem==='missing') body.providers.pop();
+      await route.fulfill({response,json:body});
+    });
+    await page.goto('/#settings/connected');
+    await expect(page.getByRole('alert')).toHaveText('Vayad could not verify service availability.');
+    await expect(page.getByRole('button',{name:/Gmail/})).toHaveCount(0);
+  });
+}
+
+test('the full phone index fits at the default text size, with a real help destination', async ({page})=>{
+  await page.goto('/#settings');
+  await expect(page.getByRole('button',{name:'Data retention policy',exact:true})).toBeInViewport({ratio:1});
+  await page.getByRole('searchbox',{name:'Search settings'}).fill('no results');
+  await page.getByRole('button',{name:'Help',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Support & about'})).toBeFocused();
+});
+
+test('appearance shows one live invoice sample without example buttons',async ({page})=>{
+  await page.goto('/#settings/appearance');
+  const preview=page.getByRole('region',{name:'Live preview'});
+  await expect(preview).toBeVisible();
+  await expect(preview).not.toContainText('Primary action');
+  await expect(preview).toContainText('Sample invoice');
+  await page.getByRole('radio',{name:'Light'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+});

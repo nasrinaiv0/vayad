@@ -114,7 +114,7 @@ test('service and connection settings distinguish unavailable providers from a f
   await expect(page.getByText('Gmail', {exact: true})).toHaveCount(0);
   fail = false;
   await page.getByRole('button', {name: 'Try again'}).click();
-  // Signed out, email explains what signing in unlocks; payment providers stay pending.
+  // Signed out, email explains what signing in unlocks; payment providers are unavailable.
   await expect(page.getByRole('region', {name: 'Email'}).getByRole('button', {name: /Gmail.*Not set up yet/})).toBeVisible();
   await expect(page.getByRole('listitem').filter({hasText: 'PayMongo'})).toContainText('Unavailable');
   await page.goto('/#settings/status');

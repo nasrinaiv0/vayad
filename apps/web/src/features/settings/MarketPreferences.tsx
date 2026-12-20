@@ -5,9 +5,9 @@ import {usePreferences} from '../../lib/preferences';
 const labels = {country: 'Country or territory', language: 'Formatting language', homeCurrency: 'Home currency'};
 const placeholders = {country: 'Search country or code', language: 'Search language or code', homeCurrency: 'Search currency or code'};
 const descriptions = {
-  country: 'Used with your formatting language on this browser. Tax invoicing and payments have separate market requirements.',
-  language: 'Dates and numbers use your preferred language when supported by this browser. Vayad’s interface is currently in English.',
-  homeCurrency: 'Used for new drafts. Currency formats and calculations follow ISO minor units. Payments and tax invoicing require separate approval.',
+  country: 'Sets regional formats. Tax and payment availability is separate.',
+  language: 'Formats dates and numbers. Menus stay in English.',
+  homeCurrency: 'Applies to new drafts. Existing amounts stay in their original currency.',
 };
 
 /** One field per preference that opens a searchable list: codes are stored, names are shown. */

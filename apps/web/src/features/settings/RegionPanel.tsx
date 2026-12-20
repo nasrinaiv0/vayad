@@ -31,5 +31,5 @@ export function RegionPanel() {
 function DateChoice() {
   const [prefs, setPref] = usePreferences();
   return <Choice<DateFormat> label="Date format" value={prefs.dateFormat} onChange={v => setPref('dateFormat', v)} options={DATE_OPTIONS}
-    note="Auto follows your formatting language. Numbers follow it too. Time zones come from each workspace, so they are not set here."/>;
+    note="Auto follows your formatting language. Your workspace sets the time zone."/>;
 }

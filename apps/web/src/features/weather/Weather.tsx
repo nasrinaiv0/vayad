@@ -74,7 +74,7 @@ export function WeatherSetting() {
     <ul className="toggle-list"><li><span>Local weather</span>
       <Toggle label="Local weather" checked={!['off','denied','unavailable'].includes(status)} onChange={change} description="Uses your approximate location with MET Norway until reload or logout."/>
     </li></ul>
-    <p className="fine-print" id="weather-info">Use a weather background until reload or logout. Your browser shares your IP and approximate location (rounded to 0.1°) with <a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer">MET Norway</a> for hourly forecasts. Vayad doesn’t save your location.</p>
+    <p className="fine-print" id="weather-info">For hourly backgrounds your browser shares your IP and location rounded to 0.1° with <a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer">MET Norway</a>. Vayad keeps no location history. Reloading or signing out turns weather off.</p>
     <p className="fine-print" role="status">{labels[status]}</p>
   </div>;
 }

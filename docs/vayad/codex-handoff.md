@@ -442,3 +442,7 @@ Settings search and old routes retain nested destinations. Use #settings/plan fo
 ## 20 December 2026 — automatic decorative motion
 
 Owner requested continuous illustration playback with no header control. Keep the two reduced motion paths and the real pause action on recurring invoices. TypeScript and 107 targeted browser cases across motion, Settings, sign-in and workspace navigation passed locally.
+
+## 20 December 2026 — readable Settings, storage and provider states
+
+Provider availability is distinct from an application in progress. The previous GitHub mailbox assertion expected a pending badge even with no enrollment. It now checks both unavailable providers. The new Settings layout keeps the legal links in the default 390 by 844 phone viewport.
