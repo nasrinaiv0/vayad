@@ -579,3 +579,7 @@ Evidence includes 374 Python API tests, 11 repository tests, TypeScript, web bui
 ## 17 December 2026 — Reversals and recipient verification
 
 The independent PR #34 recheck by Codex pr34_review found two additional defects in db7f02fc. Codex corrected stale sandbox recipient or sender readiness after failed lookups and stopped payment acknowledgments after refunds and disputes. Cases failed before each fix. With these changes 380 API tests, 11 group browser cases, TypeScript, Ruff and mypy passed. The independent reviewer accepted gated source integration with these changes. No live dispatch is authorized.
+
+## 20 December 2026 — mailbox readback rollback
+
+Codex review of PR 39 at 20a09dc. The independent review39 session found no blocker in the atomic replacement and requested a failure after insertion. tools/verify_mail_connections.py now interrupts the final ready-row validation, then checks the previous credential from a separate connection and attempts a replay. A restored synthetic 019 on PostgreSQL 17.12, the mailbox proposals, concurrent refresh, 15 mail tests, mypy and Ruff passed. No provider communication or UI change.

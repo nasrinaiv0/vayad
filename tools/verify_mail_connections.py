@@ -9,6 +9,7 @@ import json
 import os
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
@@ -19,6 +20,7 @@ from services.api.auth import VerifiedPrincipal
 from services.api.mail import GMAIL_SCOPES, MailCredentialUnavailable, OAuthProviderConfig
 from services.api.mail_connections import (
     MailCompletion,
+    MailConnectionView,
     MailSetup,
     disconnect,
     finish_connection,
@@ -130,6 +132,29 @@ def main() -> None:
             failed_install()
             assert list_connections(db, OWNER) == [again], "A failed reconnect changed mailbox state"
             assert vault.access_token(mailbox.ref, provider="gmail", sender=mailbox.sender) == "sandbox-access-3"
+
+            # The database has returned a ready row after installation. Fail only its final
+            # validation and verify rollback from a different database session.
+            code, state = google.authorize(start_connection(db, setup, OWNER, "gmail"))
+            completion = MailCompletion(code=code, state=state)
+            with patch.object(MailConnectionView, "model_validate",
+                              side_effect=MailCredentialUnavailable("Synthetic readback failure")) as readback:
+                try:
+                    finish_connection(db, setup, OWNER, "gmail", completion, google, datetime.now(UTC))
+                except MailCredentialUnavailable:
+                    pass
+                else:
+                    raise AssertionError("A failed readback committed the replacement")
+                readback.assert_called_once()
+                assert readback.call_args.args[0]["ready"] is True
+            assert list_connections(db, OWNER) == [again]
+            assert vault.access_token(mailbox.ref, provider="gmail", sender=mailbox.sender) == "sandbox-access-3"
+            try:
+                finish_connection(db, setup, OWNER, "gmail", completion, google, datetime.now(UTC))
+            except PermissionError:
+                pass
+            else:
+                raise AssertionError("Readback failure reopened spent authorization state")
 
             revoked = disconnect(db, OWNER, first.id)
             assert revoked.status == "revoked" and not revoked.ready
