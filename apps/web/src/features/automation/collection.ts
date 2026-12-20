@@ -1,4 +1,5 @@
 import {ApiError, isInt, isObject, privateJson, type Guard} from '../../lib/api';
+import {addDays} from '../../lib/draft';
 import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {isDraftCurrency} from '../../lib/markets';
 import type {components} from '../../schema';
@@ -41,7 +42,8 @@ const page = (v:unknown, item:(r:unknown) => boolean) => isObject(v) && Array.is
 const isDate=(v:unknown):v is string=>typeof v==='string' && /^\d{4}-\d\d-\d\d$/.test(v) &&
   Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
 
-export function candidatePage(rule:Rule):Guard<Schema['CollectionScopePage']> {
+export function candidatePage(rule:Rule,scope:Scope,asOf:string):Guard<Schema['CollectionScopePage']> {
+  const due=addDays(asOf,3);
   return (v):v is Schema['CollectionScopePage']=>page(v,row=>{
     if(!isObject(row) || !isUuid(row.invoice_id) || !isUuid(row.client_id) || typeof row.invoice_number!=='string' ||
       !isDate(row.due_date) || typeof row.currency!=='string' || !isDraftCurrency(row.currency) ||
@@ -49,7 +51,8 @@ export function candidatePage(rule:Rule):Guard<Schema['CollectionScopePage']> {
     // An older service can return a balance, but it must never light a route.
     const detail=row.forecast;
     if(detail===undefined)return true;
-    if(!isObject(detail) || typeof detail.reply_observed!=='boolean')return false;
+    if(!isObject(detail) || typeof detail.reply_observed!=='boolean' || row.due_date!==due ||
+      (!scope.all_clients && !scope.client_group_ids?.length && !scope.client_ids?.includes(row.client_id)))return false;
     const path=detail.reply_observed?'review':'outstanding';
     return isDate(detail.issue_date) && detail.issue_date<=row.due_date &&
       (detail.payment_status==='partially_paid'||detail.payment_status==='unpaid') &&

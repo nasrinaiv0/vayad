@@ -73,8 +73,21 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
   const {rule,scope} = draft;
   const preview = useWorkflowPreview(rule);
   const [match,setMatch]=useState<TimedMatch>();
+  const [matchEpoch,expireMatches]=useState(0);
   const canvas=useRef<HTMLDivElement>(null);
   const clearMatch=()=>setMatch(undefined);
+  useEffect(()=>{
+    // Clear read-only invoice evidence and abort any pending page on hide.
+    // Edits to the workflow itself remain in the editor.
+    const expire=()=>{setMatch(undefined);expireMatches(n=>n+1);};
+    const hide=()=>{if(document.hidden)expire();};
+    window.addEventListener('pagehide',expire);
+    document.addEventListener('visibilitychange',hide);
+    return ()=>{
+      window.removeEventListener('pagehide',expire);
+      document.removeEventListener('visibilitychange',hide);
+    };
+  },[]);
   const trace=(row:TimedMatch)=>{
     setMatch(row);
     requestAnimationFrame(()=>{
@@ -120,7 +133,7 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
     <div className="flow-canvas" ref={canvas} tabIndex={-1}>
       <div className="flow-title"><h2>{rule.name}</h2><Badge tone="accent">{!writable?'Read only':member && sandbox?'Sandbox':'Preview only'}</Badge></div>
       {failure && <ErrorState message={failure} onRetry={()=>retry(attempt+1)}/>}
-      <CollectionMap rule={rule} scope={scope} options={options} busy={saving}
+      <CollectionMap rule={rule} scope={scope} options={options} busy={saving} matchedClient={match?.client_id}
         folders={()=>edit({title:'Invoice folders',kind:'folders',icon:FolderOpen,hint:''})}
         reminder={index=>edit(index===0 ? {title:'3 days before',kind:'schedule',icon:CalendarClock,hint:''}:send(index))}
         clients={(clientIntent,recipient)=>edit({title:recipient?.name ?? (clientIntent==='groups'?'Choose groups':clientIntent==='all'?'All clients':'Choose clients'),
@@ -150,7 +163,8 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
       {member?.manage && <MailPrompt member={member}/>}
       {member?.manage && sandbox && <SavedWorkflows optionsReady={optionsReady} options={options} forecastReady={!!preview.forecast}
         onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
-      {member?.manage && <Matches member={member} scope={scope} rule={rule} key={JSON.stringify(draft)}
+      {member?.manage && <Matches member={member} scope={scope} rule={rule}
+        key={JSON.stringify([matchEpoch,savedSelection?.id,savedSelection?.revision,draft])}
         trace={trace} clear={clearMatch}/>}
       {!match && <PreviewPanels group preview={preview}/>}
       {!member && <p className="fine-print">Choose a business workspace to check eligible invoices. Live sending is unavailable.</p>}

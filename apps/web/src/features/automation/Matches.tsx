@@ -55,7 +55,7 @@ export function Matches({member,scope,rule,trace,clear}:{
   const reset=()=>{setRows(undefined);setCursor(null);select(undefined);clear();};
   const preview=(after:string|null)=>run(async signal=>{
     if(!after)reset();
-    const result=await groupRequest(member,collectionPath+'/preview',candidatePage(rule),signal,'POST',
+    const result=await groupRequest(member,collectionPath+'/preview',candidatePage(rule,scope,date),signal,'POST',
       {...scope,as_of:date,limit:25,...(after?{after}:{}),rule});
     if(signal.aborted)return;
     const merged=new Map((after?rows??[]:[]).map(row=>[row.invoice_id,row]));

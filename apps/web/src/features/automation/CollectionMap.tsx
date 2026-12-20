@@ -9,6 +9,7 @@ export type ClientIntent = 'people' | 'groups' | 'all';
 export type Recipient = {id:string; group:boolean; name:string};
 interface MapProps {
   rule: Rule; scope: Scope; options: Options; busy: boolean;
+  matchedClient: string|undefined;
   folders: ()=>void; reminder: (index:number)=>void; clients: (intent:ClientIntent,recipient?:Recipient)=>void;
   decision: ()=>void; testPath: (path:Outcome)=>void;
   results: components['schemas']['SimulatedStep'][]|undefined;
@@ -50,19 +51,28 @@ const outcomes=[
   {path:'outstanding',label:'Still due',hint:'Day 30',icon:MailClock},
 ] as const;
 
-export function CollectionMap({rule,scope,options,busy,folders,reminder,clients,decision,testPath,results}:MapProps) {
+export function CollectionMap({rule,scope,options,busy,matchedClient,folders,reminder,clients,decision,testPath,results}:MapProps) {
   const folderIDs=scope.folder_ids??[];
   const folder=scope.all_folders?'All folders':folderIDs.length===1 ?
     options.folders.find(f=>f.id===folderIDs[0])?.name??'1 folder':folderIDs.length?folderIDs.length+' folders':'Invoice folders';
   const selected=selectedClients(scope,options);
-  const shown=selected.slice(0,3);
-  const columns=selected.length?shown.length+1:3;
+  const direct=selected.find(person=>!person.group && person.id===matchedClient);
+  // A match through a group identifies the invoice's recipient, not which of
+  // several overlapping groups included them. Show that person only once.
+  const viaScope=matchedClient && !direct ? {
+    id:matchedClient,group:false,name:options.clients.find(c=>c.id===matchedClient)?.name??'Invoice client',
+  } : undefined;
+  const shown=viaScope?[viaScope]:selected.slice(0,3);
+  if(direct && !shown.includes(direct))shown[2]=direct;
+  const columns=shown.length?shown.length+1:3;
   const path=results?.[0]?.path;
   const timed=(index:number)=>!!results?.some(s=>s.step_index===index && !s.blocked_by_safety);
   const last=results?.find(s=>s.step_index===3);
-  const lastHint=last?.blocked_by_safety==='send limit reached'?'Limit met':
+  const lastHint=last?.blocked_by_safety==='missed run'?'Missed':
+    last?.blocked_by_safety==='send limit reached'?'Limit met':
     last?.branch==='stopped'?'Stopped':last?.action==='stop'?'Stop on day 30':undefined;
-  const included=(index:number)=>!!path && index<(shown.length || columns);
+  const included=(index:number)=>!!path && (matchedClient ?
+    shown[index]?.id===matchedClient && !shown[index]?.group : index<(shown.length || columns));
   return <div role="group" data-path={path} aria-label="Invoice workflow" className="flow-path collection-map" inert={busy}>
     <button type="button" className="map-source" aria-haspopup="dialog" onClick={folders}>
       <Icon as={FolderOpen} size={26}/>
@@ -82,13 +92,15 @@ export function CollectionMap({rule,scope,options,busy,folders,reminder,clients,
     <Wires stage={3} count={columns} active={included}/>
     <div className="map-clients" role="group" aria-label="Clients and groups">
       {shown.length ? <>
-        {shown.map(person=><button key={(person.group?'g':'c')+person.id} type="button" aria-haspopup="dialog" title={person.name}
-          onClick={()=>person.id==='all'?clients('people'):clients(person.group?'groups':'people',person)}>
+        {shown.map((person,i)=><button key={(person.group?'g':'c')+person.id} type="button" aria-haspopup="dialog" title={person.name}
+          aria-current={matchedClient && included(i)?'true':undefined}
+          onClick={()=>viaScope?clients(scope.all_clients?'people':'groups'):
+            person.id==='all'?clients('people'):clients(person.group?'groups':'people',person)}>
           <span className="map-avatar" aria-hidden="true">{person.group?<Icon as={Users} size={18}/>:Array.from(person.name.trim())[0]?.toUpperCase()}</span>
           <span className="map-client-name">{person.name}</span>
         </button>)}
         <button type="button" aria-haspopup="dialog" onClick={()=>clients('people')} >
-          <span className="visually-hidden">Choose clients, </span><Icon as={Plus} size={22}/><span>{selected.length>shown.length?'+'+(selected.length-shown.length)+' more':'Edit'}</span>
+          <span className="visually-hidden">Choose clients, </span><Icon as={Plus} size={22}/><span>{!viaScope && selected.length>shown.length?'+'+(selected.length-shown.length)+' more':'Edit'}</span>
         </button>
       </>:<>
         <button type="button" aria-haspopup="dialog" onClick={()=>clients('people')} aria-label="Choose clients"><Icon as={UserPlus} size={20}/>Clients</button>

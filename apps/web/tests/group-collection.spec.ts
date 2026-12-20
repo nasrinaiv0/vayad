@@ -97,7 +97,7 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
 
 test('a matched invoice can be inspected and traced without writing or reusing stale evidence',async({page})=>{
   const writes:string[]=[];
-  let broken=false;
+  let broken:'path'|'date'|'client'|undefined;
   await page.route('**/group-collection/workflows**',route=>{
     if(route.request().method()!=='GET')writes.push(route.request().url());
     return route.fulfill({status:503,json:{}});
@@ -114,14 +114,15 @@ test('a matched invoice can be inspected and traced without writing or reusing s
     }});
     expect(reply.ok()).toBe(true);
     const forecast={...await reply.json(),payment_status:'partially_paid',issue_date:'2027-01-03',reply_observed:true};
-    if(broken)forecast.simulation[1].path='outstanding';
-    await route.fulfill({json:{items:[{invoice_id:next,client_id:client,invoice_number:'INV-41',
-      due_date:'2027-01-20',currency:'PHP',outstanding_minor:125050,forecast}],next_after:null}});
+    if(broken==='path')forecast.simulation[1].path='outstanding';
+    await route.fulfill({json:{items:[{invoice_id:next,client_id:broken==='client'?connection:client,invoice_number:'INV-41',
+      due_date:broken==='date'?'2027-01-21':'2027-01-20',currency:'PHP',outstanding_minor:125050,forecast}],next_after:null}});
   });
   await setup(page,'owner',true);
-  for(const [box,item] of [['Invoice folders','All folders'],['Choose clients','All eligible clients']] as const){
+  for(const [box,item] of [['Invoice folders','All folders'],['Choose clients','Oak & Oak']] as const){
     await page.getByRole('button',{name:new RegExp(box)}).click();
     await page.getByLabel(item,{exact:true}).check();
+    if(box==='Choose clients')await page.getByLabel('Haven Coffee',{exact:true}).check();
     await page.getByRole('button',{name:'Save changes'}).click();
   }
   await page.getByLabel('Check from',{exact:false}).fill('2027-01-17');
@@ -138,6 +139,12 @@ test('a matched invoice can be inspected and traced without writing or reusing s
   await sheet.getByRole('button',{name:'Show on map'}).click();
   const map=page.getByRole('group',{name:'Invoice workflow'});
   await expect(map).toHaveAttribute('data-path','review');
+  await expect(map.getByRole('button',{name:/Haven Coffee/})).toHaveAttribute('aria-current','true');
+  for(const stage of [3,4]){
+    const wires=map.locator('[data-stage="'+stage+'"]');
+    await expect(wires.locator('.map-pulse')).toHaveCount(1);
+    await expect(wires.locator('g').nth(1).locator('.map-pulse')).toHaveCount(1);
+  }
   await expect(page.locator('.flow-canvas')).toContainText('INV-41');
   await expect(page.locator('#group-preview').getByText('Would send')).toHaveCount(0);
   await page.getByLabel('Check from',{exact:false}).fill('2027-01-18');
@@ -152,11 +159,46 @@ test('a matched invoice can be inspected and traced without writing or reusing s
   await sheet.getByRole('button',{name:'Save changes'}).click();
   await expect(page.getByText(/INV-41/)).toHaveCount(0);
   await expect(map).toHaveAttribute('data-path','outstanding');
-  broken=true;
-  await check.click();
-  await expect(page.locator('.matches').getByRole('alert')).toBeVisible();
-  await expect(match).toHaveCount(0);
+  for(const fault of ['path','date','client'] as const){
+    broken=fault;
+    const response=page.waitForResponse(r=>r.url().endsWith('/group-collection/preview'));
+    await check.click();
+    await response;
+    await expect(page.locator('.matches').getByRole('alert')).toBeVisible();
+    await expect(match).toHaveCount(0);
+  }
   expect(writes).toEqual([]);
+});
+
+test('a selection through a group traces the actual recipient and clears when the page is hidden',async({page})=>{
+  await page.route('**/group-collection/preview',async route=>{
+    const {rule}=route.request().postDataJSON();
+    const forecast=await (await page.request.post('/api/v1/automation/preview',{data:{
+      issue_date:'2027-01-03',due_date:'2027-01-20',approved_at:'2027-01-03T08:00:00Z',
+      rule,facts:{payment_status:'unpaid',outstanding_minor:3050,overdue:false,days_past_due:0},
+    }})).json();
+    return route.fulfill({json:{items:[{invoice_id:next,client_id:client,invoice_number:'INV-49',
+      due_date:'2027-01-20',currency:'PHP',outstanding_minor:3050,forecast:{
+        ...forecast,payment_status:'unpaid',issue_date:'2027-01-03',reply_observed:false,
+      }}],next_after:null}});
+  });
+  await setup(page,'owner',true);
+  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const dialog=page.getByRole('dialog');
+  for(const [box,item] of [['Invoice folders','All folders'],['Groups','Wholesale']] as const){
+    await map.getByRole('button',{name:box,exact:true}).click();
+    await dialog.getByLabel(item,{exact:true}).check();
+    await dialog.getByRole('button',{name:'Save changes'}).click();
+  }
+  await page.getByLabel('Check from',{exact:false}).fill('2027-01-17');
+  await page.getByRole('button',{name:'Preview matches'}).click();
+  await page.getByRole('button',{name:/Preview INV-49/}).click();
+  await dialog.getByRole('button',{name:'Show on map'}).click();
+  await expect(map.locator('.map-clients [aria-current=true]')).toContainText('Haven Coffee');
+  await expect(map.locator('[data-stage="3"] .map-pulse')).toHaveCount(1);
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+  await expect(page.getByText(/INV-49/)).toHaveCount(0);
+  await expect(map.getByRole('button',{name:/Wholesale/})).toBeVisible();
 });
 
 const overview={active_workflows:1,paused_workflows:0,upcoming_jobs:3,due_jobs:0,running_jobs:0,
