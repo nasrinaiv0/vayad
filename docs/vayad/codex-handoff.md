@@ -91,6 +91,10 @@ and stored revisions to return a bounded, currency-separated draft summary.
 | CX23 | P2 | B6, B7, A6 done by Claude (`edc5791`, `d1a7f8d`); B5 open | Minors: preview uses the rule time zone (B5); recurring-draft backlog beyond 50/day (B6); 409/503 → 422 mapping (B7); intro `pointer-events` during fade (A6). | PR #24, PR #26 | As in the audit report. |
 | CX24 | P2 | Owner/Codex | Align AGENTS.md §1 and CLAUDE.md role text with the 12 December reassignment; protect `main` (required checks + review); close #23; confirm production should stay on `main` (`835fd04`, Aries off). | Repository | Charter consistent; protection on; owner confirmation recorded. |
 
+## 19 December 2026 · BILL1 · Play test verification
+
+Codex before commit on codex/play-sandbox-verification from 6814b31. [Google Play test purchase assessment](play-billing-sandbox.md) adds play_billing.py and a bounded HTTPS read in provider_http.py. Synthetic lifecycle tests cover monthly and annual plans, expiry, cancellation, grace, malformed responses and wrong account. 421 API tests passed with two warnings, 11 repository tests passed, strict mypy and Ruff passed. Independent review, real sandbox purchases, product configuration and store integration remain outstanding. No live entitlement or deployment.
+
 ## Mail integration boundary
 
 The [mail credential foundation](collection-worker.md#private-mail-credentials)
@@ -388,6 +392,10 @@ Codex owns the landing, device, invoice editor and shared shell changes on codex
 ## 17 December 2026 — Reversals and recipient verification
 
 The approved selection must match the latest lookup for its workspace, revision and sandbox. Changes are in GroupCollection, WorkspaceControls and engine.py. Recheck exact-head CI on PR #34. Preserve verified identity, worker grants, device testing and separate rollout approvals.
+
+## 20 December 2026 — restrict Play test verification
+
+Source-only Play sandbox code has no purchase endpoint, UI, access grant or real credentials. Keep it isolated. Confirm Publisher registration, test accounts and billing lifecycle separately before any provider trial.
 
 ## 20 December 2026 — mailbox readback rollback
 

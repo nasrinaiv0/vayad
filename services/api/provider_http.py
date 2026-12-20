@@ -1,5 +1,6 @@
-"""Fixed HTTPS transport for the existing mail and Maya sandbox adapters."""
+"""Fixed HTTPS transport for the mail, Maya sandbox and Play test adapters."""
 
+import os
 import re
 from contextlib import closing
 from http.client import HTTPException, HTTPSConnection
@@ -72,6 +73,12 @@ def _exchange(
         raise ProviderTransportError("Provider response could not be verified") from None
 
 
+def play_sandbox_available() -> bool:
+    """Only a local, explicitly selected development process may look up test purchases."""
+    return (os.getenv("VERCEL_ENV") == "development" and not os.getenv("VERCEL")
+            and os.getenv("VERCEL_TARGET_ENV", "development") == "development")
+
+
 class ProviderHttpTransport:
     """An explicitly constructed transport. No provider operation runs on import."""
 
@@ -86,3 +93,20 @@ class ProviderHttpTransport:
             raise ProviderTransportError("URL is outside the approved provider endpoints")
         status, _, data = _exchange("GET", url, headers, None, response_limit=MAX_EVENT_BYTES)
         return status, data
+
+    def play_test_purchase(self, token: str, *, access_token: str) -> bytes:
+        """Read a single test purchase for the debug package. No variable host or query."""
+        if not play_sandbox_available():
+            raise ProviderTransportError("Play sandbox disabled")
+        if (not re.fullmatch(r"[A-Za-z0-9._~-]{1,4096}", token) or token in {".", ".."}
+                or not re.fullmatch(r"[A-Za-z0-9._~+/-]{1,4096}={0,2}", access_token)):
+            raise ProviderTransportError("Invalid Play request")
+        endpoint = ("https://androidpublisher.googleapis.com/androidpublisher/v3/applications/"
+                    "com.nasrinai.vayad.debug/purchases/subscriptionsv2/tokens/" + token)
+        status, _, body = _exchange(
+            "GET", endpoint, {"Authorization": "Bearer " + access_token, "Accept": "application/json"},
+            None, response_limit=65536,
+        )
+        if status != 200:
+            raise ProviderTransportError("Play purchase lookup unavailable")
+        return body
