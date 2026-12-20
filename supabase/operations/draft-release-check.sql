@@ -15,10 +15,24 @@ with required(signature) as (values
 select
   (select bool_and(coalesce(has_function_privilege('authenticated',oid,'execute')
     and not has_function_privilege('anon',oid,'execute'),false)) from access)
+    and coalesce(has_schema_privilege('authenticated',to_regnamespace('vayad_private'),'usage'),false)
     and exists (select from pg_proc p
-      where p.oid=to_regprocedure('public.export_personal_records()') and not p.prosecdef)
+      where p.oid=to_regprocedure('public.export_personal_records()') and not p.prosecdef
+        and p.prolang=(select oid from pg_language where lanname='sql')
+        and p.provolatile='s' and p.proconfig=array['search_path=""']
+        and p.proowner=(select proowner from pg_proc where oid=to_regprocedure('vayad_private.export_verified_personal_records()'))
+        and encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') =
+          '6b90ffb90ee5460c4cd7ff4ec38a8e642f0869aba452f193ee940e343638252f')
+    and not exists (
+      select from pg_proc p cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+      where p.oid in (to_regprocedure('public.export_personal_records()'),
+                      to_regprocedure('vayad_private.export_verified_personal_records()'))
+        and a.grantee <> p.proowner and (a.grantee <> 'authenticated'::regrole or a.is_grantable)
+    )
     and exists (select from pg_proc p
       where p.oid=to_regprocedure('vayad_private.export_verified_personal_records()')
+        and p.prolang=(select oid from pg_language where lanname='plpgsql')
+        and p.provolatile='s' and p.proconfig=array['search_path=""']
         and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
         and not has_function_privilege('anon',p.oid,'execute')
         and encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') =

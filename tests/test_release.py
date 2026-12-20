@@ -49,14 +49,67 @@ class ReleaseChecks(unittest.TestCase):
             with self.assertRaises(Blocked):
                 verify_target("preview",value)
 
+    @patch("tools.release_check.http.client.HTTPSConnection")
     @patch("tools.release_check.git")
-    def test_remote_main_must_be_current_and_clean(self, git):
-        git.side_effect = [SHA,"",SHA+"\trefs/heads/main"]
+    def test_remote_main_must_be_current_and_clean(self, git, connection):
+        response = connection.return_value.getresponse.return_value
+        response.status = 200
+        response.headers.get_content_type.return_value = "application/json"
+        response.read.return_value = json.dumps({"ref": "refs/heads/main", "object": {
+            "type": "commit", "sha": SHA}}).encode()
+        git.side_effect = [SHA, "", SHA+"\trefs/heads/main"]
         check_head(SHA)
-        for values in (["b"*40], [SHA," M file"], [SHA,"","b"*40+"\trefs/heads/main"]):
+        connection.assert_called_once_with("api.github.com", timeout=10)
+        args, kwargs = connection.return_value.request.call_args
+        self.assertEqual(args, ("GET", "/repos/nasrinaiv0/vayad/git/ref/heads/main"))
+        self.assertNotIn("Authorization", kwargs["headers"])
+        self.assertEqual(git.call_count, 2)
+        for status, ref, kind, revision in ((302, "main", "commit", SHA), (200, "other", "commit", SHA),
+                                            (200, "main", "tag", SHA), (200, "main", "commit", "b"*40)):
+            response.status = status
+            response.read.return_value = json.dumps({"ref": "refs/heads/"+ref, "object": {
+                "type": kind, "sha": revision}}).encode()
+            git.side_effect = [SHA, ""]
+            with self.assertRaises(Blocked):
+                check_head(SHA)
+        connection.reset_mock()
+        for values in (["b"*40], [SHA," M file"]):
             git.side_effect = values
             with self.assertRaises(Blocked):
                 check_head(SHA)
+        connection.assert_not_called()
+
+    def test_reject_contradictory_or_incomplete_settings(self):
+        for case in ("extra", "missing", "wrong", "connected", "duplicate", "nonboolean"):
+            data = json.loads(json.dumps(self.data))
+            settings = data["settings/status"]
+            provider = settings["providers"][0]
+            if case == "extra":
+                settings["email_live"] = True
+            elif case == "missing":
+                del provider["kind"]
+            elif case == "wrong":
+                provider["kind"] = "payment"
+            elif case == "connected":
+                provider["connected"] = True
+            elif case == "nonboolean":
+                provider["connection_available"] = 0
+            else:
+                settings["providers"].append(provider)
+            with self.subTest(case=case), self.assertRaises(Blocked):
+                check_status(data)
+
+    @patch("tools.release_check.http.client.HTTPSConnection")
+    def test_reject_duplicate_json_keys_and_nonfinite_values(self, connection):
+        from tools.release_check import fetch
+        response = connection.return_value.getresponse.return_value
+        response.headers.get_content_type.return_value = "application/json"
+        response.status = 200
+        response.getheader.side_effect = {"X-Vayad-Revision":SHA, "Cache-Control":"no-store"}.get
+        for payload in (b'{"issuance":true,"issuance":false}', b'{"v":{"id":"a","id":"b"}}', b'{"v":NaN}'):
+            response.read.return_value = payload
+            with self.subTest(payload=payload), self.assertRaises(Blocked):
+                fetch(PREVIEW, "capabilities", SHA)
 
     @patch("tools.release_check.http.client.HTTPSConnection")
     def test_redirects_missing_sha_and_oversize_responses_are_rejected(self, connection):

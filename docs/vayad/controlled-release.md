@@ -24,3 +24,16 @@ python tools/release_check.py production vayad.nasrinai.com "$APPROVED_SHA"
 ## Recovery
 
 On failure suspend affected operations and new admissions, retain logs without customer content and reconcile in-flight or unknown outcomes. Compare the previous deployment's client, DB and environment contracts before an authorized rollback. Restore the confirmed previous alias only if compatible and approved. Otherwise hold the release and forward-correct. Never revert a ledger or restore over later writes. Verify the recovered revision in Vercel, public endpoints and authenticated synthetic canaries. An older deployment may lack revision headers. Record that as incomplete evidence, never override the new gate. See [incident and backup procedures](production-runbook.md).
+
+## Provenance and export regression checks
+
+The smoke tool reads the public GitHub main ref from a fixed api.github.com endpoint with no redirects or credentials. It checks the exact provider IDs, types and disabled capability schema. A duplicate property, unknown provider capability, GitHub rate limit, non-JSON reply or network failure blocks the check.
+
+After PR 35 has been applied in both disposable databases, run the following as the isolated database owner. Each test transaction rolls back. Never run mutation fixtures on a hosted project.
+
+```sh
+bash supabase/tests/draft-release-check.sh vayad_cx13_clean
+bash supabase/tests/draft-release-check.sh vayad_snapshot_rehearsal
+```
+
+These regressions verify the public RPC and private implementation, search path, schema usage and unexpected grants. A hosted preflight is restricted to the read-only query in supabase/operations/draft-release-check.sql. Reconcile any provider-default grants with the database owner.

@@ -6,7 +6,8 @@ import re
 import subprocess
 import sys
 
-REPO = "https://github.com/nasrinaiv0/vayad.git"
+REPO_REF = "/repos/nasrinaiv0/vayad/git/ref/heads/main"
+PROVIDER_KINDS = {"gmail": "email", "outlook": "email", "maya": "payment", "paymongo": "payment"}
 PRODUCTION = "vayad.nasrinai.com"
 PATHS = ("health", "capabilities", "settings/status")
 DISABLED = (
@@ -21,6 +22,25 @@ class Blocked(Exception):
     """A safe diagnostic containing no response bodies or credentials."""
 
 
+def parse_response(response):
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise Blocked("Duplicate JSON field")
+        return result
+
+    def reject(_):
+        raise Blocked("Invalid JSON number")
+
+    data = response.read(32769)
+    if len(data) > 32768:
+        raise Blocked("Unexpected response size")
+    parsed = json.loads(data.decode("utf-8"), object_pairs_hook=unique, parse_constant=reject)
+    if not isinstance(parsed, dict):
+        raise Blocked("Invalid response structure")
+    return parsed
+
+
 def git(*args):
     return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL,
                                    text=True, timeout=25).strip()
@@ -31,8 +51,25 @@ def check_head(sha):
         raise Blocked("Expected full revision does not match HEAD")
     if git("status", "--porcelain"):
         raise Blocked("Use a clean checkout")
-    if git("ls-remote", "--exit-code", REPO, "refs/heads/main") != sha + "\trefs/heads/main":
-        raise Blocked("Remote main does not match")
+    # Git configuration may redirect a URL or silently supply credentials. Read the
+    # exact public ref anonymously without redirects, helpers or local URL rewrites.
+    connection = http.client.HTTPSConnection("api.github.com", timeout=10)
+    try:
+        connection.request("GET", REPO_REF, headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "Vayad-release-check",
+            "Cache-Control": "no-cache",
+        })
+        response = connection.getresponse()
+        if response.status != 200 or response.headers.get_content_type() != "application/json":
+            raise Blocked("Cannot verify remote main")
+        ref = parse_response(response)
+        commit = ref.get("object")
+        if (ref.get("ref") != "refs/heads/main" or not isinstance(commit, dict)
+                or commit.get("type") != "commit" or commit.get("sha") != sha):
+            raise Blocked("Remote main does not match")
+    finally:
+        connection.close()
 
 
 def verify_target(stage, host):
@@ -52,30 +89,34 @@ def fetch(host, path, sha):
                 or response.getheader("Cache-Control") != "no-store"
                 or response.headers.get_content_type() != "application/json"):
             raise Blocked(f"{path} failed status, revision or header checks")
-        data = response.read(32769)
-        if len(data) > 32768:
-            raise Blocked("Unexpected response size")
-        return json.loads(data)
+        return parse_response(response)
     finally:
         connection.close()
 
 
 def check_status(data):
-    if data["health"] != {"status": "ok", "mode": "draft-only"}:
+    if set(data) != set(PATHS) or data["health"] != {"status": "ok", "mode": "draft-only"}:
         raise Blocked("Health mismatch")
     caps = data["capabilities"]
     settings = data["settings/status"]
+    if not isinstance(settings, dict) or set(settings) != {"capabilities", "automation_mode", "providers"}:
+        raise Blocked("Unexpected settings response")
     for current in (caps, settings["capabilities"]):
-        if (current["mode"] != "draft-only" or current["verified_identity"] is not True
-                or current["ai_assistant"] is not True
+        if (not isinstance(current, dict) or current.get("mode") != "draft-only" or current.get("verified_identity") is not True
+                or current.get("ai_assistant") is not True
                 or set(current) != {"mode", "verified_identity", "ai_assistant", *DISABLED}
                 or any(current[key] is not False for key in DISABLED)):
             raise Blocked("Unexpected draft release capabilities")
     providers = settings["providers"]
-    if (settings["automation_mode"] != "preview-only"
-            or sorted(p["id"] for p in providers) != ["gmail", "maya", "outlook", "paymongo"]
-            or any(p["connection_available"] is not False for p in providers)):
+    if (settings["automation_mode"] != "preview-only" or not isinstance(providers, list)
+            or len(providers) != len(PROVIDER_KINDS)):
         raise Blocked("Unexpected provider availability")
+    remaining = PROVIDER_KINDS.copy()
+    for entry in providers:
+        if (not isinstance(entry, dict) or set(entry) != {"id", "kind", "connection_available"}
+                or not isinstance(entry["id"], str) or entry["id"] not in remaining
+                or entry["kind"] != remaining.pop(entry["id"]) or entry["connection_available"] is not False):
+            raise Blocked("Unexpected provider identity, type or availability")
 
 
 def main():
