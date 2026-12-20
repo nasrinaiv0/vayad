@@ -13,7 +13,7 @@ test('Philippines and policy panels distinguish review from approved availabilit
   ]) {
     await page.goto('/#settings/' + id);
     await expect(page.getByText('Draft for review', {exact: true})).toBeVisible();
-    await expect(page.getByText('Version 2026-12-17-review.6. Pending approval.')).toBeVisible();
+    await expect(page.getByText('Version 2026-12-20-review.7. Pending approval.')).toBeVisible();
     await expect(page.getByRole('heading', {name: heading, exact: true})).toBeVisible();
   }
 });
@@ -219,7 +219,7 @@ test('catalog preferences persist and format drafts at their ISO currency precis
   sheet = page.getByRole('dialog', {name: 'Formatting language'});
   await sheet.getByRole('searchbox', {name: 'Search formatting language'}).fill('Japanese');
   await sheet.getByRole('button', {name: /^ja\b/}).click();
-  await expect(page.getByText('Vayad’s interface is currently in English.', {exact: false})).toBeVisible();
+  await expect(page.getByText('Menus stay in English.', {exact: false})).toBeVisible();
   await page.goto('/#settings/currency');
   const currency = page.getByRole('button', {name: /^Home currency/});
   await currency.click();

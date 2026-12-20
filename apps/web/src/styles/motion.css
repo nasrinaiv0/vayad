@@ -16,18 +16,18 @@
 @keyframes view-in-forward { from { opacity: 0; transform: translateX(8px); } }
 @keyframes view-in-back { from { opacity: 0; transform: translateX(-8px); } }
 
-.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > * {
+.view :is(.home-grid, .kpis, .rows, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > * {
   animation: rise-in 205ms var(--ease-out) backwards;
   animation-delay: calc(var(--stagger, 0) * 12ms);
 }
-.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(1) { --stagger: 0; }
-.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(2) { --stagger: 1; }
-.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(3) { --stagger: 2; }
-.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(4) { --stagger: 3; }
-.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(5) { --stagger: 4; }
-.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(6) { --stagger: 5; }
-.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(7) { --stagger: 6; }
-.view :is(.home-grid, .kpis, .rows, .topic-grid, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(n + 8) { --stagger: 7; }
+.view :is(.home-grid, .kpis, .rows, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(1) { --stagger: 0; }
+.view :is(.home-grid, .kpis, .rows, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(2) { --stagger: 1; }
+.view :is(.home-grid, .kpis, .rows, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(3) { --stagger: 2; }
+.view :is(.home-grid, .kpis, .rows, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(4) { --stagger: 3; }
+.view :is(.home-grid, .kpis, .rows, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(5) { --stagger: 4; }
+.view :is(.home-grid, .kpis, .rows, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(6) { --stagger: 5; }
+.view :is(.home-grid, .kpis, .rows, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(7) { --stagger: 6; }
+.view :is(.home-grid, .kpis, .rows, .settings-columns, .steps, .timeline, .lines, .grouped, .account-list, .share-grid, .library-catalog) > :nth-child(n + 8) { --stagger: 7; }
 @keyframes rise-in { from { opacity: 0; transform: translateY(5px); } }
 .sheet .account-list > *, .sheet .share-grid > * { animation-delay: calc(var(--stagger, 0) * 35ms + 80ms); }
 
@@ -47,10 +47,10 @@
   transition: transform var(--dur) var(--ease-spring), background-color var(--dur) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
-  button.kpi, .topic, .template-tile, .resume, .bill-to {
+  button.kpi, .template-tile, .resume, .bill-to {
     transition: transform var(--dur) var(--ease-spring), background-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
   }
-  :is(button.kpi, .topic, .resume, .bill-to, .template-tile):hover:not(:disabled) {
+  :is(button.kpi, .resume, .bill-to, .template-tile):hover:not(:disabled) {
     transform: translateY(-1px); box-shadow: 0 4px 12px rgb(0 0 0 / .07);
   }
   .header-actions .icon-button:first-child:hover svg, .button:not(:disabled):hover > svg:not(.provider-mark),

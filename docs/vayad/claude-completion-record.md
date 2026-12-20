@@ -667,3 +667,7 @@ Codex put exports first, removed example buttons and repeated rows, clarified we
 ## 20 December 2026 — Respect device clearing and privacy choices
 
 Independent review identified a stale guest write after clearing. Reproduced immediate draft, sender and contact restores with the storage event withheld. Capture a clear marker before restoration, check each immediate and pending write, and invalidate older writers before removing records. Guard signed-in clearing links, provide a non-destructive return from account deletion, show email-only recovery instructions and match the spoken and visual device setup to guest capabilities. Stop weather refresh on permission loss, or take one reading where permission monitoring is unavailable.
+
+## 20 December 2026 — Vayad notices and Help Center
+
+Owner confirmed the same officer, DPO mailbox and postal contact as the supplied NasrinAI reference. Use Nasrin Abubakar, dpo@nasrinai.com and the Davao City address alongside support@nasrinai.com. Share version 2026-12-20-review.7 across the policy API, the web reader and five static pages. Rework help, colored tabs, numbered sections, narrow layouts, return navigation, large text and keyboard index. Bundled legal text can be read without a policy API request. Guest region controls do not query the account service. The policies remain review drafts.

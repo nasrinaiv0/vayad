@@ -2,7 +2,7 @@ import {requiresSubscription,useSubscription} from '../../lib/entitlement';
 import {PlanRequired} from '../device/DeviceWorkspace';
 import {deviceSlot} from '../account/deviceAccounts';
 import {signOut} from '../account/privateWorkspace';
-import {goBack, previousView} from '../../lib/router';
+import {goBack, navigate, previousView} from '../../lib/router';
 import {Dialog} from '../../components/ui/Dialog';
 import {lazy, Suspense, useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
@@ -205,7 +205,8 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
     case 'sessions': return <AccountSessions user={user} onSignIn={onSignIn}/>;
     case 'mfa': return <AccountMfa user={user} onSignIn={onSignIn}/>;
     case 'delete': return <PrivacyRequests user={user} onSignIn={onSignIn} deletionOnly/>;
-    case 'terms-of-service': case 'privacy-policy': case 'retention': return <Policy id={id}/>;
+    case 'terms-of-service': case 'privacy-policy': case 'retention': return <Policy id={id}
+      onSelect={section => navigate({view:'settings',section}, {replace:true, retainOrigin:true})}/>;
     case 'recurring':
       if (user && (demoActive || draftOwner !== user.id)) {
         return <p className="card panel-card">Switch to your personal workspace to manage recurring drafts.</p>;

@@ -9,7 +9,7 @@ export function ContactSupport({onOpen}: {onOpen: (route: Route) => void}) {
   return <div className="card panel-card">
     <a className="support-contact" href="mailto:support@nasrinai.com">support@nasrinai.com</a>
     <p className="fine-print">Leave out passwords, codes, client details and bank information.</p>
-    {paid && <div><button type="button" className="button secondary" onClick={() => onOpen({view: 'help'})}>Open Help Center</button></div>}
+    {paid ? <div><button type="button" className="button secondary" onClick={() => onOpen({view: 'help'})}>Open Help Center</button></div> : <a className="support-contact" href="/support">Open Help Center</a>}
   </div>;
 }
 

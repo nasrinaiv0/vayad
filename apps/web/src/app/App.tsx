@@ -247,7 +247,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   useSignInRedirectNotice();
   if (starting) return <Boot/>;
   if (playing) return <Intro onDone={done}/>;
-  const fullScreen = publicPage || route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
+  const fullScreen = publicPage || (route.view === 'help' && paid) || route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
 
   const locked = (title:string) => <PlanRequired title={title} onCompare={()=>open({view:'premium'})}/>;
   let view;

@@ -450,3 +450,7 @@ Provider availability is distinct from an application in progress. The previous 
 ## 20 December 2026 — Respect device clearing and privacy choices
 
 TypeScript passed. Browser regressions reproduced the stale writes, revocation and email recovery failures before the changes. The targeted pass had 27 successes and a signed-in test teardown race. Wait for capabilities on return. Both affected paths passed twice. These checks use mock accounts, forecasts and privacy intake. No hosted service configuration changed.
+
+## 20 December 2026 — Vayad notices and Help Center
+
+After detecting and correcting a shared Help import failure and stale locale test, the focused Chromium pass completed with 120 passing cases including both color schemes, local entry, no-script pages, sign-in draft preservation, Back behavior, keyboard navigation, and automated accessibility checks. npm run build and six API settings tests passed. These checks do not establish counsel review, hosted deletion, app-store approval, live mail or tax eligibility.

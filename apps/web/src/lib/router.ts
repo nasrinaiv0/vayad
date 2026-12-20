@@ -102,13 +102,15 @@ export function useHash(): string {
   return useSyncExternalStore(subscribe, () => window.location.hash, () => '');
 }
 
-export function navigate(route: Route, options: {replace?: boolean; local?: boolean} = {}): void {
+export function navigate(route: Route, options: {replace?: boolean; retainOrigin?: boolean; local?: boolean} = {}): void {
   const hash = routeHash(route, options.local);
   if (window.location.hash === hash) return;
-  if (options.replace) window.history.replaceState(null, '', hash);
-  else {
+  if (options.replace) {
+    const from = options.retainOrigin ? previousView() : undefined;
+    window.history.replaceState(from ? {vayadFrom:from, destination:hash} : null, '', hash);
+  } else {
     const fromList = route.view === 'invoice' && parseRoute(window.location.hash).view === 'invoices';
-    const secondary = route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
+    const secondary = route.view === 'settings' || route.view === 'help' || route.view === 'welcome' || route.view === 'premium';
     // Only record a route kind, never identifiers, query text or invoice contents.
     const source = parseRoute(window.location.hash);
     const state = secondary ? {vayadFrom: source.view, destination: hash} : fromList ? {fromInvoices:true} : null;
