@@ -4,10 +4,9 @@ import {ServiceStatus} from './ProviderPanels';
 import {Block, Info} from './SettingsParts';
 
 export function ContactSupport({onOpen}: {onOpen: (route: Route) => void}) {
-  const address: unknown = import.meta.env.VITE_VAYAD_SUPPORT_EMAIL;
-  const configured = typeof address === 'string' && /^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$/.test(address);
-  return <div className="card panel-card"><p>{configured ? 'Open your email app to contact support.' : 'A direct support address is unavailable in this build.'}</p>
-    <div className="button-row">{configured && <a className="button secondary" href={'mailto:' + address}>Email support</a>}
+  return <div className="card panel-card"><p>NasrinAI · support@nasrinai.com</p>
+    <p className="fine-print">Leave out passwords, codes, client details and bank information.</p>
+    <div className="button-row"><a className="button secondary" href="mailto:support@nasrinai.com">Email support</a>
       <button type="button" className="button secondary" onClick={() => onOpen({view: 'help'})}>Open Help Center</button>
 </div></div>;
 }
@@ -49,7 +48,7 @@ export function HelpAbout({onOpen}: {onOpen: (route: Route) => void}) {
     <Block anchor="status" title="Service status"><ServiceStatus/></Block>
     <Block anchor="about" title="About Vayad">
       <Info rows={[['App', 'Vayad web, draft-only build'], ['Interface language', 'English'], ['Legal', 'Terms, privacy and retention drafts are under review']]}
-        note="No version number is published for this build yet."/>
+        note="NasrinAI · support@nasrinai.com"/>
       <div className="button-row">
         <button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'terms-of-service'})}>Terms of Service</button>
         <button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'privacy-policy'})}>Privacy Policy</button>

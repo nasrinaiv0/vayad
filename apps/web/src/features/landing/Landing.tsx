@@ -14,6 +14,7 @@ export function Landing({signIn = false}: {signIn?: boolean}) {
 }
 
 function SignInPage() {
+  const deleting = location.hash === '#settings/delete';
   const [busy, setBusy] = useState(false);
   const [paused, setPaused] = useState(false);
   const [notice, setNotice] = useState('');
@@ -42,10 +43,12 @@ function SignInPage() {
           </div>
         </div>
         <div className="access-form">
-          <h1>Sign in to Vayad</h1>
+          <h1>{deleting ? 'Verify your account' : 'Sign in to Vayad'}</h1>
           {notice && <p role="alert" className="access-notice">{notice}</p>}
-          {privateStorageConfigured ? <SignInForm busy={busy} setBusy={setBusy} onExit={() => navigate({view:'home'}, {replace:true})} onBack={null}/>
+          {privateStorageConfigured ? <SignInForm busy={busy} setBusy={setBusy} existingOnly={deleting}
+            onExit={() => navigate(deleting ? {view:'settings',section:'delete'} : {view:'home'}, {replace:true})} onBack={null}/>
             : <p role="status">Sign-in is unavailable. You can still create a local invoice from Vayad home.</p>}
+          {deleting && <a className="field-hint" href="/delete-account">Other ways to request deletion</a>}
         </div>
       </div>
     </section>

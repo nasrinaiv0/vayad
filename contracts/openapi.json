@@ -3526,8 +3526,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-08-review.5",
-            "default": "2026-12-08-review.5",
+            "const": "2026-12-17-review.6",
+            "default": "2026-12-17-review.6",
             "title": "Version",
             "type": "string"
           }

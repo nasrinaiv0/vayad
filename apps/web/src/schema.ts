@@ -2040,10 +2040,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-08-review.5
+             * @default 2026-12-17-review.6
              * @constant
              */
-            version: "2026-12-08-review.5";
+            version: "2026-12-17-review.6";
         };
         /** PolicySection */
         PolicySection: {

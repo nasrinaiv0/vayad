@@ -1,7 +1,7 @@
 import {DeviceGate} from './features/account/DeviceGate';
 import {useSubscription} from './lib/entitlement';
 import {WeatherProvider} from './features/weather/Weather';
-import {StrictMode, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {lazy, Suspense, StrictMode, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {createRoot} from 'react-dom/client';
 import '@fontsource-variable/nunito';
@@ -28,6 +28,8 @@ import {isLocalHash, navigate, parseRoute, useHash} from './lib/router';
 import {LOCAL_OWNER, LocalWorkspaceProvider, useWorkspaceData, WorkspaceDataProvider} from './lib/workspace';
 import {captureMailReturn} from './features/mail/mailReturn';
 
+const DeletionPage = lazy(() => import('./features/settings/PrivacyRequests').then(m => ({default: m.DeletionPage})));
+
 function AccountWorkspace({owner, user, identityResolved}: {owner: string; user: User | null; identityResolved: boolean}) {
   const {state} = useWorkspaceData();
   const paid = useSubscription();
@@ -48,6 +50,10 @@ function Root() {
   const {user, challengeFor, resolved, unavailable} = useWorkspaceIdentity();
   const hash = useHash();
   const local = isLocalHash(hash);
+  const directDeletion = useRef(hash === '#settings/delete');
+  useLayoutEffect(() => {
+    if (hash !== '#settings/delete') directDeletion.current = false;
+  }, [hash]);
   // Resolve the public URL before mounting the private workspace. A late redirect
   // from the sign-in page would otherwise replace the first-run walkthrough.
   const entryPage = local || ['start', 'signin'].includes(parseRoute(hash).view);
@@ -86,9 +92,14 @@ function Root() {
   </LocalWorkspaceProvider>;
   if (!user && !fixtureWorkspace) {
     const signIn = !!hash && parseRoute(hash).view !== 'start';
-    return <main className="content full-screen" key={signIn ? 'signin' : 'start'}>
+    return <main className="content full-screen" key={hash === '#settings/delete' ? 'deletion' : signIn ? 'signin' : 'start'}>
       <div className="view"><Landing signIn={signIn}/></div>
     </main>;
+  }
+  // Public account deletion needs the authenticated owner and any MFA challenge, never a
+  // subscription, a device slot, onboarding or data from an invoice workspace.
+  if (user && !fixtureWorkspace && directDeletion.current && hash === '#settings/delete') {
+    return <Suspense fallback={<Boot/>}><DeletionPage key={user.id} user={user}/></Suspense>;
   }
   const owner = user?.id ?? 'guest';
   return <WorkspaceDataProvider key={owner} owner={user?.id ?? null}>

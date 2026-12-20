@@ -366,3 +366,7 @@ The approved selection must match the latest lookup for its workspace, revision 
 ## 17 December 2026 — Local-only estimate and storage checks
 
 Codex owns local-entry work in apps/web/src/lib, Settings and InvoiceEditor, tested by local-entry.spec.ts and test_local_estimate.py. Verify the new policy, access and deletion pages, native entry and account gating before a release. Online totals remain authoritative and must never fall back to the display-only estimate.
+
+## 20 December 2026 — privacy and deletion entry
+
+Web and API use contracts/policies/documents.json. Direct /delete-account starts at /#settings/delete, uses the verified identity and intake availability, and neither creates accounts nor performs deletion. Recheck PKCE and blocked device slots on integration. Confirm operator address, retention, backup expiry, staffed privacy request handling, App Store and Play submissions and region-specific legal approval separately. No live publication or provider operations.

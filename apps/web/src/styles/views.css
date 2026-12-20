@@ -506,3 +506,11 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 :root[data-density='compact'] :is(.grouped-row, .toggle-list li) { min-height: 44px; }
 :root[data-density='compact'] .grouped-row { padding-block: 4px; }
 :root[data-density='compact'] .panel-card { gap: 8px; }
+
+.deletion-review {
+  box-sizing: border-box;
+  max-width: 36rem;
+  margin-inline: auto;
+  padding: max(1.5rem, env(safe-area-inset-top)) 1rem max(1.5rem, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}

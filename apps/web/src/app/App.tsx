@@ -79,13 +79,19 @@ function useSignInRedirectNotice() {
 /** Accounts already offered onboarding in this page load (sessionStorage may be unavailable). */
 const offeredOnboarding = new Set<string>();
 /** After a first sign-in with no business profile, open onboarding once per browser session. */
-function useFirstRunOnboarding(user: User | null, onWelcome: boolean, start: () => void) {
+function useFirstRunOnboarding(user: User | null, route: Route, start: () => void) {
   const {state} = useProfile();
   const {draftSender} = useDraft();
   const paid = useSubscription();
   const missing = (paid || !draftSender) && state.status === 'ready' && state.profile === null;
   useEffect(() => {
-    if (!user || !missing || onWelcome) return;
+    if (!user) return;
+    if (route.view === 'settings' && route.section === 'delete') {
+      // Leaving a privacy task should return to Settings without interrupting with profile setup.
+      offeredOnboarding.add(user.id);
+      return;
+    }
+    if (!missing || route.view === 'welcome') return;
     if (offeredOnboarding.has(user.id)) return;
     offeredOnboarding.add(user.id);
     const key = 'vayad.onboarding.offered.' + user.id;
@@ -94,7 +100,7 @@ function useFirstRunOnboarding(user: User | null, onWelcome: boolean, start: () 
       sessionStorage.setItem(key, '1');
     } catch { /* storage unavailable: offer anyway */ }
     start();
-  }, [user, missing, onWelcome, start]);
+  }, [user, missing, route, start]);
 }
 
 export function App({user, identityResolved, demoActive, demoAvailable, draftOwner, onSwitch}: {
@@ -236,7 +242,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   // Settings and onboarding are full-screen pages (owner direction): no app header, composer or
   // dock; their own pinned title row carries the way back.
-  useFirstRunOnboarding(user, route.view === 'welcome', () => open({view: 'welcome'}));
+  useFirstRunOnboarding(user, route, () => open({view: 'welcome'}));
   useSignInRedirectNotice();
   if (starting) return <Boot/>;
   if (playing) return <Intro onDone={done}/>;
