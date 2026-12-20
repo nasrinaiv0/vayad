@@ -430,3 +430,7 @@ Web and API use contracts/policies/documents.json. Direct /delete-account starts
 ## 20 December 2026 — integrated recovery and local entry
 
 The account callback parser precedes mailbox capture at module initialization. Only a single exact deletion intent can switch the redirect to account verification. No callback submits a request. Verify all paths on the integrated candidate.
+
+## 20 December 2026 — integrate the verified account, export and readiness checks
+
+Keep first-run sender setup optional. Verified Free accounts retain the personal records download in Data & storage and Privacy & security. These checks run on synthetic records. The hosted database and signed distribution still require separate verification and approval.

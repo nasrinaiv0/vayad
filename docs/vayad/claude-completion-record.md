@@ -647,3 +647,7 @@ Codex on 4e0d93b with main 6814b31. One versioned policy source in contracts/pol
 ## 20 December 2026 — integrated recovery and local entry
 
 Codex combined #37 f60322c with cba58d1. First web CI showed 358 passes and three return-path or sign-in failures. Keep the signed-out home and direct sign-in distinct. Deletion redirects stay in the verified deletion path even on link failure. Preserve email entry when a visitor opens policy details. Check the three failures, authenticated PKCE, confirmation and browser recovery again before acceptance.
+
+## 20 December 2026 — integrate the verified account, export and readiness checks
+
+Codex combined #35, #36, #37, #38 and #39 with the local entry work. Reproduced a Free account reaching sender setup before an export. The browser test declines setup as a new user would. Both clean and restored CI databases now run the release query with the drift cases from #36. The earlier local database rehearsal passed those cases. A focused run of 39 browser tests passed including public links, verification, Free export and keyboard navigation.

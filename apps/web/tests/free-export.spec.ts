@@ -34,6 +34,8 @@ test('Free accounts retain a bounded private export when paged export is unavail
   await page.getByLabel('Email address').fill(user.email);
   await page.getByRole('button',{name:'Email me a sign-in code'}).click();
   await page.getByLabel('Sign-in code').fill('123456');
+  // An account with no sender can decline setup and still exercise its privacy rights.
+  await page.getByRole('button',{name:'Skip for now'}).click();
   await expect(page.getByRole('button',{name:/Free.*Switch account/})).toBeVisible();
   await page.goto('/#settings/data');
   const exportButton = page.getByRole('button',{name:'Download personal records'});
