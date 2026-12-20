@@ -67,9 +67,23 @@ test('signed-out private panels share one prompt with a single Sign in action', 
 test('file choosers are styled buttons that still accept a keyboard focus and a file', async ({page}) => {
   await page.goto('/#settings/backup');
   const chooser = page.getByLabel('Choose a backup to restore');
-  await expect(page.locator('.file-picker-button')).toContainText('Choose a backup to restore');
+  const picker = page.locator('.file-picker-button');
+  await expect(picker).toContainText('Choose a backup to restore');
+  const [prompt] = await Promise.all([page.waitForEvent('filechooser'), picker.click()]);
+  await prompt.setFiles([]);
   await chooser.focus();
-  await expect(page.locator('.file-picker-button')).toHaveCSS('outline-style', 'solid');
+  await expect(picker).toHaveCSS('outline-style', 'none');
+  await expect(picker).toHaveCSS('box-shadow', 'none');
+  // Tab back to the hidden input. The visible button must show focus in
+  // regular colors and in forced colors where shadows are suppressed.
+  await chooser.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(chooser).toBeFocused();
+  await expect(picker).toHaveCSS('box-shadow', /-[23]px.*inset/);
+  await expect(picker).toHaveCSS('outline-style', 'none');
+  await page.emulateMedia({forcedColors:'active'});
+  await expect(picker).toHaveCSS('outline-style', 'solid');
+  await page.emulateMedia({forcedColors:'none'});
   // A rejected file is never shown as chosen.
   await chooser.setInputFiles({name: 'not-a-backup.json', mimeType: 'application/json', buffer: Buffer.from('{}')});
   await expect(page.getByText('Choose a valid Vayad draft backup under 512 KB.')).toBeVisible();

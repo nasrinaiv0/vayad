@@ -104,6 +104,11 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
 });
 
 test('a matched invoice can be inspected and traced without writing or reusing stale evidence',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  // A label below the map must stay in the scrolling list. A second page
+  // scroller lets the app header and dock slide out of the viewport.
+  const documentOverflow=()=>page.evaluate(()=>
+    document.documentElement.scrollHeight-document.documentElement.clientHeight);
   const writes:string[]=[];
   let broken:'path'|'date'|'client'|undefined;
   await page.route('**/group-collection/workflows**',route=>{
@@ -155,6 +160,8 @@ test('a matched invoice can be inspected and traced without writing or reusing s
   }
   await expect(page.locator('.flow-canvas')).toContainText('INV-41');
   await expect(page.locator('.match-trace')).toHaveAccessibleName('Exit preview for INV-41 · Reply recorded');
+  await expect.poll(documentOverflow).toBe(0);
+  await expect(page.getByRole('navigation',{name:'Primary'})).toBeInViewport({ratio:1});
   await expect(page.locator('#group-preview').getByText('Would send')).toHaveCount(0);
   await page.getByLabel('Check from',{exact:false}).fill('2027-01-18');
   await expect(page.getByText(/INV-41/)).toHaveCount(0);
