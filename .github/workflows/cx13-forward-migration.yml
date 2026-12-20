@@ -67,6 +67,7 @@ jobs:
           done
           sql vayad_snapshot_rehearsal supabase/migrations/20261219155400_quota_attempt_identity.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261219155800_missed_collection_review.sql
+          sudo -u postgres bash supabase/tests/export-acl-drift.sh
           sql vayad_snapshot_rehearsal supabase/migrations/20261219161300_verified_personal_export.sql
           sql vayad_snapshot_rehearsal supabase/tests/upgrade-preservation.sql
           for check in subscription-access draft-archive collection-plan-guard group-collection-runtime group-collection-subscription; do
@@ -95,7 +96,9 @@ jobs:
       - name: Verify real RPCs, concurrent workers and replay with synthetic data
         run: |
           set -euo pipefail
-          uv run --locked python -m tools.verify_group_collection --missed-review
+          uv run --locked python -m tools.verify_group_collection --prepare-only
+          sudo -u postgres bash supabase/tests/priority-discovery.sh
+          uv run --locked python -m tools.verify_group_collection --missed-review --discovery-only
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/missed-discovery.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-reassignment.sql
           uv run --locked python -m tools.verify_group_collection --missed-review --controls

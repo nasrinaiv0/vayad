@@ -19,6 +19,16 @@ do $$ begin
   ) then
     raise exception 'Expected the reviewed CX13 personal export before changing privileges';
   end if;
+  -- A schema move preserves the original OID and every direct EXECUTE grant.
+  -- Never elevate an unexpected grantee, even if it currently lacks schema usage.
+  if exists (
+    select from pg_catalog.pg_proc p
+    cross join lateral pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
+    where p.oid = 'public.export_personal_records()'::regprocedure
+      and a.grantee <> p.proowner and (a.grantee <> 'authenticated'::regrole or a.is_grantable)
+  ) then
+    raise exception 'Unexpected personal export grant';
+  end if;
 end $$;
 
 alter function public.export_personal_records() set schema vayad_private;
@@ -35,4 +45,16 @@ language sql stable security invoker set search_path = '' as $$
 $$;
 revoke all on function public.export_personal_records() from public, anon, authenticated;
 grant execute on function public.export_personal_records() to authenticated;
+-- Recheck the retained OID and new wrapper, including schema default grants.
+do $$ begin
+  if exists (
+    select from pg_catalog.pg_proc p
+    cross join lateral pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
+    where p.oid in ('public.export_personal_records()'::regprocedure,
+                    'vayad_private.export_verified_personal_records()'::regprocedure)
+      and a.grantee <> p.proowner and (a.grantee <> 'authenticated'::regrole or a.is_grantable)
+  ) then
+    raise exception 'Unexpected personal export grant';
+  end if;
+end $$;
 commit;

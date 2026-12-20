@@ -27,7 +27,7 @@ READ = "select vayad_private.read_group_collection(%s,%s,%s,%s,%s,null,1)"
 DATABASE = "vayad_snapshot_rehearsal"
 
 
-def verify_approval_and_discovery(expected_holds: int) -> None:
+def verify_approval() -> None:
     original = group_collection_rule("UTC")
     revised = original.model_copy(update={"name": "Group collection revision two"})
     payload = Jsonb(original.model_dump(mode="json", by_alias=True))
@@ -74,6 +74,8 @@ def verify_approval_and_discovery(expected_holds: int) -> None:
         else:
             raise AssertionError("An unbound workspace manager session read a workflow")
 
+
+def verify_discovery(expected_holds: int) -> None:
     start = Barrier(2)
 
     def worker() -> dict[str, int]:
@@ -114,9 +116,14 @@ def verify_controls(expected_holds: int) -> None:
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--controls", action="store_true")
+    parser.add_argument("--prepare-only", action="store_true")
+    parser.add_argument("--discovery-only", action="store_true")
     parser.add_argument("--missed-review", action="store_true")
     args = parser.parse_args()
     if args.controls:
         verify_controls(int(args.missed_review))
     else:
-        verify_approval_and_discovery(int(args.missed_review))
+        if not args.discovery_only:
+            verify_approval()
+        if not args.prepare_only:
+            verify_discovery(int(args.missed_review))

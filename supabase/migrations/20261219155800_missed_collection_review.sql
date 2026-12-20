@@ -8,12 +8,20 @@ create or replace function vayad_private.claim_group_collection_candidate()
 returns table(workspace_id uuid,workflow_id uuid,revision integer,invoice_id uuid,
   definition text,digest text,approved_at timestamptz,issue_date date,due_date date)
 language plpgsql security definer set search_path = '' as $$
+declare
+  late boolean;
+  pick record;
 begin
   -- The claim and commit run in the existing collection lock order. Direct
   -- group and invoice locks fence concurrent admin commands and corrections.
   if not pg_try_advisory_xact_lock(hashtextextended('vayad.collection',0)) then return; end if;
-  return query
-    select g.workspace_id,g.id,v.revision,i.id,r.definition::text,r.digest,r.approved_at,i.issue_date,i.due_date
+  -- Select the current local date independently. Never touch historical scope locks
+  -- while handling an on-time invoice. Older workers cannot enter the second pass.
+  foreach late in array array[false,true] loop
+    if late and current_setting('vayad.review_missed',true) is distinct from 'on' then return; end if;
+    for pick in
+    select g.workspace_id,g.id as workflow,v as version,i.id as invoice,i.client_id,
+           r.definition::text as definition,r.digest,r.approved_at,i.issue_date,i.due_date
     from vayad_private.group_collection_workflows g
     join vayad_private.group_collection_approvals ap
       on (ap.workspace_id,ap.workflow_id,ap.revision) = (g.workspace_id,g.id,g.active_revision)
@@ -29,9 +37,8 @@ begin
     join public.email_connections e on (e.workspace_id,e.id) = (v.workspace_id,v.connection_id)
     join pg_catalog.pg_timezone_names zone on zone.name = v.definition->>'timezone'
     join public.invoices i on i.workspace_id = g.workspace_id
-      and i.due_date <= (statement_timestamp() at time zone zone.name)::date + 3
-      and (i.due_date = (statement_timestamp() at time zone zone.name)::date + 3
-           or current_setting('vayad.review_missed',true) = 'on')
+      and case when late then i.due_date < (statement_timestamp() at time zone zone.name)::date + 3
+               else i.due_date = (statement_timestamp() at time zone zone.name)::date + 3 end
     join public.workspace_clients c on (c.workspace_id,c.id) = (i.workspace_id,i.client_id)
     where g.status = 'active' and not w.automation_paused and e.provider = 'fake' and e.status = 'connected'
       and release.collection_enabled and release.revoked_at is null
@@ -52,11 +59,27 @@ begin
         where (a.workspace_id,a.invoice_id) = (i.workspace_id,i.id))
       and not exists (select from vayad_private.group_collection_discovery_exceptions x
         where (x.workspace_id,x.workflow_id,x.revision,x.invoice_id) = (g.workspace_id,g.id,v.revision,i.id))
-      and vayad_private.group_scope_matches(v,i.id,i.client_id)
-    -- Serve today's eligible work before the review backlog.
-    order by (i.due_date = (statement_timestamp() at time zone zone.name)::date + 3) desc,
-      i.due_date,g.workspace_id,g.id,i.id limit 1
-    for no key update of i,g skip locked for share of release,w,manager,approver,r,e,c;
+      -- Cheap, non-locking prefilters keep expired and unrelated work out of
+      -- the bounded scan. The existing locking authorization check below is definitive.
+      and exists (select from vayad_private.subscription_entitlements t
+        where t.owner_id=ap.approved_by and t.revoked_at is null
+          and t.starts_at <= statement_timestamp() and t.valid_until > statement_timestamp())
+      and (v.all_folders or exists (select from public.invoice_folder_memberships f
+        where (f.workspace_id,f.invoice_id)=(v.workspace_id,i.id) and f.folder_id=any(v.folder_ids)))
+      and (v.all_clients or i.client_id=any(v.client_ids) or exists (
+        select from public.collection_client_group_memberships m
+          where (m.workspace_id,m.client_id)=(v.workspace_id,i.client_id) and m.group_id=any(v.group_ids)))
+    order by i.due_date,g.workspace_id,g.id,i.id
+    limit 32
+    for no key update of i,g skip locked for share of release,w,manager,approver,r,e,c
+    loop
+      if vayad_private.group_scope_matches(pick.version,pick.invoice,pick.client_id) then
+        return query select pick.workspace_id,pick.workflow,(pick.version).revision,pick.invoice,
+                            pick.definition,pick.digest,pick.approved_at,pick.issue_date,pick.due_date;
+        return;
+      end if;
+    end loop;
+  end loop;
 end $$;
 
 create or replace function vayad_private.finish_group_collection_candidate(

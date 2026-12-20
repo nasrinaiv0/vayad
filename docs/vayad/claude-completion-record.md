@@ -587,3 +587,7 @@ Before commit and draft PR, Codex on a6f45884f970ff120ab29805c0daa5da4c57d752. D
 ## 19 December · PRIV1 checkpoint before commit
 
 Codex on #35 ccce670. Protect the existing personal download in Settings after subscription enforcement. No UI or payload changes. The original error, scoped privilege change, tests and rollout restrictions are in [database reconciliation](database-reconciliation.md). PostgreSQL 17.12 synthetic 009, 019 and clean checks passed. Require independent review of owner filters and PostgREST cache acceptance before any execution. No activation.
+
+## 20 December 2026 — preserve personal access and today’s invoices
+
+Codex on 3c9599d. Independent database35 review identified a hidden Free export, unexpected execution grants and a backlog lock. Reproduced all three. Updated two proposed files and their hashes within this unmerged branch. Main history is unchanged. Free and paged download tests, clean and synthetic restored 019 PostgreSQL 17.12, role checks, ACL drift, locked backlog, replay, 380 API tests, 12 unit tests, type checks, Ruff and web build passed. See database-reconciliation.md.
