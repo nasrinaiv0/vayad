@@ -277,3 +277,42 @@ test('a public Help Center link opens templates without requiring an account',as
   await expect(page).toHaveURL(/#local\/templates$/);
   await expect(page.locator('.app-header')).toContainText('Local mode');
 });
+
+test('a browser-wide clear retires the first local session and stale edits',async({page,context})=>{
+  await page.goto('/#local/invoices/new');
+  await setDetails(page,{client:'First visitor'});
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toContain('First visitor');
+  const tab=await context.newPage();
+  await tab.goto('http://127.0.0.1:4174/#local/invoices/new');
+  await expect(tab.locator('.bill-to')).toContainText('First visitor');
+  await page.evaluate(()=>localStorage.clear());
+  await expect(tab.locator('.bill-to')).not.toContainText('First visitor');
+  await expect(tab.locator('.bill-to')).toBeVisible();
+  expect(await tab.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBeNull();
+});
+
+test('export includes unsaved local edits when quota is exhausted and rejects an expired session',async({page})=>{
+  await page.goto('/#local/invoices/new');
+  await setDetails(page,{client:'Old name'});
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toContain('Old name');
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key==='vayad.draft.local-v1')throw new DOMException('Quota exceeded','QuotaExceededError');
+      return original.call(this,key,value);
+    };
+  });
+  await setDetails(page,{client:'Current name'});
+  await action(page,'Settings').click();
+  await page.getByRole('button',{name:/Data & storage/i}).click();
+  const pending=page.waitForEvent('download');
+  await action(page,'Export device data').click();
+  const download=await pending;
+  const file=Buffer.concat(await (await download.createReadStream()).toArray()).toString('utf8');
+  expect(JSON.parse(file).data['vayad.draft.local-v1']).toContain('Current name');
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toContain('Old name');
+  // Simulate a delayed event from another tab where the visitor cleared all site data.
+  await page.evaluate(()=>localStorage.clear());
+  await action(page,'Export device data').click();
+  await expect(page.getByRole('alert')).toContainText('Device data could not be read');
+});

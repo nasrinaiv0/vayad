@@ -458,3 +458,7 @@ After detecting and correcting a shared Help import failure and stale locale tes
 ## 20 December 2026 — Local storage recovery and motion checks
 
 The local production build, six policy service checks and 51 Chromium entry, device and motion checks passed. The prior WebKit sample passed 30 tests before the latest refinements. Recheck the new head in CI and independent review. Approval of NasrinAI’s public contacts does not approve retention, markets, publication or live delivery.
+
+## 20 December 2026 — Browser clearing and current exports
+
+Both defects reproduced on 1575fee. All 67 focused Chromium checks now pass, including real multi-tab clearing, storage denial, export isolation, MFA, Settings and policy navigation. The production build, six API Settings tests and 22 repository tests pass. Captured 23 phone, tablet and desktop views with no horizontal overflow or page errors. The offline review package includes 54 sections and 102 checked links. CI, independent re-review and native checks follow. Live rollout remains a separate decision.

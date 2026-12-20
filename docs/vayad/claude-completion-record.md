@@ -675,3 +675,7 @@ Owner confirmed the same officer, DPO mailbox and postal contact as the supplied
 ## 20 December 2026 — Local storage recovery and motion checks
 
 Codex addressed the independent review of PR #40 at 2d976d3. The first device write reserves space for a clear token. A refused token write preserves the active draft and saved records. Signed-in readers opening the public template shortcut stay in their authorized workspace. Updated the review documents with browser storage and native-session scope, preserved the print version and clarified the subscription requirement for automation. The sign-in test now verifies automatic motion, reduced motion, resumption and address preservation without a play or pause button.
+
+## 20 December 2026 — Browser clearing and current exports
+
+Codex addressed the second independent review of PR #40. The workspace reserves a unique session token before restoring the first guest record. Losing that token invalidates previous writers even if the browser clears all site data. Export checks the open session before and after reading records and includes the open draft while saving or when the last storage write failed.

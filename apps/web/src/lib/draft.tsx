@@ -151,12 +151,13 @@ export const termsLabel = (days: number) => days === 0 ? 'Due on receipt' : 'Net
  * Snapshot only this workspace and shared display preferences. Propagate read failures so the
  * export never presents an inaccessible store as an empty backup.
  */
-export function deviceRecordsFor(owner: string): Record<string, string> {
+export function deviceRecordsFor(owner: string, openDraft?: Draft): Record<string, string> {
   const records: Record<string, string> = {};
   for (const key of ['vayad.appearance', 'vayad.preferences', storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), profileKey(owner)]) {
     const value = localStorage.getItem(key);
     if (value !== null) records[key] = value;
   }
+  if (openDraft) records[storageKey(owner)] = JSON.stringify(openDraft);
   return records;
 }
 

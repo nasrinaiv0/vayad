@@ -104,12 +104,17 @@ export function downloadJson(filename: string, value: unknown) {
 }
 
 export function DeviceExport({owner}: {owner: string}) {
+  const {draft, saveState, assertDeviceSession} = useDraft();
   const [error, setError] = useState(false);
   return <section className="card panel-card" aria-labelledby="device-export-title"><h2 id="device-export-title">This device</h2>
     <p>Includes preferences, your draft, contacts and business details, including saved bank information. Keep this file private.</p>
     <div><button type="button" className="button secondary" onClick={() => {
       try {
-        const data = deviceRecordsFor(owner);
+        // Edits can still be debouncing or the last save may have hit
+        // quota. Export the open version only while this session is valid.
+        assertDeviceSession();
+        const data = deviceRecordsFor(owner, saveState === 'saving' || saveState === 'unavailable' ? draft : undefined);
+        assertDeviceSession();
         downloadJson('vayad-device-export.json', {exported_at: new Date().toISOString(), data});
         setError(false);
       } catch {

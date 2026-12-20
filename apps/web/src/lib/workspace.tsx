@@ -1,6 +1,6 @@
 import {personalRequest} from './personalRecords';
 import {fixtureWorkspace} from '../utils/supabase/client';
-import {createContext, useCallback, useContext, useEffect, useState, type ReactNode} from 'react';
+import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode} from 'react';
 import type {components} from '../schema';
 import {ApiError, getJson, hasFields, isArrayOf, isDecimal, isInt, isObject, isString, nullable} from './api';
 
@@ -66,16 +66,22 @@ export type WorkspaceState =
 export const LOCAL_OWNER = 'local-v1';
 // A random generation marker carries no draft data. Clearing never broadcasts client information.
 export const LOCAL_CLEAR = 'vayad.local-cleared';
-// Reserve exactly the width of a future clear token on the first successful
-// record write, before drafts and images can fill the browser's quota.
-const NEW_LOCAL_SESSION = '00000000-0000-0000-0000-000000000000';
 export function localGeneration() {
-  try { return localStorage.getItem(LOCAL_CLEAR) ?? NEW_LOCAL_SESSION; } catch { return undefined; }
+  try { return localStorage.getItem(LOCAL_CLEAR) ?? undefined; } catch { return undefined; }
+}
+// Only the workspace boundary may start a session. A writer from an old tab
+// must never re-create a missing marker, including after clearing site data.
+function openLocalSession() {
+  try {
+    if (localStorage.getItem(LOCAL_CLEAR) === null) {
+      // Reserve the same space a future clear needs before saving any records.
+      localStorage.setItem(LOCAL_CLEAR, crypto.randomUUID());
+    }
+    return localGeneration();
+  } catch { return undefined; }
 }
 export function assertLocalWriter(generation: string | undefined | null) {
-  const marker = localStorage.getItem(LOCAL_CLEAR);
-  if ((marker ?? NEW_LOCAL_SESSION) !== generation) throw new Error('Reopen the local workspace.');
-  if (marker === null) localStorage.setItem(LOCAL_CLEAR, NEW_LOCAL_SESSION);
+  if (!generation || generation !== localGeneration()) throw new Error('Reopen the local workspace.');
 }
 
 interface WorkspaceContextValue {
@@ -93,9 +99,11 @@ const localWorkspace: WorkspaceContextValue = {
 };
 
 export function LocalWorkspaceProvider({children}: {children: ReactNode}) {
-  const [generation,refresh]=useState(localGeneration);
-  useEffect(()=>{
-    const check=()=>refresh(localGeneration());
+  // Wait for a unique marker before any child restores a draft. Storage
+  // denial still permits a temporary, in-memory workspace.
+  const [generation,refresh]=useState<string | null | undefined>(null);
+  useLayoutEffect(()=>{
+    const check=()=>refresh(openLocalSession());
     const changed=(event:StorageEvent)=>{
       if(event.key===LOCAL_CLEAR || event.key===null)check();
     };
@@ -107,6 +115,7 @@ export function LocalWorkspaceProvider({children}: {children: ReactNode}) {
       window.removeEventListener('pageshow',check);
     };
   },[]);
+  if (generation===null) return null;
   return <WorkspaceContext.Provider key={generation} value={localWorkspace}>{children}</WorkspaceContext.Provider>;
 }
 
