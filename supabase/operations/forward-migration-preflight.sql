@@ -29,6 +29,8 @@ with required(stage,kind,identity) as (values
  ('SUBSCRIPTION','function','vayad_private.create_workspace_for_subscriber(text,text)'),
  ('ARCHIVE','relation','public.invoice_draft_archive'),
  ('PLAN','function','vayad_private.collection_plan_active(uuid)'),
+ ('COLLECTION','function','public.preview_collection_matches(uuid,date,boolean,uuid[],boolean,uuid[],uuid[],uuid,integer)'),
+ ('COLLECTION','function','vayad_private.read_group_collection_history(uuid,uuid,uuid,text,bigint,integer,boolean)'),
  ('QUOTA','relation','vayad_private.design_generation_attempts_pkey'),
  ('SETTINGS','function','vayad_private.stamp_business_profile()'),
  ('PRIVACY','function','public.export_personal_records()'),

@@ -2,17 +2,16 @@ import {useEffect, useState} from 'react';
 import {CalendarClock, FlaskConical} from 'lucide-react';
 import {Badge, Icon, Segmented} from '../../components/ui/primitives';
 import {LoadingRegion, RowsSkeleton} from '../../components/ui/Skeletons';
-import {ApiError, isAbort, isArrayOf, isObject, isInt} from '../../lib/api';
+import {ApiError, isAbort} from '../../lib/api';
 import {addDays, useDraft} from '../../lib/draft';
 import {formatInstant} from '../../lib/format';
 import {usePlanRequest} from '../../lib/planRequest';
 import type {components} from '../../schema';
-import {ACTIONS, branchLabel, labelFor, type RuleInput} from './ruleModel';
+import {isForecast,type Forecast} from './forecast';
+import {branchLabel, labelFor, type RuleInput} from './ruleModel';
 
-type Simulated = components['schemas']['SimulatedStep'];
-type Forecast = components['schemas']['SchedulePreview'] & {simulation:Simulated[]};
 type Facts = components['schemas']['ScenarioFacts'];
-export type Outcome = Simulated['path'];
+export type Outcome = Forecast['simulation'][number]['path'];
 export type Scenario = 'unpaid'|'partial'|'paid'|'reply'|'disputed'|'proof'|'pending'|'optout'|'extension'|'disconnected';
 
 const BASE:Facts={payment_status:'unpaid',outstanding_minor:2500000,overdue:false,days_past_due:0,
@@ -31,27 +30,20 @@ export const SCENARIOS:ReadonlyArray<{value:Scenario; label:string; facts:Facts}
   {value:'disconnected',label:'Email disconnected',facts:{...BASE,connection_healthy:false}},
 ];
 
-function isForecast(value:unknown,rule:RuleInput):value is Forecast {
-  if(!isObject(value) || typeof value.digest!=='string'|| !/^[a-f0-9]{64}$/.test(value.digest))return false;
-  const {occurrences,simulation}=value;
-  if(!isArrayOf(occurrences,(o):o is Forecast['occurrences'][number]=>isObject(o) &&
-    isInt(o.step_index) && typeof o.step_name==='string' && typeof o.note==='string' &&
-    typeof o.local==='string' && typeof o.utc==='string' && /(?:Z|\+00:00)$/.test(o.utc) &&
-    Date.parse(o.local)===Date.parse(o.utc)) || !isArrayOf(simulation,(s):s is Simulated=>isObject(s) &&
-    typeof s.step==='string' && ACTIONS.some(a=>a.value===s.action) && typeof s.branch==='string' &&
-    (s.path==='outstanding'||s.path==='paid'||s.path==='review') &&
-    (s.profile_checkpoint===null||s.profile_checkpoint===7||s.profile_checkpoint===30) &&
-    (s.blocked_by_safety===null || typeof s.blocked_by_safety==='string' && s.blocked_by_safety.length>0)))return false;
-  return occurrences.length===rule.steps.length && simulation.length===occurrences.length &&
-    new Set(occurrences.map(o=>o.step_index)).size===occurrences.length &&
-    occurrences.every((o,i)=>{
-      const step=rule.steps[o.step_index],row=simulation[i]!;
-      return step?.name===o.step_name && row.step_index===o.step_index && row.step===o.step_name &&
-        (i===0 || Date.parse(o.utc)>Date.parse(occurrences[i-1]!.utc)) &&
-        (row.profile_checkpoint===null || row.profile_checkpoint===step.profile_checkpoint) &&
-        row.path===simulation[0]!.path && (row.path==='outstanding' || !row.action.startsWith('send_') || !!row.blocked_by_safety);
-    });
-}
+const commonCases=SCENARIOS.slice(0,4).map(({value,label})=>({value,label}));
+const otherCases=SCENARIOS.slice(4);
+const guidance:Record<Scenario,string>={
+  unpaid:'Check the balance before each reminder.',
+  partial:'Reminders cover only the remaining balance.',
+  paid:'Payment is complete. No more collection reminders.',
+  reply:'Read the reply before following up.',
+  disputed:'Review the dispute before following up.',
+  pending:'Wait for the payment to clear.',
+  proof:'Check the proof of payment before following up.',
+  extension:'Review the new due date with your client.',
+  optout:'This client has opted out of email.',
+  disconnected:'Reconnect email before sending reminders.',
+};
 
 type Result = {key:string; status:'ready'; forecast:Forecast}|{key:string; status:'error'; message:string};
 
@@ -78,6 +70,7 @@ export function useWorkflowPreview(rule:RuleInput) {
       setResult({key,status:'error',message:'Due date must be on or after the issue date.'});
       return;
     }
+    setResult(undefined);
     const timer=window.setTimeout(()=>{
       const input=JSON.parse(key) as typeof body;
       request('/api/v1/automation/preview',(v):v is Forecast=>isForecast(v,input.rule),signal,input)
@@ -108,6 +101,7 @@ export function PreviewPanels({preview,group=false}:{preview:Preview;group?:bool
   const {rule,forecast,issue,setIssue,due,setDue,approval,setApproval,error,retry,loading,test,selectScenario}=preview;
   const titleId=group?'group-schedule':'preview-title';
   const runId=group?'group-test':'sim-title';
+  const other=otherCases.find(s=>s.value===test.value);
   return <>
     <section className="card preview-panel" aria-labelledby={titleId} aria-busy={loading}>
       <div className="section-header"><h3 id={titleId} tabIndex={-1}><Icon as={CalendarClock} size={18}/>Schedule preview</h3>
@@ -132,8 +126,19 @@ export function PreviewPanels({preview,group=false}:{preview:Preview;group?:bool
     </section>
     <section className="card preview-panel" aria-labelledby={runId}>
       <div className="section-header"><h3 id={runId}><Icon as={FlaskConical} size={18}/>Dry run</h3><span className="muted-note">Sends nothing</span></div>
-      <Segmented label="Test scenario" value={test.value} onChange={selectScenario}
-        options={SCENARIOS.map(({value,label})=>({value,label}))}/>
+      <div className="test-cases">
+        <Segmented label="Test scenario" value={test.value} onChange={selectScenario} options={commonCases}/>
+        <label className="field">
+          <select aria-label="Other situations" value={other?.value??''} onChange={e=>{
+            const next=otherCases.find(s=>s.value===e.target.value);
+            if(next)selectScenario(next.value);
+          }}>
+            <option disabled value="">Other situations</option>
+            {otherCases.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}
+          </select>
+        </label>
+        {forecast && <p className="fine-print" role="status">{guidance[test.value]}</p>}
+      </div>
       {loading && <LoadingRegion label="Running test"><RowsSkeleton rows={2} shape="tile" end={false}/></LoadingRegion>}
       {error && <p className="fine-print">Check the schedule above before testing this workflow.</p>}
       {forecast && <ul className="sim-list" aria-live="polite">{forecast.simulation.map(r=><li key={r.step_index}>

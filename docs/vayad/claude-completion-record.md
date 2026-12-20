@@ -679,3 +679,15 @@ Codex addressed the independent review of PR #40 at 2d976d3. The first device wr
 ## 20 December 2026 — Browser clearing and current exports
 
 Codex addressed the second independent review of PR #40. The workspace reserves a unique session token before restoring the first guest record. Losing that token invalidates previous writers even if the browser clears all site data. Export checks the open session before and after reading records and includes the open draft while saving or when the last storage write failed.
+
+## 20 December 2026 — Bind sandbox commands to the reviewed approval
+
+Codex addressed the separate review of ee0fb2e. Track the reviewed active revision as well as the saved version. Stop, resume and pause now roll back if a concurrent approval replaced that revision. Preview and worker share branch evaluation for missing delivery facts. Invoice previews flag ambiguity, keep one comparison date and clear invoice details after loss of access. The command schema and the bounded preview size changed together. Show precise group thresholds and recipient checks, keep scenario choices keyboard reachable and restore the upload focus ring. Existing SQL bytes are unchanged.
+
+## 20 December 2026 — Revoked access, recipient review and legacy names
+
+Codex addressed the independent review of a345e68 on PR #41. Workflow requests expire invoice matches and map traces on denied access. The approval sheet separates named clients from groups and explains changing membership. Blank historical names use fallback labels without modifying signed-off rules. Only new revisions require nonblank names. The group API guide covers required expected_active_revision, null draft state and coordinated server and client rollout.
+
+## 20 December 2026 — Integrate collection history into Settings
+
+Codex integrated main 61352ff (PR #41) into PR #40 following independent source reviews of c009697 and f502c73. Preserve the compact Connected Accounts props, manager-only lazy collection history, the draft history fallback and both change records. Regenerated the API and TypeScript without drift. The hosted release preflight and synthetic checks cover both new collection migration proposals.

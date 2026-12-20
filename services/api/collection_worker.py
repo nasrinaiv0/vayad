@@ -4,7 +4,6 @@ import argparse
 import logging
 import os
 from datetime import datetime
-from itertools import product
 from typing import Annotated
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -16,12 +15,16 @@ from .automation import (
     SEND_ACTIONS,
     Facts,
     RuleDefinition,
-    choose,
     delivery_block,
     missed_run,
     schedule,
 )
-from .collection_decisions import payment_complete, response_reason
+from .collection_decisions import (
+    MissingDecisionFacts,
+    invoice_decision,
+    payment_complete,
+    response_reason,
+)
 from .database import set_worker_role, validate_database_url, verify_worker_login
 from .domain import IsoDate, StrictModel
 from .group_discovery import discover_due_invoices
@@ -83,18 +86,10 @@ def decide(job: DecisionInput) -> tuple[str, str]:
         "invoice_issued": True,
         "sends_so_far": job.sends_so_far,
     }
-    # Extensions and recipient suppression have no durable state. Only act when
-    # every possible value selects the same branch.
-    recipient_options = (False, True) if job.recipient_valid is None else (job.recipient_valid,)
-    branches = {
-        choose(rule.steps[job.step_index], {
-            **facts, "extension_requested": extension, "recipient_valid": recipient,
-        })
-        for extension, recipient in product((False, True), recipient_options)
-    }
-    if len(branches) != 1:
+    try:
+        action, branch = invoice_decision(rule.steps[job.step_index], facts, job.recipient_valid)
+    except MissingDecisionFacts:
         return "missing_facts", ""
-    action, branch = branches.pop()
     # The queue never dispatches external mail. Even a custom send branch must
     # respect recorded responses, the ledger and the approved limit.
     if action in SEND_ACTIONS:

@@ -21,8 +21,9 @@ from psycopg.types.json import Jsonb
 from pydantic import Field, Strict, TypeAdapter, model_validator
 
 from .auth import Identity
-from .automation import RuleDefinition
-from .collection_api import GroupSelection, InputUUID, require_workspace
+from .automation import RuleDefinition, validate_group_schedule
+from .collection_api import Cursor, GroupSelection, InputUUID, require_workspace
+from .collection_history import CollectionHistoryPage, history_page
 from .database import validate_database_url
 from .domain import StrictModel
 
@@ -40,11 +41,11 @@ class DraftWorkflow(StrictModel):
 
     @model_validator(mode="after")
     def group_occurrences(self) -> Self:
-        schedule = [(s.schedule.anchor, s.schedule.offset_days, s.profile_checkpoint)
-                    for s in self.rule.steps]
-        if schedule != [("due_date", -3, None), ("due_date", 0, None),
-                        ("due_date", 7, 7), ("due_date", 30, 30)]:
-            raise ValueError("Group Collection requires the four due-date occurrences and checkpoints")
+        # Older approvals may contain blank labels. Preserve their evidence and
+        # digest, but require recognizable names for every new revision.
+        if not self.rule.name.strip() or any(not step.name.strip() for step in self.rule.steps):
+            raise ValueError("Name the workflow and each reminder")
+        validate_group_schedule(self.rule)
         return self
 
 
@@ -52,7 +53,16 @@ class GroupCommand(StrictModel):
     command_id: InputUUID
     expected_revision: Annotated[int, Field(ge=1, le=1_000_001)]
     expected_status: GroupStatus
+    expected_active_revision: Annotated[int, Field(ge=1, le=1_000_001)] | None
     action: Literal["activate", "pause", "resume", "stop"]
+
+    @model_validator(mode="after")
+    def checked_approval(self) -> Self:
+        if ((self.expected_status == "draft") != (self.expected_active_revision is None)
+                or (self.expected_active_revision is not None
+                    and self.expected_active_revision > self.expected_revision)):
+            raise ValueError("Inspect the approved workflow revision before making a change")
+        return self
 
 
 class GroupState(StrictModel):
@@ -60,6 +70,14 @@ class GroupState(StrictModel):
     revision: int
     active_revision: int | None
     status: GroupStatus
+
+    @model_validator(mode="after")
+    def consistent_revisions(self) -> Self:
+        if not 1 <= self.revision <= 1_000_001 or (self.status == "draft") != (self.active_revision is None):
+            raise ValueError("Invalid workflow state")
+        if self.active_revision is not None and not 1 <= self.active_revision <= self.revision:
+            raise ValueError("Invalid approved revision")
+        return self
 
 
 class GroupSummary(GroupState):
@@ -70,6 +88,13 @@ class GroupWorkflow(GroupSummary):
     rule: RuleDefinition
     scope: GroupSelection
     connection_id: InputUUID | None
+
+    @model_validator(mode="after")
+    def consistent_rule(self) -> Self:
+        validate_group_schedule(self.rule)
+        if self.name != self.rule.name:
+            raise ValueError("Workflow name does not match the saved rule")
+        return self
 
 
 class GroupWorkflowPage(StrictModel):
@@ -182,7 +207,26 @@ def read_workflow(db: Connection[tuple[object, ...]], manager: tuple[UUID, UUID,
     row = db.execute(READ, (*manager, workflow_id, None, 1)).fetchone()
     if row is None:
         raise HTTPException(404, "Collection workflow unavailable")
-    return GroupWorkflow.model_validate(row[0])
+    workflow = GroupWorkflow.model_validate(row[0])
+    if workflow.id != workflow_id:
+        raise psycopg.DatabaseError("Unexpected collection workflow")
+    return workflow
+
+
+@router.get("/history", operation_id="readGroupCollectionHistory", responses=ERRORS)
+def group_collection_history(
+    manager: GroupManager, before: Cursor | None = None, review_only: bool = False,
+    limit: Annotated[int, Query(ge=1, le=25)] = 25,
+) -> CollectionHistoryPage:
+    cursor = int(before) if before is not None else None
+    if cursor is not None and cursor > 2**63 - 1:
+        raise HTTPException(422, "Invalid history cursor")
+    with group_database() as db:
+        rows = db.execute(
+            "select vayad_private.read_group_collection_history(%s,%s,%s,%s,%s,%s,%s)",
+            (*manager, cursor, limit + 1, review_only),
+        ).fetchall()
+        return history_page([row[0] for row in rows], cursor, limit, review_only)
 
 
 @router.get("/{workflow_id}", operation_id="readGroupWorkflow", responses=ERRORS)
@@ -193,17 +237,25 @@ def get_group_workflow(workflow_id: UUID, manager: GroupManager) -> GroupWorkflo
 
 @router.put("/{workflow_id}", operation_id="saveGroupWorkflow", responses=ERRORS)
 def save_group_workflow(workflow_id: UUID, draft: DraftWorkflow, manager: GroupManager) -> GroupWorkflow:
-    scope = draft.scope
+    scope = draft.scope.model_copy(update={
+        "folder_ids": sorted(set(draft.scope.folder_ids)),
+        "client_ids": sorted(set(draft.scope.client_ids)),
+        "client_group_ids": sorted(set(draft.scope.client_group_ids)),
+    })
     with group_database() as db:
         db.execute(
             "select vayad_private.save_group_collection"
             "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
             (*manager, workflow_id, draft.expected_revision,
              Jsonb(draft.rule.model_dump(mode="json", by_alias=True)), draft.rule.digest(),
-             draft.connection_id, scope.all_folders, sorted(set(scope.folder_ids)), scope.all_clients,
-             sorted(set(scope.client_ids)), sorted(set(scope.client_group_ids))),
+             draft.connection_id, scope.all_folders, scope.folder_ids, scope.all_clients,
+             scope.client_ids, scope.client_group_ids),
         )
-        return read_workflow(db, manager, workflow_id)
+        saved = read_workflow(db, manager, workflow_id)
+        if (saved.revision != draft.expected_revision + 1 or saved.scope != scope
+                or saved.rule != draft.rule or saved.connection_id != draft.connection_id):
+            raise psycopg.DatabaseError("Unexpected collection draft confirmation")
+        return saved
 
 
 @router.post("/{workflow_id}/control", operation_id="controlGroupWorkflow", responses=ERRORS)
@@ -216,4 +268,26 @@ def control_group_workflow(workflow_id: UUID, command: GroupCommand, manager: Gr
         ).fetchone()
         if result is None:
             raise psycopg.DatabaseError("Missing collection command result")
-        return GroupState.model_validate(result[0])
+        receipt = GroupState.model_validate(result[0])
+        target = {"activate": "active", "resume": "active", "pause": "paused", "stop": "stopped"}[command.action]
+        if (receipt.id != workflow_id or receipt.revision != command.expected_revision
+                or receipt.status != target
+                or (command.action == "activate" and receipt.active_revision != receipt.revision)):
+            raise psycopg.DatabaseError("Unexpected collection command confirmation")
+        # Pause, resume and stop keep the approved version unchanged in the
+        # locked RPC. The saved version can be newer. Throw *inside* the database
+        # context to roll the command, audit and assignment updates back together.
+        if command.action != "activate" and receipt.active_revision != command.expected_active_revision:
+            raise HTTPException(409, "Collection approval changed")
+        # Replays return the original audit receipt. The RPC still holds the
+        # workflow lock here, so a second manager's intervening change is visible.
+        # Only the state is needed. A retired rule format must not block a pause.
+        row = db.execute(READ, (*manager, workflow_id, None, 1)).fetchone()
+        if row is None:
+            raise psycopg.DatabaseError("Missing workflow after control")
+        current = GroupState.model_validate(row[0], extra="ignore")
+        if current.id != workflow_id:
+            raise psycopg.DatabaseError("Unexpected collection workflow")
+        if current != receipt:
+            raise HTTPException(409, "Collection workflow changed")
+        return receipt

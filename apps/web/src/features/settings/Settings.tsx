@@ -33,6 +33,7 @@ import {assertPersonalSession} from '../../lib/personalRecords';
 import {Block, PolicyLinks, Info, LinkRow} from './SettingsParts';
 
 const AutomationStudio = lazy(() => import('../automation/AutomationStudio').then(m => ({default:m.AutomationStudio})));
+const CollectionHistory = lazy(() => import('../automation/CollectionHistory'));
 
 const SETTING_ROWS = SETTINGS.flatMap(group => group.rows);
 const groupId = (title: string) => 'settings-' + title.toLowerCase().replace(/[^a-z]+/g, '-');
@@ -154,7 +155,15 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
       <p className="fine-print">Preview follow-ups and review scheduled drafts. Vayad won’t send an email from a preview.</p>
     </div>;
     case 'automation': return <><button type="button" className="button secondary" onClick={() => onOpen({view:'automation'})}>Open Automation</button><AutomationStudio/></>;
-    case 'automation-history': return demoActive ? <DemoAutomationHistory/> : <RecurringDraftHistory key={user?.id} user={user} onSignIn={onSignIn}/>;
+    case 'automation-history': {
+      if(demoActive)return <DemoAutomationHistory/>;
+      const drafts=<RecurringDraftHistory key={user?.id} user={user} onSignIn={onSignIn}/>;
+      return user && capabilities?.group_collection_sandbox_configured
+        ? <Suspense fallback={<p role="status">Opening history…</p>}>
+            <CollectionHistory key={user.id} owner={user.id}>{drafts}</CollectionHistory>
+          </Suspense>
+        : drafts;
+    }
     case 'connected': return <Connected user={demoActive ? null : user} onOpen={onOpen}/>;
     case 'email-gmail': case 'email-outlook': return <EmailProvider provider={id === 'email-gmail' ? 'gmail' : 'outlook'}
       user={demoActive ? null : user} onSignIn={onSignIn} onOpen={onOpen}/>;

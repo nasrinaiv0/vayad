@@ -28,6 +28,11 @@
 .map-avatar { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; color:var(--accent-text);
   background:color-mix(in srgb,var(--accent) 14%,transparent); font-weight:730; }
 .map-client-name { max-width:100%; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+.collection-map .map-clients [aria-current=true] {
+  background:color-mix(in srgb,var(--accent) 12%,var(--surface));
+  box-shadow:0 3px 18px color-mix(in srgb,var(--accent) 10%,transparent);
+}
+.map-clients [aria-current=true] .map-avatar { background:var(--accent); color:var(--on-accent); }
 .flow-canvas .collection-map .map-decision { min-height:46px; font-size:.9rem; }
 .map-decision svg { color:var(--accent-text); }
 .map-outcomes strong { font-weight:670; }
@@ -42,7 +47,7 @@
 }
 .collection-map .map-outcomes [aria-current=step] small { color:var(--route); }
 @media (hover:hover) {
-  .collection-map button:hover { background:color-mix(in srgb,var(--accent) 9%,var(--surface)); }
+  .collection-map button:hover { background:var(--surface-3); }
 }
 .collection-map button:active { transform:scale(.96); }
 @media(max-width:380px) {

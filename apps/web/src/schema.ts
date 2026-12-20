@@ -109,6 +109,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/automation/group-collection/workflows/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Group Collection History */
+        get: operations["readGroupCollectionHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/automation/group-collection/workflows/overview": {
         parameters: {
             query?: never;
@@ -947,6 +964,59 @@ export interface components {
              */
             scheduled_local: string;
         };
+        /** CollectionHistoryEntry */
+        CollectionHistoryEntry: {
+            /** Hold */
+            hold: ("missed_date" | "invalid_schedule" | "schedule_review") | null;
+            /** Id */
+            id: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "held" | "active" | "paused" | "stopped" | "completed";
+            /** Steps */
+            steps: components["schemas"]["CollectionHistoryStep"][];
+            /** Timezone */
+            timezone: string;
+            /** Workflow Name */
+            workflow_name: string;
+        };
+        /** CollectionHistoryPage */
+        CollectionHistoryPage: {
+            /** Items */
+            items: components["schemas"]["CollectionHistoryEntry"][];
+            /** Next Before */
+            next_before: string | null;
+        };
+        /** CollectionHistoryStep */
+        CollectionHistoryStep: {
+            /** Name */
+            name: string;
+            /** Retry At */
+            retry_at: string | null;
+            /**
+             * Run At
+             * Format: date-time
+             */
+            run_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "scheduled" | "leased" | "dispatch_pending" | "retry_scheduled" | "provider_accepted" | "delivered" | "bounced" | "unknown" | "skipped" | "cancelled" | "failed" | "dead_letter" | "completed" | "review";
+            /** Step Index */
+            step_index: number;
+        };
         /** CollectionProfilePage */
         CollectionProfilePage: {
             /** Items */
@@ -981,6 +1051,7 @@ export interface components {
              * @default 25
              */
             limit: number;
+            rule?: components["schemas"]["RuleDefinition-Input"] | null;
         };
         /** CollectionScopePage */
         CollectionScopePage: {
@@ -1444,6 +1515,7 @@ export interface components {
              * Format: date
              */
             due_date: string;
+            forecast?: components["schemas"]["MatchForecast"] | null;
             /**
              * Invoice Id
              * Format: uuid
@@ -1466,6 +1538,8 @@ export interface components {
              * Format: uuid
              */
             command_id: string;
+            /** Expected Active Revision */
+            expected_active_revision: number | null;
             /** Expected Revision */
             expected_revision: number;
             /**
@@ -1877,6 +1951,29 @@ export interface components {
              * @constant
              */
             tax_issuance: false;
+        };
+        /** MatchForecast */
+        MatchForecast: {
+            /** Digest */
+            digest: string;
+            /** Discovery Hold */
+            discovery_hold?: ("missed_date" | "invalid_schedule" | "missing_facts") | null;
+            /**
+             * Issue Date
+             * Format: date
+             */
+            issue_date: string;
+            /** Occurrences */
+            occurrences: components["schemas"]["Occurrence"][];
+            /**
+             * Payment Status
+             * @enum {string}
+             */
+            payment_status: "unpaid" | "partially_paid";
+            /** Reply Observed */
+            reply_observed: boolean;
+            /** Simulation */
+            simulation?: components["schemas"]["SimulatedStep"][] | null;
         };
         /** MonthPoint */
         MonthPoint: {
@@ -2851,6 +2948,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupWorkflowPage"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active workspace manager and authorized scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Workflow revision, lifecycle or command changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Workflow definition, scope or command is invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Isolated workflow storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readGroupCollectionHistory: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                review_only?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionHistoryPage"];
                 };
             };
             /** @description Verified session required */

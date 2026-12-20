@@ -69,8 +69,23 @@ test('the dotted canvas traces the route and respects both motion preferences',a
     await expect(pulse).not.toHaveCSS('animation-name','none');
   }
   const trace=paths.first().locator('.map-pulse').first();
-  const initial=await trace.evaluate(e=>getComputedStyle(e).strokeDashoffset);
-  await expect.poll(()=>trace.evaluate(e=>getComputedStyle(e).strokeDashoffset)).not.toBe(initial);
+  // Sample the moving part of each pulse. Polling a random instant can miss
+  // the short sweep between the other four stages on a busy device.
+  const sweeps=await map.locator('.map-wires').evaluateAll(wires=>wires.map(wire=>{
+    const pulse=wire.querySelector('.map-pulse')!;
+    const animation=pulse.getAnimations()[0]!;
+    const {delay=0,duration}=animation.effect!.getComputedTiming();
+    const running=animation.playState==='running';
+    animation.pause();
+    animation.currentTime=delay+Number(duration)*.04;
+    const start=parseFloat(getComputedStyle(pulse).strokeDashoffset);
+    animation.currentTime=delay+Number(duration)*.13;
+    const end=parseFloat(getComputedStyle(pulse).strokeDashoffset);
+    const visible=Number(getComputedStyle(pulse).opacity)>.8;
+    animation.play();
+    return {delay,running,visible,forward:wire.classList.contains('join')?end>start:end<start};
+  }));
+  expect(sweeps.every((s,i)=>s.running&&s.visible&&s.forward&&(!i||s.delay>sweeps[i-1]!.delay))).toBe(true);
   await page.emulateMedia({reducedMotion:'reduce'});
   await expect(trace).toHaveCSS('animation-name','none');
   await page.emulateMedia({reducedMotion:'no-preference'});
@@ -155,7 +170,28 @@ test('the selected outcome lights only its own connector and never schedules a m
   await dialog.getByRole('button',{name:'Save changes'}).click();
   await expect(results.getByText('Would send')).toHaveCount(1);
   await expect(results).toContainText('send limit reached');
+  await expect(map.locator('[data-stage="1"] .map-pulse')).toHaveCount(1);
+  await expect(map.locator('[data-stage="2"] .map-pulse')).toHaveCount(1);
+  await expect(map.getByRole('button',{name:/Still due/})).toContainText('Limit met');
   expect(writes).toEqual([]);
+});
+
+test('editing the last reminder preserves a payment test until the user chooses a new scenario',async({page})=>{
+  await page.goto('/#automation');
+  const map=page.getByRole('group',{name:'Invoice workflow'});
+  await map.getByRole('button',{name:/Paid in full/}).click();
+  await page.getByRole('button',{name:'Test this path'}).click();
+  await expect(map).toHaveAttribute('data-path','paid');
+  await map.getByRole('button',{name:/Still due/}).click();
+  await page.getByLabel('Local time').fill('12:35');
+  await page.getByRole('button',{name:'Save changes'}).click();
+  await expect(page.locator('#group-preview .timeline')).toContainText('12:35');
+  await expect(map).toHaveAttribute('data-path','paid');
+  await expect(page.getByText('Would send')).toHaveCount(0);
+  await map.getByRole('button',{name:/Still due/}).click();
+  await page.getByRole('button',{name:'Test unpaid path'}).click();
+  await expect(map).toHaveAttribute('data-path','outstanding');
+  await expect(page.getByText('Would send')).toHaveCount(4);
 });
 
 test('a broken forecast cannot leave stale routes or would-send badges on screen',async({page})=>{

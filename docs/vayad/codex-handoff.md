@@ -462,3 +462,15 @@ The local production build, six policy service checks and 51 Chromium entry, dev
 ## 20 December 2026 — Browser clearing and current exports
 
 Both defects reproduced on 1575fee. All 67 focused Chromium checks now pass, including real multi-tab clearing, storage denial, export isolation, MFA, Settings and policy navigation. The production build, six API Settings tests and 22 repository tests pass. Captured 23 phone, tablet and desktop views with no horizontal overflow or page errors. The offline review package includes 54 sections and 102 checked links. CI, independent re-review and native checks follow. Live rollout remains a separate decision.
+
+## 20 December 2026 — Bind sandbox commands to the reviewed approval
+
+The original race, over-limit preview and keyboard failures were reproduced. After changes, 470 API tests, 17 focused browser cases, TypeScript, Ruff and mypy passed. Chromium also passed 48 UI checks after the focus fix. The local PostgreSQL 17.12 rehearsal covered a fresh installation and synthetic 019 dump restore, including both new migration proposals, the stale-approval rollback, successful replay, concurrent workers and access checks. The 39 recorded SQL file hashes match. Review and full hosted CI remain required. No hosted data, release flags, messages or deployments changed.
+
+## 20 December 2026 — Revoked access, recipient review and legacy names
+
+Reproduced a denied pause leaving a private balance visible, combined recipient scopes, unreadable historical rows and two blank-name writes. All 15 Chromium group cases, 472 API tests, TypeScript, strict mypy and the service plus group verifier Ruff checks now pass. A broader optional Ruff run identified 19 existing warnings outside this change. The earlier PostgreSQL 17 clean and synthetic upgrade runs cover unchanged SQL. Source-only review and CI remain separate from any deployment, hosted migrations or live sending.
+
+## 20 December 2026 — Integrate collection history into Settings
+
+Combined revision passed production build, 474 API tests, 22 repository tests, 63 integration browser checks, strict mypy, service lint, 39 migration hashes, and isolated PostgreSQL 17 fresh and 019 upgrade paths including draft-release-check.sh. Before integration f502c73 passed 36 WebKit checks, all three remote workflows and the second independent assessment. Check the merged head independently and in Actions before source merge. No production authorization or execution.

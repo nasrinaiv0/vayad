@@ -131,12 +131,20 @@ test('the fox stays centered above the first setup heading, including with reduc
   }
 });
 
-test('a larger text size keeps the last business field clear of the guide on short phones', async ({page})=>{
+for(const online of [true,false]) test('a larger text size keeps the last business field clear of the guide on short phones '+(online?'online':'offline'), async ({page})=>{
+  await page.addInitScript(value=>Object.defineProperty(navigator,'onLine',{value}),online);
   await page.setViewportSize({width:320,height:568});
   await page.goto('/#welcome');
+  await expect(page.locator('.offline')).toHaveCount(online?0:1);
   await page.getByRole('radio',{name:/For a business/}).click();
   await continueSteps(page);
   await page.getByLabel('Business name').fill('Studio');
+  await expect(page.locator('.logo-empty')).toHaveCSS('border-top-width','0px');
+  if(!online){
+    await page.evaluate(()=>{window.speechSynthesis.speak=()=>{throw new Error('No voice available');};});
+    await page.getByRole('button',{name:'Read steps aloud'}).click();
+    await expect(page.locator('.step-guide')).toContainText('Voice unavailable');
+  }
   const stage=page.locator('.ob-stage');
   for(const size of ['large','larger']){
     await page.evaluate(async value=>{

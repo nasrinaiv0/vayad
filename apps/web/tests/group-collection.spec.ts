@@ -1,4 +1,5 @@
 import {test, expect, type Page} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import {completeEmailSignIn} from './helpers';
 
 const owner='11111111-1111-4111-8111-111111111111';
@@ -42,6 +43,8 @@ async function setup(page:Page,role:'owner'|'viewer',extended=false) {
 }
 
 test('group scope, pagination and versioned sandbox changes stay in the selected workspace',async({page})=>{
+  let finishSaving!:()=>void;
+  const saving=new Promise<void>(resolve=>{finishSaving=resolve;});
   const bodies:Record<string,unknown>[]=[];
   await page.route('**/group-collection/preview',route=>{
     const req=route.request();
@@ -51,7 +54,7 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
     return route.fulfill({json:{items:[{invoice_id:body.after?connection:next,client_id:client,invoice_number:body.after?'INV-2':'INV-1',due_date:'2027-01-20',currency:'PHP',outstanding_minor:2500000}],next_after:body.after?null:next}});
   });
   let saved:Record<string,unknown>|null=null;
-  await page.route('**/group-collection/workflows**',route=>{
+  await page.route('**/group-collection/workflows**',async route=>{
     const req=route.request();
     const path=new URL(req.url()).pathname;
     expect(req.headers()['x-vayad-workspace']).toBe(workspace);
@@ -62,6 +65,7 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
       const {expected_revision,rule,scope,connection_id}=req.postDataJSON();
       if (saved) return route.fulfill({status:409,json:{}});
       expect(expected_revision).toBe(0);
+      await saving;
       expect(rule.steps.map((s:{profile_checkpoint?:number})=>s.profile_checkpoint??null)).toEqual([null,null,7,30]);
       saved={id:path.split('/').pop(),name:rule.name,rule,scope,connection_id,status:'draft',revision:1,active_revision:null};
       return route.fulfill({json:saved});
@@ -83,6 +87,9 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
   expect(bodies).toHaveLength(2);
   expect(bodies[1]).toEqual({...bodies[0],all_clients:true,all_folders:true,after:next});
   await page.getByRole('button',{name:'Save draft',exact:true}).click();
+  try {
+    await expect(page.getByLabel('Business workspace',{exact:true})).toBeDisabled();
+  }finally{finishSaving();}
   await expect(page.getByText('Draft saved. Approval is separate.')).toBeVisible();
   await page.getByRole('button',{name:/Find invoices due/}).click();
   await page.getByLabel('Workflow name',{exact:true}).fill('My local edit');
@@ -91,8 +98,340 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
   await expect(page.getByText(/Latest saved version/)).toContainText('v2');
   await expect(page.getByRole('heading',{name:'My local edit'})).toBeVisible();
   await page.getByLabel('Business workspace',{exact:true}).selectOption('');
+  await page.getByRole('dialog').getByRole('button',{name:'Discard and switch'}).click();
   await expect(page.getByText(/INV-1 ·/)).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'My local edit'})).toHaveCount(0);
+});
+
+test('a matched invoice can be inspected and traced without writing or reusing stale evidence',async({page})=>{
+  const writes:string[]=[];
+  let broken:'path'|'date'|'client'|undefined;
+  await page.route('**/group-collection/workflows**',route=>{
+    if(route.request().method()!=='GET')writes.push(route.request().url());
+    return route.fulfill({status:503,json:{}});
+  });
+  await page.route('**/group-collection/preview',async route=>{
+    const body=route.request().postDataJSON();
+    expect(route.request().headers()['x-vayad-workspace']).toEqual(workspace);
+    expect(body).not.toHaveProperty('facts');
+    if(!body.rule)return route.fulfill({json:{items:[],next_after:null}});
+    const reply=await page.request.post('/api/v1/automation/preview',{data:{
+      issue_date:'2027-01-03',due_date:'2027-01-20',approved_at:'2027-01-03T08:00:00Z',
+      rule:body.rule,facts:{payment_status:'partially_paid',outstanding_minor:125050,
+        overdue:false,days_past_due:0,reply_observed:true},
+    }});
+    expect(reply.ok()).toBe(true);
+    const forecast={...await reply.json(),payment_status:'partially_paid',issue_date:'2027-01-03',reply_observed:true};
+    if(broken==='path')forecast.simulation[1].path='outstanding';
+    await route.fulfill({json:{items:[{invoice_id:next,client_id:broken==='client'?connection:client,invoice_number:'INV-41',
+      due_date:broken==='date'?'2027-01-21':'2027-01-20',currency:'PHP',outstanding_minor:125050,forecast}],next_after:null}});
+  });
+  await setup(page,'owner',true);
+  for(const [box,item] of [['Invoice folders','All folders'],['Choose clients','Oak & Oak']] as const){
+    await page.getByRole('button',{name:new RegExp(box)}).click();
+    await page.getByLabel(item,{exact:true}).check();
+    if(box==='Choose clients')await page.getByLabel('Haven Coffee',{exact:true}).check();
+    await page.getByRole('button',{name:'Save changes'}).click();
+  }
+  await page.getByLabel('Check from',{exact:false}).fill('2027-01-17');
+  const check=page.getByRole('button',{name:'Preview matches'});
+  await check.click();
+  const match=page.getByRole('button',{name:/Preview INV-41/});
+  await match.click();
+  const sheet=page.getByRole('dialog');
+  await expect(sheet).toContainText('₱1,250.50');
+  await expect(sheet).toContainText('Partly paid');
+  await expect(sheet).toContainText('Reply recorded');
+  await expect(sheet).toContainText('19 Feb');
+  await expect(sheet.getByText('Would send')).toHaveCount(0);
+  await sheet.getByRole('button',{name:'Show on map'}).click();
+  const map=page.getByRole('group',{name:'Invoice workflow'});
+  await expect(map).toHaveAttribute('data-path','review');
+  await expect(map.getByRole('button',{name:/Haven Coffee/})).toHaveAttribute('aria-current','true');
+  for(const stage of [3,4]){
+    const wires=map.locator('[data-stage="'+stage+'"]');
+    await expect(wires.locator('.map-pulse')).toHaveCount(1);
+    await expect(wires.locator('g').nth(1).locator('.map-pulse')).toHaveCount(1);
+  }
+  await expect(page.locator('.flow-canvas')).toContainText('INV-41');
+  await expect(page.locator('.match-trace')).toHaveAccessibleName('Exit preview for INV-41 · Reply recorded');
+  await expect(page.locator('#group-preview').getByText('Would send')).toHaveCount(0);
+  await page.getByLabel('Check from',{exact:false}).fill('2027-01-18');
+  await expect(page.getByText(/INV-41/)).toHaveCount(0);
+  await expect(map).toHaveAttribute('data-path','outstanding');
+  await page.getByLabel('Check from',{exact:false}).fill('2027-01-17');
+  await check.click();
+  await match.click();
+  await sheet.getByRole('button',{name:'Show on map'}).click();
+  await map.getByRole('button',{name:/Due today/}).click();
+  await sheet.getByLabel('Local time').fill('11:05');
+  await sheet.getByRole('button',{name:'Save changes'}).click();
+  await expect(page.getByText(/INV-41/)).toHaveCount(0);
+  await expect(map).toHaveAttribute('data-path','outstanding');
+  for(const fault of ['path','date','client'] as const){
+    broken=fault;
+    const response=page.waitForResponse(r=>r.url().endsWith('/group-collection/preview'));
+    await check.click();
+    await response;
+    await expect(page.locator('.matches').getByRole('alert')).toBeVisible();
+    await expect(match).toHaveCount(0);
+  }
+  expect(writes).toEqual([]);
+});
+
+test('a selection through a group traces the actual recipient and clears when the page is hidden',async({page})=>{
+  let reason:string|undefined;
+  await page.route('**/group-collection/preview',async route=>{
+    const {rule}=route.request().postDataJSON();
+    const forecast=await (await page.request.post('/api/v1/automation/preview',{data:{
+      issue_date:'2027-01-03',due_date:'2027-01-20',approved_at:'2027-01-03T08:00:00Z',
+      rule,facts:{payment_status:'unpaid',outstanding_minor:3050,overdue:false,days_past_due:0},
+    }})).json();
+    return route.fulfill({json:{items:[{invoice_id:next,client_id:client,invoice_number:'INV-49',
+      due_date:reason?'2020-01-20':'2027-01-20',currency:'PHP',outstanding_minor:3050,forecast:{
+        ...forecast,payment_status:'unpaid',issue_date:reason?'2020-01-03':'2027-01-03',reply_observed:false,
+        ...(reason?{discovery_hold:reason,simulation:[],occurrences:[]}:{}),
+      }}],next_after:null}});
+  });
+  await setup(page,'owner',true);
+  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const dialog=page.getByRole('dialog');
+  for(const [box,item] of [['Invoice folders','All folders'],['Groups','Wholesale']] as const){
+    await map.getByRole('button',{name:box,exact:true}).click();
+    await dialog.getByLabel(item,{exact:true}).check();
+    await dialog.getByRole('button',{name:'Save changes'}).click();
+  }
+  await page.getByLabel('Check from',{exact:false}).fill('2027-01-17');
+  await page.getByRole('button',{name:'Preview matches'}).click();
+  await page.getByRole('button',{name:/Preview INV-49/}).click();
+  await dialog.getByRole('button',{name:'Show on map'}).click();
+  await expect(map.locator('.map-clients [aria-current=true]')).toContainText('Haven Coffee');
+  await expect(map.locator('[data-stage="3"] .map-pulse')).toHaveCount(1);
+  await page.getByRole('radio',{name:'Custom rules'}).click();
+  await page.getByRole('radio',{name:'Group collection'}).click();
+  await expect(page.getByText(/INV-49/)).toHaveCount(0);
+  await expect(map.getByRole('button',{name:/Wholesale/})).toBeVisible();
+  await expect(page.getByLabel('Check from',{exact:false})).toHaveValue('2027-01-17');
+  await page.getByRole('button',{name:'Preview matches'}).click();
+  await page.getByRole('button',{name:/Preview INV-49/}).click();
+  await dialog.getByRole('button',{name:'Show on map'}).click();
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+  await expect(page.getByText(/INV-49/)).toHaveCount(0);
+  await expect(map.getByRole('button',{name:/Wholesale/})).toBeVisible();
+  await page.getByLabel('Check from',{exact:false}).fill('2020-01-17');
+  for(const [hold,explanation] of [['missed_date','start date has passed'],['invalid_schedule','timing and spacing'],['missing_facts','recipient or extension details']] as const){
+    reason=hold;
+    await page.getByRole('button',{name:'Preview matches'}).click();
+    await page.getByRole('button',{name:/Preview INV-49.*Needs review/}).click({timeout:5000});
+    await expect(dialog).toContainText(explanation);
+    await expect(dialog).not.toContainText('Would send');
+    await expect(dialog.getByRole('list')).toHaveCount(0);
+    await dialog.getByRole('button',{name:'Show on map'}).click();
+    await expect(map).toHaveAttribute('data-path','review');
+    await expect(map.locator('[data-stage="1"] .map-pulse,[data-stage="2"] .map-pulse')).toHaveCount(0);
+    await expect(map.locator('[data-stage="3"] .map-pulse')).toHaveCount(1);
+    await expect(map.locator('[data-stage="5"] .map-pulse')).toHaveCount(1);
+    await expect(page.getByRole('button',{name:/Exit preview for INV-49/})).toContainText('Needs review');
+  }
+  reason='unexpected';
+  await page.getByRole('button',{name:'Preview matches'}).click();
+  await expect(page.locator('.matches').getByRole('alert')).toBeVisible();
+  await expect(page.getByText(/INV-49/)).toHaveCount(0);
+});
+
+const overview={active_workflows:1,paused_workflows:0,upcoming_jobs:3,due_jobs:0,running_jobs:0,
+  awaiting_payment:0,completed_collections:0,failed_jobs:0,dead_letter_jobs:0,unknown_jobs:0,review_required_jobs:0,discovery_holds:0};
+
+async function openWorkflow(page:Page,initial:'active'|'draft'='active') {
+  const rule=await (await page.request.get('/api/v1/automation/group-collection/template')).json();
+  if(initial==='draft'){
+    rule.steps[1].schedule.local_time='13:30';
+    rule.steps[0].clauses = [
+      {when:{fact:'outstanding_minor',op:'gt',value:1000000},then:'send_invoice'},
+      {when:{all:[{fact:'payment_status',any_of:['unpaid','partially_paid']},{fact:'recipient_valid',equals:true}]},
+        then:'request_review'},
+    ];
+    rule.steps[2].clauses.push({when:{fact:'disputed',equals:true},then:'request_review'});
+    rule.policy.max_sends=3;
+  }
+  const record={id:owner,name:rule.name,revision:3,active_revision:initial==='draft'?null:2,status:initial as string};
+  const commands:Array<{command_id:string;expected_revision:number;action:string;expected_status:string}>=[];
+  await page.route('**/group-collection/workflows**',route=>{
+    const request=route.request();
+    const path=new URL(request.url()).pathname;
+    if(path.endsWith('/workflows'))return route.fulfill({json:{items:[record],next_after:null}});
+    if(path.endsWith('/overview'))return route.fulfill({json:overview});
+    if(path.endsWith('/control')){
+      const command=request.postDataJSON();
+      commands.push(command);
+      if(command.action==='pause' && commands.length===1)
+        return route.fulfill({json:{...record,status:'paused',revision:4}});
+      record.status=command.action==='pause'?'paused':command.action==='stop'?'stopped':'active';
+      if(command.action==='activate')record.active_revision=record.revision;
+      return route.fulfill({json:record});
+    }
+    return route.fulfill({json:{...record,rule,connection_id:connection,scope:{all_folders:true,all_clients:false,client_ids:[client],client_group_ids:initial==='draft'?[workspace]:[]}}});
+  });
+  await setup(page,'owner',true);
+  await page.getByLabel('Saved workflow').selectOption(owner);
+  const controls=page.getByRole('region',{name:'Sandbox workflows'});
+  await expect(controls).toContainText('Saved v3');
+  return {commands,controls};
+}
+
+test('pause and stop protect the approved revision during edits and a failed confirmation is safe to retry',async({page})=>{
+  const {commands,controls}=await openWorkflow(page);
+  const dialog=page.getByRole('dialog');
+  await page.getByRole('button',{name:/3 days before/i}).click();
+  await dialog.getByLabel('Workflow name').fill('My unsaved change');
+  await dialog.getByRole('button',{name:'Save changes'}).click();
+  await expect(controls.getByText('Approve sandbox schedule')).toHaveCount(0);
+  await controls.getByRole('button',{name:'Pause',exact:true}).click({timeout:8000});
+  await expect(dialog).toContainText('Approved v2');
+  await expect(dialog).toContainText('Unsaved edits');
+  await dialog.getByRole('button',{name:'Confirm pause'}).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await dialog.getByRole('button',{name:'Confirm pause'}).click();
+  await expect(controls).toContainText('Saved v3 · paused · Approved v2');
+  expect(commands).toHaveLength(2);
+  expect(commands[0]).toEqual(commands[1]);
+  expect(commands[0]).toMatchObject({action:'pause',expected_status:'active',expected_revision:3,expected_active_revision:2});
+  await expect(controls.getByRole('button',{name:'Resume'})).toHaveCount(0);
+  await controls.getByRole('button',{name:'Stop',exact:true}).click();
+  await dialog.getByRole('button',{name:'Confirm stop'}).click();
+  await expect(controls).toContainText('Saved v3 · stopped · Approved v2');
+  expect(commands[2]).toMatchObject({action:'stop',expected_status:'paused',expected_revision:3,expected_active_revision:2});
+  expect(commands[2]?.command_id).not.toBe(commands[0]?.command_id);
+  await expect(page.getByRole('heading',{name:'My unsaved change'})).toBeVisible();
+  await controls.getByRole('button',{name:'Discard edits'}).click();
+  await expect(controls).toContainText('Saved v3 · stopped · Approved v2');
+});
+
+test('approval requires the current forecast, then checks the exact revision returned',async({page})=>{
+  const {commands,controls}=await openWorkflow(page,'draft');
+  const approve=controls.getByRole('button',{name:'Approve sandbox schedule'});
+  await expect(approve).toBeEnabled();
+  const preview=page.locator('[aria-labelledby="group-schedule"]');
+  await preview.getByLabel('Issue date').fill('2027-05-20');
+  await preview.getByLabel('Due date').fill('2027-05-19');
+  await expect(preview.getByRole('alert')).toContainText('Due date');
+  await expect(approve).toBeDisabled();
+  expect(commands).toHaveLength(0);
+  await preview.getByLabel('Due date').fill('2027-06-20');
+  await expect(approve).toBeEnabled();
+  await page.setViewportSize({width:320,height:640});
+  await approve.click();
+  const sheet=page.getByRole('dialog');
+  await expect(sheet.locator('.approval-scope dt').filter({hasText:/^Clients$/}).locator('+ dd')).toHaveText('Haven Coffee');
+  await expect(sheet.locator('.approval-scope dt').filter({hasText:/^Client groups$/}).locator('+ dd')).toHaveText('Wholesale');
+  await expect(sheet).toContainText('Asia/Manila');
+  await expect(sheet).toContainText('Up to 3 emails per invoice');
+  const steps=sheet.getByRole('list',{name:'Reminder schedule'}).getByRole('listitem');
+  await expect(steps).toHaveCount(4);
+  await steps.nth(0).locator('summary').click();
+  await expect(steps.nth(0)).toContainText('Outstanding balance > 1000000 minor units');
+  await expect(steps.nth(0)).toContainText('recipient is valid');
+  await expect(steps.nth(1)).toContainText('13:30');
+  await expect(steps.nth(1)).toContainText('Send a due notice');
+  await steps.nth(2).locator('summary').click();
+  await expect(steps.nth(2)).toContainText('A payment is disputed');
+  await expect(steps.nth(2)).toContainText('Ask me to review');
+  await expect(steps.nth(2)).toContainText('Make a note');
+  await expect(steps.nth(2)).not.toContainText('is false');
+  expect(await sheet.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(commands).toHaveLength(0);
+  await sheet.getByRole('button',{name:'Approve schedule',exact:true}).click();
+  await expect(controls).toContainText('Saved v3 · active · Approved v3');
+  expect(commands).toHaveLength(1);
+  expect(commands[0]).toMatchObject({action:'activate',expected_status:'draft',expected_revision:3,expected_active_revision:null});
+});
+
+test('History separates actual collection records from recurring drafts, with filters and a safe return',async({page})=>{
+  await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+  const cursor='9007199254740993';
+  const record={id:cursor,recorded_at:'2026-12-20T04:30:00Z',revision:2,workflow_name:'Retainers',
+    timezone:'Asia/Manila',invoice_number:'INV-41',status:'held',hold:'missed_date',steps:[]};
+  const active={...record,id:'9007199254740992',invoice_number:'INV-45',workflow_name:'   ',hold:null,status:'active',
+    steps:['provider_accepted','retry_scheduled','scheduled','scheduled'].map((state,i)=>({
+      step_index:i,name:i===0?'   ':'Reminder '+(i+1),run_at:'2026-12-2'+i+'T05:30:00Z',state,
+      retry_at:i===1?'2026-12-21T06:00:00Z':null,
+    }))};
+  let invalid=false;
+  const reads:string[]=[];
+  await page.route('**/workflows/history**',route=>{
+    const req=route.request(),params=new URL(req.url()).searchParams;
+    expect(req.method()).toBe('GET');
+    expect(req.headers()['x-vayad-workspace']).toBe(workspace);
+    const before=params.get('before'),review=params.get('review_only')==='true';
+    reads.push(before??(review?'review':'all'));
+    if(before)expect(before).toBe(cursor);
+    if(invalid)return route.fulfill({json:{items:[{...record,steps:active.steps}],next_before:null}});
+    return route.fulfill({json:{items:before?[active]:[record],next_before:review||before?null:cursor}});
+  });
+  await setup(page,'owner',true);
+  await page.setViewportSize({width:355,height:720});
+  await page.getByRole('button',{name:'History',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Automation history'})).toBeVisible();
+  await expect(page.getByLabel('History workspace')).toHaveValue(workspace);
+  const first=page.getByRole('button',{name:/INV-41/});
+  await expect(first).toBeVisible();
+  const scan=await new AxeBuilder({page}).include('.collection-records').withRules(['color-contrast']).analyze();
+  expect(scan.violations.map(v=>v.id)).toEqual([]);
+  await first.click();
+  const dialog=page.getByRole('dialog');
+  await expect(dialog).toContainText('start date');
+  await expect(dialog).toContainText('Retainers · v2');
+  await expect(dialog).toContainText('Asia/Manila');
+  await expect(dialog).not.toContainText('Scheduled');
+  await dialog.getByRole('button',{name:'Close'}).click();
+  await page.getByRole('button',{name:'Older collections'}).click();
+  await page.getByRole('button',{name:/INV-45/}).click();
+  await expect(dialog).toContainText('Untitled workflow · v2');
+  await expect(dialog.getByRole('listitem').first()).toContainText('Step 1');
+  await expect(dialog).toContainText('Accepted');
+  await expect(dialog).toContainText('14:00');
+  await expect(dialog).not.toContainText('Delivered');
+  await expect(dialog.getByRole('listitem')).toHaveCount(4);
+  await dialog.getByRole('button',{name:'Close'}).click();
+  await page.getByRole('switch',{name:'Review only'}).click();
+  await expect(first).toBeVisible();
+  await expect(page.getByText(/INV-45/)).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Older collections'})).toHaveCount(0);
+  expect(reads).toEqual(['all',cursor,'review']);
+  await first.click();
+  // Switching apps does not restore a cached document. A real cache restore
+  // deliberately reloads the whole session before showing private data.
+  const background=(hidden:boolean)=>page.evaluate(value=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value});
+    document.dispatchEvent(new Event('visibilitychange'));
+  },hidden);
+  await background(true);
+  await expect(dialog).toHaveCount(0);
+  await expect(first).toHaveCount(0);
+  await background(false);
+  await expect(first).toBeVisible();
+  expect(reads.at(-1)).toBe('all');
+  invalid=true;
+  await page.getByRole('button',{name:'Refresh collections'}).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(first).toHaveCount(0);
+  await page.getByRole('radio',{name:'Recurring drafts'}).click();
+  await expect(page.getByText('No recurring drafts have been created yet.')).toBeVisible();
+  await page.getByRole('button',{name:/Back to automation/i}).click();
+  await expect(page.getByRole('heading',{name:'Automation',exact:true})).toBeVisible();
+  await expect(page.getByLabel('Business workspace',{exact:true})).toHaveValue(workspace);
+});
+
+test('viewers can open draft history without reading the manager queue', async ({page})=>{
+  let reads=0;
+  await page.route('**/workflows/history**',route=>{reads++;return route.fulfill({status:403});});
+  await setup(page,'viewer');
+  await page.getByRole('button',{name:'History',exact:true}).click();
+  await expect(page.getByText(/business owners and admins/)).toBeVisible();
+  await expect(page.getByLabel('History workspace')).toHaveCount(0);
+  await page.getByRole('radio',{name:'Recurring drafts'}).click();
+  await expect(page.getByText('No recurring drafts have been created yet.')).toBeVisible();
+  expect(reads).toBe(0);
 });
 
 test('read-only members see verified checkpoint history and no workflow commands', async ({page})=>{
@@ -156,9 +495,25 @@ test('the map edits real selections and forgets them on workspace change',async(
   await save.click();
   await expect(map).toContainText('Wholesale');
   await expect(map).not.toContainText('Haven Coffee');
-  await page.getByLabel('Business workspace',{exact:true}).selectOption('');
+  const picker=page.getByLabel('Business workspace',{exact:true});
+  await picker.selectOption('');
+  await expect(dialog).toHaveAccessibleName('Switch workspace?');
+  await expect(picker).toHaveValue(workspace);
+  await dialog.getByRole('button',{name:'Keep editing'}).click();
+  await expect(map).toContainText('Wholesale');
+  await expect(map).toContainText('December');
+  await picker.selectOption('');
+  await dialog.getByRole('button',{name:'Discard and switch'}).click();
   await expect(map).not.toContainText('Wholesale');
   await expect(map).not.toContainText('December');
+  await picker.selectOption(workspace);
+  await map.getByRole('button',{name:'Invoice folders'}).click();
+  await dialog.getByLabel('December').check();
+  await dialog.getByLabel('December').uncheck();
+  await save.click();
+  await picker.selectOption('');
+  await expect(picker).toHaveValue('');
+  await expect(dialog).toHaveCount(0);
 });
 
 test('a saved schedule must show every recipient and the actual condition before approval',async({page})=>{
@@ -231,4 +586,79 @@ test('approval cannot reuse a cached client or sender after a failed lookup',asy
   await approve.click();
   await expect(page.getByRole('dialog')).toContainText('Haven Coffee');
   await expect(page.getByRole('dialog')).toContainText('Sandbox');
+});
+
+
+test('alternate scenarios leave the common choices reachable by keyboard',async({page})=>{
+  await page.goto('/#automation');
+  const alternate=page.getByLabel('Other situations').first();
+  await alternate.selectOption('disputed');
+  const choices=page.getByRole('radiogroup',{name:'Test scenario'}).first();
+  await expect(choices.locator('[aria-checked=true],.segmented-thumb')).toHaveCount(0);
+  await alternate.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(choices.getByRole('radio',{name:'Unpaid',exact:true})).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(choices.getByRole('radio',{name:'Partly paid'})).toBeChecked();
+  await expect(alternate).toHaveValue('');
+});
+
+for(const failure of [401,403]) {
+  test('pagination keeps one date and clears the preview if access changes to '+failure,async({page})=>{
+    const requests:string[]=[];
+    await page.clock.setFixedTime(new Date('2027-01-17T15:56:00Z'));
+    await page.route('**/group-collection/preview',async route=>{
+      const {after,as_of}=route.request().postDataJSON();
+      requests.push(as_of);
+      if(after)return route.fulfill({status:failure,json:{}});
+      return route.fulfill({json:{items:[{invoice_id:next,client_id:client,invoice_number:'INV-SECRET',
+        due_date:'2027-01-20',currency:'PHP',outstanding_minor:125050,forecast:{
+          issue_date:'2027-01-01',payment_status:'unpaid',reply_observed:false,digest:'a'.repeat(64),
+          discovery_hold:'missed_date',simulation:[],occurrences:[],
+        }}],next_after:next}});
+    });
+    await setup(page,'owner',true);
+    for(const [box,item] of [['Invoice folders','All folders'],['Choose clients','Haven Coffee']] as const){
+      await page.getByRole('button',{name:new RegExp(box)}).click();
+      await page.getByLabel(item,{exact:true}).check();
+      await page.getByRole('button',{name:'Save changes'}).click();
+    }
+    const date=page.getByLabel('Check from',{exact:false});
+    await expect(date).toHaveValue('2027-01-17');
+    await page.getByRole('button',{name:'Preview matches'}).click();
+    await page.getByRole('button',{name:/Preview INV-SECRET/}).click();
+    await page.clock.setFixedTime(new Date('2027-01-17T16:01:00Z'));
+    await page.getByRole('dialog').getByRole('button',{name:'Show on map'}).click();
+    await expect(page.locator('.match-trace')).toContainText('INV-SECRET');
+    await expect.soft(date).toHaveValue('2027-01-17',{timeout:500});
+    await page.getByRole('button',{name:'More invoices'}).click();
+    await expect(page.locator('.matches').getByRole('alert')).toBeVisible();
+    expect.soft(requests).toEqual(['2027-01-17','2027-01-17']);
+    await expect(page.getByText(/INV-SECRET/)).toHaveCount(0);
+    await expect(page.locator('.match-trace')).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'More invoices'})).toHaveCount(0);
+  });
+}
+
+test('denied workflow control also clears the invoice selected on the map',async({page})=>{
+  await page.clock.setFixedTime(new Date('2027-01-17T02:00:00Z'));
+  const {controls}=await openWorkflow(page);
+  await page.route('**/group-collection/preview',route=>route.fulfill({json:{items:[{
+    invoice_id:next,client_id:client,invoice_number:'INV-PRIVATE',due_date:'2027-01-20',
+    currency:'PHP',outstanding_minor:125050,forecast:{
+      issue_date:'2027-01-01',payment_status:'unpaid',reply_observed:false,digest:'a'.repeat(64),
+      discovery_hold:'missed_date',simulation:[],occurrences:[],
+    }}],next_after:next}}));
+  await page.route('**/workflows/*/control',route=>route.fulfill({status:403,json:{}}));
+  await page.getByRole('button',{name:'Preview matches'}).click();
+  await page.getByRole('button',{name:/Preview INV-PRIVATE/}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'Show on map'}).click();
+  await expect(page.locator('.match-trace')).toContainText('INV-PRIVATE');
+  await controls.getByRole('button',{name:'Pause',exact:true}).click();
+  await dialog.getByRole('button',{name:'Confirm pause'}).click();
+  await expect(page.getByRole('alert').filter({hasText:/role and workspace/})).toBeVisible();
+  await expect(page.getByText(/INV-PRIVATE/)).toHaveCount(0);
+  await expect(page.locator('.match-trace,.match-balance')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'More invoices'})).toHaveCount(0);
 });

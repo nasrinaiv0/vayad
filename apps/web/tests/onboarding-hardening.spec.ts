@@ -218,6 +218,11 @@ test('the code step auto-submits, accepts a pasted code, and celebrates before c
   await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
   const code = page.getByLabel('Sign-in code');
   await expect(code).toBeFocused();
+  const cell=page.locator('.otp-cell.active');
+  await expect(cell).toHaveCSS('border-top-width','0px');
+  await expect(cell).toHaveCSS('box-shadow','none');
+  const idle=await page.locator('.otp-cell:not(.active)').first().evaluate(el=>getComputedStyle(el).backgroundColor);
+  await expect(cell).not.toHaveCSS('background-color',idle);
   await expect(page.getByRole('button', {name: /^Resend code in (1:00|0:[0-5]\d)$/})).toBeDisabled();
   // Pasted with spaces, as some mail apps copy it: digits only, six cells filled, submitted once.
   await code.fill('12 34 56');

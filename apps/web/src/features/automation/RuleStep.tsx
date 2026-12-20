@@ -1,7 +1,8 @@
 import {useEffect, useRef, useState} from 'react';
-import {CalendarClock, ChevronDown, Pencil, Plus, Trash} from 'lucide-react';
+import {ArrowUp, CalendarClock, ChevronDown, Pencil, Plus, Trash} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
-import {ACTIONS, PRESETS, conditionFor, dayLabel, labelFor, toAction, toAnchor, type Action, type ClauseModel, type StepModel} from './ruleModel';
+import {useDraft} from '../../lib/draft';
+import {ACTIONS, PRESETS, conditionLabel, dayLabel, labelFor, toAction, toAnchor, type Action, type ClauseModel, type StepModel} from './ruleModel';
 
 interface RuleStepProps {
   step:StepModel; number:number; expanded:boolean;
@@ -60,18 +61,25 @@ function ActionPicker({label,name,value,onChange}:{
   </label>;
 }
 
-function sentence(step:StepModel,clause:ClauseModel|undefined) {
+const holds:Readonly<Record<string,string>>={
+  disputed:'a dispute',reply:'a reply',proof:'a payment proof under review',extension:'a request for more time',
+};
+
+function sentence(step:StepModel,clause:ClauseModel|undefined,currency:string) {
   const action=labelFor(clause?.then??step.otherwise).toLowerCase();
   const when=dayLabel(step)+' at '+step.time+', ';
   if(!clause) return when+action+(step.clauses.length?' if nothing matches.':'.');
-  if(clause.preset==='disputed' && clause.then.startsWith('send_'))
-    return when+'a dispute blocks the request to '+action+'.';
-  return when+action+' if '+conditionFor(clause.preset).label.toLowerCase()+
+  if(holds[clause.preset] && clause.then.startsWith('send_'))
+    return when+holds[clause.preset]+' blocks the request to '+action+'.';
+  const condition=conditionLabel(clause.preset,currency);
+  return when+action+' if '+condition[0]!.toLowerCase()+condition.slice(1)+
     (clause.preset==='unpaid'?' and the contact is valid.':'.');
 }
 
 export function RuleStep(props:RuleStepProps) {
   const {step,number,change,toggle,expanded,nextKey,remove}=props;
+  const {draft:{currency}}=useDraft();
+  const unpaidIndex=step.clauses.findIndex(c=>c.preset==='unpaid');
   const [renaming,setRenaming]=useState(false);
   const [selected,setSelected]=useState<number|null>(null);
   const prefix='Step '+number+' ';
@@ -96,6 +104,15 @@ export function RuleStep(props:RuleStepProps) {
     nextFocus.current=index;
     setSelected(remaining[index]?.key??remaining.at(-1)?.key??0);
     change({clauses:remaining});
+  }
+  function moveUp(index:number) {
+    if(index<1 || index>=step.clauses.length)return;
+    const clauses=step.clauses.slice();
+    const moved=clauses.splice(index,1)[0]!;
+    clauses.splice(index-1,0,moved);
+    nextFocus.current=index-1;
+    setSelected(moved.key);
+    change({clauses});
   }
   function addCondition() {
     const choice=PRESETS.find(p=>!step.clauses.some(c=>c.preset===p.id));
@@ -124,7 +141,7 @@ export function RuleStep(props:RuleStepProps) {
       </div>}
       <Timing step={step} number={number} change={change}/>
       <div className="rule-sentence" aria-live="polite" aria-atomic="true">
-        <Icon as={CalendarClock} size={17}/><span>{sentence(step,active)}</span>
+        <Icon as={CalendarClock} size={17}/><span>{sentence(step,active,currency)}</span>
       </div>
       <div className="rule-heading">
         <h3 className="step-prompt">What should happen?</h3>
@@ -136,12 +153,19 @@ export function RuleStep(props:RuleStepProps) {
             <span className="field-label">{i===0?'Check first':'Next, check'}</span>
             <select data-condition="" aria-label={prefix+'condition '+(i+1)} value={clause.preset}
               onChange={e=>update(clause,{preset:e.target.value})}>
-              {PRESETS.map(p=><option key={p.id} value={p.id} disabled={step.clauses.some(c=>c!==clause && c.preset===p.id)}>{p.label}</option>)}
+              {PRESETS.map(p=><option key={p.id} value={p.id} disabled={step.clauses.some(c=>c!==clause && c.preset===p.id)}>{conditionLabel(p.id,currency)}</option>)}
             </select>
           </label>
+          {i>0 && <button type="button" className="icon-button move-condition" title="Move up"
+            aria-label={'Move condition '+(i+1)+' up in step '+number} onClick={()=>moveUp(i)}>
+            <Icon as={ArrowUp} size={17}/>
+          </button>}
           <ActionPicker label="If that’s true" name={prefix+'action '+(i+1)} value={clause.then} onChange={then=>update(clause,{then})}/>
           <button type="button" className="icon-button remove-condition" aria-label={'Remove condition '+(i+1)+' from step '+number}
             onClick={()=>removeCondition(i)}><Icon as={Trash} size={16}/></button>
+          {unpaidIndex>=0 && unpaidIndex<i && <small className="condition-priority">
+            “Money is still owed” can match first. Move this up to check it earlier.
+          </small>}
         </li>)}
       </ol>
       <button ref={add} type="button" className="button add-condition" disabled={step.clauses.length>=6} onClick={addCondition}>
