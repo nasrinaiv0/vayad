@@ -101,6 +101,10 @@ class SecurityHeaders:
                 headers = MutableHeaders(scope=message)
                 headers.update(API_RESPONSE_HEADERS)
                 headers["X-Request-ID"] = request_id
+                # Only public Git metadata from the runtime. Never echo request headers.
+                revision = os.getenv("VERCEL_GIT_COMMIT_SHA", "")
+                if re.fullmatch(r"[0-9a-f]{40}", revision):
+                    headers["X-Vayad-Revision"] = revision
                 record(message["status"])
             await send(message)
 
@@ -319,9 +323,10 @@ def _deployment_capabilities(request: Request) -> Capabilities:
 @app.get("/api/v1/settings/status", operation_id="getSettingsStatus")
 def settings_status(request: Request) -> SettingsStatus:
     """Report deployment availability. Account connection records are private."""
-    mail = configured_providers() if request.app.state.jwt_config is not None else frozenset()
+    availability = _deployment_capabilities(request)
+    mail = configured_providers() if availability.mail_connections_configured else frozenset()
     return SettingsStatus(
-        capabilities=_deployment_capabilities(request),
+        capabilities=availability,
         automation_mode="preview-only",
         providers=[
             SettingsProvider(id="gmail", kind="email", connection_available="gmail" in mail),
