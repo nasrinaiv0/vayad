@@ -57,6 +57,10 @@ Local evidence: Python 3.14.4 passed 118 pytest and 11 importer/config tests. Ru
 
 The corrected sign-in contrast check passed in the pinned Chromium build. A read-only check of the production web response showed HSTS `max-age=63072000`. The candidate uses the same two-year duration to preserve the live transport policy.
 
+## 19 December 2026 · MAIL1 · reconnect recovery
+
+Codex on codex/atomic-mail-reconnect from 6814b31, before commit. [Mail safety](mail-reconnect-safety.md) records the failed PostgreSQL and identity tests, atomic repair, proof and remaining provider requirements. 387 API tests passed, strict mypy and Ruff passed. No change to scopes, deployments or live delivery. Independent review pending.
+
 ## Checkpoint 4 — P0 upgrade rehearsal and P1 recurrence cutover
 
 Starting head `82ceb5c5f199b4ecd1e4b92a9d87bc4cdd32ccdc` passed both jobs. Codex owns the SQL, disposable migration rehearsal and rollback evidence. Read-only hosted Supabase history on 2026-12-07 confirmed four records through repository migration 009. The pending sequence is 010–016. Preserve the original migration files and retain both hardening changes under proposals until the hosted restore gate passes.
