@@ -143,7 +143,8 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
           kind:'clients',icon:Users,hint:'',clientIntent,recipient})}
         decision={()=>edit({title:'Check payment & replies',kind:'decision',icon:GitBranch,hint:''})}
         testPath={testPath} results={match?.forecast.simulation??preview.forecast?.simulation}/>
-      {match?<button type="button" className="match-trace" aria-label={'Exit preview for '+match.invoice_number} onClick={clearMatch}>
+      {match?<button type="button" className="match-trace" onClick={clearMatch}>
+        <span className="visually-hidden">Exit preview for </span>
         <bdi>{match.invoice_number}</bdi> · {matchLabel(match)} <Icon as={X} size={15}/>
       </button>:<p className="map-note" aria-live="polite">{member && dirty && 'Unsaved edits · '}
         {preview.loading?'Checking schedule…':preview.error?'Check the schedule below':preview.test.label+' preview'} · No live messages are sent.</p>

@@ -1,4 +1,5 @@
 import {test, expect, type Page} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import {completeEmailSignIn} from './helpers';
 
 const owner='11111111-1111-4111-8111-111111111111';
@@ -146,6 +147,7 @@ test('a matched invoice can be inspected and traced without writing or reusing s
     await expect(wires.locator('g').nth(1).locator('.map-pulse')).toHaveCount(1);
   }
   await expect(page.locator('.flow-canvas')).toContainText('INV-41');
+  await expect(page.locator('.match-trace')).toHaveAccessibleName('Exit preview for INV-41 · Reply recorded');
   await expect(page.locator('#group-preview').getByText('Would send')).toHaveCount(0);
   await page.getByLabel('Check from',{exact:false}).fill('2027-01-18');
   await expect(page.getByText(/INV-41/)).toHaveCount(0);
@@ -329,6 +331,7 @@ test('approval requires the current forecast, then checks the exact revision ret
 });
 
 test('History separates actual collection records from recurring drafts, with filters and a safe return',async({page})=>{
+  await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
   const cursor='9007199254740993';
   const record={id:cursor,recorded_at:'2026-12-20T04:30:00Z',revision:2,workflow_name:'Retainers',
     timezone:'Asia/Manila',invoice_number:'INV-41',status:'held',hold:'missed_date',steps:[]};
@@ -355,6 +358,9 @@ test('History separates actual collection records from recurring drafts, with fi
   await expect(page.getByRole('heading',{name:'Automation history'})).toBeVisible();
   await expect(page.getByLabel('History workspace')).toHaveValue(workspace);
   const first=page.getByRole('button',{name:/INV-41/});
+  await expect(first).toBeVisible();
+  const scan=await new AxeBuilder({page}).include('.collection-records').withRules(['color-contrast']).analyze();
+  expect(scan.violations.map(v=>v.id)).toEqual([]);
   await first.click();
   const dialog=page.getByRole('dialog');
   await expect(dialog).toContainText('start date');

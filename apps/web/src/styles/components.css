@@ -150,6 +150,11 @@
 }
 .segmented button { min-height: 38px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-size: var(--label-size); font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
 .segmented button[aria-checked='true'] { color: var(--on-accent); font-weight: 600; }
+/* Keep the selected tab legible on its own once the sliding layer arrives,
+   even when the tab is scrolled out of view and back. */
+:is(.automation-page, .history-tabs) > .segmented button[aria-checked=true] {
+  background-color:var(--accent); transition:background-color 0s var(--dur-slow);
+}
 @media (pointer: coarse) { .segmented button { min-height: 44px; } }
 
 /* iOS-style switch. The 64 × 28 track sits inside a 44px button. */
