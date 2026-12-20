@@ -581,3 +581,7 @@ Evidence includes 374 Python API tests, 11 repository tests, TypeScript, web bui
 ## 17 December 2026 — Reversals and recipient verification
 
 The independent PR #34 recheck by Codex pr34_review found two additional defects in db7f02fc. Codex corrected stale sandbox recipient or sender readiness after failed lookups and stopped payment acknowledgments after refunds and disputes. Cases failed before each fix. With these changes 380 API tests, 11 group browser cases, TypeScript, Ruff and mypy passed. The independent reviewer accepted gated source integration with these changes. No live dispatch is authorized.
+
+## 20 December 2026 — reject mixed account and mailbox callbacks
+
+Codex on e05211d. Independent reviewer review37 identified fragment mailbox fields, mixed callbacks, invalid code or state, missing browser verifier recovery and recurring notices. Added real fixture verifier and retry-through-logout coverage. Eleven tests failed first. On the stable tree all 56 sign-in, onboarding and mailbox tests passed with a production build and TypeScript. No live exchanges.

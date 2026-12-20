@@ -1,3 +1,4 @@
+import {mailReturnKeys, validReturnCode} from '../account/signInReturn';
 import type {MailProvider} from './mailApi';
 
 /**
@@ -43,7 +44,7 @@ let captured: MailReturn | null = null;
 export function captureMailReturn() {
   const params = new URLSearchParams(window.location.search);
   const provider = params.get('mail_provider');
-  const keys = ['mail_provider', 'mail_code', 'mail_state', 'mail_result'];
+  const keys = mailReturnKeys;
   if (!keys.some(key => params.has(key))) return;
   const url = new URL(window.location.href);
   for (const key of keys) url.searchParams.delete(key);
@@ -53,10 +54,10 @@ export function captureMailReturn() {
   const code = params.get('mail_code');
   const state = params.get('mail_state');
   const pending = takePending(provider);
-  if (keys.some(key => params.getAll(key).length > 1) || (result !== null && code !== null)) {
+  if (keys.some(key => params.getAll(key).length > 1) || (result !== null && (code !== null || state !== null))) {
     captured = {provider, kind:'stale'};
   } else if (result === 'denied' || result === 'failed') captured = {provider, kind: result};
-  else if (!code || !state || !pending) captured = {provider, kind: 'stale'};
+  else if (result !== null || !validReturnCode(code) || !state || !/^[A-Za-z0-9_-]{43}$/.test(state) || !pending) captured = {provider, kind: 'stale'};
   else captured = {provider, kind: 'code', code, state, workspace: pending.workspace, owner: pending.owner};
 }
 

@@ -364,3 +364,7 @@ Codex owns the final CI and merge for PR #34, integrating Settings from #32. The
 ## 17 December 2026 — Reversals and recipient verification
 
 The approved selection must match the latest lookup for its workspace, revision and sandbox. Changes are in GroupCollection, WorkspaceControls and engine.py. Recheck exact-head CI on PR #34. Preserve verified identity, worker grants, device testing and separate rollout approvals.
+
+## 20 December 2026 — reject mixed account and mailbox callbacks
+
+Mail and sign-in callbacks now share the same field names and code constraints. A mailbox return must be in the main query by itself. The auth boot parser runs first and clears ambiguous credentials. Integration with local entry must preserve the verified deletion route and show sign-in recovery even for a callback without an initial hash.

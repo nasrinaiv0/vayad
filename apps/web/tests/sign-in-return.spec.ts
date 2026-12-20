@@ -16,6 +16,14 @@ const cases: Array<[string,string,ParsedSignInReturn]> = [
   ['nested credentials','#signin?access_token=fixture',{kind:'retry',path:'/#signin'}],
   ['ambiguous state','?code=x&state=a&state=b',{kind:'retry',path:'/#signin'}],
   ['duplicate codes','?code=first&code=second',{kind:'retry',path:'/#signin'}],
+  ['whitespace in code','?code=test%20example',{kind:'retry',path:'/#signin'}],
+  ['control in code','?code=a%00b',{kind:'retry',path:'/#signin'}],
+  ['mixed provider result','?code=one&mail_provider=gmail&mail_result=denied',{kind:'retry',path:'/#signin'}],
+  ['mixed return in hash','?code=one#settings/connected?mail_code=two',{kind:'retry',path:'/#signin'}],
+  ['hash mailbox only','#settings/connected?mail_code=two&mail_state=unknown',{kind:'retry',path:'/#signin'}],
+  ['nested mailbox plus query','?mail_provider=gmail&mail_code=one#settings?mail_state=two',{kind:'retry',path:'/#signin'}],
+  ['email token hash','?token_hash=value&type=email',{kind:'retry',path:'/?type=email#signin'}],
+  ['mailbox callback','?mail_provider=gmail&mail_code=one&mail_state=two#settings/connected',{kind:'none'}],
   ['empty code','?code=',{kind:'retry',path:'/#signin'}],
   ['error overrides code','?code=fixture&error=access_denied',{kind:'denied',path:'/#signin'}],
   ['unexpected fragment tokens','#access_token=fixture&refresh_token=fixture&provider_token=fixture',{kind:'retry',path:'/#signin'}],
@@ -51,7 +59,12 @@ test('ambiguous callbacks never start an exchange or retain tokens', async ({pag
     if (new URL(route.request().url()).pathname.endsWith('/token')) requests++;
     return route.fulfill({json:{}});
   });
-  for (const suffix of ['?code=first&code=second', '?code=one#provider_token=private', '#signin?access_token=private']) {
+  await page.route('**/auth/v1/authorize?**', route=>route.fulfill({contentType:'text/html',body:'Provider'}));
+  await page.goto('/#signin');
+  await page.getByRole('button',{name:'Continue with Apple'}).click();
+  await page.waitForURL('**/auth/v1/authorize?**');
+  for (const suffix of ['?code=first&code=second', '?code=one#provider_token=private', '#signin?access_token=private',
+      '?code=one&mail_result=denied', '?code=one#settings/connected?mail_code=two', '#signin?token_hash=private']) {
     await page.goto('/' + suffix);
     await expect(page.getByRole('alert')).toContainText('same browser');
     await expect(page).toHaveURL(/\/#signin$/);
@@ -59,4 +72,16 @@ test('ambiguous callbacks never start an exchange or retain tokens', async ({pag
     expect(requests).toBe(0);
     await page.goto('about:blank');
   }
+  // A real verifier existed throughout the rejected callbacks and remains usable.
+  const exchange=page.waitForRequest('**/auth/v1/token?**');
+  await page.goto('/?code=one-use');
+  expect((await exchange).postDataJSON()).toMatchObject({auth_code:'one-use',code_verifier:expect.any(String)});
+  await expect.poll(() => requests).toBe(1);
+});
+
+test('an email link opened in another browser offers recovery', async ({page}) => {
+  await page.goto('/?code=without-verifier');
+  await expect(page.getByRole('alert')).toContainText('same browser');
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  expect(page.url()).not.toContain('without-verifier');
 });

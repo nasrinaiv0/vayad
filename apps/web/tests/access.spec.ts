@@ -199,3 +199,18 @@ test('setup validates clients, retries without duplicating them, and can continu
   await page.getByRole('button',{name:'Add clients later'}).click();
   await expect(page.getByRole('button',{name:'Use this design'})).toBeVisible();
 });
+
+test('a successful retry and logout do not replay a previous provider denial', async ({page})=>{
+  await auth(page);
+  await page.goto('/?error=access_denied');
+  await expect(page.getByRole('alert')).toContainText('denied or cancelled');
+  await page.getByLabel('Email address').fill(user.email);
+  await page.getByRole('button',{name:'Email me a sign-in code'}).click();
+  await page.getByLabel('Sign-in code').fill('123456');
+  await page.getByText('Skip for now').click();
+  await expect(page.getByText(/denied or cancelled/)).toHaveCount(0);
+  await page.locator('.profile').click();
+  await page.getByRole('button',{name:'Log out'}).click();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await expect(page.getByText(/denied or cancelled/)).toHaveCount(0);
+});

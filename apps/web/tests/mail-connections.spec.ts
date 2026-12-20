@@ -172,6 +172,13 @@ test('ambiguous or unknown mailbox returns leave no credentials or completion', 
   await page.goto('/?mail_provider=gmail&mail_code=a&mail_code=b&mail_state='+state+'#settings/email-gmail');
   await expect(page.getByRole('alert')).toContainText('expired or was opened in another tab');
   expect(page.url()).not.toContain('mail_code');
+  for(const fields of ['mail_code=%20&mail_state='+state, 'mail_code=x&mail_state=bad', 'mail_code=x&mail_state='+state+'&mail_result=unknown']){
+    await page.evaluate(({owner,workspace})=>sessionStorage.setItem('vayad.mail.pending',
+      JSON.stringify({owner,workspace,provider:'gmail',at:Date.now()})),{owner,workspace});
+    await page.goto('/?mail_provider=gmail&'+fields+'#settings/email-gmail');
+    await expect(page.getByRole('alert')).toContainText('expired or was opened in another tab');
+    expect(page.url()).not.toContain('mail_');
+  }
   await page.goto('/?mail_provider=unknown&mail_code=fixture&mail_state=opaque&locale=en#settings/connected');
   await expect(page).toHaveURL(/\?locale=en#settings\/connected$/);
   expect(calls).toBe(0);

@@ -1,10 +1,10 @@
 import {FoxChase} from '../../components/ui/FoxChase';
-import {use, useState} from 'react';
+import {use, useLayoutEffect, useState} from 'react';
 import {Pause, Play} from 'lucide-react';
 import {BrandMark} from '../../components/ui/BrandMark';
 import {SignInForm} from '../account/AccountDialog';
 import {privateStorageConfigured, signInRedirect} from '../account/privateWorkspace';
-import {signInReturnMessage} from '../account/signInReturn';
+import {dismissSignInNotice, pendingSignInNotice} from '../account/signInReturn';
 import {navigate} from '../../lib/router';
 import {useKeyboardInset} from '../../lib/useKeyboardInset';
 import './landing.css';
@@ -14,7 +14,9 @@ export function Landing() {
   const [paused, setPaused] = useState(false);
   // The auth gate already waits for this single startup promise. Include
   // the notice in the first layout instead of moving the form after paint.
-  const notice = signInReturnMessage(use(signInRedirect));
+  const result = use(signInRedirect);
+  const [notice] = useState(() => pendingSignInNotice(result));
+  useLayoutEffect(() => { if (notice) dismissSignInNotice(); }, [notice]);
   useKeyboardInset();
   return <div className="arrival access" data-paused={paused}>
     <div className="access-light" aria-hidden="true"/>
@@ -34,7 +36,7 @@ export function Landing() {
         </div>
         <div className="access-form">
           <h1>Sign in to Vayad</h1>
-          {notice && <p role="alert" className="access-notice">{notice}</p>}
+          {notice && !busy && <p role="alert" className="access-notice">{notice}</p>}
           {privateStorageConfigured ? <SignInForm busy={busy} setBusy={setBusy} onExit={() => navigate({view:'home'}, {replace:true})} onBack={null}/>
             : <p role="status">Sign-in is unavailable in this build. Your workspace is locked.</p>}
         </div>
