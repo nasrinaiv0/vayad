@@ -1884,6 +1884,8 @@ export interface components {
         MatchForecast: {
             /** Digest */
             digest: string;
+            /** Discovery Hold */
+            discovery_hold?: ("missed_date" | "invalid_schedule") | null;
             /**
              * Issue Date
              * Format: date

@@ -8,6 +8,7 @@ from http.client import HTTPException as TransportError
 from http.client import HTTPSConnection
 from typing import Annotated, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import (
@@ -129,6 +130,9 @@ class MatchForecast(SchedulePreview):
     issue_date: date
     payment_status: Literal["unpaid", "partially_paid"]
     reply_observed: bool
+    discovery_hold: Literal["missed_date", "invalid_schedule"] | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+    )
 
 
 class EligibleInvoice(InvoiceBalance):
@@ -151,9 +155,21 @@ class MatchEvidence(InvoiceBalance):
         status: Literal["unpaid", "partially_paid"] = "partially_paid" if self.partly_paid else "unpaid"
         facts = ScenarioFacts(payment_status=status, outstanding_minor=self.outstanding_minor,
                               reply_observed=self.reply_observed, overdue=False, days_past_due=0)
-        result = forecast(rule, self.issue_date, self.due_date, checked, facts)
+        # Discovery never backfills an older cohort. A late *time* on today's
+        # cohort is different: the scheduler still decides each individual run.
+        hold: Literal["missed_date", "invalid_schedule"] | None = None
+        result = None
+        if (self.due_date - checked.astimezone(ZoneInfo(rule.timezone)).date()).days < 3:
+            hold = "missed_date"
+        else:
+            try:
+                result = forecast(rule, self.issue_date, self.due_date, checked, facts)
+            except ValueError:
+                hold = "invalid_schedule"
+        if result is None:
+            result = SchedulePreview(digest=rule.digest(), occurrences=[], simulation=[])
         details = MatchForecast(issue_date=self.issue_date, payment_status=status,
-                                reply_observed=self.reply_observed, **result.model_dump())
+                                reply_observed=self.reply_observed, discovery_hold=hold, **result.model_dump())
         return EligibleInvoice(invoice_id=self.invoice_id, client_id=self.client_id,
                                invoice_number=self.invoice_number, due_date=self.due_date,
                                currency=self.currency, outstanding_minor=self.outstanding_minor,
@@ -193,12 +209,20 @@ def preview_group_collection(
     else:
         # One session-scoped database snapshot for the whole page, even when
         # different invoices for the same client have different reply histories.
+        start = scope.as_of or datetime.now(UTC).astimezone(ZoneInfo(scope.rule.timezone)).date()
+        arguments["p_as_of"] = start.isoformat()
         evidence = read_records(request, "preview_collection_matches", MATCH_EVIDENCE, arguments)
+        previous = scope.after
+        if len(evidence) > scope.limit + 1:
+            raise HTTPException(503, "Unexpected invoice results")
+        for row in evidence:
+            if ((previous is not None and row.invoice_id <= previous)
+                    or (row.due_date - start).days != 3
+                    or (not scope.all_clients and not scope.client_group_ids and row.client_id not in scope.client_ids)):
+                raise HTTPException(503, "Unexpected invoice results")
+            previous = row.invoice_id
         checked = datetime.now(UTC)
-        try:
-            items = [row.preview(scope.rule, checked) for row in evidence[:scope.limit]]
-        except ValueError as exc:
-            raise HTTPException(422, "Check the schedule for the selected dates.") from exc
+        items = [row.preview(scope.rule, checked) for row in evidence[:scope.limit]]
         more = len(evidence) > scope.limit
     return CollectionScopePage(items=items, next_after=items[-1].invoice_id if more else None)
 

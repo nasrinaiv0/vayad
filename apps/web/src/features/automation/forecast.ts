@@ -18,8 +18,12 @@ function agreesWithRule(row:Simulated,step:RuleInput['steps'][number],previous:S
   return step.clauses?.[index]?.then===row.action;
 }
 
+export function isDigest(value:unknown):value is string {
+  return typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
+}
+
 export function isForecast(value:unknown,rule:RuleInput):value is Forecast {
-  if(!isObject(value) || typeof value.digest!=='string'|| !/^[a-f0-9]{64}$/.test(value.digest))return false;
+  if(!isObject(value) || !isDigest(value.digest))return false;
   const {occurrences,simulation}=value;
   if(!isArrayOf(occurrences,(o):o is Forecast['occurrences'][number]=>isObject(o) &&
     isInt(o.step_index) && typeof o.step_name==='string' && typeof o.note==='string' &&

@@ -1,5 +1,6 @@
 import json
 from dataclasses import replace
+from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 import pytest
@@ -7,7 +8,7 @@ from fastapi.testclient import TestClient
 from starlette.datastructures import State
 
 from services.api import auth, collection_api
-from services.api.automation import example_rule, group_collection_rule
+from services.api.automation import Policy, example_rule, group_collection_rule
 from services.api.main import app
 from services.api.payments import create_portal_link
 
@@ -116,6 +117,9 @@ def test_group_preview_uses_verified_workspace_and_returns_a_cursor(
 
 
 def test_match_forecasts_are_computed_from_the_visible_invoices_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = MagicMock()
+    clock.now.return_value = datetime(2027, 1, 16, 17, tzinfo=UTC)
+    monkeypatch.setattr(collection_api, "datetime", clock)
     ws = "13200000-0000-4000-8000-000000000001"
     manager = auth.VerifiedPrincipal(subject="synthetic", workspace=ws, premium=True, role="owner")
     monkeypatch.setattr(auth, "verify", lambda *_: manager)
@@ -156,11 +160,45 @@ def test_match_forecasts_are_computed_from_the_visible_invoices_only(monkeypatch
     for invalid in ({"issue_date": "2028-01-02"}, {"outstanding_minor": 0}, {"reply_observed": None}):
         read.return_value = json.dumps([{**paid, **invalid}]).encode()
         assert client.post(path, json=body).status_code == 503
+    read.return_value = json.dumps([paid]).encode()
+    assert client.post(path, json={**body, "as_of": None}).status_code == 200
+    assert read.call_args.args[2]["p_as_of"] == "2027-01-17"
+    for mismatch in ({"after": paid["invoice_id"]}, {"as_of": "2027-01-16"},
+                     {"all_clients": False, "client_ids": [ws]}):
+        assert client.post(path, json={**body, **mismatch}).status_code == 503
+    for invalid_page in ([replied, paid], [paid, paid], [paid, replied, replied]):
+        read.return_value = json.dumps(invalid_page).encode()
+        assert client.post(path, json={**body, "limit": 1}).status_code == 503
     read.reset_mock()
     for actor in (replace(manager, role="viewer"), replace(manager, premium=False)):
         monkeypatch.setattr(auth, "verify", MagicMock(return_value=actor))
         assert client.post(path, json=body).status_code == 403
     read.assert_not_called()
+
+
+def test_invoice_forecast_tracks_local_discovery_cutoff_and_schedule_review() -> None:
+    row = collection_api.MatchEvidence.model_validate_json(json.dumps({
+        "invoice_id": "13400000-0000-4000-8000-000000000001",
+        "client_id": "13300000-0000-4000-8000-000000000001", "invoice_number": "DUE-1",
+        "issue_date": "2027-01-02", "due_date": "2027-01-20", "currency": "PHP",
+        "outstanding_minor": 1000, "partly_paid": False, "reply_observed": False,
+    }))
+    rule = group_collection_rule()
+    last_minute = datetime(2027, 1, 17, 15, 59, tzinfo=UTC)
+    midnight = datetime(2027, 1, 17, 16, tzinfo=UTC)
+    still_today = row.preview(rule, last_minute).forecast
+    assert still_today and still_today.simulation
+    assert still_today.simulation[0].blocked_by_safety == "missed run"
+    assert still_today.simulation[1].blocked_by_safety is None
+    assert "discovery_hold" not in still_today.model_dump()
+    invalid = rule.model_copy(update={"policy": Policy(min_spacing_hours=96)})
+    for definition, checked, reason in ((rule, midnight, "missed_date"),
+                                         (invalid, last_minute, "invalid_schedule"),
+                                         (invalid, midnight, "missed_date")):
+        held = row.preview(definition, checked).forecast
+        assert held and held.discovery_hold == reason
+        assert held.occurrences == [] and held.simulation == []
+        assert held.digest == definition.digest()
 
 
 @pytest.mark.parametrize("open_item", ["disputed", "payment_pending", "proof_pending"])

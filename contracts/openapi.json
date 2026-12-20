@@ -3122,6 +3122,21 @@
             "title": "Digest",
             "type": "string"
           },
+          "discovery_hold": {
+            "anyOf": [
+              {
+                "enum": [
+                  "missed_date",
+                  "invalid_schedule"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discovery Hold"
+          },
           "issue_date": {
             "format": "date",
             "title": "Issue Date",

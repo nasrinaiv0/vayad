@@ -5,7 +5,7 @@ import {isDraftCurrency} from '../../lib/markets';
 import type {components} from '../../schema';
 import {workspace} from '../../utils/supabase/client';
 import {ACTIONS} from './ruleModel';
-import {isForecast,type Forecast} from './forecast';
+import {isDigest,isForecast,type Forecast} from './forecast';
 
 type Schema = components['schemas'];
 export type Rule = Schema['RuleDefinition-Input'];
@@ -53,11 +53,20 @@ export function candidatePage(rule:Rule,scope:Scope,asOf:string):Guard<Schema['C
     if(detail===undefined)return true;
     if(!isObject(detail) || typeof detail.reply_observed!=='boolean' || row.due_date!==due ||
       (!scope.all_clients && !scope.client_group_ids?.length && !scope.client_ids?.includes(row.client_id)))return false;
+    if(!isDate(detail.issue_date) || detail.issue_date>row.due_date ||
+      (detail.payment_status!=='partially_paid' && detail.payment_status!=='unpaid'))return false;
+    if(detail.discovery_hold!=null)return (detail.discovery_hold==='missed_date' || detail.discovery_hold==='invalid_schedule') &&
+      isDigest(detail.digest) && Array.isArray(detail.occurrences) && detail.occurrences.length===0 &&
+      Array.isArray(detail.simulation) && detail.simulation.length===0;
     const path=detail.reply_observed?'review':'outstanding';
-    return isDate(detail.issue_date) && detail.issue_date<=row.due_date &&
-      (detail.payment_status==='partially_paid'||detail.payment_status==='unpaid') &&
-      isForecast(detail,rule) && detail.simulation[0]?.path===path;
+    return isForecast(detail,rule) && detail.simulation[0]?.path===path;
   });
+}
+
+export function matchLabel({forecast}:TimedMatch) {
+  if(forecast.discovery_hold)return 'Needs review';
+  if(forecast.reply_observed)return 'Reply recorded';
+  return forecast.payment_status==='partially_paid'?'Partly paid':'Unpaid';
 }
 export const isCheckpoints: Guard<Schema['CollectionProfilePage']> = (v):v is Schema['CollectionProfilePage'] =>
   isObject(v) && Array.isArray(v.items) && v.items.length <= 25 &&

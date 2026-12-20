@@ -171,6 +171,7 @@ test('a matched invoice can be inspected and traced without writing or reusing s
 });
 
 test('a selection through a group traces the actual recipient and clears when the page is hidden',async({page})=>{
+  let reason:string|undefined;
   await page.route('**/group-collection/preview',async route=>{
     const {rule}=route.request().postDataJSON();
     const forecast=await (await page.request.post('/api/v1/automation/preview',{data:{
@@ -178,8 +179,9 @@ test('a selection through a group traces the actual recipient and clears when th
       rule,facts:{payment_status:'unpaid',outstanding_minor:3050,overdue:false,days_past_due:0},
     }})).json();
     return route.fulfill({json:{items:[{invoice_id:next,client_id:client,invoice_number:'INV-49',
-      due_date:'2027-01-20',currency:'PHP',outstanding_minor:3050,forecast:{
-        ...forecast,payment_status:'unpaid',issue_date:'2027-01-03',reply_observed:false,
+      due_date:reason?'2020-01-20':'2027-01-20',currency:'PHP',outstanding_minor:3050,forecast:{
+        ...forecast,payment_status:'unpaid',issue_date:reason?'2020-01-03':'2027-01-03',reply_observed:false,
+        ...(reason?{discovery_hold:reason,simulation:[],occurrences:[]}:{}),
       }}],next_after:null}});
   });
   await setup(page,'owner',true);
@@ -199,6 +201,25 @@ test('a selection through a group traces the actual recipient and clears when th
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
   await expect(page.getByText(/INV-49/)).toHaveCount(0);
   await expect(map.getByRole('button',{name:/Wholesale/})).toBeVisible();
+  await page.getByLabel('Check from',{exact:false}).fill('2020-01-17');
+  for(const [hold,explanation] of [['missed_date','start date has passed'],['invalid_schedule','timing and spacing']] as const){
+    reason=hold;
+    await page.getByRole('button',{name:'Preview matches'}).click();
+    await page.getByRole('button',{name:/Preview INV-49.*Needs review/}).click({timeout:5000});
+    await expect(dialog).toContainText(explanation);
+    await expect(dialog).not.toContainText('Would send');
+    await expect(dialog.getByRole('list')).toHaveCount(0);
+    await dialog.getByRole('button',{name:'Show on map'}).click();
+    await expect(map).toHaveAttribute('data-path','review');
+    await expect(map.locator('[data-stage="1"] .map-pulse,[data-stage="2"] .map-pulse')).toHaveCount(0);
+    await expect(map.locator('[data-stage="3"] .map-pulse')).toHaveCount(1);
+    await expect(map.locator('[data-stage="5"] .map-pulse')).toHaveCount(1);
+    await expect(page.getByRole('button',{name:/Exit preview for INV-49/})).toContainText('Needs review');
+  }
+  reason='unexpected';
+  await page.getByRole('button',{name:'Preview matches'}).click();
+  await expect(page.locator('.matches').getByRole('alert')).toBeVisible();
+  await expect(page.getByText(/INV-49/)).toHaveCount(0);
 });
 
 const overview={active_workflows:1,paused_workflows:0,upcoming_jobs:3,due_jobs:0,running_jobs:0,

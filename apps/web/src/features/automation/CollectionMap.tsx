@@ -10,6 +10,7 @@ export type Recipient = {id:string; group:boolean; name:string};
 interface MapProps {
   rule: Rule; scope: Scope; options: Options; busy: boolean;
   matchedClient: string|undefined;
+  held: boolean;
   folders: ()=>void; reminder: (index:number)=>void; clients: (intent:ClientIntent,recipient?:Recipient)=>void;
   decision: ()=>void; testPath: (path:Outcome)=>void;
   results: components['schemas']['SimulatedStep'][]|undefined;
@@ -51,7 +52,7 @@ const outcomes=[
   {path:'outstanding',label:'Still due',hint:'Day 30',icon:MailClock},
 ] as const;
 
-export function CollectionMap({rule,scope,options,busy,matchedClient,folders,reminder,clients,decision,testPath,results}:MapProps) {
+export function CollectionMap({rule,scope,options,busy,matchedClient,held,folders,reminder,clients,decision,testPath,results}:MapProps) {
   const folderIDs=scope.folder_ids??[];
   const folder=scope.all_folders?'All folders':folderIDs.length===1 ?
     options.folders.find(f=>f.id===folderIDs[0])?.name??'1 folder':folderIDs.length?folderIDs.length+' folders':'Invoice folders';
@@ -65,7 +66,7 @@ export function CollectionMap({rule,scope,options,busy,matchedClient,folders,rem
   const shown=viaScope?[viaScope]:selected.slice(0,3);
   if(direct && !shown.includes(direct))shown[2]=direct;
   const columns=shown.length?shown.length+1:3;
-  const path=results?.[0]?.path;
+  const path=held?'review':results?.[0]?.path;
   const timed=(index:number)=>!!results?.some(s=>s.step_index===index && !s.blocked_by_safety);
   const last=results?.find(s=>s.step_index===3);
   const lastHint=last?.blocked_by_safety==='missed run'?'Missed':

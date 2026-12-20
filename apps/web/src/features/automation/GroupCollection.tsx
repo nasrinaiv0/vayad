@@ -10,7 +10,7 @@ import {useWorkspaceData} from '../../lib/workspace';
 import {ACTIONS, describeCondition} from './ruleModel';
 import {ZONES} from './AutomationStudio';
 import {PreviewPanels, SCENARIOS, useWorkflowPreview, type Outcome, type Scenario} from './WorkflowPreview';
-import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, memberships, message, missingChoices,
+import {collectionPath, emptyOptions, emptyScope, isRule, loadOptions, matchLabel, memberships, message, missingChoices,
   type Choice, type Membership, type Options, type Rule, type Scope, type TimedMatch, type Workflow} from './collection';
 import {ClientHistory, SavedWorkflows} from './WorkspaceControls';
 import {InvoiceForecast, Matches} from './Matches';
@@ -134,6 +134,7 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
       <div className="flow-title"><h2>{rule.name}</h2><Badge tone="accent">{!writable?'Read only':member && sandbox?'Sandbox':'Preview only'}</Badge></div>
       {failure && <ErrorState message={failure} onRetry={()=>retry(attempt+1)}/>}
       <CollectionMap rule={rule} scope={scope} options={options} busy={saving} matchedClient={match?.client_id}
+        held={!!match?.forecast.discovery_hold}
         folders={()=>edit({title:'Invoice folders',kind:'folders',icon:FolderOpen,hint:''})}
         reminder={index=>edit(index===0 ? {title:'3 days before',kind:'schedule',icon:CalendarClock,hint:''}:send(index))}
         clients={(clientIntent,recipient)=>edit({title:recipient?.name ?? (clientIntent==='groups'?'Choose groups':clientIntent==='all'?'All clients':'Choose clients'),
@@ -141,7 +142,7 @@ function Editor({template,member,sandbox}:{template:Rule;member:Membership|undef
         decision={()=>edit({title:'Check payment & replies',kind:'decision',icon:GitBranch,hint:''})}
         testPath={testPath} results={match?.forecast.simulation??preview.forecast?.simulation}/>
       {match?<button type="button" className="match-trace" aria-label={'Exit preview for '+match.invoice_number} onClick={clearMatch}>
-        <bdi>{match.invoice_number}</bdi> · {match.forecast.reply_observed?'Reply recorded':match.forecast.payment_status==='partially_paid'?'Partly paid':'Unpaid'} <Icon as={X} size={15}/>
+        <bdi>{match.invoice_number}</bdi> · {matchLabel(match)} <Icon as={X} size={15}/>
       </button>:<p className="map-note" aria-live="polite">{member && dirty && 'Unsaved edits · '}
         {preview.loading?'Checking schedule…':preview.error?'Check the schedule below':preview.test.label+' preview'} · No live messages are sent.</p>
       }

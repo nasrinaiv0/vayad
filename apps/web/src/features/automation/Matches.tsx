@@ -3,7 +3,7 @@ import {CalendarClock, GitBranch} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, Icon} from '../../components/ui/primitives';
 import {formatDate,formatInstant,formatMinor} from '../../lib/format';
-import {candidatePage,collectionPath,completeScope,groupRequest,type Candidate,type Membership,
+import {candidatePage,collectionPath,completeScope,groupRequest,matchLabel,type Candidate,type Membership,
   type Rule,type Scope,type TimedMatch} from './collection';
 import {labelFor} from './ruleModel';
 import {useOperation} from './WorkspaceControls';
@@ -19,6 +19,7 @@ function hasForecast(row:Candidate):row is TimedMatch {
 
 export function InvoiceForecast({row,zone}:{row:TimedMatch;zone:string}) {
   const {forecast}=row;
+  const hold=forecast.discovery_hold;
   return <div className="invoice-forecast">
     <div>
       <p className="field-label">Outstanding · {row.invoice_number}</p>
@@ -26,8 +27,11 @@ export function InvoiceForecast({row,zone}:{row:TimedMatch;zone:string}) {
       <Badge tone={forecast.reply_observed?'warning':'neutral'}>{forecast.payment_status==='partially_paid'?'Partly paid':'Unpaid'}</Badge>
       <p className="fine-print">Issued {formatDate(forecast.issue_date)} · Due {formatDate(row.due_date)}</p>
     </div>
+    {hold && <p className="match-hold">{hold==='missed_date'?
+      'The start date has passed. Review this invoice before following up.':
+      'These reminders can’t run on these dates. Check their timing and spacing.'}</p>}
     {forecast.reply_observed && <p className="match-hold">Reply recorded. Review this invoice before sending another reminder.</p>}
-    <ol className="match-timeline">
+    {!hold && <ol className="match-timeline">
       {forecast.occurrences.map((occurrence,i)=>{
         const result=forecast.simulation[i]!;
         const sends=result.action.startsWith('send_') && !result.blocked_by_safety;
@@ -39,8 +43,8 @@ export function InvoiceForecast({row,zone}:{row:TimedMatch;zone:string}) {
           <Badge tone={sends?'positive':'neutral'}>{sends?'Would send':'No email'}</Badge>
         </li>;
       })}
-    </ol>
-    <p className="fine-print">{zone} · Preview only. Assumes a connected sender and no further changes. Nothing is scheduled.</p>
+    </ol>}
+    <p className="fine-print">{zone} · Preview only. {!hold && 'Assumes a connected sender and no further changes. '}Nothing is scheduled.</p>
   </div>;
 }
 
@@ -74,7 +78,7 @@ export function Matches({member,scope,rule,trace,clear}:{
     {rows?.map(row=>hasForecast(row)?
       <button type="button" key={row.invoice_id} className="matched-invoice" onClick={()=>select(row)} aria-haspopup="dialog">
         <span><strong><span className="visually-hidden">Preview </span>{row.invoice_number}</strong>
-          <small>{row.forecast.reply_observed?'Reply recorded':row.forecast.payment_status==='partially_paid'?'Partly paid':'Unpaid'} · Due {formatDate(row.due_date,'short')}</small>
+          <small>{matchLabel(row)} · Due {formatDate(row.due_date,'short')}</small>
         </span>
         <strong>{formatMinor(row.currency,row.outstanding_minor,{cents:true})}</strong><Icon as={CalendarClock} size={18}/>
       </button>:
