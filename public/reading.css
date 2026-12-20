@@ -193,7 +193,7 @@
   .reader .reader-tabs [aria-current=page]:is(button,a) { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 @media print {
-  .reader-tabs, .reader-index, .reader-end, .reader .reader-action { display: none; }
+  .reader-tabs, .reader-index, .reader-end :is(a,button), .reader .reader-action { display: none; }
   .reader { display: block; }
   .reader .reader-card { break-inside: avoid; }
 }

@@ -66,8 +66,16 @@ export type WorkspaceState =
 export const LOCAL_OWNER = 'local-v1';
 // A random generation marker carries no draft data. Clearing never broadcasts client information.
 export const LOCAL_CLEAR = 'vayad.local-cleared';
+// Reserve exactly the width of a future clear token on the first successful
+// record write, before drafts and images can fill the browser's quota.
+const NEW_LOCAL_SESSION = '00000000-0000-0000-0000-000000000000';
 export function localGeneration() {
-  try { return localStorage.getItem(LOCAL_CLEAR); } catch { return undefined; }
+  try { return localStorage.getItem(LOCAL_CLEAR) ?? NEW_LOCAL_SESSION; } catch { return undefined; }
+}
+export function assertLocalWriter(generation: string | undefined | null) {
+  const marker = localStorage.getItem(LOCAL_CLEAR);
+  if ((marker ?? NEW_LOCAL_SESSION) !== generation) throw new Error('Reopen the local workspace.');
+  if (marker === null) localStorage.setItem(LOCAL_CLEAR, NEW_LOCAL_SESSION);
 }
 
 interface WorkspaceContextValue {

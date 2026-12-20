@@ -45,7 +45,7 @@ export function ClearData({onClear}:{onClear:()=>void}) {
             onClear();
             forgetOnDevice();
           }
-          setMessage(cleared ? 'Device draft cleared and preferences reset.' : 'This browser did not allow Vayad to clear the saved draft.');
+          setMessage(cleared ? 'Device draft cleared and preferences reset.' : 'This browser couldn’t clear all data. Keep your device private. Allow storage or remove Vayad site data in your browser settings.');
           setConfirm(false);
         }}>Clear</button>
       </div>

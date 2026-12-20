@@ -14,7 +14,7 @@
       },
       {
         "heading": "Working without an account",
-        "body": "You can prepare an estimate and browse designs without creating an account. On web and Android, closing Vayad leaves local records on the device. Export anything you need and clear those records before sharing your device. Signing in opens a separate workspace."
+        "body": "You can prepare an estimate and browse designs without creating an account. On the web (including Safari) and Android, closing Vayad leaves local records on the device. Export anything you need and clear those records before sharing your device. Signing in opens a separate workspace."
       },
       {
         "heading": "Drafts and calculations",
@@ -69,7 +69,7 @@
       },
       {
         "heading": "Local mode",
-        "body": "Web and Android keep local drafts, contacts, sender details and preferences in this browser or app. Local estimates stay on your device. Loading Vayad or browsing public designs can still reveal your IP address to the host.\n\nAnyone using this browser can reopen local records. Closing the page or signing in leaves them in place. In local mode, open Settings, then Data & storage and choose Clear data on this device before sharing it. On Apple, a guest draft stays in memory until you end that local session."
+        "body": "The web app (including Safari) and Android keep local drafts, contacts, sender details and preferences in this browser or app. Local estimates stay on your device. Loading Vayad or browsing public designs can still reveal your IP address to the host.\n\nAnyone using this browser can reopen local records. Closing the page or signing in leaves them in place. In local mode, open Settings, then Data & storage and choose Clear data on this device before sharing it. In native Apple versions that offer local mode, the guest draft stays in memory only for that session."
       },
       {
         "heading": "Account and workspace information",
@@ -144,7 +144,7 @@
       },
       {
         "heading": "Local drafts",
-        "body": "On web and Android, local drafts and contacts can remain until you clear local data, your browser removes it or the app is removed. Signing into a separate account does not import or delete a guest draft. Apple guest drafts are temporary and are discarded when you leave the local workspace or the app process ends. Keep downloaded files secure."
+        "body": "On the web (including Safari) and Android, local drafts and contacts can remain until you clear local data, your browser removes it or the app is removed. Signing into a separate account does not import or delete a guest draft. In native Apple versions with local mode, temporary drafts are discarded when you leave the local workspace or the app process ends. Keep downloaded files secure."
       },
       {
         "heading": "Browser and downloaded records",
@@ -193,7 +193,7 @@
       },
       {
         "heading": "Local drafts and files",
-        "body": "On web and Android, open local mode in the same browser or app. Go to Settings, then Data & storage and choose Clear data on this device. If signed in, save your account draft before signing out to reopen local mode. Clearing account data does not clear a separate guest draft.\n\nExit the Apple local workspace to discard its temporary draft. Delete downloaded files separately. Signing out or uninstalling Vayad does not delete your cloud account."
+        "body": "On the web (including Safari) and Android, open local mode in the same browser or app. Go to Settings, then Data & storage and choose Clear data on this device. If signed in, save your account draft before signing out to reopen local mode. Clearing account data does not clear a separate guest draft.\n\nIn native Apple versions with local mode, leave the local workspace to discard its temporary draft. Delete downloaded files separately. Signing out or uninstalling Vayad does not delete your cloud account."
       },
       {
         "heading": "Subscriptions",
@@ -214,7 +214,7 @@
       },
       {
         "heading": "How do I schedule a reminder?",
-        "body": "In Automation, choose a schedule, invoice template and client, then check the email preview. Previews never send mail. A recurring draft, where available, creates a copy for review. Pause a schedule to stop future copies."
+        "body": "With Premium, open Automation and choose a schedule, invoice template and client. Check the email preview. Previews never send mail. A recurring draft, where available, creates a copy for review. Pause a schedule to stop future copies."
       },
       {
         "heading": "Can I issue an invoice or collect a payment?",

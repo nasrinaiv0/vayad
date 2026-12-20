@@ -2,7 +2,7 @@ import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useS
 import type {components} from '../schema';
 import {ApiError, isAbort, isObject} from './api';
 import {localEstimate} from './localEstimate';
-import {LOCAL_CLEAR, LOCAL_OWNER, localGeneration, useWorkspaceData} from './workspace';
+import {LOCAL_CLEAR, LOCAL_OWNER, assertLocalWriter, localGeneration, useWorkspaceData} from './workspace';
 import {usePlanRequest} from './planRequest';
 import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
 import {isDraftLogo} from './draftLogo';
@@ -207,9 +207,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   // storage event when a currency change, file read or pagehide handler tries to write.
   const [generation,setGeneration] = useState(() => owner === LOCAL_OWNER ? localGeneration() : null);
   const assertDeviceSession = useCallback(() => {
-    if (owner === LOCAL_OWNER && (generation === undefined || localStorage.getItem(LOCAL_CLEAR) !== generation)) {
-      throw new Error('Local data changed. Reopen the local workspace.');
-    }
+    if (owner === LOCAL_OWNER) assertLocalWriter(generation);
   }, [generation, owner]);
   const [draft, setDraft] = useState<Draft>(() => restore(owner) ?? blankDraft(prefs.homeCurrency, prefs.paymentTermsDays));
   const [draftSender, setDraftSender] = useState(() => {
@@ -320,22 +318,21 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     } catch { return false; }
   }, [assertDeviceSession, owner]);
   const clearDeviceDraft = useCallback(({homeCurrency, paymentTermsDays}: DraftDefaults) => {
-    window.clearTimeout(timer.current);
-    pending.current = null;
-    const next = blankDraft(homeCurrency, paymentTermsDays);
-    cleared.current = next;
-    setDraft(next);
     try {
       assertDeviceSession();
-      if (owner === LOCAL_OWNER) {
-        const marker = crypto.randomUUID();
-        localStorage.setItem(LOCAL_CLEAR, marker);
-        setGeneration(marker);
-      }
+      const marker = owner === LOCAL_OWNER ? crypto.randomUUID() : null;
+      if (marker) localStorage.setItem(LOCAL_CLEAR, marker);
       localStorage.removeItem(storageKey(owner));
       localStorage.removeItem(senderKey(owner));
       localStorage.removeItem(logoKey(owner));
       localStorage.removeItem(contactsKey(owner));
+      // A failed write must leave the open draft and pending edits intact.
+      window.clearTimeout(timer.current);
+      pending.current = null;
+      if (marker) setGeneration(marker);
+      const next = blankDraft(homeCurrency, paymentTermsDays);
+      cleared.current = next;
+      setDraft(next);
       setDraftSender('');
       setDraftLogo('');
       setSaveState('idle');

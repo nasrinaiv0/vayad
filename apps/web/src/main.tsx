@@ -61,8 +61,12 @@ function Root() {
   // from the sign-in page would otherwise replace the first-run walkthrough.
   const entryPage = local || ['start', 'signin'].includes(parseRoute(hash).view);
   useLayoutEffect(() => {
-    if (user && resolved && entryPage && !localData) navigate({view: 'home'}, {replace: true, local: false});
-  }, [user, resolved, entryPage, localData]);
+    if (user && resolved && entryPage && !localData) {
+      // The public Help Center offers a link that also works before sign-in.
+      // Retain the Templates destination without loading a guest draft.
+      navigate(hash === '#local/templates' ? {view:'templates'} : {view:'home'}, {replace:true, local:false});
+    }
+  }, [user, resolved, entryPage, localData, hash]);
   const [showWelcome, setShowWelcome] = useState(false);
   useEffect(() => {
     if (resolved && !user && !unavailable) setShowWelcome(true);

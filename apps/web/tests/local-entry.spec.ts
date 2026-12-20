@@ -239,3 +239,41 @@ for (const kind of ['draft','draft-sender','contacts'] as const) {
     expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBeNull();
   });
 }
+
+for(const blocked of [false,true]) {
+  test(blocked ? 'a blocked clear leaves the open draft intact' : 'clearing still works when storage has no free capacity',async({page})=>{
+    await page.goto('/#local/invoices/new');
+    await setDetails(page,{client:'Guest studio'});
+    await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toContain('Guest studio');
+    await action(page,'Settings').click();
+    await page.getByRole('button',{name:/Data & storage/i}).click();
+    await page.evaluate(blocked=>{
+      const original=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value){
+        if(key.startsWith('vayad.') && (blocked || (this.getItem(key)?.length ?? 0)<value.length)){
+          throw new DOMException('Quota exceeded','QuotaExceededError');
+        }
+        return original.call(this,key,value);
+      };
+    },blocked);
+    await action(page,'Clear data on this device').click();
+    await page.getByRole('dialog').getByRole('button',{name:'Clear',exact:true}).click();
+    const message=page.getByRole('status').filter({hasText:blocked?/couldn’t clear/:/Device draft cleared/});
+    await expect(message).toBeVisible();
+    await page.evaluate(()=>{location.hash='#local/invoices/new';});
+    if(blocked)await expect(page.locator('.bill-to')).toContainText('Guest studio');
+    else {
+      await page.reload();
+      await expect(page.locator('.bill-to')).toBeVisible();
+      await expect(page.locator('.bill-to')).not.toContainText('Guest studio');
+      expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBeNull();
+    }
+  });
+}
+
+test('a public Help Center link opens templates without requiring an account',async({page})=>{
+  await page.goto('/support');
+  await page.getByRole('link',{name:'Browse templates'}).click();
+  await expect(page).toHaveURL(/#local\/templates$/);
+  await expect(page.locator('.app-header')).toContainText('Local mode');
+});

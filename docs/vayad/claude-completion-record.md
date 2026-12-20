@@ -671,3 +671,7 @@ Independent review identified a stale guest write after clearing. Reproduced imm
 ## 20 December 2026 — Vayad notices and Help Center
 
 Owner confirmed the same officer, DPO mailbox and postal contact as the supplied NasrinAI reference. Use Nasrin Abubakar, dpo@nasrinai.com and the Davao City address alongside support@nasrinai.com. Share version 2026-12-20-review.7 across the policy API, the web reader and five static pages. Rework help, colored tabs, numbered sections, narrow layouts, return navigation, large text and keyboard index. Bundled legal text can be read without a policy API request. Guest region controls do not query the account service. The policies remain review drafts.
+
+## 20 December 2026 — Local storage recovery and motion checks
+
+Codex addressed the independent review of PR #40 at 2d976d3. The first device write reserves space for a clear token. A refused token write preserves the active draft and saved records. Signed-in readers opening the public template shortcut stay in their authorized workspace. Updated the review documents with browser storage and native-session scope, preserved the print version and clarified the subscription requirement for automation. The sign-in test now verifies automatic motion, reduced motion, resumption and address preservation without a play or pause button.

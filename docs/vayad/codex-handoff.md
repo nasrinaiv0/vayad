@@ -454,3 +454,7 @@ TypeScript passed. Browser regressions reproduced the stale writes, revocation a
 ## 20 December 2026 — Vayad notices and Help Center
 
 After detecting and correcting a shared Help import failure and stale locale test, the focused Chromium pass completed with 120 passing cases including both color schemes, local entry, no-script pages, sign-in draft preservation, Back behavior, keyboard navigation, and automated accessibility checks. npm run build and six API settings tests passed. These checks do not establish counsel review, hosted deletion, app-store approval, live mail or tax eligibility.
+
+## 20 December 2026 — Local storage recovery and motion checks
+
+The local production build, six policy service checks and 51 Chromium entry, device and motion checks passed. The prior WebKit sample passed 30 tests before the latest refinements. Recheck the new head in CI and independent review. Approval of NasrinAI’s public contacts does not approve retention, markets, publication or live delivery.

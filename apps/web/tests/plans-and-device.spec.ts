@@ -460,3 +460,15 @@ test('a signed-in local clearing link cannot erase account records or expose loc
   await expect(page.getByRole('navigation',{name:'Primary'})).toBeVisible();
   await expect(page).toHaveURL(/#home$/);
 });
+
+test('a signed-in reader opening the public templates link stays in their own workspace',async({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await expect(page.getByRole('navigation',{name:'Primary'})).toBeVisible();
+  await page.goto('/support');
+  await page.getByRole('link',{name:'Browse templates'}).click();
+  await expect(page).toHaveURL(/#templates$/);
+  await expect(page.getByRole('heading',{name:'Templates',exact:true}).first()).toBeVisible();
+  await expect(page.locator('.app-header')).not.toContainText('Local mode');
+});
