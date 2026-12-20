@@ -21,7 +21,7 @@ from psycopg.types.json import Jsonb
 from pydantic import Field, Strict, TypeAdapter, model_validator
 
 from .auth import Identity
-from .automation import RuleDefinition
+from .automation import RuleDefinition, validate_group_schedule
 from .collection_api import GroupSelection, InputUUID, require_workspace
 from .database import validate_database_url
 from .domain import StrictModel
@@ -40,11 +40,7 @@ class DraftWorkflow(StrictModel):
 
     @model_validator(mode="after")
     def group_occurrences(self) -> Self:
-        schedule = [(s.schedule.anchor, s.schedule.offset_days, s.profile_checkpoint)
-                    for s in self.rule.steps]
-        if schedule != [("due_date", -3, None), ("due_date", 0, None),
-                        ("due_date", 7, 7), ("due_date", 30, 30)]:
-            raise ValueError("Group Collection requires the four due-date occurrences and checkpoints")
+        validate_group_schedule(self.rule)
         return self
 
 

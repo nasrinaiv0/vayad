@@ -112,6 +112,55 @@ def test_group_preview_uses_verified_workspace_and_returns_a_cursor(
     assert sent[1] == "/rest/v1/rpc/preview_collection_scope"
     assert json.loads(sent[2])["p_workspace"] == workspace
     assert sent[3]["Authorization"] == "Bearer synthetic"
+    assert "forecast" not in response.json()["items"][0]
+
+
+def test_match_forecasts_are_computed_from_the_visible_invoices_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    ws = "13200000-0000-4000-8000-000000000001"
+    manager = auth.VerifiedPrincipal(subject="synthetic", workspace=ws, premium=True, role="owner")
+    monkeypatch.setattr(auth, "verify", lambda *_: manager)
+    paid = {"invoice_id": "13400000-0000-4000-8000-000000000001",
+            "client_id": "13300000-0000-4000-8000-000000000001", "invoice_number": "DUE-1",
+            "issue_date": "2027-01-02", "due_date": "2027-01-20", "currency": "PHP",
+            "outstanding_minor": 1000, "partly_paid": True, "reply_observed": False}
+    replied = {**paid, "invoice_id": "13400000-0000-4000-8000-000000000002",
+               "invoice_number": "DUE-2", "partly_paid": False, "reply_observed": True}
+    read = MagicMock(return_value=json.dumps([paid, replied]).encode())
+    monkeypatch.setattr(collection_api, "read_rpc", read)
+    client = TestClient(app, base_url="http://localhost", headers={
+        "Authorization": "Bearer synthetic", "X-Vayad-Workspace": ws,
+    })
+    rule = group_collection_rule()
+    body = {"as_of": "2027-01-17", "all_clients": True, "all_folders": True,
+            "rule": rule.model_dump(mode="json", by_alias=True)}
+    path = "/api/v1/automation/group-collection/preview"
+    response = client.post(path, json=body)
+    assert response.status_code == 200, response.text
+    first, second = response.json()["items"]
+    assert first["forecast"]["payment_status"] == "partially_paid"
+    assert first["forecast"]["issue_date"] == "2027-01-02"
+    assert first["forecast"]["digest"] == rule.digest()
+    assert first["forecast"]["occurrences"][0]["local"] == "2027-01-17T09:00:00+08:00"
+    assert first["forecast"]["occurrences"][3]["local"] == "2027-02-19T09:00:00+08:00"
+    assert [s["path"] for s in first["forecast"]["simulation"]] == ["outstanding"] * 4
+    assert second["forecast"]["reply_observed"] is True
+    assert all(s["path"] == "review" and not s["action"].startswith("send_")
+               and s["profile_checkpoint"] is None for s in second["forecast"]["simulation"])
+    read.assert_called_once()
+    assert read.call_args.args[1] == "preview_collection_matches"
+    assert read.call_args.args[2]["p_workspace"] == ws and "rule" not in read.call_args.args[2]
+    for change in ({"outstanding_minor": 100}, {"reply_observed": False},
+                   {"rule": example_rule().model_dump(mode="json")}):
+        assert client.post(path, json={**body, **change}).status_code == 422
+    read.assert_called_once()
+    for invalid in ({"issue_date": "2028-01-02"}, {"outstanding_minor": 0}, {"reply_observed": None}):
+        read.return_value = json.dumps([{**paid, **invalid}]).encode()
+        assert client.post(path, json=body).status_code == 503
+    read.reset_mock()
+    for actor in (replace(manager, role="viewer"), replace(manager, premium=False)):
+        monkeypatch.setattr(auth, "verify", MagicMock(return_value=actor))
+        assert client.post(path, json=body).status_code == 403
+    read.assert_not_called()
 
 
 @pytest.mark.parametrize("open_item", ["disputed", "payment_pending", "proof_pending"])

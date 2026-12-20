@@ -757,6 +757,16 @@
             "minimum": 1.0,
             "title": "Limit",
             "type": "integer"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleDefinition-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "CollectionScope",
@@ -2047,6 +2057,16 @@
             "title": "Due Date",
             "type": "string"
           },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchForecast"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "invoice_id": {
             "format": "uuid",
             "title": "Invoice Id",
@@ -2057,6 +2077,8 @@
             "type": "string"
           },
           "outstanding_minor": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 99999999999999.0,
             "title": "Outstanding Minor",
             "type": "integer"
           }
@@ -3091,6 +3113,62 @@
           }
         },
         "title": "MarketReview",
+        "type": "object"
+      },
+      "MatchForecast": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "issue_date": {
+            "format": "date",
+            "title": "Issue Date",
+            "type": "string"
+          },
+          "occurrences": {
+            "items": {
+              "$ref": "#/components/schemas/Occurrence"
+            },
+            "title": "Occurrences",
+            "type": "array"
+          },
+          "payment_status": {
+            "enum": [
+              "unpaid",
+              "partially_paid"
+            ],
+            "title": "Payment Status",
+            "type": "string"
+          },
+          "reply_observed": {
+            "title": "Reply Observed",
+            "type": "boolean"
+          },
+          "simulation": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SimulatedStep"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simulation"
+          }
+        },
+        "required": [
+          "digest",
+          "occurrences",
+          "issue_date",
+          "payment_status",
+          "reply_observed"
+        ],
+        "title": "MatchForecast",
         "type": "object"
       },
       "MonthPoint": {

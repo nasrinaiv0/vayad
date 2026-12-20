@@ -19,6 +19,7 @@ from .automation import (
     choose,
     delivery_block,
     missed_run,
+    schedule,
 )
 from .domain import StrictModel
 from .invoicing import is_overdue
@@ -107,6 +108,19 @@ class SimulatedStep(StrictModel):
     blocked_by_safety: str | None
     path: CollectionPath
     profile_checkpoint: Literal[7, 30] | None
+
+
+class SchedulePreview(StrictModel):
+    digest: str
+    occurrences: list[Occurrence]
+    simulation: list[SimulatedStep] | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+def forecast(rule: RuleDefinition, issue: date, due: date, approved: datetime,
+             facts: ScenarioFacts | None) -> SchedulePreview:
+    occurrences = schedule(rule, issue_date=issue, due_date=due, approved_at=approved)
+    simulation = simulate_steps(rule, facts, occurrences=occurrences, due=due, approved_at=approved) if facts else None
+    return SchedulePreview(digest=rule.digest(), occurrences=occurrences, simulation=simulation)
 
 
 def simulate_steps(

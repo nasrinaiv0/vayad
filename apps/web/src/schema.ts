@@ -981,6 +981,7 @@ export interface components {
              * @default 25
              */
             limit: number;
+            rule?: components["schemas"]["RuleDefinition-Input"] | null;
         };
         /** CollectionScopePage */
         CollectionScopePage: {
@@ -1444,6 +1445,7 @@ export interface components {
              * Format: date
              */
             due_date: string;
+            forecast?: components["schemas"]["MatchForecast"] | null;
             /**
              * Invoice Id
              * Format: uuid
@@ -1877,6 +1879,27 @@ export interface components {
              * @constant
              */
             tax_issuance: false;
+        };
+        /** MatchForecast */
+        MatchForecast: {
+            /** Digest */
+            digest: string;
+            /**
+             * Issue Date
+             * Format: date
+             */
+            issue_date: string;
+            /** Occurrences */
+            occurrences: components["schemas"]["Occurrence"][];
+            /**
+             * Payment Status
+             * @enum {string}
+             */
+            payment_status: "unpaid" | "partially_paid";
+            /** Reply Observed */
+            reply_observed: boolean;
+            /** Simulation */
+            simulation?: components["schemas"]["SimulatedStep"][] | null;
         };
         /** MonthPoint */
         MonthPoint: {
