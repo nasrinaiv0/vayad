@@ -1,0 +1,126 @@
+"""Synthetic release checks only. Never contacts Vercel or the repository."""
+import json
+import unittest
+from unittest.mock import patch
+
+from tools.release_check import Blocked, check_head, check_status, verify_target
+
+SHA = "a" * 40
+PREVIEW = "vayad-123abc456-nasrinai-inc.vercel.app"
+
+
+class ReleaseChecks(unittest.TestCase):
+    def setUp(self):
+        self.caps = dict(mode="draft-only", verified_identity=True, ai_assistant=True,
+                         issuance=False, payments_live=False, email_live=False, demo_fixtures=False,
+                         voice_input=False, document_scan=False, premium_designs=False,
+                         complete_drafts_configured=False, draft_privacy_configured=False,
+                         personal_summary_configured=False, group_collection_sandbox_configured=False,
+                         payment_portal_sandbox=False, mail_connections_configured=False)
+        self.data = {
+            "health": dict(status="ok", mode="draft-only"),
+            "capabilities": self.caps,
+            "settings/status": dict(capabilities=self.caps.copy(), automation_mode="preview-only",
+                                    providers=[dict(id=name, connection_available=False,
+                                                    kind="email" if name in ("gmail","outlook") else "payment")
+                                               for name in ("gmail","outlook","maya","paymongo")]),
+        }
+
+    def test_consistent_locked_deployment(self):
+        check_status(self.data)
+        verify_target("preview", PREVIEW)
+        verify_target("production", "vayad.nasrinai.com")
+
+    def test_reject_mixed_or_unsafe_flags(self):
+        for key, value in (("issuance",True), ("premium_designs",True), ("verified_identity",False),
+                           ("payments_live",0), ("demo_fixtures",True), ("mail_connections_configured",True)):
+            with self.subTest(key=key):
+                altered = json.loads(json.dumps(self.data))
+                altered["capabilities"][key] = altered["settings/status"]["capabilities"][key] = value
+                with self.assertRaises(Blocked):
+                    check_status(altered)
+        self.data["settings/status"]["capabilities"]["ai_assistant"] = False
+        with self.assertRaises(Blocked):
+            check_status(self.data)
+
+    def test_no_alias_or_external_preview(self):
+        for value in ("vayad.nasrinai.com", PREVIEW+".invalid", "user@"+PREVIEW,
+                      "vayad-git-main-nasrinai-inc.vercel.app", "127.0.0.1"):
+            with self.assertRaises(Blocked):
+                verify_target("preview",value)
+
+    @patch("tools.release_check.http.client.HTTPSConnection")
+    @patch("tools.release_check.git")
+    def test_remote_main_must_be_current_and_clean(self, git, connection):
+        response = connection.return_value.getresponse.return_value
+        response.status = 200
+        response.headers.get_content_type.return_value = "application/json"
+        response.read.return_value = json.dumps({"ref": "refs/heads/main", "object": {
+            "type": "commit", "sha": SHA}}).encode()
+        git.side_effect = [SHA, "", SHA+"\trefs/heads/main"]
+        check_head(SHA)
+        connection.assert_called_once_with("api.github.com", timeout=10)
+        args, kwargs = connection.return_value.request.call_args
+        self.assertEqual(args, ("GET", "/repos/nasrinaiv0/vayad/git/ref/heads/main"))
+        self.assertNotIn("Authorization", kwargs["headers"])
+        self.assertEqual(git.call_count, 2)
+        for status, ref, kind, revision in ((302, "main", "commit", SHA), (200, "other", "commit", SHA),
+                                            (200, "main", "tag", SHA), (200, "main", "commit", "b"*40)):
+            response.status = status
+            response.read.return_value = json.dumps({"ref": "refs/heads/"+ref, "object": {
+                "type": kind, "sha": revision}}).encode()
+            git.side_effect = [SHA, ""]
+            with self.assertRaises(Blocked):
+                check_head(SHA)
+        connection.reset_mock()
+        for values in (["b"*40], [SHA," M file"]):
+            git.side_effect = values
+            with self.assertRaises(Blocked):
+                check_head(SHA)
+        connection.assert_not_called()
+
+    def test_reject_contradictory_or_incomplete_settings(self):
+        for case in ("extra", "missing", "wrong", "connected", "duplicate", "nonboolean"):
+            data = json.loads(json.dumps(self.data))
+            settings = data["settings/status"]
+            provider = settings["providers"][0]
+            if case == "extra":
+                settings["email_live"] = True
+            elif case == "missing":
+                del provider["kind"]
+            elif case == "wrong":
+                provider["kind"] = "payment"
+            elif case == "connected":
+                provider["connected"] = True
+            elif case == "nonboolean":
+                provider["connection_available"] = 0
+            else:
+                settings["providers"].append(provider)
+            with self.subTest(case=case), self.assertRaises(Blocked):
+                check_status(data)
+
+    @patch("tools.release_check.http.client.HTTPSConnection")
+    def test_reject_duplicate_json_keys_and_nonfinite_values(self, connection):
+        from tools.release_check import fetch
+        response = connection.return_value.getresponse.return_value
+        response.headers.get_content_type.return_value = "application/json"
+        response.status = 200
+        response.getheader.side_effect = {"X-Vayad-Revision":SHA, "Cache-Control":"no-store"}.get
+        for payload in (b'{"issuance":true,"issuance":false}', b'{"v":{"id":"a","id":"b"}}', b'{"v":NaN}'):
+            response.read.return_value = payload
+            with self.subTest(payload=payload), self.assertRaises(Blocked):
+                fetch(PREVIEW, "capabilities", SHA)
+
+    @patch("tools.release_check.http.client.HTTPSConnection")
+    def test_redirects_missing_sha_and_oversize_responses_are_rejected(self, connection):
+        from tools.release_check import fetch
+        response = connection.return_value.getresponse.return_value
+        response.headers.get_content_type.return_value = "application/json"
+        response.read.return_value = b"{}"
+        for status, revision, body in ((302,SHA,b"{}"), (200,"b"*40,b"{}"), (200,SHA,b" " * 32769)):
+            response.status = status
+            response.getheader.side_effect = {"X-Vayad-Revision":revision,"Cache-Control":"no-store"}.get
+            response.read.return_value = body
+            with self.assertRaises(Blocked):
+                fetch(PREVIEW, "health", SHA)
+        self.assertEqual(connection.return_value.request.call_count, 3)
