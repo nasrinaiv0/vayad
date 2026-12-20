@@ -270,7 +270,7 @@ async function openWorkflow(page:Page,initial:'active'|'draft'='active') {
       if(command.action==='activate')record.active_revision=record.revision;
       return route.fulfill({json:record});
     }
-    return route.fulfill({json:{...record,rule,connection_id:connection,scope:{all_folders:true,all_clients:false,client_ids:[client]}}});
+    return route.fulfill({json:{...record,rule,connection_id:connection,scope:{all_folders:true,all_clients:false,client_ids:[client],client_group_ids:initial==='draft'?[workspace]:[]}}});
   });
   await setup(page,'owner',true);
   await page.getByLabel('Saved workflow').selectOption(owner);
@@ -322,7 +322,8 @@ test('approval requires the current forecast, then checks the exact revision ret
   await page.setViewportSize({width:320,height:640});
   await approve.click();
   const sheet=page.getByRole('dialog');
-  await expect(sheet).toContainText('Haven Coffee');
+  await expect(sheet.locator('.approval-scope dt').filter({hasText:/^Clients$/}).locator('+ dd')).toHaveText('Haven Coffee');
+  await expect(sheet.locator('.approval-scope dt').filter({hasText:/^Client groups$/}).locator('+ dd')).toHaveText('Wholesale');
   await expect(sheet).toContainText('Asia/Manila');
   await expect(sheet).toContainText('Up to 3 emails per invoice');
   const steps=sheet.getByRole('list',{name:'Reminder schedule'}).getByRole('listitem');
@@ -350,9 +351,9 @@ test('History separates actual collection records from recurring drafts, with fi
   const cursor='9007199254740993';
   const record={id:cursor,recorded_at:'2026-12-20T04:30:00Z',revision:2,workflow_name:'Retainers',
     timezone:'Asia/Manila',invoice_number:'INV-41',status:'held',hold:'missed_date',steps:[]};
-  const active={...record,id:'9007199254740992',invoice_number:'INV-45',hold:null,status:'active',
+  const active={...record,id:'9007199254740992',invoice_number:'INV-45',workflow_name:'   ',hold:null,status:'active',
     steps:['provider_accepted','retry_scheduled','scheduled','scheduled'].map((state,i)=>({
-      step_index:i,name:'Reminder '+(i+1),run_at:'2026-12-2'+i+'T05:30:00Z',state,
+      step_index:i,name:i===0?'   ':'Reminder '+(i+1),run_at:'2026-12-2'+i+'T05:30:00Z',state,
       retry_at:i===1?'2026-12-21T06:00:00Z':null,
     }))};
   let invalid=false;
@@ -385,6 +386,8 @@ test('History separates actual collection records from recurring drafts, with fi
   await dialog.getByRole('button',{name:'Close'}).click();
   await page.getByRole('button',{name:'Older collections'}).click();
   await page.getByRole('button',{name:/INV-45/}).click();
+  await expect(dialog).toContainText('Untitled workflow · v2');
+  await expect(dialog.getByRole('listitem').first()).toContainText('Step 1');
   await expect(dialog).toContainText('Accepted');
   await expect(dialog).toContainText('14:00');
   await expect(dialog).not.toContainText('Delivered');
@@ -636,3 +639,26 @@ for(const failure of [401,403]) {
     await expect(page.getByRole('button',{name:'More invoices'})).toHaveCount(0);
   });
 }
+
+test('denied workflow control also clears the invoice selected on the map',async({page})=>{
+  await page.clock.setFixedTime(new Date('2027-01-17T02:00:00Z'));
+  const {controls}=await openWorkflow(page);
+  await page.route('**/group-collection/preview',route=>route.fulfill({json:{items:[{
+    invoice_id:next,client_id:client,invoice_number:'INV-PRIVATE',due_date:'2027-01-20',
+    currency:'PHP',outstanding_minor:125050,forecast:{
+      issue_date:'2027-01-01',payment_status:'unpaid',reply_observed:false,digest:'a'.repeat(64),
+      discovery_hold:'missed_date',simulation:[],occurrences:[],
+    }}],next_after:next}}));
+  await page.route('**/workflows/*/control',route=>route.fulfill({status:403,json:{}}));
+  await page.getByRole('button',{name:'Preview matches'}).click();
+  await page.getByRole('button',{name:/Preview INV-PRIVATE/}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'Show on map'}).click();
+  await expect(page.locator('.match-trace')).toContainText('INV-PRIVATE');
+  await controls.getByRole('button',{name:'Pause',exact:true}).click();
+  await dialog.getByRole('button',{name:'Confirm pause'}).click();
+  await expect(page.getByRole('alert').filter({hasText:/role and workspace/})).toBeVisible();
+  await expect(page.getByText(/INV-PRIVATE/)).toHaveCount(0);
+  await expect(page.locator('.match-trace,.match-balance')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'More invoices'})).toHaveCount(0);
+});

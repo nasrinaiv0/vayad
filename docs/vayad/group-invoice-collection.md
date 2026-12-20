@@ -202,7 +202,16 @@ The routes below share the prefix /api/v1/automation/group-collection/workflows.
 | GET /overview | GroupOverview. Counts come from workflow, ledger and queue records in the current workspace. Upcoming, due, running, failed, dead-letter, review and unknown jobs remain separate. Discovery holds have their own count. |
 | GET /{workflow_id} | GroupWorkflow includes the latest saved configuration, its revision and the separately active revision. |
 | PUT /{workflow_id} | Send DraftWorkflow with expected_revision, the existing RuleDefinition, selected scope and an optional workspace connection. Use revision 0 and a new UUID to create or duplicate. Use the latest saved revision to rename or edit. |
-| POST /{workflow_id}/control | Send GroupCommand with a command UUID, expected revision and status, and activate, pause, resume or stop. Return GroupState. Reuse a command UUID only for an exact retry. |
+| POST /{workflow_id}/control | Send GroupCommand with command_id (UUID), expected_revision, expected_status, expected_active_revision and action (activate, pause, resume or stop). Return GroupState. Reuse a command UUID only for an exact retry. |
+
+Send the approved revision exactly as read, including explicit JSON null for
+a draft. The saved revision alone cannot identify the currently running rule.
+Deploy this contract and the updated controls together before granting access.
+Clients that omit the field receive 422, including on pause and stop. Refresh
+the client and review the current state before retrying. A stale approval
+returns 409. Keep a pending command ID only when retrying the same request.
+Every new revision needs a nonblank workflow name and step names. Historical
+approvals remain readable with fallback labels.
 
 An edit creates an immutable revision. Activating a new revision affects future
 enrollment. Earlier assignments retain their approved scope and rule. Group pause

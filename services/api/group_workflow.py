@@ -41,6 +41,10 @@ class DraftWorkflow(StrictModel):
 
     @model_validator(mode="after")
     def group_occurrences(self) -> Self:
+        # Older approvals may contain blank labels. Preserve their evidence and
+        # digest, but require recognizable names for every new revision.
+        if not self.rule.name.strip() or any(not step.name.strip() for step in self.rule.steps):
+            raise ValueError("Name the workflow and each reminder")
         validate_group_schedule(self.rule)
         return self
 

@@ -135,7 +135,7 @@ function Editor({template,member,sandbox,businesses,switchBusiness}:{
   const send = (i:number):Node => {
     const step = rule.steps[i]!;
     const action = step.clauses?.[0]?.then ?? step.otherwise;
-    return {title:step.name,kind:'send',index:i,icon:Mail,
+    return {title:step.name.trim() || 'Step '+(i+1),kind:'send',index:i,icon:Mail,
       hint:timing[i]+' · '+step.schedule.local_time+' · '+ACTIONS.find(a=>a.value===action)?.label};
   };
   const testPath = (path:Outcome) => {
@@ -155,7 +155,7 @@ function Editor({template,member,sandbox,businesses,switchBusiness}:{
             {businesses.map(b=><option key={b.id} value={b.id}>{b.name}{b.manage?'':' · Read only'}</option>)}
           </select>
         </label>}
-        <h2 className={!businesses.length?'':rule.name===template.name && !savedSelection?'visually-hidden':'map-name'}>{rule.name}</h2>
+        <h2 className={!businesses.length?'':rule.name===template.name && !savedSelection?'visually-hidden':'map-name'}>{rule.name.trim() || 'Untitled workflow'}</h2>
         <Badge tone="accent">{!writable?'Read only':member && sandbox?'Sandbox':'Preview only'}</Badge>
       </div>
       {failure && <ErrorState message={failure} onRetry={()=>retry(attempt+1)}/>}
@@ -190,7 +190,7 @@ function Editor({template,member,sandbox,businesses,switchBusiness}:{
       </section>
       {member?.manage && <MailPrompt member={member}/>}
       {member?.manage && sandbox && <SavedWorkflows optionsReady={optionsReady} options={options} forecastReady={!!preview.forecast}
-        onBusy={setSaving} member={member} draft={draft} dirty={dirty} load={load}/>}
+        onBusy={setSaving} expire={expire} member={member} draft={draft} dirty={dirty} load={load}/>}
       {member?.manage && <Matches member={member} scope={scope} rule={rule} epoch={matchEpoch}
         key={[savedSelection?.id,savedSelection?.revision,rule.timezone].join('/')}
         trace={trace} clear={clearMatch}/>}

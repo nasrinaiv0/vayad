@@ -23,17 +23,19 @@ export const holdText:Record<NonNullable<Entry['hold']>,string>={
 export const stepNeedsReview=(step:Step)=>['failed','unknown','bounced','dead_letter','review'].includes(step.state);
 export const needsReview=(entry:Entry)=>entry.hold!==null || entry.steps.some(stepNeedsReview);
 
-const label=(v:unknown)=>typeof v==='string' && v.trim().length>0;
+// The service accepts legacy space-only names. Do not discard the other
+// records on the page or change the approved rule to substitute a label.
+const name=(v:unknown)=>typeof v==='string' && v.length>0 && Array.from(v).length<=80;
 const cursor=(v:unknown):v is string=>typeof v==='string' && /^[1-9]\d{0,18}$/.test(v) && BigInt(v)<=9223372036854775807n;
 const instant=(v:unknown)=>typeof v==='string' && /(?:Z|[+-]\d\d:\d\d)$/.test(v) && Number.isFinite(Date.parse(v));
 function isStep(s:unknown):s is Step {
-  return isObject(s) && isInt(s.step_index) && s.step_index>=0 && s.step_index<4 && label(s.name) &&
+  return isObject(s) && isInt(s.step_index) && s.step_index>=0 && s.step_index<4 && name(s.name) &&
     typeof s.state==='string' && Object.hasOwn(stepLabel,s.state) && instant(s.run_at) &&
     (s.state==='retry_scheduled'?instant(s.retry_at):s.retry_at===null);
 }
 function isEntry(row:unknown):row is Entry {
-  if(!isObject(row) || !cursor(row.id) || !instant(row.recorded_at) || !label(row.invoice_number) ||
-    !label(row.workflow_name) || !isInt(row.revision) || row.revision<1 || row.revision>1_000_001 ||
+  if(!isObject(row) || !cursor(row.id) || !instant(row.recorded_at) || typeof row.invoice_number!=='string' || !row.invoice_number.trim() ||
+    !name(row.workflow_name) || !isInt(row.revision) || row.revision<1 || row.revision>1_000_001 ||
     typeof row.timezone!=='string' || typeof row.status!=='string' || !Object.hasOwn(statusLabel,row.status) ||
     !isArrayOf(row.steps,isStep))return false;
   try { new Intl.DateTimeFormat('en',{timeZone:row.timezone}); } catch { return false; }

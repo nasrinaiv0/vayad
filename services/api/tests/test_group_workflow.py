@@ -76,6 +76,17 @@ def test_save_uses_verified_scope_and_canonical_definition(monkeypatch: pytest.M
                             WORKFLOW, 0)
     assert arguments[7] == rule.digest()
 
+@pytest.mark.parametrize("blank", ["workflow", "step"])
+def test_blank_names_cannot_be_saved_as_new_revisions(monkeypatch: pytest.MonkeyPatch, blank: str) -> None:
+    db = sandbox_database(monkeypatch)
+    rule = group_collection_rule("UTC").model_dump(mode="json", by_alias=True)
+    target = rule if blank == "workflow" else rule["steps"][0]
+    target["name"] = "  "
+    body = {"expected_revision": 0, "rule": rule, "scope": SCOPE}
+    assert client_with_claims().put(f"{PATH}/{WORKFLOW}", json=body).status_code == 422
+    db.execute.assert_not_called()
+
+
 def test_group_put_rejects_large_or_non_json_bodies_before_authentication() -> None:
     client = TestClient(app, base_url="http://localhost")
     url = f"{PATH}/{WORKFLOW}"
