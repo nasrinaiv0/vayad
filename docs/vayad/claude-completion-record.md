@@ -651,3 +651,7 @@ Codex combined #37 f60322c with cba58d1. First web CI showed 358 passes and thre
 ## 20 December 2026 — integrate the verified account, export and readiness checks
 
 Codex combined #35, #36, #37, #38 and #39 with the local entry work. Reproduced a Free account reaching sender setup before an export. The browser test declines setup as a new user would. Both clean and restored CI databases now run the release query with the drift cases from #36. The earlier local database rehearsal passed those cases. A focused run of 39 browser tests passed including public links, verification, Free export and keyboard navigation.
+
+## 20 December 2026 — compact Settings and business details
+
+Codex combined secondary navigation under Profile & plan, Automation & AI, and Privacy & security. The six local entries have no account controls. Free privacy tools remain accessible. Policy links stay visible on the index and support page. Sender name works locally and payment availability has a single source. A layout test reproduced clipped categories at 375 px before the sizing change. Four new browser cases now pass with 53 existing cases covering compact views, axe, keyboard, plans, providers, export and related routes. TypeScript passed. Reviewed runtime captures at phone and desktop widths.

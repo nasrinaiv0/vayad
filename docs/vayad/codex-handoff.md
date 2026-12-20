@@ -434,3 +434,7 @@ The account callback parser precedes mailbox capture at module initialization. O
 ## 20 December 2026 — integrate the verified account, export and readiness checks
 
 Keep first-run sender setup optional. Verified Free accounts retain the personal records download in Data & storage and Privacy & security. These checks run on synthetic records. The hosted database and signed distribution still require separate verification and approval.
+
+## 20 December 2026 — compact Settings and business details
+
+Settings search and old routes retain nested destinations. Use #settings/plan for plan details and #settings/methods for payment providers. Public policy text is under review. No changes to issuance, subscription entitlements or live sends. Additional visual and privacy validation continues before acceptance.

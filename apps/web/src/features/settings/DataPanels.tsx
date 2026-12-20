@@ -111,7 +111,7 @@ export function DeviceExport({owner}: {owner: string}) {
     {error && <p role="alert">Device data could not be read.</p>}</section>;
 }
 
-export function PersonalExport({user, onSignIn, onOpen}: {user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
+export function PersonalExport({user, onSignIn, onOpen, inPrivacy}: {inPrivacy?: boolean; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
   const {capabilities} = useWorkspaceData();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -170,7 +170,7 @@ export function PersonalExport({user, onSignIn, onOpen}: {user: User | null; onS
       {busy && <button type="button" className="button secondary" onClick={() => {
         pending.current?.abort(); setBusy(false); setMessage('Download cancelled.');
       }}>Cancel download</button>}
-      <button type="button" className="button secondary" disabled={busy} onClick={() => onOpen({view: 'settings', section: 'privacy'})}>Request additional data</button></div>
+      {!inPrivacy && <button type="button" className="button secondary" disabled={busy} onClick={() => onOpen({view: 'settings', section: 'privacy'})}>Request additional data</button>}</div>
     <p role="status" className="field-hint">{message}</p>
   </section>;
 }

@@ -14,7 +14,7 @@ export function useSubscription(): boolean {
 }
 
 const paidSettings = new Set([
-  'automation','automation-history','recurring','history','reminders','ai','ai-share','business','design',
+  'routines','automation','automation-history','recurring','history','reminders','ai','ai-share','business','design',
   'sync','backup','connected','email-gmail','email-outlook','branding','report','help','contact','status',
   'methods','email-notify','archive',
 ]);
