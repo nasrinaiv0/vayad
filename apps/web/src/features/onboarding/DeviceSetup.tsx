@@ -6,6 +6,7 @@ import {currencies} from '../../lib/markets';
 import {PAYMENT_TERMS, usePreferences} from '../../lib/preferences';
 import {blankDraft, useDraft} from '../../lib/draft';
 import {StepGuide} from './StepGuide';
+import {SetupProgress} from '../account/SignInCelebration';
 import {StepHeading} from './steps';
 import './onboarding.css';
 
@@ -34,7 +35,7 @@ export function DeviceSetup({onClose, onStart}:{onClose:()=>void;onStart:()=>voi
   return <section className="onboarding device-setup" data-step={step} aria-labelledby="onboarding-title">
     <div className="ob-bar">
       <button type="button" className="icon-button settings-back" aria-label={index?'Back':'Close'} onClick={()=>index?setIndex(index-1):onClose()}><Icon as={index?ChevronLeft:X} size={23}/></button>
-      <ol className="onboarding-steps" aria-label={'Step '+Math.min(index+1,3)+' of 3'}>{steps.slice(0,-1).map((s,i)=><li key={s} className={i<=index?'done':''}/>)}</ol>
+      <SetupProgress step={Math.min(index+1,3)} count={3}/>
       {!index && <button type="button" className="ob-skip" onClick={onClose}>Skip for now</button>}
     </div>
     <FoxChase key={step==='ready'?'fox-ready':'fox-setup'} moment="setup"/>

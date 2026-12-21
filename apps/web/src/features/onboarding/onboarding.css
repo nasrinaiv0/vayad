@@ -15,7 +15,16 @@
   display: flex; align-items: center; gap: var(--space-3); width: min(100%, calc(var(--measure) + 2 * var(--gutter))); margin-inline: auto;
   padding: max(var(--space-2), env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) var(--space-1) calc(max(var(--gutter), env(safe-area-inset-left)) - 10px);
 }
-.onboarding-steps { min-width: 0; display: flex; gap: 6px; flex: 1; justify-content: center; margin: 0; padding: 0; list-style: none; }
+.ob-progress { display: grid; align-items: center; grid-template-columns: minmax(0,1fr); flex: 1; min-width: 0; }
+.ob-progress > * { grid-area: 1 / 1; }
+.ob-progress:has(.signin-celebration:not(.leaving)) .onboarding-steps { opacity: 0; }
+.ob-progress .signin-celebration { position: static; padding: 0; }
+.ob-progress .signin-celebration-card {
+  padding: 0; gap: 5px; background: none; box-shadow: none; font-size: .8125rem; line-height: 1.15;
+  text-align: center; text-wrap: balance;
+}
+.ob-progress .otp-done { flex: none; height: 18px; width: 18px; }
+.onboarding-steps { min-width: 0; display: flex; gap: 6px; justify-content: center; margin: 0; padding: 0; list-style: none; }
 .onboarding-steps li { width: 22px; height: 4px; border-radius: var(--radius-pill); background: var(--hairline-strong); transition: background-color var(--dur) var(--ease-out); }
 .onboarding-steps li.done { background: var(--text); }
 :root[data-theme='dark'] .onboarding-steps li.done { background: var(--accent); }

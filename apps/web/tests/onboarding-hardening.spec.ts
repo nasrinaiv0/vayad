@@ -229,13 +229,16 @@ test('the code step auto-submits, accepts a pasted code, and celebrates before c
   try {
     await expect(page.locator('.otp-cell.filled')).toHaveCount(6);
     await expect(page.locator('.otp-step [role=status]')).toHaveText('Signing you in…');
-    await expect(code).toHaveJSProperty('readOnly', true);
+    // A read-only code stays available for review while verification is pending.
+    await expect(code).toHaveAttribute('readonly');
+    await expect(code).toBeEnabled();
+    await expect(code).not.toBeEditable();
     await expect(page.getByRole('button', {name: 'Use a different email'})).toBeDisabled();
     await expect(page.getByRole('button', {name: /^Resend code/})).toBeDisabled();
   } finally {
     completeVerification();
   }
-  // The session starts and the app remounts for the account; the success moment plays at the root.
+  // The confirmation follows the account into the setup header if setup opens.
   const celebration = page.locator('.signin-celebration');
   await expect(celebration).toContainText("You're signed in");
   await expect(page.getByRole('dialog')).toHaveCount(0, {timeout: 3000});

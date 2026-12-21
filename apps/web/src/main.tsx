@@ -20,7 +20,7 @@ import {Boot} from './features/intro/Intro';
 import {Landing} from './features/landing/Landing';
 import {signOut, useWorkspaceIdentity} from './features/account/privateWorkspace';
 import {AuthenticatorChallenge} from './features/account/AuthenticatorChallenge';
-import {SignInCelebration} from './features/account/SignInCelebration';
+import {SignInFeedback} from './features/account/SignInCelebration';
 import type {WorkspaceChoice} from './features/account/AccountDialog';
 import {clearDraft, demoDraftOwner, DraftProvider} from './lib/draft';
 import {clearProfile, ProfileProvider} from './lib/profile';
@@ -145,10 +145,11 @@ function Root() {
   const owner = user?.id ?? 'guest';
   return <WorkspaceDataProvider key={owner} owner={user?.id ?? null}>
     <DeviceGate owner={owner} hasCurrentSession={identity.hasCurrentSession}>
-      {user && showWelcome && <SignInCelebration/>}
-      <ToastProvider><WeatherProvider>
-        <AccountWorkspace key={owner} owner={owner} user={user} identityResolved={resolved}/>
-      </WeatherProvider></ToastProvider>
+      <SignInFeedback active={!!user && showWelcome}>
+        <ToastProvider><WeatherProvider>
+          <AccountWorkspace key={owner} owner={owner} user={user} identityResolved={resolved}/>
+        </WeatherProvider></ToastProvider>
+      </SignInFeedback>
     </DeviceGate>
   </WorkspaceDataProvider>;
 }

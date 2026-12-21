@@ -4,6 +4,54 @@ import AxeBuilder from '@axe-core/playwright';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
 
+for(const paid of [false,true]) {
+  test((paid?'Paid':'Free')+' setup keeps the sign-in confirmation clear of Close and Skip',async({page})=>{
+    await page.clock.install();
+    const {login}=await prepare(page,paid);
+    await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+1000));
+    await login();
+    // Let the lazy setup route replace its fallback before the confirmation expires.
+    await expect(page.locator('.signin-celebration')).toBeVisible();
+    const bar=page.locator('.ob-bar');
+    await expect.poll(async()=>{
+      await page.clock.runFor(100);
+      return bar.isVisible();
+    },{intervals:[100,150,250,500]}).toBe(true);
+    await expect(bar.getByRole('button',{name:'Skip for now'})).toBeVisible();
+    const status=bar.getByRole('status').filter({hasText:/signed in/i});
+    const progress=bar.getByRole('list',{name:/Step 1 of/});
+    await expect(status).toBeVisible();
+    await expect(progress).toHaveCSS('opacity','0');
+    await page.evaluate(()=>document.fonts.ready);
+    for(const [width,height] of [[390,844],[768,1024],[320,568]] as const) {
+      await page.setViewportSize({width,height});
+      await page.evaluate(size=>document.documentElement.dataset.textSize=size,width===320?'larger':'normal');
+      const layout=await bar.evaluate(el=>{
+        const [close,skip]=Array.from(el.querySelectorAll('button'),b=>b.getBoundingClientRect());
+        const message=el.querySelector('.signin-celebration-card')!.getBoundingClientRect();
+        return {
+          clear:!!close && !!skip && close.right<=message.left && message.right<=skip.left,
+          fits:el.scrollWidth<=el.clientWidth+1,
+        };
+      });
+      expect(layout).toEqual({clear:true,fits:true});
+      await expect(page.locator('.fox-chase:visible')).toHaveCount(1);
+    }
+    const skip=bar.getByRole('button',{name:'Skip for now'});
+    if(!paid) {
+      const position=await skip.boundingBox();
+      await page.clock.runFor(1500);
+      await expect(status).toHaveCount(0);
+      await expect(progress).toHaveCSS('opacity','1');
+      expect(await skip.boundingBox()).toEqual(position);
+    }
+    // In the paid case skip immediately, before the timer can dismiss the message.
+    await skip.click();
+    await expect(bar).toHaveCount(0);
+    await expect(page.getByRole('status').filter({hasText:/signed in/i})).toHaveCount(0);
+  });
+}
+
 test('Free offers a personal walkthrough and blocks every paid workspace directly',async ({page})=>{
   const {requests,login}=await prepare(page);
   await login();

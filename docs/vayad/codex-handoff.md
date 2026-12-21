@@ -2,6 +2,8 @@
 
 ## 21 December 2026 — resume development
 
+The setup header now owns the sign-in confirmation while it is visible. Keep the single timer and single fox when editing either walkthrough. The independent reviewer caught a replay after an immediate Skip. Test both an early exit and the return of progress without moving buttons. Retain #43’s newer account recovery at `93922e9` and #44’s currency precision fix at `6710c1a` in the next integration rehearsal.
+
 Start with the [current handoff](continue.md) and [change map](change-map.md). #42 is merged. #43 requires an account before drafting. #44 adds a signed-in Apple reminder preview. Codex should next verify the provider return in an authorized test build and rehearse both drafts on devices. Review [the evidence and remaining limits](verification-2026-12-21.md) before using older instructions.
 
 ## 20 December 2026 — source and database verification
