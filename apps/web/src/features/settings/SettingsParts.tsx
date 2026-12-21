@@ -1,7 +1,8 @@
 import {requiresSubscription, useSubscription} from '../../lib/entitlement';
 import type {ReactNode} from 'react';
 import {Badge, Icon, Segmented, Toggle, type IconType} from '../../components/ui/primitives';
-import {ChevronRight} from 'lucide-react';
+import type {Route} from '../../lib/router';
+import {PANEL_TITLE, policies} from './settingsCatalog';
 
 /** Which store a setting lives in, so people know whether it follows them to another device. */
 export type Scope = 'device' | 'account' | 'workspace';
@@ -59,6 +60,12 @@ export function LinkRow({icon, title, sub, onClick}: {icon: IconType; title: str
   return <li className="grouped-row-wrap"><button type="button" className="grouped-row" onClick={onClick}>
     <span className="grouped-icon"><Icon as={icon} size={19}/></span>
     <span className="grouped-label">{title}{sub && <small>{sub}</small>}</span>
-    <Icon as={ChevronRight} size={16}/>
   </button></li>;
+}
+
+export function PolicyLinks({onOpen}: {onOpen: (route: Route) => void}) {
+  return <nav className="policy-links" aria-label="Legal">
+    {policies.map(section => <button type="button" key={section}
+      onClick={() => onOpen({view:'settings', section})}>{PANEL_TITLE[section]}</button>)}
+  </nav>;
 }

@@ -82,6 +82,7 @@ jobs:
             sql "$db" supabase/proposals/settings-session-assurance.sql
             sql "$db" supabase/tests/subscription-access.sql
             sql "$db" supabase/tests/personal-records-export.sql
+            sudo -u postgres bash supabase/tests/draft-release-check.sh "$db"
           done
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -v runner="$(id -un)" <<'SQL'
           select format('create role %I login', :'runner')

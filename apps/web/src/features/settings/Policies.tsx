@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
+import {documents, ReadingTitle, ReadingBody} from '../../components/ui/Reading';
 import {Dialog} from '../../components/ui/Dialog';
 import './policies.css';
 import {Badge, ErrorState} from '../../components/ui/primitives';
@@ -7,14 +8,7 @@ import type {components} from '../../schema';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 export type PolicyId = 'terms-of-service' | 'privacy-policy' | 'retention';
-type PolicyDraft = components['schemas']['PolicyDraft'];
 type Market = components['schemas']['MarketReview'];
-
-function isPolicy(value: unknown): value is PolicyDraft {
-  return isObject(value) && typeof value.title === 'string' && typeof value.version === 'string' &&
-    value.status === 'review-draft' && Array.isArray(value.sections) &&
-    value.sections.every(section => isObject(section) && typeof section.heading === 'string' && typeof section.body === 'string');
-}
 
 function isMarket(value: unknown): value is Market {
   return isObject(value) && value.region === 'PH' && value.name === 'Philippines' && value.stage === 'under-review' &&
@@ -48,45 +42,55 @@ export function Markets() {
   </section>)}<p className="fine-print">Drafts are available for review. Tax issuance and payment collection require market approval.</p></div>;
 }
 
-export function Policy({id}: {id: PolicyId}) {
+const labels = {'terms-of-service': 'Terms', 'privacy-policy': 'Privacy', retention: 'Retention'} as const;
+const ids = Object.keys(labels) as PolicyId[];
+
+/** Use the same bundled copy as the public pages. Opening a policy never needs a session or an API. */
+export function Policy({id, onSelect}: {id: PolicyId; onSelect: (next: PolicyId) => void}) {
   const indexTitle = useRef<HTMLElement>(null);
-  const {state, retry} = useContent('/api/v1/settings/policies/' + id, isPolicy);
-  if (state.failed) return <ErrorState message="This policy draft could not be loaded." onRetry={retry}/>;
-  if (!state.data) return <PanelSkeleton label="Loading policy draft" rows={5}/>;
-  return <article className="card panel-card policy-reader" aria-label={state.data.title}>
-    <div className="policy-version">
-      <Badge>Draft for review</Badge>
-      <p className="fine-print">Version {state.data.version}. Pending approval.</p>
-    </div>
-    <details className="policy-index"><summary ref={indexTitle}>On this page</summary>
-      {state.data.sections.map((section, index) => <button type="button" key={index} onClick={() => {
+  const doc = documents[id];
+  return <article className="reader policy-reader" aria-label={doc.title}>
+    <ReadingTitle title={doc.title}/>
+    <nav className="reader-tabs" aria-label="Policy documents">
+      {ids.map(next => <button key={next} type="button" aria-current={id===next?'page':undefined}
+        onClick={event => {
+          if (next === id) return;
+          event.currentTarget.closest('.settings-scroll, .sheet-content')?.scrollTo(0, 0);
+          onSelect(next);
+        }}>{labels[next]}</button>)}
+    </nav>
+    <details className="reader-index policy-index" key={id}><summary ref={indexTitle}>On this page</summary>
+      {doc.sections.map((section, index) => <button type="button" key={index} onClick={() => {
         const heading = document.getElementById(id + '-section-' + index);
         heading?.focus({preventScroll: true});
         heading?.scrollIntoView({block: 'start'});
       }}>{section.heading}</button>)}
     </details>
-    {state.data.sections.map((section,index) => <section key={section.heading} className="panel-card"><h2 id={id + '-section-' + index} tabIndex={-1}>{section.heading}</h2><p>{section.body}</p></section>)}
-    <button className="link-button" type="button" onClick={() => {
-      indexTitle.current?.focus({preventScroll: true});
-      indexTitle.current?.scrollIntoView({block: 'start'});
-    }}>Back to contents</button>
+    {doc.sections.map((section,index) => <section className="reader-card" key={section.heading}>
+      <h2 id={id + '-section-' + index} tabIndex={-1}><span className="reader-number" aria-hidden="true">{index+1}.</span> {section.heading}</h2>
+      <ReadingBody body={section.body}/>
+    </section>)}
+    <div className="reader-end">
+      <p>Version {doc.version}. Pending approval.</p>
+      <a href="/delete-account">Account deletion</a>
+      <button type="button" onClick={() => {
+        indexTitle.current?.focus({preventScroll: true});
+        indexTitle.current?.scrollIntoView({block: 'start'});
+      }}>Back to contents</button>
+    </div>
   </article>;
 }
-
-const documents: Record<PolicyId, string> = {
-  'terms-of-service': 'Terms of Service', 'privacy-policy': 'Privacy Policy', retention: 'Data retention policy',
-};
 
 /** Open the same versioned document without leaving the sign-in or code step. */
 export function PolicyLinks({compact = false}: {compact?: boolean}) {
   const [selected, select] = useState<PolicyId | null>(null);
   return <>
     <nav className="policy-links" aria-label="Legal">
-      {(Object.keys(documents) as PolicyId[]).filter(id => !compact || id !== 'retention').map(id =>
-        <button key={id} type="button" aria-haspopup="dialog" onClick={() => select(id)}>{documents[id]}</button>)}
+      {ids.filter(id => !compact || id !== 'retention').map(id =>
+        <button key={id} type="button" aria-haspopup="dialog" onClick={() => select(id)}>{documents[id].title}</button>)}
     </nav>
-    {selected && <Dialog open title={documents[selected]} onClose={() => select(null)} size="lg">
-      <Policy key={selected} id={selected}/>
+    {selected && <Dialog open title={documents[selected].title} onClose={() => select(null)} size="lg">
+      <Policy id={selected} onSelect={select}/>
     </Dialog>}
   </>;
 }

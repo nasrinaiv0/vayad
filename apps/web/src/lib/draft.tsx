@@ -1,6 +1,8 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import type {components} from '../schema';
 import {ApiError, isAbort, isObject} from './api';
+import {localEstimate} from './localEstimate';
+import {LOCAL_CLEAR, LOCAL_OWNER, assertLocalWriter, localGeneration, useWorkspaceData} from './workspace';
 import {usePlanRequest} from './planRequest';
 import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
 import {isDraftLogo} from './draftLogo';
@@ -145,14 +147,18 @@ export function parseDraft(value: unknown): Draft | null {
 /** Payment terms as printed and shown: 0 days is due on receipt. */
 export const termsLabel = (days: number) => days === 0 ? 'Due on receipt' : 'Net ' + days + ' days';
 
-/** Device keys that belong to this account: preferences plus its own draft, never another
- * account's draft left on a shared browser. */
-export function deviceKeysFor(owner: string): string[] {
-  try {
-    return ['vayad.appearance', 'vayad.preferences', storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), profileKey(owner)].filter(key => localStorage.getItem(key) !== null);
-  } catch {
-    return [];
+/**
+ * Snapshot only this workspace and shared display preferences. Propagate read failures so the
+ * export never presents an inaccessible store as an empty backup.
+ */
+export function deviceRecordsFor(owner: string, openDraft?: Draft): Record<string, string> {
+  const records: Record<string, string> = {};
+  for (const key of ['vayad.appearance', 'vayad.preferences', storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), profileKey(owner)]) {
+    const value = localStorage.getItem(key);
+    if (value !== null) records[key] = value;
   }
+  if (openDraft) records[storageKey(owner)] = JSON.stringify(openDraft);
+  return records;
 }
 
 /** Removes one account's draft, e.g. on sign-out on a shared device. */
@@ -176,6 +182,7 @@ interface DraftContextValue {
   draft: Draft;
   dirty: boolean;
   saveState: SaveState;
+  assertDeviceSession: () => void;
   update: (patch: Partial<Omit<Draft, 'lines'>>) => void;
   updateLine: (id: number, patch: Partial<Omit<DraftLine, 'id'>>) => void;
   addLine: () => number;
@@ -197,6 +204,12 @@ const DraftContext = createContext<DraftContextValue | null>(null);
 
 export function DraftProvider({owner, children}: {owner: string; children: ReactNode}) {
   const [prefs] = usePreferences();
+  // Capture before restoring any records. A clear in another tab may not have delivered its
+  // storage event when a currency change, file read or pagehide handler tries to write.
+  const [generation,setGeneration] = useState(() => owner === LOCAL_OWNER ? localGeneration() : null);
+  const assertDeviceSession = useCallback(() => {
+    if (owner === LOCAL_OWNER) assertLocalWriter(generation);
+  }, [generation, owner]);
   const [draft, setDraft] = useState<Draft>(() => restore(owner) ?? blankDraft(prefs.homeCurrency, prefs.paymentTermsDays));
   const [draftSender, setDraftSender] = useState(() => {
     try { return cleanSender(localStorage.getItem(senderKey(owner)) ?? ''); } catch { return ''; }
@@ -223,12 +236,13 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     if (!write) return;
     pending.current = null;
     try {
+      assertDeviceSession();
       localStorage.setItem(storageKey(write.owner), JSON.stringify(write.draft));
       setSaveState('saved');
     } catch {
       setSaveState('unavailable');
     }
-  }, []);
+  }, [assertDeviceSession]);
   useEffect(() => {
     if (draft === initial.current || draft === cleared.current) return undefined;
     pending.current = {owner, draft};
@@ -268,6 +282,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     pending.current = null;
     setDraft(next);
     try {
+      assertDeviceSession();
       localStorage.setItem(storageKey(owner), JSON.stringify(next));
       cleared.current = next;
       setSaveState('saved');
@@ -276,7 +291,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       setSaveState('unavailable');
       return false;
     }
-  }, [owner]);
+  }, [assertDeviceSession, owner]);
   const forgetCurrentDraft = useCallback(() => {
     window.clearTimeout(timer.current);
     pending.current = null;
@@ -284,6 +299,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     cleared.current = next;
     setDraft(next);
     try {
+      assertDeviceSession();
       localStorage.removeItem(storageKey(owner));
       setSaveState('idle');
       return true;
@@ -291,27 +307,33 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       setSaveState('unavailable');
       return false;
     }
-  }, [owner, prefs.homeCurrency, prefs.paymentTermsDays]);
+  }, [assertDeviceSession, owner, prefs.homeCurrency, prefs.paymentTermsDays]);
   const saveDraftSender = useCallback((value: string) => {
     const sender = cleanSender(value);
     try {
+      assertDeviceSession();
       if (sender) localStorage.setItem(senderKey(owner), sender);
       else localStorage.removeItem(senderKey(owner));
       setDraftSender(sender);
       return true;
     } catch { return false; }
-  }, [owner]);
+  }, [assertDeviceSession, owner]);
   const clearDeviceDraft = useCallback(({homeCurrency, paymentTermsDays}: DraftDefaults) => {
-    window.clearTimeout(timer.current);
-    pending.current = null;
-    const next = blankDraft(homeCurrency, paymentTermsDays);
-    cleared.current = next;
-    setDraft(next);
     try {
+      assertDeviceSession();
+      const marker = owner === LOCAL_OWNER ? crypto.randomUUID() : null;
+      if (marker) localStorage.setItem(LOCAL_CLEAR, marker);
       localStorage.removeItem(storageKey(owner));
       localStorage.removeItem(senderKey(owner));
       localStorage.removeItem(logoKey(owner));
       localStorage.removeItem(contactsKey(owner));
+      // A failed write must leave the open draft and pending edits intact.
+      window.clearTimeout(timer.current);
+      pending.current = null;
+      if (marker) setGeneration(marker);
+      const next = blankDraft(homeCurrency, paymentTermsDays);
+      cleared.current = next;
+      setDraft(next);
       setDraftSender('');
       setDraftLogo('');
       setSaveState('idle');
@@ -320,21 +342,22 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       setSaveState('unavailable');
       return false;
     }
-  }, [owner]);
+  }, [assertDeviceSession, owner]);
   const saveDraftLogo = useCallback((value: string) => {
     if (value && !isDraftLogo(value)) return false;
     try {
+      assertDeviceSession();
       if (value) localStorage.setItem(logoKey(owner), value);
       else localStorage.removeItem(logoKey(owner));
       setDraftLogo(value);
       return true;
     } catch { return false; }
-  }, [owner]);
+  }, [assertDeviceSession, owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
     draft, dirty: isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, replace, remember, forgetCurrentDraft, reset,
-    clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo,
-  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, replace, remember, forgetCurrentDraft, reset, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
+    assertDeviceSession, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo,
+  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, replace, remember, forgetCurrentDraft, reset, assertDeviceSession, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 
@@ -382,15 +405,25 @@ export function draftPayload(draft: Draft) {
   };
 }
 
-/** Totals are always computed by the Python API; the browser never does financial math. */
+/** Authenticated workspaces always require the API, including after failures. */
 export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => void} {
   const request = usePlanRequest();
-  const [state, setState] = useState<TotalsState>({status: 'loading'});
+  const {local} = useWorkspaceData();
+  const [answer, setAnswer] = useState<{payload:string; state:TotalsState}>();
   const [attempt, setAttempt] = useState(0);
-  const payload = useMemo(() => JSON.stringify(draftPayload(draft)), [draft]);
+  const input = useMemo(() => draftPayload(draft), [draft]);
+  const payload = JSON.stringify(input);
+  const guest=useMemo<TotalsState|null>(() => {
+    if (!local) return null;
+    const totals=localEstimate(input,currencyDigits(input.currency));
+    return totals ? {status:'ready',totals} :
+      {status:'invalid',message:'Check quantities, currency precision, discounts and tax rates.'};
+  },[input,local]);
 
   useEffect(() => {
+    if (local) return;
     const controller = new AbortController();
+    const setState=(state:TotalsState)=>setAnswer({payload,state});
     setState({status: 'loading'});
     const body: unknown = JSON.parse(payload);
     const count = draft.lines.length;
@@ -408,7 +441,9 @@ export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => 
     }, 300);
     return () => { window.clearTimeout(timer); controller.abort(); };
     // `payload` captures every input that affects totals.
-  }, [payload, attempt, request]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [payload, attempt, request, local]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // An old response cannot authorize review of newly edited values, even for one paint.
+  const state:TotalsState=guest ?? (answer?.payload===payload ? answer.state : {status:'loading'});
   return {state, retry: useCallback(() => setAttempt(n => n + 1), [])};
 }

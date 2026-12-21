@@ -17,7 +17,7 @@ const deviceInstructions = {
   sender:'Enter your name for the invoice, then tap Continue.',
   currency:'Choose your usual currency and tap Continue.',
   terms:'Select when payment is due, then tap Finish setup.',
-  ready:'Setup complete. Tap Start invoicing. After reviewing the draft, choose Download draft PDF.',
+  ready:'Setup complete. Tap Start invoicing. Add a client and items to review your draft.',
 };
 
 /** Read only fixed instructions. Names, addresses and payment fields never enter speech synthesis. */

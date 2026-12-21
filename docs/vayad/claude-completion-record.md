@@ -612,6 +612,10 @@ Independent Codex review sessions access_branch_review and pr34_review identifie
 
 Evidence includes 374 Python API tests, 11 repository tests, TypeScript, web build, Ruff, mypy, contract regeneration, pose checks and Swift syntax. Swift decoded the current service collection in an isolated Foundation harness. Disposable PostgreSQL 17 passed the three plan and archive suites on a clean database and restored synthetic 019. Freshly upgraded worker RPCs passed concurrent discovery, command replay, manager reassignment, folder changes and lifecycle checks. Hosted data, store signing, real mail and deployment are outside this checkpoint. See the PR for the exact head and CI status.
 
+## 17 December 2026 — Welcome and local draft integration
+
+Codex implemented the three-action landing screen, responsive header, animated invoice and paper plane, pause control and guest navigation in apps/web. The change uses the approved fox, isolates browser drafts under a local owner and keeps the private workspace behind authentication. TypeScript and 43 targeted browser cases passed on the pre-integration base c2cdfdd. No private references are included.
+
 ## 17 December 2026 — Reversals and recipient verification
 
 The independent PR #34 recheck by Codex pr34_review found two additional defects in db7f02fc. Codex corrected stale sandbox recipient or sender readiness after failed lookups and stopped payment acknowledgments after refunds and disputes. Cases failed before each fix. With these changes 380 API tests, 11 group browser cases, TypeScript, Ruff and mypy passed. The independent reviewer accepted gated source integration with these changes. No live dispatch is authorized.
@@ -632,6 +636,50 @@ Codex on e05211d. Independent reviewer review37 identified fragment mailbox fiel
 
 The independent follow-up on fd30284 verified callback cleanup and found a stale alert when a new code was requested. Reproduced before the fix. The form now clears its old notice when the next attempt starts. The accessibility screenshot captures the settled frame. All 56 related browser tests and TypeScript passed.
 
+## 17 December 2026 — Local-only estimate and storage checks
+
+Codex integrated the reviewed PR #34 follow-up ca15a96. Account calculations still use the verified service. Signed-out local mode maintains a separate device draft and renders a provisional, display-only estimate. It cannot authorize a save, generate a PDF, issue an invoice, send mail or collect money. The Python contract test compares the BigInt presentation to Decimal output across all 165 supported currency precisions, including invalid and inclusive-tax inputs. Device exports and deletion are scoped by owner. A generation marker clears other local tabs and invalidates pending saves. Local Settings omit account actions. TypeScript, the calculation contract test and 44 browser cases passed.
+
+## 20 December 2026 — privacy and deletion entry
+
+Codex on 4e0d93b with main 6814b31. One versioned policy source in contracts/policies serves the API and accessible public pages for privacy, terms, retention, deletion and support. NasrinAI and support@nasrinai.com were supplied by the owner. The policies remain drafts. Public deletion verifies an existing account and MFA separately from plans and invoice access, then requires a second confirmation. Leaving a deletion request returns to Settings without onboarding. Tests first reproduced an interruption by profile setup and a block during a plan outage. 27 Chromium tests, five policy and guest API tests, mypy, Ruff, TypeScript and the build passed. Codex will integrate the pending callback review and check all three browser engines.
+
+## 20 December 2026 — integrated recovery and local entry
+
+Codex combined #37 f60322c with cba58d1. First web CI showed 358 passes and three return-path or sign-in failures. Keep the signed-out home and direct sign-in distinct. Deletion redirects stay in the verified deletion path even on link failure. Preserve email entry when a visitor opens policy details. Check the three failures, authenticated PKCE, confirmation and browser recovery again before acceptance.
+
+## 20 December 2026 — integrate the verified account, export and readiness checks
+
+Codex combined #35, #36, #37, #38 and #39 with the local entry work. Reproduced a Free account reaching sender setup before an export. The browser test declines setup as a new user would. Both clean and restored CI databases now run the release query with the drift cases from #36. The earlier local database rehearsal passed those cases. A focused run of 39 browser tests passed including public links, verification, Free export and keyboard navigation.
+
+## 20 December 2026 — compact Settings and business details
+
+Codex combined secondary navigation under Profile & plan, Automation & AI, and Privacy & security. The six local entries have no account controls. Free privacy tools remain accessible. Policy links stay visible on the index and support page. Sender name works locally and payment availability has a single source. A layout test reproduced clipped categories at 375 px before the sizing change. Four new browser cases now pass with 53 existing cases covering compact views, axe, keyboard, plans, providers, export and related routes. TypeScript passed. Reviewed runtime captures at phone and desktop widths.
+
+## 20 December 2026 — automatic decorative motion
+
+Codex removed play and pause buttons from the entry, sign-in background and the Three.js itinerary. Repeated motion follows the OS and app accessibility preferences. Hidden tabs and offscreen flight still suspend work. Mascot loops and plan lighting now repeat while present. Task feedback and real schedule controls keep their original meaning. No standalone video assets were present. Five new control checks failed before the change. The revised tests verify automatic motion, a full cycle, all four stops and static reduced motion.
+
+## 20 December 2026 — readable Settings, storage and provider states
+
+Codex put exports first, removed example buttons and repeated rows, clarified weather disclosure, shortened format notes and made the help shortcut focus support. Explicitly reject duplicate, misclassified and incomplete provider metadata, and refuse empty exports when reading storage fails. Six browser cases failed before correction. All six passed alongside 101 other checks including assisted keyboard access, the old mailbox navigation path and portal availability. TypeScript passed.
+
+## 20 December 2026 — Respect device clearing and privacy choices
+
+Independent review identified a stale guest write after clearing. Reproduced immediate draft, sender and contact restores with the storage event withheld. Capture a clear marker before restoration, check each immediate and pending write, and invalidate older writers before removing records. Guard signed-in clearing links, provide a non-destructive return from account deletion, show email-only recovery instructions and match the spoken and visual device setup to guest capabilities. Stop weather refresh on permission loss, or take one reading where permission monitoring is unavailable.
+
+## 20 December 2026 — Vayad notices and Help Center
+
+Owner confirmed the same officer, DPO mailbox and postal contact as the supplied NasrinAI reference. Use Nasrin Abubakar, dpo@nasrinai.com and the Davao City address alongside support@nasrinai.com. Share version 2026-12-20-review.7 across the policy API, the web reader and five static pages. Rework help, colored tabs, numbered sections, narrow layouts, return navigation, large text and keyboard index. Bundled legal text can be read without a policy API request. Guest region controls do not query the account service. The policies remain review drafts.
+
+## 20 December 2026 — Local storage recovery and motion checks
+
+Codex addressed the independent review of PR #40 at 2d976d3. The first device write reserves space for a clear token. A refused token write preserves the active draft and saved records. Signed-in readers opening the public template shortcut stay in their authorized workspace. Updated the review documents with browser storage and native-session scope, preserved the print version and clarified the subscription requirement for automation. The sign-in test now verifies automatic motion, reduced motion, resumption and address preservation without a play or pause button.
+
+## 20 December 2026 — Browser clearing and current exports
+
+Codex addressed the second independent review of PR #40. The workspace reserves a unique session token before restoring the first guest record. Losing that token invalidates previous writers even if the browser clears all site data. Export checks the open session before and after reading records and includes the open draft while saving or when the last storage write failed.
+
 ## 20 December 2026 — Bind sandbox commands to the reviewed approval
 
 Codex addressed the separate review of ee0fb2e. Track the reviewed active revision as well as the saved version. Stop, resume and pause now roll back if a concurrent approval replaced that revision. Preview and worker share branch evaluation for missing delivery facts. Invoice previews flag ambiguity, keep one comparison date and clear invoice details after loss of access. The command schema and the bounded preview size changed together. Show precise group thresholds and recipient checks, keep scenario choices keyboard reachable and restore the upload focus ring. Existing SQL bytes are unchanged.
@@ -639,3 +687,7 @@ Codex addressed the separate review of ee0fb2e. Track the reviewed active revisi
 ## 20 December 2026 — Revoked access, recipient review and legacy names
 
 Codex addressed the independent review of a345e68 on PR #41. Workflow requests expire invoice matches and map traces on denied access. The approval sheet separates named clients from groups and explains changing membership. Blank historical names use fallback labels without modifying signed-off rules. Only new revisions require nonblank names. The group API guide covers required expected_active_revision, null draft state and coordinated server and client rollout.
+
+## 20 December 2026 — Integrate collection history into Settings
+
+Codex integrated main 61352ff (PR #41) into PR #40 following independent source reviews of c009697 and f502c73. Preserve the compact Connected Accounts props, manager-only lazy collection history, the draft history fallback and both change records. Regenerated the API and TypeScript without drift. The hosted release preflight and synthetic checks cover both new collection migration proposals.

@@ -1,17 +1,19 @@
 .policy-links { display: flex; flex-wrap: wrap; gap: 0 18px; justify-content: center; }
-.policy-links button, .policy-index button {
+.policy-links button {
   color: var(--text-2); background: none; padding: 0; border: 0; min-height: 44px;
   font-weight: 650; font-size: .8375rem; text-decoration: underline; text-underline-offset: 4px;
 }
-.policy-links button:hover, .policy-index button:hover { color: var(--text); }
-.policy-reader { line-height: 1.68; gap: 1.4rem; overflow-wrap: anywhere; }
-.policy-version { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
-.policy-reader h2 { scroll-margin-block-start: 8px; font-weight: var(--weight-heading); }
-.policy-reader .link-button { justify-self: start; min-height: var(--control); }
-.policy-reader .policy-index button { padding-block: 8px; max-width: 100%; }
-.policy-reader section { gap: .4rem; }
-.policy-reader section p { color: var(--text-2); max-width: 66ch; }
-.policy-index { padding-block: 4px; }
-.policy-index summary { cursor: pointer; font-weight: var(--weight-action); padding: 10px 0; }
-.policy-index button { display: block; text-align: start; }
+.policy-links button:hover { color: var(--text); }
 .signin .policy-links { margin-block-start: -10px; }
+.full-screen .settings:has(.reader) { max-width: 44rem; }
+.full-screen .settings:has(.reader) .back-header,
+.sheet:has(.policy-reader) :is(.sheet-head,.sheet-content) {
+  background: transparent; color: var(--reader-ink); border: 0;
+}
+.full-screen .settings:has(.reader) .settings-back { color: var(--reader-ink); }
+.sheet:has(.policy-reader) { background: var(--reader-bg); }
+.sheet:has(.policy-reader) .sheet-body { grid-template-rows: auto minmax(0,1fr); max-height: min(88dvh,900px); }
+.sheet:has(.policy-reader) .sheet-content { overflow-y: auto; overscroll-behavior: contain; padding: 4px; margin: -4px; }
+.help .reader .search-field { background: var(--reader-paper); color: var(--reader-muted); }
+.help .reader .search-field input { color: var(--reader-ink); }
+.help .reader .search-field input::placeholder { color: var(--reader-muted); }

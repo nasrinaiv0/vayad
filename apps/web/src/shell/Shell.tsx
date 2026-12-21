@@ -17,17 +17,29 @@ export interface Identity {
   synced: boolean;
 }
 
-export function Header({identity, onAccount, onSearch, onSettings}: {identity: Identity; onAccount: () => void; onSearch: () => void; onSettings: () => void}) {
-  return <header className="app-header">
-    <button type="button" className="profile" onClick={onAccount} aria-haspopup="dialog" aria-label={`${identity.title}, ${identity.subtitle}. Switch account`}>
+export function Header({identity, local, onAccount, onSignIn, onSearch, onSettings}: {
+  identity: Identity; local: boolean; onAccount: () => void; onSignIn: () => void;
+  onSearch: () => void; onSettings: () => void;
+}) {
+  const label = identity.title.includes('@') || identity.title.length > 20 ? 'Vayad' : identity.title;
+  return <header className="app-header" data-local={local}>
+    <button type="button" className="profile" onClick={onAccount} aria-haspopup={local ? undefined : 'dialog'}
+      aria-label={local ? 'Vayad home' : `${identity.title}, ${identity.subtitle}. Switch account`}>
       <span className={identity.brand ? 'profile-avatar brand' : 'profile-avatar'} aria-hidden="true" style={{'--hue': avatarHue(identity.title)} as CSSProperties}>
         {identity.brand ? <BrandMark size={34}/> : <span>{initials(identity.title)}</span>}
+        {identity.synced && <span className="profile-dot"/>}
       </span>
-      {identity.synced && <span className="profile-dot" aria-hidden="true"/>}
+      <span className="profile-label"><strong>{label}</strong><small>{identity.subtitle}</small></span>
     </button>
     <div className="header-actions">
-      <button type="button" className="icon-button soft" aria-label="Search" aria-haspopup="dialog" onClick={onSearch}><Icon as={Search} size={22}/></button>
-      <button type="button" className="icon-button soft" aria-label="Settings" onClick={onSettings}><Icon as={Settings} size={22}/></button>
+      <button type="button" className="icon-button soft header-search" aria-label="Search" aria-keyshortcuts="Control+k Meta+k"
+        aria-haspopup="dialog" onClick={onSearch}><Icon as={Search} size={20}/><span>Search</span>
+        <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
+      </button>
+      <button type="button" className="icon-button soft header-settings" aria-label="Settings" onClick={onSettings}>
+        <Icon as={Settings} size={21}/><span>Settings</span>
+      </button>
+      {local && <button type="button" className="header-signin" onClick={onSignIn}>Sign in</button>}
     </div>
   </header>;
 }

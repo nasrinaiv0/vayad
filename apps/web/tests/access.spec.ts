@@ -21,7 +21,7 @@ async function auth(page: Page) {
 }
 async function login(page:Page) {
   await auth(page);
-  await page.goto('/');
+  await page.goto('/#signin');
   await page.getByLabel('Email address').fill(user.email);
   await page.getByRole('button',{name:'Email me a sign-in code'}).click();
   await page.getByLabel('Sign-in code').fill('123456');
@@ -31,7 +31,7 @@ async function login(page:Page) {
 test('no account can enter by URL or request fixture data', async ({page})=>{
   const requests:string[]=[];
   page.on('request',r=>{if(r.url().includes('/api/v1/')) requests.push(r.url());});
-  for(const hash of ['','#clients','#settings','#invoices/new','#welcome','#automation','#home']){
+  for(const hash of ['#signin','#clients','#settings','#invoices/new','#welcome','#automation','#home']){
     await page.goto('/'+hash);
     await expect(page.getByRole('heading',{name:'Sign in to Vayad'})).toBeVisible();
     await expect(page.locator('.bottom,.app-header,.onboarding')).toHaveCount(0);
@@ -66,7 +66,7 @@ test('logout clears private state across tabs even if revocation fails',async ({
 test('Apple uses PKCE and validates the account before opening setup', async ({page})=>{
   await auth(page);
   await page.route('**/auth/v1/authorize?**', route=>route.fulfill({contentType:'text/html',body:'Provider'}));
-  await page.goto('/');
+  await page.goto('/#signin');
   const request=page.waitForRequest('**/auth/v1/authorize?**');
   await page.getByRole('button',{name:'Continue with Apple'}).click();
   const url=new URL((await request).url());
@@ -145,7 +145,7 @@ test('a pending authenticator never announces success or exposes the workspace',
   await auth(page);
   const factors = [{id:'22222222-2222-4222-8222-222222222222',factor_type:'totp',status:'verified'}];
   await page.route('**/auth/v1/user', r=>r.fulfill({json:{...user,factors}}));
-  await page.goto('/');
+  await page.goto('/#signin');
   await page.getByLabel('Email address').fill(user.email);
   await page.getByRole('button',{name:'Email me a sign-in code'}).click();
   await page.getByLabel('Sign-in code').fill('123456');
@@ -158,7 +158,7 @@ test('a pending authenticator never announces success or exposes the workspace',
 test('an unreachable identity service keeps private data locked with a usable exit',async ({page})=>{
   await auth(page);
   await page.route('**/auth/v1/user',r=>r.fulfill({status:503,json:{message:'Unavailable'}}));
-  await page.goto('/');
+  await page.goto('/#signin');
   await page.getByLabel('Email address').fill(user.email);
   await page.getByRole('button',{name:'Email me a sign-in code'}).click();
   await page.getByLabel('Sign-in code').fill('123456');

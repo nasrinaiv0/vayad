@@ -395,6 +395,10 @@ Settings must preserve bounded authenticated personal export regardless of plan 
 
 Codex owns the final CI and merge for PR #34, integrating Settings from #32. The related paths are services/api/auth.py, automation.py, collection_decisions.py, collection_worker.py, engine.py, apps/web/src/features/automation and invoices, Apple Core, TemplatesView and InvoicesView. The active group tests in supabase/tests now exercise the restricted runner after the migration installing the plan guard. No migration was edited. Verify an approved backup, real restored rehearsal, account and device builds before any hosted rollout. Independent implementation review remains separate from owner, legal and platform approval.
 
+## 17 December 2026 — Welcome and local draft integration
+
+Codex owns the landing, device, invoice editor and shared shell changes on codex/local-invoice-entry. This first checkpoint predates PRs #32 and #34. Reconcile Settings, account-only calculation and file endpoints, deletion, offline use, motion, accessibility and native coverage before release. Confirm that no private account is requested or exposed by a local draft.
+
 ## 17 December 2026 — Reversals and recipient verification
 
 The approved selection must match the latest lookup for its workspace, revision and sandbox. Changes are in GroupCollection, WorkspaceControls and engine.py. Recheck exact-head CI on PR #34. Preserve verified identity, worker grants, device testing and separate rollout approvals.
@@ -415,6 +419,50 @@ Mail and sign-in callbacks now share the same field names and code constraints. 
 
 The follow-up sign-in check covers retry before entering the code, after successful sign-in and on logout. Complete real provider and native return-path checks in the approved staging environment.
 
+## 17 December 2026 — Local-only estimate and storage checks
+
+Codex owns local-entry work in apps/web/src/lib, Settings and InvoiceEditor, tested by local-entry.spec.ts and test_local_estimate.py. Verify the new policy, access and deletion pages, native entry and account gating before a release. Online totals remain authoritative and must never fall back to the display-only estimate.
+
+## 20 December 2026 — privacy and deletion entry
+
+Web and API use contracts/policies/documents.json. Direct /delete-account starts at /#settings/delete, uses the verified identity and intake availability, and neither creates accounts nor performs deletion. Recheck PKCE and blocked device slots on integration. Confirm operator address, retention, backup expiry, staffed privacy request handling, App Store and Play submissions and region-specific legal approval separately. No live publication or provider operations.
+
+## 20 December 2026 — integrated recovery and local entry
+
+The account callback parser precedes mailbox capture at module initialization. Only a single exact deletion intent can switch the redirect to account verification. No callback submits a request. Verify all paths on the integrated candidate.
+
+## 20 December 2026 — integrate the verified account, export and readiness checks
+
+Keep first-run sender setup optional. Verified Free accounts retain the personal records download in Data & storage and Privacy & security. These checks run on synthetic records. The hosted database and signed distribution still require separate verification and approval.
+
+## 20 December 2026 — compact Settings and business details
+
+Settings search and old routes retain nested destinations. Use #settings/plan for plan details and #settings/methods for payment providers. Public policy text is under review. No changes to issuance, subscription entitlements or live sends. Additional visual and privacy validation continues before acceptance.
+
+## 20 December 2026 — automatic decorative motion
+
+Owner requested continuous illustration playback with no header control. Keep the two reduced motion paths and the real pause action on recurring invoices. TypeScript and 107 targeted browser cases across motion, Settings, sign-in and workspace navigation passed locally.
+
+## 20 December 2026 — readable Settings, storage and provider states
+
+Provider availability is distinct from an application in progress. The previous GitHub mailbox assertion expected a pending badge even with no enrollment. It now checks both unavailable providers. The new Settings layout keeps the legal links in the default 390 by 844 phone viewport.
+
+## 20 December 2026 — Respect device clearing and privacy choices
+
+TypeScript passed. Browser regressions reproduced the stale writes, revocation and email recovery failures before the changes. The targeted pass had 27 successes and a signed-in test teardown race. Wait for capabilities on return. Both affected paths passed twice. These checks use mock accounts, forecasts and privacy intake. No hosted service configuration changed.
+
+## 20 December 2026 — Vayad notices and Help Center
+
+After detecting and correcting a shared Help import failure and stale locale test, the focused Chromium pass completed with 120 passing cases including both color schemes, local entry, no-script pages, sign-in draft preservation, Back behavior, keyboard navigation, and automated accessibility checks. npm run build and six API settings tests passed. These checks do not establish counsel review, hosted deletion, app-store approval, live mail or tax eligibility.
+
+## 20 December 2026 — Local storage recovery and motion checks
+
+The local production build, six policy service checks and 51 Chromium entry, device and motion checks passed. The prior WebKit sample passed 30 tests before the latest refinements. Recheck the new head in CI and independent review. Approval of NasrinAI’s public contacts does not approve retention, markets, publication or live delivery.
+
+## 20 December 2026 — Browser clearing and current exports
+
+Both defects reproduced on 1575fee. All 67 focused Chromium checks now pass, including real multi-tab clearing, storage denial, export isolation, MFA, Settings and policy navigation. The production build, six API Settings tests and 22 repository tests pass. Captured 23 phone, tablet and desktop views with no horizontal overflow or page errors. The offline review package includes 54 sections and 102 checked links. CI, independent re-review and native checks follow. Live rollout remains a separate decision.
+
 ## 20 December 2026 — Bind sandbox commands to the reviewed approval
 
 The original race, over-limit preview and keyboard failures were reproduced. After changes, 470 API tests, 17 focused browser cases, TypeScript, Ruff and mypy passed. Chromium also passed 48 UI checks after the focus fix. The local PostgreSQL 17.12 rehearsal covered a fresh installation and synthetic 019 dump restore, including both new migration proposals, the stale-approval rollback, successful replay, concurrent workers and access checks. The 39 recorded SQL file hashes match. Review and full hosted CI remain required. No hosted data, release flags, messages or deployments changed.
@@ -422,3 +470,7 @@ The original race, over-limit preview and keyboard failures were reproduced. Aft
 ## 20 December 2026 — Revoked access, recipient review and legacy names
 
 Reproduced a denied pause leaving a private balance visible, combined recipient scopes, unreadable historical rows and two blank-name writes. All 15 Chromium group cases, 472 API tests, TypeScript, strict mypy and the service plus group verifier Ruff checks now pass. A broader optional Ruff run identified 19 existing warnings outside this change. The earlier PostgreSQL 17 clean and synthetic upgrade runs cover unchanged SQL. Source-only review and CI remain separate from any deployment, hosted migrations or live sending.
+
+## 20 December 2026 — Integrate collection history into Settings
+
+Combined revision passed production build, 474 API tests, 22 repository tests, 63 integration browser checks, strict mypy, service lint, 39 migration hashes, and isolated PostgreSQL 17 fresh and 019 upgrade paths including draft-release-check.sh. Before integration f502c73 passed 36 WebKit checks, all three remote workflows and the second independent assessment. Check the merged head independently and in Actions before source merge. No production authorization or execution.

@@ -1,30 +1,33 @@
 import {FoxChase} from '../../components/ui/FoxChase';
 import {use, useLayoutEffect, useState} from 'react';
-import {Pause, Play} from 'lucide-react';
 import {BrandMark} from '../../components/ui/BrandMark';
 import {SignInForm} from '../account/AccountDialog';
 import {privateStorageConfigured, signInRedirect} from '../account/privateWorkspace';
 import {dismissSignInNotice, pendingSignInNotice} from '../account/signInReturn';
 import {navigate} from '../../lib/router';
 import {useKeyboardInset} from '../../lib/useKeyboardInset';
+import {Welcome} from './Welcome';
 import './landing.css';
 
-export function Landing() {
+export function Landing({signIn = false}: {signIn?: boolean}) {
+  return signIn ? <SignInPage/> : <Welcome/>;
+}
+
+function SignInPage() {
+  const deleting = location.hash === '#settings/delete';
   const [busy, setBusy] = useState(false);
-  const [paused, setPaused] = useState(false);
   // The auth gate already waits for this single startup promise. Include
   // the notice in the first layout instead of moving the form after paint.
   const result = use(signInRedirect);
   const [notice, setNotice] = useState(() => pendingSignInNotice(result));
   useLayoutEffect(() => { if (notice) dismissSignInNotice(); }, [notice]);
   useKeyboardInset();
-  return <div className="arrival access" data-paused={paused}>
+  return <div className="arrival access">
     <div className="access-light" aria-hidden="true"/>
     <section className="access-main">
       <div className="access-panel">
-        <div className="access-brand"><BrandMark size={30}/>Vayad</div>
-        <button className="icon-button access-motion" aria-label={paused ? 'Play background' : 'Pause background'}
-          onClick={() => setPaused(value => !value)}>{paused ? <Play size={16}/> : <Pause size={16}/>}</button>
+        <button className="access-brand" type="button" aria-label="Vayad home" disabled={busy}
+          onClick={() => navigate({view:'start'})}><BrandMark size={30}/>Vayad</button>
         <div className="access-art" aria-hidden="true">
           <div className="access-sky">
             <svg className="access-flight" viewBox="0 0 400 340" fill="none">
@@ -35,10 +38,12 @@ export function Landing() {
           </div>
         </div>
         <div className="access-form">
-          <h1>Sign in to Vayad</h1>
+          <h1>{deleting ? 'Verify your account' : 'Sign in to Vayad'}</h1>
           {notice && <p role="alert" className="access-notice">{notice}</p>}
-          {privateStorageConfigured ? <SignInForm busy={busy} setBusy={active => { if (active) setNotice(''); setBusy(active); }} onExit={() => navigate({view:'home'}, {replace:true})} onBack={null}/>
-            : <p role="status">Sign-in is unavailable in this build. Your workspace is locked.</p>}
+          {privateStorageConfigured ? <SignInForm busy={busy} setBusy={active => { if (active) setNotice(''); setBusy(active); }} existingOnly={deleting}
+            onExit={() => navigate(deleting ? {view:'settings',section:'delete'} : {view:'home'}, {replace:true})} onBack={null}/>
+            : <p role="status">Sign-in is unavailable. You can still create a local invoice from Vayad home.</p>}
+          {deleting && <a className="field-hint" href="/delete-account">Other ways to request deletion</a>}
         </div>
       </div>
     </section>

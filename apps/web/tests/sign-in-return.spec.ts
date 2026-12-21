@@ -24,6 +24,8 @@ const cases: Array<[string,string,ParsedSignInReturn]> = [
   ['nested mailbox plus query','?mail_provider=gmail&mail_code=one#settings?mail_state=two',{kind:'retry',path:'/#signin'}],
   ['email token hash','?token_hash=value&type=email',{kind:'retry',path:'/?type=email#signin'}],
   ['mailbox callback','?mail_provider=gmail&mail_code=one&mail_state=two#settings/connected',{kind:'none'}],
+  ['deletion link','?request=delete-account&code=one',{kind:'code',code:'one',path:'/#settings/delete'}],
+  ['failed deletion link','?request=delete-account#error_code=otp_expired',{kind:'expired',path:'/#settings/delete'}],
   ['empty code','?code=',{kind:'retry',path:'/#signin'}],
   ['error overrides code','?code=fixture&error=access_denied',{kind:'denied',path:'/#signin'}],
   ['unexpected fragment tokens','#access_token=fixture&refresh_token=fixture&provider_token=fixture',{kind:'retry',path:'/#signin'}],
@@ -84,4 +86,12 @@ test('an email link opened in another browser offers recovery', async ({page}) =
   await expect(page.getByRole('alert')).toContainText('same browser');
   await expect(page.getByLabel('Email address')).toBeEditable();
   expect(page.url()).not.toContain('without-verifier');
+});
+
+test('a failed deletion callback can retry without account creation or a provider redirect', async ({page})=>{
+  await page.goto('/?request=delete-account&code=missing-verifier');
+  await expect(page.getByRole('heading',{name:'Verify your account'})).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('same browser');
+  await expect(page.getByRole('button',{name:'Continue with Apple'})).toHaveCount(0);
+  await expect(page).toHaveURL(/\/#settings\/delete$/);
 });

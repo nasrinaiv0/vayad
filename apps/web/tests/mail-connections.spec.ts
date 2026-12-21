@@ -41,8 +41,9 @@ test('signed out, Connected Accounts lists providers and a provider page explain
   await page.goto('/#settings/connected');
   const email = page.getByRole('region', {name: 'Email'});
   await expect(email.getByRole('button', {name: /Gmail/})).toBeVisible();
-  await expect(page.getByRole('heading', {name: 'Payments'})).toBeVisible();
-  await expect(page.getByText('Pending').first()).toBeVisible();
+  const payments = page.getByRole('region', {name: 'Payment methods'});
+  await expect(payments.getByRole('listitem')).toHaveCount(2);
+  await expect(payments.getByText('Unavailable',{exact:true})).toHaveCount(2);
   await email.getByRole('button', {name: /Gmail/}).click();
   await expect(page).toHaveURL(/#settings\/email-gmail$/);
   await expect(page.getByRole('heading', {name: 'Connect Gmail'})).toBeVisible();
