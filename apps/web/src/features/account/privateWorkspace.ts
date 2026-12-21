@@ -26,6 +26,7 @@ export function useWorkspaceIdentity() {
   const hasCurrentSession = useCallback((owner: string) => validSession(accepted.current, owner), []);
   const [session, setSession] = useState<Session | null>(null);
   const [resolved, setResolved] = useState(workspace === null);
+  const [rejection, setRejection] = useState(0);
   const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
     const client = workspace;
@@ -35,6 +36,7 @@ export function useWorkspaceIdentity() {
     function accept(next: Session | null) {
       window.clearTimeout(expiry);
       accepted.current = next;
+      if (next) setRejection(0);
       setSession(next);
       setResolved(true);
       setUnavailable(false);
@@ -85,6 +87,9 @@ export function useWorkspaceIdentity() {
         if (generation !== current) return;
         if (error || !data.user || data.user.is_anonymous || data.user.id !== next.user?.id) {
           if (error && error.status !== 401 && error.status !== 403 && error.status !== 404) throw error;
+          // A fast rejection can batch the pending and resolved renders. Give
+          // every denial a fresh form even when the loading view never mounted.
+          setRejection(current);
           accept(null);
           await client.auth.signOut({scope:'local'});
           return;
@@ -113,7 +118,7 @@ export function useWorkspaceIdentity() {
   }, []);
   const user = session?.user ?? null;
   const challenge = session && user?.factors?.some(factor => factor.status === 'verified') && !hasSecondFactor(session);
-  return {hasCurrentSession, user: challenge ? null : user, challengeFor: challenge ? session.user.id : null, resolved, unavailable};
+  return {hasCurrentSession, user: challenge ? null : user, challengeFor: challenge ? session.user.id : null, resolved, unavailable, rejection, setRejection};
 }
 
 export const privateStorageConfigured = workspace !== null;

@@ -55,6 +55,10 @@ function Root() {
   const {user, challengeFor, resolved, unavailable} = vaultBlocked
     ? {user:null, challengeFor:null, resolved:true, unavailable:false} : identity;
   const hash = useHash();
+  const {rejection, setRejection} = identity;
+  useEffect(() => {
+    if (rejection && parseRoute(hash).view === 'start') setRejection(0);
+  }, [hash, rejection, setRejection]);
   const legacy = isLocalHash(hash);
   // A signed-in visitor following public clearing instructions must not land in a
   // different account's data controls. Only the public clear-data page can remove records from before sign-in.
@@ -115,7 +119,7 @@ function Root() {
     }
     const signIn = !!hash && parseRoute(hash).view !== 'start';
     return <main className="content full-screen" key={hash === '#settings/delete' ? 'deletion' : signIn ? 'signin' : 'start'}>
-      <div className="view"><Landing signIn={signIn}/></div>
+      <div className="view"><Landing key={rejection} signIn={signIn} rejected={!!rejection}/></div>
     </main>;
   }
   // Public account deletion needs the authenticated owner and any MFA challenge, never a

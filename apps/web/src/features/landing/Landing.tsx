@@ -11,18 +11,20 @@ import {useKeyboardInset} from '../../lib/useKeyboardInset';
 import {Welcome} from './Welcome';
 import './landing.css';
 
-export function Landing({signIn = false}: {signIn?: boolean}) {
-  return signIn ? <SignInPage/> : <Welcome/>;
+export function Landing({signIn = false, rejected = false}: {signIn?: boolean; rejected?: boolean}) {
+  return signIn ? <SignInPage rejected={rejected}/> : <Welcome/>;
 }
 
-function SignInPage() {
+function SignInPage({rejected}: {rejected: boolean}) {
   const vaultBlocked = useVaultBlocked();
   const deleting = location.hash === '#settings/delete';
   const [busy, setBusy] = useState(false);
   // The auth gate already waits for this single startup promise. Include
   // the notice in the first layout instead of moving the form after paint.
   const result = use(signInRedirect);
-  const [notice, setNotice] = useState(() => pendingSignInNotice(result));
+  const [notice, setNotice] = useState(() => rejected
+    ? 'We couldn’t verify that account. Sign in again.'
+    : pendingSignInNotice(result));
   useLayoutEffect(() => { if (notice) dismissSignInNotice(); }, [notice]);
   useKeyboardInset();
   return <div className="arrival access">

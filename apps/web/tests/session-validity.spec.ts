@@ -11,10 +11,16 @@ test('an anonymous provider response cannot create an invoice workspace or claim
   }}));
   await login();
   await issued;
+  await expect(page.getByRole('alert')).toContainText('verify that account');
+  await expect(page.getByText('Code accepted')).toHaveCount(0);
   await expect(page.getByLabel('Email address')).toBeEditable();
   await expect(page.locator('.step-guide,.app-header,.bill-to')).toHaveCount(0);
   expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
   expect((await page.context().cookies()).filter(c=>c.name.includes('auth-token'))).toHaveLength(0);
+  await page.unroute('**/auth/v1/user');
+  await login(2);
+  await expect(page.getByText('Skip for now')).toBeVisible();
+  await expect(page.getByText(/verify that account/)).toHaveCount(0);
 });
 
 test('an expired account cannot keep editing offline while the provider retries a refresh',async ({page})=>{
