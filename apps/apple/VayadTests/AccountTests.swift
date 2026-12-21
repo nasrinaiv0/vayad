@@ -43,9 +43,37 @@ extension AccountTests {
         let grant = #"{"access_token":"test","expires_in":300,"user":\#(person)}"#
         let decoder = JSONDecoder()
         XCTAssertThrowsError(try decoder.decode(AccountService.Person.self, from:Data(person.utf8)))
-        XCTAssertThrowsError(try decoder.decode(AccountService.Grant.self, from:Data(grant.utf8)))
+        XCTAssertThrowsError(try AccountService.Grant.issued(Data(grant.utf8), requestedAt:Date()))
         let known = person.replacingOccurrences(of:"true", with:"false")
         XCTAssertEqual(try decoder.decode(AccountService.Person.self, from:Data(known.utf8)).id.uuidString, id)
+    }
+
+    func testProviderDeadlineIncludesNetworkTimeAndCannotExtendAnExpiredSession() throws {
+        let id = UUID()
+        let start = Date().addingTimeInterval(-20)
+        let expiry = Int(start.timeIntervalSince1970) + 90
+        let payload = #"{"access_token":"test","expires_in":300,"expires_at":\#(expiry),"user":{"id":"\#(id)"}}"#
+        let issued = try AccountService.Grant.issued(Data(payload.utf8), requestedAt:start)
+        XCTAssertEqual(issued.expiresAt.timeIntervalSince1970, Double(expiry), accuracy:0.001)
+        let slow = try AccountService.Grant.issued(Data(payload.utf8), requestedAt:start.addingTimeInterval(-250))
+        XCTAssertEqual(slow.expiresAt, start.addingTimeInterval(50))
+        XCTAssertThrowsError(try AccountService.Grant.issued(Data(payload.utf8), requestedAt:start.addingTimeInterval(-400)))
+        let expired = payload.replacingOccurrences(of:String(expiry), with:"1")
+        XCTAssertThrowsError(try AccountService.Grant.issued(Data(expired.utf8), requestedAt:Date()))
+    }
+
+    func testSecondFactorRequiresTheSameAccountAndItsOwnDeadline() throws {
+        let owner = AccountService.Person(id:UUID(), email:nil, factors:nil)
+        let start = Date()
+        let data = Data(#"{"access_token":"second","expires_in":90}"#.utf8)
+        let issued = try AccountService.Grant.issued(data, requestedAt:start, matching:owner)
+        XCTAssertEqual(issued.expiresAt, start.addingTimeInterval(90))
+        XCTAssertEqual(issued.user.id, owner.id)
+        XCTAssertThrowsError(try AccountService.Grant.issued(data, requestedAt:start))
+        let other = #"{"access_token":"other","expires_in":90,"user":{"id":"\#(UUID())"}}"#
+        XCTAssertThrowsError(try AccountService.Grant.issued(Data(other.utf8), requestedAt:start, matching:owner))
+        let expired = Data(#"{"access_token":"second","expires_in":90,"expires_at":1}"#.utf8)
+        XCTAssertThrowsError(try AccountService.Grant.issued(expired, requestedAt:start, matching:owner))
     }
 
     @MainActor func testDeviceSlotsHaveNoRecoverableIdentityOrCredential() throws {

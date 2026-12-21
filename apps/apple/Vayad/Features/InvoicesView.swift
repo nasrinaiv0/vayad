@@ -117,7 +117,7 @@ struct InvoicesView: View {
         guard account.premium, let grant = account.grant else { return }
         do {
             let path = source.listPath(owner:grant.user.id, offset:pageOffset)
-            let data = try await account.service.request(path, token:grant.access_token)
+            let data = try await account.service.request(path, grant:grant)
             let rows = try JSONDecoder().decode([SavedDraft].self, from:data)
             guard !Task.isCancelled, request == lookup, source == folder, offset == pageOffset, account.premium,
                   grant.access_token == account.grant?.access_token else { return }

@@ -36,13 +36,16 @@ enum DraftDefaults {
 final class DraftExportPermit: @unchecked Sendable {
     private let lock = NSLock()
     private var active = true
+    private let expiresAt: Date
 
-    var isValid: Bool { lock.withLock { active } }
+    init(expiresAt: Date) { self.expiresAt = expiresAt }
+    private var current: Bool { active && Date() < expiresAt }
+    var isValid: Bool { lock.withLock { current } }
     fileprivate func revoke() { lock.withLock { active = false } }
 
     func whileValid<T>(_ copy: () -> T) throws -> T {
         try lock.withLock {
-            guard active else { throw CocoaError(.userCancelled) }
+            guard current else { throw CocoaError(.userCancelled) }
             return copy()
         }
     }
@@ -53,7 +56,7 @@ final class DraftExportPermit: @unchecked Sendable {
 final class DraftStore {
     var currency: String { didSet { changed() } }
     var senderName = "" { didSet { invalidateExport() } }
-    private(set) var exportPermit = DraftExportPermit()
+    private(set) var exportPermit: DraftExportPermit
     private var ended = false
     var clientName = "" { didSet { changed() } }
     var issueDate = Date() { didSet { changed() } }
@@ -68,6 +71,7 @@ final class DraftStore {
         currency = defaults.currency
         termsDays = defaults.termsDays
         self.grant = grant
+        exportPermit = DraftExportPermit(expiresAt:grant.expiresAt)
         changed()
     }
 
@@ -98,7 +102,7 @@ final class DraftStore {
     private func invalidateExport() {
         guard !ended else { return }
         exportPermit.revoke()
-        exportPermit = DraftExportPermit()
+        exportPermit = DraftExportPermit(expiresAt:grant.expiresAt)
     }
 
     var input: DraftInput {

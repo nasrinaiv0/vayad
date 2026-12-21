@@ -44,6 +44,12 @@ private struct AccountGate<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
+        gatedContent.onChange(of:phase, initial:true) {
+            if phase == .active { account.expireIfNeeded() }
+        }
+    }
+
+    @ViewBuilder private var gatedContent: some View {
         if let grant = account.grant, let draft = account.draft {
             content().environment(draft).id(grant.user.id)
                 .task(id:phase) {

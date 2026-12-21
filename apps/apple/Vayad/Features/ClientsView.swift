@@ -52,7 +52,7 @@ struct ClientsView: View {
         guard account.premium, let grant = account.grant else { return }
         do {
             let path = "/rest/v1/workspace_clients?select=id,name,email&workspace_id=is.null&owner_id=eq.\(grant.user.id.uuidString)&order=name.asc,id.asc&limit=100"
-            let data = try await account.service.request(path, token:grant.access_token)
+            let data = try await account.service.request(path, grant:grant)
             let rows = try JSONDecoder().decode([Contact].self, from:data)
             if !Task.isCancelled { state = .ready(rows) }
         } catch { if !Task.isCancelled { state = .failed("Clients are unavailable.") } }

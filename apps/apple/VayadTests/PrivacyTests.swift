@@ -6,7 +6,7 @@ final class PrivacyTests: XCTestCase {
     private let service = AccountService(key: "sb_publishable_offline_fixture")
     private let owner = UUID()
     private var grant: AccountService.Grant {
-        AccountService.Grant(access_token: "fixture", expires_in: 3600,
+        AccountService.Grant(access_token: "fixture", expiresAt: Date().addingTimeInterval(3600),
                              user: .init(id: owner, email: nil, factors: nil))
     }
 

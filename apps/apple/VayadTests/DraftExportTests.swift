@@ -2,8 +2,20 @@ import XCTest
 @testable import Vayad
 
 final class DraftExportTests: XCTestCase {
+    @MainActor func testExpiredAccountCannotSerializeEvenBeforeLogoutRuns() async {
+        let draft = DraftStore(grant:.init(access_token:"test", expiresAt:.distantPast,
+                                           user:.init(id:UUID(), email:nil, factors:nil)))
+        defer { draft.cancel() }
+        let permit = draft.exportPermit
+        XCTAssertFalse(permit.isValid)
+        XCTAssertThrowsError(try permit.whileValid { Data("expired".utf8) })
+        draft.senderName = "Late edit"
+        XCTAssertFalse(draft.exportPermit.isValid)
+        XCTAssertThrowsError(try draft.exportPermit.whileValid { 1 })
+    }
+
     @MainActor func testEditsResetAndLogoutRevokeOutstandingExports() async throws {
-        let grant = AccountService.Grant(access_token:"test", expires_in:300,
+        let grant = AccountService.Grant(access_token:"test", expiresAt:Date().addingTimeInterval(300),
                                          user:.init(id:UUID(), email:nil, factors:nil))
         let draft = DraftStore(grant:grant)
         defer { draft.cancel() }
@@ -29,7 +41,7 @@ final class DraftExportTests: XCTestCase {
 
     #if canImport(SwiftUI)
     @MainActor func testQueuedDocumentChecksAtSerialization() async throws {
-        let draft = DraftStore(grant:.init(access_token:"test", expires_in:300,
+        let draft = DraftStore(grant:.init(access_token:"test", expiresAt:Date().addingTimeInterval(300),
                                            user:.init(id:UUID(), email:nil, factors:nil)))
         defer { draft.cancel() }
         let data = Data("test".utf8)

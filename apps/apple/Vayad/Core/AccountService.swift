@@ -24,10 +24,34 @@ struct AccountService: Sendable {
         let factors: [Factor]?
         var enrolled: Factor? { factors?.first { $0.status == "verified" } }
     }
-    struct Grant: Decodable, Sendable {
+    struct Grant: Sendable {
         let access_token: String
-        let expires_in: Int
+        let expiresAt: Date
         let user: Person
+
+        var isCurrent: Bool { !access_token.isEmpty && expiresAt > Date() }
+        func requireCurrent() throws {
+            guard isCurrent else { throw APIError.server(401) }
+        }
+
+        // Count the request and verification round trips against the provider's
+        // lifetime. A shorter absolute expiry always wins, including after MFA.
+        static func issued(_ data: Data, requestedAt: Date, matching previous: Person? = nil) throws -> Self {
+            struct Response: Decodable {
+                let access_token: String
+                let expires_in: Int
+                let expires_at: TimeInterval?
+                let user: Person?
+            }
+            let response = try JSONDecoder().decode(Response.self, from:data)
+            guard let person = response.user ?? previous, previous == nil || previous?.id == person.id,
+                  response.expires_in > 0, !response.access_token.isEmpty else { throw APIError.decoding }
+            let relative = requestedAt.addingTimeInterval(TimeInterval(response.expires_in))
+            let absolute = response.expires_at.map { Date(timeIntervalSince1970:$0) } ?? .distantFuture
+            let grant = Self(access_token:response.access_token, expiresAt:min(relative,absolute), user:person)
+            try grant.requireCurrent()
+            return grant
+        }
     }
 
     /// The same authenticated capabilities response decides both web and native access.
@@ -48,19 +72,13 @@ struct AccountService: Sendable {
     }
 
     func validate(_ grant: Grant) async throws -> Grant {
-        guard !grant.access_token.isEmpty, grant.expires_in > 0 else { throw APIError.decoding }
-        let data = try await request("/auth/v1/user", token:grant.access_token)
+        let data = try await request("/auth/v1/user", grant:grant)
         let person = try JSONDecoder().decode(Person.self, from:data)
         guard person.id == grant.user.id else { throw APIError.decoding }
-        return Grant(access_token:grant.access_token, expires_in:grant.expires_in, user:person)
+        return Grant(access_token:grant.access_token, expiresAt:grant.expiresAt, user:person)
     }
 
     private struct Challenge: Decodable { let id: UUID }
-    private struct VerifiedGrant: Decodable {
-        let access_token: String
-        let expires_in: Int
-        let user: Person?
-    }
     private let origin = URL(string: "https://zeuvupohuhhmlwhcomnb.supabase.co")!
     private let key: String
     init(key: String = Bundle.main.object(forInfoDictionaryKey:"VayadAuthKey") as? String ?? "") {
@@ -101,7 +119,14 @@ struct AccountService: Sendable {
         return request
     }
 
-    func request(_ path: String, token: String? = nil, body: [String:String]? = nil) async throws -> Data {
+    func request(_ path: String, grant: Grant, body: [String:String]? = nil) async throws -> Data {
+        try grant.requireCurrent()
+        let data = try await request(path, token:grant.access_token, body:body)
+        try grant.requireCurrent()
+        return data
+    }
+
+    fileprivate func request(_ path: String, token: String? = nil, body: [String:String]? = nil) async throws -> Data {
         var request = try makeRequest(path, token:token)
         if let body {
             request.httpMethod = "POST"
@@ -137,6 +162,7 @@ struct AccountService: Sendable {
 
     /// Account data requires an exact first-party origin, including in debug builds.
     static func workspace(_ path:String, grant:Grant, body:Data? = nil, pdf:Bool = false) async throws -> Data {
+        try grant.requireCurrent()
         guard let session, path.hasPrefix("/api/v1/"), let url = URL(string:apiOrigin + path),
               url.host == "vayad.nasrinai.com" else { throw APIError.offline }
         var request = URLRequest(url:url, cachePolicy:.reloadIgnoringLocalCacheData, timeoutInterval:15)
@@ -150,6 +176,7 @@ struct AccountService: Sendable {
             request.httpBody = body
         }
         let (data, response) = try await session.data(for:request)
+        try grant.requireCurrent()
         guard let http = response as? HTTPURLResponse else { throw APIError.decoding }
         if http.statusCode == 422 && path == "/api/v1/draft/invoice-totals" {
             throw APIError.validation("Check quantities, prices and percentages.")
@@ -168,13 +195,12 @@ struct AccountService: Sendable {
     func verify(_ code: String, factor: Factor, grant: Grant) async throws -> Grant {
         guard factor.factor_type == "totp" else { throw APIError.validation("Unsupported factor") }
         let path = "/auth/v1/factors/" + factor.id.uuidString.lowercased()
-        let data = try await request(path + "/challenge", token:grant.access_token, body:[:])
+        let data = try await request(path + "/challenge", grant:grant, body:[:])
         let challenge = try JSONDecoder().decode(Challenge.self, from:data)
-        let result = try await request(path + "/verify", token:grant.access_token,
+        let requestedAt = Date()
+        let result = try await request(path + "/verify", grant:grant,
                                        body:["challenge_id":challenge.id.uuidString.lowercased(),"code":code])
-        let verified = try JSONDecoder().decode(VerifiedGrant.self, from:result)
-        if let user = verified.user, user.id != grant.user.id { throw APIError.decoding }
-        return Grant(access_token:verified.access_token, expires_in:verified.expires_in, user:verified.user ?? grant.user)
+        return try Grant.issued(result, requestedAt:requestedAt, matching:grant.user)
     }
 }
 
@@ -192,6 +218,7 @@ enum DraftFolder: Hashable, Sendable {
 extension AccountService {
     // Never target the financial document itself. The only deletion restores one list membership.
     func archiveRequest(id: UUID, destination: DraftFolder, grant: Grant) throws -> URLRequest {
+        try grant.requireCurrent()
         let draft = id.uuidString.lowercased()
         let owner = grant.user.id.uuidString.lowercased()
         let path = "/rest/v1/invoice_draft_archive?select=draft_id"
@@ -218,6 +245,7 @@ extension AccountService {
     func moveDraft(id: UUID, to destination: DraftFolder, grant: Grant) async throws {
         let request = try archiveRequest(id:id, destination:destination, grant:grant)
         let data = try await Self.perform(request)
+        try grant.requireCurrent()
         try Self.confirmMove(id:id, data:data)
     }
 }
@@ -255,6 +283,7 @@ final class NativeAccount {
     private var checking = false
 
     func recheckPlan() async {
+        expireIfNeeded()
         guard !checking, let current = grant, Date().timeIntervalSince(checkedAt ?? .distantPast) > 60 else { return }
         checking = true
         defer { checking = false }
@@ -292,7 +321,8 @@ final class NativeAccount {
         defer { connecting = false }
         if let resolved = try? await service.resolved() { service = resolved }
     }
-    private(set) var grant: AccountService.Grant?
+    private var activeGrant: AccountService.Grant?
+    var grant: AccountService.Grant? { activeGrant?.isCurrent == true ? activeGrant : nil }
     private(set) var draft: DraftStore?
     private var pending: AccountService.Grant?
     private var awaitingPlan: AccountService.Grant?
@@ -304,7 +334,26 @@ final class NativeAccount {
     var needsPlan: Bool { awaitingPlan != nil }
     private var generation = UUID()
     private(set) var deletionOnly = false
-    var deletionGrant: AccountService.Grant? { deletionOnly ? awaitingPlan : nil }
+    var deletionGrant: AccountService.Grant? { deletionOnly && awaitingPlan?.isCurrent == true ? awaitingPlan : nil }
+
+    // A suspended scene may resume before its timer. The gate also checks the
+    // deadline directly, so it never reopens an expired account in that interval.
+    func expireIfNeeded() {
+        if let current = activeGrant ?? awaitingPlan ?? pending, !current.isCurrent {
+            logout()
+            message = "Your session has expired. Sign in again."
+        }
+    }
+
+    private func watchExpiry(_ result: AccountService.Grant, attempt: UUID) {
+        expiry?.cancel()
+        expiry = Task { [weak self] in
+            let remaining = max(0, result.expiresAt.timeIntervalSinceNow)
+            do { try await Task.sleep(for:.seconds(remaining)) } catch { return }
+            guard !Task.isCancelled, self?.generation == attempt else { return }
+            self?.logout()
+        }
+    }
 
     /// A verified deletion session gets no plan, account slot, draft or contact data.
     func startDeletion() {
@@ -331,13 +380,15 @@ final class NativeAccount {
                     return
                 }
                 guard !deletionOnly || (path == "/auth/v1/verify" && codeEmail != nil) else { return }
+                let requestedAt = Date()
                 let data = try await service.request(path, body:body)
                 guard generation == attempt else { return }
-                let issued = try JSONDecoder().decode(AccountService.Grant.self, from:data)
+                let issued = try AccountService.Grant.issued(data, requestedAt:requestedAt)
                 result = try await service.validate(issued)
                 guard generation == attempt else { return }
                 if let factor = result.user.enrolled {
                     pending = result
+                    watchExpiry(result, attempt:attempt)
                     if factor.factor_type != "totp" { message = "Complete this sign-in on the web." }
                     return
                 }
@@ -346,10 +397,7 @@ final class NativeAccount {
             pending = nil
             codeEmail = nil
             awaitingPlan = result
-            expiry = Task { [weak self] in
-                do { try await Task.sleep(for:.seconds(result.expires_in)) } catch { return }
-                if self?.generation == attempt { self?.logout() }
-            }
+            watchExpiry(result, attempt:attempt)
             if !deletionOnly { await openWorkspace(result, attempt:attempt) }
         } catch {
             if generation == attempt { message = "Couldn’t sign in. Check your connection or try another sign-in method." }
@@ -369,6 +417,7 @@ final class NativeAccount {
         do {
             let paid = try await service.subscribed(result)
             guard generation == attempt, !Task.isCancelled else { return }
+            try result.requireCurrent()
             guard slots.reserve(result.user.id, paid:paid) else {
                 logout()
                 message = paid ? "Premium allows three accounts on this device. Remove an account first."
@@ -379,7 +428,7 @@ final class NativeAccount {
             checkedAt = Date()
             awaitingPlan = nil
             draft = DraftStore(grant:result)
-            grant = result
+            activeGrant = result
         } catch {
             guard generation == attempt else { return }
             if let reason = error as? APIError, reason == .server(401) || reason == .server(403) {
@@ -392,7 +441,7 @@ final class NativeAccount {
     }
 
     func logout() {
-        let token = (grant ?? awaitingPlan ?? pending)?.access_token
+        let token = (activeGrant ?? awaitingPlan ?? pending)?.access_token
         generation = UUID()
         deletionOnly = false
         premium = false
@@ -401,7 +450,7 @@ final class NativeAccount {
         contacts.removeAll()
         draft?.cancel()
         draft = nil
-        grant = nil
+        activeGrant = nil
         pending = nil
         awaitingPlan = nil
         codeEmail = nil
@@ -418,6 +467,7 @@ extension AccountService {
     /// Row-level security determines the requester. Clients send only a request kind
     /// or a conditional cancellation, never an identity or a final decision.
     func privacyRequest(_ action: PrivacyAction, grant: Grant) throws -> URLRequest {
+        try grant.requireCurrent()
         let base = "/rest/v1/privacy_requests?select=id,requester_id,kind,status,created_at"
         let own = "&requester_id=eq.\(grant.user.id.uuidString)"
         var request: URLRequest
@@ -442,13 +492,14 @@ extension AccountService {
     }
 
     func privacyAvailable(grant: Grant) async throws -> Bool {
-        let data = try await request("/rest/v1/rpc/privacy_intake_available", token: grant.access_token, body: [:])
+        let data = try await request("/rest/v1/rpc/privacy_intake_available", grant:grant, body: [:])
         return try JSONDecoder().decode(Bool.self, from: data)
     }
 
     func privacyRecords(_ action: PrivacyAction, grant: Grant) async throws -> [PrivacyRecord] {
         try Task.checkCancellation()
         let response = try await Self.perform(privacyRequest(action, grant: grant))
+        try grant.requireCurrent()
         return try PrivacyRecord.validate(response, for: action, owner: grant.user.id)
     }
 }
