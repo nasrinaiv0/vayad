@@ -80,13 +80,19 @@ function useSignInRedirectNotice() {
 /** Accounts already offered onboarding in this page load (sessionStorage may be unavailable). */
 const offeredOnboarding = new Set<string>();
 /** After a first sign-in with no business profile, open onboarding once per browser session. */
-function useFirstRunOnboarding(user: User | null, onWelcome: boolean, start: () => void) {
+function useFirstRunOnboarding(user: User | null, route: Route, start: () => void) {
   const {state} = useProfile();
   const {draftSender} = useDraft();
   const paid = useSubscription();
   const missing = (paid || !draftSender) && state.status === 'ready' && state.profile === null;
   useEffect(() => {
-    if (!user || !missing || onWelcome) return;
+    if (!user) return;
+    if (route.view === 'settings' && route.section === 'delete') {
+      // Leaving a privacy task should return to Settings without interrupting with profile setup.
+      offeredOnboarding.add(user.id);
+      return;
+    }
+    if (!missing || route.view === 'welcome') return;
     if (offeredOnboarding.has(user.id)) return;
     offeredOnboarding.add(user.id);
     const key = 'vayad.onboarding.offered.' + user.id;
@@ -95,21 +101,18 @@ function useFirstRunOnboarding(user: User | null, onWelcome: boolean, start: () 
       sessionStorage.setItem(key, '1');
     } catch { /* storage unavailable: offer anyway */ }
     start();
-  }, [user, missing, onWelcome, start]);
+  }, [user, missing, route, start]);
 }
 
 export function App({user, identityResolved, demoActive, demoAvailable, draftOwner, onSwitch}: {
   user: User | null; identityResolved: boolean; demoActive: boolean; demoAvailable: boolean; draftOwner: string; onSwitch: (choice: WorkspaceChoice) => void;
 }) {
   const hash = useHash();
-  const {state, capabilities} = useWorkspaceData();
+  const {state, capabilities, local} = useWorkspaceData();
   const paid = useSubscription();
   // The public page is for signed-out visitors only, so wait for the stored session before choosing it.
   const route: Route = !hash && identityResolved && !user && state.status === 'empty' ? {view: 'start'} : parseRoute(hash);
   const publicPage = route.view === 'start' || route.view === 'signin';
-  useLayoutEffect(() => {
-    if (user && publicPage) navigate({view:'home'}, {replace:true});
-  }, [user, route.view]);
   // Only retain list context for a trip to an invoice. Never put searches in browser storage.
   const [recurringSourceId, setRecurringSourceId] = useState<string>();
   useEffect(() => {
@@ -153,7 +156,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   useKeyboardInset();
   const starting = !hash && !user && (state.status === 'loading' || !identityResolved);
   // Someone who arrives on the public page has already seen Vayad: no intro when they enter the app.
-  const {playing, done} = useIntro(!publicPage && !starting, publicPage);
+  const {playing, done} = useIntro(!local && !publicPage && !starting, publicPage || !!local);
 
   // Move focus to the new view only when the route actually changes (not on mount or StrictMode re-runs).
   const pageHash = hash.split('?')[0];
@@ -229,28 +232,28 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const identity: Identity = demoActive
     ? {title: data?.workspace_name ?? 'Horizon', subtitle: 'Business workspace', brand: false, synced: false}
     : user ? {title: profileName || user.email || 'Personal', subtitle: paid ? 'Personal workspace' : 'Free · This device', brand: false, synced: paid}
-    : {title: 'Vayad', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
+    : {title: 'Vayad', subtitle: local ? 'Local mode' : privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
 
   function quick(action: QuickAction) {
     if (action === 'invoice') startDraft('blank');
     else if (action === 'templates') open({view: 'templates'});
-    else if (demoActive || user) open({view: 'clients'});
+    else if (local || demoActive || user) open({view: 'clients'});
     else setAccount('signin');
   }
 
   // Settings and onboarding are full-screen pages (owner direction): no app header, composer or
   // dock; their own pinned title row carries the way back.
-  useFirstRunOnboarding(user, route.view === 'welcome', () => open({view: 'welcome'}));
+  useFirstRunOnboarding(user, route, () => open({view: 'welcome'}));
   useSignInRedirectNotice();
   if (starting) return <Boot/>;
   if (playing) return <Intro onDone={done}/>;
-  const fullScreen = publicPage || route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
+  const fullScreen = publicPage || (route.view === 'help' && paid) || route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
 
   const locked = (title:string) => <PlanRequired title={title} onCompare={()=>open({view:'premium'})}/>;
   let view;
   switch (route.view) {
     case 'start': case 'signin':
-      view = <Landing/>;
+      view = <Landing signIn={route.view === 'signin'}/>;
       break;
     case 'automation': if(!paid) view=locked('Automation'); break; // Retained below during a trip to history or recurring drafts.
     case 'home': view = !paid ? <DeviceWorkspace onNew={()=>startDraft('blank')} onOpen={open}/> : <Home owner={demoActive ? null : user?.id ?? null} onSignIn={() => setAccount('signin')} demoActive={demoActive} onNewInvoice={() => startDraft('blank')} onOpen={open}/>; break;
@@ -274,7 +277,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   return <>
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
-    {!fullScreen && <Header identity={identity} onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
+    {!fullScreen && <Header identity={identity} local={!!local}
+      onAccount={() => local ? navigate({view:'start'}) : setAccount('switch')} onSignIn={() => navigate({view:'signin'})} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
     {!online && <div className="offline" role="status"><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
     <main id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       {paid && (route.view === 'automation' || (route.view === 'settings' && previousView() === 'automation')) &&
@@ -302,7 +306,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     </Suspense>
     </LoadBoundary>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"
-      description={paid ? 'This replaces the current editor contents. Your saved workspace drafts stay available.' : 'This replaces the current draft on this device. Download a PDF first to keep a copy.'}>
+      description={local ? 'This replaces the draft saved in this browser.' : paid ? 'This replaces the current editor contents. Your saved workspace drafts stay available.' : 'This replaces the current draft on this device. Download a PDF first to keep a copy.'}>
       <div className="button-row stretch">
         <button type="button" className="button secondary" data-autofocus onClick={() => setPending(null)}>Keep current draft</button>
         <button type="button" className="button primary" onClick={() => pending && applyDraft(pending)}>{pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open saved draft' : 'Start new invoice'}</button>

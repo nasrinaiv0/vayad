@@ -12,10 +12,9 @@
     max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
   display: grid; grid-template-columns: minmax(0,1fr); place-content: center; justify-items: center;
 }
-.access-brand, .access-motion { position: absolute; top: 12px; z-index: 1; }
+.access-brand { position: absolute; top: 12px; z-index: 1; }
 .access-brand { inset-inline-start: 18px; display: flex; gap: 6px; align-items: center; height: 44px;
   font-weight: var(--weight-brand); font-size: 1.15rem; letter-spacing: -.04em; }
-.access-motion { inset-inline-end: 12px; }
 .access-retry { display: grid; place-content: center; padding: 24px; gap: 16px; }
 .access-notice { text-align: center; margin-bottom: 12px; color: var(--text-2); }
 .access-panel {
@@ -41,7 +40,6 @@
 .access-panel:has(.otp-step) h1 { margin-bottom: 8px; }
 @media (min-width: 820px) and (min-height: 560px) {
   .access-brand { inset-inline-start: 32px; top: 26px; }
-  .access-motion { top: 18px; inset-inline-end: 18px; }
   .access-panel {
     width: min(100%, 920px); grid-template-columns: 1fr 1fr; gap: 0; padding: 12px;
     border-radius: 38px; box-shadow: 0 20px 72px #2916000c, 0 4px 18px #29160006;
@@ -81,16 +79,15 @@
   .access-panel .access-art { display: none; }
   .access .signin-step, .access .form-stack { gap: 6px; }
   .access .signin .button:not(.ghost) { min-height: 44px; }
-  .access-brand, .access-motion { top: 5px; }
+  .access-brand { top: 5px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion=reduce]) .access-light::before { animation: sky-drift 18s ease-in-out alternate infinite; }
-  .access[data-paused=true] .access-light::before { animation-play-state: paused !important; }
 }
 @keyframes sky-drift { from { transform: translate3d(-6%,-4%,0); } to { transform: translate3d(7%,6%,0); } }
 @media (min-width:820px) and (min-height:560px) {
   .access-sky .access-aries { width:119%; height:79%; top:19%; }
   .access-sky .fox-walk, .access-sky .fox-wave { height:min(75cqh,40cqw); }
 }
-:root[data-motion=reduce] .access-motion { display: none; }
-@media (prefers-reduced-motion: reduce) { .access-motion { display: none; } }
+button.access-brand { padding: 0; background: none; border: 0; border-radius: var(--radius-pill); }
+button.access-brand:hover .brand-mark { transform: translate(2px,-2px); }

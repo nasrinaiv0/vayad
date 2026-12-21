@@ -27,10 +27,10 @@ test('the original icon-only dock animates the layers of only the current destin
   }
 });
 
-test('email verification explains automation, pauses on demand and keeps the address for editing', async ({page}) => {
+test('email verification loops without controls and respects reduced motion while editing', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await page.route('https://vayad-fixture.supabase.co/**', route => route.fulfill({json:{}}));
-  await page.goto('/#start');
+  await page.goto('/#signin');
   await page.getByLabel('Email address').fill('studio@example.test');
   await page.getByRole('button',{name:'Email me a sign-in code'}).click();
   const flight = page.locator('.automation-flight');
@@ -41,16 +41,20 @@ test('email verification explains automation, pauses on demand and keeps the add
   const start = await geometry();
   await expect.poll(geometry).not.toBe(start);
   await page.getByLabel('Sign-in code').fill('123');
-  await flight.getByRole('button',{name:/Pause/}).click();
-  await expect(flight.getByRole('button',{name:/Play/})).toBeVisible();
-  const paused = await geometry();
-  await page.evaluate(() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  expect(await geometry()).toBe(paused);
-  await flight.getByRole('button',{name:/Play/}).click();
-  await expect.poll(geometry).not.toBe(paused);
+  await expect(flight.getByRole('button')).toHaveCount(0);
+  const editing = await geometry();
+  await expect.poll(geometry).not.toBe(editing);
   await page.emulateMedia({reducedMotion:'reduce'});
-  await expect(flight.getByRole('button',{name:/Play/})).toBeVisible();
+  // React observes the change in device preference on the following frame.
+  const paint = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await paint();
+  const still = await geometry();
+  await paint();
+  expect(await geometry()).toBe(still);
+  await expect(flight.getByRole('button')).toHaveCount(0);
   expect(await flight.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await expect.poll(geometry).not.toBe(still);
   await expect(page.getByLabel('Sign-in code')).toHaveValue('123');
   await page.getByRole('button',{name:'Use a different email'}).click();
   await expect(page.getByLabel('Email address')).toHaveValue('studio@example.test');

@@ -234,9 +234,9 @@ function result(error: AuthError | null): EmailAuthResult {
 }
 
 /** Sends a 6-digit code and a sign-in link; creates the account on first use. */
-export async function sendEmailCode(email: string): Promise<EmailAuthResult> {
+export async function sendEmailCode(email: string, existingOnly = false): Promise<EmailAuthResult> {
   if (!workspace) return {ok: false, reason: 'disabled'};
-  const {error} = await workspace.auth.signInWithOtp({email, options: {shouldCreateUser: true, emailRedirectTo: returnUrl()}});
+  const {error} = await workspace.auth.signInWithOtp({email, options: {shouldCreateUser: !existingOnly, emailRedirectTo: returnUrl() + (existingOnly ? '?request=delete-account' : '')}});
   return result(error);
 }
 
@@ -254,9 +254,18 @@ async function completeSignInRedirect(): Promise<SignInReturn> {
   if (parsed.kind === 'none') return 'none';
   window.history.replaceState(window.history.state, '', window.location.origin + parsed.path);
   if (parsed.kind !== 'code') return parsed.kind;
-  if (!workspace) return 'failed';
-  const {error} = await workspace.auth.exchangeCodeForSession(parsed.code);
-  return error ? signInFailure(error.code) : 'signed-in';
+  try {
+    if (workspace) {
+      const {error} = await workspace.auth.exchangeCodeForSession(parsed.code);
+      if (!error) return 'signed-in';
+      return signInFailure(error.code);
+    }
+    return 'failed';
+  } finally {
+    // A bare callback belongs to the sign-in page. The account gate routes verified
+    // sessions to Home and leaves an existing deletion or other deep link intact.
+    if (!location.hash) history.replaceState(history.state, '', location.pathname + location.search + '#signin');
+  }
 }
 
 export const signInRedirect: Promise<SignInReturn> =

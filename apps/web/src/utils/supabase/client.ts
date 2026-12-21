@@ -29,6 +29,6 @@ export const workspace = typeof url === 'string' && /^https:\/\/[a-z0-9-]+\.supa
     cookieOptions:{sameSite:'lax', secure:window.location.protocol === 'https:'},
   }) : null;
 
-// Explicitly isolated Playwright server. Production builds always require a session.
+// Explicitly isolated Playwright server. Private workspaces always require a verified session.
 export const fixtureWorkspace = import.meta.env.DEV && import.meta.env.MODE === 'fixtures' &&
   url === 'https://vayad-fixture.supabase.co';

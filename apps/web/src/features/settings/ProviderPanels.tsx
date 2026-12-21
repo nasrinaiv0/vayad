@@ -6,7 +6,7 @@ import {getJson, isArrayOf, isObject} from '../../lib/api';
 import type {Route} from '../../lib/router';
 import {isCapabilities} from '../../lib/workspace';
 import type {components} from '../../schema';
-import {Info} from './SettingsParts';
+import {Block, Info} from './SettingsParts';
 
 const MailProviderList = lazy(() => import('../mail/MailProviderList').then(m => ({default: m.MailProviderList})));
 const MailProviderPage = lazy(() => import('../mail/MailProviderPage').then(m => ({default: m.MailProviderPage})));
@@ -19,13 +19,15 @@ export const PROVIDERS: Record<Provider['id'], string> = {
 
 export function isProvider(value: unknown): value is Provider {
   return isObject(value) && typeof value.id === 'string' && Object.hasOwn(PROVIDERS, value.id) &&
-    (value.kind === 'email' || value.kind === 'payment') && typeof value.connection_available === 'boolean' &&
-    (value.kind === 'email' || value.connection_available === false);
+    (value.id === 'gmail' || value.id === 'outlook'
+      ? value.kind === 'email' && typeof value.connection_available === 'boolean'
+      : value.kind === 'payment' && value.connection_available === false);
 }
 
 export function isSettingsStatus(value: unknown): value is SettingsStatus {
   return isObject(value) && isCapabilities(value.capabilities) && value.automation_mode === 'preview-only' &&
-    isArrayOf(value.providers, isProvider);
+    isArrayOf(value.providers, isProvider) && value.providers.length === Object.keys(PROVIDERS).length &&
+    new Set(value.providers.map(provider => provider.id)).size === value.providers.length;
 }
 
 export function useSettingsStatus() {
@@ -42,27 +44,27 @@ export function useSettingsStatus() {
   return {state, retry: () => setAttempt(n => n + 1)};
 }
 
-export function Connected({paymentsOnly = false, user, onSignIn, onOpen}: {paymentsOnly?: boolean; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
+export function Connected({user, onOpen}: {user: User | null; onOpen: (route: Route) => void}) {
   const {state, retry} = useSettingsStatus();
   if (state.failed) return <StatusUnavailable retry={retry}/>;
-  if (!state.data) return <PanelSkeleton label="Checking provider availability"/>;
-  const providers = state.data.providers;
+  const providers = state.data?.providers ?? [];
   const available = {gmail: false, outlook: false};
   for (const p of providers) if (p.id === 'gmail' || p.id === 'outlook') available[p.id] = p.connection_available;
   return <div className="panel-stack">
-    {!paymentsOnly && <section className="settings-group" aria-labelledby="connected-email">
+    <section className="settings-group" aria-labelledby="connected-email">
       <h2 id="connected-email">Email</h2>
-      <Suspense fallback={<PanelSkeleton label="Loading email accounts" rows={2}/>}>
-        <MailProviderList owner={user?.id ?? null} available={available} onOpen={onOpen}/></Suspense>
-    </section>}
-    <section className="settings-group" aria-labelledby="connected-payments">
-      <h2 id="connected-payments">Payments</h2>
-      <ul className="card grouped">{providers.filter(provider => provider.kind === 'payment').map(provider => <li key={provider.id} className="grouped-row">
-        <span className="grouped-label"><strong>{PROVIDERS[provider.id]}</strong><small>Payments</small></span>
-        <Badge>Pending</Badge>
-      </li>)}</ul>
-      <p className="fine-print">Payment connections require provider setup and approval.</p>
+      {!state.data ? <PanelSkeleton label="Checking provider availability"/> : <Suspense fallback={<PanelSkeleton label="Loading email accounts" rows={2}/>}>
+        <MailProviderList owner={user?.id ?? null} available={available} onOpen={onOpen}/></Suspense>}
     </section>
+    <Block anchor="methods" title="Payment methods">
+      {state.data ? <>
+        <ul className="card grouped">{providers.filter(provider => provider.kind === 'payment').map(provider => <li key={provider.id} className="grouped-row">
+          <span className="grouped-label">{PROVIDERS[provider.id]}</span>
+          <Badge>Unavailable</Badge>
+        </li>)}</ul>
+        <p className="fine-print">Vayad doesn’t collect payments. Keep card and bank credentials out of invoices.</p>
+      </> : <PanelSkeleton label="Checking payment availability" rows={2}/>}
+    </Block>
   </div>;
 }
 

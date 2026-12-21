@@ -1,3 +1,5 @@
+import {AutomationFlight} from '../account/AutomationFlight';
+import {useWorkspaceData} from '../../lib/workspace';
 import {Crown, Download, FileText, Plus, Smartphone, Users, ChevronRight, WandSparkles} from 'lucide-react';
 import {Icon, PageHeader} from '../../components/ui/primitives';
 import {FoxChase} from '../../components/ui/FoxChase';
@@ -8,25 +10,28 @@ import './device.css';
 
 export function PlanRequired({title,onCompare}:{title:string;onCompare:()=>void}) {
   return <section className="plan-required" aria-labelledby="locked-title">
-    <FoxChase moment="plan"/>
+    {title !== 'Automation' && <FoxChase moment="plan"/>}
     <div><span className="plan-eyebrow"><Icon as={Crown} size={16}/>Premium</span>
       <h2 id="locked-title">{title}</h2></div>
-    <p>{title === 'Automation' ? 'Schedule recurring invoices, set up reminders and see how each rule handles a payment.' :
-      'This feature is part of the monthly and annual plans.'}</p>
+    {title === 'Automation' ? <>
+      <AutomationFlight/>
+      <p>Preview scheduled invoices and reminders.</p>
+    </> : <p>Included in monthly and annual plans.</p>}
     <button type="button" className="button primary" onClick={onCompare}>Compare plans</button>
   </section>;
 }
 
 export function DeviceWorkspace({invoices=false,onNew,onOpen}:{invoices?:boolean;onNew:()=>void;onOpen:(route:Route)=>void}) {
   const {dirty}=useDraft();
+  const {local}=useWorkspaceData();
   return <section className="home device-workspace">
-    <PageHeader title={invoices?'Invoices':'Home'} meta={<span className="plan-eyebrow"><Icon as={Smartphone} size={16}/>Free</span>}/>
+    <PageHeader title={invoices?'Invoices':'Home'} meta={<span className="plan-eyebrow"><Icon as={Smartphone} size={16}/>{local ? 'Local' : 'Free'}</span>}/>
     <DraftInProgress onOpen={()=>onOpen({view:'invoice-editor'})}/>
     <div className="device-hero">
       <FoxChase moment="setup"/>
       <div>
         <h2>{invoices && !dirty ? 'Your first draft' : 'Ready to invoice?'}</h2>
-        <p>Add a client and your items, check the total and download a standard PDF.</p>
+        <p>{local ? 'Add your client and items, then check the total.' : 'Add a client and your items, check the total and download a standard PDF.'}</p>
         <button type="button" className="button primary" onClick={onNew}><Icon as={Plus} size={18}/>New invoice</button>
       </div>
     </div>
@@ -43,6 +48,6 @@ export function DeviceWorkspace({invoices=false,onNew,onOpen}:{invoices?:boolean
         </button>
       </li>)}
     </ul>}
-    <p className="device-note"><Icon as={Download} size={17}/>Your draft and contacts stay in this browser until you log out. Download a PDF to keep a copy.</p>
+    <p className="device-note"><Icon as={Download} size={17}/>{local ? 'Your draft and contacts stay in this browser. Anyone using it can open them.' : 'Your draft and contacts stay in this browser until you log out. Download a PDF to keep a copy.'}</p>
   </section>;
 }

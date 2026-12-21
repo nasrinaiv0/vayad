@@ -13,7 +13,7 @@ test('Philippines and policy panels distinguish review from approved availabilit
   ]) {
     await page.goto('/#settings/' + id);
     await expect(page.getByText('Draft for review', {exact: true})).toBeVisible();
-    await expect(page.getByText('Version 2026-12-08-review.5. Pending approval.')).toBeVisible();
+    await expect(page.getByText('Version 2026-12-20-review.7. Pending approval.')).toBeVisible();
     await expect(page.getByRole('heading', {name: heading, exact: true})).toBeVisible();
   }
 });
@@ -91,7 +91,7 @@ test('account deletion queues a review, with cancellation and no automatic delet
   await page.goto('/#settings/delete');
   await page.getByRole('button', {name: 'Sign in', exact: true}).click();
   await page.getByLabel('Email address').fill('studio@example.test');
-  await completeEmailSignIn(page);
+  await completeEmailSignIn(page, {onboarding: false});
   await page.getByRole('button', {name: 'Request account deletion'}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Confirm request'}).click();
   await expect(page.getByText('Your request was received. Check its progress here.')).toBeVisible();
@@ -114,9 +114,9 @@ test('service and connection settings distinguish unavailable providers from a f
   await expect(page.getByText('Gmail', {exact: true})).toHaveCount(0);
   fail = false;
   await page.getByRole('button', {name: 'Try again'}).click();
-  // Signed out, email explains what signing in unlocks; payment providers stay pending.
+  // Signed out, email explains what signing in unlocks; payment providers are unavailable.
   await expect(page.getByRole('region', {name: 'Email'}).getByRole('button', {name: /Gmail.*Not set up yet/})).toBeVisible();
-  await expect(page.getByRole('listitem').filter({hasText: 'PayMongo'})).toContainText('Pending');
+  await expect(page.getByRole('listitem').filter({hasText: 'PayMongo'})).toContainText('Unavailable');
   await page.goto('/#settings/status');
   await expect(page.getByText('Operational · draft-only')).toBeVisible();
   await expect(page.getByText('Preview and dry run')).toBeVisible();
@@ -219,7 +219,7 @@ test('catalog preferences persist and format drafts at their ISO currency precis
   sheet = page.getByRole('dialog', {name: 'Formatting language'});
   await sheet.getByRole('searchbox', {name: 'Search formatting language'}).fill('Japanese');
   await sheet.getByRole('button', {name: /^ja\b/}).click();
-  await expect(page.getByText('Vayad’s interface is currently in English.', {exact: false})).toBeVisible();
+  await expect(page.getByText('Menus stay in English.', {exact: false})).toBeVisible();
   await page.goto('/#settings/currency');
   const currency = page.getByRole('button', {name: /^Home currency/});
   await currency.click();

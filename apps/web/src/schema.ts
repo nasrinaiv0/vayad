@@ -2192,10 +2192,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-08-review.5
+             * @default 2026-12-20-review.7
              * @constant
              */
-            version: "2026-12-08-review.5";
+            version: "2026-12-20-review.7";
         };
         /** PolicySection */
         PolicySection: {

@@ -36,10 +36,12 @@
 }
 .premium-light {
   background: radial-gradient(ellipse 62% 30% at 40% 23%, color-mix(in srgb, var(--beam) 30%, transparent), transparent);
-  opacity: .25; animation: premium-light-in 4.8s ease-in-out both;
+  opacity: .25;
 }
-.premium[data-plan='monthly'] .premium-light { animation-name: premium-light-out; }
-/* The opening light settles to a still frame. A plan change crossfades only the artwork. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion=reduce]) .premium-light { animation: premium-light-in 8s ease-in-out alternate infinite; }
+  :root:not([data-motion=reduce]) .premium[data-plan='monthly'] .premium-light { animation-name: premium-light-out; }
+}
 @keyframes premium-light-in {
   0% { transform: translateX(-35%); opacity: 0; }
   38% { opacity: .95; }
@@ -145,7 +147,7 @@
   .premium-plan, .premium-gallery-row .pi { transition: transform .35s var(--ease-out); }
   .premium-plan:has(:checked) { transform: translateY(-3px); }
   .premium-gallery-row li:focus-within .pi, .premium-gallery-row li:hover .pi { transform: translateY(-4px); }
-  .premium-waves { animation: plan-shimmer 10s ease-in-out alternate infinite; }
+  :root:not([data-motion=reduce]) .premium-waves { animation: plan-shimmer 10s ease-in-out alternate infinite; }
 }
 @keyframes plan-change { from { opacity: 0; transform: translateY(5px); } }
 @keyframes plan-shimmer { to { opacity: .62; transform: scale(1.07) translateX(2%); } }

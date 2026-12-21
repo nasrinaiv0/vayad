@@ -6,8 +6,8 @@ import {Dialog} from '../../components/ui/Dialog';
 import {Icon, StatusChip, type IconType} from '../../components/ui/primitives';
 import {formatMinor} from '../../lib/format';
 import type {Route} from '../../lib/router';
-import type {DemoWorkspace} from '../../lib/workspace';
-import {SETTINGS} from '../settings/settingsCatalog';
+import {useWorkspaceData, type DemoWorkspace} from '../../lib/workspace';
+import {availableLocally, SETTINGS} from '../settings/settingsCatalog';
 
 interface Result { key: string; group: string; label: string; detail: string; icon: IconType; route: Route; status?: DemoWorkspace['invoices'][number]['status'] }
 
@@ -27,6 +27,7 @@ const BALANCES: readonly Result[] = [
 
 export function SearchDialog({open, onClose, data, onOpen, dirty, onNewInvoice}: {dirty: boolean; onNewInvoice: () => void; open: boolean; onClose: () => void; data: DemoWorkspace | null; onOpen: (route: Route) => void}) {
   const paid = useSubscription();
+  const {local} = useWorkspaceData();
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
@@ -43,7 +44,7 @@ export function SearchDialog({open, onClose, data, onOpen, dirty, onNewInvoice}:
       route: {view: 'invoice', id: i.id}, status: i.status})) : []),
     ...(term && data ? data.clients.filter(c => match(c.name, c.email)).slice(0, 5).map((c): Result => ({
       key: 'c-' + c.id, group: 'Clients · fictional', label: c.name, detail: c.invoice_count + ' invoices', icon: Users, route: {view: 'client', id: c.id}})) : []),
-    ...(term ? SETTINGS.flatMap(s => s.rows.flatMap((r): Result[] => r.kind.type === 'panel' && (paid || !requiresSubscription(r.kind.panel)) && r.kind.panel !== 'automation' && match(r.label, r.keywords ?? '') ? [{
+    ...(term ? SETTINGS.flatMap(s => s.rows.flatMap((r): Result[] => r.kind.type === 'panel' && (!local || availableLocally(r.kind.panel)) && (paid || !requiresSubscription(r.kind.panel)) && r.kind.panel !== 'automation' && match(r.label, r.keywords ?? '') ? [{
       key: 's-' + r.id, group: 'Settings', label: r.label, detail: s.title, icon: Settings, route: {view: 'settings', section: r.kind.panel}}] : [])).slice(0, 5) : []),
   ];
   const groups = Array.from(new Set(results.map(r => r.group)));

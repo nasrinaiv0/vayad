@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test';
 
 test('the plane lands over each automation step and flies back to the first', async ({page}) => {
-  // Start only when requested so the first position is deterministic, even on slow devices.
+  // Release reduced motion at a known clock time to follow the automatic loop from its first stop.
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.setViewportSize({width: 320, height: 640});
   await page.clock.install();
@@ -14,12 +14,12 @@ test('the plane lands over each automation step and flies back to the first', as
   await expect(paper).toBeAttached();
   await flight.scrollIntoViewIfNeeded();
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
-  const play = flight.getByRole('button', {name: 'Play automation animation'});
-  await expect(play).toBeVisible();
+  await expect(flight.getByRole('button')).toHaveCount(0);
   const start = await paper.getAttribute('d');
   await page.clock.runFor(500);
   expect(await paper.getAttribute('d')).toBe(start);
-  await play.click();
+  await page.emulateMedia({reducedMotion: 'no-preference'});
+  await expect.poll(()=>page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
 
   for (const [name, duration] of [
     ['Schedule', 64], ['Invoice template', 2050], ['Client', 2600],

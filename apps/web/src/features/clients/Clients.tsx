@@ -1,4 +1,5 @@
-import {contactsKey} from '../../lib/draft';
+import {LOCAL_OWNER} from '../../lib/workspace';
+import {contactsKey, useDraft} from '../../lib/draft';
 import {useSubscription} from '../../lib/entitlement';
 import {assertPersonalSession} from '../../lib/personalRecords';
 import {lazy, Suspense, useEffect, useRef, useState, type FormEvent} from 'react';
@@ -24,7 +25,8 @@ const CLIENT_TIPS = [
 ] as const;
 
 export function Clients({demoActive, user, onSignIn, onOpen, onInvoiceClient}: {demoActive: boolean; onInvoiceClient: (name: string) => void; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
-  const {state, retry} = useWorkspaceData();
+  const {state, retry, local} = useWorkspaceData();
+  if (local) return <PrivateDirectory key={LOCAL_OWNER} owner={LOCAL_OWNER} onInvoiceClient={onInvoiceClient}/>;
   if (user && workspace && !demoActive) return <PrivateDirectory key={user.id} owner={user.id} onInvoiceClient={onInvoiceClient}/>;
   const signIn = workspace && !user ? <button type="button" className="button secondary small" onClick={onSignIn}>Sign in to view clients</button> : null;
   const showsSample = demoActive && state.status !== 'empty';
@@ -108,7 +110,7 @@ function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceCli
   const [editing, setEditing] = useState<Contact | null>(null);
 
   useEffect(() => {
-    if (!workspace) return undefined;
+    if (paid && !workspace) return undefined;
     const controller = new AbortController();
     setState('loading');
     const timer = window.setTimeout(async () => {
@@ -139,7 +141,7 @@ function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceCli
   }, [search, page, refresh, owner, paid]);
 
   return <section className="clients" aria-labelledby="private-clients">
-    <PageHeader title="Clients" subtitle={paid?'Your private client directory':'On this device until you log out'}
+    <PageHeader title="Clients" subtitle={paid?'Your private client directory':owner === LOCAL_OWNER ? 'Saved in this browser' : 'On this device until you log out'}
       action={<button type="button" className="button primary" onClick={() => setEditing({id: crypto.randomUUID(), name: '', email: ''})}><Icon as={Plus} size={18}/>Add client</button>}/>
     <h2 id="private-clients" className="visually-hidden">Private clients</h2>
     <div className="toolbar">
@@ -177,10 +179,11 @@ function ContactDialog({owner,paid,contact, onClose, onSaved}: {owner:string; pa
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const lock = useRef(false);
+  const {assertDeviceSession} = useDraft();
   const existing = contact.name !== '';
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!workspace || lock.current) return;
+    if (lock.current) return;
     const fields = new FormData(event.currentTarget);
     const name = String(fields.get('name') ?? '').trim();
     const email = String(fields.get('email') ?? '').trim();
@@ -191,10 +194,12 @@ function ContactDialog({owner,paid,contact, onClose, onSaved}: {owner:string; pa
     try {
       if (!paid) {
         const contacts=localContacts(owner).filter(entry=>entry.id!==contact.id);
+        assertDeviceSession();
         localStorage.setItem(contactsKey(owner), JSON.stringify([...contacts,{id:contact.id,name,email}]));
         onSaved();
         return;
       }
+      if (!workspace) throw new Error('Client storage unavailable');
       const signal = AbortSignal.timeout(15000);
       const token = await assertPersonalSession(owner,signal);
       const result = existing

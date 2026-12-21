@@ -89,7 +89,8 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   </Dialog>;
 }
 
-export function SignInForm({busy, setBusy, onExit, onBack}: {
+export function SignInForm({busy, setBusy, onExit, onBack, existingOnly=false}: {
+  existingOnly?: boolean;
   busy: boolean; setBusy: (value:boolean) => void; onExit: () => void; onBack: (() => void) | null;
 }) {
   const [message, setMessage] = useState('');
@@ -101,6 +102,12 @@ export function SignInForm({busy, setBusy, onExit, onBack}: {
   const [stepBack, setStepBack] = useState(false);
   const sound = useSound();
 
+  function emailFailure(reason: EmailAuthFailure) {
+    if (existingOnly && (reason === 'email-unavailable' || reason === 'disabled')) {
+      return 'Email sign-in is unavailable. Try again later or open Deletion help to reach our privacy team.';
+    }
+    return EMAIL_FAILURE[reason];
+  }
   async function attempt(action: () => Promise<boolean | EmailAuthResult>, fallback: string, onSuccess: () => void, source: 'provider' | 'email' = 'email') {
     if (busy) return;
     setBusy(true);
@@ -111,7 +118,7 @@ export function SignInForm({busy, setBusy, onExit, onBack}: {
       if (outcome === true || (typeof outcome === 'object' && outcome.ok)) { onSuccess(); return; }
       const reason = typeof outcome === 'object' && !outcome.ok ? outcome.reason : null;
       setFailure({source, invalidAddress: reason === 'invalid-address'});
-      setMessage(reason ? EMAIL_FAILURE[reason] ?? fallback : fallback);
+      setMessage(reason ? emailFailure(reason) : fallback);
     } catch {
       setMessage('Sign-in is unavailable. Try again.');
     } finally {
@@ -124,14 +131,15 @@ export function SignInForm({busy, setBusy, onExit, onBack}: {
     event.preventDefault();
     const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
     setLastEmail(email);
-    void attempt(() => sendEmailCode(email), 'We could not send a code right now. Try again.', () => { sound('advance'); setStepBack(false); setCodeSentTo(email); });
+    void attempt(() => sendEmailCode(email, existingOnly), 'We could not send a code right now. Try again.', () => { sound('advance'); setStepBack(false); setCodeSentTo(email); });
   }
   return <div className="signin form-stack">
       {codeSentTo === null ? <div className="signin-step" key="email" data-direction={stepBack ? 'back' : 'forward'}>
+        {existingOnly ? <p className="field-hint">Use your existing account email. Verification alone won’t delete your account.</p> : <>
         <button type="button" className="button provider provider-apple block" disabled={busy} onClick={() => provider('apple')}><AppleMark/>Continue with Apple</button>
         <button type="button" className="button provider provider-google block" disabled={busy} onClick={() => provider('google')}><GoogleMark/>Continue with Google</button>
         {message && failure.source === 'provider' && <p role="alert" className="signin-error"><Icon as={CircleAlert} size={17}/><span>{message}</span></p>}
-        <p className="signin-divider"><span>or</span></p>
+        <p className="signin-divider"><span>or</span></p></>}
         <form onSubmit={sendCode} className="form-stack">
           <label className="field"><span className="field-label">Email address</span><span className="signin-email"><Icon as={Mail} size={18}/><input autoCapitalize="none" spellCheck={false} autoFocus={stepBack} required name="email" placeholder="you@example.com" type="email" autoComplete="email" inputMode="email" defaultValue={lastEmail}
             aria-invalid={(message !== '' && failure.source === 'email' && failure.invalidAddress) || undefined}
@@ -141,12 +149,13 @@ export function SignInForm({busy, setBusy, onExit, onBack}: {
           <button className={'button primary block' + (busy ? ' is-sending' : '')} disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in code'}</button>
         </form>
       </div> : <div className="signin-step" key="code" data-direction="forward">
-        <EmailCode email={codeSentTo} verify={code => verifyEmailCode(codeSentTo, code)} resend={() => sendEmailCode(codeSentTo)}
-          messageFor={result => result.ok ? '' : EMAIL_FAILURE[result.reason]}
+        <EmailCode email={codeSentTo} verify={code => verifyEmailCode(codeSentTo, code)} resend={() => sendEmailCode(codeSentTo, existingOnly)}
+          messageFor={result => result.ok ? '' : emailFailure(result.reason)}
           onDifferentEmail={() => { setStepBack(true); setCodeSentTo(null); setMessage(''); }}
           onSignedIn={onExit}/>
       </div>}
-      {codeSentTo === null && <p className="field-hint signin-fine">New here? Signing in creates your account.</p>}
+      {!existingOnly && codeSentTo === null && <p className="field-hint signin-fine">New here? Signing in creates your account.</p>}
+      {existingOnly && <a className="link-button" href="/delete-account">Deletion help</a>}
       <PolicyLinks compact/>
       {onBack && codeSentTo === null && <button type="button" className="button ghost block" onClick={onBack}>Back</button>}
     </div>;

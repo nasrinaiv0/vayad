@@ -30,7 +30,7 @@ h1 { font-size: var(--page-title); line-height: 1.16; font-weight: var(--weight-
 h2 { font-size: 1.125rem; line-height: 1.32; font-weight: var(--weight-heading); letter-spacing: -.01em; text-wrap: balance; }
 h3 { font-size: 1rem; line-height: 1.36; font-weight: var(--weight-action); letter-spacing: -.004em; text-wrap: balance; }
 p, dd, small { text-wrap: pretty; }
-:where(.page-sub, .row-main, .grouped-label, .field, .panel-body, .tile-label, .sheet, .quick-menu, .topic, .settings, .empty, .bill-to, .welcome, .steps, .premium) :where(strong,b) { font-weight: var(--weight-heading); }
+:where(.page-sub, .row-main, .grouped-label, .field, .panel-body, .tile-label, .sheet, .quick-menu, .settings, .empty, .bill-to, .welcome, .steps, .premium) :where(strong,b) { font-weight: var(--weight-heading); }
 svg.lucide { flex: none; stroke-linecap: round; stroke-linejoin: round; }
 small { font-size: var(--caption-size); }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }

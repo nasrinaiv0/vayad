@@ -1,7 +1,7 @@
 import {DeviceGate} from './features/account/DeviceGate';
 import {useSubscription} from './lib/entitlement';
 import {WeatherProvider} from './features/weather/Weather';
-import {StrictMode, useEffect, useRef, useState} from 'react';
+import {lazy, Suspense, StrictMode, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {createRoot} from 'react-dom/client';
 import '@fontsource-variable/nunito';
@@ -24,8 +24,11 @@ import type {WorkspaceChoice} from './features/account/AccountDialog';
 import {clearDraft, demoDraftOwner, DraftProvider} from './lib/draft';
 import {clearProfile, ProfileProvider} from './lib/profile';
 import {useApplyPreferences} from './lib/preferences';
-import {useWorkspaceData, WorkspaceDataProvider} from './lib/workspace';
+import {isLocalHash, navigate, parseRoute, useHash} from './lib/router';
+import {LOCAL_OWNER, LocalWorkspaceProvider, useWorkspaceData, WorkspaceDataProvider} from './lib/workspace';
 import {captureMailReturn} from './features/mail/mailReturn';
+
+const DeletionPage = lazy(() => import('./features/settings/PrivacyRequests').then(m => ({default: m.DeletionPage})));
 
 function AccountWorkspace({owner, user, identityResolved}: {owner: string; user: User | null; identityResolved: boolean}) {
   const {state} = useWorkspaceData();
@@ -45,6 +48,25 @@ function AccountWorkspace({owner, user, identityResolved}: {owner: string; user:
 function Root() {
   useApplyPreferences();
   const {user, challengeFor, resolved, unavailable} = useWorkspaceIdentity();
+  const hash = useHash();
+  const local = isLocalHash(hash);
+  // A signed-in visitor following public clearing instructions must not land in a
+  // different account's data controls. Only the guest workspace can clear guest data.
+  const localData = hash === '#local/settings/data';
+  const directDeletion = useRef(hash === '#settings/delete');
+  useLayoutEffect(() => {
+    if (hash !== '#settings/delete') directDeletion.current = false;
+  }, [hash]);
+  // Resolve the public URL before mounting the private workspace. A late redirect
+  // from the sign-in page would otherwise replace the first-run walkthrough.
+  const entryPage = local || ['start', 'signin'].includes(parseRoute(hash).view);
+  useLayoutEffect(() => {
+    if (user && resolved && entryPage && !localData) {
+      // The public Help Center offers a link that also works before sign-in.
+      // Retain the Templates destination without loading a guest draft.
+      navigate(hash === '#local/templates' ? {view:'templates'} : {view:'home'}, {replace:true, local:false});
+    }
+  }, [user, resolved, entryPage, localData, hash]);
   const [showWelcome, setShowWelcome] = useState(false);
   useEffect(() => {
     if (resolved && !user && !unavailable) setShowWelcome(true);
@@ -69,7 +91,31 @@ function Root() {
   </main>;
   if (!resolved && !fixtureWorkspace) return <Boot/>;
   if (challengeFor) return <AuthenticatorChallenge key={challengeFor}/>;
-  if (!user && !fixtureWorkspace) return <main className="content full-screen"><div className="view"><Landing/></div></main>;
+  if (user && localData) return <main className="content full-screen">
+    <div className="deletion-review panel-stack">
+      <h1>Local data is separate</h1>
+      <p>Save your account draft and contacts before logging out. Logging out removes this account’s device copies.</p>
+      <p>In the same browser, choose Create an invoice to open local mode. In Settings, open Data &amp; storage and choose Clear data on this device.</p>
+      <button type="button" className="button secondary" onClick={() => navigate({view:'home'}, {replace:true, local:false})}>Back to Vayad</button>
+    </div>
+  </main>;
+  if (entryPage && user) return <Boot/>;
+  if (!user && local) return <LocalWorkspaceProvider>
+    <ToastProvider><WeatherProvider>
+      <AccountWorkspace owner={LOCAL_OWNER} user={null} identityResolved={resolved}/>
+    </WeatherProvider></ToastProvider>
+  </LocalWorkspaceProvider>;
+  if (!user && !fixtureWorkspace) {
+    const signIn = !!hash && parseRoute(hash).view !== 'start';
+    return <main className="content full-screen" key={hash === '#settings/delete' ? 'deletion' : signIn ? 'signin' : 'start'}>
+      <div className="view"><Landing signIn={signIn}/></div>
+    </main>;
+  }
+  // Public account deletion needs the authenticated owner and any MFA challenge, never a
+  // subscription, a device slot, onboarding or data from an invoice workspace.
+  if (user && !fixtureWorkspace && directDeletion.current && hash === '#settings/delete') {
+    return <Suspense fallback={<Boot/>}><DeletionPage key={user.id} user={user}/></Suspense>;
+  }
   const owner = user?.id ?? 'guest';
   return <WorkspaceDataProvider key={owner} owner={user?.id ?? null}>
     <DeviceGate owner={owner}>

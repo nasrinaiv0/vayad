@@ -9,11 +9,12 @@ export function usePremiumDesigns(): boolean {
 export function useSubscription(): boolean {
   const entitled = usePremiumDesigns();
   // The isolated fixture server exercises legacy workspace screens without customer credentials.
-  return entitled || fixtureWorkspace;
+  const {local} = useWorkspaceData();
+  return !local && (entitled || fixtureWorkspace);
 }
 
 const paidSettings = new Set([
-  'automation','automation-history','recurring','history','reminders','ai','ai-share','business','design',
+  'routines','automation','automation-history','recurring','history','reminders','ai','ai-share','business','design',
   'sync','backup','connected','email-gmail','email-outlook','branding','report','help','contact','status',
   'methods','email-notify','archive',
 ]);

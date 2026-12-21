@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {CalendarClock, FileText, Pause, Play, Send, Users} from 'lucide-react';
+import {CalendarClock, FileText, Send, Users} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
 import {useMediaQuery} from '../../lib/media';
 import {usePreferences} from '../../lib/preferences';
@@ -17,14 +17,12 @@ const stops = [
 export function AutomationFlight() {
   const [preferences] = usePreferences();
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const autoPlay = !(reduced || preferences.reduceMotion);
-  const [playing, setPlaying] = useState(autoPlay);
+  const playing = !reduced && !preferences.reduceMotion;
   const [active, setActive] = useState(-1);
   const [failed, setFailed] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const flight = useRef<ReturnType<typeof createFlight> | null>(null);
   const requested = useRef(playing);
-  useEffect(() => { setPlaying(autoPlay); }, [autoPlay]);
   useEffect(() => {
     requested.current = playing;
     flight.current?.setPlaying(playing);
@@ -44,13 +42,7 @@ export function AutomationFlight() {
   }, []);
 
   return <figure className="automation-flight">
-    <figcaption>
-      <span>How automation works</span>
-      {!failed && <button className="flight-toggle" type="button" aria-label={(playing ? 'Pause' : 'Play') + ' automation animation'}
-        onClick={() => setPlaying(!playing)}>
-        <Icon as={playing ? Pause : Play} size={15}/>
-      </button>}
-    </figcaption>
+    <figcaption>How automation works</figcaption>
     <div className="flight-stages">
       {!failed && <div className="flight-course" ref={host} aria-hidden="true">
         <svg className="flight-thread" fill="none" strokeLinecap="round"><path/><path/></svg>

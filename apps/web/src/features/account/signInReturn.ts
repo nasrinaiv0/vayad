@@ -38,6 +38,8 @@ export function parseSignInReturn(href: string): ParsedSignInReturn {
     return {kind:'none'};
   }
   const code = codes[0];
+  const deletion = query.getAll('request').length === 1 && query.get('request') === 'delete-account';
+  if (deletion) query.delete('request');
   const ambiguous = query.getAll('state').length > 1 || mailReturnKeys.some(key => query.has(key));
   const failure = unexpectedTokens || ambiguous ? 'retry' : fragmentError || queryError
     ? signInFailure(fragment.get('error_code') ?? query.get('error_code') ?? fragment.get('error') ?? query.get('error'))
@@ -47,9 +49,10 @@ export function parseSignInReturn(href: string): ParsedSignInReturn {
     for (const key of mailReturnKeys) query.delete(key);
   }
   if (failure || codes.length !== 1 || !validReturnCode(code)) {
-    url.hash = failure === 'expired' ? '#home' : '#signin';
+    url.hash = deletion ? '#settings/delete' : failure === 'expired' ? '#home' : '#signin';
     return {kind:failure ?? 'retry',path:url.pathname + url.search + url.hash};
   }
+  if (deletion) url.hash = '#settings/delete';
   return {kind:'code',code,path:url.pathname + url.search + url.hash};
 }
 

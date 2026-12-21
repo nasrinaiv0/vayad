@@ -1,0 +1,105 @@
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import type {Plugin} from 'vite';
+import documents from '../contracts/policies/documents.json' with {type:'json'};
+
+const font=readFileSync(createRequire(import.meta.url).resolve('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2'));
+const pages = [
+  ['terms','terms-of-service','Terms'],
+  ['privacy','privacy-policy','Privacy'],
+  ['retention','retention','Retention'],
+  ['delete-account','delete-account','Delete account'],
+  ['support','support','Support'],
+] as const;
+const escapeText=(text:string)=>text.replaceAll('&','&amp;').replaceAll('<','&lt;')
+  .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+const contacts=(text:string)=>escapeText(text).replace(/(?:support|dpo)@nasrinai\.com/g,
+  email=>`<a href="mailto:${email}">${email}</a>`);
+const paragraphs=(text:string)=>text.split('\n\n').map(p=>`<p>${contacts(p)}</p>`).join('\n');
+
+function render([path,id]:typeof pages[number]) {
+  const doc=documents[id];
+  const title=escapeText(doc.title);
+  const help=id==='support';
+  const policy='version' in doc;
+  const links=pages.map(([route,,label])=>`<a href="/${route}"${path===route?' aria-current="page"':''}>${label}</a>`);
+  const actions=path==='delete-account' ? `<div class="actions">
+    <a class="reader-action primary" href="/#settings/delete">Request account deletion</a>
+    <a class="reader-action" href="/#local/settings/data">Clear local data</a>
+  </div>` : help ? `<a class="reader-action" href="/#local/templates">Browse templates</a>` : '';
+  const index=doc.sections.map((section,i)=>`<li><a href="#section-${i+1}">${escapeText(section.heading)}</a></li>`).join('');
+  const body=doc.sections.map((section,i)=>`<section class="reader-card">
+    <h2 tabindex="-1" id="section-${i+1}">${help?'':`<span class="reader-number" aria-hidden="true">${i+1}.</span> `}${escapeText(section.heading)}</h2>
+    ${paragraphs(section.body)}${i===0?actions:''}
+  </section>`).join('\n');
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <title>${title} · Vayad by NasrinAI</title>
+  <link rel="icon" href="/vayad-dispatch.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/reading.css">
+  <link rel="stylesheet" href="/public-pages.css">
+</head>
+<body class="reading-surface">
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <a class="brand" href="/"><svg viewBox="0 0 16 24" width="16" height="24" aria-hidden="true">
+      <path d="m12 4-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>Vayad</a>
+    <nav aria-label="Help and legal">${links.slice(3).join('')}</nav>
+  </header>
+  <main tabindex="-1" id="main" class="reader">
+    <div class="reader-card reader-heading${help?' reader-help':''}">
+      ${help?'<img class="reader-mascot" src="/fox/welcome.webp" width="80" height="80" alt="">':''}
+      <div>
+        <p class="reader-kicker">Vayad · ${help?'Help &amp; support':policy?'Important information':'Privacy &amp; security'}</p>
+        <h1 class="reader-title">${title}</h1>
+        <span class="reader-note">${help?'Quick answers about drafts, reminders and your data.':policy?'Draft for review':'What to save and how to make a request.'}</span>
+      </div>
+      ${help?'':'<span class="reader-brand" aria-hidden="true"><img src="/vayad-dispatch.svg" width="29" height="29" alt="">Vayad</span>'}
+    </div>
+    ${policy?`<nav class="reader-tabs" aria-label="Policy documents">${links.slice(0,3).join('')}</nav>
+    <details class="reader-index"><summary>On this page</summary><ol>${index}</ol></details>`:''}
+    ${body}
+    <div class="reader-end">
+      ${policy ? `<p>Version ${escapeText(doc.version)}. Pending approval.</p>` : ''}
+      <a href="#main">Back to top</a>
+      ${path!=='delete-account'?'<a href="/delete-account">Account deletion</a>':''}
+    </div>
+  </main>
+  <footer>Vayad by NasrinAI · ${contacts('support@nasrinai.com')}
+    ${!policy?`<nav aria-label="Policy documents">${links.slice(0,3).join('')}</nav>`:''}
+  </footer>
+</body>
+</html>`;
+}
+
+/** Serve a static, credential-free document at each listing URL, including when scripts are disabled. */
+export function publicPages():Plugin {
+  const html=new Map<string,string>(pages.map(entry=>['/'+entry[0],render(entry)]));
+  return {
+    name:'vayad-public-pages',
+    configureServer(server) {
+      server.middlewares.use((req,res,next)=>{
+        const path=req.url?.split('?')[0]?.replace(/\/$/,'');
+        if (path==='/reader-nunito.woff2') {
+          res.setHeader('Content-Type','font/woff2');
+          res.end(req.method==='HEAD'?undefined:font);
+          return;
+        }
+        const page=path && html.get(path);
+        if(!page || (req.method!=='GET' && req.method!=='HEAD'))return next();
+        res.setHeader('Content-Type','text/html; charset=utf-8');
+        res.end(req.method==='HEAD'?undefined:page);
+      });
+    },
+    generateBundle() {
+      this.emitFile({type:'asset',fileName:'reader-nunito.woff2',source:font});
+      for(const [path,source] of html)this.emitFile({type:'asset',fileName:path.slice(1)+'/index.html',source});
+    },
+  };
+}

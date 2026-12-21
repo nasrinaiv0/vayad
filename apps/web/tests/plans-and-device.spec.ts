@@ -30,7 +30,7 @@ async function prepare(page:Page, paid=false) {
     const path=new URL(r.url()).pathname;
     if(/^\/api\/v1\/(automation|personal|assistant|designs\/generate|mail|demo)\b/.test(path)) requests.push(path);
   });
-  await page.goto('/');
+  await page.goto('/#signin');
   return {requests, setPaid:(value:boolean)=>{paid=value;}, login:async (n=1)=>{
     number=n;
     await page.getByLabel('Email address').fill('person'+n+'@example.test');
@@ -285,12 +285,13 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await expect(page.getByRole('button',{name:/Edit line 1: Design services/})).toBeVisible();
 });
 
-test('the plane leads the fox in both directions and respects pause and reduced motion',async ({page})=>{
+test('the plane and fox loop automatically in both directions and respect reduced motion',async ({page})=>{
   await page.emulateMedia({reducedMotion:'no-preference'});
   await prepare(page);
   await page.locator('.fox-footfall').waitFor({state:'attached'});
-  const pause=page.getByRole('button',{name:'Pause background'});
-  await pause.click();
+  await expect(page.getByRole('button',{name:/play background|pause background/i})).toHaveCount(0);
+  await expect.poll(()=>page.locator('.access-light').evaluate(el=>el.getAnimations({subtree:true}).some(a=>
+    a.playState==='running' && a.effect?.getTiming().iterations===Infinity))).toBe(true);
   const chase=page.locator('.fox-chase');
   const frames=await chase.evaluate(stage=>{
     const animations=stage.getAnimations({subtree:true});
@@ -303,9 +304,9 @@ test('the plane leads the fox in both directions and respects pause and reduced 
       return {fox:x('.fox-walk'),plane:x('.fox-glider'),pose:getComputedStyle(stage.querySelector('.fox-footfall')!).backgroundPosition,
         inside:[glider,runner].every(b=>b.left>=bounds.left-1 && b.right<=bounds.right+1 && b.top>=bounds.top-1)};
     });
-    return {positions,paused:animations.length>=4 && animations.every(a=>a.playState==='paused')};
+    return {positions,looping:animations.length>=4 && animations.every(a=>a.playState==='running' && a.effect?.getTiming().iterations===Infinity)};
   });
-  expect(frames.paused).toBeTruthy();
+  expect(frames.looping).toBeTruthy();
   expect(frames.positions.every(p=>p.inside)).toBeTruthy();
   expect(new Set(frames.positions.map(p=>p.pose)).size).toBeGreaterThan(2);
   const [a,b,c,d,e,f]=frames.positions;
@@ -315,7 +316,6 @@ test('the plane leads the fox in both directions and respects pause and reduced 
   expect(a!.plane).toBeGreaterThan(a!.fox);
   expect(d!.plane).toBeLessThan(d!.fox);
   expect(f!.plane).toBeGreaterThan(f!.fox);
-  await page.getByRole('button',{name:'Play background'}).click();
   await page.emulateMedia({reducedMotion:'reduce'});
   await expect(chase.locator('.fox-walk')).toBeHidden();
   await expect(chase.locator('.fox-wave')).toBeVisible();
@@ -438,4 +438,37 @@ test('personal settings do not offer switches limited to the demo dashboard',asy
   await page.goto('/#settings/invoice-defaults');
   await expect(page.getByRole('heading',{name:'Invoice defaults'})).toBeVisible();
   await expect(page.getByRole('switch',{name:'Show outstanding balances'})).toHaveCount(0);
+});
+
+test('a signed-in local clearing link cannot erase account records or expose local work',async({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.evaluate(()=>{
+    localStorage.setItem('vayad.draft.local-v1','private guest text');
+    localStorage.setItem('vayad.draft.00000000-0000-4000-8000-000000000001','private account text');
+  });
+  await page.goto('/#local/settings/data');
+  await expect(page.getByRole('heading',{name:'Local data is separate'})).toBeVisible();
+  await expect(page.getByText(/Save your account draft/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Clear data on this device'})).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('private guest text');
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBe('private guest text');
+  const response=page.waitForResponse('**/api/v1/capabilities');
+  await page.getByRole('button',{name:'Back to Vayad'}).click();
+  await response;
+  await expect(page.getByRole('navigation',{name:'Primary'})).toBeVisible();
+  await expect(page).toHaveURL(/#home$/);
+});
+
+test('a signed-in reader opening the public templates link stays in their own workspace',async({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await expect(page.getByRole('navigation',{name:'Primary'})).toBeVisible();
+  await page.goto('/support');
+  await page.getByRole('link',{name:'Browse templates'}).click();
+  await expect(page).toHaveURL(/#templates$/);
+  await expect(page.getByRole('heading',{name:'Templates',exact:true}).first()).toBeVisible();
+  await expect(page.locator('.app-header')).not.toContainText('Local mode');
 });
