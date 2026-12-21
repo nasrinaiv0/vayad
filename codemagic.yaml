@@ -46,9 +46,6 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 60
     inputs:
-      api_base_url:
-        description: Approved HTTPS API origin for the signed build
-        type: string
       public_auth_key:
         description: Public Supabase publishable key for Vayad (sb_publishable_ only)
         type: string
@@ -58,7 +55,7 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.nasrinai.vayad
       vars:
-        VAYAD_API_BASE_URL: ${{ inputs.api_base_url }}
+        VAYAD_API_BASE_URL: https://vayad.nasrinai.com
         VAYAD_AUTH_KEY: ${{ inputs.public_auth_key }}
     scripts:
       - name: Validate the API origin, public sign-in key and build number

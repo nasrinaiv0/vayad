@@ -17,16 +17,19 @@ ORIGIN = "https://vayad.nasrinai.com"
 
 
 class MobileAccessTests(unittest.TestCase):
-    def run_check(self, script: Path, *args: str, key: str = KEY) -> subprocess.CompletedProcess[str]:
+    def run_check(self, script: Path, *args: str, key: str = KEY,
+                  origin: str = ORIGIN) -> subprocess.CompletedProcess[str]:
         run = subprocess.run([sys.executable, str(script), *args], check=False, capture_output=True, text=True,
                              env={"PATH": os.environ["PATH"], "VAYAD_AUTH_KEY": key,
-                                  "VAYAD_API_BASE_URL": ORIGIN})
+                                  "VAYAD_API_BASE_URL": origin})
         self.assertNotIn(KEY, run.stdout + run.stderr)
         self.assertNotIn("sb_secret", run.stdout + run.stderr)
         return run
 
     def test_public_only_auth_input_and_manual_archive(self):
         self.assertEqual(self.run_check(PREFLIGHT, "apple").returncode, 0)
+        for origin in ("", "https://staging.example.test", "https://vayad.nasrinai.com.example.test", ORIGIN + "/"):
+            self.assertNotEqual(self.run_check(PREFLIGHT, "apple", origin=origin).returncode, 0)
         for key in ["", "sb_secret_test", "sb_publishable_", "sb_publishable_α", KEY + "\n", KEY + " extra"]:
             self.assertNotEqual(self.run_check(PREFLIGHT, "apple", key=key).returncode, 0)
         workflow = (ROOT / "codemagic.yaml").read_text().split("  apple-ios-archive:", 1)[1]

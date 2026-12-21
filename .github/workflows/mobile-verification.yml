@@ -6,6 +6,8 @@ on:
       - 'apps/**'
       - 'contracts/**'
       - 'tools/prepare-branding.py'
+      - 'tools/mobile_auth.py'
+      - 'tests/test_mobile_access.py'
       - 'tools/export-app-icons.mjs'
       - 'public/logo/**'
       - 'public/vayad-dispatch.svg'

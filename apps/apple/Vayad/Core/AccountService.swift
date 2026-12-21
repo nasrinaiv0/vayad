@@ -68,16 +68,23 @@ struct AccountService: Sendable {
     }
     static func accepts(_ key: String) -> Bool {
         key.hasPrefix("sb_publishable_") && key.count > "sb_publishable_".count &&
-            key.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
+            key.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
     }
-    var configured: Bool { Self.accepts(key) }
-    static let session = URLSession(configuration:.ephemeral, delegate:RejectRedirect(), delegateQueue:nil)
+    // A local catalog or a staging build must never silently sign in to the live service.
+    private static let apiOrigin = "https://vayad.nasrinai.com"
+    static func allowsSignIn(_ origin: String?) -> Bool { origin == apiOrigin }
+    private static let session: URLSession? = {
+        guard allowsSignIn(Bundle.main.object(forInfoDictionaryKey:"VayadAPIBaseURL") as? String) else { return nil }
+        return URLSession(configuration:.ephemeral, delegate:RejectRedirect(), delegateQueue:nil)
+    }()
+    var configured: Bool { Self.accepts(key) && Self.session != nil }
 
     private struct PublicConfig: Decodable { let publishable: String }
     func resolved() async throws -> Self {
         if configured { return self }
-        let url = URL(string:"https://vayad.nasrinai.com/vayad-auth.json")!
-        let (data,response) = try await Self.session.data(for:URLRequest(url:url, timeoutInterval:10))
+        guard let session = Self.session else { throw APIError.offline }
+        let url = URL(string:Self.apiOrigin + "/vayad-auth.json")!
+        let (data,response) = try await session.data(for:URLRequest(url:url, timeoutInterval:10))
         guard response.url == url, (response as? HTTPURLResponse)?.statusCode == 200,
               data.count < 1024 else { throw APIError.decoding }
         let config = try JSONDecoder().decode(PublicConfig.self, from:data)
@@ -86,7 +93,7 @@ struct AccountService: Sendable {
     }
 
     private func makeRequest(_ path: String, token: String?) throws -> URLRequest {
-        guard configured, let url = URL(string:path, relativeTo:origin)?.absoluteURL,
+        guard Self.accepts(key), let url = URL(string:path, relativeTo:origin)?.absoluteURL,
               url.host == origin.host, url.scheme == "https", url.port == nil else { throw APIError.offline }
         var request = URLRequest(url:url, cachePolicy:.reloadIgnoringLocalCacheData, timeoutInterval:15)
         request.setValue(key, forHTTPHeaderField:"apikey")
@@ -121,15 +128,16 @@ struct AccountService: Sendable {
     }
 
     private static func perform(_ request: URLRequest) async throws -> Data {
+        guard let session else { throw APIError.offline }
         let (data,response) = try await session.data(for:request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
         else { throw APIError.server((response as? HTTPURLResponse)?.statusCode ?? 0) }
         return data
     }
 
-    /// Only send account data and tokens to the first-party API, including in debug builds.
+    /// Account data requires an exact first-party origin, including in debug builds.
     static func workspace(_ path:String, grant:Grant, body:Data? = nil, pdf:Bool = false) async throws -> Data {
-        guard path.hasPrefix("/api/v1/"), let url = URL(string:"https://vayad.nasrinai.com" + path),
+        guard let session, path.hasPrefix("/api/v1/"), let url = URL(string:apiOrigin + path),
               url.host == "vayad.nasrinai.com" else { throw APIError.offline }
         var request = URLRequest(url:url, cachePolicy:.reloadIgnoringLocalCacheData, timeoutInterval:15)
         request.setValue("Bearer " + grant.access_token, forHTTPHeaderField:"Authorization")

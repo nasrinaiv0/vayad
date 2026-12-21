@@ -5,7 +5,16 @@ final class AccountTests: XCTestCase {
     func testOnlyPublicClientKeysAreAccepted() {
         XCTAssertFalse(AccountService.accepts("sb_secret_fake"))
         XCTAssertFalse(AccountService.accepts("$(VAYAD_AUTH_KEY)"))
+        XCTAssertFalse(AccountService.accepts("sb_publishable_α"))
         XCTAssertTrue(AccountService.accepts("sb_publishable_test"))
+    }
+
+    func testSignedRequestsRequireTheSameOriginAsTheBuild() {
+        XCTAssertTrue(AccountService.allowsSignIn("https://vayad.nasrinai.com"))
+        for origin in [nil, "", "http://127.0.0.1:8765", "https://staging.example.test",
+                       "https://vayad.nasrinai.com.example.test", "https://vayad.nasrinai.com?"] {
+            XCTAssertFalse(AccountService.allowsSignIn(origin))
+        }
     }
 
     func testUnverifiedFactorDoesNotBlockButEnrolledFactorRequiresChallenge() throws {

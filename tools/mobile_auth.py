@@ -48,9 +48,8 @@ def main() -> None:
     key = os.environ.get("VAYAD_AUTH_KEY", "")
     if not re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]+", key):
         raise SystemExit("Use the public Supabase publishable key for Vayad.")
-    if args.platform == "apple" and not re.fullmatch(r"https://(?:[A-Za-z0-9-]+\.)+[A-Za-z0-9-]+",
-                                                     os.environ.get("VAYAD_API_BASE_URL", "")):
-        raise SystemExit("Select an HTTPS origin with no path, query or credentials.")
+    if args.platform == "apple" and os.environ.get("VAYAD_API_BASE_URL") != "https://vayad.nasrinai.com":
+        raise SystemExit("Apple account builds require the Vayad production API origin.")
     if args.package is not None:
         try:
             (check_apple if args.platform == "apple" else check_android)(args.package, key)
