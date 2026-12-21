@@ -3,9 +3,9 @@
 .dispatch svg { display: block; width: 100%; height: 100%; }
 .dispatch-plane, .dispatch-wing, .dispatch-file, .dispatch-flap { transform-box: fill-box; transform-origin: center; }
 /* A hard offset copy, shared with the two-layer app mark. The SVG scales the offset with the shape. */
-.dispatch-art { filter: drop-shadow(9px 8px 0 #d1b939); }
-.dispatch svg { background: #1b1b1d; border-radius: 24%; color: #f6f7fa; }
-.composer .composer-send, .composer .composer-send:hover { background: #1b1b1d !important; }
+.dispatch-art { filter: drop-shadow(10px 9px 0 #d1b939); }
+.dispatch svg { background: var(--brand-tile); border-radius: 23.08%; color: var(--brand-wing); }
+.composer .composer-send, .composer .composer-send:hover { background: var(--brand-tile) !important; }
 .composer-send .dispatch { width: 28px; height: 28px; }
 .dispatch-fold .dispatch-plane { opacity: 0; }
 .dispatch-flap { transform-origin: center bottom; }

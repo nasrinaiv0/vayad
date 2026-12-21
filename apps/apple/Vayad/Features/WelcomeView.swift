@@ -37,7 +37,7 @@ struct WelcomeView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         HStack(spacing: 8) {
-                            VayadMark().frame(width: 34, height: 34)
+                            VayadMark().frame(width: 40, height: 40)
                             Text("Vayad").font(.title2.bold())
                             Spacer()
                             Button { reader = .help } label: {

@@ -44,9 +44,6 @@ def main() -> None:
         page.write_text(body.replace(
             "<head>", f'<head><meta http-equiv="Content-Security-Policy" content="{escape(notice, quote=True)}">', 1,
         ))
-    icon = ANDROID / "android/app/src/main/res/drawable-nodpi/vayad_launcher.png"
-    icon.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(REPO / "public/branding/original/stores/google-play-512.png", icon)
 
 
 if __name__ == "__main__":

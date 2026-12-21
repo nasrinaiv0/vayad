@@ -1,5 +1,67 @@
 import {test, expect} from '@playwright/test';
 
+for (const theme of ['light', 'dark'] as const) {
+  test('the original folded plane follows ' + theme + ' mode while the launcher stays white', async ({page, request}) => {
+    await page.emulateMedia({colorScheme:theme, reducedMotion:'reduce'});
+    await page.goto('/#signin');
+    const logo = page.locator('.access-brand svg.brand-mark');
+    await expect(logo).toBeVisible();
+    await expect(logo).toHaveAttribute('viewBox', '5 2 104 104');
+    await expect(logo).toHaveCSS('background-color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(27, 27, 29)');
+    await expect(logo.locator('path').first()).toHaveCSS('fill', 'rgb(209, 185, 57)');
+    await expect(logo.locator('path').last()).toHaveCSS('fill', theme === 'light' ? 'rgb(0, 0, 0)' : 'rgb(246, 247, 250)');
+    const icon = await page.locator('link[rel=icon][type="image/svg+xml"]').getAttribute('href');
+    const data = await (await request.get(icon!)).text();
+    expect(data).toContain('fill="#ffffff"');
+    expect(data).toContain('fill="#000000"');
+    expect(data).toContain('fill="#d1b939"');
+    expect(data).toContain(await logo.locator('path').first().getAttribute('d'));
+    const manifest = await (await request.get('/manifest.webmanifest')).json();
+    expect(manifest.icons).toEqual(expect.arrayContaining(['any','maskable'].map(purpose =>
+      expect.objectContaining({purpose, sizes:'512x512'}))));
+  });
+}
+
+test('installed icons retain both wings inside the launcher crop', async ({page}) => {
+  await page.goto('/#signin');
+  const results = await page.evaluate(async () => {
+    const {icons} = await (await fetch('/manifest.webmanifest')).json();
+    const touch = document.querySelector<HTMLLinkElement>('link[rel=apple-touch-icon]')!;
+    const sizes = [...icons, {src: touch.href, sizes: '180x180', purpose: 'any'}];
+    return Promise.all(sizes.map(async ({src, sizes, purpose}) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      const n = canvas.width = canvas.height = image.naturalWidth;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0, 0, n, n).data;
+      let black = 0, yellow = 0, radius = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+        if (r === 0 && g === 0 && b === 0) black++;
+        if (r === 209 && g === 185 && b === 57) yellow++;
+        if (b !== undefined && b < 240) {
+          const x = (i / 4) % n, y = Math.floor(i / 4 / n);
+          radius = Math.max(radius, Math.hypot(x + .5 - n / 2, y + .5 - n / 2) / n);
+        }
+      }
+      return {size: n + 'x' + image.naturalHeight, sizes, purpose, radius,
+        corner: Array.from(pixels.subarray(0, 4)), black: black / n ** 2, yellow: yellow / n ** 2};
+    }));
+  });
+  expect(results.length).toBeGreaterThanOrEqual(4);
+  for (const icon of results) {
+    expect(icon.size).toBe(icon.sizes);
+    expect(icon.corner).toEqual([255, 255, 255, 255]);
+    expect(icon.black).toBeGreaterThan(.11);
+    expect(icon.yellow).toBeGreaterThan(.05);
+    expect(icon.radius).toBeGreaterThan(icon.purpose === 'maskable' ? .35 : .43);
+    expect(icon.radius).toBeLessThan(icon.purpose === 'maskable' ? .4 : .5);
+  }
+});
+
 async function expectLoaded(image: import('@playwright/test').Locator) {
   await expect(image).toBeVisible({timeout: 3000});
   await expect.poll(() => image.evaluate(el => el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0), {timeout: 5000}).toBe(true);

@@ -31,7 +31,7 @@
 }
 .welcome-top { display: flex; align-items: center; width: 100%; }
 .welcome-brand { display: flex; align-items: center; gap: .36em; font-weight: 790; font-size: 1.43rem; letter-spacing: -.05em; min-height: 44px; }
-.welcome-brand svg { width: 1.38em; height: auto; }
+.welcome-brand svg { width: 1.68em; height: auto; }
 .welcome-title {
   text-align: center; font-size: clamp(2.25rem, min(10.9vw,6.15svh),4.9rem);
   font-weight: 690; line-height: 1.065; letter-spacing: -.034em; text-wrap: balance;

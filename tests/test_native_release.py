@@ -1,8 +1,12 @@
 """Static native distribution checks. No SDK, signing or store access."""
+import importlib.util
 import json
 import plistlib
 import re
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -39,6 +43,58 @@ class NativeReleaseTests(unittest.TestCase):
         self.assertTrue(privacy["NSPrivacyAccessedAPITypes"])
         entitlements = plistlib.loads((root / "SignIn-iOS.entitlements").read_bytes())
         self.assertIn("Default", entitlements["com.apple.developer.applesignin"])
+
+    def test_apple_catalog_uses_the_same_opaque_launcher_in_both_appearances(self):
+        script = APPS / "apple/scripts/import_app_icon.py"
+        spec = importlib.util.spec_from_file_location("launcher", script)
+        launcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(launcher)
+        catalog = (launcher.ICONSET / "Contents.json").read_bytes()
+        with tempfile.TemporaryDirectory() as scratch, redirect_stdout(StringIO()):
+            launcher.ICONSET = Path(scratch)
+            launcher.main()
+            self.assertEqual((Path(scratch) / "Contents.json").read_bytes(), catalog)
+            rows = json.loads(catalog)["images"]
+            ios = [row for row in rows if row.get("platform") == "ios"]
+            self.assertEqual(len(ios), 2)
+            self.assertNotIn("appearances", ios[0])
+            self.assertEqual(ios[1]["appearances"], [{"appearance": "luminosity", "value": "dark"}])
+            self.assertEqual(sum(row["idiom"] == "mac" for row in rows), 10)
+            for row in rows:
+                points = int(row["size"].split("x")[0])
+                size = points * int(row.get("scale", "1x")[:-1])
+                data = (Path(scratch) / row["filename"]).read_bytes()
+                self.assertEqual(data, (APPS.parent / f"public/logo/vayad-icon-{size}.png").read_bytes())
+                if row in ios:
+                    self.assertEqual(size, 1024)
+                    self.assertEqual(data[24:26], bytes((8, 2)))  # RGB, no alpha channel
+
+    def test_android_adaptive_launcher_matches_the_original_folds(self):
+        src = APPS / "android/android/app/src/main"
+        key = "{http://schemas.android.com/apk/res/android}"
+        app = ElementTree.parse(src / "AndroidManifest.xml").find("application")
+        for attr in ["icon", "roundIcon"]:
+            self.assertEqual(app.get(key + attr), "@mipmap/vayad_launcher")
+        adaptive = ElementTree.parse(src / "res/mipmap-anydpi-v26/vayad_launcher.xml")
+        self.assertEqual(adaptive.find("background").get(key + "drawable"), "@android:color/white")
+        self.assertEqual(adaptive.find("foreground").get(key + "drawable"), "@drawable/vayad_plane")
+        vector = ElementTree.parse(src / "res/drawable/vayad_plane.xml").getroot()
+        svg = ElementTree.parse(APPS.parent / "public/vayad-dispatch.svg")
+        self.assertEqual(svg.find("{*}rect").get("fill"), "#ffffff")
+        shape = svg.find(".//{*}path").get("d")
+        layers = svg.findall("{*}use")
+        self.assertEqual([layer.get("fill") for layer in layers], ["#d1b939", "#000000"])
+        groups = vector.findall("group")
+        self.assertEqual(len(groups), len(layers))
+        left, top, width, height = map(int, svg.getroot().get("viewBox").split())
+        for group, layer in zip(groups, layers):
+            path = group.find("path")
+            self.assertEqual(path.get(key + "pathData"), shape)
+            self.assertEqual(path.get(key + "fillColor").lower(), layer.get("fill"))
+            for axis, origin, extent, field in [("x", left, width, "Width"), ("y", top, height, "Height")]:
+                center = int(vector.get(key + "viewport" + field)) / 2
+                self.assertEqual(int(group.get(key + "translate" + axis.upper())) - center,
+                                 int(layer.get(axis)) - origin - extent / 2)
 
     def test_apple_disclosures_and_support_do_not_depend_on_billing(self):
         root = APPS / "apple/Vayad"

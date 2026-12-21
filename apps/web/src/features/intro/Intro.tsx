@@ -44,7 +44,7 @@ export function useIntro(enabled: boolean, skip = false) {
 function Brand({flight = false}: {flight?: boolean}) {
   return <div className="boot-brand" role="status">
     <div className="boot-name">
-      <BrandMark size={64} className="boot-logo"/>
+      <BrandMark tile size={64} className="boot-logo"/>
       <strong><span className="visually-hidden">Opening </span>Vayad</strong>
     </div>
     <span className="boot-track" aria-hidden="true">{flight && <DispatchMark mode="flight"/>}</span>

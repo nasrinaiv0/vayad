@@ -40,7 +40,8 @@ function render([path,id]:typeof pages[number]) {
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
   <title>${title} · Vayad by NasrinAI</title>
-  <link rel="icon" href="/vayad-dispatch.svg" type="image/svg+xml">
+  <link rel="icon" href="/vayad-dispatch.svg?v=2" sizes="any" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="/logo/apple-touch-icon.png?v=2">
   <link rel="stylesheet" href="/reading.css">
   <link rel="stylesheet" href="/public-pages.css">
 </head>
@@ -60,7 +61,7 @@ function render([path,id]:typeof pages[number]) {
         <h1 class="reader-title">${title}</h1>
         <span class="reader-note">${help?'Quick answers about drafts, reminders and your data.':policy?'Draft for review':'What to save and how to make a request.'}</span>
       </div>
-      ${help?'':'<span class="reader-brand" aria-hidden="true"><img src="/vayad-dispatch.svg" width="29" height="29" alt="">Vayad</span>'}
+      ${help?'':'<span class="reader-brand" aria-hidden="true"><picture><source media="(prefers-color-scheme: dark)" srcset="/logo/vayad-dark.svg"><img src="/vayad-dispatch.svg?v=2" width="34" height="34" alt=""></picture>Vayad</span>'}
     </div>
     ${policy?`<nav class="reader-tabs" aria-label="Policy documents">${links.slice(0,3).join('')}</nav>
     <details class="reader-index"><summary>On this page</summary><ol>${index}</ol></details>`:''}
