@@ -1,4 +1,5 @@
-import {useEffect, useState, type ReactNode} from 'react';
+import {deviceAccess, DeviceRecordContext, openDeviceRecords, versionKey} from '../../lib/deviceRecords';
+import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {Boot} from '../intro/Intro';
 import {signOut} from './privateWorkspace';
 import {deviceSlot} from './deviceAccounts';
@@ -6,7 +7,7 @@ import {useSubscription} from '../../lib/entitlement';
 import {fixtureWorkspace} from '../../utils/supabase/client';
 import {useWorkspaceData} from '../../lib/workspace';
 
-type Decision = 'ready' | 'full' | 'unavailable';
+type Decision = {owner:string; paid:boolean} & ({status:'ready';version:string} | {status:'full'|'unavailable'});
 
 export function DeviceGate({owner,children}:{owner:string;children:ReactNode}) {
   const paid = useSubscription();
@@ -17,18 +18,34 @@ export function DeviceGate({owner,children}:{owner:string;children:ReactNode}) {
   // device limit whenever the network drops.
   const planKnown = capabilities !== null;
   // A slot check only authorizes the identity and tier it actually checked.
-  const [check, setCheck] = useState<{owner:string; paid:boolean; status:Decision}>();
+  const [check, setCheck] = useState<Decision>();
   useEffect(()=>{
     if (fixtureWorkspace) return;
     if (!ready || !planKnown) { setCheck(undefined); return; }
     let current=true;
-    void deviceSlot(owner,paid).then(ok=>{if(current) setCheck({owner,paid,status:ok?'ready':'full'});})
-      .catch(()=>{if(current) setCheck({owner,paid,status:'unavailable'});});
-    return ()=>{current=false;};
-  },[owner,paid,ready,planKnown]);
+    const reset = (event:StorageEvent) => {
+      if (event.storageArea !== localStorage || (event.key !== null && event.key !== versionKey(owner))) return;
+      // An initial reservation in another tab doesn't invalidate anything.
+      if (event.key !== null && event.oldValue === null) return;
+      current = false;
+      setCheck(undefined);
+      retry();
+    };
+    window.addEventListener('storage',reset);
+    void deviceSlot(owner,paid).then(ok=>{
+      if (!current) return;
+      setCheck(ok ? {owner,paid,status:'ready',version:openDeviceRecords(owner)} : {owner,paid,status:'full'});
+    }).catch(()=>{if(current) setCheck({owner,paid,status:'unavailable'});});
+    return ()=>{current=false;window.removeEventListener('storage',reset);};
+  },[owner,paid,ready,planKnown,retry]);
+  const access = useMemo(() => check?.status === 'ready'
+    ? deviceAccess(check.owner, check.version, version => setCheck(active => active === check ? {...check, version} : active))
+    : null, [check]);
   if (fixtureWorkspace) return children;
   const settled = check?.owner === owner && check.paid === paid ? check.status : undefined;
-  if (ready && planKnown && settled === 'ready') return children;
+  if (ready && planKnown && settled === 'ready' && access) {
+    return <DeviceRecordContext.Provider value={access}>{children}</DeviceRecordContext.Provider>;
+  }
   if (!ready || (planKnown && !settled)) return <Boot/>;
   const planFailed = !planKnown;
   return <main className="access-retry">

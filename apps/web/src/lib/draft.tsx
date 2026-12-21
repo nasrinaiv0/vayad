@@ -2,7 +2,8 @@ import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useS
 import type {components} from '../schema';
 import {ApiError, isAbort, isObject} from './api';
 import {localEstimate} from './localEstimate';
-import {LOCAL_CLEAR, LOCAL_OWNER, assertLocalWriter, localGeneration, useWorkspaceData} from './workspace';
+import {useWorkspaceData} from './workspace';
+import {useDeviceRecords, versionKey} from './deviceRecords';
 import {usePlanRequest} from './planRequest';
 import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
 import {isDraftLogo} from './draftLogo';
@@ -164,6 +165,7 @@ export function deviceRecordsFor(owner: string, openDraft?: Draft): Record<strin
 /** Removes one account's draft, e.g. on sign-out on a shared device. */
 export function clearDraft(owner: string): void {
   try {
+    localStorage.removeItem(versionKey(owner));
     for (const account of [owner, demoDraftOwner(owner)]) {
       localStorage.removeItem(storageKey(account));
       localStorage.removeItem(senderKey(account));
@@ -204,12 +206,7 @@ const DraftContext = createContext<DraftContextValue | null>(null);
 
 export function DraftProvider({owner, children}: {owner: string; children: ReactNode}) {
   const [prefs] = usePreferences();
-  // Capture before restoring any records. A clear in another tab may not have delivered its
-  // storage event when a currency change, file read or pagehide handler tries to write.
-  const [generation,setGeneration] = useState(() => owner === LOCAL_OWNER ? localGeneration() : null);
-  const assertDeviceSession = useCallback(() => {
-    if (owner === LOCAL_OWNER) assertLocalWriter(generation);
-  }, [generation, owner]);
+  const {assertCurrent:assertDeviceSession, invalidate} = useDeviceRecords();
   const [draft, setDraft] = useState<Draft>(() => restore(owner) ?? blankDraft(prefs.homeCurrency, prefs.paymentTermsDays));
   const [draftSender, setDraftSender] = useState(() => {
     try { return cleanSender(localStorage.getItem(senderKey(owner)) ?? ''); } catch { return ''; }
@@ -320,9 +317,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [assertDeviceSession, owner]);
   const clearDeviceDraft = useCallback(({homeCurrency, paymentTermsDays}: DraftDefaults) => {
     try {
-      assertDeviceSession();
-      const marker = owner === LOCAL_OWNER ? crypto.randomUUID() : null;
-      if (marker) localStorage.setItem(LOCAL_CLEAR, marker);
+      invalidate();
       localStorage.removeItem(storageKey(owner));
       localStorage.removeItem(senderKey(owner));
       localStorage.removeItem(logoKey(owner));
@@ -330,7 +325,6 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       // A failed write must leave the open draft and pending edits intact.
       window.clearTimeout(timer.current);
       pending.current = null;
-      if (marker) setGeneration(marker);
       const next = blankDraft(homeCurrency, paymentTermsDays);
       cleared.current = next;
       setDraft(next);
@@ -342,7 +336,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       setSaveState('unavailable');
       return false;
     }
-  }, [assertDeviceSession, owner]);
+  }, [invalidate, owner]);
   const saveDraftLogo = useCallback((value: string) => {
     if (value && !isDraftLogo(value)) return false;
     try {

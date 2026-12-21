@@ -1,0 +1,170 @@
+import {expect, test, type Page} from '@playwright/test';
+import {setDetails} from './helpers';
+import {identity,prepare} from './sessionFixture';
+
+test.use({baseURL:'http://127.0.0.1:4174', viewport:{width:390,height:844}});
+
+const action = (page:Page, name:string) => page.getByRole('button',{name,exact:true});
+async function signIn(page:Page,path:string) {
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#'+path);
+}
+
+test('clearing a device also clears the same signed-in draft in another tab',async ({page,context})=>{
+  await signIn(page,'invoices/new');
+  const key='vayad.draft.'+identity(1);
+  await setDetails(page,{client:'Private content'});
+  await expect.poll(()=>page.evaluate(k=>localStorage.getItem(k),key)).toContain('Private content');
+  const other=await context.newPage();
+  await other.goto('/#home');
+  await other.getByText('Skip for now').click();
+  await other.goto('/#settings/data');
+  await action(other,'Clear data on this device').click();
+  await other.getByRole('dialog').getByRole('button',{name:'Clear',exact:true}).click();
+  await expect(other.getByRole('status').filter({hasText:/Device draft cleared/})).toBeVisible();
+  await expect(page.locator('.bill-to')).not.toContainText('Private content');
+  await expect(page.locator('.bill-to')).toBeVisible();
+  await expect(page.locator('.bill-to')).not.toContainText('Private content');
+  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBeNull();
+});
+
+// Change storage in this tab to simulate another tab's clear before the storage event arrives.
+for (const kind of ['draft','draft-sender','contacts'] as const) {
+  test('a delayed clear notification cannot restore account '+kind,async({page})=>{
+    const path={draft:'invoices/new','draft-sender':'settings/invoice-defaults',contacts:'clients'}[kind];
+    await signIn(page, path);
+    if(kind==='draft') {
+      await setDetails(page,{client:'Erased client'});
+      await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.00000000-0000-4000-8000-000000000001'))).toContain('Erased client');
+    } else if(kind==='contacts') {
+      await action(page,'Add client').first().click();
+      await page.getByLabel('Client name').fill('Old client');
+    } else {
+      await page.getByLabel('Draft sender name').fill('Old studio');
+    }
+    const key='vayad.'+kind+'.'+identity(1);
+    await page.evaluate(key=>{
+      localStorage.setItem('vayad.record-version.00000000-0000-4000-8000-000000000001',crypto.randomUUID());
+      localStorage.removeItem(key);
+    },key);
+    if(kind==='draft') await setDetails(page,{currency:'USD'});
+    if(kind==='draft-sender') await action(page,'Save sender name').click();
+    if(kind==='contacts') await action(page,'Save client').click();
+    await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+    expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBeNull();
+  });
+}
+
+for(const blocked of [false,true]) {
+  test(blocked ? 'a blocked clear leaves the open draft intact' : 'clearing still works when storage has no free capacity',async({page})=>{
+    await signIn(page, 'invoices/new');
+    await setDetails(page,{client:'Independent studio'});
+    await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.00000000-0000-4000-8000-000000000001'))).toContain('Independent studio');
+    await action(page,'Settings').click();
+    await page.getByRole('button',{name:/Data & storage/i}).click();
+    await page.evaluate(blocked=>{
+      const original=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value){
+        if(key.startsWith('vayad.') && (blocked || (this.getItem(key)?.length ?? 0)<value.length)){
+          throw new DOMException('Quota exceeded','QuotaExceededError');
+        }
+        return original.call(this,key,value);
+      };
+    },blocked);
+    await action(page,'Clear data on this device').click();
+    await page.getByRole('dialog').getByRole('button',{name:'Clear',exact:true}).click();
+    const message=page.getByRole('status').filter({hasText:blocked?/couldn’t clear/:/Device draft cleared/});
+    await expect(message).toBeVisible();
+    await page.evaluate(()=>{location.hash='#invoices/new';});
+    if(blocked)await expect(page.locator('.bill-to')).toContainText('Independent studio');
+    else {
+      await page.reload();
+      await expect(page.locator('.bill-to')).toBeVisible();
+      await expect(page.locator('.bill-to')).not.toContainText('Independent studio');
+      expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.00000000-0000-4000-8000-000000000001'))).toBeNull();
+    }
+  });
+}
+
+test('a browser-wide clear retires stale edits from an open account tab',async({page,context})=>{
+  await signIn(page, 'invoices/new');
+  await setDetails(page,{client:'First customer'});
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.00000000-0000-4000-8000-000000000001'))).toContain('First customer');
+  const tab=await context.newPage();
+  await tab.goto('http://127.0.0.1:4174/#home');
+  await tab.getByText('Skip for now').click();
+  await tab.goto('/#invoices/new');
+  await expect(tab.locator('.bill-to')).toContainText('First customer');
+  await page.evaluate(()=>localStorage.clear());
+  await expect(tab.locator('.bill-to')).not.toContainText('First customer');
+  await expect(tab.locator('.bill-to')).toBeVisible();
+  await expect(tab.locator('.bill-to')).not.toContainText('First customer');
+  expect(await tab.evaluate(()=>localStorage.getItem('vayad.draft.00000000-0000-4000-8000-000000000001'))).toBeNull();
+});
+
+test('export includes unsaved edits when quota is exhausted and rejects copies after a reset',async({page})=>{
+  await signIn(page, 'invoices/new');
+  await setDetails(page,{client:'Old name'});
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.00000000-0000-4000-8000-000000000001'))).toContain('Old name');
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key==='vayad.draft.00000000-0000-4000-8000-000000000001')throw new DOMException('Quota exceeded','QuotaExceededError');
+      return original.call(this,key,value);
+    };
+  });
+  await setDetails(page,{client:'Current name'});
+  await action(page,'Settings').click();
+  await page.getByRole('button',{name:/Data & storage/i}).click();
+  const pending=page.waitForEvent('download');
+  await action(page,'Export device data').click();
+  const download=await pending;
+  const file=Buffer.concat(await (await download.createReadStream()).toArray()).toString('utf8');
+  expect(JSON.parse(file).data['vayad.draft.00000000-0000-4000-8000-000000000001']).toContain('Current name');
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.00000000-0000-4000-8000-000000000001'))).toContain('Old name');
+  // Simulate a delayed event from another tab where the visitor cleared all site data.
+  await page.evaluate(()=>localStorage.clear());
+  await action(page,'Export device data').click();
+  await expect(page.getByRole('alert')).toContainText('Device data could not be read');
+  await expect(action(page,'Download draft backup')).toHaveCount(0);
+});
+
+test('Android device export uses the file picker and rechecks account ownership before writing',async({page})=>{
+  const writes:string[]=[];
+  await page.exposeFunction('storeExport',({ticket,content}:{ticket:string;content:string})=>{
+    expect(ticket).toBe('choice');
+    writes.push(content);
+  });
+  await page.addInitScript(()=>{
+    let attempt=0;
+    let value:string|null=null;
+    const VayadSecureSession={read:async()=>({value}),write:async(data:{value:string})=>{value=data.value;},clear:async()=>{value=null;}};
+    Object.assign(window,{Capacitor:{getPlatform:()=> 'android', Plugins:{VayadSecureSession,VayadPDF:{
+      choose:({filename}:{filename:string})=>{
+        if(filename!=='vayad-device-export.json')throw new Error('unexpected document type');
+        attempt++;
+        if(attempt===1)return Promise.resolve({cancelled:true});
+        if(attempt===3)localStorage.clear();
+        return Promise.resolve({ticket:'choice'});
+      },
+      save:Reflect.get(window,'storeExport'),
+    }}}});
+  });
+  await signIn(page, 'invoices/new');
+  await setDetails(page,{client:'Customer record'});
+  await action(page,'Settings').click();
+  await page.getByRole('button',{name:/Data & storage/i}).click();
+  await action(page,'Export device data').click();
+  await expect(page.getByText('Export cancelled.')).toBeVisible();
+  expect(writes).toHaveLength(0);
+  await action(page,'Export device data').click();
+  await expect(page.getByText('File saved.')).toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(JSON.parse(writes[0]!).data['vayad.draft.00000000-0000-4000-8000-000000000001']).toContain('Customer record');
+  await action(page,'Export device data').click();
+  await expect(page.getByRole('alert')).toContainText('Device data could not be read');
+  expect(writes).toHaveLength(1);
+});

@@ -1,4 +1,3 @@
-import {LOCAL_OWNER} from '../../lib/workspace';
 import {contactsKey, useDraft} from '../../lib/draft';
 import {useSubscription} from '../../lib/entitlement';
 import {assertPersonalSession} from '../../lib/personalRecords';
@@ -25,8 +24,7 @@ const CLIENT_TIPS = [
 ] as const;
 
 export function Clients({demoActive, user, onSignIn, onOpen, onInvoiceClient}: {demoActive: boolean; onInvoiceClient: (name: string) => void; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
-  const {state, retry, local} = useWorkspaceData();
-  if (local) return <PrivateDirectory key={LOCAL_OWNER} owner={LOCAL_OWNER} onInvoiceClient={onInvoiceClient}/>;
+  const {state, retry} = useWorkspaceData();
   if (user && workspace && !demoActive) return <PrivateDirectory key={user.id} owner={user.id} onInvoiceClient={onInvoiceClient}/>;
   const signIn = workspace && !user ? <button type="button" className="button secondary small" onClick={onSignIn}>Sign in to view clients</button> : null;
   const showsSample = demoActive && state.status !== 'empty';
@@ -141,7 +139,7 @@ function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceCli
   }, [search, page, refresh, owner, paid]);
 
   return <section className="clients" aria-labelledby="private-clients">
-    <PageHeader title="Clients" subtitle={paid?'Your private client directory':owner === LOCAL_OWNER ? 'Saved in this browser' : 'On this device until you log out'}
+    <PageHeader title="Clients" subtitle={paid?'Your private client directory':'On this device until you log out'}
       action={<button type="button" className="button primary" onClick={() => setEditing({id: crypto.randomUUID(), name: '', email: ''})}><Icon as={Plus} size={18}/>Add client</button>}/>
     <h2 id="private-clients" className="visually-hidden">Private clients</h2>
     <div className="toolbar">

@@ -1,3 +1,4 @@
+import {useDeviceRecords} from './deviceRecords';
 import {createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {workspace} from '../utils/supabase/client';
@@ -92,6 +93,7 @@ const ProfileContext = createContext<ProfileContextValue | null>(null);
 
 /** Device copy per account, mirrored to the owner-only business_profiles table when signed in. */
 export function ProfileProvider({owner, user, children, available=true}: {owner: string; user: User | null; children: ReactNode; available?:boolean}) {
+  const {assertCurrent} = useDeviceRecords();
   const [state, setState] = useState<ProfileState>(() => user ? {status: 'loading'} : {status: 'ready', profile: available ? readLocal(owner) : null});
 
   useEffect(() => {
@@ -107,12 +109,13 @@ export function ProfileProvider({owner, user, children, available=true}: {owner:
 
   const save = useCallback(async (profile: BusinessProfile) => {
     if (!available) return 'device-only' as const;
+    assertCurrent();
     try { localStorage.setItem(profileKey(owner), JSON.stringify(profile)); } catch { /* storage unavailable */ }
     setState({status: 'ready', profile});
     if (!user || !workspace) return 'device-only' as const;
     const {error} = await workspace.from('business_profiles').upsert({owner_id: user.id, profile, updated_at: new Date().toISOString()});
     return error ? 'device-only' as const : 'saved' as const;
-  }, [owner, user, available]);
+  }, [owner, user, available, assertCurrent]);
 
   const forgetOnDevice = useCallback(() => {
     clearProfile(owner);

@@ -62,17 +62,6 @@ export type WorkspaceState =
   | {status: 'empty'}
   | {status: 'ready'; data: DemoWorkspace};
 
-// A separate storage namespace, never a Supabase identity or a sample workspace.
-export const LOCAL_OWNER = 'local-v1';
-// A random generation marker carries no draft data. Clearing never broadcasts client information.
-export const LOCAL_CLEAR = 'vayad.local-cleared';
-export function localGeneration() {
-  try { return localStorage.getItem(LOCAL_CLEAR) ?? undefined; } catch { return undefined; }
-}
-export function assertLocalWriter(generation: string | undefined | null) {
-  if (!generation || generation !== localGeneration()) throw new Error('Reopen the local workspace.');
-}
-
 interface WorkspaceContextValue {
   local?: boolean;
   owner:string|null;
