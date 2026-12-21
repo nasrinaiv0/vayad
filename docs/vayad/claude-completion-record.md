@@ -257,7 +257,7 @@ public use of the private design references.
 
 ## Owner-approved Automation destination — 2026-12-09
 
-**21 December update.** Codex added the [Apple reminder preview](apple-reminders.md) in #44. Local checks covered 26 portable Swift tests and 2,307 service comparisons. Follow the linked guide for source review findings, pending platform checks and the exact command.
+**21 December update.** Codex added the [Apple reminder preview](apple-reminders.md) in #44. Local checks covered 26 portable Swift tests. [Xcode verification](https://github.com/nasrinaiv0/vayad/actions/runs/50864609024) passed the iOS Simulator and Mac type checks and 2,307 service comparisons on `0aa2a47`. Follow the guide for source review findings, pending platform checks and the exact command.
 
 The active contract is **Home → Invoices → Templates → Automation → Clients**.
 The existing Claude Opus code remains the UI baseline. Implement five-tab alignment,
