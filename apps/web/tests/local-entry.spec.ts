@@ -249,3 +249,27 @@ test('only a verified account can start a draft and logging out protects every r
   await expect(page.getByLabel('Email address')).toBeEditable();
   expect(await page.evaluate(id=>localStorage.getItem('vayad.draft.'+id),identity(1))).toBeNull();
 });
+
+test('installed Android previews all eight locked designs without a service or an account',async({page})=>{
+  const requests:string[]=[];
+  await page.route(/\/api\/v1\/|\.supabase\.co\//,route=>{
+    requests.push(new URL(route.request().url()).pathname);
+    return route.abort();
+  });
+  await page.addInitScript(()=>{
+    const VayadSecureSession={read:async()=>({value:null}),write:async()=>{},clear:async()=>{}};
+    Object.assign(window,{Capacitor:{getPlatform:()=> 'android',Plugins:{VayadSecureSession}}});
+  });
+  await arrive(page);
+  await action(page,'Browse templates').click();
+  const tiles=page.locator('.design-tile[data-locked=true]');
+  await expect(tiles).toHaveCount(8);
+  await expect(tiles.locator('.premium-seal')).toHaveCount(8);
+  await expect(tiles.first()).toContainText('Imperial Navy');
+  await expect(tiles.last()).toContainText('Minimal Luxe');
+  await tiles.first().click();
+  await action(page,'Sign in to see plans').click();
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  await expect(page.locator('.bill-to,.app-header,.bottom')).toHaveCount(0);
+  expect(requests).toEqual([]);
+});

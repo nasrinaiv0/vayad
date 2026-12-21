@@ -3,6 +3,12 @@
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
+# Require the dedicated namespace even when this script is invoked on its own.
+# A device radio setting cannot isolate the host-side virtual router.
+[[ "$(ip -o link show | wc -l)" -eq 1 ]]
+ip link show dev lo up | grep -q LOOPBACK
+[[ -z "$(ip -4 route show default)" && -z "$(ip -6 route show default)" ]]
+echo "Android emulator network verified: loopback only, no external routes" | tee -a artifacts/android/toolchain.txt
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
 mkdir -p "$ANDROID_AVD_HOME"

@@ -84,6 +84,9 @@ class MobileAccessTests(unittest.TestCase):
             window.write_text("<hierarchy>" + node("Sign in", True) + node("Standard Included", True) +
                               node("Preview any design. Sign in to create an invoice.", False) + "</hierarchy>")
             result = self.run_check(CONTROLS, str(window), "templates")
+            self.assertNotEqual(result.returncode, 0, "The bundled Premium preview has not appeared yet")
+            window.write_text(window.read_text().replace("</hierarchy>", node("Imperial Navy Premium, locked") + "</hierarchy>"))
+            result = self.run_check(CONTROLS, str(window), "templates")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), "90 140")
             for valid, content in [(False, ""), (False, node("Continue with Apple")), (False, node("Create an invoice")),
@@ -139,3 +142,11 @@ class MobileAccessTests(unittest.TestCase):
                 self.assertIn("Content-Security-Policy", doc.read_text())
                 self.assertNotIn("viewport-fit=cover", doc.read_text())
                 self.assertIn("viewport-fit=cover", (repo / "dist" / doc.relative_to(android / "www")).read_text())
+
+    def test_android_emulator_starts_inside_a_loopback_only_network(self):
+        workflow = (ROOT / ".github/workflows/mobile-verification.yml").read_text().split("  android:", 1)[1]
+        emulator = workflow.split("  browsers:", 1)[0]
+        self.assertLess(emulator.index("unshare --net"), emulator.index("apps/android/scripts/emulator-smoke.sh"))
+        smoke = (ROOT / "apps/android/scripts/emulator-smoke.sh").read_text()
+        self.assertLess(smoke.index("ip -o link show"), smoke.index("adb start-server"))
+        self.assertLess(smoke.index("ip -6 route show default"), smoke.index("adb start-server"))

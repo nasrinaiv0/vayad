@@ -54,7 +54,7 @@ def main() -> None:
         print(*actions["Browse templates"])
     elif screen == "templates" and "Sign in" in actions and any(
         "Preview any design" in label for label in labels
-    ) and any("Standard" in label for label in labels):
+    ) and any("Standard" in label for label in labels) and any("Imperial Navy" in label for label in labels):
         print(*actions["Sign in"])
     elif screen == "signin" and "Sign in to Vayad" in labels and EMAIL in actions and not labels & PROVIDERS:
         # Stop at the account gate. Never type an address or trigger a provider.

@@ -105,7 +105,15 @@ jobs:
       - name: Launch the local build on a disposable emulator
         run: |
           sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' "$ANDROID_EMULATOR_PACKAGE" </dev/null
-          bash apps/android/scripts/emulator-smoke.sh
+          # The emulator also has virtual Ethernet. Block egress for the emulator,
+          # adb and its DNS resolver before the first process starts.
+          sudo -n unshare --net bash -ec '
+            ip link set lo up
+            exec runuser -u "$1" -- env HOME="$2" PATH="$3" ANDROID_HOME="$4" JAVA_HOME="$5" \
+              RUNNER_TEMP="$6" ANDROID_EMULATOR_PACKAGE="$7" GITHUB_ACTIONS="$8" RUNNER_ENVIRONMENT="$9" \
+              bash apps/android/scripts/emulator-smoke.sh
+          ' bash "$(id -un)" "$HOME" "$PATH" "$ANDROID_HOME" "$JAVA_HOME" "$RUNNER_TEMP" \
+            "$ANDROID_EMULATOR_PACKAGE" "$GITHUB_ACTIONS" "$RUNNER_ENVIRONMENT"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:

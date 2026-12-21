@@ -1,0 +1,202 @@
+{
+  "imperial": {
+    "version": 1,
+    "name": "Imperial Navy",
+    "layout": "crest",
+    "ornament": "ribbon",
+    "palette": {
+      "ink": "#111827",
+      "paper": "#FBFAF7",
+      "primary": "#0F1F3D",
+      "secondary": "#1D3461",
+      "metal": "#B8893B",
+      "metal_light": "#F3D68A"
+    },
+    "typography": {
+      "display": "cinzel",
+      "labels": "upper",
+      "tracking": "wide"
+    },
+    "header": "angled",
+    "table": "solid",
+    "totals": "bar",
+    "footer": "angled",
+    "closing": "business",
+    "shapes": []
+  },
+  "emerald": {
+    "version": 1,
+    "name": "Emerald Atelier",
+    "layout": "frame",
+    "ornament": "botanical",
+    "palette": {
+      "ink": "#102019",
+      "paper": "#FBF9F3",
+      "primary": "#0F3D2E",
+      "secondary": "#17573F",
+      "metal": "#B48A3C",
+      "metal_light": "#F1D9A0"
+    },
+    "typography": {
+      "display": "playfair",
+      "labels": "upper",
+      "tracking": "wide"
+    },
+    "header": "arched",
+    "table": "metal",
+    "totals": "ribbon",
+    "footer": "wave",
+    "closing": "choosing",
+    "shapes": []
+  },
+  "noir": {
+    "version": 1,
+    "name": "Noir and Ivory",
+    "layout": "split",
+    "ornament": "deco",
+    "palette": {
+      "ink": "#111111",
+      "paper": "#FBF8F1",
+      "primary": "#121212",
+      "secondary": "#2B2B2B",
+      "metal": "#C9A14A",
+      "metal_light": "#F1D58B"
+    },
+    "typography": {
+      "display": "cinzel",
+      "labels": "upper",
+      "tracking": "wide"
+    },
+    "header": "full",
+    "table": "metal",
+    "totals": "boxed",
+    "footer": "full",
+    "closing": "business",
+    "shapes": []
+  },
+  "burgundy": {
+    "version": 1,
+    "name": "Grand Burgundy",
+    "layout": "crest",
+    "ornament": "deco",
+    "palette": {
+      "ink": "#1F0E12",
+      "paper": "#FCF8F3",
+      "primary": "#5A1222",
+      "secondary": "#7A1F33",
+      "metal": "#B8893B",
+      "metal_light": "#F3D68A"
+    },
+    "typography": {
+      "display": "cinzel",
+      "labels": "upper",
+      "tracking": "wide"
+    },
+    "header": "arched",
+    "table": "solid",
+    "totals": "bar",
+    "footer": "full",
+    "closing": "trust",
+    "shapes": []
+  },
+  "plum": {
+    "version": 1,
+    "name": "Plum Creative",
+    "layout": "banner",
+    "ornament": "botanical",
+    "palette": {
+      "ink": "#1D1426",
+      "paper": "#FDFBFF",
+      "primary": "#3E2650",
+      "secondary": "#5F3F79",
+      "metal": "#C2A06A",
+      "metal_light": "#F2DFB4"
+    },
+    "typography": {
+      "display": "playfair",
+      "labels": "upper",
+      "tracking": "wide"
+    },
+    "header": "angled",
+    "table": "outline",
+    "totals": "ribbon",
+    "footer": "wave",
+    "closing": "partnership",
+    "shapes": []
+  },
+  "azure": {
+    "version": 1,
+    "name": "Azure Crest",
+    "layout": "banner",
+    "ornament": "geometric",
+    "palette": {
+      "ink": "#0E1726",
+      "paper": "#F8FAFD",
+      "primary": "#0B2A4A",
+      "secondary": "#1F4F82",
+      "metal": "#8A99AB",
+      "metal_light": "#E6EDF5"
+    },
+    "typography": {
+      "display": "playfair",
+      "labels": "upper",
+      "tracking": "wide"
+    },
+    "header": "angled",
+    "table": "solid",
+    "totals": "bar",
+    "footer": "angled",
+    "closing": "partnership",
+    "shapes": []
+  },
+  "terracotta": {
+    "version": 1,
+    "name": "Terracotta Studio",
+    "layout": "split",
+    "ornament": "wave",
+    "palette": {
+      "ink": "#25160F",
+      "paper": "#FFFAF5",
+      "primary": "#6E331A",
+      "secondary": "#9A4D2A",
+      "metal": "#C9925E",
+      "metal_light": "#F3D2AD"
+    },
+    "typography": {
+      "display": "playfair",
+      "labels": "upper",
+      "tracking": "wide"
+    },
+    "header": "full",
+    "table": "metal",
+    "totals": "ribbon",
+    "footer": "wave",
+    "closing": "choosing",
+    "shapes": []
+  },
+  "minimal": {
+    "version": 1,
+    "name": "Minimal Luxe",
+    "layout": "minimal",
+    "ornament": "geometric",
+    "palette": {
+      "ink": "#161616",
+      "paper": "#FFFFFF",
+      "primary": "#1A1A1A",
+      "secondary": "#3A3A3A",
+      "metal": "#B08D57",
+      "metal_light": "#E9D3A8"
+    },
+    "typography": {
+      "display": "nunito",
+      "labels": "upper",
+      "tracking": "normal"
+    },
+    "header": "none",
+    "table": "minimal",
+    "totals": "boxed",
+    "footer": "line",
+    "closing": "business",
+    "shapes": []
+  }
+}
