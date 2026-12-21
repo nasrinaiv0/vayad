@@ -4,9 +4,10 @@ import XCTest
 final class ReminderPlanTests: XCTestCase {
     private typealias Object = [String: Any]
     private let date = Date(timeIntervalSince1970: 1_798_761_600) // 2027-01-01 UTC
+    private let days = [-3, 0, 7, 30]
 
     private func template() throws -> Data {
-        let steps = [-3, 0, 7, 30].map { day -> Object in
+        let steps = days.map { day -> Object in
             var step: Object = [
                 "name": "Reminder \(day)",
                 "schedule": ["anchor": "due_date", "offset_days": day, "local_time": "09:00"],
@@ -79,22 +80,52 @@ final class ReminderPlanTests: XCTestCase {
         XCTAssertThrowsError(try plan.request(issue: date, due: date, trial: nil))
     }
 
+    private func response(_ simulation: [Object]) throws -> Data {
+        let dates = ["2027-01-01", "2027-01-04", "2027-01-11", "2027-02-03"]
+        let rows = days.enumerated().map { i, day -> Object in
+            ["step_index": i, "step_name": "Reminder \(day)", "local": dates[i] + "T09:00:00+01:00",
+             "utc": dates[i] + "T08:00:00Z", "note": ""]
+        }
+        return try JSONSerialization.data(withJSONObject: ["digest": String(repeating: "c", count: 64),
+            "occurrences": rows, "simulation": simulation] as Object)
+    }
+
+    func testIncompleteOrContradictoryHoldsCannotIncreasePreviewedSends() throws {
+        var plan = try ReminderPlan(template: template())
+        plan.maxSends = 2
+        let trial = try XCTUnwrap(ReminderTrial(.unpaid, amount: "30", currency: "USD"))
+        let simulation = days.enumerated().map { i, day -> Object in
+            var row: Object = ["step_index": i, "step": "Reminder \(day)", "branch": "if",
+                               "action": "send_reminder", "path": "outstanding",
+                               "blocked_by_safety": NSNull(), "profile_checkpoint": NSNull()]
+            if day > 0 {
+                row["profile_checkpoint"] = day
+                row["blocked_by_safety"] = "send limit reached"
+            }
+            return row
+        }
+        let schedule = try plan.read(response(simulation), trial: trial)
+        XCTAssertEqual(schedule.rows.map(\.block), [nil, nil, "send limit reached", "send limit reached"])
+        for field in ["blocked_by_safety", "profile_checkpoint"] {
+            var edited = simulation
+            edited[0].removeValue(forKey: field)
+            XCTAssertThrowsError(try plan.read(response(edited), trial: trial), field)
+        }
+        for (field, value) in [("blocked_by_safety", nil), ("profile_checkpoint", nil),
+                               ("blocked_by_safety", NSNull()), ("profile_checkpoint", NSNull()),
+                               ("blocked_by_safety", "  ")] as [(String, Any?)] {
+            var edited = simulation
+            edited[2][field] = value
+            XCTAssertThrowsError(try plan.read(response(edited), trial: trial), field)
+        }
+    }
+
     func testOnlyCompleteMatchingResultsCanLightAPath() throws {
         let plan = try ReminderPlan(template: template())
         let trial = try XCTUnwrap(ReminderTrial(.reply, amount: "30", currency: "USD"))
-        let days = [-3, 0, 7, 30]
-        let rows = days.enumerated().map { i, day -> Object in
-            let local = "2027-01-0\(i+1)T09:00:00+01:00"
-            return ["step_index": i, "step_name": "Reminder \(day)", "local": local,
-                    "utc": "2027-01-0\(i+1)T08:00:00Z", "note": ""]
-        }
         let simulation = days.enumerated().map { i, day -> Object in
             ["step_index": i, "step": "Reminder \(day)", "branch": "else", "action": "record_activity",
-             "path": "review", "blocked_by_safety": NSNull()]
-        }
-        func response(_ edits: [Object]) throws -> Data {
-            try JSONSerialization.data(withJSONObject: ["digest": String(repeating: "c", count: 64),
-                "occurrences": rows, "simulation": edits] as Object)
+             "path": "review", "blocked_by_safety": NSNull(), "profile_checkpoint": NSNull()]
         }
         let schedule = try plan.read(response(simulation), trial: trial)
         XCTAssertEqual(schedule.route, .review)

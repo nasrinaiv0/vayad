@@ -165,6 +165,23 @@ struct ReminderPlan: Sendable, Equatable {
             let path: Route
             let blocked_by_safety: String?
             let profile_checkpoint: Int?
+
+            private enum CodingKeys: CodingKey {
+                case step_index, step, branch, action, path, blocked_by_safety, profile_checkpoint
+            }
+
+            init(from decoder: Decoder) throws {
+                let row = try decoder.container(keyedBy: CodingKeys.self)
+                step_index = try row.decode(Int.self, forKey: .step_index)
+                step = try row.decode(String.self, forKey: .step)
+                branch = try row.decode(String.self, forKey: .branch)
+                action = try row.decode(Action.self, forKey: .action)
+                path = try row.decode(Route.self, forKey: .path)
+                // The service sends explicit nulls. A missing safety decision
+                // must never turn a held reminder into a possible email.
+                blocked_by_safety = try row.decode(String?.self, forKey: .blocked_by_safety)
+                profile_checkpoint = try row.decode(Int?.self, forKey: .profile_checkpoint)
+            }
         }
         let digest: String
         let occurrences: [Occurrence]
@@ -180,6 +197,7 @@ struct ReminderPlan: Sendable, Equatable {
         var rows: [Forecast.Row] = []
         var previous = Date.distantPast
         var stopped = false
+        var sends = 0
         for (i, item) in preview.occurrences.enumerated() {
             let step = steps[i]
             guard item.step_index == i, item.step_name == step.name,
@@ -190,11 +208,15 @@ struct ReminderPlan: Sendable, Equatable {
             previous = utc
             let result = preview.simulation?[i]
             if let result {
+                let checkpoint = !stopped && result.path == .outstanding ? step.profile_checkpoint : nil
                 guard result.step_index == i, result.step == item.step_name, result.path == trial?.expectedRoute,
-                      result.profile_checkpoint == nil || result.profile_checkpoint == step.profile_checkpoint,
-                      result.blocked_by_safety?.isEmpty != true,
-                      !result.action.sendsEmail || result.path == .outstanding || result.blocked_by_safety != nil
+                      result.profile_checkpoint == checkpoint,
+                      result.blocked_by_safety?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != true
                 else { throw APIError.decoding }
+                if result.action.sendsEmail && result.blocked_by_safety == nil {
+                    guard result.path == .outstanding, sends < maxSends else { throw APIError.decoding }
+                    sends += 1
+                }
                 if stopped {
                     guard result.branch == "stopped", result.action == .stop,
                           result.blocked_by_safety == "workflow stopped earlier" else { throw APIError.decoding }
