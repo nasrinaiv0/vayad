@@ -131,7 +131,7 @@ jobs:
       - run: uv sync --locked --python 3.14.4
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx --no-install playwright install --with-deps ${{ matrix.browser }}
-      - name: Test the guest and Settings flows without external traffic
+      - name: Test sign-in, public previews and Settings without external traffic
         env:
           ENGINE: ${{ matrix.browser }}
         run: |

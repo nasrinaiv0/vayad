@@ -164,12 +164,17 @@ class NativeReleaseTests(unittest.TestCase):
         self.assertNotIn("Billing period", plans)
         self.assertIn("mailto:support@nasrinai.com", plans)
 
-    def test_help_distinguishes_temporary_apple_drafts_from_persistent_local_mode(self):
+    def test_help_requires_sign_in_and_explains_clearing_older_device_records(self):
         documents = json.loads((APPS.parent / "contracts/policies/documents.json").read_text())
         help_topics = {item["heading"]: item["body"] for item in documents["support"]["sections"]}
         for heading in ["Where is my draft?", "How can I export or remove data?", "How do I schedule a reminder?"]:
             self.assertIn("Apple", help_topics[heading])
-        self.assertIn("leaving local mode", help_topics["Where is my draft?"])
+        self.assertIn("Sign in", help_topics["Where do I start?"])
+        self.assertIn("sign in", help_topics["How do I use a template?"])
+        self.assertNotIn("local mode", str(documents).lower())
+        self.assertIn("Clear previous local data", str(documents["delete-account"]))
+        self.assertIn("sign in", str(documents["terms-of-service"]).lower())
+        self.assertIn("sign in", str(documents["privacy-policy"]).lower())
         self.assertIn("Privacy & security", help_topics["How can I export or remove data?"])
         for name in ["terms-of-service", "privacy-policy", "retention"]:
             self.assertEqual(documents[name]["status"], "review-draft")

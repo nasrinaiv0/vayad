@@ -2137,10 +2137,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-20-review.7
+             * @default 2026-12-21-review.8
              * @constant
              */
-            version: "2026-12-20-review.7";
+            version: "2026-12-21-review.8";
         };
         /** PolicySection */
         PolicySection: {

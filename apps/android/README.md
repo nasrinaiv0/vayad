@@ -34,6 +34,7 @@ The app disables cleartext traffic, file access and backup. It registers a
 | `write({value})` | Stores one UTF-8 session value up to 16 KiB with Android Keystore-backed authenticated encryption. |
 | `clear()` | Removes the saved session and its encryption key. |
 
+Public templates are read-only. Creating or editing a draft requires sign-in.
 The installed web build uses the Keystore bridge for the session and keeps
 temporary auth state in memory. A missing bridge disables sign-in. Email codes
 are the only Android sign-in route until verified return links are tested.

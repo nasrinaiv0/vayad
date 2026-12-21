@@ -1,7 +1,7 @@
 {
   "terms-of-service": {
     "title": "Terms of Service",
-    "version": "2026-12-20-review.7",
+    "version": "2026-12-21-review.8",
     "status": "review-draft",
     "sections": [
       {
@@ -13,8 +13,8 @@
         "body": "Vayad helps you prepare invoice drafts, calculate estimates and organize customer records. Use only accounts and workspaces you are authorized to access. Keep your sign-in credentials secure and notify support if you suspect unauthorized access."
       },
       {
-        "heading": "Working without an account",
-        "body": "You can prepare an estimate and browse designs without creating an account. On the web (including Safari) and Android, closing Vayad leaves local records on the device. Export anything you need and clear those records before sharing your device. Signing in opens a separate workspace."
+        "heading": "When to sign in",
+        "body": "You can browse templates and read the public help and policies before signing in. To create or edit a draft, sign in and complete any required verification. Save a copy of your work before you sign out."
       },
       {
         "heading": "Drafts and calculations",
@@ -60,7 +60,7 @@
   },
   "privacy-policy": {
     "title": "Privacy Policy",
-    "version": "2026-12-20-review.7",
+    "version": "2026-12-21-review.8",
     "status": "review-draft",
     "sections": [
       {
@@ -68,8 +68,8 @@
         "body": "Vayad is an invoicing app from NasrinAI. NasrinAI operates Vayad and handles account and service information. If a business added your details to an invoice, it may decide how those records are used. You can ask that business or contact us for help.\n\nOur Privacy and Data Protection Officer is Nasrin Abubakar. Email dpo@nasrinai.com.\n\nSupport · support@nasrinai.com\n\nPostal contact · 142 Pag-asa Village, Matina Aplaya, Davao City, Davao del Sur, 8000, Philippines."
       },
       {
-        "heading": "Local mode",
-        "body": "The web app (including Safari) and Android keep local drafts, contacts, sender details and preferences in this browser or app. Local estimates stay on your device. Loading Vayad or browsing public designs can still reveal your IP address to the host.\n\nAnyone using this browser can reopen local records. Closing the page or signing in leaves them in place. In local mode, open Settings, then Data & storage and choose Clear data on this device before sharing it. In native Apple versions that offer local mode, the guest draft stays in memory only for that session."
+        "heading": "Before and after you sign in",
+        "body": "You can browse public templates and documents without an account. Loading them can reveal your IP address to the host. To work on drafts or contacts, sign in. Your working records can be saved on this device. Save a copy before you sign out.\n\nOlder versions on the web and Android could store records without sign-in. We keep those records separate from accounts. Signing in will not import them. Use Clear local data on the account deletion page in the same browser or app to remove them."
       },
       {
         "heading": "Account and workspace information",
@@ -135,7 +135,7 @@
   },
   "retention": {
     "title": "Data retention policy",
-    "version": "2026-12-20-review.7",
+    "version": "2026-12-21-review.8",
     "status": "review-draft",
     "sections": [
       {
@@ -143,8 +143,8 @@
         "body": "NasrinAI operates Vayad. For help with retention, deletion or a request status, contact us. Please omit client records and sign-in codes from your first message.\n\nOur Privacy and Data Protection Officer is Nasrin Abubakar. Email dpo@nasrinai.com.\n\nSupport · support@nasrinai.com\n\nPostal contact · 142 Pag-asa Village, Matina Aplaya, Davao City, Davao del Sur, 8000, Philippines."
       },
       {
-        "heading": "Local drafts",
-        "body": "On the web (including Safari) and Android, local drafts and contacts can remain until you clear local data, your browser removes it or the app is removed. Signing into a separate account does not import or delete a guest draft. In native Apple versions with local mode, temporary drafts are discarded when you leave the local workspace or the app process ends. Keep downloaded files secure."
+        "heading": "Drafts on this device",
+        "body": "Save what you need before signing out. Web and Android versions remove the current account’s working draft from this device on sign-out. A cloud copy, if you saved one, has its own retention period.\n\nOlder drafts and contacts created without an account can remain in that browser or Android app until storage is cleared. The account deletion page offers a separate option to clear those records. Older Apple apps discarded temporary drafts when you left the workspace or closed the app."
       },
       {
         "heading": "Browser and downloaded records",
@@ -192,8 +192,8 @@
         "body": "To request removal of specific data while keeping your account, open Privacy & security and choose Erase or block my data where available. You can also contact support. Describe the category to remove without sending sensitive content."
       },
       {
-        "heading": "Local drafts and files",
-        "body": "On the web (including Safari) and Android, open local mode in the same browser or app. Go to Settings, then Data & storage and choose Clear data on this device. If signed in, save your account draft before signing out to reopen local mode. Clearing account data does not clear a separate guest draft.\n\nIn native Apple versions with local mode, leave the local workspace to discard its temporary draft. Delete downloaded files separately. Signing out or uninstalling Vayad does not delete your cloud account."
+        "heading": "Previous local data and downloads",
+        "body": "If you previously used Vayad without an account on the web or Android, open this page in the same browser or app. Save any open account draft before signing out. Choose Clear local data below, then Clear previous local data and confirm. This removes the older drafts, contacts and sender details on this device. It does not delete your account.\n\nDelete downloaded files separately. Signing out or uninstalling the app does not delete cloud records."
       },
       {
         "heading": "Subscriptions",
@@ -206,11 +206,11 @@
     "sections": [
       {
         "heading": "Where do I start?",
-        "body": "Choose Create an invoice on the welcome screen. Add a client, an item and a rate, then review the total. You can try it in local mode without an account."
+        "body": "Sign in, open Invoices and start a draft. Add your client, an item, the quantity and the price. Check the due date, currency and total before you download the PDF."
       },
       {
         "heading": "How do I use a template?",
-        "body": "Choose Browse templates, then Standard to start a draft. Check the due date, currency and client before you share. A design preview does not change the draft or start a subscription."
+        "body": "Choose Browse templates to preview a design. To start an invoice, sign in and choose Standard. Standard is included with Free. Premium designs require a subscription. Previewing a design leaves your draft and plan unchanged."
       },
       {
         "heading": "How do I schedule a reminder?",
@@ -222,11 +222,11 @@
       },
       {
         "heading": "How are totals calculated?",
-        "body": "Local mode calculates estimates on your device. Signed-in calculations use the Vayad service. Review quantities, discounts and taxes for each item. Amounts are rounded half up to the currency’s precision."
+        "body": "Vayad calculates your estimate after you sign in. Review quantities, prices, discounts and taxes for each item. Amounts are rounded half up to the currency’s precision."
       },
       {
         "heading": "Where is my draft?",
-        "body": "On the web and Android, reopen local mode in the same browser or app. Clearing storage can erase your work. In the native Apple app, leaving local mode or closing the app discards your guest draft.\n\nIf you signed in, check Invoices and the archive where available. Save a copy of your current draft before signing out."
+        "body": "Sign in with the same account and check Invoices. Look in the archive if your plan includes it. Save a copy before signing out.\n\nOlder drafts created without signing in cannot be opened in an account. The web and Android apps keep those records separate until cleared. Older Apple versions discarded temporary drafts when you left the workspace."
       },
       {
         "heading": "How do I sign in?",
