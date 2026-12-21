@@ -71,6 +71,7 @@ jobs:
           sql vayad_snapshot_rehearsal supabase/migrations/20261219161300_verified_personal_export.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261220042500_collection_match_forecast.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261220050000_collection_history.sql
+          sql vayad_snapshot_rehearsal supabase/migrations/20261220191500_collection_approval_snapshot.sql
           sql vayad_snapshot_rehearsal supabase/tests/upgrade-preservation.sql
           for check in subscription-access draft-archive collection-plan-guard group-collection-runtime group-collection-subscription; do
             sql vayad_snapshot_rehearsal "supabase/tests/$check.sql"
@@ -107,6 +108,7 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-reassignment.sql
           uv run --locked python -m tools.verify_group_collection --missed-review --controls
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/collection-history.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/collection-approval.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-result.sql
       - name: Verify tracked SQL identities after all checks
         run: |

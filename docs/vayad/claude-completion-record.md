@@ -691,3 +691,15 @@ Codex addressed the independent review of a345e68 on PR #41. Workflow requests e
 ## 20 December 2026 — Integrate collection history into Settings
 
 Codex integrated main 61352ff (PR #41) into PR #40 following independent source reviews of c009697 and f502c73. Preserve the compact Connected Accounts props, manager-only lazy collection history, the draft history fallback and both change records. Regenerated the API and TypeScript without drift. The hosted release preflight and synthetic checks cover both new collection migration proposals.
+
+## 21 December 2026 — Verify the approved schedule on the restored database
+
+Codex reviewed PR #42 at 100be97. Invoice foundation run 50671191143 failed in the 009 restore when the real service requested a function added after the legacy CX13 fixtures. The failure reproduced locally. The workflow now tests the existing fixtures first, applies the remaining verified migrations once in order and checks the sandbox subscription, missed discovery, original approved revision, permission boundaries and settlement. No change to the 39 older migrations, hosted data, grants or sending state.
+
+## 21 December 2026 — Confirm the full effect of Resume
+
+Codex resolved the independent review of ee23ab8. The approved schedule applies to new collections. Resume can also restart eligible earlier assignments under their original recipients and rules. The review explicitly explains both outcomes. A changed approval now offers a fresh read without a command and protects pending edits. Matching client names receive short account-specific identifiers, with the full client ID when suffixes collide. Only the current authorized lookup supplies names. The client map wraps long text. No extra contact fields are fetched.
+
+## 21 December 2026 — Historical and paused schedules
+
+Review42 confirmed the original merge issues were resolved at 3ede990 and identified one more distinction. A stopped schedule is displayed for reference, a paused schedule is conditional on resuming and only an active schedule applies to new collections. The missing-recipient hint now mentions resuming only in a Resume confirmation.

@@ -1,14 +1,14 @@
 import {useEffect, useState} from 'react';
-import {ChevronDown} from 'lucide-react';
+import {CalendarCheck} from 'lucide-react';
 import {ApiError} from '../../lib/api';
 import {formatDate, formatMinor} from '../../lib/format';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon} from '../../components/ui/primitives';
 import {useOperation} from './useOperation';
-import {COLLECTION_TIMING, describeCondition, labelFor} from './ruleModel';
+import {ApprovalDetails,ApprovalReview} from './ApprovalReview';
 import type {Draft} from './GroupCollection';
-import {clientPage, memberships, collectionPath, completeScope, confirmsCommand, groupRequest, isCheckpoints, isList, isOverview, isWorkflow,
-  message, metrics, workflows, missingChoices, type Options, type Checkpoint, type Choice, type Command, type Membership,
+import {choicePage, clientLabels, mergeChoices, memberships, collectionPath, completeScope, confirmsCommand, groupRequest, isCheckpoints, isList, isOverview, isWorkflow,
+  message, metrics, workflows, missingScope, type Options, type Checkpoint, type Choice, type Command, type Membership,
   type Overview, type Summary, type Workflow} from './collection';
 
 export function BusinessActivity({owner}:{owner:string}) {
@@ -31,20 +31,21 @@ export function BusinessActivity({owner}:{owner:string}) {
 
 function BusinessClients({member}:{member:Membership}) {
   const [rows,setRows]=useState<Choice[]>([]);
-  const [more,setMore]=useState(false);
+  const [next,setNext]=useState<number|null>(0);
   const {error,busy,run}=useOperation();
   const fetchClients=(offset:number)=>run(async signal=>{
-    const page=await clientPage(member,offset,signal);
-    setRows(old=>[...old.slice(0,offset),...page.items]);
-    setMore(page.more);
+    const page=await choicePage(member,'clients',offset,signal);
+    if(signal.aborted)return;
+    setRows(old=>mergeChoices(offset?old:[],page.items));
+    setNext(page.next);
   });
   useEffect(()=>{void fetchClients(0);},[member]);
   return <>
     {busy && <p role="status">Loading clients…</p>}
-    {error && <p role="alert">{error} <button className="link-button" onClick={()=>void fetchClients(rows.length)}>Retry</button></p>}
+    {error && <p role="alert">{error} <button className="link-button" onClick={()=>void fetchClients(next??0)}>Retry</button></p>}
     {!busy && !error && !rows.length && <p>No clients found in this workspace.</p>}
-    {more && !error && <button className="link-button" disabled={busy} onClick={()=>void fetchClients(rows.length)}>Load more clients</button>}
-    {!!rows.length && <ClientHistory member={member} clients={rows}/>}
+    {!!next && !error && <button className="link-button" disabled={busy} onClick={()=>void fetchClients(next)}>Load more clients</button>}
+    {!!rows.length && <ClientHistory member={member} clients={clientLabels(rows)}/>}
   </>;
 }
 
@@ -87,42 +88,9 @@ function Records({member,id,day}:{member:Membership;id:string;day:number|undefin
 const instructions = {
   activate:'These rules apply to new collections in the sandbox. No real emails will be sent.',
   pause:'Hold active assignments and future scheduling.',
-  resume:'Resume the previously approved revision. Ambiguous or corrected assignments stay on hold.',
   stop:'Cancel jobs that have not been dispatched. Existing activity stays on record.',
 };
 type Action=Command['action'];
-
-function ApprovalSchedule({rule}:{rule:Workflow['rule']}) {
-  const {policy}=rule;
-  const cap=Math.min(policy.max_sends,rule.steps.length);
-  return <div className="approval-schedule">
-    <p><strong>Local times</strong> · {rule.timezone}</p>
-    <ol aria-label="Reminder schedule" role="list">
-      {rule.steps.map((step,index)=>{
-        const clauses=step.clauses??[];
-        const otherwise=labelFor(step.otherwise);
-        return <li key={index}>
-          <details>
-            <summary>
-              <time>{step.schedule.local_time}</time>
-              <span>{COLLECTION_TIMING[index]}<small>{clauses.length?labelFor(clauses[0]!.then):otherwise}
-                {clauses.length>1 && ' +'+(clauses.length-1)}</small></span>
-              <Icon as={ChevronDown} size={16}/>
-            </summary>
-            <div>
-              <strong>{step.name.trim() || 'Step '+(index+1)}</strong>
-              {clauses.map((clause,i)=><p key={i}>{i>0 && 'Next · '}{describeCondition(clause.when)} · <b>{labelFor(clause.then)}</b></p>)}
-              <p>{clauses.length?'Otherwise':'Every time'} · <b>{otherwise}</b></p>
-            </div>
-          </details>
-        </li>;
-      })}
-    </ol>
-    <p className="fine-print">Up to {cap} {cap===1?'email':'emails'} per invoice · At least {policy.min_spacing_hours} {policy.min_spacing_hours===1?'hour':'hours'} apart
-      {policy.business_days_only && ' · Weekdays only'}
-      {policy.quiet_hours && ' · Quiet hours '+policy.quiet_hours.start+'–'+policy.quiet_hours.end}</p>
-  </div>;
-}
 
 type WorkflowProps={
   optionsReady:boolean; options:Options; forecastReady:boolean; expire:()=>void; onBusy:(busy:boolean)=>void;
@@ -136,6 +104,7 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
   const [refresh,setRefresh]=useState(0);
   const [conflict,setConflict]=useState<Workflow|null>(null);
   const [command,confirm]=useState<Command>();
+  const [inspecting,setInspecting]=useState(false);
   const [id,setId]=useState(()=>crypto.randomUUID() as string);
   const {busy,run,error}=useOperation();
   useEffect(()=>{onBusy(busy);return ()=>onBusy(false);},[busy,onBusy]);
@@ -149,6 +118,7 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
       if(!args[3].aborted && error instanceof ApiError && (error.status===401 || error.status===403)){
         expire();
         setRows([]);setCursor(null);setOverview(undefined);setConflict(null);
+        if(args[4]==='POST')confirm(undefined);
       }
       throw error;
     }
@@ -170,6 +140,16 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
   function select(row:Workflow|null) {
     setCurrent(row); load(row); setConflict(null); setId(row?.id??crypto.randomUUID()); setNotice('');
   }
+  const refreshApproval=()=>run(async signal=>{
+    if(!current)return;
+    const latest=await read(current.id,signal);
+    if(signal.aborted)return;
+    setInspecting(false);
+    confirm(undefined);
+    if(dirty)setConflict(latest);
+    else select(latest);
+    setRefresh(n=>n+1);
+  });
   const save=()=>run(async signal=>{
     setNotice('');
     try {
@@ -183,12 +163,8 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
     }
   }, 'write');
   const {scope,connection_id}=draft;
-  const unavailable=missingChoices(options.clients,scope.client_ids).length>0 ||
-    missingChoices(options.folders,scope.folder_ids).length>0 ||
-    missingChoices(options.groups,scope.client_group_ids).length>0 ||
-    (!!connection_id && !options.connections.some(row=>row.id===connection_id));
+  const unavailable=missingScope(options,scope,connection_id);
   const canActivate=optionsReady && forecastReady && completeScope(scope) && !!connection_id && !unavailable;
-  const names=(choices:Choice[],ids:string[]=[])=>ids.map(id=>choices.find(c=>c.id===id)?.name).join(', ');
   // A draft must never obscure the controls for an already approved reminder.
   const allowed=(action:Action)=>!!current && !conflict && (
     action==='pause' ? current.status==='active' :
@@ -224,6 +200,10 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
       setRows([...rows,...page.items]);setCursor(page.next_after);
     })}>More workflows</button>}
     {current && <p>Saved v{current.revision} · {current.status} · {current.active_revision ? 'Approved v'+current.active_revision : 'No approved revision'}</p>}
+    {current?.active_revision && !conflict && <button type="button" className="link-button" disabled={busy}
+      aria-haspopup="dialog" onClick={()=>setInspecting(true)}>
+      <Icon as={CalendarCheck} size={17}/>View approved schedule
+    </button>}
     {optionsReady && unavailable && <p role="alert">Review unavailable selections. Remove or replace missing clients, groups, folders or senders before approval.</p>}
     <button className="button primary" disabled={!optionsReady||unavailable||!completeScope(draft.scope)||busy||!!conflict||(!dirty&&!!current)} onClick={()=>void save()}>Save draft</button>
     {dirty && !conflict && <button className="button secondary" disabled={busy} onClick={()=>select(current)}>Discard edits</button>}
@@ -244,23 +224,17 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
     {overview && <details><summary>Workspace activity</summary><dl className="facts">
       {(Object.keys(metrics) as Array<keyof Overview>).map(key=><div key={key}><dt>{metrics[key]}</dt><dd>{overview[key]}</dd></div>)}
     </dl></details>}
-    {command && <Dialog open title={command.action==='activate'?'Review schedule':'Confirm sandbox change'} busy={busy} onClose={()=>confirm(undefined)}>
+    {current && (inspecting || command?.action==='resume') &&
+      <ApprovalReview member={member} current={current} request={request} writing={busy}
+        known={options.clients} refresh={()=>void refreshApproval()}
+        writeError={error} resume={command?.action==='resume'?()=>void execute():undefined}
+        close={()=>{setInspecting(false);confirm(undefined);}}/>}
+    {command && command.action!=='resume' && <Dialog open title={command.action==='activate'?'Review schedule':'Confirm sandbox change'} busy={busy} onClose={()=>confirm(undefined)}>
       <div className="form-stack"><p>{member.name} · {current?.name.trim() || 'Untitled workflow'} · Saved v{command.expected_revision}</p>
         {command.action!=='activate' && <strong>Approved v{command.expected_active_revision}</strong>}
         <p>{instructions[command.action]}</p>
         {dirty && <p className="fine-print">Unsaved edits stay in this editor.</p>}
-        {command.action==='activate' && current && <>
-          <dl className="approval-scope">
-            <dt>Folders</dt><dd>{scope.all_folders?'All folders':names(options.folders,scope.folder_ids)}</dd>
-            {(scope.all_clients || !!scope.client_ids?.length) &&
-              <><dt>Clients</dt><dd>{scope.all_clients?'All eligible clients':names(options.clients,scope.client_ids)}</dd></>}
-            {!!scope.client_group_ids?.length &&
-              <><dt>Client groups</dt><dd>{names(options.groups,scope.client_group_ids)}</dd></>}
-            <dt>Sender</dt><dd>{options.connections.find(c=>c.id===connection_id)?.name}</dd>
-          </dl>
-          {!!scope.client_group_ids?.length && <p className="fine-print">Group membership can change before a collection starts.</p>}
-          <ApprovalSchedule rule={current.rule}/>
-        </>}
+        {command.action==='activate' && current && <ApprovalDetails definition={current} options={options}/>}
         {error && <p role="alert">{error}</p>}
         <div className="button-row stretch"><button className="button secondary" disabled={busy} onClick={()=>confirm(undefined)}>Cancel</button>
           <button className="button primary" disabled={busy||!allowed(command.action)} onClick={()=>void execute()}>

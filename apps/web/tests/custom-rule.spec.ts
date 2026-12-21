@@ -2,6 +2,64 @@ import {expect,test} from '@playwright/test';
 
 test.use({viewport:{width:390,height:844},reducedMotion:'reduce'});
 
+test('a timing clash names both steps and never replaces the test dates',async({page})=>{
+  const duplicates:string[]=[];
+  page.on('request',request=>{
+    if(!request.url().endsWith('/automation/preview'))return;
+    const {rule}=request.postDataJSON();
+    const slots=rule.steps.map((step:{schedule:unknown})=>JSON.stringify(step.schedule));
+    if(new Set(slots).size!==slots.length)duplicates.push(rule.name);
+  });
+  await page.goto('/#settings/automation');
+  const preview=page.locator('[aria-labelledby="preview-title"]');
+  const when=preview.getByLabel('Approval time (UTC)');
+  await when.fill('2027-01-04T16:30');
+  const days=page.getByLabel('Step 1 days');
+  await days.fill('1');
+  await expect(page.locator('.step-fields:visible')).toContainText('Same time as step 2');
+  await expect(preview.getByRole('alert')).toContainText('Steps 1 and 2');
+  await expect(page.locator('.sim-list')).toHaveCount(0);
+  await days.fill('4');
+  await expect(preview.locator('.timeline li')).toHaveCount(5);
+  await expect(when).toHaveValue('2027-01-04T16:30');
+  expect(duplicates).toEqual([]);
+});
+
+test('adding steps stays within the service limits and gives focus to each new step',async({page})=>{
+  const failed:number[]=[];
+  page.on('response',r=>{if(r.url().endsWith('/automation/preview') && r.status()===422)failed.push(r.status());});
+  await page.goto('/#settings/automation');
+  await page.getByRole('button',{name:/Final scheduled reminder/}).click();
+  await page.getByLabel('Step 5 days').fill('120');
+  const add=page.getByRole('button',{name:'Add step',exact:true});
+  const current=page.locator('.step-fields:visible');
+  const more=current.getByRole('button',{name:'Add condition'});
+  const timeline=page.locator('[aria-labelledby="preview-title"] .timeline li');
+  for(let number=6;number<=9;number++){
+    await add.click();
+    await expect(page.locator('.step-summary').nth(number-1)).toBeFocused();
+  }
+  await expect(timeline).toHaveCount(9);
+  await more.click();
+  await expect(more).toBeDisabled();
+  await expect(current).toContainText('Remove a condition');
+  await expect(timeline).toHaveCount(9);
+  // At capacity a new step starts as a note. It must not silently email a client.
+  await add.click();
+  await expect(page.getByLabel('Step 10 otherwise')).toHaveValue('record_activity');
+  await expect(more).toBeDisabled();
+  await expect(timeline).toHaveCount(10);
+  await page.locator('.step-summary').nth(8).click();
+  await current.getByRole('button',{name:'Remove condition 2 from step 9'}).click();
+  await expect(more).toBeEnabled();
+  await page.locator('.step-summary').nth(9).click();
+  await more.click();
+  await expect(page.getByLabel('Step 10 condition 1')).toHaveValue('disputed');
+  await expect(page.getByLabel('Step 10 condition 1').locator('option[value=unpaid]')).toBeDisabled();
+  await expect(timeline).toHaveCount(10);
+  expect(failed).toEqual([]);
+});
+
 test('Custom rules describe timing and actions, and center Add condition across screen sizes',async({page})=>{
   await page.goto('/#automation');
   await page.getByRole('radio',{name:'Custom rules'}).click();

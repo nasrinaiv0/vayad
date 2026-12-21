@@ -72,6 +72,9 @@
   min-height: 0; overflow: auto; outline: none; overscroll-behavior-y: contain;
   scroll-padding-block: 12px;
 }
+/* Keep absolute screen-reader labels inside the scroller, even far down
+   a list. Printed invoices still position against the page. */
+@media screen { .content { position: relative; } }
 .view {
   max-width: calc(var(--content-max) + 2 * var(--gutter)); margin: 0 auto;
   padding: 2px max(var(--gutter), env(safe-area-inset-right)) 28px max(var(--gutter), env(safe-area-inset-left));

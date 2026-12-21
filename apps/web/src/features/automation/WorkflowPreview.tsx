@@ -49,7 +49,7 @@ type Result = {key:string; status:'ready'; forecast:Forecast}|{key:string; statu
 
 // The timeline, outcome wires and dry run always describe the same request.
 // Even before the cleanup effect runs, an edit invalidates old results.
-export function useWorkflowPreview(rule:RuleInput) {
+export function useWorkflowPreview(rule:RuleInput,timingProblem='') {
   const {draft}=useDraft();
   const request=usePlanRequest();
   const [scenario,selectScenario]=useState<Scenario>('unpaid');
@@ -66,8 +66,8 @@ export function useWorkflowPreview(rule:RuleInput) {
   useEffect(()=>{
     const controller=new AbortController();
     const {signal}=controller;
-    if(due<issue) {
-      setResult({key,status:'error',message:'Due date must be on or after the issue date.'});
+    if(timingProblem || due<issue) {
+      setResult({key,status:'error',message:timingProblem || 'Due date must be on or after the issue date.'});
       return;
     }
     setResult(undefined);
@@ -83,7 +83,7 @@ export function useWorkflowPreview(rule:RuleInput) {
         });
     },300);
     return ()=>{window.clearTimeout(timer);controller.abort();};
-  },[key,issue,due,request,attempt]);
+  },[key,issue,due,request,attempt,timingProblem]);
   const current=result?.key===key?result:undefined;
   const forecast=current?.status==='ready'?current.forecast:undefined;
   return {approval,setApproval,issue,setIssue,due,setDue,test,selectScenario,rule,forecast,
@@ -92,8 +92,8 @@ export function useWorkflowPreview(rule:RuleInput) {
 }
 
 type Preview=ReturnType<typeof useWorkflowPreview>;
-export function WorkflowPreview({rule}:{rule:RuleInput}) {
-  const preview=useWorkflowPreview(rule);
+export function WorkflowPreview({rule,timingProblem}:{rule:RuleInput;timingProblem:string}) {
+  const preview=useWorkflowPreview(rule,timingProblem);
   return <PreviewPanels preview={preview}/>;
 }
 

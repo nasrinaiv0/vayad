@@ -474,3 +474,15 @@ Reproduced a denied pause leaving a private balance visible, combined recipient 
 ## 20 December 2026 — Integrate collection history into Settings
 
 Combined revision passed production build, 474 API tests, 22 repository tests, 63 integration browser checks, strict mypy, service lint, 39 migration hashes, and isolated PostgreSQL 17 fresh and 019 upgrade paths including draft-release-check.sh. Before integration f502c73 passed 36 WebKit checks, all three remote workflows and the second independent assessment. Check the merged head independently and in Actions before source merge. No production authorization or execution.
+
+## 21 December 2026 — Verify the approved schedule on the restored database
+
+Codex reproduced the missing approval reader with PostgreSQL 17 and a local-only Unix socket. The corrected full 009 restore, clean install and synthetic 019 upgrade passed, including the stale-command rollback, review holds, approval projection and 40-file manifest. The new migration is 20261220191500_collection_approval_snapshot.sql, SHA-256 eae85ae024bade6c03391aadd1e9de2b20b9fc50d1c6953008496919584ec6a8. It adds a restricted reader with a three-second lock bound and no data backfill. Keep the prior app until schema and roles are verified, use forward repair, and require an authorized backup and recovery drill before any hosted migration. Independent review, combined browser checks and CI remain open.
+
+## 21 December 2026 — Confirm the full effect of Resume
+
+The independent review session review42 held the prior revision for an incomplete Resume explanation. Before the fix, the scope copy, duplicate-name and refresh tests failed. Codex verified 66 Chromium cases, 476 API tests, 22 repository checks, strict build, type, lint and schema checks. Clean PostgreSQL plus 009 and 019 restores passed. The transactional fixture pauses a v2 assignment under v3, resumes it and verifies v2 rule binding. Captured both themes at 320, 390, 820 and 1280 pixels. Re-review and CI are separate. Preserve sandbox-only restrictions. No hosted, sending or billing actions.
+
+## 21 December 2026 — Historical and paused schedules
+
+Codex reproduced both stale messages in Chromium before changing ApprovalReview. The production web build, all 23 workflow cases and four additional responsive render checks passed on the corrected code. Ask for an independent final check against this revision and green CI before source merge. No release action.

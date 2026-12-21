@@ -7,6 +7,7 @@ type Condition = NonNullable<RuleInput['steps'][number]['clauses']>[number]['whe
 export type Action = components['schemas']['SimulatedStep']['action'];
 export type Anchor = components['schemas']['Schedule']['anchor'];
 export const COLLECTION_TIMING = ['3 days before','On the due date','7 days after','30 days after'] as const;
+export const RULE_LIMITS = {steps:12, clauses:6, checks:24} as const;
 
 export const ACTIONS: ReadonlyArray<{value: Action; label: string}> = [
   {value: 'send_invoice', label: 'Send the invoice'}, {value: 'send_reminder', label: 'Send a reminder'},
@@ -80,6 +81,39 @@ export function conditionFor(id:string) {
   const preset=PRESETS.find(p=>p.id===id);
   if(!preset) throw new Error('Unsupported condition');
   return preset;
+}
+
+// A short label can represent more than one check. Count the underlying
+// facts using the same shape as the rule submitted to the service.
+export function checkCount(condition:Condition):number {
+  if('not' in condition)return checkCount(condition.not);
+  if('fact' in condition)return 1;
+  const children='all' in condition?condition.all:condition.any;
+  return children.reduce((total,child)=>total+checkCount(child),0);
+}
+
+export function remainingChecks(rule:RuleInput) {
+  return RULE_LIMITS.checks-rule.steps.flatMap(s=>s.clauses??[])
+    .reduce((count,c)=>count+checkCount(c.when),0);
+}
+
+// The server resolves time zone, weekday and quiet hour adjustments. Exact
+// duplicates can be explained immediately, beside the fields being edited.
+export function sameTimeAs(steps:StepModel[],index:number) {
+  const step=steps[index]!;
+  return steps.findIndex((other,i)=>index!==i && other.anchor===step.anchor &&
+    other.offset===step.offset && other.time===step.time);
+}
+
+export function nextReminderDay(steps:StepModel[]) {
+  const days=steps.filter(s=>s.anchor==='due_date').map(s=>s.offset);
+  const next=Math.max(0,...days)+7;
+  if(next<=120)return next;
+  // The last reminder is already near day 120. Find an unused week
+  // instead of clamping every new step to the same date.
+  let day=7;
+  while(days.includes(day))day+=7;
+  return day;
 }
 
 export function conditionLabel(id:string,currency:string) {

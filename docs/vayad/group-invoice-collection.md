@@ -201,8 +201,16 @@ The routes below share the prefix /api/v1/automation/group-collection/workflows.
 | GET the collection | GroupWorkflowPage. Request after and limit from 1 to 50. Use next_after verbatim. |
 | GET /overview | GroupOverview. Counts come from workflow, ledger and queue records in the current workspace. Upcoming, due, running, failed, dead-letter, review and unknown jobs remain separate. Discovery holds have their own count. |
 | GET /{workflow_id} | GroupWorkflow includes the latest saved configuration, its revision and the separately active revision. |
+| GET /{workflow_id}/approval | GroupApproval. Managers with current access can read the approved rule, time, sender and scope separately from any newer saved draft. A missing approval returns 404. |
 | PUT /{workflow_id} | Send DraftWorkflow with expected_revision, the existing RuleDefinition, selected scope and an optional workspace connection. Use revision 0 and a new UUID to create or duplicate. Use the latest saved revision to rename or edit. |
 | POST /{workflow_id}/control | Send GroupCommand with command_id (UUID), expected_revision, expected_status, expected_active_revision and action (activate, pause, resume or stop). Return GroupState. Reuse a command UUID only for an exact retry. |
+
+The displayed approval controls new collections. Resume also releases eligible
+assignments previously paused by this workflow, including those from older
+approvals. Each keeps its existing recipient and approved rule. Corrections,
+unknown outcomes and items requiring review stay on hold. If the version
+changes while reviewing, check the latest workflow and confirm separately.
+Checking a version never sends a command or silently discards edits.
 
 Send the approved revision exactly as read, including explicit JSON null for
 a draft. The saved revision alone cannot identify the currently running rule.
