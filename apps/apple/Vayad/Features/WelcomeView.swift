@@ -52,7 +52,7 @@ struct WelcomeView: View {
                                 Text("Invoicing,\nminus the fuss.")
                                     .font(.largeTitle.bold()).multilineTextAlignment(.center)
                                     .accessibilityAddTraits(.isHeader)
-                                FoxChase().frame(maxWidth: 440).frame(height: min(230, max(104, bounds.size.height * 0.25)))
+                                FoxChase().frame(maxWidth: 440).frame(height: min(260, max(112, bounds.size.height * 0.29)))
                             }
                             .frame(maxWidth: .infinity)
                             VStack(spacing: 12) {

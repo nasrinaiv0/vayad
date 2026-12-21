@@ -573,3 +573,33 @@ test('Free plan links keep the crown and omit the trailing arrow',async({page})=
   await plans.click();
   await expect(page.getByRole('heading',{name:'Compare plans'})).toBeVisible();
 });
+
+test('the paper plane clears the fox across an entire lap on hero and compact sheets', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await prepare(page);
+  const stage=page.locator('.fox-chase');
+  const misses=await stage.evaluate(region=>{
+    const glider=region.querySelector<SVGSVGElement>('.fox-glider')!;
+    const walk=region.querySelector<HTMLElement>('.fox-walk')!;
+    const wave=region.querySelector<HTMLElement>('.fox-wave')!;
+    const laps=region.getAnimations({subtree:true}).filter(a=>a.effect!.getTiming().duration===5800);
+    if(laps.length<3) throw new Error('Missing chase animations');
+    for(const lap of laps) lap.pause();
+    const results=[];
+    for (const [width,height] of [[110,50],[124,76],[245,88],[320,140],[440,230]] as const) {
+      Object.assign((region as HTMLElement).style,{width:width+'px',height:height+'px'});
+      const bounds=region.getBoundingClientRect();
+      for(let n=0;n<=200;n++) {
+        for(const lap of laps) lap.currentTime=5800*n/200;
+        const fox=(getComputedStyle(walk).visibility==='visible'?walk:wave).getBoundingClientRect();
+        const plane=glider.getBoundingClientRect();
+        const overlap=plane.left<fox.right && plane.right>fox.left && plane.top<fox.bottom && plane.bottom>fox.top;
+        const outside=[plane,fox].some(b=>b.left<bounds.left-0.5 || b.right>bounds.right+0.5 ||
+          b.top<bounds.top-0.5 || b.bottom>bounds.bottom+0.5);
+        if(overlap || outside) { results.push({width,phase:n/200,overlap,outside}); break; }
+      }
+    }
+    return results;
+  });
+  expect(misses).toEqual([]);
+});

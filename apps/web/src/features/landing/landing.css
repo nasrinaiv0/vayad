@@ -94,7 +94,6 @@
 @keyframes sky-drift { from { transform: translate3d(-6%,-4%,0); } to { transform: translate3d(7%,6%,0); } }
 @media (min-width:820px) and (min-height:560px) {
   .access-sky .access-aries { width:119%; height:79%; top:19%; }
-  .access-sky .fox-walk, .access-sky .fox-wave { height:min(75cqh,40cqw); }
 }
 button.access-brand { padding: 0; background: none; border: 0; border-radius: var(--radius-pill); }
 button.access-brand:hover .brand-mark { transform: translate(2px,-2px); }
