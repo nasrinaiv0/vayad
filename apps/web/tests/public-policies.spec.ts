@@ -54,11 +54,11 @@ test('the public notice matches the API version and all five pages support keybo
   }
 });
 
-test('deletion link returns to verification without creating an account or filing a request on sign-in',async({page})=>{
+for (const retry of [false, true]) test('deletion link verifies only an existing account' + (retry ? ' after a rejected identity' : ''), async({page})=>{
   const uid='11111111-1111-4111-8111-111111111111';
   const user={id:uid,email:'person@example.test',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
   const token=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:uid,aal:'aal1',exp:2147483647})).toString('base64url'),'fixture'].join('.');
-  let writes=0;
+  let writes=0, checks=0;
   const workspaceRequests:string[]=[];
   await page.route('**/api/v1/**',route=>{
     workspaceRequests.push(new URL(route.request().url()).pathname);
@@ -74,7 +74,11 @@ test('deletion link returns to verification without creating an account or filin
       return route.fulfill({json:{}});
     }
     if(path==='/auth/v1/verify')return route.fulfill({json:{access_token:token,token_type:'bearer',expires_in:3600,refresh_token:'fixture',user}});
-    if(path==='/auth/v1/user')return route.fulfill({json:user});
+    if(path==='/auth/v1/user') {
+      checks++;
+      return route.fulfill({json:retry && checks === 1 ? {...user,is_anonymous:true} : user});
+    }
+    if(path==='/auth/v1/logout')return route.fulfill({status:204,body:''});
     if(path.endsWith('/privacy_intake_available'))return route.fulfill({json:true});
     if(path.endsWith('/privacy_requests') && req.method()==='POST') {
       expect(req.headers().authorization).toBe('Bearer '+token);
@@ -86,10 +90,19 @@ test('deletion link returns to verification without creating an account or filin
   });
   await page.goto('/delete-account');
   await page.locator('[href="/#settings/delete"]').click();
-  await expect(page.getByText(/Signing in creates/)).toHaveCount(0);
-  await page.getByLabel('Email address').fill(user.email);
-  await page.getByRole('button', {name:'Email me a sign-in code'}).click();
-  await page.getByLabel('Sign-in code').fill('123456');
+  const verify=async()=>{
+    await expect(page).toHaveURL(/#settings\/delete$/);
+    await expect(page.getByRole('heading',{name:'Verify your account'})).toBeVisible();
+    await expect(page.getByText(/Signing in creates|Continue with Apple|Continue with Google/)).toHaveCount(0);
+    await page.getByLabel('Email address').fill(user.email);
+    await page.getByRole('button', {name:'Email me a sign-in code'}).click();
+    await page.getByLabel('Sign-in code').fill('123456');
+  };
+  await verify();
+  if (retry) {
+    await expect(page.getByRole('alert')).toContainText('verify that account');
+    await verify();
+  }
   await expect(page.getByRole('heading',{name:'How will you use Vayad?'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Request account deletion'})).toBeEnabled();
   expect(writes).toBe(0);
@@ -98,8 +111,13 @@ test('deletion link returns to verification without creating an account or filin
   await expect(page.getByText(/request was received/)).toBeVisible();
   expect(writes).toBe(1);
   expect(workspaceRequests).toEqual([]);
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toEqual(JSON.stringify({salt:'fixture',ids:['a'.repeat(64)]}));
+  await expect(page.locator('.bill-to,.step-guide,.app-header')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Log out',exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'Back to deletion details'})).toHaveAttribute('href','/delete-account');
+  await page.getByRole('button',{name:'Log out',exact:true}).click();
+  await expect(page).toHaveURL(/#signin$/);
+  await expect(page.getByRole('heading',{name:'Sign in to Vayad'})).toBeVisible();
 });
 
 test('deletion email failure offers a real recovery route without suggesting hidden providers',async({page})=>{

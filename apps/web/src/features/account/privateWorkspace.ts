@@ -66,8 +66,11 @@ export function useWorkspaceIdentity() {
       const current = ++generation;
       if (!next) {
         if (event === 'SIGNED_OUT') {
+          // Rejecting an unverified session also emits SIGNED_OUT. Keep a
+          // deletion retry in existing-account mode until the owner logs out.
+          const retryDeletion = !accepted.current && location.hash === '#settings/delete';
           accept(null);
-          if (!fixtureWorkspace) history.replaceState(null, '', '/#signin');
+          if (!fixtureWorkspace && !retryDeletion) history.replaceState(null, '', '/#signin');
         } else void signInRedirect.then(() => { if (current === generation) accept(null); });
         return;
       }
