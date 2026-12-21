@@ -78,6 +78,21 @@ def actor(premium: bool = False) -> None:
     )
 
 
+def test_free_export_only_applies_standard_and_never_relabels_old_designs(client: TestClient) -> None:
+    actor()
+    old = URL.replace("VAY-001", "VAY-090")
+    content = {**draft(), "presentation": {
+        "sender_label": "Sender", "tagline": "",
+        "catalog_template": {"id": "VAY-090", "orientation": "landscape"},
+    }}
+    assert client.post(old, json=content).status_code == 403
+    assert client.post(URL, json=content).status_code == 403
+    assert client.post(URL, json=draft()).status_code == 200
+    actor(premium=True)
+    assert client.post(old + "?orientation=landscape", json=content).status_code == 200
+    assert client.post(URL, json=content).status_code == 422
+
+
 def test_complete_pdf_is_private_and_rejects_caller_totals(client: TestClient) -> None:
     assert client.post(URL, json=draft()).status_code == 401
     actor()

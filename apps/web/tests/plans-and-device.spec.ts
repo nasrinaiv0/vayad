@@ -512,3 +512,30 @@ test('a cleared account session cannot download a stale draft backup',async({pag
   await expect(page.getByText('Could not save this draft. Check your session and destination.')).toBeVisible({timeout:3500});
   expect(downloaded).toHaveLength(0);
 });
+
+test('Free opens an older draft with Standard and keeps its original content for a future upgrade',async({page})=>{
+  const {login}=await prepare(page);
+  const key='vayad.draft.'+identity(1);
+  await page.evaluate(k=>localStorage.setItem(k,JSON.stringify({
+    currency:'PHP',clientName:'Previous client',issueDate:'2026-12-01',termsDays:30,notes:'Terms preserved',
+    lines:[{description:'Editing',quantity:'2',unit_price:'30.00'}],
+    snapshot:{reference:'PO-22',presentation:{sender_label:'Sender',tagline:'',catalog_template:{id:'VAY-090',orientation:'landscape'}}},
+  })),key);
+  await page.route('**/templates/*/draft.pdf*',r=>r.fulfill({contentType:'application/pdf',body:'%PDF-1.4\ncontent\n%%EOF'}));
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.bill-to')).toContainText('Previous client');
+  await expect(page.getByText(/Standard replaces the previous design/)).toBeVisible();
+  await page.getByRole('button',{name:'Review & finalize'}).click();
+  const review=page.getByRole('dialog',{name:'Review draft'});
+  await expect(review.locator('.catalog-paper')).toHaveCount(0);
+  const pdf=page.waitForRequest('**/templates/*/draft.pdf*');
+  await review.getByRole('button',{name:'Download draft PDF'}).click();
+  const request=await pdf;
+  expect(request.url()).toMatch(/templates\/VAY-001\/draft\.pdf\?orientation=portrait$/);
+  const content=request.postDataJSON();
+  expect(content).toMatchObject({client_name:'Previous client',reference:'PO-22',invoice:{notes:'Terms preserved'}});
+  expect(content.presentation.catalog_template ?? null).toBeNull();
+  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toContain('VAY-090');
+});

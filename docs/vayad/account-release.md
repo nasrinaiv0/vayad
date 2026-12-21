@@ -12,6 +12,8 @@ The server requires verified active membership and an unexpired entitlement for 
 
 Codex added the saved-draft archive, refreshed action icons and a short-screen regression test. The web and Apple clients now send a verified session for invoice calculations. The quotation and totals endpoints reject unsigned requests. The old sample PDF and template fixtures run only in local test mode.
 
+Standard (`VAY-001`) is the only Free download. The historical catalog still decodes the ten original snapshot IDs. Its proposal flags cannot grant access. When a Free account opens an older layout, the editor uses Standard for both review and download and keeps the original design reference on the device. Test recovery after an upgrade, both PDF request formats, attempts to specify a different layout in the request body and both page orientations.
+
 At startup, the account gate waits for a valid plan report before assigning a device slot. An offline refresh keeps the current editor available. A rejected session locks the workspace. Account-specific capability requests can return HTTP 401 even though the public service status page is available.
 
 For release testing, exercise Free and paid accounts separately. Verify a failed startup check, retry after connectivity returns, background refresh, plan expiry, revocation and logout during a file save. Review the current OpenAPI contract with clients before rolling out authenticated calculations. Earlier apps that send unsigned requests need an update.

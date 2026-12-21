@@ -66,7 +66,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const {capabilities} = useWorkspaceData();
   const {state: profileState} = useProfile();
   const profile = personalBranding && profileState.status === 'ready' ? profileState.profile : null;
-  const template = catalogTemplateFor(draft);
+  const {template,locked} = catalogTemplateFor(draft,paid);
   const baseFields: SnapshotFields = draft.snapshot ?? {
     sender: {...emptyParty, name: profile?.name || sellerName, address: profile?.address ?? '',
       email: profile?.email ?? '', phone: profile?.phone ?? '', tax_id: profile?.taxId ?? '', website: profile?.website ?? ''},
@@ -77,10 +77,11 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
       profile.accountNumber && 'Account no.: ' + profile.accountNumber,
     ].filter(Boolean).join('\n') || null : null,
   };
-  // A premium design is shown, saved and exported only on a plan that includes it; the service refuses
-  // it otherwise, so a design captured earlier in a saved snapshot is dropped here rather than rejected.
-  const sourceFields: SnapshotFields = !premium && baseFields.presentation?.design
-    ? {...baseFields, presentation: {...baseFields.presentation, design: null}} : baseFields;
+  // Apply the current plan to this review and download. Keep the original
+  // snapshot intact so a later upgrade can recover its design.
+  const presentation = baseFields.presentation;
+  const sourceFields: SnapshotFields = presentation && (locked || (!premium && presentation.design))
+    ? {...baseFields, presentation: {...presentation, design: null, catalog_template: null}} : baseFields;
   const fields: SnapshotFields = template ? {...sourceFields, presentation: {
     sender_label: sellerName, tagline: '', ...sourceFields.presentation, design: null,
     catalog_template: {id: template.id, orientation: template.orientation},
@@ -111,6 +112,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     {draft.legacy && <p className="card panel-card">This older record contains only the currency, quantities and prices. Review and complete its missing details before saving a new draft.</p>}
     <div className="editor-grid">
       <div className="editor-form">
+        {locked && <p className="field-hint">Standard replaces the previous design for this Free download. Your original draft stays intact.</p>}
         {template && <p className="field-hint">{template.name} · {template.orientation === 'portrait' ? 'Portrait' : 'Landscape'}</p>}
         <button type="button" className="card bill-to" onClick={() => setDetails(true)}>
           {/* The accessible name is the visible text (WCAG 2.5.3), introduced as "Invoice details". */}

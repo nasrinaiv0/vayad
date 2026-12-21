@@ -3,7 +3,7 @@ import {Download} from 'lucide-react';
 import {FoxChase} from '../../components/ui/FoxChase';
 import {Icon} from '../../components/ui/primitives';
 import {ApiError} from '../../lib/api';
-import {catalogTemplateFromReference} from '../../lib/catalogTemplate';
+import {catalogTemplateFromReference, STANDARD_ID} from '../../lib/catalogTemplate';
 import {contentFor} from '../../lib/cloudDrafts';
 import {useDeviceRecords} from '../../lib/deviceRecords';
 import type {Draft} from '../../lib/draft';
@@ -105,7 +105,7 @@ export function DraftPdfDownload({owner, draft, fields, primary = false}: {owner
     setError('');
     setResult(null);
     try {
-      const path = '/api/v1/templates/' + (template?.id ?? 'VAY-001') + '/draft.pdf?orientation=' + (template?.orientation ?? 'portrait');
+      const path = '/api/v1/templates/' + (template?.id ?? STANDARD_ID) + '/draft.pdf?orientation=' + (template?.orientation ?? 'portrait');
       // Keep the initiating version through generation and the system picker.
       const verify = async () => {
         const token = await assertPersonalSession(owner,controller.signal);
