@@ -15,7 +15,7 @@ export function useSubscription(): boolean {
 
 const paidSettings = new Set([
   'routines','automation','automation-history','recurring','history','reminders','ai','ai-share','business','design',
-  'sync','backup','connected','email-gmail','email-outlook','branding','report','help','contact','status',
+  'sync','backup','connected','email-gmail','email-outlook','branding','report','help','status',
   'methods','email-notify','archive',
 ]);
 export const requiresSubscription = (panel:string|null) => panel !== null && paidSettings.has(panel);

@@ -1,3 +1,4 @@
+import {android} from '../../utils/android';
 import {useEffect, useState} from 'react';
 import type {AuthError, Session, User} from '@supabase/supabase-js';
 import {fixtureWorkspace, workspace} from '../../utils/supabase/client';
@@ -199,7 +200,8 @@ export type OAuthProvider = 'apple' | 'google';
 const returnUrl = () => window.location.origin + '/';
 
 export async function signInWithProvider(provider: OAuthProvider): Promise<boolean> {
-  if (!workspace) return false;
+  // The WebView has no verified external-browser return channel. Use email codes.
+  if (!workspace || android) return false;
   const {error} = await workspace.auth.signInWithOAuth({provider, options: {
     redirectTo: returnUrl(), ...(provider === 'apple' ? {scopes: 'name email'} : {queryParams:{prompt:'select_account'}}),
   }});

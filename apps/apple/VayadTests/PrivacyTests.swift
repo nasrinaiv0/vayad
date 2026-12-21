@@ -1,0 +1,53 @@
+import Foundation
+import XCTest
+@testable import Vayad
+
+final class PrivacyTests: XCTestCase {
+    private let service = AccountService(key: "sb_publishable_offline_fixture")
+    private let owner = UUID()
+    private var grant: AccountService.Grant {
+        AccountService.Grant(access_token: "fixture", expires_in: 3600,
+                             user: .init(id: owner, email: nil, factors: nil))
+    }
+
+    func testDeletionUsesExistingIdentityAndNoAccountCreation() throws {
+        let request = try service.otpRequest(email: "test@example.invalid", existingOnly: true)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        XCTAssertEqual(body["create_user"] as? Bool, false)
+        XCTAssertEqual(request.url?.path, "/auth/v1/otp")
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+    }
+
+    func testRequestScopeAndBodyAreFixed() throws {
+        let request = try service.privacyRequest(.submit(.deletion), grant: grant)
+        XCTAssertEqual(request.url?.host, "zeuvupohuhhmlwhcomnb.supabase.co")
+        XCTAssertEqual(request.url?.path, "/rest/v1/privacy_requests")
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer fixture")
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(request.httpBody)),
+                       ["kind": "account_deletion"])
+        let history = try service.privacyRequest(.history(deletionOnly: true), grant: grant)
+        XCTAssertTrue(history.url?.query?.contains("kind=eq.account_deletion") == true)
+        XCTAssertTrue(history.url?.query?.contains("requester_id=eq.\(owner.uuidString)") == true)
+    }
+
+    func testCancellationMatchesOnlyAnOwnReceivedRequest() throws {
+        let id = UUID()
+        let request = try service.privacyRequest(.cancel(id), grant: grant)
+        XCTAssertEqual(request.httpMethod, "PATCH")
+        let query = try XCTUnwrap(request.url?.query)
+        XCTAssertTrue(query.contains("id=eq.\(id.uuidString)"))
+        XCTAssertTrue(query.contains("status=eq.received"))
+        XCTAssertTrue(query.contains("requester_id=eq.\(owner.uuidString)"))
+        XCTAssertThrowsError(try PrivacyRecord.validate(Data("[]".utf8), for: .cancel(id), owner: owner))
+        let json = """
+        [{"id":"\(id)","requester_id":"\(owner)","kind":"account_deletion",
+          "status":"cancelled","created_at":"2026-12-10T14:00:00.158Z"}]
+        """
+        let data = Data(json.utf8)
+        XCTAssertNoThrow(try PrivacyRecord.validate(data, for: .cancel(id), owner: owner))
+        XCTAssertThrowsError(try PrivacyRecord.validate(data, for: .cancel(UUID()), owner: owner))
+        XCTAssertThrowsError(try PrivacyRecord.validate(data, for: .cancel(id), owner: UUID()))
+        XCTAssertThrowsError(try PrivacyRecord.validate(data, for: .submit(.deletion), owner: owner))
+    }
+}

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The native client can browse the public catalog. Applying a design needs a verified session.
+/// Standard works in a temporary guest session. Premium designs are public previews only.
 struct TemplatesView: View {
     let onOpenDraft: () -> Void
     @Environment(NativeAccount.self) private var account
@@ -112,9 +112,9 @@ struct TemplatesView: View {
                 Text(template.tier == "free" ? "Included" : "Premium preview")
                     .font(.subheadline).foregroundStyle(.secondary)
                 if template.tier == "free" {
-                    Text("Continue with your current draft.")
+                    Text(account.grant == nil ? "Create a temporary draft on this device." : "Continue with your current draft.")
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Open invoice draft", systemImage: "square.and.pencil", action: onOpenDraft)
+                    Button(account.grant == nil ? "Use this template" : "Open invoice draft", systemImage: "square.and.pencil", action: onOpenDraft)
                         .buttonStyle(VayadActionStyle(primary: true))
                 } else {
                     if account.premium {

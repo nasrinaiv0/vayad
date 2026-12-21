@@ -1,20 +1,20 @@
 import SwiftUI
 
-/// One finite lap. A slice of the eight-pose atlas advances while the plane banks.
+/// Continuous laps while visible. A slice of the eight-pose atlas advances while the plane banks.
 struct FoxChase: View {
     var duration: TimeInterval = 4.8
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var phase
     @State private var start = Date()
-    @State private var finished = false
+    @AppStorage("vayad.reduceMotion") private var lessMotion = false
 
     var body: some View {
         GeometryReader { geometry in
-            if reduced || finished || phase != .active {
+            if reduced || lessMotion || phase != .active {
                 frame(at:1, size:geometry.size)
             } else {
                 TimelineView(.animation(minimumInterval:1.0 / 30.0)) { tick in
-                    let progress = max(0, min(1, tick.date.timeIntervalSince(start) / duration))
+                    let progress = max(0, tick.date.timeIntervalSince(start) / max(0.5, duration)).truncatingRemainder(dividingBy: 1)
                     frame(at:CGFloat(progress), size:geometry.size)
                 }
             }
@@ -22,13 +22,7 @@ struct FoxChase: View {
         .clipped()
         .accessibilityHidden(true)
         .allowsHitTesting(false)
-        .task(id:reduced) {
-            guard !reduced else { return }
-            start = Date()
-            finished = false
-            do { try await Task.sleep(for:.seconds(duration)) } catch { return }
-            finished = true
-        }
+        .onAppear { start = Date() }
     }
 
     private func frame(at t: CGFloat, size: CGSize) -> some View {
@@ -55,9 +49,8 @@ struct FoxChase: View {
                     .frame(width:side, height:side)
                     .position(x:size.width / 2, y:size.height - side / 2)
             }
-            Image(systemName:"paperplane.fill")
-                .resizable().scaledToFit().foregroundStyle(.white, .yellow)
-                .frame(width:side * 0.22, height:side * 0.22)
+            VayadMark(tile: false)
+                .frame(width:side * 0.31, height:side * 0.31)
                 .shadow(color:.orange.opacity(0.7), radius:2, y:1)
                 .rotationEffect(.degrees(Double(angle)))
                 .position(x:size.width * (0.5 + px), y:size.height * py)

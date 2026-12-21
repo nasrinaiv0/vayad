@@ -210,11 +210,11 @@
       },
       {
         "heading": "How do I use a template?",
-        "body": "Open Templates, choose Standard and start a draft. Check the due date, currency and client before you share. A design preview does not change the draft or start a subscription."
+        "body": "Choose Browse templates, then Standard to start a draft. Check the due date, currency and client before you share. A design preview does not change the draft or start a subscription."
       },
       {
         "heading": "How do I schedule a reminder?",
-        "body": "With Premium, open Automation and choose a schedule, invoice template and client. Check the email preview. Previews never send mail. A recurring draft, where available, creates a copy for review. Pause a schedule to stop future copies."
+        "body": "On the web and Android, open Automation with Premium to preview the schedule, template and client. In the native Apple app, open Settings and choose Reminder preview. A preview never sends an email. A recurring draft, where available, creates a copy for review. Pause the schedule to stop future copies."
       },
       {
         "heading": "Can I issue an invoice or collect a payment?",
@@ -226,19 +226,19 @@
       },
       {
         "heading": "Where is my draft?",
-        "body": "Reopen local mode in the same browser or app. For a private draft, sign in with the same account and check Invoices and its archive where available. Clearing browser storage can erase local work. Save a Free account draft before signing out."
+        "body": "On the web and Android, reopen local mode in the same browser or app. Clearing storage can erase your work. In the native Apple app, leaving local mode or closing the app discards your guest draft.\n\nIf you signed in, check Invoices and the archive where available. Save a copy of your current draft before signing out."
       },
       {
         "heading": "How do I sign in?",
-        "body": "Enter your email and use the latest sign-in code. Check your spam folder if it has not arrived. You may also see Apple or Google. If you enabled two-factor authentication, enter the code from your authenticator when prompted. Never give a code to support."
+        "body": "Enter your email and use the latest code. Check your spam folder if it has not arrived. The Android app uses email codes. Other devices may also offer Apple or Google. If you enabled two-factor authentication, enter your authenticator code when prompted. Never share a code with support."
       },
       {
         "heading": "What can Aries see?",
-        "body": "Built-in suggestions can work on your device. With permission, supported AI help sends a preset question. It leaves out your typed message, client names, invoices and amounts. Review AI preferences in Settings."
+        "body": "Built-in suggestions can work on your device. With your permission, supported AI help sends a preset question and leaves out your typed message, client names, invoices and amounts. Review AI preferences in Settings where available."
       },
       {
         "heading": "How can I export or remove data?",
-        "body": "In Settings, open Data & storage for device exports and clearing. A signed-in account has separate records. Open Privacy & security to request a copy, a correction or deletion. If you cannot sign in, email dpo@nasrinai.com."
+        "body": "On the web and Android, open Settings, then Data & storage. In the native Apple app, use Data on this device to clear the open draft. Delete saved files separately.\n\nTo request a copy, correction or deletion, open Privacy & security. If you cannot sign in, email dpo@nasrinai.com."
       },
       {
         "heading": "How do I contact support?",

@@ -315,4 +315,40 @@ test('export includes unsaved local edits when quota is exhausted and rejects an
   await page.evaluate(()=>localStorage.clear());
   await action(page,'Export device data').click();
   await expect(page.getByRole('alert')).toContainText('Device data could not be read');
+  await expect(action(page,'Download draft backup')).toHaveCount(0);
+});
+
+test('Android device export uses the file picker and rechecks local ownership before writing',async({page})=>{
+  const writes:string[]=[];
+  await page.exposeFunction('storeExport',({ticket,content}:{ticket:string;content:string})=>{
+    expect(ticket).toBe('choice');
+    writes.push(content);
+  });
+  await page.addInitScript(()=>{
+    let attempt=0;
+    Object.assign(window,{Capacitor:{getPlatform:()=> 'android', Plugins:{VayadPDF:{
+      choose:({filename}:{filename:string})=>{
+        if(filename!=='vayad-device-export.json')throw new Error('unexpected document type');
+        attempt++;
+        if(attempt===1)return Promise.resolve({cancelled:true});
+        if(attempt===3)localStorage.clear();
+        return Promise.resolve({ticket:'choice'});
+      },
+      save:Reflect.get(window,'storeExport'),
+    }}}});
+  });
+  await page.goto('/#local/invoices/new');
+  await setDetails(page,{client:'Guest at the picker'});
+  await action(page,'Settings').click();
+  await page.getByRole('button',{name:/Data & storage/i}).click();
+  await action(page,'Export device data').click();
+  await expect(page.getByText('Export cancelled.')).toBeVisible();
+  expect(writes).toHaveLength(0);
+  await action(page,'Export device data').click();
+  await expect(page.getByText('File saved.')).toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(JSON.parse(writes[0]!).data['vayad.draft.local-v1']).toContain('Guest at the picker');
+  await action(page,'Export device data').click();
+  await expect(page.getByRole('alert')).toContainText('Device data could not be read');
+  expect(writes).toHaveLength(1);
 });

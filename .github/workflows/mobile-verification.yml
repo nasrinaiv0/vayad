@@ -1,0 +1,124 @@
+name: Mobile verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - 'contracts/**'
+      - 'tools/prepare-branding.py'
+      - 'tools/publicPages.ts'
+      - 'package*.json'
+      - 'index.html'
+      - 'vite.config.ts'
+      - 'vercel.json'
+      - 'codemagic.yaml'
+      - '.github/workflows/mobile-verification.yml'
+permissions:
+  contents: read
+jobs:
+  apple:
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Prepare assets and verify the Xcode toolchain
+        run: |
+          set -euo pipefail
+          mkdir -p apps/apple/build
+          { git rev-parse HEAD; xcodebuild -version; xcodebuild -showsdks; } | tee apps/apple/build/toolchain.txt
+          test "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" -ge 26
+          python3 tools/prepare-branding.py
+          python3 apps/apple/scripts/import_app_icon.py
+          bash apps/apple/scripts/generate_project.sh | tee -a apps/apple/build/toolchain.txt
+      - name: Test and launch Vayad on iPhone and iPad simulators
+        run: VAYAD_CAPTURE_WELCOME=1 bash apps/apple/scripts/verify-simulators.sh
+      - name: Compile the macOS application without distribution credentials
+        working-directory: apps/apple
+        run: |
+          xcodebuild build -project Vayad.xcodeproj -scheme Vayad \
+            -destination 'platform=macOS' -derivedDataPath build/mac CODE_SIGNING_ALLOWED=NO
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: simulator-evidence
+          path: |
+            apps/apple/build/toolchain.txt
+            apps/apple/build/artifact-sha256.txt
+            apps/apple/build/*-welcome.png
+          if-no-files-found: error
+          retention-days: 7
+  android:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+      - name: Prepare the Android SDK and locked dependencies
+        run: |
+          set -euo pipefail
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' </dev/null
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm --prefix apps/android ci --ignore-scripts --no-audit --no-fund
+      - name: Verify tests, debug packaging and unsigned release bundle
+        run: bash apps/android/scripts/verify.sh --stacktrace
+      - name: Launch the local build on a disposable emulator
+        run: |
+          sdkmanager 'emulator' 'system-images;android-35;default;x86_64' </dev/null
+          bash apps/android/scripts/emulator-smoke.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: android-evidence
+          path: |
+            artifacts/android/toolchain.txt
+            artifacts/android/SHA256SUMS
+            artifacts/android/*-welcome.png
+          if-no-files-found: error
+          retention-days: 7
+  browsers:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, firefox]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+        with:
+          version: '0.13.12'
+          enable-cache: false
+      - run: uv python install 3.14.4
+      - run: uv sync --locked --python 3.14.4
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps ${{ matrix.browser }}
+      - name: Test the guest and Settings flows without external traffic
+        env:
+          ENGINE: ${{ matrix.browser }}
+        run: |
+          sudo -n unshare --net bash -ec '
+            ip link set lo up
+            test -z "$(ip route show default)"
+            runuser -u "$1" -- env HOME="$2" PATH="$3" UV_OFFLINE=1 UV_NO_SYNC=1 \
+              npm run test:browser -- --browser="$4" --timeout=60000 \
+              local-entry.spec.ts settings-compact.spec.ts
+          ' bash "$(id -un)" "$HOME" "$PATH" "$ENGINE"

@@ -1,3 +1,5 @@
+import {createClient} from '@supabase/supabase-js';
+import {android, androidSessionKey, androidStorage} from '../android';
 import {createBrowserClient} from '@supabase/ssr';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -23,7 +25,12 @@ const boundedFetch: typeof fetch = async (input, init) => {
 
 export const workspace = typeof url === 'string' && /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) &&
   typeof publishable === 'string' && publishable.startsWith('sb_publishable_')
-  ? createBrowserClient(url, publishable, {
+  ? android
+    ? androidStorage ? createClient(url, publishable, {
+      auth:{storage:androidStorage, storageKey:androidSessionKey, persistSession:true, detectSessionInUrl:false, flowType:'pkce'},
+      global:{fetch:boundedFetch},
+    }) : null
+    : createBrowserClient(url, publishable, {
     auth:{detectSessionInUrl:false},
     global:{fetch:boundedFetch},
     cookieOptions:{sameSite:'lax', secure:window.location.protocol === 'https:'},

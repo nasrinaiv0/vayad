@@ -691,3 +691,7 @@ Codex addressed the independent review of a345e68 on PR #41. Workflow requests e
 ## 20 December 2026 — Integrate collection history into Settings
 
 Codex integrated main 61352ff (PR #41) into PR #40 following independent source reviews of c009697 and f502c73. Preserve the compact Connected Accounts props, manager-only lazy collection history, the draft history fallback and both change records. Regenerated the API and TypeScript without drift. The hosted release preflight and synthetic checks cover both new collection migration proposals.
+
+## 21 December 2026 — Mobile draft access, privacy and release checks
+
+Codex owns the Apple, Android, web and shared Help changes. Apple has a temporary guest estimate, native policy reader, consolidated Settings, plan comparison and account-independent access to the verified deletion flow. The Apple manifest is a review candidate. Android uses the installed vault and guarded document destinations, with packaged public pages. Web and Android require a current session for private backups. Help and deletion support stay public. No change to policy approval, SQL or issuance. See [native acceptance](native-acceptance.md) for evidence and remaining reviews.

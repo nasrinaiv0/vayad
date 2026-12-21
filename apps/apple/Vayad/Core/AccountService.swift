@@ -104,6 +104,22 @@ struct AccountService: Sendable {
         return try await Self.perform(request)
     }
 
+    func otpRequest(email: String, existingOnly: Bool) throws -> URLRequest {
+        struct Request: Encodable {
+            let email: String
+            let create_user: Bool
+        }
+        var request = try makeRequest("/auth/v1/otp", token: nil)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(Request(email: email, create_user: !existingOnly))
+        return request
+    }
+
+    func emailCode(_ email: String, existingOnly: Bool) async throws {
+        _ = try await Self.perform(otpRequest(email: email, existingOnly: existingOnly))
+    }
+
     private static func perform(_ request: URLRequest) async throws -> Data {
         let (data,response) = try await session.data(for:request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
@@ -263,6 +279,15 @@ final class NativeAccount {
     var needsFactor: Bool { pending != nil }
     var needsPlan: Bool { awaitingPlan != nil }
     private var generation = UUID()
+    private(set) var deletionOnly = false
+    var deletionGrant: AccountService.Grant? { deletionOnly ? awaitingPlan : nil }
+
+    /// A verified deletion session gets no plan, account slot, draft or contact data.
+    func startDeletion() {
+        guard grant == nil, !busy else { return }
+        logout()
+        deletionOnly = true
+    }
 
     func authenticate(_ path: String, body: [String:String]) async {
         guard !busy, grant == nil, awaitingPlan == nil, pending == nil || body["code"] != nil else { return }
@@ -276,9 +301,14 @@ final class NativeAccount {
                 let verified = try await service.verify(code, factor:factor, grant:pending)
                 result = try await service.validate(verified)
             } else {
+                if path == "/auth/v1/otp", let email = body["email"] {
+                    try await service.emailCode(email, existingOnly: deletionOnly)
+                    if generation == attempt { codeEmail = email }
+                    return
+                }
+                guard !deletionOnly || (path == "/auth/v1/verify" && codeEmail != nil) else { return }
                 let data = try await service.request(path, body:body)
                 guard generation == attempt else { return }
-                if path == "/auth/v1/otp" { codeEmail = body["email"]; return }
                 let issued = try JSONDecoder().decode(AccountService.Grant.self, from:data)
                 result = try await service.validate(issued)
                 guard generation == attempt else { return }
@@ -296,14 +326,14 @@ final class NativeAccount {
                 do { try await Task.sleep(for:.seconds(result.expires_in)) } catch { return }
                 if self?.generation == attempt { self?.logout() }
             }
-            await openWorkspace(result, attempt:attempt)
+            if !deletionOnly { await openWorkspace(result, attempt:attempt) }
         } catch {
             if generation == attempt { message = "Couldn’t sign in. Check your connection or try another sign-in method." }
         }
     }
 
     func retryPlan() async {
-        guard let result = awaitingPlan, !busy else { return }
+        guard !deletionOnly, let result = awaitingPlan, !busy else { return }
         let attempt = generation
         busy = true
         message = ""
@@ -340,6 +370,7 @@ final class NativeAccount {
     func logout() {
         let token = (grant ?? awaitingPlan ?? pending)?.access_token
         generation = UUID()
+        deletionOnly = false
         premium = false
         checkedAt = nil
         setupOffered = false
@@ -356,5 +387,44 @@ final class NativeAccount {
         if let token {
             Task { [service] in _ = try? await service.request("/auth/v1/logout?scope=local", token:token, body:[:]) }
         }
+    }
+}
+
+extension AccountService {
+    /// Row-level security determines the requester. Clients send only a request kind
+    /// or a conditional cancellation, never an identity or a final decision.
+    func privacyRequest(_ action: PrivacyAction, grant: Grant) throws -> URLRequest {
+        let base = "/rest/v1/privacy_requests?select=id,requester_id,kind,status,created_at"
+        let own = "&requester_id=eq.\(grant.user.id.uuidString)"
+        var request: URLRequest
+        switch action {
+        case .history(let deletionOnly):
+            let filter = deletionOnly ? "&kind=eq.account_deletion" : ""
+            return try makeRequest(base + own + filter + "&order=created_at.desc,id.asc&limit=30",
+                                   token: grant.access_token)
+        case .submit(let kind):
+            request = try makeRequest(base, token: grant.access_token)
+            request.httpMethod = "POST"
+            request.httpBody = try JSONEncoder().encode(["kind": kind.rawValue])
+        case .cancel(let id):
+            request = try makeRequest(base + own + "&id=eq.\(id.uuidString)&status=eq.received",
+                                      token: grant.access_token)
+            request.httpMethod = "PATCH"
+            request.httpBody = try JSONEncoder().encode(["status": "cancelled"])
+        }
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        return request
+    }
+
+    func privacyAvailable(grant: Grant) async throws -> Bool {
+        let data = try await request("/rest/v1/rpc/privacy_intake_available", token: grant.access_token, body: [:])
+        return try JSONDecoder().decode(Bool.self, from: data)
+    }
+
+    func privacyRecords(_ action: PrivacyAction, grant: Grant) async throws -> [PrivacyRecord] {
+        try Task.checkCancellation()
+        let response = try await Self.perform(privacyRequest(action, grant: grant))
+        return try PrivacyRecord.validate(response, for: action, owner: grant.user.id)
     }
 }

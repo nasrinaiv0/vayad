@@ -1,3 +1,4 @@
+import {android, saveAndroidJson} from '../../utils/android';
 import {useSubscription} from '../../lib/entitlement';
 import {useEffect, useRef, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
@@ -55,11 +56,16 @@ export function ClearData({onClear}:{onClear:()=>void}) {
 
 export function DraftBackup({onOpen}: {onOpen: (route: Route) => void}) {
   const {draft, replace} = useDraft();
+  const guardExport = useExportGuard();
   const [pending, setPending] = useState<Draft | null>(null);
   const [message, setMessage] = useState('');
-  function download() {
+  async function download() {
     const {cloud: _cloud, draftOrigin: _draftOrigin, pendingSave: _pendingSave, ...portable} = draft;
-    downloadJson('vayad-draft-backup.json', {format: 'vayad-draft', version: 1, draft: portable});
+    try {
+      setMessage(await downloadJson('vayad-draft-backup.json', {format: 'vayad-draft', version: 1, draft: portable}, guardExport()));
+    } catch {
+      setMessage('Could not save this draft. Check your session and destination.');
+    }
   }
   async function load(file: File): Promise<boolean> {
     try {
@@ -94,34 +100,68 @@ export function DraftBackup({onOpen}: {onOpen: (route: Route) => void}) {
   </section>;
 }
 
-export function downloadJson(filename: string, value: unknown) {
+// A system picker can outlive its originating route or account. The bridge
+// receives bytes only after checking the session again when the picker returns.
+function useExportGuard() {
+  const {owner} = useWorkspaceData();
+  const {assertDeviceSession} = useDraft();
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    active.current = controller;
+    return () => controller.abort();
+  }, [owner]);
+  return () => {
+    // Bind to the initiating account and route before leaving for the system picker.
+    const signal = active.current?.signal;
+    return async () => {
+      if (!signal) throw new Error('Export closed.');
+      signal.throwIfAborted();
+      if (owner) await assertPersonalSession(owner, signal);
+      assertDeviceSession();
+    };
+  };
+}
+
+async function downloadJson(filename: string, value: unknown, verify: () => Promise<void>) {
+  if (android) return saveAndroidJson(filename, JSON.stringify(value), verify);
+  await verify();
   const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], {type: 'application/json'}));
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return 'Download started.';
 }
 
 export function DeviceExport({owner}: {owner: string}) {
   const {draft, saveState, assertDeviceSession} = useDraft();
   const [error, setError] = useState(false);
+  const [message, setMessage] = useState('');
+  const [saving, setSaving] = useState(false);
+  const guardExport = useExportGuard();
   return <section className="card panel-card" aria-labelledby="device-export-title"><h2 id="device-export-title">This device</h2>
     <p>Includes preferences, your draft, contacts and business details, including saved bank information. Keep this file private.</p>
-    <div><button type="button" className="button secondary" onClick={() => {
+    <div><button type="button" className="button secondary" disabled={saving} onClick={async () => {
+      setSaving(true);
+      setMessage('');
+      setError(false);
       try {
         // Edits can still be debouncing or the last save may have hit
         // quota. Export the open version only while this session is valid.
         assertDeviceSession();
         const data = deviceRecordsFor(owner, saveState === 'saving' || saveState === 'unavailable' ? draft : undefined);
         assertDeviceSession();
-        downloadJson('vayad-device-export.json', {exported_at: new Date().toISOString(), data});
-        setError(false);
+        setMessage(await downloadJson('vayad-device-export.json', {exported_at: new Date().toISOString(), data}, guardExport()));
       } catch {
         setError(true);
+      } finally {
+        setSaving(false);
       }
     }}>Export device data</button></div>
-    {error && <p role="alert">Device data could not be read.</p>}</section>;
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert">{android ? 'Device data could not be read or saved. Check your session and destination.' : 'Device data could not be read.'}</p>}</section>;
 }
 
 export function PersonalExport({user, onSignIn, onOpen, inPrivacy}: {inPrivacy?: boolean; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
@@ -139,6 +179,7 @@ export function PersonalExport({user, onSignIn, onOpen, inPrivacy}: {inPrivacy?:
     setMessage('');
     try {
       const token = await assertPersonalSession(user.id, controller.signal);
+      const verify = async () => { await assertPersonalSession(user.id, controller.signal); };
       const {data, error} = await workspace.rpc('export_personal_records')
         .setHeader('Authorization', 'Bearer ' + token).abortSignal(controller.signal);
       await assertPersonalSession(user.id, controller.signal);
@@ -146,8 +187,7 @@ export function PersonalExport({user, onSignIn, onOpen, inPrivacy}: {inPrivacy?:
         if (capabilities?.draft_privacy_configured === true) {
           const records = await collectPersonalRecords(user.id, controller.signal);
           controller.signal.throwIfAborted();
-          downloadJson('vayad-personal-records.json', records);
-          setMessage('Download started.');
+          setMessage(await downloadJson('vayad-personal-records.json', records, verify));
         } else {
           setMessage('Your records exceed the direct download limit. Use the privacy request form to ask for an export.');
         }
@@ -157,17 +197,16 @@ export function PersonalExport({user, onSignIn, onOpen, inPrivacy}: {inPrivacy?:
           (data.business_profile != null && !isObject(data.business_profile))) {
         setMessage('Could not download your personal records. Try again.');
       } else {
-        downloadJson('vayad-personal-records.json', {
+        setMessage(await downloadJson('vayad-personal-records.json', {
           version: data.version, exported_at: data.exported_at, drafts: data.drafts, clients: data.clients,
           recurring_drafts: data.recurring_drafts, recurring_runs: data.recurring_runs, privacy_requests: data.privacy_requests,
           ...(Object.hasOwn(data, 'business_profile') ? {business_profile: data.business_profile} : {}),
-        });
-        setMessage('Download started.');
+        }, verify));
       }
     } catch (error) {
       if (!controller.signal.aborted) setMessage(error instanceof ApiError && (error.status === 401 || error.status === 403)
         ? 'Your session changed. Sign in again to download your records.'
-        : 'Download incomplete. No partial file was saved. Try again or request a copy using the privacy form.');
+        : android ? 'Could not finish saving. Check the destination or request a copy using the privacy form.' : 'Download incomplete. No partial file was saved. Try again or request a copy using the privacy form.');
     } finally {
       pending.current = null;
       if (!controller.signal.aborted) setBusy(false);

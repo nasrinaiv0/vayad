@@ -2,133 +2,90 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage("vayad.theme") private var theme = "system"
+    @AppStorage("vayad.reduceMotion") private var lessMotion = false
     @AppStorage(DraftDefaults.currencyKey) private var homeCurrency = "PHP"
     @AppStorage(DraftDefaults.termsKey) private var paymentTermsDays = 30
-    @State private var search = ""
-    @State private var status: LoadState<SettingsStatus> = .loading
-    @State private var statusAttempt = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(DeviceAppLock.self) private var appLock
     @Environment(NativeAccount.self) private var account
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(DraftStore.self) private var draft
+    @State private var search = ""
 
-    private struct SettingsStatus: Decodable {
-        struct Provider: Decodable, Identifiable {
-            let id: String
-            let connectionAvailable: Bool
+    private enum Page: String, CaseIterable, Identifiable {
+        case profile = "Profile & plan"
+        case defaults = "Invoice defaults"
+        case automation = "Reminder preview"
+        case service = "Connections & service"
+        case display = "Appearance"
+        case security = "Privacy & security"
+        case clear = "Data on this device"
+        case help = "Help & support"
+        case legal = "Terms, privacy & retention"
+        case delete = "Delete account"
+
+        var id: String { rawValue }
+        var icon: String {
+            switch self {
+            case .profile: "person.crop.circle"
+            case .defaults: "doc.text"
+            case .automation: "calendar.badge.clock"
+            case .service: "link"
+            case .display: "circle.lefthalf.filled"
+            case .security: "lock.shield"
+            case .clear: "internaldrive"
+            case .help: "questionmark.circle"
+            case .legal: "doc.plaintext"
+            case .delete: "person.crop.circle.badge.minus"
+            }
         }
-        let capabilities: Capabilities
-        let automationMode: String
-        let providers: [Provider]
+        var keywords: String {
+            switch self {
+            case .profile: "account sign out remove billing compare subscription"
+            case .defaults: "business name currency payment terms discount tax"
+            case .automation: "automation scheduled email"
+            case .service: "connected accounts service status payments email provider"
+            case .display: "theme light dark system reduce motion animations text size"
+            case .security: "privacy requests app lock biometric Face ID Touch ID fingerprint access correction erase"
+            case .clear: "storage clear local records draft"
+            case .help: "contact report problem licenses acknowledgments"
+            case .legal: "data retention privacy policy terms of service"
+            case .delete: "deletion close account"
+            }
+        }
     }
 
-    private struct Row: Identifiable {
-        let title: String
-        let icon: String
-        let detail: String
-        var id: String { title }
-
-        init(_ title: String, _ icon: String, _ detail: String = "") {
-            self.title = title
-            self.icon = icon
-            self.detail = detail
+    private var groups: [(String, [Page])] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pages: [(String, [Page])] = [
+            ("Workspace", [.profile, .defaults, .automation, .service]),
+            ("Preferences", [.display, .security, .clear]),
+            ("Privacy & help", [.help, .legal, .delete])
+        ]
+        return pages.compactMap { title, group in
+            let matches = group.filter {
+                if $0 == .automation && !account.premium { return false }
+                return query.isEmpty || "\(title) \($0.rawValue) \($0.keywords)".localizedCaseInsensitiveContains(query)
+            }
+            return matches.isEmpty ? nil : (title, matches)
         }
     }
-
-    private struct Group: Identifiable {
-        let title: String
-        let rows: [Row]
-        var id: String { title }
-
-        init(_ title: String, _ rows: [Row]) {
-            self.title = title
-            self.rows = rows
-        }
-    }
-
-    private static let groups: [Group] = [
-        Group("Account", [
-            Row("Profile", "person", "Manage profile details in the web workspace."),
-            Row("Business profiles", "building.2", "Manage your business defaults in the web workspace."),
-            Row("Import & Export", "square.and.arrow.down", "Download or restore draft backups in the web workspace."),
-            Row("Plan & Usage", "cylinder"),
-            Row("Connected Accounts", "square.grid.2x2")
-        ]),
-        Group("Appearance", [
-            Row("Theme", "paintpalette"),
-            Row("Liquid Glass", "drop", "Native transparency follows your device accessibility settings."),
-            Row("Text size & font", "textformat", "Text size follows your device’s Dynamic Type settings."),
-            Row("Country or region", "mappin.circle", "The Philippines is the first planned region for issuance."),
-            Row("Language", "globe", "English is available in this build."),
-            Row("Home currency", "banknote")
-        ]),
-        Group("Invoice Preferences", [
-            Row("Default invoice template", "doc.text", "Browse available previews in Templates. Draft template selection is unavailable in this build."),
-            Row("Invoice numbering", "number", "Invoice numbers are assigned when issuance is enabled."),
-            Row("Tax & discounts", "percent", "Draft totals use the rates you enter and are computed by the service."),
-            Row("Payment terms", "calendar"),
-            Row("Branding & logo", "photo", "Custom branding is unavailable in this build."),
-            Row("Payment methods", "wallet.pass")
-        ]),
-        Group("Notifications", [
-            Row("Push Notifications", "bell", "Push notifications are unavailable in this build."),
-            Row("Email Notifications", "envelope", "Email notifications require an approved provider connection."),
-            Row("In-App Alerts", "bubble.left", "Native alert preferences are unavailable in this build."),
-            Row("Payment reminders", "clock")
-        ]),
-        Group("Security & Privacy", [
-            Row("App Lock", "lock"),
-            Row("Face ID / Fingerprint", "faceid"),
-            Row("Security & Privacy", "checkmark.shield", "AI data sharing is off. The service calculates draft totals."),
-            Row("Two-factor authentication", "key", "Two-factor enrollment is unavailable in this build."),
-            Row("Active sessions", "iphone", "Session management is unavailable in this build."),
-            Row("AI data sharing", "sparkles", "Off. Cloud AI is unavailable in this build."),
-            Row("Clear records", "trash"),
-            Row("Delete Account", "person.crop.circle.badge.minus", "Account deletion is unavailable in this build.")
-        ]),
-        Group("Invoice History", [
-            Row("Show outstanding balances", "list.bullet", "Invoice history preferences are available on the web."),
-            Row("Default date range", "calendar", "Invoice history preferences are available on the web.")
-        ]),
-        Group("Data & Sync", [
-            Row("Cloud sync", "arrow.triangle.2.circlepath", "Account sync is unavailable in this native build."),
-            Row("Backup & restore", "icloud.and.arrow.down", "Draft backups are available on the web."),
-            Row("Storage management", "internaldrive", "Device settings are stored on this device."),
-            Row("Offline access", "externaldrive", "Draft editing works offline. Calculating totals requires the service.")
-        ]),
-        Group("Automation & AI", [
-            Row("Recurring invoices", "repeat", "Live recurring invoices are unavailable in this build."),
-            Row("Automated reminders", "bell.badge"),
-            Row("AI preferences", "sparkles", "The assistant can open common actions. Cloud AI is unavailable in this build."),
-            Row("Automation history", "chart.line.uptrend.xyaxis", "Live automation history is unavailable in this build.")
-        ]),
-        Group("Support", [
-            Row("Help Center", "lifepreserver", "For help with drafts, templates and account access, open the Help Center in the web workspace."),
-            Row("Contact support", "bubble.left", "A support channel has not been configured."),
-            Row("Report a problem", "ladybug", "Use the Report a problem panel on the web to copy diagnostics."),
-            Row("Service status", "waveform.path")
-        ]),
-        Group("Legal", [
-            Row("Terms of Service", "doc.text"),
-            Row("Privacy Policy", "checkmark.shield"),
-            Row("Data retention policy", "doc.badge.clock"),
-            Row("Licenses & acknowledgments", "scale.3d", "The web workspace lists the current service and web dependencies.")
-        ])
-    ]
 
     var body: some View {
         Form {
-            if visibleGroups.isEmpty {
-                Text("No settings match your search.").foregroundStyle(.secondary)
+            if groups.isEmpty {
+                Text("No settings found. Try “currency” or “privacy”.").foregroundStyle(.secondary)
             }
-            ForEach(visibleGroups) { group in
-                Section(group.title) {
-                    ForEach(group.rows) { row in
+            ForEach(groups, id: \.0) { group in
+                Section(group.0) {
+                    ForEach(group.1) { page in
                         NavigationLink {
-                            detail(row).navigationTitle(row.title)
+                            detail(page)
                         } label: {
-                            Label(row.title, systemImage: row.icon)
+                            Label(page.rawValue, systemImage: page.icon)
                                 .symbolRenderingMode(.hierarchical)
-                                .foregroundStyle(row.title == "Clear records" || row.title == "Delete Account" ? Color.red : Color.primary)
+                                .foregroundStyle(page == .delete ? Color.red : Color.primary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -144,107 +101,145 @@ struct SettingsView: View {
             }
             #endif
         }
-        .task(id: statusAttempt) {
-            guard account.premium else { return }
-            status = .loading
-            do {
-                let result: SettingsStatus = try await APIClient.live.get("/api/v1/settings/status")
-                if !Task.isCancelled { status = .ready(result) }
-            } catch {
-                if !Task.isCancelled { status = .failed("Vayad could not verify service availability.") }
-            }
-        }
     }
 
-    private var visibleGroups: [Group] {
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        let free = Set(["Profile", "Plan & Usage", "Theme", "Liquid Glass", "Text size & font", "Language", "Home currency",
-                        "Tax & discounts", "Payment terms", "App Lock", "Face ID / Fingerprint", "Security & Privacy",
-                        "Two-factor authentication", "Clear records", "Delete Account", "Storage management", "Offline access"])
-
-        return Self.groups.compactMap { group in
-            let rows = group.rows.filter { row in
-                (account.premium || group.title == "Legal" || free.contains(row.title)) &&
-                (query.isEmpty || "\(group.title) \(row.title)".localizedCaseInsensitiveContains(query))
-            }
-            return rows.isEmpty ? nil : Group(group.title, rows)
-        }
-    }
-
-    @ViewBuilder private func detail(_ row: Row) -> some View {
-        switch row.title {
-        case "Theme":
+    @ViewBuilder private func detail(_ page: Page) -> some View {
+        switch page {
+        case .profile:
+            AccountDetails().navigationTitle(page.rawValue)
+        case .defaults:
             Form {
-                Picker("Theme", selection: $theme) {
-                    Text("System").tag("system")
-                    Text("Light").tag("light")
-                    Text("Dark").tag("dark")
+                Section {
+                    TextField("Business name", text: Binding(get: { draft.senderName }, set: {
+                        draft.senderName = String($0.prefix(80))
+                    }))
+                } header: { Text("Current session") }
+                Section {
+                    Picker("Currency", selection: $homeCurrency) {
+                        ForEach(DraftDefaults.currencies, id: \.self) { Text($0).tag($0) }
+                    }
+                    Picker("Payment terms", selection: $paymentTermsDays) {
+                        ForEach(DraftDefaults.terms, id: \.self) { Text("\($0) days").tag($0) }
+                    }
+                } header: { Text("New drafts") } footer: {
+                    Text("Currency and payment terms stay on this device. Existing totals stay unchanged. Edit tax and discounts on each line.")
                 }
-            }.formStyle(.grouped)
-        case "Home currency":
-            Form {
-                Picker("Home currency", selection: $homeCurrency) {
-                    ForEach(DraftDefaults.currencies, id: \.self) { Text($0).tag($0) }
-                }
-                Text("Applied to new drafts on this device.").foregroundStyle(.secondary)
-            }.formStyle(.grouped)
-        case "Payment terms":
-            Form {
-                Picker("Payment terms", selection: $paymentTermsDays) {
-                    ForEach(DraftDefaults.terms, id: \.self) { Text("\($0) days").tag($0) }
-                }
-                Text("Applied to new drafts on this device.").foregroundStyle(.secondary)
-            }.formStyle(.grouped)
-        case "Payment reminders", "Automated reminders":
+            }.formStyle(.grouped).navigationTitle(page.rawValue)
+        case .automation:
             ReminderPreviewView()
-        case "Profile": AccountDetails()
-        case "Plan & Usage": PlanView()
-        case "Service status", "Connected Accounts", "Payment methods":
-            statusDetail(for: row.title)
-        case "Clear records":
-            LocalRecordsView()
-        case "App Lock", "Face ID / Fingerprint":
+        case .service:
+            ServiceStatusView()
+        case .display:
             Form {
-                Toggle("App Lock", isOn:Binding(get:{ appLock.enabled }, set:{ value in
-                    Task { await appLock.changeEnabled(to:value) }
-                }))
-                .toggleStyle(.switch)
-                .disabled(appLock.authenticating)
-                Text("Require your device’s authentication before opening Vayad after it moves to the background. The system may use biometrics or a device credential.")
-                if let message = appLock.message { Text(message).foregroundStyle(.secondary) }
-            }.formStyle(.grouped)
-        case "Terms of Service": PolicyDraftView(document: .terms)
-        case "Privacy Policy": PolicyDraftView(document: .privacy)
-        case "Data retention policy": PolicyDraftView(document: .retention)
-        default:
-            Form { Text(row.detail) }.formStyle(.grouped)
+                Section {
+                    Picker("Theme", selection: $theme) {
+                        Text("System").tag("system")
+                        Text("Light").tag("light")
+                        Text("Dark").tag("dark")
+                    }
+                    Toggle("Reduce motion", isOn: $lessMotion)
+                } footer: {
+                    Text(reduceMotion ? "Your device already reduces motion." :
+                            "Use your device settings for text size and transparency.")
+                }
+            }.formStyle(.grouped).navigationTitle(page.rawValue)
+        case .security:
+            Form {
+                Section {
+                    Toggle("App lock", isOn: Binding(get: { appLock.enabled }, set: { value in
+                        Task { await appLock.changeEnabled(to: value) }
+                    }))
+                    .disabled(appLock.authenticating)
+                    if let message = appLock.message { Text(message).foregroundStyle(.secondary) }
+                } footer: {
+                    Text("Unlock Vayad with your device’s biometric or passcode check when you return.")
+                }
+                if let grant = account.grant {
+                    Section {
+                        NavigationLink("Privacy requests") { PrivacyCenter(grant: grant) }
+                        NavigationLink("Privacy Policy") { PolicyDraftView(document: .privacy) }
+                    } footer: { Text("Request a copy, correct data or follow the status of an erasure request.") }
+                }
+            }.formStyle(.grouped).navigationTitle(page.rawValue)
+        case .clear:
+            LocalRecordsView().navigationTitle(page.rawValue)
+        case .help:
+            Form {
+                Section {
+                    NavigationLink("Help Center") { PolicyDraftView(document: .help) }
+                    Link("support@nasrinai.com", destination: URL(string: "mailto:support@nasrinai.com")!)
+                    Link("dpo@nasrinai.com", destination: URL(string: "mailto:dpo@nasrinai.com")!)
+                } footer: { Text("Describe the problem without passwords, codes or client information.") }
+                Section("About Vayad") {
+                    LabeledContent("Operator", value: "NasrinAI")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
+                    if let url = Bundle.main.url(forResource: "LICENSE-UNICODE", withExtension: "txt"),
+                       let license = try? String(contentsOf: url, encoding: .utf8) {
+                        NavigationLink("Currency data license") {
+                            ScrollView { Text(license).font(.footnote).textSelection(.enabled).padding() }
+                                .navigationTitle("Unicode")
+                        }
+                    }
+                }
+            }.formStyle(.grouped).navigationTitle(page.rawValue)
+        case .legal:
+            PolicyDraftView(document: .terms)
+        case .delete:
+            if let grant = account.grant { PrivacyCenter(grant: grant, deletionOnly: true) }
         }
     }
+}
 
-    private func statusDetail(for title: String) -> some View {
+private struct ServiceStatusView: View {
+    private struct Report: Decodable {
+        struct Provider: Decodable, Identifiable {
+            let id: String
+            let connectionAvailable: Bool
+        }
+        let capabilities: Capabilities
+        let automationMode: String
+        let providers: [Provider]
+    }
+
+    @State private var status: LoadState<Report> = .loading
+    @State private var attempt = 0
+
+    var body: some View {
         Form {
             switch status {
-            case .loading: ProgressView("Checking service status…")
+            case .loading: ProgressView("Checking service availability…")
             case .failed(let message):
                 Text(message)
-                Button("Try again") { statusAttempt += 1 }
-                    .buttonStyle(VayadActionStyle())
-            case .empty: Text("Service status is unavailable.")
-            case .ready(let info):
-                if title == "Connected Accounts" || title == "Payment methods" {
-                    ForEach(info.providers.filter { title != "Payment methods" || ["paymongo", "maya"].contains($0.id) }) { provider in
-                        let names = ["gmail": "Gmail", "outlook": "Microsoft Outlook", "paymongo": "PayMongo", "maya": "Maya Checkout"]
-                        LabeledContent(names[provider.id] ?? provider.id, value: provider.connectionAvailable ? "Available" : "Unavailable")
+                Button("Try again") { attempt += 1 }
+            case .empty: Text("No service information.")
+            case .ready(let report):
+                Section("Service availability") {
+                    LabeledContent("Invoice issuance", value: report.capabilities.issuance ? "On" : "Off")
+                    LabeledContent("Email sending", value: report.capabilities.emailLive ? "On" : "Off")
+                    LabeledContent("Payments", value: report.capabilities.paymentsLive ? "On" : "Off")
+                    LabeledContent("Automation", value: report.automationMode == "preview-only" ? "Preview" : report.automationMode)
+                }
+                Section {
+                    ForEach(report.providers) { provider in
+                        let names = ["gmail": "Gmail", "outlook": "Outlook", "paymongo": "PayMongo", "maya": "Maya Checkout"]
+                        LabeledContent(names[provider.id] ?? provider.id, value: provider.connectionAvailable ? "Available" : "Off")
                     }
-                } else {
-                    LabeledContent("Mode", value: info.capabilities.mode)
-                    LabeledContent("Invoice issuance", value: info.capabilities.issuance ? "On" : "Off")
-                    LabeledContent("Email sending", value: info.capabilities.emailLive ? "On" : "Off")
-                    LabeledContent("Payments", value: info.capabilities.paymentsLive ? "On" : "Off")
-                    LabeledContent("Automation", value: info.automationMode == "preview-only" ? "Preview and dry run" : info.automationMode)
+                } header: { Text("Providers") } footer: {
+                    Text("Availability describes the service. A provider may still require setup for your account.")
                 }
             }
-        }.formStyle(.grouped)
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Connections & service")
+        .task(id: attempt) {
+            do {
+                status = .loading
+                let result: Report = try await APIClient.live.get("/api/v1/settings/status")
+                if !Task.isCancelled { status = .ready(result) }
+            } catch {
+                if !Task.isCancelled { status = .failed("Couldn’t check availability. Try again when you’re online.") }
+            }
+        }
     }
 }
 
@@ -255,7 +250,7 @@ private struct LocalRecordsView: View {
 
     var body: some View {
         Form {
-            Text("Clear the invoice draft currently open on this device.")
+            Text("Clear the current draft, including the sender and client names. This leaves contacts, device preferences and cloud records in place.")
             Button("Clear draft", role: .destructive) { confirm = true }
             if cleared { Text("Device draft cleared.") }
         }
@@ -263,6 +258,7 @@ private struct LocalRecordsView: View {
         .alert("Clear this draft?", isPresented: $confirm) {
             Button("Cancel", role: .cancel) {}
             Button("Clear draft", role: .destructive) {
+                draft.senderName = ""
                 draft.reset()
                 cleared = true
             }
@@ -386,6 +382,7 @@ struct AccountSheet: View {
 private struct AccountDetails: View {
     @Environment(NativeAccount.self) private var account
     @State private var remove = false
+    @State private var logout = false
     var body: some View {
         Form {
             Section {
@@ -403,16 +400,17 @@ private struct AccountDetails: View {
                 }
             }
             Section {
-                if account.premium {
-                    Button("Use another account", systemImage:"person.crop.circle.badge.plus") { account.logout() }
-                }
-                Button("Log out", systemImage:"rectangle.portrait.and.arrow.right", role:.destructive) { account.logout() }
+                Button("Sign out", role: .destructive) { logout = true }
                 Button("Remove from this device") { remove = true }
             } footer: {
-                Text("Logging out clears the current draft and local contacts. Download your PDF first.")
+                Text("Signing out clears the open draft and local contacts. Removing this account also frees its slot on this device.")
             }
         }
         .formStyle(.grouped)
+        .confirmationDialog("Sign out and clear this session?", isPresented: $logout, titleVisibility: .visible) {
+            Button("Sign out", role: .destructive) { account.logout() }
+            Button("Cancel", role: .cancel) {}
+        }
         .confirmationDialog("Remove this account from this device?", isPresented:$remove, titleVisibility:.visible) {
             Button("Remove and log out", role:.destructive) { account.removeFromDevice() }
             Button("Cancel", role:.cancel) {}

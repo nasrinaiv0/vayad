@@ -50,7 +50,7 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await page.goto('/#invoices');
   await expect(page.getByRole('heading',{name:'Invoices',exact:true})).toBeVisible();
   await expect(page.getByRole('radio',{name:'Archived'})).toHaveCount(0);
-  for(const target of ['automation','help','settings/automation','settings/ai','settings/sync','settings/business','settings/recurring','settings/automation-history','settings/contact','settings/branding','settings/connected','settings/backup']){
+  for(const target of ['automation','help','settings/automation','settings/ai','settings/sync','settings/business','settings/recurring','settings/automation-history','settings/report','settings/status','settings/branding','settings/connected','settings/backup']){
     await page.goto('/#'+target);
     const compare=page.getByRole('button',{name:'Compare plans',exact:true});
     await expect(compare).toBeVisible();
@@ -412,6 +412,23 @@ test('an unverified plan response grants neither the paid workspace nor a device
   expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
 });
 
+for (const guest of [true, false]) {
+  test(`Support shortcut is public in ${guest ? 'local' : 'Free'} mode`, async ({page}) => {
+    const {login, requests} = await prepare(page);
+    if (!guest) {
+      await login();
+      await page.getByText('Skip for now').click();
+    }
+    await page.goto(guest ? '/#local/settings/contact' : '/#settings/contact');
+    await expect(page.getByRole('heading', {name:'Contact support', exact:true})).toBeFocused();
+    await expect(page.getByRole('link', {name:'support@nasrinai.com'})).toHaveAttribute('href', 'mailto:support@nasrinai.com');
+    await expect(page.getByRole('link', {name:'Open Help Center'})).toHaveAttribute('href', '/support');
+    await expect(page.locator('#sec-title-report, #sec-title-status')).toHaveCount(0);
+    await expect(page.getByRole('button', {name:'Compare plans'})).toHaveCount(0);
+    expect(requests).toEqual([]);
+  });
+}
+
 test('Free grouped Settings keep cloud, provider and backup tools gated', async ({page}) => {
   const {login, requests} = await prepare(page);
   await login();
@@ -419,7 +436,7 @@ test('Free grouped Settings keep cloud, provider and backup tools gated', async 
   for (const id of ['data', 'invoice-defaults', 'help-about']) {
     await page.goto('/#settings/' + id);
     await expect(page.locator('.panel-body')).toBeVisible();
-    await expect(page.locator('#sec-title-backup, #sec-title-sync, #sec-title-report, #sec-title-status, #sec-title-contact, #sec-title-branding, #sec-title-methods')).toHaveCount(0);
+    await expect(page.locator('#sec-title-backup, #sec-title-sync, #sec-title-report, #sec-title-status, #sec-title-branding, #sec-title-methods')).toHaveCount(0);
   }
   await page.goto('/#settings/theme');
   await expect(page.getByRole('switch', {name:'Local weather'})).toBeVisible();
@@ -471,4 +488,54 @@ test('a signed-in reader opening the public templates link stays in their own wo
   await expect(page).toHaveURL(/#templates$/);
   await expect(page.getByRole('heading',{name:'Templates',exact:true}).first()).toBeVisible();
   await expect(page.locator('.app-header')).not.toContainText('Local mode');
+});
+
+test('Android keeps the session in the native vault and clears it on logout',async({page})=>{
+  const vault={value:null as string|null, writes:0};
+  await page.exposeFunction('vaultGet',()=>({value:vault.value}));
+  await page.exposeFunction('vaultPut',({value}:{value:string})=>{vault.value=value;vault.writes++;});
+  await page.exposeFunction('vaultClear',()=>{vault.value=null;});
+  await page.addInitScript(()=>{
+    Object.assign(window,{Capacitor:{getPlatform:()=> 'android', Plugins:{VayadSecureSession:{
+      read:Reflect.get(window,'vaultGet'),write:Reflect.get(window,'vaultPut'),clear:Reflect.get(window,'vaultClear'),
+    }}}});
+  });
+  const {login}=await prepare(page);
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  await expect(page.getByRole('button',{name:/Continue with (Apple|Google)/})).toHaveCount(0);
+  await login();
+  await page.getByText('Skip for now').click();
+  expect(vault.writes).toBeGreaterThan(0);
+  expect(vault.value).toContain('refresh_token');
+  expect((await page.context().cookies()).filter(c=>c.name.includes('auth-token'))).toEqual([]);
+  expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('refresh_token');
+  await page.reload();
+  await page.locator('.profile').click();
+  await page.getByRole('dialog',{name:'Your account'}).getByRole('button',{name:'Log out'}).click();
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  expect(vault.value).toBeNull();
+});
+
+test('Android does not switch back to browser credentials when the vault is missing',async({page})=>{
+  await page.addInitScript(()=>{Object.assign(window,{Capacitor:{getPlatform:()=> 'android',Plugins:{}}});});
+  await prepare(page);
+  await expect(page.getByLabel('Email address')).toHaveCount(0);
+  await page.goto('/#local/invoices/new');
+  await expect(page.locator('.bill-to')).toBeVisible();
+  await expect(page.getByLabel('Email address')).toHaveCount(0);
+});
+
+test('a cleared account session cannot download a stale draft backup',async({page})=>{
+  const {login}=await prepare(page,true);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#settings/backup');
+  const backup=page.getByRole('button',{name:'Download draft backup',exact:true});
+  await expect(backup).toBeVisible();
+  const downloaded:string[]=[];
+  page.on('download',d=>downloaded.push(d.suggestedFilename()));
+  await page.context().clearCookies();
+  await backup.click();
+  await expect(page.getByText('Could not save this draft. Check your session and destination.')).toBeVisible({timeout:3500});
+  expect(downloaded).toHaveLength(0);
 });

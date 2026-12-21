@@ -5,6 +5,7 @@ struct VayadApp: App {
     @State private var account = NativeAccount()
 
     @State private var appLock = DeviceAppLock()
+    @AppStorage("vayad.reduceMotion") private var lessMotion = false
     @AppStorage("vayad.theme") private var theme = "system"
 
     var body: some Scene {
@@ -13,6 +14,7 @@ struct VayadApp: App {
                 AccountGate { RootView() }
             }
                 .fontDesign(.rounded)
+                .transaction { if lessMotion { $0.disablesAnimations = true } }
                 .environment(appLock)
                 .environment(account)
                 .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
@@ -24,6 +26,7 @@ struct VayadApp: App {
         Settings {
             ProtectedAppScene { AccountGate { NavigationStack { SettingsView() } } }
                 .fontDesign(.rounded)
+                .transaction { if lessMotion { $0.disablesAnimations = true } }
                 .frame(minWidth: 520, minHeight: 560)
                 .environment(appLock)
                 .environment(account)
@@ -51,7 +54,7 @@ private struct AccountGate<Content: View>: View {
                     }
                 }
         } else {
-            SignInView()
+            WelcomeView()
         }
     }
 }

@@ -22,6 +22,12 @@ targets:
         excludes: [PrivacyInfo.xcprivacy]
       - path: Vayad/PrivacyInfo.xcprivacy
         buildPhase: resources
+      - path: ../../contracts/policies/documents.json
+        buildPhase: resources
+      - path: ../../contracts/markets/catalog.json
+        buildPhase: resources
+      - path: ../../contracts/markets/LICENSE-UNICODE.txt
+        buildPhase: resources
     info:
       path: Vayad/Info.plist
       properties:

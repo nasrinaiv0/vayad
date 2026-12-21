@@ -31,8 +31,19 @@ def main() -> None:
     if html.count("<head>") != 1:
         raise SystemExit("The packaged Vayad application requires one HTML head.")
     index.write_text(html.replace(
-        "<head>", f'<head><meta http-equiv="Content-Security-Policy" content="{escape(policy, quote=True)}">', 1,
+        "<head>", f'<head><meta name="vayad-android" content="1"><meta http-equiv="Content-Security-Policy" content="{escape(policy, quote=True)}">', 1,
     ))
+    # Keep reference documents script-free. A separate policy avoids loading
+    # the app runtime or injecting authentication into an offline reader.
+    for slug in ("privacy", "terms", "retention", "support", "delete-account"):
+        page = package / slug / "index.html"
+        body = page.read_text()
+        if body.count("<head>") != 1 or "<script" in body.lower():
+            raise SystemExit(f"Invalid standalone document: {slug}")
+        notice = "default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
+        page.write_text(body.replace(
+            "<head>", f'<head><meta http-equiv="Content-Security-Policy" content="{escape(notice, quote=True)}">', 1,
+        ))
     icon = ANDROID / "android/app/src/main/res/drawable-nodpi/vayad_launcher.png"
     icon.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(REPO / "public/branding/original/stores/google-play-512.png", icon)

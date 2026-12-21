@@ -474,3 +474,7 @@ Reproduced a denied pause leaving a private balance visible, combined recipient 
 ## 20 December 2026 — Integrate collection history into Settings
 
 Combined revision passed production build, 474 API tests, 22 repository tests, 63 integration browser checks, strict mypy, service lint, 39 migration hashes, and isolated PostgreSQL 17 fresh and 019 upgrade paths including draft-release-check.sh. Before integration f502c73 passed 36 WebKit checks, all three remote workflows and the second independent assessment. Check the merged head independently and in Actions before source merge. No production authorization or execution.
+
+## 21 December 2026 — Mobile draft access, privacy and release checks
+
+A signed-in browser started a draft backup after its cookies were cleared. The regression now blocks it. On fba39d37 plus this change, 61 focused Chromium cases, 474 API tests, 25 repository checks, production build, contract regeneration, strict Python checks, 39 migration hashes, Capacitor sync, isolated Java routes, Swift parsing and seven Linux Foundation/XCTest checks passed. Full mobile compilation, screenshots, independent review and current Actions results are separate gates. Public PR jobs use standard hosted runners only. Signing, Codemagic account changes, store submissions, hosted data and production remain untouched.
