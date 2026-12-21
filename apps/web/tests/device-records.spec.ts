@@ -212,3 +212,39 @@ for (const kind of ['invoice PDF','personal records'] as const) {
     });
   }
 }
+
+for(const acceptLoss of [false,true]) {
+  test('a full device on upgrade protects the previous draft until '+(acceptLoss?'confirmed logout':'a successful retry'),async({page})=>{
+    const {login}=await prepare(page);
+    const key='vayad.draft.'+identity(1);
+    await page.evaluate(k=>{
+      localStorage.setItem(k,JSON.stringify({currency:'PHP',clientName:'Previous client',lines:[{description:'Editing'}]}));
+      const set=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(name,value) {
+        if(name.startsWith('vayad.record-version.'))throw new DOMException('No space left','QuotaExceededError');
+        return set.call(this,name,value);
+      };
+      Reflect.set(window,'restoreStorage',()=>{Storage.prototype.setItem=set;});
+    },key);
+    await login();
+    await expect(page.getByRole('alert')).toContainText('Device storage is full');
+    await expect(page.locator('.app-header,.bill-to')).toHaveCount(0);
+    await action(page,'Log out').click();
+    const confirmation=page.getByRole('dialog');
+    await expect(confirmation).toContainText('removes this account’s drafts');
+    await confirmation.getByRole('button',{name:'Cancel'}).click();
+    expect(await page.evaluate(k=>localStorage.getItem(k),key)).toContain('Previous client');
+    if(acceptLoss) {
+      await action(page,'Log out').click();
+      await confirmation.getByRole('button',{name:'Log out and clear'}).click();
+      await expect(page.getByLabel('Email address')).toBeEditable();
+      await expect.poll(()=>page.evaluate(k=>localStorage.getItem(k),key)).toBeNull();
+    } else {
+      await page.evaluate(()=>Reflect.get(window,'restoreStorage')());
+      await action(page,'Try again').click();
+      await page.getByText('Skip for now').click();
+      await page.goto('/#invoices/new');
+      await expect(page.locator('.bill-to')).toContainText('Previous client');
+    }
+  });
+}

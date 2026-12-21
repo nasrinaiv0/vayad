@@ -104,3 +104,53 @@ test('upgrading Android drops old Vayad cookies without adopting them or removin
   await expect(page.getByLabel('Email address')).toBeEditable();
   expect((await page.context().cookies()).map(c=>c.name).sort()).toEqual(['device-language','sb-another-app-auth-token']);
 });
+
+test('a successful refresh keeps the editor available beyond the previous expiry',async({page})=>{
+  await page.clock.install({time:new Date('2026-12-21T02:15:00Z')});
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.bill-to')).toBeVisible();
+  const user={id:identity(1),role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{}};
+  const refreshed=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:user.id,aal:'aal1',exp:2147483647})).toString('base64url'),'new'].join('.');
+  await page.route('**/auth/v1/token**',route=>route.fulfill({json:{
+    user,access_token:refreshed,refresh_token:'next',token_type:'bearer',expires_in:3600,
+  }}));
+  const verified=page.waitForResponse(r=>r.url().endsWith('/auth/v1/user')&&r.request().headers().authorization==='Bearer '+refreshed);
+  await page.clock.fastForward(3_550_000);
+  await verified;
+  await page.clock.fastForward(70_000);
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('.bill-to')).toBeVisible();
+  await expect(page.getByText(/verify your session/)).toHaveCount(0);
+});
+
+test('retrying a temporary Android vault failure preserves the saved session',async({page})=>{
+  let value:string|null=null;
+  let blocked=false;
+  await page.exposeFunction('readSavedSignIn',()=>{
+    if(blocked)throw new Error('Locked');
+    return {value};
+  });
+  await page.exposeFunction('writeSavedSignIn',(update:{value:string})=>{value=update.value;});
+  await page.exposeFunction('clearSavedSignIn',()=>{value=null;});
+  await page.addInitScript(()=>{
+    const VayadSecureSession={read:Reflect.get(window,'readSavedSignIn'),write:Reflect.get(window,'writeSavedSignIn'),clear:Reflect.get(window,'clearSavedSignIn')};
+    Object.assign(window,{Capacitor:{getPlatform:()=> 'android',Plugins:{VayadSecureSession}}});
+  });
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  const saved=value;
+  expect(saved).toBeTruthy();
+  blocked=true;
+  await page.goto('/#signin');
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('secure storage');
+  expect(value).toEqual(saved);
+  blocked=false;
+  await page.getByRole('button',{name:'Try again'}).click();
+  await expect(page.locator('.app-header')).toBeVisible();
+  expect(value).toEqual(saved);
+});
