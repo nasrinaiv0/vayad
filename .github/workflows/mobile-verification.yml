@@ -111,7 +111,8 @@ jobs:
           path: |
             artifacts/android/toolchain.txt
             artifacts/android/SHA256SUMS
-            artifacts/android/*-welcome.png
+            artifacts/android/android-welcome.png
+            artifacts/android/android-signin.png
           if-no-files-found: error
           retention-days: 7
   browsers:

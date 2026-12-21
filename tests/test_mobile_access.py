@@ -86,3 +86,29 @@ class MobileAccessTests(unittest.TestCase):
                 window.write_text("<hierarchy>" + node("Sign in to Vayad", False) + content + "</hierarchy>")
                 result = self.run_check(CONTROLS, str(window), "signin")
                 self.assertEqual(result.returncode == 0, valid)
+
+    def test_android_reads_only_live_button_targets_and_never_logs_screen_contents(self):
+        package = 'package="com.nasrinai.vayad.debug"'
+        button = f'<node {package} class="android.widget.Button" clickable="true" enabled="true" bounds="[5,8][21,28]">'
+        label = f'<node {package} enabled="true" text="Email me a sign-in code"/>'
+        heading = f'<node {package} text="Sign in to Vayad"/>'
+        with tempfile.TemporaryDirectory() as tmp:
+            window = Path(tmp) / "window.xml"
+            for valid, action in [
+                (True, button + label + '</node>'),
+                (False, button.replace("Button", "WebView") + label + '</node>'),
+                (False, button.replace('enabled="true"', 'enabled="false"') + label + '</node>'),
+                (False, button + label.replace('vayad.debug', 'unrelated') + '</node>'),
+                (False, button.replace('[21,28]', '[5,28]') + label + '</node>'),
+                (False, button + label + '</node>' + f'<node {package} text="Continue with Google"/>'),
+            ]:
+                window.write_text('<hierarchy>' + heading + action + f'<node {package} text="private@host.invalid"/></hierarchy>')
+                result = self.run_check(CONTROLS, str(window), "signin")
+                self.assertEqual(result.returncode == 0, valid, result.stderr)
+                self.assertNotIn("private@host.invalid", result.stdout + result.stderr)
+                if valid:
+                    self.assertEqual(result.stdout.strip(), "ready")
+            window.write_text("No UI dump")
+            result = self.run_check(CONTROLS, str(window), "signin")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("Traceback", result.stderr)

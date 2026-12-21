@@ -27,10 +27,12 @@ adb install -t artifacts/android/Vayad-debug.apk
 adb shell am start -W -n com.nasrinai.vayad.debug/com.nasrinai.vayad.MainActivity
 # Exercise the offline public path without ever sending an authentication request.
 wait_for_screen() {
-  local screen=$1
+  local screen=$1 attempt dump
   for attempt in {1..12}; do
-    if timeout 12s adb shell uiautomator dump /sdcard/vayad.xml >/dev/null &&
-       adb exec-out cat /sdcard/vayad.xml > "$RUNNER_TEMP/window.xml" &&
+    # A null accessibility root can report success without writing the file.
+    dump="/sdcard/vayad-$screen-$attempt.xml"
+    if timeout 12s adb shell uiautomator dump "$dump" >/dev/null &&
+       adb exec-out cat "$dump" > "$RUNNER_TEMP/window.xml" &&
        python3 apps/android/scripts/public_controls.py "$RUNNER_TEMP/window.xml" "$screen"; then
       return 0
     fi
@@ -48,5 +50,11 @@ adb shell input tap "$x" "$y"
 signin=$(wait_for_screen templates)
 read -r x y <<<"$signin"
 adb shell input tap "$x" "$y"
-wait_for_screen signin >/dev/null
+# This disposable offline install never receives account data or key input.
+# Preserve its final screen for visual review even if the account gate fails.
+gate=0
+wait_for_screen signin >/dev/null || gate=$?
+adb exec-out screencap -p > artifacts/android/android-signin.png
+test -s artifacts/android/android-signin.png
+if ((gate)); then exit "$gate"; fi
 echo "$ANDROID_EMULATOR_PACKAGE emulator, offline welcome to read-only templates to sign-in passed" >> artifacts/android/toolchain.txt
