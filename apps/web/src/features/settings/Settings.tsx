@@ -20,7 +20,7 @@ import {AccountMfa} from './AccountMfa';
 import {PrivacyRequests} from './PrivacyRequests';
 import {Policy} from './Policies';
 import {RecurringDraftHistory, RecurringDrafts} from './RecurringDrafts';
-import {availableLocally, PANEL_ALIAS, PANEL_PARENT, PANEL_TITLE, SETTINGS, isPanel, type PanelId, type SettingRow} from './settingsCatalog';
+import {PANEL_ALIAS, PANEL_PARENT, PANEL_TITLE, SETTINGS, isPanel, type PanelId, type SettingRow} from './settingsCatalog';
 import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {AppearancePanel} from './AppearancePanel';
 import {RegionPanel} from './RegionPanel';
@@ -30,7 +30,7 @@ import {Connected, EmailProvider} from './ProviderPanels';
 import {DataStorage, PersonalExport} from './DataPanels';
 import {HelpAbout} from './SupportPanels';
 import {assertPersonalSession} from '../../lib/personalRecords';
-import {Block, PolicyLinks, Info, LinkRow} from './SettingsParts';
+import {Block, PolicyLinks, LinkRow} from './SettingsParts';
 
 const AutomationStudio = lazy(() => import('../automation/AutomationStudio').then(m => ({default:m.AutomationStudio})));
 const CollectionHistory = lazy(() => import('../automation/CollectionHistory'));
@@ -47,12 +47,10 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
 }) {
   const [query, setQuery] = useState('');
   const paid = useSubscription();
-  const {local}=useWorkspaceData();
   const requested = section === 'lock' || section === 'biometric' ? 'privacy' : isPanel(section) ? section : null;
   // Merged pages keep working: the old id opens its parent and scrolls to the matching block.
   const alias = requested ? PANEL_ALIAS[requested] : undefined;
-  const target=alias?.panel ?? requested;
-  const panel=local && target && !availableLocally(target) ? null : target;
+  const panel = alias?.panel ?? requested;
   const anchor = alias?.anchor;
   useEffect(() => {
     if (!anchor) return;
@@ -83,7 +81,6 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
     .filter(([key]) => isPanel(key) && (paid || !requiresSubscription(key)) && PANEL_TITLE[key].toLocaleLowerCase().includes(term))
     .map(([, alias]) => alias.panel));
   const sections = SETTINGS.map(group => ({...group, rows: group.rows.filter(row => {
-    if (local && !availableLocally(row.id)) return false;
     if (!paid && requiresSubscription(row.id)) return false;
     if (!term) return !row.nested && (row.id !== 'notifications' || demoActive);
     return (row.kind.type === 'panel' && matchingAliases.has(row.kind.panel)) ||
@@ -91,7 +88,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
   })})).filter(group => group.rows.length);
   return <section className="settings settings-index" aria-labelledby="settings-title">
     <div className="back-header"><BackButton label="Close settings" onClick={onExit}/><h1 id="settings-title">Settings</h1>
-      <span className="workspace-mode">{local ? 'Local mode' : demoActive ? 'Demo' : paid ? 'Premium' : 'Free'}</span>
+      <span className="workspace-mode">{demoActive ? 'Demo' : paid ? 'Premium' : 'Free'}</span>
       <button type="button" className="icon-button" aria-label="Help" onClick={() => {
         setQuery('');
         requestAnimationFrame(() => {
@@ -140,7 +137,7 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
   id: PanelId; user: User | null; demoActive: boolean; draftOwner: string; onOpen: (route: Route) => void; onSignIn: () => void;
   recurringSourceId?: string | undefined;
 }) {
-  const {capabilities,local} = useWorkspaceData();
+  const {capabilities} = useWorkspaceData();
   const paid = useSubscription();
   switch (id) {
     case 'appearance': return <AppearancePanel/>;
@@ -185,12 +182,7 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
       </Block>
     </div>;
     case 'business': return <BusinessProfiles userId={user?.id ?? null} onSignIn={onSignIn}/>;
-    case 'privacy': return local ? <div className="panel-stack">
-      <Info rows={[['Local mode','Drafts and contacts are saved in this browser. Anyone who uses it can view them.'],
-        ['Your account','Signing in opens a separate workspace. Local records stay on this device.']]}/>
-      <button className="button secondary" onClick={()=>onOpen({view:'settings',section:'data'})}>Manage local data</button>
-      <button className="button secondary" onClick={()=>onOpen({view:'settings',section:'privacy-policy'})}>Privacy Policy</button>
-    </div> : <div className="panel-stack">
+    case 'privacy': return <div className="panel-stack">
       <section className="settings-group" aria-labelledby="security-links"><h2 id="security-links">Account security</h2>
         <ul className="card grouped">
           <LinkRow icon={KeyRound} title="Two-factor authentication" sub="Add a second step when you sign in" onClick={() => onOpen({view: 'settings', section: 'mfa'})}/>

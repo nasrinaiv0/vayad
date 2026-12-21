@@ -63,7 +63,6 @@ export type WorkspaceState =
   | {status: 'ready'; data: DemoWorkspace};
 
 interface WorkspaceContextValue {
-  local?: boolean;
   owner:string|null;
   state: WorkspaceState;
   capabilities: Capabilities | null;

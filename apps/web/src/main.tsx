@@ -57,7 +57,7 @@ function Root() {
   const hash = useHash();
   const legacy = isLocalHash(hash);
   // A signed-in visitor following public clearing instructions must not land in a
-  // different account's data controls. Only the guest workspace can clear guest data.
+  // different account's data controls. Only the public clear-data page can remove records from before sign-in.
   const localData = hash === '#local/settings/data';
   const directDeletion = useRef(hash === '#settings/delete');
   useLayoutEffect(() => {

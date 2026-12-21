@@ -108,7 +108,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   user: User | null; identityResolved: boolean; demoActive: boolean; demoAvailable: boolean; draftOwner: string; onSwitch: (choice: WorkspaceChoice) => void;
 }) {
   const hash = useHash();
-  const {state, capabilities, local} = useWorkspaceData();
+  const {state, capabilities} = useWorkspaceData();
   const paid = useSubscription();
   // The public page is for signed-out visitors only, so wait for the stored session before choosing it.
   const route: Route = !hash && identityResolved && !user && state.status === 'empty' ? {view: 'start'} : parseRoute(hash);
@@ -156,7 +156,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   useKeyboardInset();
   const starting = !hash && !user && (state.status === 'loading' || !identityResolved);
   // Someone who arrives on the public page has already seen Vayad: no intro when they enter the app.
-  const {playing, done} = useIntro(!local && !publicPage && !starting, publicPage || !!local);
+  const {playing, done} = useIntro(!publicPage && !starting, publicPage);
 
   // Move focus to the new view only when the route actually changes (not on mount or StrictMode re-runs).
   const pageHash = hash.split('?')[0];
@@ -232,12 +232,12 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const identity: Identity = demoActive
     ? {title: data?.workspace_name ?? 'Horizon', subtitle: 'Business workspace', brand: false, synced: false}
     : user ? {title: profileName || user.email || 'Personal', subtitle: paid ? 'Personal workspace' : 'Free · This device', brand: false, synced: paid}
-    : {title: 'Vayad', subtitle: local ? 'Local mode' : privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
+    : {title: 'Vayad', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
 
   function quick(action: QuickAction) {
     if (action === 'invoice') startDraft('blank');
     else if (action === 'templates') open({view: 'templates'});
-    else if (local || demoActive || user) open({view: 'clients'});
+    else if (demoActive || user) open({view: 'clients'});
     else setAccount('signin');
   }
 
@@ -277,8 +277,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   return <>
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
-    {!fullScreen && <Header identity={identity} local={!!local}
-      onAccount={() => local ? navigate({view:'start'}) : setAccount('switch')} onSignIn={() => navigate({view:'signin'})} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
+    {!fullScreen && <Header identity={identity}
+      onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
     {!online && <div className="offline" role="status"><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
     <main id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       {paid && (route.view === 'automation' || (route.view === 'settings' && previousView() === 'automation')) &&
@@ -306,7 +306,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     </Suspense>
     </LoadBoundary>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"
-      description={local ? 'This replaces the draft saved in this browser.' : paid ? 'This replaces the current editor contents. Your saved workspace drafts stay available.' : 'This replaces the current draft on this device. Download a PDF first to keep a copy.'}>
+      description={paid ? 'This replaces the current editor contents. Your saved workspace drafts stay available.' : 'This replaces the current draft on this device. Download a PDF first to keep a copy.'}>
       <div className="button-row stretch">
         <button type="button" className="button secondary" data-autofocus onClick={() => setPending(null)}>Keep current draft</button>
         <button type="button" className="button primary" onClick={() => pending && applyDraft(pending)}>{pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open saved draft' : 'Start new invoice'}</button>

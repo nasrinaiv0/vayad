@@ -1,5 +1,4 @@
 import {AutomationFlight} from '../account/AutomationFlight';
-import {useWorkspaceData} from '../../lib/workspace';
 import {Crown, Download, FileText, Plus, Smartphone, Users, ChevronRight, WandSparkles} from 'lucide-react';
 import {Icon, PageHeader} from '../../components/ui/primitives';
 import {FoxChase} from '../../components/ui/FoxChase';
@@ -23,15 +22,14 @@ export function PlanRequired({title,onCompare}:{title:string;onCompare:()=>void}
 
 export function DeviceWorkspace({invoices=false,onNew,onOpen}:{invoices?:boolean;onNew:()=>void;onOpen:(route:Route)=>void}) {
   const {dirty}=useDraft();
-  const {local}=useWorkspaceData();
   return <section className="home device-workspace">
-    <PageHeader title={invoices?'Invoices':'Home'} meta={<span className="plan-eyebrow"><Icon as={Smartphone} size={16}/>{local ? 'Local' : 'Free'}</span>}/>
+    <PageHeader title={invoices?'Invoices':'Home'} meta={<span className="plan-eyebrow"><Icon as={Smartphone} size={16}/>Free</span>}/>
     <DraftInProgress onOpen={()=>onOpen({view:'invoice-editor'})}/>
     <div className="device-hero">
       <FoxChase moment="setup"/>
       <div>
         <h2>{invoices && !dirty ? 'Your first draft' : 'Ready to invoice?'}</h2>
-        <p>{local ? 'Add your client and items, then check the total.' : 'Add a client and your items, check the total and download a standard PDF.'}</p>
+        <p>Add a client and your items, check the total and download a standard PDF.</p>
         <button type="button" className="button primary" onClick={onNew}><Icon as={Plus} size={18}/>New invoice</button>
       </div>
     </div>
@@ -44,10 +42,10 @@ export function DeviceWorkspace({invoices=false,onNew,onOpen}:{invoices?:boolean
       ] as const).map(([glyph,label,note,route])=><li className="row-item" key={label}>
         <button type="button" className="row" onClick={()=>onOpen(route)}>
           <span className="row-icon accent"><Icon as={glyph} size={19}/></span>
-          <span className="row-main"><strong>{label}</strong><small>{note}</small></span><Icon as={ChevronRight} size={16}/>
+          <span className="row-main"><strong>{label}</strong><small>{note}</small></span>{route.view !== 'premium' && <Icon as={ChevronRight} size={16}/>}
         </button>
       </li>)}
     </ul>}
-    <p className="device-note"><Icon as={Download} size={17}/>{local ? 'Your draft and contacts stay in this browser. Anyone using it can open them.' : 'Your draft and contacts stay in this browser until you log out. Download a PDF to keep a copy.'}</p>
+    <p className="device-note"><Icon as={Download} size={17}/>Your draft and contacts stay in this browser until you log out. Download a PDF to keep a copy.</p>
   </section>;
 }

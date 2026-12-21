@@ -15,7 +15,6 @@ import {workspace} from '../../utils/supabase/client';
 import {Block, Info} from './SettingsParts';
 
 export function Storage({owner}: {owner: string}) {
-  const {local}=useWorkspaceData();
   let records: string[];
   try {
     records = Object.values(deviceRecordsFor(owner));
@@ -23,7 +22,7 @@ export function Storage({owner}: {owner: string}) {
     return <p className="card panel-card">Allow storage in your browser to check what’s saved.</p>;
   }
   const bytes = records.reduce((n, value) => n + value.length * 2, 0);
-  const note = local ? 'This browser holds the local draft and contacts. Signing in does not move or delete them.' : 'Only records for this workspace are shown. Drafts, contacts and bank information are removed when you sign out. Preferences stay.';
+  const note = 'Only records for this workspace are shown. Drafts, contacts and bank information are removed when you sign out. Preferences stay.';
   return <Info rows={[['Items stored', String(records.length)], ['Approximate size', bytes < 1024 ? 'Less than 1 KB' : Math.round(bytes / 1024).toLocaleString() + ' KB'], ['Contents', 'Preferences, draft, contacts and business details']]} note={note}/>;
 }
 
@@ -249,12 +248,12 @@ export function ResetPreferences() {
 export function DataStorage({user, owner, onSignIn, onOpen, onClear}: {
   user: User | null; owner: string; onSignIn: () => void; onOpen: (route: Route) => void; onClear: () => void;
 }) {
-  const {capabilities,local} = useWorkspaceData();
+  const {capabilities} = useWorkspaceData();
   const paid = useSubscription();
   return <div className="panel-stack">
     <Block anchor="export" title="Export">
       <DeviceExport owner={owner}/>
-      {!local && user && <PersonalExport key={user.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/>}
+      {user && <PersonalExport key={user.id} user={user} onSignIn={onSignIn} onOpen={onOpen}/>}
     </Block>
     <Block anchor="backup" title="Backup & restore"><DraftBackup onOpen={onOpen}/></Block>
     <Block anchor="storage" title="Storage on this device"><Storage owner={owner}/></Block>
@@ -267,9 +266,7 @@ export function DataStorage({user, owner, onSignIn, onOpen, onClear}: {
       ]}/> : <p className="card panel-card">Sign in to save private drafts and contacts across devices.</p>}
     </Block>
     <Block anchor="offline" title="Offline availability">
-      <p className="card panel-card">{local
-        ? 'Your local draft and contacts stay in this browser. Reopening Vayad may require a connection.'
-        : paid ? 'Your open draft stays on this device. Connect for totals, saved drafts, clients and templates.'
+      <p className="card panel-card">{paid ? 'Your open draft stays on this device. Connect for totals, saved drafts, clients and templates.'
           : 'Your draft and contacts stay on this device until logout. Connect for totals and PDFs.'}</p>
     </Block>
     <Block anchor="reset" title="Reset preferences"><ResetPreferences/></Block>

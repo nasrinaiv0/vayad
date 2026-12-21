@@ -1,8 +1,6 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import type {components} from '../schema';
 import {ApiError, isAbort, isObject} from './api';
-import {localEstimate} from './localEstimate';
-import {useWorkspaceData} from './workspace';
 import {useDeviceRecords, versionKey} from './deviceRecords';
 import {usePlanRequest} from './planRequest';
 import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
@@ -402,20 +400,11 @@ export function draftPayload(draft: Draft) {
 /** Authenticated workspaces always require the API, including after failures. */
 export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => void} {
   const request = usePlanRequest();
-  const {local} = useWorkspaceData();
   const [answer, setAnswer] = useState<{payload:string; state:TotalsState}>();
   const [attempt, setAttempt] = useState(0);
   const input = useMemo(() => draftPayload(draft), [draft]);
   const payload = JSON.stringify(input);
-  const guest=useMemo<TotalsState|null>(() => {
-    if (!local) return null;
-    const totals=localEstimate(input,currencyDigits(input.currency));
-    return totals ? {status:'ready',totals} :
-      {status:'invalid',message:'Check quantities, currency precision, discounts and tax rates.'};
-  },[input,local]);
-
   useEffect(() => {
-    if (local) return;
     const controller = new AbortController();
     const setState=(state:TotalsState)=>setAnswer({payload,state});
     setState({status: 'loading'});
@@ -435,9 +424,9 @@ export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => 
     }, 300);
     return () => { window.clearTimeout(timer); controller.abort(); };
     // `payload` captures every input that affects totals.
-  }, [payload, attempt, request, local]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [payload, attempt, request]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // An old response cannot authorize review of newly edited values, even for one paint.
-  const state:TotalsState=guest ?? (answer?.payload===payload ? answer.state : {status:'loading'});
+  const state: TotalsState = answer?.payload === payload ? answer.state : {status:'loading'};
   return {state, retry: useCallback(() => setAttempt(n => n + 1), [])};
 }

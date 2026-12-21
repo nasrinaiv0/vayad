@@ -539,3 +539,37 @@ test('Free opens an older draft with Standard and keeps its original content for
   expect(content.presentation.catalog_template ?? null).toBeNull();
   expect(await page.evaluate(k=>localStorage.getItem(k),key)).toContain('VAY-090');
 });
+
+test('declined totals keep review locked until the signed service succeeds',async({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  const totals='**/api/v1/draft/invoice-totals';
+  await page.route(totals,route=>route.fulfill({status:503,json:{detail:'Totals unavailable'}}));
+  await page.goto('/#invoices/new');
+  const review=page.getByRole('button',{name:'Review & finalize'});
+  await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
+  await expect(review).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Download draft PDF'})).toHaveCount(0);
+  await page.unroute(totals);
+  const retry=page.waitForRequest(totals);
+  await page.getByRole('button',{name:'Retry',exact:true}).first().click();
+  const headers=(await retry).headers();
+  expect(headers.authorization).toMatch(/^Bearer /);
+  expect(headers['x-vayad-workspace']).toBe('personal');
+  await expect(review).toBeEnabled();
+});
+
+test('Free plan links keep the crown and omit the trailing arrow',async({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  const home=page.locator('.device-workspace').getByRole('button',{name:/Compare plans/});
+  await expect(home).toBeVisible();
+  await expect(home.locator('svg')).toHaveCount(1);
+  await page.locator('.profile').click();
+  const plans=page.getByRole('dialog').getByRole('button',{name:'Compare plans'});
+  await expect(plans.locator('svg')).toHaveCount(1);
+  await plans.click();
+  await expect(page.getByRole('heading',{name:'Compare plans'})).toBeVisible();
+});
