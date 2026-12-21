@@ -9,7 +9,8 @@ struct EditorView: View {
     @Environment(NativeAccount.self) private var account
     @State private var file: InvoicePDF?
     @State private var export = false
-    @State private var preparing = false
+    @State private var pending: DraftExportPermit?
+    private var preparing: Bool { pending != nil }
     @State private var saved = false
     @State private var error = ""
     @State private var confirmReset = false
@@ -71,7 +72,7 @@ struct EditorView: View {
             Section {
                 if case .ready = draft.totals {
                     Button(preparing ? "Preparing PDF…" : "Download draft PDF", systemImage:"arrow.down.doc.fill") {
-                        preparing = true
+                        pending = draft.exportPermit
                     }.buttonStyle(VayadActionStyle(primary:true))
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
                     if saved {
@@ -88,19 +89,30 @@ struct EditorView: View {
         }
         .formStyle(.grouped)
         .disabled(preparing)
-        .task(id:preparing) {
-            guard preparing, let grant = account.grant else { return }
+        .onChange(of:ObjectIdentifier(draft.exportPermit)) {
+            pending = nil
+            file = nil
+            export = false
+            saved = false
+            error = ""
+        }
+        .task(id:pending.map { ObjectIdentifier($0) }) {
+            guard let permit = pending else { return }
+            defer { if pending === permit { pending = nil } }
+            guard permit.isValid, let grant = account.grant else { return }
             error = ""
             saved = false
-            defer { preparing = false }
             do {
                 let body = try JSONEncoder().encode(DownloadContent(draft:draft))
                 let data = try await AccountService.workspace("/api/v1/templates/VAY-001/draft.pdf", grant:grant,
                                                                body:body, pdf:true)
-                guard !Task.isCancelled, account.grant?.access_token == grant.access_token else { return }
-                file = InvoicePDF(data)
+                guard !Task.isCancelled, permit.isValid, account.grant?.access_token == grant.access_token else { return }
+                file = InvoicePDF(data, permit:permit)
                 export = true
-            } catch { self.error = "Couldn’t create a PDF. Check the draft and try again." }
+            } catch {
+                guard !Task.isCancelled, permit.isValid else { return }
+                self.error = "Couldn’t create a PDF. Check the draft and try again."
+            }
         }
         .task(id:saved) {
             guard saved else { return }
@@ -108,7 +120,8 @@ struct EditorView: View {
             saved = false
         }
         .fileExporter(isPresented:$export, document:file, contentType:.pdf, defaultFilename:"vayad-draft") { result in
-            file = nil
+            defer { file = nil }
+            guard file?.permit.isValid == true, account.grant != nil else { return }
             switch result {
             case .success: saved = true
             case .failure(let problem):

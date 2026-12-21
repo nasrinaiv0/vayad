@@ -28,6 +28,17 @@ extension AccountTests {
         }
     }
 
+    func testAnonymousUsersCannotSupplyAnAccountOrGrant() throws {
+        let id = UUID().uuidString
+        let person = #"{"id":"\#(id)","is_anonymous":true}"#
+        let grant = #"{"access_token":"test","expires_in":300,"user":\#(person)}"#
+        let decoder = JSONDecoder()
+        XCTAssertThrowsError(try decoder.decode(AccountService.Person.self, from:Data(person.utf8)))
+        XCTAssertThrowsError(try decoder.decode(AccountService.Grant.self, from:Data(grant.utf8)))
+        let known = person.replacingOccurrences(of:"true", with:"false")
+        XCTAssertEqual(try decoder.decode(AccountService.Person.self, from:Data(known.utf8)).id.uuidString, id)
+    }
+
     @MainActor func testDeviceSlotsHaveNoRecoverableIdentityOrCredential() throws {
         let suite = "vayad-tests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName:suite))

@@ -31,11 +31,30 @@ enum DraftDefaults {
     }
 }
 
+/// A file exporter can outlive its SwiftUI window. The system may ask for
+/// bytes on a background queue, so the last check must be safe off MainActor.
+final class DraftExportPermit: @unchecked Sendable {
+    private let lock = NSLock()
+    private var active = true
+
+    var isValid: Bool { lock.withLock { active } }
+    fileprivate func revoke() { lock.withLock { active = false } }
+
+    func whileValid<T>(_ copy: () -> T) throws -> T {
+        try lock.withLock {
+            guard active else { throw CocoaError(.userCancelled) }
+            return copy()
+        }
+    }
+}
+
 /// The active draft belongs to the in-memory account. Totals always come from the API.
 @MainActor @Observable
 final class DraftStore {
     var currency: String { didSet { changed() } }
-    var senderName = ""
+    var senderName = "" { didSet { invalidateExport() } }
+    private(set) var exportPermit = DraftExportPermit()
+    private var ended = false
     var clientName = "" { didSet { changed() } }
     var issueDate = Date() { didSet { changed() } }
     var termsDays: Int { didSet { changed() } }
@@ -70,7 +89,17 @@ final class DraftStore {
             first.taxPercent == "0" && Calendar.current.isDateInToday(issueDate)
     }
 
-    func cancel() { task?.cancel() }
+    func cancel() {
+        ended = true
+        exportPermit.revoke()
+        task?.cancel()
+    }
+
+    private func invalidateExport() {
+        guard !ended else { return }
+        exportPermit.revoke()
+        exportPermit = DraftExportPermit()
+    }
 
     var input: DraftInput {
         DraftInput(currency: currency, items: lines.enumerated().map { index, line in
@@ -83,6 +112,8 @@ final class DraftStore {
 
     /// Debounced, cancellable recalculation by the Python service (stale results are discarded).
     private func changed() {
+        guard !ended else { return }
+        invalidateExport()
         task?.cancel()
         totals = .loading
         let body = input

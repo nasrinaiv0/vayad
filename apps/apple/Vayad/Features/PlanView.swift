@@ -25,13 +25,17 @@ struct PlanView: View {
             }
             Section("Every account") {
                 Label("Standard drafts and PDF export", systemImage: "doc.text")
-                Label("One free account per device", systemImage: "person")
+                Label("Invoice totals, discounts and tax", systemImage: "sum")
                 Label("Help and privacy requests", systemImage: "hand.raised")
+            }
+            Section("Free") {
+                Label("One account per device", systemImage: "person")
             }
             Section {
                 Label("Up to three accounts per device", systemImage: "person.2")
                 Label("View and archive saved drafts", systemImage: "archivebox")
-                Label("Draft totals and reminder previews", systemImage: "calendar")
+                Label("Reminder previews", systemImage: "calendar")
+                Label("Share estimates", systemImage: "square.and.arrow.up")
             } header: {
                 Text("With Premium")
             } footer: {

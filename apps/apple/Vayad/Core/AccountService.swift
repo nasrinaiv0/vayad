@@ -214,6 +214,22 @@ extension AccountService {
     }
 }
 
+// Apply the same rule to the provider response, grant, and second-factor reply.
+// Missing flags are allowed for providers that omit false values.
+extension AccountService.Person {
+    private enum Field: String, CodingKey { case id, email, factors, is_anonymous }
+
+    init(from decoder: Decoder) throws {
+        let record = try decoder.container(keyedBy:Field.self)
+        guard try record.decodeIfPresent(Bool.self, forKey:.is_anonymous) != true else {
+            throw APIError.decoding
+        }
+        id = try record.decode(UUID.self, forKey:.id)
+        email = try record.decodeIfPresent(String.self, forKey:.email)
+        factors = try record.decodeIfPresent([AccountService.Factor].self, forKey:.factors)
+    }
+}
+
 struct LocalContact: Identifiable {
     let id = UUID()
     let name: String
