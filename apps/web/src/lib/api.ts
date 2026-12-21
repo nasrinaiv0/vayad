@@ -9,18 +9,30 @@ export class ApiError extends Error {
   }
 }
 
+// The account gate is the single subscriber. Never put a token on a DOM event,
+// in a toast, or in persistent state when a private endpoint rejects a session.
+let onDenied: ((token: string) => void) | undefined;
+export function observeSessionDenial(handler: (token: string) => void) {
+  onDenied = handler;
+  return () => { if (onDenied === handler) onDenied = undefined; };
+}
+export function checkSessionResponse(response: Response, token: string, signal?: AbortSignal | null) {
+  if (response.status === 401 && !signal?.aborted) onDenied?.(token);
+}
+
 const TIMEOUT_MS = 8000;
 
 interface Init { method: 'GET' | 'POST' | 'DELETE' | 'PUT'; headers?: Record<string, string>; body?: string }
 
-async function request<T>(url: string, guard: Guard<T>, init: Init, signal?: AbortSignal): Promise<T> {
+async function request<T>(url: string, guard: Guard<T>, init: Init, signal?: AbortSignal, token?: string): Promise<T> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
   const forward = () => controller.abort();
   if (signal?.aborted) controller.abort();
   signal?.addEventListener('abort', forward, {once: true});
   try {
-    const response = await fetch(url, {...init, signal: controller.signal, cache: 'no-store', credentials: 'same-origin'});
+    const response = await fetch(url, {...init, signal: controller.signal, cache: 'no-store', credentials: 'omit', redirect: 'error'});
+    if (token) checkSessionResponse(response, token, controller.signal);
     if (!response.ok) {
       let detail = '';
       try {
@@ -54,7 +66,7 @@ export function privateJson<T>(url: string, token: string, method: Init['method'
   const headers = {Authorization: 'Bearer ' + token, 'X-Vayad-Workspace': workspaceId};
   return request(url, guard, body === undefined ? {method, headers} : {
     method, headers: {...headers, 'Content-Type': 'application/json'}, body: JSON.stringify(body),
-  }, signal);
+  }, signal, token);
 }
 
 export function isAbort(error: unknown): boolean {

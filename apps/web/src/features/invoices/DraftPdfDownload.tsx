@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {Download} from 'lucide-react';
 import {FoxChase} from '../../components/ui/FoxChase';
 import {Icon} from '../../components/ui/primitives';
-import {ApiError} from '../../lib/api';
+import {ApiError, checkSessionResponse} from '../../lib/api';
 import {catalogTemplateFromReference, STANDARD_ID} from '../../lib/catalogTemplate';
 import {contentFor} from '../../lib/cloudDrafts';
 import {useDeviceRecords} from '../../lib/deviceRecords';
@@ -55,10 +55,11 @@ function downloadFailure(error: unknown): string {
 async function exportDraftPdf(path: string, draft: Draft, fields: SnapshotFields, signal: AbortSignal, verify:Verify) {
   const token = await verify();
   const response = await fetch(path, {
-    method: 'POST', signal, cache: 'no-store', mode: 'same-origin', redirect: 'error',
+    method: 'POST', signal, cache: 'no-store', mode: 'same-origin', redirect: 'error', credentials: 'omit',
     headers: {Authorization: 'Bearer ' + token, 'X-Vayad-Workspace': 'personal', 'Content-Type': 'application/json', Accept: 'application/pdf'},
     body: JSON.stringify(contentFor(draft, fields)),
   });
+  checkSessionResponse(response, token, signal);
   if (response.status !== 200 || response.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/pdf') {
     throw new ApiError('PDF unavailable', response.status);
   }

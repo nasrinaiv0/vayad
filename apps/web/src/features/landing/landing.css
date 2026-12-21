@@ -22,7 +22,9 @@
 }
 .access-retry > img { justify-self: center; }
 .access-retry > h1 { font-size: 1.4rem; line-height: 1.18; }
-.access-retry > p { color: var(--text-2); }
+.access-retry > p { color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
+.access-retry nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 16px; }
+.access-retry nav a { display: flex; align-items: center; min-height: 44px; text-decoration: underline; }
 .access-notice { text-align: center; margin-bottom: 12px; color: var(--text-2); }
 .access-panel {
   position: relative; width: min(100%, 414px); min-width: 0; display: grid; grid-template-columns: minmax(0,1fr);

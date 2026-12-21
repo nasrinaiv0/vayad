@@ -11,6 +11,37 @@ final class RejectRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendabl
     }
 }
 
+/// A credential belongs to one authorization sheet. The provider echoes state
+/// while Supabase verifies the raw nonce against Apple's identity token.
+struct AppleSignInAttempt {
+    struct Request {
+        let state = UUID().uuidString
+        let nonce = UUID().uuidString + UUID().uuidString
+        let created: Date
+    }
+    private var current: Request?
+
+    mutating func begin(now: Date = Date()) -> Request {
+        let request = Request(created:now)
+        current = request
+        return request
+    }
+
+    mutating func cancel(state: String) {
+        if state == current?.state { current = nil }
+    }
+
+    mutating func consume(returnedState: String?, identity: Data?, now: Date = Date()) -> [String:String]? {
+        guard let request = current, request.state == returnedState else { return nil }
+        current = nil
+        guard (0..<600).contains(now.timeIntervalSince(request.created)),
+              let identity, !identity.isEmpty, identity.count <= 16_384,
+              let token = String(data:identity, encoding:.utf8),
+              !token.contains(where: { $0.isWhitespace }) else { return nil }
+        return ["provider":"apple", "id_token":token, "nonce":request.nonce]
+    }
+}
+
 /// Tokens are kept in memory. No privileged key, provider secret or persistent cookie store.
 struct AccountService: Sendable {
     struct Factor: Decodable, Sendable {
@@ -28,6 +59,13 @@ struct AccountService: Sendable {
         let access_token: String
         let expiresAt: Date
         let user: Person
+
+        // Bound to one verified login. A forbidden operation or a temporary
+        // outage does not invalidate other work in the same account.
+        var onUnauthorized: (@MainActor @Sendable () -> Void)?
+        func checkResponse(_ status: Int) async {
+            if status == 401 { await onUnauthorized?() }
+        }
 
         var isCurrent: Bool { !access_token.isEmpty && expiresAt > Date() }
         func requireCurrent() throws {
@@ -121,19 +159,20 @@ struct AccountService: Sendable {
 
     func request(_ path: String, grant: Grant, body: [String:String]? = nil) async throws -> Data {
         try grant.requireCurrent()
-        let data = try await request(path, token:grant.access_token, body:body)
+        let data = try await request(path, token:grant.access_token, body:body, owner:grant)
         try grant.requireCurrent()
         return data
     }
 
-    fileprivate func request(_ path: String, token: String? = nil, body: [String:String]? = nil) async throws -> Data {
+    fileprivate func request(_ path: String, token: String? = nil, body: [String:String]? = nil,
+                             owner: Grant? = nil) async throws -> Data {
         var request = try makeRequest(path, token:token)
         if let body {
             request.httpMethod = "POST"
             request.httpBody = try JSONEncoder().encode(body)
             request.setValue("application/json", forHTTPHeaderField:"Content-Type")
         }
-        return try await Self.perform(request)
+        return try await Self.perform(request, owner:owner)
     }
 
     func otpRequest(email: String, existingOnly: Bool) throws -> URLRequest {
@@ -152,9 +191,10 @@ struct AccountService: Sendable {
         _ = try await Self.perform(otpRequest(email: email, existingOnly: existingOnly))
     }
 
-    private static func perform(_ request: URLRequest) async throws -> Data {
+    private static func perform(_ request: URLRequest, owner: Grant? = nil) async throws -> Data {
         guard let session else { throw APIError.offline }
         let (data,response) = try await session.data(for:request)
+        await owner?.checkResponse((response as? HTTPURLResponse)?.statusCode ?? 0)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
         else { throw APIError.server((response as? HTTPURLResponse)?.statusCode ?? 0) }
         return data
@@ -178,6 +218,7 @@ struct AccountService: Sendable {
         let (data, response) = try await session.data(for:request)
         try grant.requireCurrent()
         guard let http = response as? HTTPURLResponse else { throw APIError.decoding }
+        await grant.checkResponse(http.statusCode)
         if http.statusCode == 422 && path == "/api/v1/draft/invoice-totals" {
             throw APIError.validation("Check quantities, prices and percentages.")
         }
@@ -244,7 +285,7 @@ extension AccountService {
 
     func moveDraft(id: UUID, to destination: DraftFolder, grant: Grant) async throws {
         let request = try archiveRequest(id:id, destination:destination, grant:grant)
-        let data = try await Self.perform(request)
+        let data = try await Self.perform(request, owner:grant)
         try grant.requireCurrent()
         try Self.confirmMove(id:id, data:data)
     }
@@ -333,6 +374,40 @@ final class NativeAccount {
     var needsFactor: Bool { pending != nil }
     var needsPlan: Bool { awaitingPlan != nil }
     private var generation = UUID()
+    private var appleLogin = AppleSignInAttempt()
+    // Keep Apple's opaque identifier only in memory for this sign-in. A late
+    // foreground response must never revoke a newer session, even for the same ID.
+    struct AppleCredential: Sendable, Equatable {
+        let identifier: String
+        let attempt = UUID()
+    }
+    private(set) var appleCredential: AppleCredential?
+
+    func beginAppleSignIn() -> AppleSignInAttempt.Request {
+        message = ""
+        return appleLogin.begin()
+    }
+
+    func cancelAppleSignIn(_ state: String) {
+        appleLogin.cancel(state:state)
+    }
+
+    func completeAppleSignIn(state: String, identity: Data?, identifier: String) async {
+        guard !busy, !deletionOnly, activeGrant == nil, awaitingPlan == nil,
+              pending == nil, codeEmail == nil else { return }
+        guard let body = appleLogin.consume(returnedState:state, identity:identity), !identifier.isEmpty else {
+            message = "Apple sign-in expired or didn’t finish. Try again."
+            return
+        }
+        appleCredential = AppleCredential(identifier:identifier)
+        await authenticate("/auth/v1/token?grant_type=id_token", body:body)
+    }
+
+    func appleAuthorizationRevoked(matching expected: AppleCredential? = nil) {
+        guard let appleCredential, expected == nil || expected == appleCredential else { return }
+        logout()
+        message = "Apple access ended. Sign in again to continue."
+    }
     private(set) var deletionOnly = false
     var deletionGrant: AccountService.Grant? { deletionOnly && awaitingPlan?.isCurrent == true ? awaitingPlan : nil }
 
@@ -352,6 +427,7 @@ final class NativeAccount {
             do { try await Task.sleep(for:.seconds(remaining)) } catch { return }
             guard !Task.isCancelled, self?.generation == attempt else { return }
             self?.logout()
+            self?.message = "Your session has expired. Sign in again."
         }
     }
 
@@ -364,6 +440,8 @@ final class NativeAccount {
 
     func authenticate(_ path: String, body: [String:String]) async {
         guard !busy, grant == nil, awaitingPlan == nil, pending == nil || body["code"] != nil else { return }
+        appleLogin = AppleSignInAttempt()
+        if pending == nil && body["provider"] != "apple" { appleCredential = nil }
         let attempt = generation
         busy = true
         message = ""
@@ -396,11 +474,20 @@ final class NativeAccount {
             guard generation == attempt else { return }
             pending = nil
             codeEmail = nil
-            awaitingPlan = result
-            watchExpiry(result, attempt:attempt)
-            if !deletionOnly { await openWorkspace(result, attempt:attempt) }
+            var checked = result
+            checked.onUnauthorized = { [weak self] in
+                guard let self, self.generation == attempt else { return }
+                self.logout()
+                self.message = "Your session needs verification. Sign in again."
+            }
+            awaitingPlan = checked
+            watchExpiry(checked, attempt:attempt)
+            if !deletionOnly { await openWorkspace(checked, attempt:attempt) }
         } catch {
-            if generation == attempt { message = "Couldn’t sign in. Check your connection or try another sign-in method." }
+            if generation == attempt {
+                if pending == nil { appleCredential = nil }
+                message = "Couldn’t sign in. Check your connection or try another sign-in method."
+            }
         }
     }
 
@@ -443,6 +530,8 @@ final class NativeAccount {
     func logout() {
         let token = (activeGrant ?? awaitingPlan ?? pending)?.access_token
         generation = UUID()
+        appleLogin = AppleSignInAttempt()
+        appleCredential = nil
         deletionOnly = false
         premium = false
         checkedAt = nil
@@ -498,7 +587,7 @@ extension AccountService {
 
     func privacyRecords(_ action: PrivacyAction, grant: Grant) async throws -> [PrivacyRecord] {
         try Task.checkCancellation()
-        let response = try await Self.perform(privacyRequest(action, grant: grant))
+        let response = try await Self.perform(privacyRequest(action, grant: grant), owner:grant)
         try grant.requireCurrent()
         return try PrivacyRecord.validate(response, for: action, owner: grant.user.id)
     }

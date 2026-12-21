@@ -498,3 +498,9 @@ Codex reproduced both stale messages in Chromium before changing ApprovalReview.
 ## 21 December 2026 — Require a verified account for every invoice editor
 
 Codex verified the combined production build, generated contract, strict types, service lint, 476 API tests, 32 repository tests, 68 Chromium cases, Java routes, Capacitor sync, Swift parsing and all 40 migration digests. Isolated PostgreSQL 17 passed clean and restored 009/019 upgrades. Reviewed earlier iPhone, iPad and Android welcome captures on 4b1eeac. The later account-only revision requires its own renders and independent review. Never treat these test builds as signed or authorized for release. Deployment, hosted migrations, store publishing, sending, payments and policy approvals remain separate.
+
+## 21 December 2026 — Account recovery and native Apple authorization
+
+The owner requires sign-in to create and edit every invoice. Keep the read-only public catalog and the account deletion path. The reviewed inputs were main e333bc4, #43 6ebacf2 and #44 6ff6f90. A clean synthetic tree da2cb3d54a3f9c96ec1b26e30b5138a695152d69 passed 478 API tests, 40 repository tests, static checks, all 40 migration hashes and 2,307 reminder comparisons. Disposable PostgreSQL rehearsals covered fresh, restored 019 and populated 009 schemas. These results describe the starting point only.
+
+For this revision, inspect exact-head CI and repeat integration without merging. The identity administrator still owns live provider configuration, real Apple consent, cancellation, relay, revocation while locked and email/MFA acceptance. Public production account discovery and reader URLs returned 404 at inspection. No production writes, signing, sending, publication or release approval. Continue with financial response validation, hosted drift evidence and rendered device acceptance.

@@ -19,9 +19,10 @@ struct WelcomeView: View {
                         }
                     }
             }
-        } else if signingIn || account.deletionOnly || account.needsPlan || account.needsFactor || account.codeEmail != nil {
+        } else if signingIn || !account.message.isEmpty || account.deletionOnly || account.needsPlan || account.needsFactor || account.codeEmail != nil {
             NavigationStack {
                 SignInView()
+                    .onAppear { signingIn = true }
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Back") {

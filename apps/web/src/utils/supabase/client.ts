@@ -1,3 +1,4 @@
+import {checkSessionResponse} from '../../lib/api';
 import {createClient, type Session} from '@supabase/supabase-js';
 import {android, androidSessionKey, androidSessionPresent, androidStorage} from '../android';
 import {createBrowserClient, isChunkLike, parseCookieHeader} from '@supabase/ssr';
@@ -38,8 +39,15 @@ export function validSession(session: Session | null | undefined, owner: string)
 // A stalled identity check must end in a recoverable lock screen, never a perpetual boot spinner.
 const boundedFetch: typeof fetch = async (input, init) => {
   const source = input instanceof Request ? input.url : String(input);
-  if (!source.startsWith(url + '/auth/v1/')) return fetch(input, init);
   const caller = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+  if (source.startsWith(url + '/rest/v1/')) {
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+    const bearer = /^Bearer (\S+)$/i.exec(headers.get('authorization') ?? '');
+    const response = await fetch(input, {...init, cache:'no-store', redirect:'error'});
+    if (bearer?.[1]) checkSessionResponse(response, bearer[1], caller);
+    return response;
+  }
+  if (!source.startsWith(url + '/auth/v1/')) return fetch(input, init);
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (caller?.aborted) abort();

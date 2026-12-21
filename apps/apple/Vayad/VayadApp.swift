@@ -1,3 +1,5 @@
+import AuthenticationServices
+import Combine
 import SwiftUI
 
 @main
@@ -15,6 +17,7 @@ struct VayadApp: App {
             }
                 .fontDesign(.rounded)
                 .transaction { if lessMotion { $0.disablesAnimations = true } }
+                .modifier(AppleCredentialMonitor())
                 .environment(appLock)
                 .environment(account)
                 .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
@@ -28,6 +31,7 @@ struct VayadApp: App {
                 .fontDesign(.rounded)
                 .transaction { if lessMotion { $0.disablesAnimations = true } }
                 .frame(minWidth: 520, minHeight: 560)
+                .modifier(AppleCredentialMonitor())
                 .environment(appLock)
                 .environment(account)
                 .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
@@ -37,6 +41,30 @@ struct VayadApp: App {
 }
 
 
+/// AccountGate is removed when the app locks. Keep revocation handling on
+/// the containing scene, including a standalone macOS Settings window.
+private struct AppleCredentialMonitor: ViewModifier {
+    @Environment(NativeAccount.self) private var account
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for:ASAuthorizationAppleIDProvider.credentialRevokedNotification)
+                .receive(on:DispatchQueue.main)) { _ in
+                    account.appleAuthorizationRevoked()
+                }
+            .onChange(of:phase, initial:true) {
+                guard phase == .active, let expected = account.appleCredential else { return }
+                // Notifications can be missed while suspended. Connectivity
+                // failures are not evidence of a revoked Apple credential.
+                ASAuthorizationAppleIDProvider().getCredentialState(forUserID:expected.identifier) { state, error in
+                    guard error == nil, state == .revoked || state == .notFound || state == .transferred else { return }
+                    Task { @MainActor in account.appleAuthorizationRevoked(matching:expected) }
+                }
+            }
+    }
+}
+
 /// Each sign-in owns its stores. All windows, including macOS Settings, share the same gate.
 private struct AccountGate<Content: View>: View {
     @Environment(NativeAccount.self) private var account
@@ -44,9 +72,10 @@ private struct AccountGate<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        gatedContent.onChange(of:phase, initial:true) {
-            if phase == .active { account.expireIfNeeded() }
-        }
+        gatedContent
+            .onChange(of:phase, initial:true) {
+                if phase == .active { account.expireIfNeeded() }
+            }
     }
 
     @ViewBuilder private var gatedContent: some View {

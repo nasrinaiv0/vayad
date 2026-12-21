@@ -96,3 +96,46 @@ extension AccountTests {
         XCTAssertTrue(accounts.reserve(fourth, paid:true))
     }
 }
+
+extension AccountTests {
+    func testAppleReturnIsBoundToTheLatestSingleAttempt() throws {
+        let now = Date()
+        var signIn = AppleSignInAttempt()
+        let first = signIn.begin(now:now)
+        let second = signIn.begin(now:now)
+        XCTAssertNotEqual(first.state, second.state)
+        XCTAssertNotEqual(first.nonce, second.nonce)
+        let token = Data("synthetic-provider-reply".utf8)
+        XCTAssertNil(signIn.consume(returnedState:first.state, identity:token, now:now))
+        let reply = try XCTUnwrap(signIn.consume(returnedState:second.state, identity:token, now:now))
+        XCTAssertEqual(reply, ["nonce":second.nonce, "id_token":"synthetic-provider-reply", "provider":"apple"])
+        XCTAssertNil(signIn.consume(returnedState:second.state, identity:token, now:now))
+    }
+
+    func testAppleReturnCannotResurrectCancelledOrExpiredLogin() {
+        var signIn = AppleSignInAttempt()
+        let token = Data("test".utf8)
+        let now = Date()
+        let cancelled = signIn.begin(now:now)
+        signIn.cancel(state:cancelled.state)
+        XCTAssertNil(signIn.consume(returnedState:cancelled.state, identity:token, now:now))
+        let expired = signIn.begin(now:now)
+        XCTAssertNil(signIn.consume(returnedState:expired.state, identity:token, now:now.addingTimeInterval(601)))
+        let blank = signIn.begin(now:now)
+        XCTAssertNil(signIn.consume(returnedState:blank.state, identity:Data(), now:now))
+        XCTAssertNil(signIn.consume(returnedState:blank.state, identity:token, now:now))
+        _ = signIn.begin(now:now)
+        XCTAssertNil(signIn.consume(returnedState:nil, identity:token, now:now))
+    }
+
+    @MainActor func testOnlyAnUnauthorizedResponseClosesTheAssociatedGrant() async {
+        let person = AccountService.Person(id:UUID(), email:nil, factors:nil)
+        var count = 0
+        var grant = AccountService.Grant(access_token:"test", expiresAt:Date().addingTimeInterval(120), user:person)
+        grant.onUnauthorized = { count += 1 }
+        for status in [200, 403, 422, 429, 503] { await grant.checkResponse(status) }
+        XCTAssertEqual(count, 0)
+        await grant.checkResponse(401)
+        XCTAssertEqual(count, 1)
+    }
+}

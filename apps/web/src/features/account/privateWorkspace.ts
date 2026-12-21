@@ -4,7 +4,7 @@ import type {AuthError, Session, User} from '@supabase/supabase-js';
 import {fixtureWorkspace, sessionRecordPresent, validSession, workspace} from '../../utils/supabase/client';
 import {priceAtCurrencyPrecision, type Draft} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
-import {isObject} from '../../lib/api';
+import {isObject, observeSessionDenial} from '../../lib/api';
 import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {parseSignInReturn, signInFailure, type SignInReturn} from './signInReturn';
 export type {SignInReturn} from './signInReturn';
@@ -27,19 +27,37 @@ export function useWorkspaceIdentity() {
   const [session, setSession] = useState<Session | null>(null);
   const [resolved, setResolved] = useState(workspace === null);
   const [rejection, setRejection] = useState(0);
-  const [unavailable, setUnavailable] = useState(false);
+  const [unavailable, setUnavailable] = useState<'denied' | 'network' | null>(null);
   useEffect(() => {
     const client = workspace;
     if (!client) return;
     let generation = 0;
     let expiry: number | undefined;
+    let denied: string | undefined;
+    let verifying: string | undefined;
+    const stopObserving = observeSessionDenial(token => {
+      if (fixtureWorkspace || (accepted.current?.access_token !== token && verifying !== token)) return;
+      // The SDK may already be using a replacement token before getUser
+      // completes. Lock the editor immediately in either case. Only invalidate
+      // the in-flight check if its own grant was rejected.
+      if (verifying === token) {
+        verifying = undefined;
+        generation++;
+      }
+      window.clearTimeout(expiry);
+      denied = token;
+      accepted.current = null;
+      setUnavailable('denied');
+    });
     function accept(next: Session | null) {
+      verifying = undefined;
       window.clearTimeout(expiry);
       accepted.current = next;
       if (next) setRejection(0);
       setSession(next);
       setResolved(true);
-      setUnavailable(false);
+      denied = undefined;
+      setUnavailable(null);
       if (next && !fixtureWorkspace) checkAccess();
     }
     function checkAccess() {
@@ -57,13 +75,15 @@ export function useWorkspaceIdentity() {
         // Preserve the draft while the provider retries a refresh. Only a newly
         // verified, current session may reopen the editor.
         accepted.current = null;
-        setUnavailable(true);
+        setUnavailable('network');
         return;
       }
       expiry = window.setTimeout(checkAccess, Math.min(remaining, 2_147_483_647));
     }
     const subscription = client.auth.onAuthStateChange((event, next) => {
+      if (next && next.access_token === denied) return;
       const current = ++generation;
+      verifying = next?.access_token;
       if (!next) {
         if (event === 'SIGNED_OUT') {
           // Rejecting an unverified session also emits SIGNED_OUT. Keep a
@@ -100,8 +120,9 @@ export function useWorkspaceIdentity() {
         accept({...next, user:data.user});
       }).catch(() => {
         if (generation !== current) return;
+        verifying = undefined;
         accepted.current = null;
-        setUnavailable(true);
+        setUnavailable('network');
       });
     });
     const restore = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); else checkAccess(); };
@@ -115,6 +136,7 @@ export function useWorkspaceIdentity() {
       window.clearTimeout(expiry);
       for (const name of events) window.removeEventListener(name,checkAccess);
       document.removeEventListener('visibilitychange',checkAccess);
+      stopObserving();
       subscription.data.subscription.unsubscribe();
       window.removeEventListener('pageshow', restore);
     };

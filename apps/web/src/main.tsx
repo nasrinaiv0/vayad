@@ -49,6 +49,15 @@ function AccountWorkspace({owner, user, identityResolved}: {owner: string; user:
 
 /** Remounts all private state when the signed-in account changes, so nothing leaks across accounts. */
 function Root() {
+  const [signingOut, setSigningOut] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
+  async function leaveSession() {
+    setSigningOut(true);
+    setLogoutFailed(false);
+    try { setLogoutFailed(!await signOut()); }
+    catch { setLogoutFailed(true); }
+    finally { setSigningOut(false); }
+  }
   useApplyPreferences();
   const identity = useWorkspaceIdentity();
   const vaultBlocked = useVaultBlocked();
@@ -95,9 +104,15 @@ function Root() {
     previous.current = account;
   }, [account, resolved, vaultBlocked]);
   if (unavailable) return <main className="access-retry">
-    <p role="alert">We couldn’t verify your session. Check your connection.</p>
-    <button className="button primary" onClick={() => location.reload()}>Try again</button>
-    <button className="button ghost" onClick={() => void signOut()}>Log out</button>
+    <p role="alert">{unavailable === 'denied' ? 'Your session needs verification. Sign in again to continue.' :
+      'We couldn’t verify your session. Check your connection.'}</p>
+    <button className="button primary" disabled={signingOut} onClick={() => location.reload()}>Try again</button>
+    <p>Signing out clears this account’s drafts, contacts, logo and profile on this device. Only records saved online will remain.</p>
+    {logoutFailed && <p role="alert">Couldn’t sign out. Check your connection and retry.</p>}
+    <button className="button ghost" disabled={signingOut} onClick={() => void leaveSession()}>
+      {unavailable === 'denied' ? 'Return to sign-in' : 'Log out'}
+    </button>
+    <nav aria-label="Account help"><a href="/support">Help Center</a><a href="/delete-account">Account deletion</a></nav>
   </main>;
   if (!resolved && !fixtureWorkspace) return <Boot/>;
   if (challengeFor) return <AuthenticatorChallenge key={challengeFor}/>;

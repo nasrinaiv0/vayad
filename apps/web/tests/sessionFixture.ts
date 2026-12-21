@@ -24,6 +24,13 @@ export async function prepare(page:Page, paid=false) {
     const response=await r.fetch();
     await r.fulfill({response,json:{...await response.json(),verified_identity:true,premium_designs:paid,ai_assistant:true,complete_drafts_configured:true,personal_summary_configured:true}});
   });
+  // The API intentionally rejects synthetic JWTs on private reports. A paid
+  // account fixture must supply its own report, just as it supplies a plan.
+  await page.context().route('**/api/v1/personal/summary*',r=>{
+    expect(r.request().headers().authorization).toMatch(/^Bearer /);
+    return r.fulfill({json:{starts_at:'2026-11-21T00:00:00Z',as_of:'2026-12-21T00:00:00Z',
+      personal_client_count:0,currencies:[]}});
+  });
   page.on('request',r=>{
     const path=new URL(r.url()).pathname;
     if(/^\/api\/v1\/(automation|personal|assistant|designs\/generate|mail|demo)\b/.test(path)) requests.push(path);
