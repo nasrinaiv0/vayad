@@ -42,8 +42,13 @@ def verify_stale_approval(db: psycopg.Connection) -> None:
     # Keep this interleaving local to the fixture. Discovery still starts from
     # saved v3 with approved v2 after the outer transaction has rolled back.
     with db.transaction(force_rollback=True), patch.object(group_workflow, "group_database", same_session):
+        initial = group_workflow.get_group_approval(WORKFLOW, ACTOR)
+        assert (initial.status, initial.revision, initial.approval.revision) == ("active", 3, 2)
+        assert initial.approval.rule.name == "Group Invoice Collection"
         row = db.execute(CONTROL, (*ACTOR, WORKFLOW, 3, "active", UUID(int=911), "activate")).fetchone()
         assert row is not None and row[0]["active_revision"] == 3
+        updated = group_workflow.get_group_approval(WORKFLOW, ACTOR)
+        assert updated.approval.revision == 3 and updated.approval.rule.name == "Group collection revision two"
         stale = group_workflow.GroupCommand(command_id=UUID(int=912), expected_revision=3,
                                             expected_active_revision=2, expected_status="active", action="stop")
         try:
@@ -58,6 +63,7 @@ def verify_stale_approval(db: psycopg.Connection) -> None:
         stopped = group_workflow.control_group_workflow(WORKFLOW, fresh, ACTOR)
         assert (stopped.status, stopped.active_revision) == ("stopped", 3)
         assert group_workflow.control_group_workflow(WORKFLOW, fresh, ACTOR) == stopped
+        assert group_workflow.get_group_approval(WORKFLOW, ACTOR) == updated.model_copy(update={"status": "stopped"})
     print("Stale approval rolled back. Current approval and replay passed.")
 
 

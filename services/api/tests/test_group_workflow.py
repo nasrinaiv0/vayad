@@ -108,13 +108,42 @@ def sandbox_database(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     return db
 
 
-def test_collection_history_requires_an_active_paid_manager(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("suffix", ["/history", f"/{WORKFLOW}/approval"])
+def test_collection_evidence_requires_an_active_paid_manager(monkeypatch: pytest.MonkeyPatch, suffix: str) -> None:
     db = sandbox_database(monkeypatch)
     for denied, status in ((None, 401), (replace(MANAGER, role="viewer"), 403),
                            (replace(MANAGER, session_id=None), 403), (replace(MANAGER, premium=False), 403)):
         monkeypatch.setattr(auth, "verify", MagicMock(return_value=denied))
-        assert client_with_claims().get(PATH + "/history").status_code == status
+        assert client_with_claims().get(PATH + suffix).status_code == status
     db.execute.assert_not_called()
+
+
+def test_approval_reads_the_approved_schedule_and_checks_its_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    db = sandbox_database(monkeypatch)
+    client = client_with_claims()
+    path = f"{PATH}/{WORKFLOW}/approval"
+    rule = group_collection_rule("Europe/Paris").model_dump(mode="json", by_alias=True)
+    approval = {"revision": 2, "approved_at": "2026-12-20T07:30:00Z",
+                "scope": SCOPE, "connection_id": str(UUID(int=202)), "rule": rule}
+    state = {"id": str(WORKFLOW), "revision": 3, "status": "paused", "active_revision": 2}
+    read = db.execute.return_value.fetchone
+    read.side_effect = [(True,), ({**state, "approval": approval},)]
+    response = client.get(path)
+    assert response.status_code == 200, response.text
+    assert response.json() == {**state, "approval": approval}
+    assert "no-store" in response.headers["cache-control"]
+    sql, params = db.execute.call_args.args
+    assert "read_group_collection_approval" in sql
+    assert params == (WORKSPACE, UUID(MANAGER.subject), UUID(int=126), "aal2", WORKFLOW)
+    read.side_effect = [(True,), (None,)]
+    assert client.get(path).status_code == 404
+    for invalid in ({"id": str(UUID(int=404))}, {"active_revision": 3},
+                    {"approval": {**approval, "approved_by": str(UUID(int=401))}},
+                    {"approval": {**approval, "rule": example_rule().model_dump(mode="json", by_alias=True)}},
+                    {"approval": {**approval, "approved_at": "2026-12-20T07:30:00"}}):
+        read.side_effect = [(True,), ({**state, "approval": approval, **invalid},)]
+        failed = client.get(path)
+        assert failed.status_code == 503 and "Europe/Paris" not in failed.text
 
 
 def test_collection_history_uses_exclusive_integer_cursors_and_checks_evidence(monkeypatch: pytest.MonkeyPatch) -> None:

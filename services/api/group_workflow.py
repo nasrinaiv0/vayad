@@ -23,7 +23,7 @@ from pydantic import Field, Strict, TypeAdapter, model_validator
 from .auth import Identity
 from .automation import RuleDefinition, validate_group_schedule
 from .collection_api import Cursor, GroupSelection, InputUUID, require_workspace
-from .collection_history import CollectionHistoryPage, history_page
+from .collection_history import CollectionHistoryPage, RecordedTime, history_page
 from .database import validate_database_url
 from .domain import StrictModel
 
@@ -100,6 +100,27 @@ class GroupWorkflow(GroupSummary):
 class GroupWorkflowPage(StrictModel):
     items: list[GroupSummary]
     next_after: UUID | None
+
+
+class ApprovedRevision(StrictModel):
+    revision: Annotated[int, Field(ge=1, le=1_000_001)]
+    approved_at: RecordedTime
+    rule: RuleDefinition
+    scope: GroupSelection
+    connection_id: InputUUID
+
+
+class GroupApproval(GroupState):
+    """The latest saved state, with the separately approved, immutable definition."""
+
+    approval: ApprovedRevision
+
+    @model_validator(mode="after")
+    def approved_version(self) -> Self:
+        if self.approval.revision != self.active_revision:
+            raise ValueError("Approval does not match the workflow")
+        validate_group_schedule(self.approval.rule)
+        return self
 
 
 GROUP_PAGE = TypeAdapter(list[GroupSummary])
@@ -233,6 +254,22 @@ def group_collection_history(
 def get_group_workflow(workflow_id: UUID, manager: GroupManager) -> GroupWorkflow:
     with group_database() as db:
         return read_workflow(db, manager, workflow_id)
+
+
+@router.get("/{workflow_id}/approval", operation_id="readGroupApproval",
+            responses={**ERRORS, 404: {"description": "No approved schedule available"}})
+def get_group_approval(workflow_id: UUID, manager: GroupManager) -> GroupApproval:
+    with group_database() as db:
+        row = db.execute(
+            "select vayad_private.read_group_collection_approval(%s,%s,%s,%s,%s)",
+            (*manager, workflow_id),
+        ).fetchone()
+        if row is None or row[0] is None:
+            raise HTTPException(404, "Approved schedule unavailable")
+        result = GroupApproval.model_validate(row[0])
+        if result.id != workflow_id:
+            raise psycopg.DatabaseError("Unexpected approved workflow")
+        return result
 
 
 @router.put("/{workflow_id}", operation_id="saveGroupWorkflow", responses=ERRORS)

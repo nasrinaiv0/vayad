@@ -4,13 +4,14 @@ import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {isDraftCurrency} from '../../lib/markets';
 import type {components} from '../../schema';
 import {workspace} from '../../utils/supabase/client';
-import {ACTIONS} from './ruleModel';
+import {isCollectionRule} from './ruleValidation';
 import {isDigest,isForecast,type Forecast} from './forecast';
 
 type Schema = components['schemas'];
 export type Rule = Schema['RuleDefinition-Input'];
 export type Scope = Schema['GroupSelection'];
 export type Workflow = Schema['GroupWorkflow'];
+export type Approval = Schema['GroupApproval'];
 export type Command = Schema['GroupCommand'];
 export type Summary = Schema['GroupSummary'];
 export type Overview = Schema['GroupOverview'];
@@ -24,18 +25,6 @@ export const workflows = collectionPath + '/workflows';
 export const emptyScope: Scope = {all_folders:false, all_clients:false};
 export const completeScope = (scope:Scope) => (scope.all_folders || !!scope.folder_ids?.length) &&
   (scope.all_clients || !!scope.client_ids?.length || !!scope.client_group_ids?.length);
-
-const action = (v:unknown) => ACTIONS.some(a => a.value === v);
-export function isRule(value:unknown): value is Rule {
-  if (!isObject(value) || typeof value.name !== 'string' || typeof value.timezone !== 'string' ||
-    !isObject(value.policy) || !isInt(value.policy.max_sends) || !Array.isArray(value.steps) || value.steps.length !== 4) return false;
-  try { new Intl.DateTimeFormat('en',{timeZone:value.timezone}); } catch { return false; }
-  return value.steps.every((s,i) => isObject(s) && typeof s.name === 'string' && isObject(s.schedule) &&
-    s.schedule.anchor === 'due_date' && s.schedule.offset_days === [-3,0,7,30][i] &&
-    (s.profile_checkpoint ?? null) === [null,null,7,30][i] && typeof s.schedule.local_time === 'string' &&
-    /^([01]\d|2[0-3]):[0-5]\d$/.test(s.schedule.local_time) && action(s.otherwise) &&
-    (s.clauses === undefined || (Array.isArray(s.clauses) && s.clauses.every(c => isObject(c) && action(c.then) && isObject(c.when)))));
-}
 
 const page = (v:unknown, item:(r:unknown) => boolean) => isObject(v) && Array.isArray(v.items) &&
   v.items.length <= 25 && v.items.every(item) && (v.next_after === null || (isUuid(v.next_after) && v.items.length > 0));
@@ -92,12 +81,30 @@ export const isList: Guard<Schema['GroupWorkflowPage']> = (v):v is Schema['Group
   page(v, row => isObject(row) && typeof row.name === 'string' && isState(row));
 const validIds=(ids:unknown):ids is string[]|undefined=>ids===undefined ||
   (Array.isArray(ids) && ids.length<=100 && ids.every(isUuid) && new Set(ids).size===ids.length);
-export const isWorkflow = (v:unknown):v is Workflow => isObject(v) && typeof v.name === 'string' &&
-  (v.connection_id === null || isUuid(v.connection_id)) && isRule(v.rule) && isObject(v.scope) &&
+const hasDefinition = (v:unknown):v is Pick<Workflow,'scope'|'connection_id'|'rule'> => isObject(v) &&
+  (v.connection_id === null || isUuid(v.connection_id)) && isCollectionRule(v.rule) && isObject(v.scope) &&
   typeof v.scope.all_clients === 'boolean' && typeof v.scope.all_folders === 'boolean' &&
   validIds(v.scope.folder_ids) && validIds(v.scope.client_ids) && validIds(v.scope.client_group_ids) &&
   v.scope.all_folders!==!!v.scope.folder_ids?.length &&
-  v.scope.all_clients!==!!(v.scope.client_ids?.length||v.scope.client_group_ids?.length) && isState(v);
+  v.scope.all_clients!==!!(v.scope.client_ids?.length||v.scope.client_group_ids?.length);
+export const isWorkflow = (v:unknown):v is Workflow => isObject(v) && typeof v.name==='string' &&
+  hasDefinition(v) && isState(v);
+
+// The latest save and the immutable approval may be different. Never let
+// the definition from a different approval stand in for the one reviewed.
+export function isApproval(v:unknown):v is Approval {
+  if(!isObject(v) || !isState(v) || v.active_revision===null || !('approval' in v))return false;
+  const a=v.approval;
+  return isObject(a) && a.revision===v.active_revision && isUuid(a.connection_id) &&
+    typeof a.approved_at==='string' && /(?:Z|[+-]\d\d:\d\d)$/.test(a.approved_at) &&
+    Number.isFinite(Date.parse(a.approved_at)) && hasDefinition(a);
+}
+
+export const missingScope=(options:Options,scope:Scope,sender:string|null)=>
+  missingChoices(options.clients,scope.client_ids).length>0 ||
+  missingChoices(options.folders,scope.folder_ids).length>0 ||
+  missingChoices(options.groups,scope.client_group_ids).length>0 ||
+  (!!sender && !options.connections.some(row=>row.id===sender));
 export const metrics: Record<keyof Overview,string> = {
   active_workflows:'Active', paused_workflows:'Paused', upcoming_jobs:'Upcoming', due_jobs:'Due', running_jobs:'Running',
   awaiting_payment:'Awaiting payment', completed_collections:'Completed', failed_jobs:'Failed', dead_letter_jobs:'Retries exhausted',
@@ -128,51 +135,105 @@ export async function memberships(owner:string, signal:AbortSignal):Promise<Memb
   });
 }
 
-export async function clientPage(member:Membership, offset:number, signal:AbortSignal) {
-  if (!workspace) throw new ApiError('Unavailable',503);
-  const token=await assertPersonalSession(member.owner,signal);
-  const {data,error}=await workspace.from('workspace_clients').select('id,name').eq('workspace_id',member.id)
-    .setHeader('Authorization','Bearer '+token).order('name').order('id').range(offset,offset+100).abortSignal(signal);
-  await assertPersonalSession(member.owner,signal);
-  if (error || !data || !data.every(row=>isUuid(row.id) && typeof row.name==='string')) throw new ApiError('Unavailable',503);
-  return {items:data.slice(0,100),more:data.length>100};
-}
-
-export type Options = {folders:Choice[]; groups:Choice[]; clients:Choice[]; connections:Choice[]};
-export const emptyOptions:Options = {folders:[],groups:[],clients:[],connections:[]};
+const choiceTables={
+  folders:'invoice_folders',groups:'collection_client_groups',clients:'workspace_clients',connections:'email_connections',
+} as const;
+export type ChoiceKind = keyof typeof choiceTables;
+type Page = {items:Choice[];next:number|null};
+export type Options = Record<ChoiceKind,Choice[]> & {next:Partial<Record<ChoiceKind,number>>};
+export const emptyOptions:Options = {folders:[],groups:[],clients:[],connections:[],next:{}};
 export const missingChoices = (choices:Choice[], ids:string[]=[]) =>
   ids.filter(id=>!choices.some(choice=>choice.id===id));
 
-export async function loadOptions(member:Membership, signal:AbortSignal, sandbox:boolean, selected:Scope,
-  sender:string|null):Promise<Options> {
-  const client = workspace;
-  if (!client) throw new ApiError('Unavailable',503);
-  const token=await assertPersonalSession(member.owner, signal);
-  const read = async (table:string, selectedIds:string[]=[]) => {
-    const mail = table === 'email_connections';
-    const fetchNames=async (ids?:string[])=>{
-      const query = client.from(table).select(mail ? 'id,name:sender' : 'id,name').eq('workspace_id',member.id)
-        .setHeader('Authorization','Bearer '+token);
-      if (mail) query.eq('provider','fake').eq('status','connected');
-      if (ids) query.in('id',ids);
-      const {data,error} = await query.order(mail?'sender':'name').order('id').limit(100).abortSignal(signal);
-      if (error || !data) throw new ApiError('Unavailable',503);
-      return data.flatMap((r:unknown) => isObject(r) && isUuid(r.id) && typeof r.name === 'string' && r.name.trim()
-        && (!ids || ids.includes(r.id)) ? [{id:r.id,name:r.name}] : []);
-    };
-    const rows=await fetchNames();
-    // Saved scopes can refer to records beyond the first page. Keep the workspace and sender filters.
-    const missing=missingChoices(rows,selectedIds);
-    for(let n=0;n<missing.length;n+=25) rows.push(...await fetchNames(missing.slice(n,n+25)));
+// Only use the editor list to identify ambiguous names. The review sheet
+// must never fill in a missing recipient from a previous lookup.
+export function clientLabels(rows:Choice[],known:Choice[]=[]):Choice[] {
+  const key=(row:Choice)=>row.name.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
+  const counts=new Map<string,number>();
+  const suffixes=new Set<string>();
+  const collisions=new Set<string>();
+  for(const row of mergeChoices(known,rows)){
+    const name=key(row);
+    counts.set(name,(counts.get(name)??0)+1);
+    const tag=name+' · '+row.id.slice(-8);
+    if(suffixes.has(tag))collisions.add(tag);
+    suffixes.add(tag);
+  }
+  return rows.map(row=>{
+    const name=key(row);
+    if(counts.get(name)===1)return row;
+    const tag=row.id.slice(-8);
+    return {...row,name:row.name+' · '+(collisions.has(name+' · '+tag)?row.id:tag)};
+  });
+}
+
+const pageSize=100;
+// One stable ordering for the editor, activity and approval sheets. A name
+// is never a cursor or part of the request. Exact lookups use the same scope.
+async function readChoices(member:Membership,token:string,kind:ChoiceKind,signal:AbortSignal,
+  selection:number|string[]):Promise<Page> {
+  if (!workspace) throw new ApiError('Unavailable',503);
+  const mail=kind==='connections';
+  if(mail && !member.manage)throw new ApiError('Unavailable',403);
+  const query=workspace.from(choiceTables[kind]).select(mail?'id,name:sender':'id,name').eq('workspace_id',member.id)
+    .setHeader('Authorization','Bearer '+token);
+  if(mail)query.eq('provider','fake').eq('status','connected');
+  if(typeof selection==='number')query.range(selection,selection+pageSize);
+  else query.in('id',selection);
+  const {data,error}=await query.order(mail?'sender':'name').order('id').abortSignal(signal);
+  if(error||!data)throw new ApiError('Unavailable',503);
+  const items=data.slice(0,pageSize).flatMap((r:unknown)=>
+    isObject(r) && isUuid(r.id) && typeof r.name==='string' && r.name.trim() &&
+    (typeof selection==='number'||selection.includes(r.id))?[{id:r.id,name:r.name}]:[]);
+  return {items,next:typeof selection==='number' && data.length>pageSize?selection+pageSize:null};
+}
+
+export async function choicePage(member:Membership,kind:ChoiceKind,offset:number,signal:AbortSignal) {
+  const token=await assertPersonalSession(member.owner,signal);
+  const page=await readChoices(member,token,kind,signal,offset);
+  await assertPersonalSession(member.owner,signal);
+  return page;
+}
+
+// Later pages can overlap when a name changes or a selected ID was fetched
+// separately. Keep the original order and at most one entry for each ID.
+export function mergeChoices(previous:Choice[],items:Choice[]) {
+  const byId=new Map(previous.map(item=>[item.id,item]));
+  for(const item of items)byId.set(item.id,item);
+  return [...byId.values()];
+}
+
+export function appendChoices(options:Options,kind:ChoiceKind,page:Page):Options {
+  const next={...options.next};
+  if(page.next===null)delete next[kind];
+  else next[kind]=page.next;
+  return {...options,[kind]:mergeChoices(options[kind],page.items),next};
+}
+
+export async function loadOptions(member:Membership,signal:AbortSignal,sandbox:boolean,selected:Scope,
+  sender:string|null,mode:'editor'|'selected'='editor'):Promise<Options> {
+  const token=await assertPersonalSession(member.owner,signal);
+  const next:Options['next']={};
+  const read=async (kind:ChoiceKind,ids:string[]=[])=>{
+    let rows:Choice[]=[];
+    if(mode==='editor'){
+      const page=await readChoices(member,token,kind,signal,0);
+      rows=page.items;
+      if(page.next!==null)next[kind]=page.next;
+    }
+    const missing=missingChoices(rows,ids);
+    for(let n=0;n<missing.length;n+=25){
+      const page=await readChoices(member,token,kind,signal,missing.slice(n,n+25));
+      rows=mergeChoices(rows,page.items);
+    }
     return rows;
   };
-  const [folders,groups,clients,connections] = await Promise.all([
-    read('invoice_folders',selected.folder_ids),read('collection_client_groups',selected.client_group_ids),
-    read('workspace_clients',selected.client_ids),
-    sandbox && member.manage ? read('email_connections',sender?[sender]:[]) : [],
+  const [folders,groups,clients,connections]=await Promise.all([
+    read('folders',selected.folder_ids),read('groups',selected.client_group_ids),read('clients',selected.client_ids),
+    sandbox && member.manage?read('connections',sender?[sender]:[]):[],
   ]);
   await assertPersonalSession(member.owner,signal);
-  return {folders,groups,clients,connections};
+  return {folders,groups,clients,connections,next};
 }
 
 export function message(error:unknown):string {
