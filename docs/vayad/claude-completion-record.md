@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 21 December 2026 — signed-in workspace and automation
+
+Codex integrated #42 into the signed-in candidate and verified #43 at `a96e526` and the Apple preview changes on #44. The [handoff](continue.md) identifies the next actions and the [change map](change-map.md) records implementation decisions. Keep [per-revision test results and review findings](verification-2026-12-21.md) separate from deployment, provider and physical-device acceptance.
+
 ## 20 December 2026 — source and database verification
 
 Independent audit36 review of d12f1ea identified untrusted Git rewrites, duplicate or conflicting flags and stale export wrappers. Codex reproduced eight response or ref failures plus a stale wrapper. The tool now verifies the public GitHub main ref directly and checks schemas precisely. The read-only SQL pins both function bodies, safe search paths and privileges. Checks passed with PR 35 on clean and restored synthetic databases. The 019 baseline failed every required flag as expected. 21 repository tests, 388 API tests, OpenAPI, mypy and Ruff passed on the integrated mail branch. No deployment or remote SQL.

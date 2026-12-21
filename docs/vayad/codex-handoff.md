@@ -1,5 +1,9 @@
 # Vayad implementation queue
 
+## 21 December 2026 — resume development
+
+Start with the [current handoff](continue.md) and [change map](change-map.md). #42 is merged. #43 requires an account before drafting. #44 adds a signed-in Apple reminder preview. Codex should next verify the provider return in an authorized test build and rehearse both drafts on devices. Review [the evidence and remaining limits](verification-2026-12-21.md) before using older instructions.
+
 ## 20 December 2026 — source and database verification
 
 Run the read-only release check only against an authorized deployment. Integration CI must exercise the SQL regression fixture after the PR 35 schema is present. The malformed-response cases use mocks and the SQL tests use disposable databases. Independent acceptance of the final candidate and actual restore evidence remain separate.
