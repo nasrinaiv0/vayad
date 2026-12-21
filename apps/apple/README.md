@@ -1,6 +1,6 @@
 # Vayad for iPhone, iPad and Mac (SwiftUI)
 
-The SwiftUI workspace supports iOS and iPadOS 17+ and macOS 14+. Signed-in calculations use the shared Python API. A guest can try a temporary, in-memory estimate. Closing that draft discards it. No account, transmission or issuance is required for a guest estimate.
+The SwiftUI workspace supports iOS and iPadOS 17+ and macOS 14+. A verified account is required to create or edit drafts. The public welcome screen opens read-only templates, Help and policy documents. The signed-in editor uses the shared Python API for calculations.
 
 See the [mobile acceptance checklist](../../docs/vayad/native-acceptance.md) for simulator tests, manifest assumptions and release evidence.
 

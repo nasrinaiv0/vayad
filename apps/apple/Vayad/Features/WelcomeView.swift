@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// A guest never mounts the authenticated workspace, even on a shared device.
+/// Public previews and documents never create a draft. AccountGate owns the editor.
 struct WelcomeView: View {
     @Environment(NativeAccount.self) private var account
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.colorScheme) private var scheme
-    @State private var route: GuestStart?
+    @State private var previewingTemplates = false
     @State private var reader: PolicyDraftView.Document?
     @State private var signingIn = false
 
@@ -56,17 +56,14 @@ struct WelcomeView: View {
                             }
                             .frame(maxWidth: .infinity)
                             VStack(spacing: 12) {
-                                Text("Try a draft without an account.")
-                                    .foregroundStyle(.secondary).font(.callout).multilineTextAlignment(.center)
-                                Button { route = .draft } label: {
-                                    Text("Create an invoice").frame(maxWidth: .infinity)
+                                Button { signingIn = true } label: {
+                                    Text("Sign in").frame(maxWidth: .infinity)
                                 }.buttonStyle(VayadActionStyle(primary: true))
-                                Button { route = .templates } label: {
+                                Button { previewingTemplates = true } label: {
                                     Text("Browse templates").frame(maxWidth: .infinity)
                                 }.buttonStyle(VayadActionStyle())
-                                Button("Sign in") { signingIn = true }
-                                    .buttonStyle(.plain)
-                                    .font(.headline).frame(minHeight: 44)
+                                Text("Sign in to create an invoice.")
+                                    .foregroundStyle(.secondary).font(.callout).multilineTextAlignment(.center)
                             }
                             .frame(maxWidth: 400)
                         }
@@ -87,7 +84,22 @@ struct WelcomeView: View {
                 RadialGradient(colors: [Color.yellow.opacity(scheme == .dark ? 0.12 : 0.19), .clear],
                                center: .center, startRadius: 8, endRadius: 330).ignoresSafeArea()
             }
-            .sheet(item: $route) { GuestWorkspace(start: $0) }
+            .sheet(isPresented: $previewingTemplates) {
+                NavigationStack {
+                    TemplatesView(onOpenDraft: {
+                        previewingTemplates = false
+                        signingIn = true
+                    })
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { previewingTemplates = false }
+                        }
+                    }
+                }
+                #if os(macOS)
+                .frame(minWidth: 520, minHeight: 560)
+                #endif
+            }
             .sheet(item: $reader) { document in
                 NavigationStack {
                     PolicyDraftView(document: document)
@@ -106,134 +118,6 @@ struct WelcomeView: View {
         ForEach([PolicyDraftView.Document.terms, .privacy, .retention]) { document in
             Button(document.title) { reader = document }
                 .buttonStyle(.plain).font(.footnote).foregroundStyle(.secondary).frame(minHeight: 44)
-        }
-    }
-}
-
-enum GuestStart: String, Identifiable {
-    case draft, templates
-    var id: String { rawValue }
-}
-
-private struct GuestWorkspace: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var editing: Bool
-    @State private var confirm = false
-    @State private var client = ""
-    @State private var sender = ""
-    @State private var currency = "PHP"
-    @State private var days = 30
-    @State private var lines = [GuestLine()]
-
-    init(start: GuestStart) { _editing = State(initialValue: start == .draft) }
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if editing {
-                    Form {
-                        Section {
-                            TextField("Your business", text: $sender)
-                            TextField("Client", text: $client)
-                            Picker("Currency", selection: $currency) {
-                                ForEach(LocalCurrency.available) { entry in
-                                    Text("\(entry.code) · \(entry.name)").tag(entry.code)
-                                }
-                            }
-                            Picker("Payment terms", selection: $days) {
-                                ForEach([0, 7, 14, 30, 60], id: \.self) { days in
-                                    Text(days == 0 ? "Due on receipt" : "\(days) days").tag(days)
-                                }
-                            }
-                        } header: {
-                            Text("Standard · Local draft")
-                        } footer: {
-                            Text("This draft stays in memory until you leave local mode or close the app. Changing currency does not convert prices.")
-                        }
-                        ForEach($lines) { $line in
-                            GuestItem(line: $line, canRemove: lines.count > 1) {
-                                let id = line.id
-                                lines.removeAll { $0.id == id }
-                            }
-                        }
-                        if lines.count < 100 {
-                            Button("Add item", systemImage: "plus") { lines.append(GuestLine()) }
-                        }
-                        Section {
-                            if let unit = LocalCurrency.available.first(where: { $0.code == currency }),
-                               let result = GuestEstimate(lines: lines, digits: unit.digits) {
-                                LabeledContent("Subtotal", value: unit.format(result.subtotal))
-                                LabeledContent("Discount", value: unit.format(result.discount))
-                                LabeledContent("Tax", value: unit.format(result.tax))
-                                LabeledContent("Total · \(currency)", value: unit.format(result.total)).font(.headline)
-                            } else {
-                                Text("Add an item, quantity and price. Check currency precision, tax and discounts.")
-                                    .foregroundStyle(.secondary)
-                            }
-                        } header: {
-                            Text("Estimate")
-                        } footer: {
-                            Text("For review only. Nothing is issued, sent or scheduled.")
-                        }
-                    }
-                    .formStyle(.grouped)
-                    .navigationTitle("Create an invoice")
-                } else {
-                    TemplatesView(onOpenDraft: { editing = true })
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(editing ? "Leave" : "Done") {
-                        if editing { confirm = true } else { dismiss() }
-                    }
-                }
-            }
-        }
-        .id(editing)
-        .interactiveDismissDisabled(editing)
-        .confirmationDialog("Discard this local draft?", isPresented: $confirm, titleVisibility: .visible) {
-            Button("Discard draft", role: .destructive) { dismiss() }
-            Button("Keep editing", role: .cancel) {}
-        } message: {
-            Text("This session has no saved copy.")
-        }
-        #if os(macOS)
-        .frame(minWidth: 520, minHeight: 560)
-        #endif
-    }
-}
-
-private struct GuestItem: View {
-    @Binding var line: GuestLine
-    let canRemove: Bool
-    let remove: () -> Void
-
-    var body: some View {
-        Section {
-            TextField("Item or service", text: $line.item)
-            number("Quantity", value: $line.quantity)
-            number("Unit price", value: $line.rate)
-            DisclosureGroup("Discount and tax") {
-                Toggle("Fixed discount", isOn: $line.fixedDiscount)
-                number(line.fixedDiscount ? "Discount amount" : "Discount (%)", value: $line.discount)
-                number("Tax (%)", value: $line.tax)
-                Toggle("Tax included in price", isOn: $line.inclusive)
-            }
-            if canRemove { Button("Remove item", role: .destructive, action: remove) }
-        } header: { Text("Line item") }
-    }
-
-    private func number(_ title: String, value: Binding<String>) -> some View {
-        LabeledContent(title) {
-            TextField(title, text: Binding(get: { value.wrappedValue }, set: {
-                value.wrappedValue = String($0.prefix(32)).replacingOccurrences(of: Locale.current.decimalSeparator ?? ".", with: ".")
-            }))
-            .multilineTextAlignment(.trailing)
-            .monospacedDigit()
-            #if os(iOS)
-            .keyboardType(.decimalPad)
-            #endif
         }
     }
 }

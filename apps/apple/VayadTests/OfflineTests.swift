@@ -25,38 +25,24 @@ final class OfflineTests: XCTestCase {
         XCTAssertEqual(catalog.count, 165)
         XCTAssertEqual(Set(catalog.map(\.code)).count, catalog.count)
         XCTAssertNil(catalog.first(where: { $0.code == "XXX" }))
-        for currency in catalog {
-            let digits = currency.digits
-            let unit = digits == 0 ? "1" : "0." + String(repeating: "0", count: digits - 1) + "1"
-            let line = GuestLine(item: "Half", quantity: "0.5", rate: unit)
-            let estimate = try XCTUnwrap(GuestEstimate(lines: [line, line], digits: digits))
-            XCTAssertEqual(estimate.total, (Decimal(string: unit) ?? 0) * 2, currency.code)
-        }
+        let digits = Dictionary(uniqueKeysWithValues: catalog.map { ($0.code, $0.digits) })
+        XCTAssertEqual(digits["JPY"], 0)
+        XCTAssertEqual(digits["PHP"], 2)
+        XCTAssertEqual(digits["KWD"], 3)
     }
 
-    func testLocalTaxAndDiscountAreRoundedPerLine() throws {
-        let line = GuestLine(item: "Design", quantity: "2.5", rate: "3.33",
-                             discount: "10", tax: "12", inclusive: true)
-        let result = try XCTUnwrap(GuestEstimate(lines: [line], digits: 2))
-        XCTAssertEqual(result.subtotal, Decimal(string: "8.33"))
-        XCTAssertEqual(result.discount, Decimal(string: "0.83"))
-        XCTAssertEqual(result.tax, Decimal(string: "0.80"))
-        XCTAssertEqual(result.total, Decimal(string: "7.50"))
-        var fixed = line
-        fixed.fixedDiscount = true
-        fixed.discount = "0.02"
-        fixed.inclusive = false
-        XCTAssertEqual(GuestEstimate(lines: [fixed], digits: 2)?.total, Decimal(string: "9.31"))
-    }
-
-    func testUnsuitableInputsHaveNoEstimate() {
-        for bad in ["1.1", "1000000000", "1e6", "12\n", "-1", "1.0001", "0.5x", "3,000"] {
-            XCTAssertNil(GuestEstimate(lines: [GuestLine(item: "Rate", rate: bad)], digits: 0), bad)
-        }
-        XCTAssertNil(GuestEstimate(lines: [GuestLine(item: " ", rate: "1")], digits: 2))
-        XCTAssertNil(GuestEstimate(lines: [GuestLine(item: "A", quantity: "0", rate: "3")], digits: 2))
-        XCTAssertNil(GuestEstimate(lines: [GuestLine(item: "A", rate: "1", discount: "110")], digits: 2))
-        XCTAssertNil(GuestEstimate(lines: [GuestLine(item: "A", quantity: "999999", rate: "999999999")], digits: 2))
-        XCTAssertNil(GuestEstimate(lines: [], digits: 2))
+    @MainActor func testNoDraftBeforeSignInOrDuringDeletion() {
+        let account = NativeAccount()
+        XCTAssertNil(account.draft)
+        XCTAssertNil(account.grant)
+        account.startDeletion()
+        XCTAssertTrue(account.deletionOnly)
+        XCTAssertNil(account.draft)
+        XCTAssertNil(account.grant)
+        account.logout()
+        XCTAssertFalse(account.deletionOnly)
+        XCTAssertNil(account.draft)
+        XCTAssertNil(account.grant)
+        XCTAssertTrue(account.contacts.isEmpty)
     }
 }

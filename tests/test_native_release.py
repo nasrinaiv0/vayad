@@ -17,6 +17,20 @@ ID = "com.nasrinai.vayad"
 
 
 class NativeReleaseTests(unittest.TestCase):
+    def test_apple_welcome_cannot_start_a_draft(self):
+        apple = APPS / "apple/Vayad"
+        welcome = (apple / "Features/WelcomeView.swift").read_text()
+        self.assertNotRegex(welcome, r'GuestWorkspace|GuestLine|EditorView\(|DraftStore\(|TextField\(')
+        self.assertIn("Sign in to create an invoice", welcome)
+        self.assertIn("Browse templates", welcome)
+        templates = (apple / "Features/TemplatesView.swift").read_text()
+        self.assertIn("Sign in to use Standard", templates)
+        self.assertNotIn("temporary draft", templates)
+        app = (apple / "VayadApp.swift").read_text()
+        self.assertIn("if let grant = account.grant, let draft = account.draft", app)
+        self.assertEqual(app.count("AccountGate {"), 2)
+        self.assertFalse((apple / "Core/GuestEstimate.swift").exists())
+
     def test_simulators_stay_on_selected_sdk_with_device_specific_runtimes(self):
         def device(name, udid, available=True):
             return {"name": name, "udid": udid, "isAvailable": available}
