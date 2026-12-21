@@ -58,6 +58,7 @@ test('a slow app launch shows the same readable brand before and after React sta
   const startup = page.locator('.boot');
   try {
     await expect(startup.locator('.boot-logo')).toBeInViewport({ratio: 1});
+    await expect(startup.locator('.boot-logo')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
     await expect(startup.locator('strong')).toHaveText('Vayad');
     const initial = await startup.locator('.boot-track').boundingBox();
     const ready = page.waitForRequest('**/api/v1/capabilities');

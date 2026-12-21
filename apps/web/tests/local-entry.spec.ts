@@ -22,7 +22,12 @@ test('the welcome illustration uses an empty invoice and the printed plane in bo
     await page.emulateMedia({colorScheme});
     await expect(paper.locator('svg.brand-mark path').first()).toHaveCSS('fill', 'rgb(209, 185, 57)');
     await expect(paper.locator('svg.brand-mark path').last()).toHaveCSS('fill', 'rgb(0, 0, 0)');
-    await expect(page.locator('.welcome-brand svg.brand-mark path').last())
+    const mark = page.locator('.welcome-brand svg.brand-mark');
+    await expect(mark).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(mark).toHaveCSS('box-shadow','none');
+    await expect(mark.locator('rect')).toHaveCount(0);
+    await expect(mark.locator('path').first()).toHaveCSS('fill', 'rgb(209, 185, 57)');
+    await expect(mark.locator('path').last())
       .toHaveCSS('fill', colorScheme === 'dark' ? 'rgb(246, 247, 250)' : 'rgb(0, 0, 0)');
   }
 });

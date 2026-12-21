@@ -1,3 +1,4 @@
+import {PLANE, PLANE_VIEWBOX} from '../apps/web/src/components/ui/brandPlane.ts';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import type {Plugin} from 'vite';
@@ -61,7 +62,11 @@ function render([path,id]:typeof pages[number]) {
         <h1 class="reader-title">${title}</h1>
         <span class="reader-note">${help?'Quick answers about drafts, reminders and your data.':policy?'Draft for review':'What to save and how to make a request.'}</span>
       </div>
-      ${help?'':'<span class="reader-brand" aria-hidden="true"><picture><source media="(prefers-color-scheme: dark)" srcset="/logo/vayad-dark.svg"><img src="/vayad-dispatch.svg?v=2" width="34" height="34" alt=""></picture>Vayad</span>'}
+      ${help?'':`<span class="reader-brand" aria-hidden="true">
+        <svg viewBox="${PLANE_VIEWBOX}" width="34" height="34" focusable="false">
+          <path transform="translate(13 10)" fill="#d1b939" d="${PLANE}"/>
+          <path transform="translate(3 1)" fill="currentColor" d="${PLANE}"/>
+        </svg>Vayad</span>`}
     </div>
     ${policy?`<nav class="reader-tabs" aria-label="Policy documents">${links.slice(0,3).join('')}</nav>
     <details class="reader-index"><summary>On this page</summary><ol>${index}</ol></details>`:''}

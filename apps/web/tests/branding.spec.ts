@@ -6,8 +6,9 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('/#signin');
     const logo = page.locator('.access-brand svg.brand-mark');
     await expect(logo).toBeVisible();
-    await expect(logo).toHaveAttribute('viewBox', '5 2 104 104');
-    await expect(logo).toHaveCSS('background-color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(27, 27, 29)');
+    await expect(logo).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(logo).toHaveAttribute('viewBox', '12 9 90 90');
+    await expect(logo.locator('rect')).toHaveCount(0);
     await expect(logo.locator('path').first()).toHaveCSS('fill', 'rgb(209, 185, 57)');
     await expect(logo.locator('path').last()).toHaveCSS('fill', theme === 'light' ? 'rgb(0, 0, 0)' : 'rgb(246, 247, 250)');
     const icon = await page.locator('link[rel=icon][type="image/svg+xml"]').getAttribute('href');
@@ -67,11 +68,14 @@ async function expectLoaded(image: import('@playwright/test').Locator) {
   await expect.poll(() => image.evaluate(el => el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0), {timeout: 5000}).toBe(true);
 }
 
-test('the assistant shows the fox artwork and the account panel shows the app icon', async ({page}) => {
+test('the assistant shows the fox artwork and the account panel uses the standalone plane', async ({page}) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto('/');
   await page.getByLabel('Ask AI or create an invoice').fill('hello');
-  await page.getByRole('button', {name: 'Send'}).click();
+  const send = page.getByRole('button', {name: 'Send'});
+  await expect(send.locator('svg')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(send).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await send.click();
   await expectLoaded(page.getByRole('dialog').getByRole('img', {name: 'Aries, a red fox in a yellow and black hoodie', exact: true}));
   await page.keyboard.press('Escape');
   await page.getByRole('button', {name: /Switch account/}).click();
@@ -82,7 +86,7 @@ test('the assistant shows the fox artwork and the account panel shows the app ic
 });
 
 test('the header logo has no circle behind it and no border', async ({page}) => {
-  // Without sample data the guest workspace shows the Vayad mark in the profile button, as in production.
+  // A workspace without an avatar falls back to the plane.
   await page.route('**/api/v1/demo/workspace', route => route.fulfill({status: 404, body: '{}'}));
   await page.goto('/#home');
   const avatar = page.locator('.profile-avatar.brand');

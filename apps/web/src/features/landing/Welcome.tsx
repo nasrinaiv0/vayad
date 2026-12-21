@@ -47,7 +47,7 @@ export function Welcome() {
     <div className="welcome-light" aria-hidden="true"/>
     <div className="welcome-frame">
       <div className="welcome-top">
-        <div className="welcome-brand"><BrandMark tile size={40}/>Vayad</div>
+        <div className="welcome-brand"><BrandMark size={40}/>Vayad</div>
       </div>
       <h1 className="welcome-title">Invoicing,<br/> minus the <span>fuss.<svg viewBox="0 0 160 18" aria-hidden="true">
         <path pathLength="1" d="M4 14Q61 0 155 10" stroke="currentColor" strokeWidth="7" strokeLinecap="round" fill="none"/>

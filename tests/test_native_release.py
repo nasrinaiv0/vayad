@@ -17,6 +17,14 @@ ID = "com.nasrinai.vayad"
 
 
 class NativeReleaseTests(unittest.TestCase):
+    def test_in_app_mark_has_two_folds_and_no_background(self):
+        mark = (APPS / "apple/Vayad/Shared/VayadMark.swift").read_text()
+        self.assertIn("Fold(dx: 13, dy: 10)", mark)
+        self.assertIn("Fold(dx: 3, dy: 1)", mark)
+        self.assertIn("209/255", mark)
+        self.assertNotRegex(mark, r"Rectangle|\.background|var tile")
+        self.assertNotIn("brand-tile", (APPS.parent / "index.html").read_text())
+
     def test_apple_welcome_cannot_start_a_draft(self):
         apple = APPS / "apple/Vayad"
         welcome = (apple / "Features/WelcomeView.swift").read_text()

@@ -49,7 +49,7 @@ struct FoxChase: View {
                     .frame(width:side, height:side)
                     .position(x:size.width / 2, y:size.height - side / 2)
             }
-            VayadMark(tile: false)
+            VayadMark()
                 .frame(width:side * 0.31, height:side * 0.31)
                 .shadow(color:.orange.opacity(0.7), radius:2, y:1)
                 .rotationEffect(.degrees(Double(angle)))

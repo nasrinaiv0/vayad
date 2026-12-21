@@ -16,6 +16,13 @@ test('public policies, deletion and support work without script, provider, login
     await expect(page.locator('main')).toContainText('NasrinAI');
     await expect(page.locator('a[href="mailto:support@nasrinai.com"]').first()).toBeVisible();
     await expect(page.locator('script')).toHaveCount(0);
+    if(path!=='support') {
+      const mark=page.locator('.reader-brand svg');
+      await expect(mark).toBeVisible();
+      await expect(mark).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+      await expect(mark.locator('rect')).toHaveCount(0);
+      await expect(mark.locator('path').first()).toHaveCSS('fill', 'rgb(209, 185, 57)');
+    }
     if(path==='delete-account'){
       await expect(page.locator('a[href="/#settings/delete"]')).toBeVisible();
       await expect(page.locator('a[href="/#local/settings/data"]')).toBeVisible();

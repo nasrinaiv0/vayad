@@ -27,7 +27,7 @@ function SignInPage() {
     <section className="access-main">
       <div className="access-panel">
         <button className="access-brand" type="button" aria-label="Vayad home" disabled={busy}
-          onClick={() => navigate({view:'start'})}><BrandMark tile size={36}/>Vayad</button>
+          onClick={() => navigate({view:'start'})}><BrandMark size={36}/>Vayad</button>
         <div className="access-art" aria-hidden="true">
           <div className="access-sky">
             <svg className="access-flight" viewBox="0 0 400 340" fill="none">

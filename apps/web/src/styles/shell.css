@@ -122,12 +122,12 @@
 }
 /* 40px discs in the compact pill; the tap area stays 44px. */
 .composer-plus::after, .composer-round::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; }
-.composer-plus:hover, .composer-round:hover:not(:disabled) { background: var(--surface-3); }
+.composer-plus:hover, .composer-round:not(.composer-send):hover:not(:disabled) { background: var(--surface-3); }
 .composer-plus:active, .composer-round:active:not(:disabled) { transform: scale(.88); }
 .composer-plus .soft-icon { transition: transform var(--dur-slow) var(--ease-spring); }
 .composer-plus[aria-expanded='true'] .soft-icon { transform: rotate(45deg); }
-.composer-send { background: var(--accent); color: var(--on-accent); animation: send-ready var(--dur-slow) var(--ease-spring); }
-.composer-send:hover { background: var(--accent-press) !important; }
+.composer-send { background: transparent; animation: send-ready var(--dur-slow) var(--ease-spring); }
+.composer-send:hover:not(:active) { transform: translate(1px,-1px); }
 @keyframes send-ready { from { transform: scale(.88); opacity: .4; } }
 
 .composer.expanded {

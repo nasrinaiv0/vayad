@@ -13,7 +13,7 @@ export function ReadingTitle({title, help = false}: {title: string; help?: boole
       <span className="reader-note">{help ? 'Quick answers about drafts, reminders and your data.' : 'Draft for review'}</span>
     </div>
     {!help && <span className="reader-brand" aria-hidden="true">
-      <BrandMark tile size={34}/>Vayad
+      <BrandMark size={34}/>Vayad
     </span>}
   </div>;
 }

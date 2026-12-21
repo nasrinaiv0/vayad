@@ -3,16 +3,9 @@ import SwiftUI
 /// The dispatch mark follows the two original paths in public/vayad-dispatch.svg.
 struct VayadMark: View {
     @Environment(\.colorScheme) private var scheme
-    var tile = true
     var body: some View {
         let dark = scheme == .dark
         ZStack {
-            if tile {
-                GeometryReader { bounds in
-                    RoundedRectangle(cornerRadius: bounds.size.width * 24 / 104)
-                        .fill(dark ? Color(red: 27/255, green: 27/255, blue: 29/255) : .white)
-                }
-            }
             Fold(dx: 13, dy: 10).fill(Color(red: 209/255, green: 185/255, blue: 57/255))
             Fold(dx: 3, dy: 1).fill(dark ? Color(red: 246/255, green: 247/255, blue: 250/255) : .black)
         }
@@ -25,8 +18,8 @@ struct VayadMark: View {
         let dy: CGFloat
         func path(in rect: CGRect) -> Path {
             func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-                CGPoint(x: rect.minX + (x + dx - 5) * rect.width / 104,
-                        y: rect.minY + (y + dy - 2) * rect.height / 104)
+                CGPoint(x: rect.minX + (x + dx - 12) * rect.width / 90,
+                        y: rect.minY + (y + dy - 9) * rect.height / 90)
             }
             var path = Path()
             path.move(to: p(16,38))
