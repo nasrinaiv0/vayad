@@ -63,7 +63,7 @@
 }
 .welcome-action:active { transform: scale(.975); }
 
-/* One scale for type and art on the fictional sheet, independent of user text size. */
+/* One scale for type and art on the blank sheet, independent of user text size. */
 .welcome-scene {
   --lap: 10s;
   container-type: inline-size; position: relative; isolation: isolate; pointer-events: none;
@@ -88,19 +88,24 @@
   color: #191917; transform: rotate(5deg); font: 580 2.36cqi/1.35 'Nunito Variable',sans-serif;
   font-variant-numeric: tabular-nums; letter-spacing: -.018em;
 }
-.sample-row { display: flex; align-items: center; justify-content: space-between; gap: 1cqi; }
-.sample-studio { display: flex; align-items: center; gap: .65cqi; letter-spacing: -.04em; }
-.sample-studio i { width: 3.1cqi; aspect-ratio: 1; border-radius: 50% 50% 0; background: #21221f; transform: rotate(-45deg); }
-.sample-draft { padding: .5cqi 1.35cqi; background: #f1f0eb; border-radius: 99px; font-size: 1.8cqi; }
-.sample-name { margin-block: 3.3cqi 2.2cqi; color: #656460; }
-.sample-name b { font-size: 5.45cqi; line-height: 1.08; color: #191917; letter-spacing: -.05em; }
-.sample-to > div { display: grid; }
-.sample-to > div + div { text-align: right; }
-.sample-row small { color: #716e68; font-size: 1.98cqi; }
-.sample-label { margin-top: 3.4cqi; padding-bottom: 1cqi; }
-.sample-line { padding: 1.5cqi 0; background: linear-gradient(#ebeae6,#ebeae6) 0 0 / 100% .16cqi no-repeat; }
-.sample-total { margin-top: 1.2cqi; padding: 1.6cqi 2cqi; border-radius: 1.15cqi; font-size: 2.85cqi; background: #fff2ae; }
-.sample-signature { display: block; width: 15cqi; margin: 3.1cqi 0 0 auto; color: #363431; }
+.welcome-sheet :is(.paper-heading, .paper-details, .paper-labels, .paper-item, .paper-total) {
+  display: flex; align-items: center; justify-content: space-between;
+}
+.paper-heading { font-size: 6.3cqi; line-height: 1.1; letter-spacing: -.055em; }
+.paper-heading svg { --brand-wing: #000; width: 7.8cqi; height: auto; }
+.paper-details, .paper-labels { color: #625f58; font-size: 2.45cqi; margin-top: 4.2cqi; }
+.paper-details > div + div { text-align: right; }
+.welcome-sheet i { display: block; width: 17cqi; height: 1.48cqi; border-radius: 99px; background: #deddd8; }
+.paper-details i { margin-top: 1.1cqi; }
+.paper-details > div:last-child i { width: 11cqi; }
+.paper-labels { padding-bottom: 1cqi; }
+.paper-item { padding: 2cqi 0; background: linear-gradient(#ebeae6,#ebeae6) 0 0 / 100% .16cqi no-repeat; }
+.paper-item i:first-child { width: 23cqi; }
+.paper-item + .paper-item i:first-child { width: 15cqi; }
+.paper-item i:last-child { width: 9cqi; }
+.paper-total { margin-top: 1.2cqi; padding: 1.6cqi 2cqi; border-radius: 1.15cqi; font-size: 3cqi; background: #fff2ae; }
+.paper-total i { width: 12cqi; background: #ad8b25; }
+.paper-signature { display: block; width: 15cqi; margin: 3.1cqi 0 0 auto; color: #363431; }
 .welcome-fox {
   position: absolute; left: 4%; bottom: 4%; width: 28%; height: auto;
   filter: drop-shadow(0 1.4cqi 1.2cqi #4d2d122b); transform-origin: center bottom;
@@ -173,8 +178,8 @@
     & .welcome-sparks path { animation: welcome-spark 3.6s ease-in-out infinite; }
     & .welcome-sparks path:nth-child(2) { animation-delay: -2.3s; }
     & .welcome-sparks path:last-child { animation-delay: -1.4s; }
-    & .sample-signature path, & .welcome-title path { stroke-dasharray: 1; animation: welcome-write var(--lap,10s) ease-in-out infinite; }
-    & .sample-signature path { animation-delay: -7s; }
+    & .paper-signature path, & .welcome-title path { stroke-dasharray: 1; animation: welcome-write var(--lap,10s) ease-in-out infinite; }
+    & .paper-signature path { animation-delay: -7s; }
   }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {

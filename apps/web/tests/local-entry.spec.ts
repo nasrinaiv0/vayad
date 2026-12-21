@@ -10,6 +10,22 @@ const arrive = async (page: Page) => {
   await page.evaluate(() => document.fonts.ready);
 };
 
+test('the welcome illustration uses an empty invoice and the printed plane in both themes', async ({page}) => {
+  await arrive(page);
+  const paper = page.locator('.welcome-sheet');
+  await expect(paper).toBeVisible();
+  expect(await paper.innerText()).not.toMatch(/\d|[₱$€£]|studio|coffee|sample|demo/i);
+  await expect(paper).toContainText('Invoice');
+  await expect(paper).toContainText('Total');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({colorScheme});
+    await expect(paper.locator('svg.brand-mark path').first()).toHaveCSS('fill', 'rgb(209, 185, 57)');
+    await expect(paper.locator('svg.brand-mark path').last()).toHaveCSS('fill', 'rgb(0, 0, 0)');
+    await expect(page.locator('.welcome-brand svg.brand-mark path').last())
+      .toHaveCSS('fill', colorScheme === 'dark' ? 'rgb(246, 247, 250)' : 'rgb(0, 0, 0)');
+  }
+});
+
 test('local draft survives reload and browser back, with no private, fixture or provider access',async ({page})=>{
   const unexpected:string[]=[];
   page.on('request',req=>{
