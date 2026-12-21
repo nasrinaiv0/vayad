@@ -144,6 +144,10 @@ for(const offline of [false,true]) {
     await action(page,'Browse templates').click();
     await expect(page.getByRole('heading',{name:'Templates',exact:true})).toBeVisible();
     await expect(page.locator('.bottom,.app-header,.bill-to,.designs-plan')).toHaveCount(0);
+    const back=action(page,'Back to Vayad');
+    await expect(back).toHaveCSS('border-top-width','0px');
+    await expect(back).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    expect(await back.evaluate(el=>el.clientHeight)).toBeGreaterThanOrEqual(44);
     if(offline)await expect(page.getByText('Premium previews are unavailable.')).toBeVisible();
     else {
       const locked=page.locator('.design-tile[data-locked=true]').first();
