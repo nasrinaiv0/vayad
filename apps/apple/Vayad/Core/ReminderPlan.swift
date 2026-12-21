@@ -31,11 +31,15 @@ struct ReminderTrial: Equatable, Sendable {
                 return nil
             }
         }
-        guard var units = Money.decimal(string: canonical), units > 0 else { return nil }
-        for _ in 0..<digits { units *= 10 }
-        guard units <= 1_000_000_000_000_000 else { return nil }
-        let minor = NSDecimalNumber(decimal: units).intValue
-        guard Decimal(minor) == units else { return nil }
+        // Assemble the minor units directly. A two-decimal money parser loses
+        // the smallest valid balance for three- and four-place currencies.
+        let parts = canonical.split(separator:".", omittingEmptySubsequences:false)
+        guard (1...2).contains(parts.count), (1...16).contains(parts[0].count),
+              parts.count == 1 || !parts[1].isEmpty else { return nil }
+        let fraction = parts.count == 2 ? String(parts[1]) : ""
+        guard fraction.count <= digits else { return nil }
+        let padded = String(parts[0]) + fraction + String(repeating:"0", count:digits - fraction.count)
+        guard let minor = Int(padded), (1...1_000_000_000_000_000).contains(minor) else { return nil }
         balance = minor
     }
 

@@ -4,6 +4,7 @@ From the repository root with Swift installed, run
     uv run --locked python -m tools.verify_apple_reminders
 """
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -23,10 +24,17 @@ def verify(directory: Path) -> None:
         source = client.read_text(encoding="utf-8")
         client = directory / client.name
         client.write_text("import FoundationNetworking\n" + source, encoding="utf-8")
+    # The account branch uses the bundled currency catalog. Keep the probe
+    # runnable on the original four-currency base and on the integrated app.
+    references = CORE / "OfflineReferences.swift"
+    resources: list[Path] = []
+    if references.is_file():
+        resources.append(references)
+        shutil.copyfile(APPLE.parents[1] / "contracts/markets/catalog.json", directory / "catalog.json")
     probe = directory / "reminder-check"
     subprocess.run(
         [
-            "swiftc", "-swift-version", "5", "-j", "2", "-o", probe, client,
+            "swiftc", "-swift-version", "5", "-j", "2", "-o", probe, client, *resources,
             CORE / "Models.swift", CORE / "Money.swift", CORE / "ReminderPlan.swift",
             APPLE / "scripts" / "ReminderCheck.swift",
         ],

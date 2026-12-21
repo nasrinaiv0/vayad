@@ -22,6 +22,8 @@ Before #36 follow-up commit, Codex on 812480a. Require the #35 verified export p
 
 For the signed-in Apple reminder preview, use the [PR #44 implementation and test guide](apple-reminders.md). The Xcode 27.2 type checks passed on `0aa2a47`. Preserve the newer account checks from #43 at integration. The next acceptance step is an interactive iPhone, iPad and Mac review.
 
+**21 December 2026 — Exact reminder balances.** Keep #44 separate from #43. Refresh both branch hashes before repeating the combined rehearsal. Exercise local balances with decimal comma, Arabic digits, zero-, three- and four-place currency scales. The four-currency base and the expanded #43 catalog must both pass. Owner approval is outstanding for all releases. No sending, merge or publication.
+
 Codex maintains this queue and the [work record](claude-completion-record.md) together. Local work on `codex/vayad-experience` starts from draft PR #26 at `3b2d189`. The first local revision is `58e515b`. Check the exact local commit and hosted status separately.
 
 | Area | Integration point | Acceptance |

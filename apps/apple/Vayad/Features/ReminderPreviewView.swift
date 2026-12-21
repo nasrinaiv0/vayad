@@ -107,7 +107,7 @@ private struct ReminderWorkspace: View {
             return NSDecimalNumber(decimal: Money.decimal(minor: balance, currency: source.currency)).stringValue
         }
         if case .ready(let totals) = draft.totals, totals.currency == source.currency,
-           let value = Money.decimal(string: totals.total), value > 0 { return totals.total }
+           ReminderTrial(.unpaid, amount:totals.total, currency:source.currency) != nil { return totals.total }
         return ""
     }
 

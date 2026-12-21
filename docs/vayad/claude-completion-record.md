@@ -259,6 +259,8 @@ public use of the private design references.
 
 **21 December update.** Codex added the [Apple reminder preview](apple-reminders.md) in #44. Local checks covered 26 portable Swift tests. [Xcode verification](https://github.com/nasrinaiv0/vayad/actions/runs/50864609024) passed the iOS Simulator and Mac type checks and 2,307 service comparisons on `0aa2a47`. Follow the guide for source review findings, pending platform checks and the exact command.
 
+**21 December 2026 — Exact reminder balances.** Codex found nine failing currencies when testing #44 with the new #43 currency catalog. ReminderTrial now derives integer minor units from localized decimal digits, without rounding or grouping. The checked draft balance and the scenario sheet use the same conversion. The command-line probe includes the bundled catalog when present. Standalone and combined portable runs each passed 14 tests and 2,307 Swift/Python scheduler comparisons, including missed runs. The independent accounting_review session also compared 825 Python totals with the updated Apple sources. CI and final independent release review remain separate.
+
 The active contract is **Home → Invoices → Templates → Automation → Clients**.
 The existing Claude Opus code remains the UI baseline. Implement five-tab alignment,
 direct and legacy Settings routing, and the existing Automation Studio integration

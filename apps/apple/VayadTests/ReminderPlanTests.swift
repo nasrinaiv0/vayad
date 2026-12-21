@@ -69,6 +69,18 @@ final class ReminderPlanTests: XCTestCase {
         XCTAssertNil(ReminderTrial(.unpaid, amount: "1", currency: "XXX"))
     }
 
+    func testPreviewBalancesUseTheCurrencyScaleAndBoundedMinorUnits() {
+        for (currency, digits) in Money.minorDigits {
+            let smallest = digits == 0 ? "1" : "0." + String(repeating:"0", count:digits - 1) + "1"
+            XCTAssertEqual(ReminderTrial(.unpaid, amount:smallest, currency:currency)?.balance, 1, currency)
+            XCTAssertNil(ReminderTrial(.unpaid, amount:smallest + (digits == 0 ? ".0" : "0"), currency:currency))
+        }
+        for invalid in ["1.", ".2", "1.0.0", "1.2\n", "1.000", "01\u{200B}", "+2", "0.00", "10000000000000.01"] {
+            XCTAssertNil(ReminderTrial(.unpaid, amount:invalid, currency:"PHP"), invalid)
+        }
+        XCTAssertEqual(ReminderTrial(.unpaid, amount:"10000000000000.00", currency:"PHP")?.balance, 1_000_000_000_000_000)
+    }
+
     func testLocalBalancesKeepExactMinorUnitsAndRejectGrouping() throws {
         let fr = Locale(identifier: "fr_FR")
         let us = Locale(identifier: "en_US")
