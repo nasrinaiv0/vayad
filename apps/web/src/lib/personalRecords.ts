@@ -1,5 +1,5 @@
 import type {components} from '../schema';
-import {workspace} from '../utils/supabase/client';
+import {validSession, workspace} from '../utils/supabase/client';
 import {ApiError, isObject, privateJson, type Guard} from './api';
 
 export async function assertPersonalSession(owner: string, signal: AbortSignal): Promise<string> {
@@ -7,7 +7,7 @@ export async function assertPersonalSession(owner: string, signal: AbortSignal):
   const session = await workspace?.auth.getSession();
   signal.throwIfAborted();
   const current = session?.data.session;
-  if (session?.error || current?.user.id !== owner || !current.access_token) {
+  if (session?.error || !validSession(current,owner)) {
     throw new ApiError('Sign in again to access your personal workspace.', 401);
   }
   return current.access_token;

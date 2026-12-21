@@ -1,3 +1,5 @@
+import {Dialog} from '../../components/ui/Dialog';
+import {resetSavedSignIn, useVaultBlocked} from '../../utils/android';
 import {FoxChase} from '../../components/ui/FoxChase';
 import {use, useLayoutEffect, useState} from 'react';
 import {BrandMark} from '../../components/ui/BrandMark';
@@ -14,6 +16,7 @@ export function Landing({signIn = false}: {signIn?: boolean}) {
 }
 
 function SignInPage() {
+  const vaultBlocked = useVaultBlocked();
   const deleting = location.hash === '#settings/delete';
   const [busy, setBusy] = useState(false);
   // The auth gate already waits for this single startup promise. Include
@@ -40,7 +43,7 @@ function SignInPage() {
         <div className="access-form">
           <h1>{deleting ? 'Verify your account' : 'Sign in to Vayad'}</h1>
           {notice && <p role="alert" className="access-notice">{notice}</p>}
-          {privateStorageConfigured ? <SignInForm busy={busy} setBusy={active => { if (active) setNotice(''); setBusy(active); }} existingOnly={deleting}
+          {vaultBlocked ? <StorageRecovery/> : privateStorageConfigured ? <SignInForm busy={busy} setBusy={active => { if (active) setNotice(''); setBusy(active); }} existingOnly={deleting}
             onExit={() => navigate(deleting ? {view:'settings',section:'delete'} : {view:'home'}, {replace:true})} onBack={null}/>
             : <>
               <p role="status">Sign-in is unavailable. Your invoices stay locked until we can verify your account.</p>
@@ -51,4 +54,35 @@ function SignInPage() {
       </div>
     </section>
   </div>;
+}
+
+function StorageRecovery() {
+  const [confirm,setConfirm] = useState(false);
+  const [resetting,setResetting] = useState(false);
+  const [failed,setFailed] = useState(false);
+  async function reset() {
+    setResetting(true);
+    try {
+      await resetSavedSignIn();
+      location.reload();
+    } catch {
+      setFailed(true);
+      setConfirm(false);
+      setResetting(false);
+    }
+  }
+  return <>
+    <p role="alert" className="access-notice">{failed
+      ? 'We couldn’t reset secure storage. Unlock your device and try again.'
+      : 'Vayad couldn’t open secure storage. Unlock your device and try again.'}</p>
+    <button type="button" className="button primary block" onClick={()=>location.reload()}>Try again</button>
+    <button type="button" className="button secondary block" onClick={()=>setConfirm(true)}>Reset saved sign-in</button>
+    <Dialog title="Reset saved sign-in?" open={confirm} busy={resetting} size="sm" onClose={()=>setConfirm(false)}
+      description="This removes the saved sign-in on this device. Your account stays intact. You’ll need a new email code.">
+      <div className="button-row stretch">
+        <button className="button secondary" type="button" disabled={resetting} onClick={()=>setConfirm(false)}>Cancel</button>
+        <button className="button danger" type="button" disabled={resetting} onClick={()=>void reset()}>Reset</button>
+      </div>
+    </Dialog>
+  </>;
 }

@@ -1,7 +1,7 @@
 import {android} from '../../utils/android';
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import type {AuthError, Session, User} from '@supabase/supabase-js';
-import {fixtureWorkspace, workspace} from '../../utils/supabase/client';
+import {fixtureWorkspace, sessionRecordPresent, validSession, workspace} from '../../utils/supabase/client';
 import {priceAtCurrencyPrecision, type Draft} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {isObject} from '../../lib/api';
@@ -22,6 +22,8 @@ function hasSecondFactor(session: Session): boolean {
 
 /** Never mount owner data from a cookie alone. Ignore late checks after logout or account changes. */
 export function useWorkspaceIdentity() {
+  const accepted = useRef<Session | null>(null);
+  const hasCurrentSession = useCallback((owner: string) => validSession(accepted.current, owner), []);
   const [session, setSession] = useState<Session | null>(null);
   const [resolved, setResolved] = useState(workspace === null);
   const [unavailable, setUnavailable] = useState(false);
@@ -29,12 +31,34 @@ export function useWorkspaceIdentity() {
     const client = workspace;
     if (!client) return;
     let generation = 0;
-    let verified: Session | null = null;
+    let expiry: number | undefined;
     function accept(next: Session | null) {
-      verified = next;
+      window.clearTimeout(expiry);
+      accepted.current = next;
       setSession(next);
       setResolved(true);
       setUnavailable(false);
+      if (next && !fixtureWorkspace) checkAccess();
+    }
+    function checkAccess() {
+      const verified = accepted.current;
+      if (!verified || fixtureWorkspace) return;
+      window.clearTimeout(expiry);
+      if (!sessionRecordPresent()) {
+        generation++;
+        history.replaceState(null, '', '/#signin');
+        accept(null);
+        return;
+      }
+      const remaining = (verified.expires_at ?? 0) * 1000 - Date.now();
+      if (!(remaining > 0)) {
+        // Preserve the draft while the provider retries a refresh. Only a newly
+        // verified, current session may reopen the editor.
+        accepted.current = null;
+        setUnavailable(true);
+        return;
+      }
+      expiry = window.setTimeout(checkAccess, Math.min(remaining, 2_147_483_647));
     }
     const subscription = client.auth.onAuthStateChange((event, next) => {
       const current = ++generation;
@@ -46,35 +70,50 @@ export function useWorkspaceIdentity() {
         return;
       }
       if (fixtureWorkspace) { accept(next); return; }
-      if (verified?.access_token === next.access_token && event === 'SIGNED_IN') {
+      const verified = accepted.current;
+      if (verified?.access_token === next.access_token && event === 'SIGNED_IN' && validSession(verified,next.user.id)) {
         accept(verified);
         return;
       }
-      if (verified?.user.id !== next.user.id) setResolved(false);
+      if (verified?.user.id !== next.user?.id) {
+        accepted.current = null;
+        setResolved(false);
+      }
       // Do not hold the Supabase auth callback lock during network I/O.
       void Promise.resolve().then(async () => {
         const {data, error} = await client.auth.getUser(next.access_token);
         if (generation !== current) return;
-        if (error || data.user.id !== next.user.id) {
+        if (error || !data.user || data.user.is_anonymous || data.user.id !== next.user?.id) {
           if (error && error.status !== 401 && error.status !== 403 && error.status !== 404) throw error;
           accept(null);
           await client.auth.signOut({scope:'local'});
           return;
         }
         accept({...next, user:data.user});
-      }).catch(() => { if (generation === current) setUnavailable(true); });
+      }).catch(() => {
+        if (generation !== current) return;
+        accepted.current = null;
+        setUnavailable(true);
+      });
     });
-    const restore = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); };
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); else checkAccess(); };
+    const events = ['focus', 'popstate', 'hashchange'];
+    for (const name of events) window.addEventListener(name,checkAccess);
+    document.addEventListener('visibilitychange',checkAccess);
     window.addEventListener('pageshow', restore);
     return () => {
       generation++;
+      accepted.current = null;
+      window.clearTimeout(expiry);
+      for (const name of events) window.removeEventListener(name,checkAccess);
+      document.removeEventListener('visibilitychange',checkAccess);
       subscription.data.subscription.unsubscribe();
       window.removeEventListener('pageshow', restore);
     };
   }, []);
   const user = session?.user ?? null;
   const challenge = session && user?.factors?.some(factor => factor.status === 'verified') && !hasSecondFactor(session);
-  return {user: challenge ? null : user, challengeFor: challenge ? session.user.id : null, resolved, unavailable};
+  return {hasCurrentSession, user: challenge ? null : user, challengeFor: challenge ? session.user.id : null, resolved, unavailable};
 }
 
 export const privateStorageConfigured = workspace !== null;

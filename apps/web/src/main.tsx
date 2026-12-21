@@ -14,6 +14,7 @@ import './styles/views.css';
 import './styles/motion.css';
 import {App} from './app/App';
 import {ToastProvider} from './components/ui/Toast';
+import {useVaultBlocked} from './utils/android';
 import {fixtureWorkspace} from './utils/supabase/client';
 import {Boot} from './features/intro/Intro';
 import {Landing} from './features/landing/Landing';
@@ -49,7 +50,10 @@ function AccountWorkspace({owner, user, identityResolved}: {owner: string; user:
 /** Remounts all private state when the signed-in account changes, so nothing leaks across accounts. */
 function Root() {
   useApplyPreferences();
-  const {user, challengeFor, resolved, unavailable} = useWorkspaceIdentity();
+  const identity = useWorkspaceIdentity();
+  const vaultBlocked = useVaultBlocked();
+  const {user, challengeFor, resolved, unavailable} = vaultBlocked
+    ? {user:null, challengeFor:null, resolved:true, unavailable:false} : identity;
   const hash = useHash();
   const legacy = isLocalHash(hash);
   // A signed-in visitor following public clearing instructions must not land in a
@@ -77,7 +81,7 @@ function Root() {
   const account = user?.id ?? challengeFor;
   // Passive effects run after the outgoing editor has flushed its pending writes.
   useEffect(() => {
-    if (!resolved) return;
+    if (!resolved || vaultBlocked) return;
     const old = previous.current;
     if (old && old !== account) {
       clearDraft(old);
@@ -85,7 +89,7 @@ function Root() {
       try { sessionStorage.removeItem('vayad.mail.pending'); } catch { /* unavailable */ }
     }
     previous.current = account;
-  }, [account, resolved]);
+  }, [account, resolved, vaultBlocked]);
   if (unavailable) return <main className="access-retry">
     <p role="alert">We couldn’t verify your session. Check your connection.</p>
     <button className="button primary" onClick={() => location.reload()}>Try again</button>
@@ -121,7 +125,7 @@ function Root() {
   }
   const owner = user?.id ?? 'guest';
   return <WorkspaceDataProvider key={owner} owner={user?.id ?? null}>
-    <DeviceGate owner={owner}>
+    <DeviceGate owner={owner} hasCurrentSession={identity.hasCurrentSession}>
       {user && showWelcome && <SignInCelebration/>}
       <ToastProvider><WeatherProvider>
         <AccountWorkspace key={owner} owner={owner} user={user} identityResolved={resolved}/>

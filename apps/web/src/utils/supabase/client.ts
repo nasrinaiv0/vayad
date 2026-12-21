@@ -1,9 +1,39 @@
-import {createClient} from '@supabase/supabase-js';
-import {android, androidSessionKey, androidStorage} from '../android';
-import {createBrowserClient} from '@supabase/ssr';
+import {createClient, type Session} from '@supabase/supabase-js';
+import {android, androidSessionKey, androidSessionPresent, androidStorage} from '../android';
+import {createBrowserClient, isChunkLike, parseCookieHeader} from '@supabase/ssr';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const publishable = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+// Match the existing SDK key. Only this project's host-scoped cookies belong to Vayad.
+const project = typeof url === 'string' && /^https:\/\/([a-z0-9-]+)\.supabase\.co$/.exec(url)?.[1];
+const sessionKey = project ? 'sb-' + project + '-auth-token' : '';
+
+if (android && sessionKey) {
+  // Earlier Android builds used the browser client. Retire those cookies and
+  // their chunks without importing them into Keystore or touching other apps.
+  try {
+    const keys = [sessionKey, sessionKey+'-code-verifier', sessionKey+'-user'];
+    for (const {name} of parseCookieHeader(document.cookie)) {
+      if (keys.some(key=>isChunkLike(name,key))) document.cookie = name+'=; Max-Age=0; Path=/; SameSite=Lax';
+    }
+  } catch { /* An inaccessible cookie store is never used for Android sign-in. */ }
+}
+
+// Absence is an immediate revocation signal. Presence alone never establishes identity.
+export function sessionRecordPresent() {
+  if (android) return androidSessionPresent();
+  try {
+    return !!sessionKey && parseCookieHeader(document.cookie).some(({name,value}) =>
+      !!value && (name === sessionKey || name === sessionKey+'.0'));
+  } catch { return false; }
+}
+
+// The SDK refreshes in the background. A retry must not extend the old grant.
+export function validSession(session: Session | null | undefined, owner: string): session is Session {
+  return !!session && session.user?.id === owner && !session.user.is_anonymous && !!session.access_token &&
+    typeof session.expires_at === 'number' && session.expires_at * 1000 > Date.now() && sessionRecordPresent();
+}
 
 // A stalled identity check must end in a recoverable lock screen, never a perpetual boot spinner.
 const boundedFetch: typeof fetch = async (input, init) => {
@@ -23,7 +53,7 @@ const boundedFetch: typeof fetch = async (input, init) => {
   }
 };
 
-export const workspace = typeof url === 'string' && /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) &&
+export const workspace = project &&
   typeof publishable === 'string' && publishable.startsWith('sb_publishable_')
   ? android
     ? androidStorage ? createClient(url, publishable, {
@@ -33,7 +63,7 @@ export const workspace = typeof url === 'string' && /^https:\/\/[a-z0-9-]+\.supa
     : createBrowserClient(url, publishable, {
     auth:{detectSessionInUrl:false},
     global:{fetch:boundedFetch},
-    cookieOptions:{sameSite:'lax', secure:window.location.protocol === 'https:'},
+    cookieOptions:{name:sessionKey, sameSite:'lax', secure:window.location.protocol === 'https:'},
   }) : null;
 
 // Explicitly isolated Playwright server. Private workspaces always require a verified session.

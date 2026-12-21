@@ -1,3 +1,5 @@
+import {useSyncExternalStore} from 'react';
+
 /** The installed shell supplies a marker even when the native bridge fails to initialize. */
 type Vault = {
   read(): Promise<{value: string | null}>;
@@ -14,6 +16,47 @@ export const android = typeof document !== 'undefined' &&
   (document.querySelector('meta[name="vayad-android"]') !== null || shell?.getPlatform?.() === 'android');
 export const androidSessionKey = 'vayad-android-session-v1';
 
+// The SDK must get an initial result even when Android cannot unlock the vault.
+// Keep a failure distinct from an empty vault and never retry against web storage.
+let vaultBlocked = false;
+let hasCredentials = false;
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+function blockVault() {
+  hasCredentials = false;
+  vaultBlocked = true;
+  listeners.forEach(listener => listener());
+}
+export const androidSessionPresent = () => hasCredentials && !vaultBlocked;
+export const useVaultBlocked = () => useSyncExternalStore(subscribe, () => vaultBlocked);
+
+async function bounded<T>(request:Promise<T>): Promise<T> {
+  let timeout:number|undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timeout = window.setTimeout(() => reject(new Error('Storage timeout')), 10000);
+  });
+  try { return await Promise.race([request,limit]); }
+  finally { window.clearTimeout(timeout); }
+}
+
+export async function resetSavedSignIn() {
+  const vault = shell?.Plugins?.VayadSecureSession;
+  if (!vaultBlocked || !vault) throw new Error('No vault to reset.');
+  await bounded(vault.clear());
+}
+
+function isStoredSession(value:unknown):value is string {
+  if (typeof value !== 'string') return false;
+  const saved:unknown = JSON.parse(value);
+  return !!saved && typeof saved === 'object' && 'access_token' in saved &&
+    typeof saved.access_token === 'string' && !!saved.access_token &&
+    'refresh_token' in saved && typeof saved.refresh_token === 'string' && !!saved.refresh_token &&
+    'expires_at' in saved && typeof saved.expires_at === 'number' && Number.isFinite(saved.expires_at);
+}
+
 function sessionStore(bridge: Vault | undefined) {
   if (!bridge || ![bridge.read, bridge.write, bridge.clear].every(fn => typeof fn === 'function')) return null;
   // The Keystore bridge holds exactly one session. Ephemeral PKCE values and
@@ -22,18 +65,38 @@ function sessionStore(bridge: Vault | undefined) {
   return {
     async getItem(key: string): Promise<string | null> {
       if (key !== androidSessionKey) return temporary.get(key) ?? null;
-      const {value} = await bridge.read();
-      if (value !== null && typeof value !== 'string') throw new Error('Secure storage unavailable.');
-      return value;
+      if (vaultBlocked) return null;
+      try {
+        const {value} = await bounded(bridge.read());
+        if (value !== null && !isStoredSession(value)) throw new Error('Invalid saved session.');
+        hasCredentials = value !== null;
+        return value;
+      } catch {
+        blockVault();
+        return null;
+      }
     },
     async setItem(key: string, value: string) {
-      if (key === androidSessionKey) await bridge.write({value});
-      else temporary.set(key, value);
+      if (key !== androidSessionKey) { temporary.set(key,value); return; }
+      if (vaultBlocked) throw new Error('Storage unavailable.');
+      try {
+        await bounded(bridge.write({value}));
+        hasCredentials = true;
+      } catch {
+        blockVault();
+        throw new Error('Could not save sign-in.');
+      }
     },
     async removeItem(key: string) {
       if (key === androidSessionKey) {
-        await bridge.clear();
+        if (vaultBlocked) return;
+        hasCredentials = false;
         temporary.clear();
+        try { await bounded(bridge.clear()); }
+        catch {
+          blockVault();
+          throw new Error('Could not remove sign-in.');
+        }
       } else temporary.delete(key);
     },
   };

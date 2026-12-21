@@ -20,11 +20,11 @@ interface Access {
   invalidate: () => void;
 }
 
-export function deviceAccess(owner:string, version:string, onChange:(version:string)=>void):Access {
+export function deviceAccess(owner:string, version:string, hasCurrentSession:(owner:string)=>boolean, onChange:(version:string)=>void):Access {
   const key = versionKey(owner);
   // Read synchronously. A storage event can arrive after a timer, pagehide or file picker.
   function assertCurrent() {
-    if (localStorage.getItem(key) !== version) throw new Error('Device data has changed.');
+    if (!hasCurrentSession(owner) || localStorage.getItem(key) !== version) throw new Error('Device data has changed.');
   }
   return {
     assertCurrent,

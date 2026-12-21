@@ -9,7 +9,7 @@ import {useWorkspaceData} from '../../lib/workspace';
 
 type Decision = {owner:string; paid:boolean} & ({status:'ready';version:string} | {status:'full'|'unavailable'});
 
-export function DeviceGate({owner,children}:{owner:string;children:ReactNode}) {
+export function DeviceGate({owner,children,hasCurrentSession}:{owner:string;children:ReactNode;hasCurrentSession:(owner:string)=>boolean}) {
   const paid = useSubscription();
   const {state, capabilities, retry} = useWorkspaceData();
   const ready = state.status !== 'loading';
@@ -39,8 +39,8 @@ export function DeviceGate({owner,children}:{owner:string;children:ReactNode}) {
     return ()=>{current=false;window.removeEventListener('storage',reset);};
   },[owner,paid,ready,planKnown,retry]);
   const access = useMemo(() => check?.status === 'ready'
-    ? deviceAccess(check.owner, check.version, version => setCheck(active => active === check ? {...check, version} : active))
-    : null, [check]);
+    ? deviceAccess(check.owner, check.version, hasCurrentSession, version => setCheck(active => active === check ? {...check, version} : active))
+    : null, [check,hasCurrentSession]);
   if (fixtureWorkspace) return children;
   const settled = check?.owner === owner && check.paid === paid ? check.status : undefined;
   if (ready && planKnown && settled === 'ready' && access) {
