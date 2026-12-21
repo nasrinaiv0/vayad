@@ -3,6 +3,8 @@ import importlib.util
 import json
 import plistlib
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -15,6 +17,35 @@ ID = "com.nasrinai.vayad"
 
 
 class NativeReleaseTests(unittest.TestCase):
+    def test_simulators_stay_on_selected_sdk_with_device_specific_runtimes(self):
+        def device(name, udid, available=True):
+            return {"name": name, "udid": udid, "isAvailable": available}
+
+        devices = {
+            "com.apple.CoreSimulator.SimRuntime.iOS-27-3": [device("iPhone 17", "future")],
+            "com.apple.CoreSimulator.SimRuntime.iOS-27-1-iPhone19-1": [device("iPhone Duo", "older")],
+            "com.apple.CoreSimulator.SimRuntime.tvOS-27-2": [device("Apple TV", "tv")],
+            "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-1": [device("iPhone Duo", "model")],
+            "com.apple.CoreSimulator.SimRuntime.iOS-27-2": [
+                device("iPhone 17", "missing", False), device("iPhone 18 Pro", "phone"),
+                device("iPad (A16)", "pad"),
+            ],
+        }
+
+        def select(family):
+            return subprocess.run(
+                [sys.executable, str(APPS / "apple/scripts/select_simulator.py"), family, "27.2"],
+                input=json.dumps({"devices": devices}), text=True, capture_output=True, check=False,
+            )
+
+        self.assertEqual(select("iPhone").stdout.strip(), "phone")
+        self.assertEqual(select("iPad").stdout.strip(), "pad")
+        devices.pop("com.apple.CoreSimulator.SimRuntime.iOS-27-2")
+        self.assertEqual(select("iPhone").stdout.strip(), "model")
+        missing = select("iPad")
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("No available iPad simulator for iOS 27.2", missing.stderr)
+
     def test_android_packaging(self):
         root = APPS / "android"
         config = json.loads((root / "capacitor.config.json").read_text())

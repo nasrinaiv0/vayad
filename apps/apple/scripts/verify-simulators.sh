@@ -3,28 +3,10 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 mkdir -p build
-simulator_id() {
-  xcrun simctl list devices available --json | python3 -c '
-import json, sys
-family = sys.argv[1] + " "
-devices = json.load(sys.stdin)["devices"]
-ios = ".iOS-"
-runtimes = sorted(
-    (key for key in devices if ios in key),
-    key=lambda key: tuple(map(int, key.split(ios)[1].split("-"))),
-    reverse=True,
-)
-for runtime in runtimes:
-    for device in devices[runtime]:
-        if device["name"].startswith(family) and device["isAvailable"]:
-            print(device["udid"])
-            sys.exit(0)
-sys.exit(f"No available {family.strip()} simulator")
-' "$1"
-}
+sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
 
 for family in iPhone iPad; do
-  udid=$(simulator_id "$family")
+  udid=$(xcrun simctl list devices available --json | python3 scripts/select_simulator.py "$family" "$sdk")
   target=$(echo "$family" | tr '[:upper:]' '[:lower:]')
   bundle="build/$target/Build/Products/Debug-iphonesimulator/Vayad.app"
   echo "$family simulator $udid" | tee -a build/toolchain.txt
