@@ -166,6 +166,7 @@ export function DeviceExport({owner}: {owner: string}) {
 
 export function PersonalExport({user, onSignIn, onOpen, inPrivacy}: {inPrivacy?: boolean; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
   const {capabilities} = useWorkspaceData();
+  const guardExport = useExportGuard();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const pending = useRef<AbortController | null>(null);
@@ -178,11 +179,11 @@ export function PersonalExport({user, onSignIn, onOpen, inPrivacy}: {inPrivacy?:
     setBusy(true);
     setMessage('');
     try {
+      const verify = guardExport();
       const token = await assertPersonalSession(user.id, controller.signal);
-      const verify = async () => { await assertPersonalSession(user.id, controller.signal); };
       const {data, error} = await workspace.rpc('export_personal_records')
         .setHeader('Authorization', 'Bearer ' + token).abortSignal(controller.signal);
-      await assertPersonalSession(user.id, controller.signal);
+      await verify();
       if (error?.code === '54000') {
         if (capabilities?.draft_privacy_configured === true) {
           const records = await collectPersonalRecords(user.id, controller.signal);

@@ -168,3 +168,47 @@ test('Android device export uses the file picker and rechecks account ownership 
   await expect(page.getByRole('alert')).toContainText('Device data could not be read');
   expect(writes).toHaveLength(1);
 });
+
+for (const kind of ['invoice PDF','personal records'] as const) {
+  for (const target of ['Android picker', 'browser'] as const) {
+    test('a reset before the '+target+' handoff blocks the old '+kind, async ({page})=>{
+      const isPdf=kind==='invoice PDF';
+      const native=target==='Android picker';
+      const key='vayad.record-version.'+identity(1);
+      const files:string[]=[];
+      page.on('download',d=>files.push(d.suggestedFilename()));
+      if (native) {
+        await page.exposeFunction('writeDocument',()=>files.push('native'));
+        await page.addInitScript(key=>{
+          let value:string|null=null;
+          const VayadSecureSession={read:async()=>({value}),write:async(data:{value:string})=>{value=data.value;},clear:async()=>{value=null;}};
+          const VayadPDF={
+            choose:async()=>{
+              // The picker returns before a pending storage event can update the UI.
+              localStorage.setItem(key,crypto.randomUUID());
+              return {ticket:'user-choice'};
+            },
+            save:Reflect.get(window,'writeDocument'),
+          };
+          Object.assign(window,{Capacitor:{getPlatform:()=> 'android',Plugins:{VayadSecureSession,VayadPDF}}});
+        },key);
+      }
+      const endpoint=isPdf?'**/templates/VAY-001/draft.pdf*':'**/rest/v1/rpc/export_personal_records';
+      let fetched=false;
+      await page.route(endpoint,async route=>{
+        fetched=true;
+        if(!native) await page.evaluate(k=>localStorage.setItem(k,crypto.randomUUID()),key);
+        if(isPdf)return route.fulfill({contentType:'application/pdf',body:'%PDF-1.4\ncontent\n%%EOF'});
+        return route.fulfill({json:{version:1,exported_at:'2026-12-19T12:00:00Z',drafts:[],clients:[],recurring_drafts:[],
+          recurring_runs:[],privacy_requests:[],business_profile:null}});
+      });
+      await signIn(page,isPdf?'invoices/new':'settings/data');
+      if(isPdf)await action(page,'Review & finalize').click();
+      await action(page,isPdf?'Download draft PDF':'Download personal records').click();
+      await expect.poll(()=>fetched).toBe(true);
+      const result=isPdf?/PDF unavailable|device data changed/i:/Could not finish saving|Download incomplete|device data changed/i;
+      await expect(page.getByText(result).first()).toBeVisible();
+      expect(files).toEqual([]);
+    });
+  }
+}
