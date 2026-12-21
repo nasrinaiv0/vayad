@@ -10,7 +10,7 @@ for family in iPhone iPad; do
   target=$(echo "$family" | tr '[:upper:]' '[:lower:]')
   bundle="build/$target/Build/Products/Debug-iphonesimulator/Vayad.app"
   echo "$family simulator $udid" | tee -a build/toolchain.txt
-  xcodebuild test -project Vayad.xcodeproj -scheme Vayad \
+  xcodebuild test -project Vayad.xcodeproj -scheme VayadSimulator \
     -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
     -derivedDataPath "build/$target" -resultBundlePath "build/$target.xcresult" \
     CODE_SIGNING_ALLOWED=NO
@@ -19,6 +19,11 @@ for family in iPhone iPad; do
   cmp "$bundle/catalog.json" ../../contracts/markets/catalog.json
   ditto -c -k --keepParent "$bundle" "build/Vayad-${target}simulator.zip"
   if [[ "${VAYAD_CAPTURE_WELCOME:-}" == "1" ]]; then
+    # Only the two named, account-free screenshots can leave the runner.
+    # Never export an entire test report or upload troubleshooting attachments.
+    attachments="build/$target-reader-attachments"
+    xcrun xcresulttool export attachments --path "build/$target.xcresult" --output-path "$attachments"
+    python3 scripts/reader_screens.py "$attachments" "$target"
     # Use only clean CI simulators. The public landing page needs no credentials.
     xcrun simctl bootstatus "$udid" -b
     xcrun simctl install "$udid" "$bundle"

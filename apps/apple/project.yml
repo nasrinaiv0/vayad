@@ -77,7 +77,25 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasrinai.vayad.tests
         GENERATE_INFOPLIST_FILE: YES
+  VayadPublicTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: VayadPublicTests
+    dependencies:
+      - target: Vayad
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nasrinai.vayad.public-tests
+        TEST_TARGET_NAME: Vayad
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
+  VayadSimulator:
+    build:
+      targets:
+        Vayad: all
+    test:
+      targets: [VayadTests, VayadPublicTests]
   Vayad:
     build:
       targets:

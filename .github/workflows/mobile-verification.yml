@@ -56,6 +56,8 @@ jobs:
             apps/apple/build/toolchain.txt
             apps/apple/build/artifact-sha256.txt
             apps/apple/build/*-welcome.png
+            apps/apple/build/*-privacy.png
+            apps/apple/build/*-help.png
           if-no-files-found: error
           retention-days: 7
   android:
@@ -92,7 +94,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm --prefix apps/android ci --ignore-scripts --no-audit --no-fund
       - name: Verify tests, debug packaging and unsigned release bundle
-        run: bash apps/android/scripts/verify.sh --stacktrace
+        run: bash apps/android/scripts/verify.sh --max-workers=2 --stacktrace
       - name: Launch the local build on a disposable emulator
         run: |
           sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' "$ANDROID_EMULATOR_PACKAGE" </dev/null

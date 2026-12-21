@@ -161,6 +161,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/automation/group-collection/workflows/{workflow_id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Group Approval */
+        get: operations["readGroupApproval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/automation/group-collection/workflows/{workflow_id}/control": {
         parameters: {
             query?: never;
@@ -740,6 +757,23 @@ export interface components {
         ApiErrorDetail: {
             /** Detail */
             detail: string;
+        };
+        /** ApprovedRevision */
+        ApprovedRevision: {
+            /**
+             * Approved At
+             * Format: date-time
+             */
+            approved_at: string;
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /** Revision */
+            revision: number;
+            rule: components["schemas"]["RuleDefinition-Output"];
+            scope: components["schemas"]["GroupSelection"];
         };
         /** AssistantReply */
         AssistantReply: {
@@ -1525,6 +1559,27 @@ export interface components {
             invoice_number: string;
             /** Outstanding Minor */
             outstanding_minor: number;
+        };
+        /**
+         * GroupApproval
+         * @description The latest saved state, with the separately approved, immutable definition.
+         */
+        GroupApproval: {
+            /** Active Revision */
+            active_revision: number | null;
+            approval: components["schemas"]["ApprovedRevision"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "active" | "paused" | "stopped";
         };
         /** GroupCommand */
         GroupCommand: {
@@ -3191,6 +3246,70 @@ export interface operations {
             };
             /** @description Active workspace manager and authorized scope required */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Workflow revision, lifecycle or command changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Workflow definition, scope or command is invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Isolated workflow storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readGroupApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupApproval"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active workspace manager and authorized scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No approved schedule available */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

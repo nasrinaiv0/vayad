@@ -109,7 +109,9 @@ struct SignInView: View {
             NavigationStack {
                 PolicyDraftView(document:document)
                     .toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { policy = nil } } }
-            }.scrollIndicators(.hidden, axes:.vertical)
+            }
+            .scrollIndicators(.hidden, axes: .vertical)
+            .modifier(AppLockPrivacyCover())
         }
     }
 }

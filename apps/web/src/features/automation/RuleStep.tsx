@@ -2,10 +2,12 @@ import {useEffect, useRef, useState} from 'react';
 import {ArrowUp, CalendarClock, ChevronDown, Pencil, Plus, Trash} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
 import {useDraft} from '../../lib/draft';
-import {ACTIONS, PRESETS, conditionLabel, dayLabel, labelFor, toAction, toAnchor, type Action, type ClauseModel, type StepModel} from './ruleModel';
+import {ACTIONS, PRESETS, RULE_LIMITS, checkCount, conditionFor, conditionLabel, dayLabel, labelFor,
+  toAction, toAnchor, type Action, type ClauseModel, type StepModel} from './ruleModel';
 
 interface RuleStepProps {
   step:StepModel; number:number; expanded:boolean;
+  available:number; conflict:number;
   toggle:()=>void; change:(patch:Partial<StepModel>)=>void;
   nextKey:()=>number; remove:(()=>void)|undefined;
 }
@@ -77,7 +79,7 @@ function sentence(step:StepModel,clause:ClauseModel|undefined,currency:string) {
 }
 
 export function RuleStep(props:RuleStepProps) {
-  const {step,number,change,toggle,expanded,nextKey,remove}=props;
+  const {step,number,change,toggle,expanded,nextKey,remove,available,conflict}=props;
   const {draft:{currency}}=useDraft();
   const unpaidIndex=step.clauses.findIndex(c=>c.preset==='unpaid');
   const [renaming,setRenaming]=useState(false);
@@ -88,6 +90,8 @@ export function RuleStep(props:RuleStepProps) {
   const nextFocus=useRef<number|null>(null);
   const choices=useRef<HTMLOListElement>(null);
   const add=useRef<HTMLButtonElement>(null);
+  const nextCondition=step.clauses.length<RULE_LIMITS.clauses && PRESETS.find(p=>
+    checkCount(p.condition)<=available && !step.clauses.some(c=>c.preset===p.id));
   useEffect(()=>{
     if(nextFocus.current===null)return;
     const target=choices.current?.querySelectorAll('select[data-condition]')[nextFocus.current];
@@ -115,12 +119,11 @@ export function RuleStep(props:RuleStepProps) {
     change({clauses});
   }
   function addCondition() {
-    const choice=PRESETS.find(p=>!step.clauses.some(c=>c.preset===p.id));
-    if(!choice || step.clauses.length>=6)return;
+    if(!nextCondition)return;
     const key=nextKey();
     nextFocus.current=step.clauses.length;
     setSelected(key);
-    change({clauses:[...step.clauses,{key,preset:choice.id,then:'request_review'}]});
+    change({clauses:[...step.clauses,{key,preset:nextCondition.id,then:'request_review'}]});
   }
   return <li className="card step">
     <div className="step-top">
@@ -140,6 +143,7 @@ export function RuleStep(props:RuleStepProps) {
         </label>
       </div>}
       <Timing step={step} number={number} change={change}/>
+      {conflict>=0 && <p className="inline-error" role="status">Same time as step {conflict+1}. Change the day or time.</p>}
       <div className="rule-sentence" aria-live="polite" aria-atomic="true">
         <Icon as={CalendarClock} size={17}/><span>{sentence(step,active,currency)}</span>
       </div>
@@ -153,7 +157,10 @@ export function RuleStep(props:RuleStepProps) {
             <span className="field-label">{i===0?'Check first':'Next, check'}</span>
             <select data-condition="" aria-label={prefix+'condition '+(i+1)} value={clause.preset}
               onChange={e=>update(clause,{preset:e.target.value})}>
-              {PRESETS.map(p=><option key={p.id} value={p.id} disabled={step.clauses.some(c=>c!==clause && c.preset===p.id)}>{conditionLabel(p.id,currency)}</option>)}
+              {PRESETS.map(p=><option key={p.id} value={p.id} disabled={
+                step.clauses.some(c=>c!==clause && c.preset===p.id) ||
+                checkCount(p.condition)>available+checkCount(conditionFor(clause.preset).condition)
+              }>{conditionLabel(p.id,currency)}</option>)}
             </select>
           </label>
           {i>0 && <button type="button" className="icon-button move-condition" title="Move up"
@@ -168,9 +175,12 @@ export function RuleStep(props:RuleStepProps) {
           </small>}
         </li>)}
       </ol>
-      <button ref={add} type="button" className="button add-condition" disabled={step.clauses.length>=6} onClick={addCondition}>
+      <button ref={add} type="button" className="button add-condition" disabled={!nextCondition} onClick={addCondition}>
         <Icon as={Plus} size={17}/>Add condition
       </button>
+      {!nextCondition && <p className="fine-print" role="status">
+        {step.clauses.length>=RULE_LIMITS.clauses?'This step is full.':'This rule is full.'} Remove a condition to add another.
+      </p>}
       <div onFocus={()=>setSelected(0)}>
         <ActionPicker label={step.clauses.length?'If nothing matches':'Every time'} name={prefix+'otherwise'} value={step.otherwise}
           onChange={otherwise=>{setSelected(0);change({otherwise});}}/>

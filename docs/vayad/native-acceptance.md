@@ -10,9 +10,9 @@ On a public pull request, [Mobile verification](../../.github/workflows/mobile-v
 
 | Target | Test run | Evidence to inspect |
 | --- | --- | --- |
-| iPhone and iPad | Generate the project using the verified XcodeGen release. Run `bash apps/apple/scripts/verify-simulators.sh` on a clean Mac. | SDK and Xcode versions, each simulator's tests, resource equality, manifest syntax, app archive hashes and welcome renders. The CI screenshot option is for disposable simulators only. |
+| iPhone and iPad | Generate the project using the verified XcodeGen release. Run `bash apps/apple/scripts/verify-simulators.sh` on a clean Mac. | SDK and Xcode versions, each simulator's tests, resource equality, manifest syntax, app archive hashes, welcome, privacy and Help renders. The VayadSimulator scheme also tests switching policies, returning from the Home screen and a locked cold launch. The CI screenshot option is for disposable simulators only. |
 | Mac | Build the Vayad scheme on macOS with signing off. | Compile output. A Mac launch, sandbox entitlements and file save still require separate review. |
-| Android | Use the [Android build commands](../../apps/android/README.md) and the CI-only emulator smoke test. | Unit tests, debug APK and unsigned AAB hashes, offline entry controls on a fresh API 35 emulator and screenshot. Only the debug build is installed. |
+| Android | Use the [Android build commands](../../apps/android/README.md) and the CI-only emulator smoke test. | Unit tests, debug APK and unsigned AAB hashes, offline entry controls on a fresh API 37.2 emulator and screenshot. Only the debug build is installed. |
 | Web | Run the sign-in, public entry and compact Settings suites with network isolation on Chromium, WebKit and Firefox. | Layout, keyboard, contrast, reduced motion, privacy routes and export isolation. Simulated native bridges cover contracts only. |
 
 The [Codemagic workflows](../../codemagic.yaml) are manual. Confirm repository access and the intended Xcode pin with the team. A GitHub run cannot establish a Codemagic connection. Never attach a private key, account session, customer export or signed store build to a public job.

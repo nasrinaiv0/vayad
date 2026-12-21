@@ -1,12 +1,14 @@
 import {usePlanRequest} from '../../lib/planRequest';
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {ACTIONS, ANCHORS, conditionFor, presetFor, type Anchor, type RuleInput, type StepModel} from './ruleModel';
+import {checkCount, conditionFor, nextReminderDay, presetFor, remainingChecks, RULE_LIMITS, sameTimeAs,
+  type RuleInput, type StepModel} from './ruleModel';
 import {RuleStep} from './RuleStep';
 import './automation.css';
 import {WorkflowPreview} from './WorkflowPreview';
 import {FlaskConical, Lock, Plus} from 'lucide-react';
 import {Badge, Icon, Toggle} from '../../components/ui/primitives';
-import {isAbort, isObject, isInt} from '../../lib/api';
+import {isCustomRule} from './ruleValidation';
+import {isAbort} from '../../lib/api';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 type Policy = NonNullable<RuleInput['policy']>;
@@ -14,20 +16,6 @@ type Policy = NonNullable<RuleInput['policy']>;
 export const ZONES = Array.from(new Set(['Asia/Manila', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney', 'Europe/London', 'America/New_York', 'America/Los_Angeles', 'UTC',
   Intl.DateTimeFormat().resolvedOptions().timeZone, ...(Intl.supportedValuesOf?.('timeZone') ?? [])]));
 
-const action = (name:unknown) => ACTIONS.some(a=>a.value===name);
-const validTime = (input:unknown) => typeof input === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(input);
-function isRule(v:unknown):v is RuleInput {
-  if (!isObject(v) || typeof v.name!=='string' || typeof v.timezone!=='string' ||
-      !Array.isArray(v.steps) || !v.steps.length || v.steps.length>12 ||
-      (v.policy!==undefined && !isObject(v.policy))) return false;
-  try { new Intl.DateTimeFormat('en',{timeZone:v.timezone}); } catch { return false; }
-  return v.steps.every(s=>isObject(s) && typeof s.name==='string' && isObject(s.schedule) &&
-    ANCHORS.includes(s.schedule.anchor as Anchor) && isInt(s.schedule.offset_days) &&
-    s.schedule.offset_days>=-60 && s.schedule.offset_days<=120 && validTime(s.schedule.local_time) &&
-    (s.otherwise===undefined || action(s.otherwise)) && s.profile_checkpoint==null &&
-    (s.clauses===undefined || (Array.isArray(s.clauses) && s.clauses.length<=6 &&
-      s.clauses.every(c=>isObject(c) && isObject(c.when) && action(c.then)))));
-}
 export function AutomationStudio() {
   const request = usePlanRequest();
   const [rule, setRule] = useState<{name: string; timezone: string; steps: StepModel[]; policy: Policy} | null>(null);
@@ -35,18 +23,28 @@ export function AutomationStudio() {
   const [attempt, retry] = useState(0);
   const key = useRef(1);
   const [expanded,setExpanded] = useState<number | null>(null);
+  const stepsList=useRef<HTMLOListElement>(null);
+  const nextFocus=useRef<number|null>(null);
+
+  useEffect(()=>{
+    if(nextFocus.current===null)return;
+    const summary=stepsList.current?.querySelector<HTMLButtonElement>('[aria-controls="rule-'+nextFocus.current+'"]');
+    summary?.focus({preventScroll:true});
+    summary?.scrollIntoView({block:'start'});
+    nextFocus.current=null;
+  },[rule?.steps]);
 
   useEffect(() => {
     if (rule) return;
     setLoadError('');
     const controller = new AbortController();
-    request('/api/v1/automation/example-rule', isRule, controller.signal).then(r => {
+    request('/api/v1/automation/example-rule', isCustomRule, controller.signal).then(r => {
       if (controller.signal.aborted) return;
       setExpanded(key.current);
       setRule({
-        name: r.name, timezone: r.timezone, policy: r.policy ?? {},
-      steps: r.steps.map(s => ({key: key.current++, name: s.name, anchor: s.schedule.anchor, offset: s.schedule.offset_days, time: s.schedule.local_time,
-        otherwise: s.otherwise ?? 'record_activity', clauses: (s.clauses ?? []).map(c => ({key: key.current++, preset: presetFor(c.when), then: c.then}))})),
+        name: r.name, timezone: r.timezone, policy: r.policy,
+        steps: r.steps.map(s => ({key: key.current++, name: s.name, anchor: s.schedule.anchor, offset: s.schedule.offset_days, time: s.schedule.local_time,
+          otherwise: s.otherwise, clauses: (s.clauses ?? []).map(c => ({key: key.current++, preset: presetFor(c.when), then: c.then}))})),
       });
     }).catch((e: unknown) => { if (!controller.signal.aborted && !isAbort(e)) setLoadError(e instanceof Error ? e.message : 'Unavailable'); });
     return () => controller.abort();
@@ -64,6 +62,22 @@ export function AutomationStudio() {
 
   const setStep = (k: number, patch: Partial<StepModel>) => setRule(r => r && {...r, steps: r.steps.map(s => s.key === k ? {...s, ...patch} : s)});
   const setPolicy = (patch: Partial<Policy>) => setRule(r => r && {...r, policy: {...r.policy, ...patch}});
+  const available=remainingChecks(payload);
+  const canCheckBalance=available>=checkCount(conditionFor('unpaid').condition);
+  const conflicts=rule.steps.map((_,index)=>sameTimeAs(rule.steps,index));
+  const first=conflicts.findIndex(i=>i>=0);
+  const timingProblem=first<0?'':'Steps '+(first+1)+' and '+(conflicts[first]!+1)+' run at the same time. Choose a different day or time.';
+  const addStep=()=>{
+    if(rule.steps.length>=RULE_LIMITS.steps)return;
+    const step:StepModel={
+      key:key.current++,name:'Follow-up',anchor:'due_date',time:'09:00',offset:nextReminderDay(rule.steps),
+      clauses:canCheckBalance?[{key:key.current++,preset:'unpaid',then:'send_reminder'}]:[],
+      otherwise:'record_activity',
+    };
+    nextFocus.current=step.key;
+    setExpanded(step.key);
+    setRule({...rule,steps:[...rule.steps,step]});
+  };
 
   return <div className="studio">
     <div className="studio-intro">
@@ -80,19 +94,23 @@ export function AutomationStudio() {
       <label className="field"><span className="field-label">Time zone</span><select value={rule.timezone} onChange={e => setRule({...rule, timezone: e.target.value})}>{ZONES.map(z => <option key={z}>{z}</option>)}</select></label>
     </div>
 
-    <ol className="steps">
+    <ol className="steps" ref={stepsList}>
       {rule.steps.map((step, index) => <RuleStep key={step.key} step={step} number={index+1}
+        available={available} conflict={conflicts[index]!}
         expanded={expanded===step.key} toggle={()=>setExpanded(expanded===step.key?null:step.key)}
         change={patch=>setStep(step.key,patch)} nextKey={()=>key.current++}
         remove={rule.steps.length===1?undefined:()=>{
           const steps=rule.steps.filter(s=>s.key!==step.key);
           setRule({...rule,steps});
-          setExpanded((steps[index]??steps[index-1])!.key);
+          nextFocus.current=(steps[index]??steps[index-1])!.key;
+          setExpanded(nextFocus.current);
         }}/>
       )}
     </ol>
-    <button type="button" className="button dashed" disabled={rule.steps.length >= 12} onClick={() => { setExpanded(key.current); setRule({...rule, steps: [...rule.steps, {key: key.current++, name: 'Follow-up', anchor: 'due_date', offset: Math.min(120, (rule.steps.at(-1)?.offset ?? 0) + 7), time: '09:00', clauses: [{key: key.current++, preset: 'unpaid', then: 'send_reminder'}], otherwise: 'record_activity'}]}); }}>
+    <button type="button" className="button dashed" disabled={rule.steps.length>=RULE_LIMITS.steps} onClick={addStep}>
       <Icon as={Plus} size={18}/>Add step</button>
+    {rule.steps.length>=RULE_LIMITS.steps?<p className="fine-print">Each rule can have up to {RULE_LIMITS.steps} steps.</p>:
+      !canCheckBalance && <p className="fine-print">New steps start as a note. Remove a condition to make room for a reminder.</p>}
 
     <details className="card rule-limits">
       <summary className="block-title">Limits and contact details</summary>
@@ -111,7 +129,7 @@ export function AutomationStudio() {
       </ul>
     </details>
 
-    <WorkflowPreview rule={payload}/>
+    <WorkflowPreview rule={payload} timingProblem={timingProblem}/>
 
     <div className="card gate">
       <Icon as={Lock} size={18}/>

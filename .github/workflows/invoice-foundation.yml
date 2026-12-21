@@ -143,10 +143,20 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/mail-connections-fixture.sql
           uv run --locked python -m tools.verify_mail_connections
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/collection-enrollment.sql
+          # The approval reader requires the plan guard. Finish the verified
+          # migration chain after testing the legacy CX13 integrations above.
+          export LC_ALL=C
+          for file in supabase/migrations/*.sql; do
+            [[ "$file" > supabase/migrations/20261214043850_cx13_group_collection_discovery.sql ]] || continue
+            sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < "$file"
+          done
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-runtime.sql
-          uv run --locked python -m tools.verify_group_collection
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-subscription.sql
+          uv run --locked python -m tools.verify_group_collection --missed-review
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/missed-discovery.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-reassignment.sql
-          uv run --locked python -m tools.verify_group_collection --controls
+          uv run --locked python -m tools.verify_group_collection --missed-review --controls
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/collection-approval.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-result.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-sandbox-settlement-fixture.sql
           VERCEL_ENV=development VAYAD_GROUP_SETTLEMENT_SANDBOX=1 uv run --locked python -m tools.verify_group_settlement

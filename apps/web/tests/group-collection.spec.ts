@@ -8,7 +8,7 @@ const client='33333333-3333-4333-8333-333333333333';
 const connection='44444444-4444-4444-8444-444444444444';
 const next='55555555-5555-4555-8555-555555555555';
 const token=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:owner,exp:2147483647})).toString('base64url'),'fixture'].join('.');
-async function setup(page:Page,role:'owner'|'viewer',extended=false) {
+async function setup(page:Page,role:'owner'|'viewer',extended=false,duplicates=false) {
   await page.route('**/api/v1/capabilities',async route=>{
     const r=await route.fetch();
     await route.fulfill({response:r,json:{...await r.json(),group_collection_sandbox_configured:true}});
@@ -25,7 +25,7 @@ async function setup(page:Page,role:'owner'|'viewer',extended=false) {
       if (filter === 'is.null') return route.fulfill({json:[]});
       expect(filter).toBe('eq.'+workspace);
       const rows=[{id:client,name:'Haven Coffee'}];
-      if(extended) rows.push({id:next,name:'Oak & Oak'},{id:connection,name:'A very long client name on a narrow screen'});
+      if(extended) rows.push({id:next,name:duplicates?'Haven Coffee':'Oak & Oak'},{id:connection,name:'A very long client name on a narrow screen'});
       return route.fulfill({json:rows});
     }
     if (extended && pathname.endsWith('/invoice_folders')) return route.fulfill({json:[{id:owner,name:'December'}]});
@@ -103,7 +103,91 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
   await expect(page.getByRole('heading',{name:'My local edit'})).toHaveCount(0);
 });
 
+test('choose folders, clients and groups past the first page without losing earlier choices',async({page})=>{
+  await page.setViewportSize({width:360,height:740});
+  let scope:unknown;
+  await page.route('**/group-collection/preview',route=>{
+    scope=route.request().postDataJSON();
+    return route.fulfill({json:{items:[],next_after:null}});
+  });
+  await page.route('**/group-collection/workflows**',route=>
+    route.fulfill({json:route.request().url().endsWith('/overview')?overview:{items:[],next_after:null}}));
+  await setup(page,'owner',true);
+  const workspaceField=page.getByLabel('Business workspace',{exact:true});
+  await workspaceField.selectOption('');
+  const lists:Record<string,{name:string;id:string}>={
+    workspace_clients:{name:'Zoë Wren',id:client},
+    invoice_folders:{name:'Winter invoices',id:owner},
+    collection_client_groups:{name:'Wholesale',id:connection},
+  };
+  const earlier=Array.from({length:100},(_,i)=>({
+    id:'99999999-9999-4999-8999-'+String(i).padStart(12,'0'),name:'Account '+(i+1),
+  }));
+  let retry=true;
+  await page.route('https://vayad-fixture.supabase.co/rest/v1/**',route=>{
+    const url=new URL(route.request().url());
+    const item=lists[url.pathname.split('/').pop()!];
+    if(!item)return route.fallback();
+    expect(url.searchParams.get('workspace_id')).toBe('eq.'+workspace);
+    expect(route.request().headers().authorization).toBe('Bearer '+token);
+    expect(url.searchParams.get('order')).toBe('name.asc,id.asc');
+    const start=Number(url.searchParams.get('offset'));
+    if(start && item.id===client && retry){
+      retry=false;
+      return route.fulfill({status:400,json:{}});
+    }
+    // A row can move between requests. Keep its selection and render it once.
+    return route.fulfill({json:start?[earlier[99],item]:[...earlier,item]});
+  });
+  await workspaceField.selectOption(workspace);
+  const dialog=page.getByRole('dialog');
+  const save=dialog.getByRole('button',{name:'Save changes'});
+  await page.getByRole('button',{name:/Invoice folders/}).click();
+  await expect(dialog.getByRole('searchbox',{name:'Search folders'})).toBeVisible();
+  await dialog.getByRole('button',{name:'Load more folders'}).click();
+  await dialog.getByLabel('Winter invoices',{exact:true}).check();
+  await dialog.getByLabel('All folders',{exact:true}).check();
+  await dialog.getByLabel('All folders',{exact:true}).uncheck();
+  await expect(dialog.getByLabel('Winter invoices',{exact:true})).toBeChecked();
+  await save.click();
+  await page.getByRole('button',{name:/Choose clients/}).click();
+  const clients=dialog.getByRole('group',{name:'Clients',exact:true});
+  await expect(save).toBeInViewport({ratio:1});
+  await clients.getByLabel('Account 100',{exact:true}).check();
+  const search=clients.getByRole('searchbox');
+  await search.fill('zoe');
+  await search.press('Enter');
+  await expect(dialog).toBeVisible();
+  await expect(clients.getByText(/No match/)).toBeVisible();
+  const more=clients.getByRole('button',{name:'Load more clients'});
+  await more.click();
+  await expect(clients.getByRole('alert')).toBeVisible();
+  await more.click();
+  await clients.getByLabel('Zoë Wren').check();
+  await search.clear();
+  await expect(clients.getByLabel('Account 100',{exact:true})).toBeChecked();
+  await expect(more).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Load more client groups'}).click();
+  await dialog.getByLabel('Wholesale',{exact:true}).check();
+  await dialog.getByLabel('All eligible clients').check();
+  await dialog.getByLabel('All eligible clients').uncheck();
+  await expect(clients.getByLabel('Zoë Wren')).toBeChecked();
+  await expect(dialog.getByLabel('Wholesale',{exact:true})).toBeChecked();
+  expect(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+  await save.click();
+  await expect(page.locator('.collection-map')).toContainText('Zoë Wren');
+  await page.getByRole('button',{name:'Preview matches'}).click();
+  await expect(page.getByText('No matching invoices.')).toBeVisible();
+  expect(scope).toMatchObject({all_clients:false,all_folders:false,folder_ids:[owner],
+    client_ids:[earlier[99]!.id,client],client_group_ids:[connection]});
+});
+
 test('a matched invoice can be inspected and traced without writing or reusing stale evidence',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  // A label below the map must stay in the scrolling list. A second page
+  // scroller lets the app header and dock slide out of the viewport.
+  const documentOverflow=()=>page.evaluate(()=>
+    document.documentElement.scrollHeight-document.documentElement.clientHeight);
   const writes:string[]=[];
   let broken:'path'|'date'|'client'|undefined;
   await page.route('**/group-collection/workflows**',route=>{
@@ -155,6 +239,8 @@ test('a matched invoice can be inspected and traced without writing or reusing s
   }
   await expect(page.locator('.flow-canvas')).toContainText('INV-41');
   await expect(page.locator('.match-trace')).toHaveAccessibleName('Exit preview for INV-41 · Reply recorded');
+  await expect.poll(documentOverflow).toBe(0);
+  await expect(page.getByRole('navigation',{name:'Primary'})).toBeInViewport({ratio:1});
   await expect(page.locator('#group-preview').getByText('Would send')).toHaveCount(0);
   await page.getByLabel('Check from',{exact:false}).fill('2027-01-18');
   await expect(page.getByText(/INV-41/)).toHaveCount(0);
@@ -242,7 +328,7 @@ test('a selection through a group traces the actual recipient and clears when th
 const overview={active_workflows:1,paused_workflows:0,upcoming_jobs:3,due_jobs:0,running_jobs:0,
   awaiting_payment:0,completed_collections:0,failed_jobs:0,dead_letter_jobs:0,unknown_jobs:0,review_required_jobs:0,discovery_holds:0};
 
-async function openWorkflow(page:Page,initial:'active'|'draft'='active') {
+async function openWorkflow(page:Page,initial:'active'|'draft'|'paused'='active',duplicates=false) {
   const rule=await (await page.request.get('/api/v1/automation/group-collection/template')).json();
   if(initial==='draft'){
     rule.steps[1].schedule.local_time='13:30';
@@ -272,12 +358,205 @@ async function openWorkflow(page:Page,initial:'active'|'draft'='active') {
     }
     return route.fulfill({json:{...record,rule,connection_id:connection,scope:{all_folders:true,all_clients:false,client_ids:[client],client_group_ids:initial==='draft'?[workspace]:[]}}});
   });
-  await setup(page,'owner',true);
+  await setup(page,'owner',true,duplicates);
   await page.getByLabel('Saved workflow').selectOption(owner);
   const controls=page.getByRole('region',{name:'Sandbox workflows'});
   await expect(controls).toContainText('Saved v3');
   return {commands,controls};
 }
+
+async function approvedSnapshot(page:Page) {
+  const rule=await (await page.request.get('/api/v1/automation/group-collection/template')).json();
+  rule.name='Quarterly services';
+  rule.timezone='Europe/Paris';
+  rule.steps[1].schedule.local_time='14:15';
+  return {id:owner,revision:3,status:'paused',active_revision:2,
+    approval:{revision:2,approved_at:'2026-11-18T09:12:00Z',connection_id:connection,rule,
+      scope:{all_folders:false,folder_ids:[owner],all_clients:false,client_ids:[next],client_group_ids:[workspace]}}};
+}
+
+test('inspect and resume the approved schedule without substituting a newer draft',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  const {commands,controls}=await openWorkflow(page,'paused');
+  const snapshot=await approvedSnapshot(page);
+  let reads=0;
+  await page.route('**/workflows/*/approval',route=>{
+    expect(route.request().method()).toBe('GET');
+    expect(route.request().headers()['x-vayad-workspace']).toBe(workspace);
+    ++reads;
+    return route.fulfill({json:snapshot});
+  });
+  const inspect=controls.getByRole('button',{name:'View approved schedule'});
+  await expect(inspect).toBeVisible();
+  await inspect.click();
+  const sheet=page.getByRole('dialog');
+  await expect(sheet).toHaveAccessibleName('Approved schedule');
+  for(const text of ['Approved v2','Quarterly services','December','Oak & Oak','Wholesale','Europe/Paris','14:15','Sandbox']){
+    await expect(sheet).toContainText(text);
+  }
+  await expect(sheet).not.toContainText('Haven Coffee');
+  await expect(sheet).not.toContainText('Asia/Manila');
+  await expect(sheet.getByRole('button',{name:'Confirm resume'})).toHaveCount(0);
+  expect(await sheet.evaluate(dialog=>dialog.scrollWidth-dialog.clientWidth)).toBe(0);
+  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+  await expect(sheet).toHaveCount(0);
+  expect(commands).toEqual([]);
+  await controls.getByRole('button',{name:'Resume',exact:true}).click();
+  await expect(sheet).toHaveAccessibleName('Resume schedule?');
+  await expect(sheet).toContainText('Quarterly services');
+  await expect(sheet).toContainText('Saved v3');
+  await expect(sheet).toContainText('New collections use this schedule after you resume.');
+  await expect(sheet).toContainText('Earlier versions can resume with their original recipients and rules.');
+  await expect(sheet).toContainText('Review holds stay in place.');
+  expect(await sheet.evaluate(dialog=>dialog.scrollWidth-dialog.clientWidth)).toBe(0);
+  expect(reads).toBe(2);
+  const resume=sheet.getByRole('button',{name:'Confirm resume'});
+  await expect(resume).toBeEnabled();
+  await resume.click();
+  await expect(controls).toContainText('Saved v3 · active · Approved v2');
+  expect(commands).toHaveLength(1);
+  expect(commands[0]).toMatchObject({action:'resume',expected_revision:3,expected_active_revision:2,expected_status:'paused'});
+});
+
+test('a stopped approval is historical and cannot describe a future enrollment',async({page})=>{
+  const {controls,commands}=await openWorkflow(page);
+  const snapshot=await approvedSnapshot(page);
+  await page.route('**/workflows/*/approval',route=>route.fulfill({json:{...snapshot,status:'stopped'}}));
+  await controls.getByRole('button',{name:'Stop',exact:true}).click();
+  const sheet=page.getByRole('dialog');
+  await sheet.getByRole('button',{name:'Confirm stop'}).click();
+  await expect(controls).toContainText('Saved v3 · stopped · Approved v2');
+  await controls.getByRole('button',{name:'View approved schedule'}).click();
+  await expect(sheet).toContainText('Stopped. This approval is kept for reference.');
+  await expect(sheet).not.toContainText('New collections use');
+  await expect(sheet.getByRole('button',{name:'Confirm resume'})).toHaveCount(0);
+  expect(commands.map(c=>c.action)).toEqual(['stop']);
+});
+
+test('the approved email limit counts sending steps, including fallbacks, once each',async({page})=>{
+  const {commands,controls}=await openWorkflow(page,'paused');
+  const snapshot=await approvedSnapshot(page);
+  const {steps,policy}=snapshot.approval.rule;
+  policy.quiet_hours={start:'22:00',end:'08:00'};
+  for(const step of steps)step.clauses=[{when:{fact:'disputed',equals:true},then:'request_review'}];
+  await page.route('**/workflows/*/approval',route=>route.fulfill({json:snapshot}));
+  const inspect=controls.getByRole('button',{name:'View approved schedule'});
+  const sheet=page.getByRole('dialog');
+  await inspect.click();
+  await expect(sheet).toContainText('No reminder emails');
+  await expect(sheet).not.toContainText('hours apart');
+  await sheet.getByRole('button',{name:'Done'}).click();
+  steps[0].otherwise='send_invoice';
+  await inspect.click();
+  await expect(sheet).toContainText('Up to 1 email per invoice');
+  await expect(sheet).not.toContainText('hours apart');
+  await sheet.getByRole('button',{name:'Done'}).click();
+  steps[1].clauses=[
+    {when:{fact:'overdue',equals:true},then:'send_reminder'},
+    {when:{not:{any:[{fact:'payment_pending',equals:true},{fact:'reply_observed',equals:true}]}},then:'send_due_notice'},
+  ];
+  await inspect.click();
+  await expect(sheet).toContainText('Up to 2 emails per invoice');
+  await expect(sheet).toContainText('At least 20 hours apart');
+  await expect(sheet).toContainText('Quiet hours 22:00–08:00');
+  expect(commands).toEqual([]);
+});
+
+test('the picker, map and approval distinguish same-named clients without displaying email',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  const {commands,controls}=await openWorkflow(page,'paused',true);
+  const snapshot=await approvedSnapshot(page);
+  await page.route('**/workflows/*/approval',route=>route.fulfill({json:snapshot}));
+  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const recipient=map.getByRole('button',{name:/Haven Coffee · 33333333/});
+  await expect(recipient).toBeVisible();
+  expect(await recipient.locator('.map-client-name').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+  await map.getByRole('button',{name:/Choose clients/}).click();
+  const sheet=page.getByRole('dialog');
+  await expect(sheet.getByLabel('Haven Coffee · 33333333')).toBeChecked();
+  await expect(sheet.getByLabel('Haven Coffee · 55555555')).not.toBeChecked();
+  await sheet.getByRole('button',{name:'Cancel'}).click();
+  await controls.getByRole('button',{name:'View approved schedule'}).click();
+  await expect(sheet).toContainText('Haven Coffee · 55555555');
+  await expect(sheet).not.toContainText('33333333');
+  await expect(sheet).not.toContainText('@');
+  expect(await sheet.evaluate(dialog=>dialog.scrollWidth-dialog.clientWidth)).toBe(0);
+  expect(commands).toEqual([]);
+});
+
+test('a changed approval refreshes the workflow without replaying Resume',async({page})=>{
+  const {commands,controls}=await openWorkflow(page,'paused');
+  const snapshot=await approvedSnapshot(page);
+  await page.route('**/workflows/*/approval',route=>route.fulfill({json:{...snapshot,revision:4}}));
+  await page.route('**/workflows/'+owner,route=>route.fulfill({json:{
+    ...snapshot.approval,id:owner,name:'Revised',revision:4,active_revision:2,status:'paused',
+  }}));
+  await controls.getByRole('button',{name:'Resume',exact:true}).click();
+  const sheet=page.getByRole('dialog');
+  await expect(sheet.getByRole('button',{name:'Confirm resume'})).toBeDisabled();
+  await sheet.getByRole('button',{name:'Check latest version'}).click({timeout:6000});
+  await expect(sheet).toHaveCount(0);
+  await expect(controls).toContainText('Saved v4 · paused · Approved v2');
+  expect(commands).toEqual([]);
+});
+
+test('refreshing a changed approval leaves unsaved edits with the editor',async({page})=>{
+  const {commands,controls}=await openWorkflow(page);
+  const sheet=page.getByRole('dialog');
+  await page.getByRole('button',{name:/3 days before/i}).click();
+  await sheet.getByLabel('Workflow name').fill('Keep this edit');
+  await sheet.getByRole('button',{name:'Save changes'}).click();
+  const snapshot=await approvedSnapshot(page);
+  await page.route('**/workflows/*/approval',route=>route.fulfill({json:{...snapshot,revision:4}}));
+  await page.route('**/workflows/'+owner,route=>route.fulfill({json:{
+    ...snapshot.approval,id:owner,name:'Revised',revision:4,active_revision:2,status:'paused',
+  }}));
+  await controls.getByRole('button',{name:'View approved schedule'}).click();
+  await sheet.getByRole('button',{name:'Check latest version'}).click();
+  await expect(controls).toContainText('Latest saved version · Revised v4');
+  await expect(controls.getByRole('button',{name:'Keep edits as new draft'})).toBeVisible();
+  await page.getByRole('button',{name:/3 days before/i}).click();
+  await expect(sheet.getByLabel('Workflow name')).toHaveValue('Keep this edit');
+  expect(commands).toEqual([]);
+});
+
+test('an unavailable or stale approval cannot resume and does not block stop',async({page})=>{
+  const {commands,controls}=await openWorkflow(page,'paused');
+  const snapshot=await approvedSnapshot(page);
+  const invalid=structuredClone(snapshot.approval);
+  invalid.rule.steps[0].clauses[0].when={all:[{fact:'payment_status',any_of:null}]};
+  const invalidHours=structuredClone(snapshot.approval);
+  invalidHours.rule.policy.quiet_hours={start:'11:30',end:'11:30'};
+  const changed=[{id:next},{status:'active'},{revision:4},{active_revision:3},
+    {approval:{...snapshot.approval,revision:3}},{approval:invalidHours},{approval:invalid}];
+  const attempts=changed.length+1;
+  await page.route('**/workflows/*/approval',route=>{
+    const patch=changed.shift();
+    return patch?route.fulfill({json:{...snapshot,...patch}}):route.fulfill({status:403,json:{}});
+  });
+  await controls.getByRole('button',{name:'Resume',exact:true}).click();
+  const sheet=page.getByRole('dialog');
+  const confirm=sheet.getByRole('button',{name:'Confirm resume'});
+  for(let i=0;i<attempts;++i) {
+    await expect(sheet.getByRole('alert')).toBeVisible();
+    await expect(sheet).not.toContainText('Quarterly services');
+    await expect(confirm).toBeDisabled();
+    if(i+1<attempts) {
+      if(await sheet.getByRole('button',{name:'Check latest version'}).count()){
+        await sheet.getByRole('button',{name:'Cancel'}).click();
+        await controls.getByRole('button',{name:'Resume',exact:true}).click();
+      } else await sheet.getByRole('button',{name:'Retry'}).click();
+    }
+  }
+  await expect(sheet.getByRole('alert')).toContainText('workspace');
+  await sheet.getByRole('button',{name:'Cancel'}).click();
+  expect(commands).toEqual([]);
+  await controls.getByRole('button',{name:'Stop',exact:true}).click();
+  await sheet.getByRole('button',{name:'Confirm stop'}).click();
+  await expect(controls).toContainText('Saved v3 · stopped · Approved v2');
+  expect(commands).toHaveLength(1);
+  expect(commands[0]?.action).toBe('stop');
+});
 
 test('pause and stop protect the approved revision during edits and a failed confirmation is safe to retry',async({page})=>{
   const {commands,controls}=await openWorkflow(page);

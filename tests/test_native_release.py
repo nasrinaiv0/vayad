@@ -81,7 +81,7 @@ class NativeReleaseTests(unittest.TestCase):
         root = APPS / "apple"
         project = (root / "project.yml").read_text()
         ids = re.findall(r"^\s*PRODUCT_BUNDLE_IDENTIFIER:\s*(\S+)\s*$", project, re.M)
-        self.assertEqual(ids, [ID, ID + ".tests"])
+        self.assertEqual(ids, [ID, ID + ".tests", ID + ".public-tests"])
         self.assertIn('TARGETED_DEVICE_FAMILY: "1,2"', project)
         self.assertRegex(project, r"Release:\s+VAYAD_API_BASE_URL: https://vayad\.nasrinai\.com\s")
         privacy = plistlib.loads((root / "Vayad/PrivacyInfo.xcprivacy").read_bytes())
@@ -179,6 +179,46 @@ class NativeReleaseTests(unittest.TestCase):
         for name in ["terms-of-service", "privacy-policy", "retention"]:
             self.assertEqual(documents[name]["status"], "review-draft")
         self.assertIn("Android", help_topics["How do I sign in?"])
+
+    def test_native_public_readers_and_lock_are_covered(self):
+        apple = APPS / "apple"
+        for feature in ["WelcomeView", "SignInView"]:
+            screen = (apple / f"Vayad/Features/{feature}.swift").read_text()
+            self.assertGreater(screen.count(".sheet("), 0)
+            self.assertEqual(screen.count(".modifier(AppLockPrivacyCover())"), screen.count(".sheet("))
+        spec = (apple / "project.yml").read_text()
+        self.assertIn("type: bundle.ui-testing", spec)
+        self.assertIn("targets: [VayadTests, VayadPublicTests]", spec)
+        source = (apple / "VayadPublicTests/ReaderTests.swift").read_text()
+        for screen in ["Privacy Policy", "Help Center", "Unlock Vayad"]:
+            self.assertIn(screen, source)
+        self.assertNotIn("typeText(", source)
+
+    def test_export_only_the_named_reader_screens_from_the_public_test(self):
+        script = APPS / "apple/scripts/reader_screens.py"
+        spec = importlib.util.spec_from_file_location("reader", script)
+        reader = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(reader)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / "attachments"
+            folder.mkdir()
+            captures = []
+            for name in ("privacy", "help", "debug"):
+                source = folder / (name + ".png")
+                source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
+                captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
+                                 "exportedFileName": source.name})
+            manifest = [{"testIdentifier": "ReaderTests/testPublicDocumentsAndReturnToApp()",
+                         "attachments": captures},
+                        {"testIdentifier": "AnotherTest", "attachments": captures}]
+            (folder / "manifest.json").write_text(json.dumps(manifest))
+            reader.collect(folder, "iphone")
+            self.assertEqual({f.name for f in root.glob("*.png")}, {"iphone-privacy.png", "iphone-help.png"})
+            captures[0]["exportedFileName"] = "../iphone-privacy.png"
+            (folder / "manifest.json").write_text(json.dumps(manifest))
+            with self.assertRaises(ValueError):
+                reader.collect(folder, "ipad")
 
     def test_mobile_checks_cannot_publish_or_sign_a_release(self):
         workflow = (APPS.parent / ".github/workflows/mobile-verification.yml").read_text()

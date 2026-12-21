@@ -478,3 +478,19 @@ Combined revision passed production build, 474 API tests, 22 repository tests, 6
 ## 21 December 2026 — Mobile draft access, privacy and release checks
 
 A signed-in browser started a draft backup after its cookies were cleared. The regression now blocks it. On fba39d37 plus this change, 61 focused Chromium cases, 474 API tests, 25 repository checks, production build, contract regeneration, strict Python checks, 39 migration hashes, Capacitor sync, isolated Java routes, Swift parsing and seven Linux Foundation/XCTest checks passed. Full mobile compilation, screenshots, independent review and current Actions results are separate gates. Public PR jobs use standard hosted runners only. Signing, Codemagic account changes, store submissions, hosted data and production remain untouched.
+
+## 21 December 2026 — Verify the approved schedule on the restored database
+
+Codex reproduced the missing approval reader with PostgreSQL 17 and a local-only Unix socket. The corrected full 009 restore, clean install and synthetic 019 upgrade passed, including the stale-command rollback, review holds, approval projection and 40-file manifest. The new migration is 20261220191500_collection_approval_snapshot.sql, SHA-256 eae85ae024bade6c03391aadd1e9de2b20b9fc50d1c6953008496919584ec6a8. It adds a restricted reader with a three-second lock bound and no data backfill. Keep the prior app until schema and roles are verified, use forward repair, and require an authorized backup and recovery drill before any hosted migration. Independent review, combined browser checks and CI remain open.
+
+## 21 December 2026 — Confirm the full effect of Resume
+
+The independent review session review42 held the prior revision for an incomplete Resume explanation. Before the fix, the scope copy, duplicate-name and refresh tests failed. Codex verified 66 Chromium cases, 476 API tests, 22 repository checks, strict build, type, lint and schema checks. Clean PostgreSQL plus 009 and 019 restores passed. The transactional fixture pauses a v2 assignment under v3, resumes it and verifies v2 rule binding. Captured both themes at 320, 390, 820 and 1280 pixels. Re-review and CI are separate. Preserve sandbox-only restrictions. No hosted, sending or billing actions.
+
+## 21 December 2026 — Historical and paused schedules
+
+Codex reproduced both stale messages in Chromium before changing ApprovalReview. The production web build, all 23 workflow cases and four additional responsive render checks passed on the corrected code. Ask for an independent final check against this revision and green CI before source merge. No release action.
+
+## 21 December 2026 — Require a verified account for every invoice editor
+
+Codex verified the combined production build, generated contract, strict types, service lint, 476 API tests, 32 repository tests, 68 Chromium cases, Java routes, Capacitor sync, Swift parsing and all 40 migration digests. Isolated PostgreSQL 17 passed clean and restored 009/019 upgrades. Reviewed earlier iPhone, iPad and Android welcome captures on 4b1eeac. The later account-only revision requires its own renders and independent review. Never treat these test builds as signed or authorized for release. Deployment, hosted migrations, store publishing, sending, payments and policy approvals remain separate.

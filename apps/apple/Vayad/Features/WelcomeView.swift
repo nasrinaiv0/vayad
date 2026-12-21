@@ -63,7 +63,7 @@ struct WelcomeView: View {
                                     Text("Browse templates").frame(maxWidth: .infinity)
                                 }.buttonStyle(VayadActionStyle())
                                 Text("Sign in to create an invoice.")
-                                    .foregroundStyle(.secondary).font(.callout).multilineTextAlignment(.center)
+                                    .foregroundStyle(Color.primary.opacity(0.76)).font(.callout).multilineTextAlignment(.center)
                             }
                             .frame(maxWidth: 400)
                         }
@@ -96,6 +96,7 @@ struct WelcomeView: View {
                         }
                     }
                 }
+                .modifier(AppLockPrivacyCover())
                 #if os(macOS)
                 .frame(minWidth: 520, minHeight: 560)
                 #endif
@@ -107,6 +108,7 @@ struct WelcomeView: View {
                             ToolbarItem(placement: .confirmationAction) { Button("Done") { reader = nil } }
                         }
                 }
+                .modifier(AppLockPrivacyCover())
                 #if os(macOS)
                 .frame(minWidth: 500, minHeight: 580)
                 #endif
@@ -117,7 +119,7 @@ struct WelcomeView: View {
     @ViewBuilder private var legal: some View {
         ForEach([PolicyDraftView.Document.terms, .privacy, .retention]) { document in
             Button(document.title) { reader = document }
-                .buttonStyle(.plain).font(.footnote).foregroundStyle(.secondary).frame(minHeight: 44)
+                .buttonStyle(.plain).font(.footnote).foregroundStyle(Color.primary.opacity(0.78)).frame(minHeight: 44)
         }
     }
 }
