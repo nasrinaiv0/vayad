@@ -639,3 +639,7 @@ Codex addressed the separate review of ee0fb2e. Track the reviewed active revisi
 ## 20 December 2026 — Revoked access, recipient review and legacy names
 
 Codex addressed the independent review of a345e68 on PR #41. Workflow requests expire invoice matches and map traces on denied access. The approval sheet separates named clients from groups and explains changing membership. Blank historical names use fallback labels without modifying signed-off rules. Only new revisions require nonblank names. The group API guide covers required expected_active_revision, null draft state and coordinated server and client rollout.
+
+## 21 December 2026 — Verify the approved schedule on the restored database
+
+Codex reviewed PR #42 at 100be97. Invoice foundation run 50671191143 failed in the 009 restore when the real service requested a function added after the legacy CX13 fixtures. The failure reproduced locally. The workflow now tests the existing fixtures first, applies the remaining verified migrations once in order and checks the sandbox subscription, missed discovery, original approved revision, permission boundaries and settlement. No change to the 39 older migrations, hosted data, grants or sending state.

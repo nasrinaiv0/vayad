@@ -422,3 +422,7 @@ The original race, over-limit preview and keyboard failures were reproduced. Aft
 ## 20 December 2026 — Revoked access, recipient review and legacy names
 
 Reproduced a denied pause leaving a private balance visible, combined recipient scopes, unreadable historical rows and two blank-name writes. All 15 Chromium group cases, 472 API tests, TypeScript, strict mypy and the service plus group verifier Ruff checks now pass. A broader optional Ruff run identified 19 existing warnings outside this change. The earlier PostgreSQL 17 clean and synthetic upgrade runs cover unchanged SQL. Source-only review and CI remain separate from any deployment, hosted migrations or live sending.
+
+## 21 December 2026 — Verify the approved schedule on the restored database
+
+Codex reproduced the missing approval reader with PostgreSQL 17 and a local-only Unix socket. The corrected full 009 restore, clean install and synthetic 019 upgrade passed, including the stale-command rollback, review holds, approval projection and 40-file manifest. The new migration is 20261220191500_collection_approval_snapshot.sql, SHA-256 eae85ae024bade6c03391aadd1e9de2b20b9fc50d1c6953008496919584ec6a8. It adds a restricted reader with a three-second lock bound and no data backfill. Keep the prior app until schema and roles are verified, use forward repair, and require an authorized backup and recovery drill before any hosted migration. Independent review, combined browser checks and CI remain open.
