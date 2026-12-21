@@ -145,6 +145,28 @@ export const emptyOptions:Options = {folders:[],groups:[],clients:[],connections
 export const missingChoices = (choices:Choice[], ids:string[]=[]) =>
   ids.filter(id=>!choices.some(choice=>choice.id===id));
 
+// Only use the editor list to identify ambiguous names. The review sheet
+// must never fill in a missing recipient from a previous lookup.
+export function clientLabels(rows:Choice[],known:Choice[]=[]):Choice[] {
+  const key=(row:Choice)=>row.name.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
+  const counts=new Map<string,number>();
+  const suffixes=new Set<string>();
+  const collisions=new Set<string>();
+  for(const row of mergeChoices(known,rows)){
+    const name=key(row);
+    counts.set(name,(counts.get(name)??0)+1);
+    const tag=name+' · '+row.id.slice(-8);
+    if(suffixes.has(tag))collisions.add(tag);
+    suffixes.add(tag);
+  }
+  return rows.map(row=>{
+    const name=key(row);
+    if(counts.get(name)===1)return row;
+    const tag=row.id.slice(-8);
+    return {...row,name:row.name+' · '+(collisions.has(name+' · '+tag)?row.id:tag)};
+  });
+}
+
 const pageSize=100;
 // One stable ordering for the editor, activity and approval sheets. A name
 // is never a cursor or part of the request. Exact lookups use the same scope.

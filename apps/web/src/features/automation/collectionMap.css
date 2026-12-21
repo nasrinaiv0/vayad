@@ -27,7 +27,7 @@
 .map-clients button { min-height:65px; }
 .map-avatar { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; color:var(--accent-text);
   background:color-mix(in srgb,var(--accent) 14%,transparent); font-weight:730; }
-.map-client-name { max-width:100%; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+.map-client-name { max-width:100%; overflow-wrap:anywhere; text-wrap:pretty; }
 .collection-map .map-clients [aria-current=true] {
   background:color-mix(in srgb,var(--accent) 12%,var(--surface));
   box-shadow:0 3px 18px color-mix(in srgb,var(--accent) 10%,transparent);

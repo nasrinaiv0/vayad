@@ -8,7 +8,7 @@ const client='33333333-3333-4333-8333-333333333333';
 const connection='44444444-4444-4444-8444-444444444444';
 const next='55555555-5555-4555-8555-555555555555';
 const token=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:owner,exp:2147483647})).toString('base64url'),'fixture'].join('.');
-async function setup(page:Page,role:'owner'|'viewer',extended=false) {
+async function setup(page:Page,role:'owner'|'viewer',extended=false,duplicates=false) {
   await page.route('**/api/v1/capabilities',async route=>{
     const r=await route.fetch();
     await route.fulfill({response:r,json:{...await r.json(),group_collection_sandbox_configured:true}});
@@ -25,7 +25,7 @@ async function setup(page:Page,role:'owner'|'viewer',extended=false) {
       if (filter === 'is.null') return route.fulfill({json:[]});
       expect(filter).toBe('eq.'+workspace);
       const rows=[{id:client,name:'Haven Coffee'}];
-      if(extended) rows.push({id:next,name:'Oak & Oak'},{id:connection,name:'A very long client name on a narrow screen'});
+      if(extended) rows.push({id:next,name:duplicates?'Haven Coffee':'Oak & Oak'},{id:connection,name:'A very long client name on a narrow screen'});
       return route.fulfill({json:rows});
     }
     if (extended && pathname.endsWith('/invoice_folders')) return route.fulfill({json:[{id:owner,name:'December'}]});
@@ -328,7 +328,7 @@ test('a selection through a group traces the actual recipient and clears when th
 const overview={active_workflows:1,paused_workflows:0,upcoming_jobs:3,due_jobs:0,running_jobs:0,
   awaiting_payment:0,completed_collections:0,failed_jobs:0,dead_letter_jobs:0,unknown_jobs:0,review_required_jobs:0,discovery_holds:0};
 
-async function openWorkflow(page:Page,initial:'active'|'draft'|'paused'='active') {
+async function openWorkflow(page:Page,initial:'active'|'draft'|'paused'='active',duplicates=false) {
   const rule=await (await page.request.get('/api/v1/automation/group-collection/template')).json();
   if(initial==='draft'){
     rule.steps[1].schedule.local_time='13:30';
@@ -358,7 +358,7 @@ async function openWorkflow(page:Page,initial:'active'|'draft'|'paused'='active'
     }
     return route.fulfill({json:{...record,rule,connection_id:connection,scope:{all_folders:true,all_clients:false,client_ids:[client],client_group_ids:initial==='draft'?[workspace]:[]}}});
   });
-  await setup(page,'owner',true);
+  await setup(page,'owner',true,duplicates);
   await page.getByLabel('Saved workflow').selectOption(owner);
   const controls=page.getByRole('region',{name:'Sandbox workflows'});
   await expect(controls).toContainText('Saved v3');
@@ -405,6 +405,10 @@ test('inspect and resume the approved schedule without substituting a newer draf
   await expect(sheet).toHaveAccessibleName('Resume schedule?');
   await expect(sheet).toContainText('Quarterly services');
   await expect(sheet).toContainText('Saved v3');
+  await expect(sheet).toContainText('New collections use this schedule.');
+  await expect(sheet).toContainText('Earlier versions can resume with their original recipients and rules.');
+  await expect(sheet).toContainText('Review holds stay in place.');
+  expect(await sheet.evaluate(dialog=>dialog.scrollWidth-dialog.clientWidth)).toBe(0);
   expect(reads).toBe(2);
   const resume=sheet.getByRole('button',{name:'Confirm resume'});
   await expect(resume).toBeEnabled();
@@ -443,6 +447,64 @@ test('the approved email limit counts sending steps, including fallbacks, once e
   expect(commands).toEqual([]);
 });
 
+test('the picker, map and approval distinguish same-named clients without displaying email',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  const {commands,controls}=await openWorkflow(page,'paused',true);
+  const snapshot=await approvedSnapshot(page);
+  await page.route('**/workflows/*/approval',route=>route.fulfill({json:snapshot}));
+  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const recipient=map.getByRole('button',{name:/Haven Coffee · 33333333/});
+  await expect(recipient).toBeVisible();
+  expect(await recipient.locator('.map-client-name').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+  await map.getByRole('button',{name:/Choose clients/}).click();
+  const sheet=page.getByRole('dialog');
+  await expect(sheet.getByLabel('Haven Coffee · 33333333')).toBeChecked();
+  await expect(sheet.getByLabel('Haven Coffee · 55555555')).not.toBeChecked();
+  await sheet.getByRole('button',{name:'Cancel'}).click();
+  await controls.getByRole('button',{name:'View approved schedule'}).click();
+  await expect(sheet).toContainText('Haven Coffee · 55555555');
+  await expect(sheet).not.toContainText('33333333');
+  await expect(sheet).not.toContainText('@');
+  expect(await sheet.evaluate(dialog=>dialog.scrollWidth-dialog.clientWidth)).toBe(0);
+  expect(commands).toEqual([]);
+});
+
+test('a changed approval refreshes the workflow without replaying Resume',async({page})=>{
+  const {commands,controls}=await openWorkflow(page,'paused');
+  const snapshot=await approvedSnapshot(page);
+  await page.route('**/workflows/*/approval',route=>route.fulfill({json:{...snapshot,revision:4}}));
+  await page.route('**/workflows/'+owner,route=>route.fulfill({json:{
+    ...snapshot.approval,id:owner,name:'Revised',revision:4,active_revision:2,status:'paused',
+  }}));
+  await controls.getByRole('button',{name:'Resume',exact:true}).click();
+  const sheet=page.getByRole('dialog');
+  await expect(sheet.getByRole('button',{name:'Confirm resume'})).toBeDisabled();
+  await sheet.getByRole('button',{name:'Check latest version'}).click({timeout:6000});
+  await expect(sheet).toHaveCount(0);
+  await expect(controls).toContainText('Saved v4 · paused · Approved v2');
+  expect(commands).toEqual([]);
+});
+
+test('refreshing a changed approval leaves unsaved edits with the editor',async({page})=>{
+  const {commands,controls}=await openWorkflow(page);
+  const sheet=page.getByRole('dialog');
+  await page.getByRole('button',{name:/3 days before/i}).click();
+  await sheet.getByLabel('Workflow name').fill('Keep this edit');
+  await sheet.getByRole('button',{name:'Save changes'}).click();
+  const snapshot=await approvedSnapshot(page);
+  await page.route('**/workflows/*/approval',route=>route.fulfill({json:{...snapshot,revision:4}}));
+  await page.route('**/workflows/'+owner,route=>route.fulfill({json:{
+    ...snapshot.approval,id:owner,name:'Revised',revision:4,active_revision:2,status:'paused',
+  }}));
+  await controls.getByRole('button',{name:'View approved schedule'}).click();
+  await sheet.getByRole('button',{name:'Check latest version'}).click();
+  await expect(controls).toContainText('Latest saved version · Revised v4');
+  await expect(controls.getByRole('button',{name:'Keep edits as new draft'})).toBeVisible();
+  await page.getByRole('button',{name:/3 days before/i}).click();
+  await expect(sheet.getByLabel('Workflow name')).toHaveValue('Keep this edit');
+  expect(commands).toEqual([]);
+});
+
 test('an unavailable or stale approval cannot resume and does not block stop',async({page})=>{
   const {commands,controls}=await openWorkflow(page,'paused');
   const snapshot=await approvedSnapshot(page);
@@ -464,7 +526,12 @@ test('an unavailable or stale approval cannot resume and does not block stop',as
     await expect(sheet.getByRole('alert')).toBeVisible();
     await expect(sheet).not.toContainText('Quarterly services');
     await expect(confirm).toBeDisabled();
-    if(i+1<attempts)await sheet.getByRole('button',{name:'Retry'}).click();
+    if(i+1<attempts) {
+      if(await sheet.getByRole('button',{name:'Check latest version'}).count()){
+        await sheet.getByRole('button',{name:'Cancel'}).click();
+        await controls.getByRole('button',{name:'Resume',exact:true}).click();
+      } else await sheet.getByRole('button',{name:'Retry'}).click();
+    }
   }
   await expect(sheet.getByRole('alert')).toContainText('workspace');
   await sheet.getByRole('button',{name:'Cancel'}).click();

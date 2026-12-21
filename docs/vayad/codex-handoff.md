@@ -478,3 +478,7 @@ Combined revision passed production build, 474 API tests, 22 repository tests, 6
 ## 21 December 2026 — Verify the approved schedule on the restored database
 
 Codex reproduced the missing approval reader with PostgreSQL 17 and a local-only Unix socket. The corrected full 009 restore, clean install and synthetic 019 upgrade passed, including the stale-command rollback, review holds, approval projection and 40-file manifest. The new migration is 20261220191500_collection_approval_snapshot.sql, SHA-256 eae85ae024bade6c03391aadd1e9de2b20b9fc50d1c6953008496919584ec6a8. It adds a restricted reader with a three-second lock bound and no data backfill. Keep the prior app until schema and roles are verified, use forward repair, and require an authorized backup and recovery drill before any hosted migration. Independent review, combined browser checks and CI remain open.
+
+## 21 December 2026 — Confirm the full effect of Resume
+
+The independent review session review42 held the prior revision for an incomplete Resume explanation. Before the fix, the scope copy, duplicate-name and refresh tests failed. Codex verified 66 Chromium cases, 476 API tests, 22 repository checks, strict build, type, lint and schema checks. Clean PostgreSQL plus 009 and 019 restores passed. The transactional fixture pauses a v2 assignment under v3, resumes it and verifies v2 rule binding. Captured both themes at 320, 390, 820 and 1280 pixels. Re-review and CI are separate. Preserve sandbox-only restrictions. No hosted, sending or billing actions.

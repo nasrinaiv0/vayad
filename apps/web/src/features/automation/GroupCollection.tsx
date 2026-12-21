@@ -12,7 +12,7 @@ import {isCollectionRule} from './ruleValidation';
 import {ZONES} from './AutomationStudio';
 import {PreviewPanels, SCENARIOS, useWorkflowPreview, type Outcome, type Scenario} from './WorkflowPreview';
 import {MoreChoices, ScopePicker, type ChoiceSource, type LoadChoices} from './ScopePicker';
-import {appendChoices, choicePage, collectionPath, emptyOptions, emptyScope, loadOptions, matchLabel, memberships, message,
+import {appendChoices, choicePage, clientLabels, collectionPath, emptyOptions, emptyScope, loadOptions, matchLabel, memberships, message,
   type Membership, type Options, type Rule, type Scope, type TimedMatch, type Workflow} from './collection';
 import {ClientHistory, SavedWorkflows} from './WorkspaceControls';
 import {InvoiceForecast, Matches} from './Matches';
@@ -80,6 +80,7 @@ function Editor({template,member,sandbox,businesses,switchBusiness}:{
   const optionsReady=!!resolved && resolved.member===member && resolved.selection===savedSelection &&
     resolved.attempt===attempt && resolved.sandbox===sandbox && !failure;
   const options=optionsReady ? resolved.options : emptyOptions;
+  const displayOptions=useMemo(()=>({...options,clients:clientLabels(options.clients)}),[options]);
   const writable = !member || member.manage;
   const loadChoices:LoadChoices=async(kind,signal)=>{
     const offset=options.next[kind];
@@ -172,7 +173,7 @@ function Editor({template,member,sandbox,businesses,switchBusiness}:{
         <Badge tone="accent">{!writable?'Read only':member && sandbox?'Sandbox':'Preview only'}</Badge>
       </div>
       {failure && <ErrorState message={failure} onRetry={()=>retry(attempt+1)}/>}
-      <CollectionMap rule={rule} scope={scope} options={options} busy={saving} matchedClient={match?.client_id}
+      <CollectionMap rule={rule} scope={scope} options={displayOptions} busy={saving} matchedClient={match?.client_id}
         held={!!match?.forecast.discovery_hold}
         folders={()=>edit({title:'Invoice folders',kind:'folders',icon:FolderOpen,hint:''})}
         reminder={index=>edit(index===0 ? {title:'3 days before',kind:'schedule',icon:CalendarClock,hint:''}:send(index))}
@@ -222,7 +223,7 @@ function Editor({template,member,sandbox,businesses,switchBusiness}:{
       preview.selectScenario(scenario);
       setTesting(undefined);
     }}/>}
-    {editing && <NodeEditor item={editing} draft={draft} source={{options,loadChoices}} member={member}
+    {editing && <NodeEditor item={editing} draft={draft} source={{options:displayOptions,loadChoices}} member={member}
       close={()=>edit(undefined)} save={change} testUnpaid={editing.index===3 && (match || preview.test.value!=='unpaid')
         ?()=>{clearMatch();preview.selectScenario('unpaid');edit(undefined);}:undefined}/>}
   </div>;

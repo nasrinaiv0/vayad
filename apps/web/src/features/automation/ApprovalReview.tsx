@@ -3,7 +3,7 @@ import {ChevronDown} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon} from '../../components/ui/primitives';
 import {ApiError} from '../../lib/api';
-import {isApproval,loadOptions,missingScope,workflows,type Approval,type Choice,type Membership,
+import {clientLabels,isApproval,loadOptions,missingScope,workflows,type Approval,type Choice,type Membership,
   type Options,type Workflow,type groupRequest} from './collection';
 import {COLLECTION_TIMING,describeCondition,labelFor} from './ruleModel';
 import {useOperation} from './useOperation';
@@ -47,7 +47,7 @@ function ApprovalSchedule({rule}:{rule:Workflow['rule']}) {
 
 type Definition=Pick<Workflow,'scope'|'rule'|'connection_id'>;
 
-export function ApprovalDetails({definition,options}:{definition:Definition;options:Options}) {
+export function ApprovalDetails({definition,options,known}:{definition:Definition;options:Options;known?:Choice[]}) {
   const {scope,connection_id,rule}=definition;
   const names=(choices:Choice[],ids:string[]=[])=>ids.map((id,index)=>
     <span key={id}>{index?', ':''}<bdi>{choices.find(c=>c.id===id)?.name??'Unavailable · '+id.slice(-8)}</bdi></span>);
@@ -55,7 +55,7 @@ export function ApprovalDetails({definition,options}:{definition:Definition;opti
     <dl className="approval-scope">
       <dt>Folders</dt><dd>{scope.all_folders?'All folders':names(options.folders,scope.folder_ids)}</dd>
       {(scope.all_clients || !!scope.client_ids?.length) &&
-        <><dt>Clients</dt><dd>{scope.all_clients?'All eligible clients':names(options.clients,scope.client_ids)}</dd></>}
+        <><dt>Clients</dt><dd>{scope.all_clients?'All eligible clients':names(clientLabels(options.clients,known),scope.client_ids)}</dd></>}
       {!!scope.client_group_ids?.length &&
         <><dt>Client groups</dt><dd>{names(options.groups,scope.client_group_ids)}</dd></>}
       <dt>Sender</dt><dd><bdi>{options.connections.find(c=>c.id===connection_id)?.name??'Unavailable'}</bdi></dd>
@@ -66,19 +66,23 @@ export function ApprovalDetails({definition,options}:{definition:Definition;opti
 }
 
 type Props={
-  current:Workflow; member:Membership; request:typeof groupRequest; close:()=>void;
+  current:Workflow; known:Choice[]; refresh:()=>void; member:Membership; request:typeof groupRequest; close:()=>void;
   resume:(()=>void)|undefined; writing:boolean; writeError:string;
 };
 
-export function ApprovalReview({current,member,request,close,resume,writing,writeError}:Props) {
+export function ApprovalReview({current,member,request,close,resume,writing,writeError,known,refresh}:Props) {
+  const [changed,setChanged]=useState(false);
   const [review,setReview]=useState<{approval:Approval['approval'];options:Options}>();
   const {run,busy,error}=useOperation();
   const inspect=()=>run(async signal=>{
+    setChanged(false);
     const result=await request(member,workflows+'/'+current.id+'/approval',isApproval,signal);
     if(signal.aborted)return;
     if(result.id!==current.id || result.revision!==current.revision ||
-      result.active_revision!==current.active_revision || result.status!==current.status)
+      result.active_revision!==current.active_revision || result.status!==current.status){
+      setChanged(result.id===current.id);
       throw new ApiError('Workflow changed',409);
+    }
     const {approval}=result;
     const options=await loadOptions(member,signal,true,approval.scope,approval.connection_id,'selected');
     if(!signal.aborted)setReview({approval,options});
@@ -101,7 +105,9 @@ export function ApprovalReview({current,member,request,close,resume,writing,writ
   return <Dialog open title={resume?'Resume schedule?':'Approved schedule'} busy={writing} onClose={close}>
     <div className="form-stack">
       {busy && <p role="status">Checking the approved schedule…</p>}
-      {error && <p role="alert">{error} <button type="button" className="link-button" onClick={()=>void inspect()}>Retry</button></p>}
+      {error && <p role="alert">{changed ? <>The saved workflow changed.{' '}
+        <button type="button" className="link-button" disabled={writing} onClick={refresh}>Check latest version</button>
+      </> : <>{error} <button type="button" className="link-button" onClick={()=>void inspect()}>Retry</button></>}</p>}
       {review && rule && !busy && <>
         <div>
           <strong><bdi>{rule.name.trim() || 'Untitled workflow'}</bdi> · Approved v{review.approval.revision}</strong>
@@ -111,9 +117,10 @@ export function ApprovalReview({current,member,request,close,resume,writing,writ
         </div>
         {current.revision!==current.active_revision &&
           <p>Saved v{current.revision} is a newer draft. It hasn’t been approved.</p>}
-        <ApprovalDetails definition={review.approval} options={review.options}/>
+        <p>New collections use this schedule.</p>
+        <ApprovalDetails definition={review.approval} options={review.options} known={known}/>
         {missing && <p role="alert">A folder, recipient or sender is unavailable. Check access before resuming.</p>}
-        {resume && <p className="fine-print">Resume the approved schedule in the sandbox. Collections that need review stay on hold.</p>}
+        {resume && <p><strong>Resume this sandbox workflow?</strong> Earlier versions can resume with their original recipients and rules. Review holds stay in place.</p>}
       </>}
       {writeError && <p role="alert">{writeError}</p>}
       <div className="button-row stretch">

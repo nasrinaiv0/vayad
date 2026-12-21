@@ -7,7 +7,7 @@ import {Icon} from '../../components/ui/primitives';
 import {useOperation} from './useOperation';
 import {ApprovalDetails,ApprovalReview} from './ApprovalReview';
 import type {Draft} from './GroupCollection';
-import {choicePage, mergeChoices, memberships, collectionPath, completeScope, confirmsCommand, groupRequest, isCheckpoints, isList, isOverview, isWorkflow,
+import {choicePage, clientLabels, mergeChoices, memberships, collectionPath, completeScope, confirmsCommand, groupRequest, isCheckpoints, isList, isOverview, isWorkflow,
   message, metrics, workflows, missingScope, type Options, type Checkpoint, type Choice, type Command, type Membership,
   type Overview, type Summary, type Workflow} from './collection';
 
@@ -45,7 +45,7 @@ function BusinessClients({member}:{member:Membership}) {
     {error && <p role="alert">{error} <button className="link-button" onClick={()=>void fetchClients(next??0)}>Retry</button></p>}
     {!busy && !error && !rows.length && <p>No clients found in this workspace.</p>}
     {!!next && !error && <button className="link-button" disabled={busy} onClick={()=>void fetchClients(next)}>Load more clients</button>}
-    {!!rows.length && <ClientHistory member={member} clients={rows}/>}
+    {!!rows.length && <ClientHistory member={member} clients={clientLabels(rows)}/>}
   </>;
 }
 
@@ -140,6 +140,16 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
   function select(row:Workflow|null) {
     setCurrent(row); load(row); setConflict(null); setId(row?.id??crypto.randomUUID()); setNotice('');
   }
+  const refreshApproval=()=>run(async signal=>{
+    if(!current)return;
+    const latest=await read(current.id,signal);
+    if(signal.aborted)return;
+    setInspecting(false);
+    confirm(undefined);
+    if(dirty)setConflict(latest);
+    else select(latest);
+    setRefresh(n=>n+1);
+  });
   const save=()=>run(async signal=>{
     setNotice('');
     try {
@@ -216,7 +226,8 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
     </dl></details>}
     {current && (inspecting || command?.action==='resume') &&
       <ApprovalReview member={member} current={current} request={request} writing={busy}
-        writeError={command?error:''} resume={command?.action==='resume'?()=>void execute():undefined}
+        known={options.clients} refresh={()=>void refreshApproval()}
+        writeError={error} resume={command?.action==='resume'?()=>void execute():undefined}
         close={()=>{setInspecting(false);confirm(undefined);}}/>}
     {command && command.action!=='resume' && <Dialog open title={command.action==='activate'?'Review schedule':'Confirm sandbox change'} busy={busy} onClose={()=>confirm(undefined)}>
       <div className="form-stack"><p>{member.name} · {current?.name.trim() || 'Untitled workflow'} · Saved v{command.expected_revision}</p>
