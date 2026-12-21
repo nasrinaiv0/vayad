@@ -48,6 +48,8 @@ test -s artifacts/android/android-welcome.png
 read -r x y <<<"$browse"
 adb shell input tap "$x" "$y"
 signin=$(wait_for_screen templates)
+adb exec-out screencap -p > artifacts/android/android-templates.png
+test -s artifacts/android/android-templates.png
 read -r x y <<<"$signin"
 adb shell input tap "$x" "$y"
 # This disposable offline install never receives account data or key input.

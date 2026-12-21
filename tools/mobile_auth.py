@@ -25,6 +25,9 @@ def check_apple(package: Path, key: str) -> None:
 def check_android(package: Path, key: str) -> None:
     prefix = {".aab": "base/assets/public/", ".apk": "assets/public/"}[package.suffix]
     with zipfile.ZipFile(package) as archive:
+        page = archive.getinfo(prefix + "index.html")
+        if page.file_size > 1024 * 1024 or b"viewport-fit=contain" not in archive.read(page):
+            raise ValueError
         config = [entry for entry in archive.infolist() if entry.filename == prefix + "vayad-auth.json"]
         if len(config) != 1 or config[0].file_size > 1024:
             raise ValueError

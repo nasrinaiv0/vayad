@@ -22,6 +22,10 @@ public class MainActivity extends BridgeActivity {
         // The outer WebView indicator is separate from the document's nested scrollers.
         bridge.getWebView().setVerticalScrollBarEnabled(false);
         WebSettings settings = bridge.getWebView().getSettings();
+        // Printed pages scale to thumbnail size. WebView's 8px minimum otherwise
+        // expands each invoice label independently. Preserve system text zoom.
+        settings.setMinimumFontSize(1);
+        settings.setMinimumLogicalFontSize(1);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);

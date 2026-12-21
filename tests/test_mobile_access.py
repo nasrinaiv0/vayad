@@ -2,6 +2,7 @@
 import json
 import os
 import plistlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -57,6 +58,7 @@ class MobileAccessTests(unittest.TestCase):
                                           (False, KEY, json.dumps(KEY + "extra")), (False, KEY, ""), (False, "", KEY),
                                           (False, "sb_secret_test", KEY), (False, KEY + "x", KEY)]:
                     with zipfile.ZipFile(path, "w") as z:
+                        z.writestr(assets + "index.html", '<meta name="viewport" content="width=device-width, viewport-fit=contain">')
                         if config:
                             z.writestr(assets + "vayad-auth.json", json.dumps({"publishable": config}))
                         z.writestr(assets + "assets/index-fake.js", js)
@@ -115,3 +117,25 @@ class MobileAccessTests(unittest.TestCase):
             result = self.run_check(CONTROLS, str(window), "signin")
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("Traceback", result.stderr)
+
+    def test_android_packaging_keeps_system_controls_clear_of_app_and_public_pages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            android = repo / "apps/android"
+            script = android / "scripts/sync_web.py"
+            script.parent.mkdir(parents=True)
+            shutil.copy(ROOT / "apps/android/scripts/sync_web.py", script)
+            shutil.copy(ROOT / "vercel.json", repo)
+            for slug in ["", "privacy", "terms", "retention", "support", "delete-account"]:
+                index = repo / "dist" / slug / "index.html"
+                index.parent.mkdir(parents=True, exist_ok=True)
+                index.write_text('<head><meta name="viewport" content="width=device-width,viewport-fit=cover"></head>')
+            result = self.run_check(script)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            docs = list((android / "www").rglob("index.html"))
+            self.assertEqual(len(docs), 6)
+            for doc in docs:
+                self.assertIn("viewport-fit=contain", doc.read_text())
+                self.assertIn("Content-Security-Policy", doc.read_text())
+                self.assertNotIn("viewport-fit=cover", doc.read_text())
+                self.assertIn("viewport-fit=cover", (repo / "dist" / doc.relative_to(android / "www")).read_text())
