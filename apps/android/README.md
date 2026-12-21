@@ -21,6 +21,20 @@ release AAB, and writes their SHA-256 checksums under `artifacts/android/`.
 The build uses Android Gradle Plugin 9.5.3 and Gradle 9.9.4. The wrapper
 checks the distribution against its published SHA-256 digest.
 
+## Check sign-in packaging
+
+For an authenticated build, supply the Vayad project URL in `VITE_SUPABASE_URL`
+and its public `sb_publishable_` value in `VITE_SUPABASE_PUBLISHABLE_KEY`.
+The matching `NEXT_PUBLIC_SUPABASE_` names also work. Run
+`bash apps/android/scripts/verify.sh --require-auth`. This checks the public
+configuration in both the APK and AAB against the bundled JavaScript. Use
+only the publishable key. The default local command also supports a public
+preview build with the account locked.
+
+GitHub verification uses a synthetic value on an offline emulator. It taps
+Browse templates and Sign in, checks the email-code form and stops there.
+A real session requires a separate test on an authorized device.
+
 ## Native integration
 
 The packaged web bundle keeps its browser content security policy. Relative

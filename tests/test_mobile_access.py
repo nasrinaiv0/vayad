@@ -1,0 +1,88 @@
+"""Native sign-in packaging and CI navigation checks on synthetic inputs."""
+import json
+import os
+import plistlib
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PREFLIGHT = ROOT / "tools/mobile_auth.py"
+CONTROLS = ROOT / "apps/android/scripts/public_controls.py"
+KEY = "sb_publishable_synthetic-only"
+ORIGIN = "https://vayad.nasrinai.com"
+
+
+class MobileAccessTests(unittest.TestCase):
+    def run_check(self, script: Path, *args: str, key: str = KEY) -> subprocess.CompletedProcess[str]:
+        run = subprocess.run([sys.executable, str(script), *args], check=False, capture_output=True, text=True,
+                             env={"PATH": os.environ["PATH"], "VAYAD_AUTH_KEY": key,
+                                  "VAYAD_API_BASE_URL": ORIGIN})
+        self.assertNotIn(KEY, run.stdout + run.stderr)
+        self.assertNotIn("sb_secret", run.stdout + run.stderr)
+        return run
+
+    def test_public_only_auth_input_and_manual_archive(self):
+        self.assertEqual(self.run_check(PREFLIGHT, "apple").returncode, 0)
+        for key in ["", "sb_secret_test", "sb_publishable_", "sb_publishable_α", KEY + "\n", KEY + " extra"]:
+            self.assertNotEqual(self.run_check(PREFLIGHT, "apple", key=key).returncode, 0)
+        workflow = (ROOT / "codemagic.yaml").read_text().split("  apple-ios-archive:", 1)[1]
+        self.assertLess(workflow.index("mobile_auth.py apple"), workflow.index("xcode-project use-profiles"))
+        self.assertIn("VAYAD_AUTH_KEY=$VAYAD_AUTH_KEY", workflow)
+        self.assertIn('mobile_auth.py apple "${packages[0]}"', workflow)
+
+    def test_embedded_sign_in_configuration_cannot_be_missing_or_from_another_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = Path(tmp) / "app.ipa"
+            metadata = {"VayadAuthKey": KEY, "VayadAPIBaseURL": ORIGIN, "CFBundleIdentifier": "com.nasrinai.vayad"}
+            for override in [{}, {"VayadAuthKey": KEY + "x"}, {"VayadAuthKey": "$(VAYAD_AUTH_KEY)"},
+                             {"VayadAPIBaseURL": "https://example.test"}, {"CFBundleIdentifier":"unrelated"}]:
+                with zipfile.ZipFile(package, "w") as archive:
+                    archive.writestr("Payload/Vayad.app/Info.plist", plistlib.dumps({**metadata, **override}))
+                result = self.run_check(PREFLIGHT, "apple", str(package))
+                self.assertEqual(result.returncode == 0, not override, result.stderr)
+
+    def test_android_sign_in_package_requires_the_public_config_and_client(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for suffix, root in [("aab","base/"), ("apk","")]:
+                path = Path(tmp) / ("app." + suffix)
+                assets = root + "assets/public/"
+                for valid, config, js in [(True, KEY, "`" + KEY + "`"), (True, KEY, json.dumps(KEY)),
+                                          (False, KEY, json.dumps(KEY + "extra")), (False, KEY, ""), (False, "", KEY),
+                                          (False, "sb_secret_test", KEY), (False, KEY + "x", KEY)]:
+                    with zipfile.ZipFile(path, "w") as z:
+                        if config:
+                            z.writestr(assets + "vayad-auth.json", json.dumps({"publishable": config}))
+                        z.writestr(assets + "assets/index-fake.js", js)
+                    result = self.run_check(PREFLIGHT, "android", str(path))
+                    self.assertEqual(result.returncode == 0, valid, result.stderr)
+
+    def test_android_controls_exclude_explanatory_text_and_disabled_targets(self):
+        def node(text: str, clickable: bool = True, enabled: bool = True) -> str:
+            return (f'<node package="com.nasrinai.vayad.debug" text="{text}" clickable="{str(clickable).lower()}" '
+                    f'enabled="{str(enabled).lower()}" bounds="[20,100][160,180]"/>')
+
+        with tempfile.TemporaryDirectory() as tmp:
+            window = Path(tmp) / "window.xml"
+            for valid, sign_in in [(False, ""), (False, node("Sign in", False)), (False, node("Sign in", True, False)),
+                                   (True, node("Sign in"))]:
+                window.write_text("<hierarchy>" + node("Sign in to create an invoice.", False) + sign_in +
+                                  node("Browse templates") + "</hierarchy>")
+                result = self.run_check(CONTROLS, str(window), "welcome")
+                self.assertEqual(result.returncode == 0, valid)
+                if valid:
+                    self.assertEqual(result.stdout.strip(), "90 140")
+
+            window.write_text("<hierarchy>" + node("Sign in", True) + node("Standard Included", True) +
+                              node("Preview any design. Sign in to create an invoice.", False) + "</hierarchy>")
+            result = self.run_check(CONTROLS, str(window), "templates")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "90 140")
+            for valid, content in [(False, ""), (False, node("Continue with Apple")), (False, node("Create an invoice")),
+                                   (True, node("Email me a sign-in code"))]:
+                window.write_text("<hierarchy>" + node("Sign in to Vayad", False) + content + "</hierarchy>")
+                result = self.run_check(CONTROLS, str(window), "signin")
+                self.assertEqual(result.returncode == 0, valid)

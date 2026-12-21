@@ -49,6 +49,9 @@ workflows:
       api_base_url:
         description: Approved HTTPS API origin for the signed build
         type: string
+      public_auth_key:
+        description: Public Supabase publishable key for Vayad (sb_publishable_ only)
+        type: string
     environment:
       xcode: '27.2'
       ios_signing:
@@ -56,16 +59,15 @@ workflows:
         bundle_identifier: com.nasrinai.vayad
       vars:
         VAYAD_API_BASE_URL: ${{ inputs.api_base_url }}
+        VAYAD_AUTH_KEY: ${{ inputs.public_auth_key }}
     scripts:
-      - name: Validate the selected API origin and build number
+      - name: Validate the API origin, public sign-in key and build number
         script: |
           set -euo pipefail
+          python3 tools/mobile_auth.py apple
           python3 - <<'PY'
           import os, re
 
-          origin = os.environ.get("VAYAD_API_BASE_URL", "")
-          if not re.fullmatch(r"https://(?:[A-Za-z0-9-]+\.)+[A-Za-z0-9-]+", origin):
-              raise SystemExit("Enter an HTTPS origin with no path, query, or credentials.")
           if not re.fullmatch(r"[1-9][0-9]*", os.environ.get("BUILD_NUMBER", "")):
               raise SystemExit("Codemagic must supply a positive BUILD_NUMBER.")
           PY
@@ -75,7 +77,7 @@ workflows:
           set -euo pipefail
           xcode-project use-profiles --project apps/apple/Vayad.xcodeproj
           xcode-project build-ipa --project apps/apple/Vayad.xcodeproj --scheme Vayad \
-            --archive-xcargs "VAYAD_API_BASE_URL=$VAYAD_API_BASE_URL CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
+            --archive-xcargs "VAYAD_API_BASE_URL=$VAYAD_API_BASE_URL VAYAD_AUTH_KEY=$VAYAD_AUTH_KEY CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
 
           shopt -s nullglob
           packages=(build/ios/ipa/*.ipa)
@@ -83,6 +85,7 @@ workflows:
             echo "Expected one signed IPA in build/ios/ipa." >&2
             exit 1
           fi
+          python3 tools/mobile_auth.py apple "${packages[0]}"
           shasum -a 256 "${packages[0]}" > build/ios/ipa/artifact-sha256.txt
     artifacts:
       - build/ios/ipa/*.ipa

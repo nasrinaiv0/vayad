@@ -94,7 +94,12 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm --prefix apps/android ci --ignore-scripts --no-audit --no-fund
       - name: Verify tests, debug packaging and unsigned release bundle
-        run: bash apps/android/scripts/verify.sh --max-workers=2 --stacktrace
+        # Synthetic public value for packaging only. The disposable emulator has
+        # no network and never submits an address or an authentication request.
+        env:
+          VITE_SUPABASE_URL: https://zeuvupohuhhmlwhcomnb.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_offline_fixture
+        run: bash apps/android/scripts/verify.sh --require-auth --max-workers=2 --stacktrace
       - name: Launch the local build on a disposable emulator
         run: |
           sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' "$ANDROID_EMULATOR_PACKAGE" </dev/null
@@ -142,5 +147,5 @@ jobs:
             test -z "$(ip route show default)"
             runuser -u "$1" -- env HOME="$2" PATH="$3" UV_OFFLINE=1 UV_NO_SYNC=1 \
               npm run test:browser -- --browser="$4" --timeout=60000 \
-              local-entry.spec.ts settings-compact.spec.ts
+              local-entry.spec.ts settings-compact.spec.ts device-records.spec.ts session-validity.spec.ts
           ' bash "$(id -un)" "$HOME" "$PATH" "$ENGINE"
