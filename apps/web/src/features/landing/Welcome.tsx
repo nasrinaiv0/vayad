@@ -54,10 +54,9 @@ export function Welcome() {
       </svg></span></h1>
       <InvoiceFlight/>
       <div className="welcome-actions">
-        <button type="button" className="welcome-action create" onClick={() => navigate({view:'invoice-editor'}, {local:true})}>Create an invoice</button>
-        <button type="button" className="welcome-action browse" onClick={() => navigate({view:'templates'}, {local:true})}>Browse templates</button>
-        <button type="button" className="welcome-action login" onClick={() => navigate({view:'signin'})}>Sign in</button>
-        <p>No account needed for local drafts</p>
+        <button type="button" className="welcome-action primary" onClick={() => navigate({view:'signin'})}>Sign in</button>
+        <button type="button" className="welcome-action browse" onClick={() => navigate({view:'templates'})}>Browse templates</button>
+        <p>Sign in to create an invoice.</p>
       </div>
       <PolicyLinks/>
     </div>

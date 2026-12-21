@@ -1,6 +1,6 @@
 import {personalRequest} from './personalRecords';
 import {fixtureWorkspace} from '../utils/supabase/client';
-import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode} from 'react';
+import {createContext, useCallback, useContext, useEffect, useState, type ReactNode} from 'react';
 import type {components} from '../schema';
 import {ApiError, getJson, hasFields, isArrayOf, isDecimal, isInt, isObject, isString, nullable} from './api';
 
@@ -69,17 +69,6 @@ export const LOCAL_CLEAR = 'vayad.local-cleared';
 export function localGeneration() {
   try { return localStorage.getItem(LOCAL_CLEAR) ?? undefined; } catch { return undefined; }
 }
-// Only the workspace boundary may start a session. A writer from an old tab
-// must never re-create a missing marker, including after clearing site data.
-function openLocalSession() {
-  try {
-    if (localStorage.getItem(LOCAL_CLEAR) === null) {
-      // Reserve the same space a future clear needs before saving any records.
-      localStorage.setItem(LOCAL_CLEAR, crypto.randomUUID());
-    }
-    return localGeneration();
-  } catch { return undefined; }
-}
 export function assertLocalWriter(generation: string | undefined | null) {
   if (!generation || generation !== localGeneration()) throw new Error('Reopen the local workspace.');
 }
@@ -93,31 +82,6 @@ interface WorkspaceContextValue {
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue>({owner:null, state: {status: 'loading'}, capabilities: null, retry: () => undefined});
-
-const localWorkspace: WorkspaceContextValue = {
-  local: true, owner: null, state: {status: 'empty'}, capabilities: null, retry: () => undefined,
-};
-
-export function LocalWorkspaceProvider({children}: {children: ReactNode}) {
-  // Wait for a unique marker before any child restores a draft. Storage
-  // denial still permits a temporary, in-memory workspace.
-  const [generation,refresh]=useState<string | null | undefined>(null);
-  useLayoutEffect(()=>{
-    const check=()=>refresh(openLocalSession());
-    const changed=(event:StorageEvent)=>{
-      if(event.key===LOCAL_CLEAR || event.key===null)check();
-    };
-    check();
-    window.addEventListener('storage',changed);
-    window.addEventListener('pageshow',check);
-    return ()=>{
-      window.removeEventListener('storage',changed);
-      window.removeEventListener('pageshow',check);
-    };
-  },[]);
-  if (generation===null) return null;
-  return <WorkspaceContext.Provider key={generation} value={localWorkspace}>{children}</WorkspaceContext.Provider>;
-}
 
 export function WorkspaceDataProvider({owner,children}: {owner:string|null;children: ReactNode}) {
   const [state, setState] = useState<WorkspaceState>({status: 'loading'});

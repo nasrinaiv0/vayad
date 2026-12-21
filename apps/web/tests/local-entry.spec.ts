@@ -1,6 +1,7 @@
 import {expect, test, type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import {editLine, setDetails} from './helpers';
+import {noHorizontalOverflow, setDetails} from './helpers';
+import {prepare,identity} from './sessionFixture';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
 const action = (page: Page, name: string) => page.getByRole('button',{name,exact:true});
@@ -26,70 +27,6 @@ test('the welcome illustration uses an empty invoice and the printed plane in bo
   }
 });
 
-test('local draft survives reload and browser back, with no private, fixture or provider access',async ({page})=>{
-  const unexpected:string[]=[];
-  page.on('request',req=>{
-    const url=new URL(req.url());
-    if(url.host.includes('supabase') || url.pathname.startsWith('/api/')) unexpected.push(url.pathname);
-  });
-  await page.addInitScript(()=>localStorage.setItem('vayad.draft.11111111-1111-4111-8111-111111111111','private'));
-  await arrive(page);
-  await action(page,'Create an invoice').click();
-  await expect(page).toHaveURL(/#local\/invoices\/new$/);
-  await expect(page.locator('.app-header')).toContainText('Local mode');
-  await expect(page.locator('.intro,.onboarding,.signin')).toHaveCount(0);
-  await setDetails(page,{client:'Moon Studio'});
-  await editLine(page,1,{description:'Design',quantity:'2',unit_price:'124.50'});
-  await page.reload();
-  await expect(page.locator('.bill-to')).toContainText('Moon Studio');
-  await action(page,'Review draft').click();
-  const dialog=page.getByRole('dialog',{name:'Review draft'});
-  await expect(dialog).toContainText('249.00');
-  await expect(dialog.getByRole('button',{name:/Save private|Share|Schedule/})).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await page.goBack();
-  await expect(action(page,'Create an invoice')).toBeVisible();
-  await action(page,'Create an invoice').click();
-  await expect(page.locator('.bill-to')).toContainText('Moon Studio');
-  expect(unexpected).toEqual([]);
-  expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.11111111-1111-4111-8111-111111111111'))).toBe('private');
-});
-
-test('Standard template starts a local draft, including when the premium collection is unavailable',async ({page})=>{
-  await page.route('**/api/v1/designs/collection',route=>route.abort());
-  await arrive(page);
-  await action(page,'Browse templates').click();
-  await expect(page).toHaveURL(/#local\/templates$/);
-  await page.getByRole('button',{name:/Standard Included/}).click();
-  await page.getByRole('dialog').getByRole('button',{name:'Create an invoice'}).click();
-  await expect(page.locator('.editor')).toBeVisible();
-  await expect(page).toHaveURL(/#local\/invoices\/new$/);
-});
-
-test('local navigation keeps premium and cloud operations inaccessible', async ({page})=>{
-  const requests:string[]=[];
-  page.on('request',req=>{if(/\/api\/v1\/(personal|capabilities|automation|mail|demo|assistant)|supabase\.co/.test(req.url())) requests.push(req.url());});
-  await arrive(page);
-  await action(page,'Browse templates').click();
-  await expect(page.getByRole('button',{name:/Standard Included/})).toBeVisible();
-  await expect(page.locator('.design-tile').nth(1)).toContainText('Premium');
-  await page.locator('.design-tile').nth(1).click();
-  await expect(page.getByRole('button',{name:'Use for my invoices'})).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await action(page,'Automation').click();
-  await expect(action(page,'Compare plans')).toBeVisible();
-  await expect(page).toHaveURL(/#local\/automation$/);
-  await action(page,'Settings').click();
-  await expect(page.getByRole('heading',{name:'Settings'})).toBeVisible();
-  await expect(action(page,'Connected Accounts')).toHaveCount(0);
-  await action(page,'Close settings').click();
-  await action(page,'Sign in').click();
-  await expect(page.getByLabel('Email address')).toBeEditable();
-  await page.goBack();
-  await expect(action(page,'Compare plans')).toBeVisible();
-  expect(requests).toEqual([]);
-});
-
 test('sign in is explicit and the brand returns to the start',async ({page})=>{
   await arrive(page);
   await action(page,'Sign in').click();
@@ -110,7 +47,7 @@ for(const colorScheme of ['dark','light'] as const) {
     for (const [width,height] of [[320,568],[390,844],[430,932],[834,1194],[1440,900],[844,390]] as const) {
       await page.setViewportSize({width,height});
       await expect.poll(()=>page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
-      for (const label of ['Sign in','Create an invoice','Browse templates']) {
+      for (const label of ['Sign in','Browse templates']) {
         const button=action(page,label);
         await expect(button).toBeVisible();
         if (height >= 568) await expect(button).toBeInViewport({ratio:1});
@@ -161,210 +98,145 @@ test('the glider completes a visible loop and the desktop header stays clear of 
   }
 });
 
-test('local designs lead with the usable invoice and automation demonstrates all four stops',async ({page})=>{
+test('signed-out entry offers sign-in and preview only, with no editor or storage bootstrap',async ({page})=>{
   await arrive(page);
-  await action(page,'Browse templates').click();
-  await expect(page.getByRole('button',{name:/Standard Included/})).toBeInViewport();
-  await expect(page.locator('.designs-plan')).toHaveCount(0);
-  await action(page,'Automation').click();
-  const preview=page.locator('.automation-flight');
-  await expect(preview.getByRole('listitem')).toHaveText(['Schedule','Invoice template','Client','Email preview']);
-  await expect(preview.locator('.flight-course svg').first()).toBeVisible();
-  await expect(preview.getByRole('button')).toHaveCount(0);
-  const trail=preview.locator('.flight-thread path').last();
-  await expect(trail).toHaveAttribute('stroke-dashoffset',/.+/);
-  const start=await trail.getAttribute('stroke-dashoffset');
-  await expect.poll(()=>trail.getAttribute('stroke-dashoffset')).not.toBe(start);
-  await expect(action(page,'Compare plans')).toBeVisible();
+  await expect(action(page,'Create an invoice')).toHaveCount(0);
+  await expect(page.getByText('Sign in to create an invoice.')).toBeVisible();
+  await expect(action(page,'Sign in')).toBeVisible();
+  await expect(action(page,'Browse templates')).toBeVisible();
+  await expect(page.locator('.app-header,.bill-to,.bottom')).toHaveCount(0);
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.local-cleared'))).toBeNull();
 });
 
-test('local settings, download and clear are isolated from accounts and other open tabs',async ({page,context})=>{
-  const privateKey='vayad.draft.11111111-1111-4111-8111-111111111111';
-  const requests:string[]=[];
-  context.on('request',req=>{if(/\/api\/v1|supabase\.co/.test(req.url()))requests.push(new URL(req.url()).pathname);});
-  await arrive(page);
-  await page.evaluate(key=>localStorage.setItem(key,'never-export-me'),privateKey);
-  await action(page,'Create an invoice').click();
-  await setDetails(page,{client:'Guest in this browser'});
-  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toContain('Guest in this browser');
-  const tab=await context.newPage();
-  await tab.goto('http://127.0.0.1:4174/#local/invoices/new');
-  await expect(tab.locator('.bill-to')).toContainText('Guest in this browser');
-  await action(page,'Settings').click();
-  for(const label of ['Two-factor authentication','Active sessions','Profile','Delete Account','Plan & Usage']){
-    await expect(page.getByRole('button',{name:label,exact:true})).toHaveCount(0);
+test('old links, private links, browser Back and reload cannot restore an unsigned editor',async ({page})=>{
+  const calls:string[]=[];
+  page.on('request',r=>{if(r.url().includes('/api/v1/'))calls.push(new URL(r.url()).pathname);});
+  await page.addInitScript(()=>{
+    localStorage.setItem('vayad.draft.local-v1','private-device-name');
+    localStorage.setItem('vayad.contacts.local-v1','local-client');
+    localStorage.setItem('vayad.preferences',JSON.stringify({intro:false}));
+  });
+  for(const route of ['local/invoices/new','local/clients','local/settings/backup','local/home','invoices/new','local/invoices/new?status=draft','local/automation']){
+    await page.goto('/#'+route);
+    await expect(page.getByRole('heading',{name:'Sign in to Vayad'})).toBeVisible();
+    await expect(page.locator('.app-header,.bill-to,.bottom,.onboarding,.step-guide')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText(/private-device-name|local-client/);
   }
-  await page.getByRole('button',{name:/Data & storage/i}).click();
-  await expect(page.getByText('Synchronization',{exact:true})).toHaveCount(0);
-  const pending=page.waitForEvent('download');
-  await action(page,'Export device data').click();
-  const download=await pending;
-  const text=await (await download.createReadStream()).toArray();
-  const contents=Buffer.concat(text).toString('utf8');
-  expect(contents).toContain('Guest in this browser');
-  expect(contents).not.toContain('never-export-me');
-  await action(page,'Clear data on this device').click();
-  await page.getByRole('dialog').getByRole('button',{name:'Clear',exact:true}).click();
-  await expect(page.getByRole('status').filter({hasText:/cleared/})).toBeVisible();
-  await expect(tab.locator('.bill-to')).not.toContainText('Guest in this browser');
-  expect(await page.evaluate(key=>localStorage.getItem(key),privateKey)).toBe('never-export-me');
-  expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBeNull();
-  await page.goto('/#local/settings/delete');
-  await expect(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible();
-  expect(requests).toEqual([]);
+  await page.goBack();
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  await page.reload();
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  expect(calls).toEqual([]);
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBe('private-device-name');
 });
 
-test('local setup explains the guest workflow and keeps every illustration looping',async ({page})=>{
-  await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.goto('/#local/home');
-  await page.getByRole('button',{name:/Quick setup/}).click();
-  await expect(page.locator('.fox-walk')).toHaveCSS('animation-iteration-count','infinite');
-  await page.getByLabel('Your name').fill('Studio North');
-  await action(page,'Continue').click();
-  await action(page,'Continue').click();
-  await action(page,'Finish setup').click();
-  await expect(page.locator('.device-setup')).toContainText('this browser');
-  await expect(page.locator('.device-setup')).not.toContainText(/PDF|log out/i);
-  await action(page,'Start invoicing').click();
-  await expect(page).toHaveURL(/#local\/invoices\/new$/);
-});
-
-// Change storage in this tab to simulate another tab's clear before the storage event arrives.
-for (const kind of ['draft','draft-sender','contacts'] as const) {
-  test('a delayed clear notification cannot restore local '+kind,async({page})=>{
-    const path={draft:'invoices/new','draft-sender':'settings/invoice-defaults',contacts:'clients'}[kind];
-    await page.goto('/#local/'+path);
-    if(kind==='draft') {
-      await setDetails(page,{client:'Erased client'});
-      await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toContain('Erased client');
-    } else if(kind==='contacts') {
-      await action(page,'Add client').click();
-      await page.getByLabel('Client name').fill('Old client');
-    } else {
-      await page.getByLabel('Draft sender name').fill('Old studio');
-    }
-    const key='vayad.'+kind+'.local-v1';
-    await page.evaluate(key=>{
-      localStorage.setItem('vayad.local-cleared',crypto.randomUUID());
-      localStorage.removeItem(key);
-    },key);
-    if(kind==='draft') await setDetails(page,{currency:'USD'});
-    if(kind==='draft-sender') await action(page,'Save sender name').click();
-    if(kind==='contacts') await action(page,'Save client').click();
-    await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
-    expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBeNull();
-  });
-}
-
-for(const blocked of [false,true]) {
-  test(blocked ? 'a blocked clear leaves the open draft intact' : 'clearing still works when storage has no free capacity',async({page})=>{
-    await page.goto('/#local/invoices/new');
-    await setDetails(page,{client:'Guest studio'});
-    await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toContain('Guest studio');
-    await action(page,'Settings').click();
-    await page.getByRole('button',{name:/Data & storage/i}).click();
-    await page.evaluate(blocked=>{
-      const original=Storage.prototype.setItem;
-      Storage.prototype.setItem=function(key,value){
-        if(key.startsWith('vayad.') && (blocked || (this.getItem(key)?.length ?? 0)<value.length)){
-          throw new DOMException('Quota exceeded','QuotaExceededError');
-        }
-        return original.call(this,key,value);
-      };
-    },blocked);
-    await action(page,'Clear data on this device').click();
-    await page.getByRole('dialog').getByRole('button',{name:'Clear',exact:true}).click();
-    const message=page.getByRole('status').filter({hasText:blocked?/couldn’t clear/:/Device draft cleared/});
-    await expect(message).toBeVisible();
-    await page.evaluate(()=>{location.hash='#local/invoices/new';});
-    if(blocked)await expect(page.locator('.bill-to')).toContainText('Guest studio');
+for(const offline of [false,true]) {
+  test('public templates stay read-only with '+(offline?'unavailable':'available')+' premium previews',async ({page})=>{
+    if(offline)await page.route('**/api/v1/designs/collection',route=>route.abort());
+    const calls:string[]=[];
+    page.on('request',r=>{if(/\/api\/v1\/(?!designs\/collection)|supabase\.co/.test(r.url()))calls.push(new URL(r.url()).pathname);});
+    await arrive(page);
+    await action(page,'Browse templates').click();
+    await expect(page.getByRole('heading',{name:'Templates',exact:true})).toBeVisible();
+    await expect(page.locator('.bottom,.app-header,.bill-to,.designs-plan')).toHaveCount(0);
+    if(offline)await expect(page.getByText('Premium previews are unavailable.')).toBeVisible();
     else {
-      await page.reload();
-      await expect(page.locator('.bill-to')).toBeVisible();
-      await expect(page.locator('.bill-to')).not.toContainText('Guest studio');
-      expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBeNull();
+      const locked=page.locator('.design-tile[data-locked=true]').first();
+      await expect(locked.locator('.premium-seal')).toBeVisible();
+      await locked.click();
+      await expect(action(page,'Sign in to see plans')).toBeVisible();
+      await page.keyboard.press('Escape');
     }
+    await page.getByRole('button',{name:/Standard Included/}).click();
+    const modal=page.getByRole('dialog',{name:'Standard'});
+    await expect(modal.getByRole('button',{name:'Create an invoice'})).toHaveCount(0);
+    await modal.getByRole('button',{name:'Sign in to use Standard'}).click();
+    await expect(page.getByLabel('Email address')).toBeEditable();
+    await page.goBack();
+    await expect(page.getByRole('heading',{name:'Templates',exact:true})).toBeVisible();
+    await action(page,'Back to Vayad').click();
+    await expect(action(page,'Sign in')).toBeVisible();
+    expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.includes('local-v1')))).toEqual([]);
+    expect(calls).toEqual([]);
   });
 }
 
-test('a public Help Center link opens templates without requiring an account',async({page})=>{
+test('the public support link and the old template bookmark allow previews only',async({page})=>{
   await page.goto('/support');
   await page.getByRole('link',{name:'Browse templates'}).click();
-  await expect(page).toHaveURL(/#local\/templates$/);
-  await expect(page.locator('.app-header')).toContainText('Local mode');
+  await expect(page).toHaveURL(/#templates$/);
+  for(const hash of ['#templates','#local/templates']){
+    await page.goto('/'+hash);
+    await expect(page.getByRole('button',{name:/Standard Included/})).toBeVisible();
+    await expect(page.locator('.bottom,.app-header,.bill-to')).toHaveCount(0);
+    for(const width of [320,390,834,1440]){
+      await page.setViewportSize({width,height:746});
+      expect(await noHorizontalOverflow(page)).toBe(true);
+    }
+  }
 });
 
-test('a browser-wide clear retires the first local session and stale edits',async({page,context})=>{
-  await page.goto('/#local/invoices/new');
-  await setDetails(page,{client:'First visitor'});
-  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toContain('First visitor');
-  const tab=await context.newPage();
-  await tab.goto('http://127.0.0.1:4174/#local/invoices/new');
-  await expect(tab.locator('.bill-to')).toContainText('First visitor');
-  await page.evaluate(()=>localStorage.clear());
-  await expect(tab.locator('.bill-to')).not.toContainText('First visitor');
-  await expect(tab.locator('.bill-to')).toBeVisible();
-  expect(await tab.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBeNull();
-});
-
-test('export includes unsaved local edits when quota is exhausted and rejects an expired session',async({page})=>{
-  await page.goto('/#local/invoices/new');
-  await setDetails(page,{client:'Old name'});
-  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toContain('Old name');
+test('an old device link can clear only unowned records and never opens them',async({page})=>{
+  await page.goto('/');
   await page.evaluate(()=>{
-    const original=Storage.prototype.setItem;
-    Storage.prototype.setItem=function(key,value){
-      if(key==='vayad.draft.local-v1')throw new DOMException('Quota exceeded','QuotaExceededError');
-      return original.call(this,key,value);
-    };
+    localStorage.setItem('vayad.draft.local-v1','old draft');
+    localStorage.setItem('vayad.contacts.local-v1','old contact');
+    localStorage.setItem('vayad.draft-sender.local-v1','old sender');
+    localStorage.setItem('vayad.draft.11111111-1111-4111-8111-111111111111','signed in');
+    localStorage.setItem('vayad.local-cleared','existing');
   });
-  await setDetails(page,{client:'Current name'});
-  await action(page,'Settings').click();
-  await page.getByRole('button',{name:/Data & storage/i}).click();
-  const pending=page.waitForEvent('download');
-  await action(page,'Export device data').click();
-  const download=await pending;
-  const file=Buffer.concat(await (await download.createReadStream()).toArray()).toString('utf8');
-  expect(JSON.parse(file).data['vayad.draft.local-v1']).toContain('Current name');
-  expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toContain('Old name');
-  // Simulate a delayed event from another tab where the visitor cleared all site data.
-  await page.evaluate(()=>localStorage.clear());
-  await action(page,'Export device data').click();
-  await expect(page.getByRole('alert')).toContainText('Device data could not be read');
-  await expect(action(page,'Download draft backup')).toHaveCount(0);
+  await page.goto('/#local/settings/data');
+  await expect(page.getByRole('heading',{name:'Previous local data'})).toBeVisible();
+  await expect(page.locator('body')).not.toContainText(/old draft|old contact|old sender/);
+  await expect(page.locator('.app-header,.bottom,.bill-to')).toHaveCount(0);
+  await expect(action(page,'Export device data')).toHaveCount(0);
+  await action(page,'Clear previous local data').click();
+  await action(page,'Cancel').click();
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBe('old draft');
+  await action(page,'Clear previous local data').click();
+  await action(page,'Clear').click();
+  await expect(page.getByRole('status')).toHaveText('Previous local data cleared.');
+  const state=await page.evaluate(()=>({...localStorage}));
+  expect(Object.keys(state).filter(key=>key.includes('local-v1'))).toEqual([]);
+  expect(state['vayad.local-cleared']).not.toBe('existing');
+  expect(state['vayad.draft.11111111-1111-4111-8111-111111111111']).toBe('signed in');
 });
 
-test('Android device export uses the file picker and rechecks local ownership before writing',async({page})=>{
-  const writes:string[]=[];
-  await page.exposeFunction('storeExport',({ticket,content}:{ticket:string;content:string})=>{
-    expect(ticket).toBe('choice');
-    writes.push(content);
+test('a blocked clear leaves existing records in place and reports the problem',async({page})=>{
+  await page.goto('/#local/settings/data');
+  await page.evaluate(()=>{
+    localStorage.setItem('vayad.draft.local-v1','untouched');
+    Storage.prototype.setItem=()=>{throw new DOMException('Storage blocked','SecurityError');};
   });
-  await page.addInitScript(()=>{
-    let attempt=0;
-    Object.assign(window,{Capacitor:{getPlatform:()=> 'android', Plugins:{VayadPDF:{
-      choose:({filename}:{filename:string})=>{
-        if(filename!=='vayad-device-export.json')throw new Error('unexpected document type');
-        attempt++;
-        if(attempt===1)return Promise.resolve({cancelled:true});
-        if(attempt===3)localStorage.clear();
-        return Promise.resolve({ticket:'choice'});
-      },
-      save:Reflect.get(window,'storeExport'),
-    }}}});
-  });
+  await action(page,'Clear previous local data').click();
+  await action(page,'Clear').click();
+  await expect(page.getByRole('alert')).toContainText('couldn’t clear');
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBe('untouched');
+});
+
+test('only a verified account can start a draft and logging out protects every route',async ({page,context})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await setDetails(page,{client:'Verified client'});
+  await expect.poll(()=>page.evaluate(id=>localStorage.getItem('vayad.draft.'+id),identity(1))).toContain('Verified client');
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBeNull();
+  await page.reload();
+  await expect(page.locator('.bill-to')).toContainText('Verified client');
+  const tab=await context.newPage();
+  await tab.goto('http://127.0.0.1:4174/#invoices/new');
+  await tab.getByText('Skip for now').click();
+  await expect(tab.locator('.app-header')).toBeVisible();
+  await page.locator('.profile').click();
+  await page.getByRole('button',{name:'Log out'}).click();
+  for(const view of [page,tab]) {
+    await expect(view.getByLabel('Email address')).toBeEditable();
+    await expect(view.locator('.bill-to,.app-header')).toHaveCount(0);
+  }
+  await page.goBack();
+  await expect(page.locator('.bill-to')).toHaveCount(0);
   await page.goto('/#local/invoices/new');
-  await setDetails(page,{client:'Guest at the picker'});
-  await action(page,'Settings').click();
-  await page.getByRole('button',{name:/Data & storage/i}).click();
-  await action(page,'Export device data').click();
-  await expect(page.getByText('Export cancelled.')).toBeVisible();
-  expect(writes).toHaveLength(0);
-  await action(page,'Export device data').click();
-  await expect(page.getByText('File saved.')).toBeVisible();
-  expect(writes).toHaveLength(1);
-  expect(JSON.parse(writes[0]!).data['vayad.draft.local-v1']).toContain('Guest at the picker');
-  await action(page,'Export device data').click();
-  await expect(page.getByRole('alert')).toContainText('Device data could not be read');
-  expect(writes).toHaveLength(1);
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  expect(await page.evaluate(id=>localStorage.getItem('vayad.draft.'+id),identity(1))).toBeNull();
 });

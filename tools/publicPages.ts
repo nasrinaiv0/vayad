@@ -26,7 +26,7 @@ function render([path,id]:typeof pages[number]) {
   const actions=path==='delete-account' ? `<div class="actions">
     <a class="reader-action primary" href="/#settings/delete">Request account deletion</a>
     <a class="reader-action" href="/#local/settings/data">Clear local data</a>
-  </div>` : help ? `<a class="reader-action" href="/#local/templates">Browse templates</a>` : '';
+  </div>` : help ? `<a class="reader-action" href="/#templates">Browse templates</a>` : '';
   const index=doc.sections.map((section,i)=>`<li><a href="#section-${i+1}">${escapeText(section.heading)}</a></li>`).join('');
   const body=doc.sections.map((section,i)=>`<section class="reader-card">
     <h2 tabindex="-1" id="section-${i+1}">${help?'':`<span class="reader-number" aria-hidden="true">${i+1}.</span> `}${escapeText(section.heading)}</h2>

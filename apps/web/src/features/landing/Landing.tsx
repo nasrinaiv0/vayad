@@ -42,7 +42,10 @@ function SignInPage() {
           {notice && <p role="alert" className="access-notice">{notice}</p>}
           {privateStorageConfigured ? <SignInForm busy={busy} setBusy={active => { if (active) setNotice(''); setBusy(active); }} existingOnly={deleting}
             onExit={() => navigate(deleting ? {view:'settings',section:'delete'} : {view:'home'}, {replace:true})} onBack={null}/>
-            : <p role="status">Sign-in is unavailable. You can still create a local invoice from Vayad home.</p>}
+            : <>
+              <p role="status">Sign-in is unavailable. Your invoices stay locked until we can verify your account.</p>
+              <button className="button secondary block" type="button" onClick={() => location.reload()}>Try again</button>
+            </>}
           {deleting && <a className="field-hint" href="/delete-account">Other ways to request deletion</a>}
         </div>
       </div>

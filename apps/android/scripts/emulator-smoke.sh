@@ -25,19 +25,20 @@ adb shell svc wifi disable
 adb shell svc data disable
 adb install -t artifacts/android/Vayad-debug.apk
 adb shell am start -W -n com.nasrinai.vayad.debug/com.nasrinai.vayad.MainActivity
-# Wait for the public WebView controls. Dump no account data or network traffic.
+# The offline welcome can open sign-in and read-only previews only.
 for attempt in {1..12}; do
   if timeout 12s adb shell uiautomator dump /sdcard/vayad.xml >/dev/null &&
      adb exec-out cat /sdcard/vayad.xml > "$RUNNER_TEMP/window.xml" &&
-     grep -q 'Create an invoice' "$RUNNER_TEMP/window.xml" &&
+     grep -q 'Sign in to create an invoice' "$RUNNER_TEMP/window.xml" &&
      grep -q 'Browse templates' "$RUNNER_TEMP/window.xml" &&
+     ! grep -q 'Create an invoice' "$RUNNER_TEMP/window.xml" &&
      grep -q 'Sign in' "$RUNNER_TEMP/window.xml"; then
     adb exec-out screencap -p > artifacts/android/android-welcome.png
     test -s artifacts/android/android-welcome.png
-    echo "$ANDROID_EMULATOR_PACKAGE emulator, offline guest entry and sign-in visible" >> artifacts/android/toolchain.txt
+    echo "$ANDROID_EMULATOR_PACKAGE emulator, sign-in required and read-only template entry visible offline" >> artifacts/android/toolchain.txt
     exit 0
   fi
   sleep 1
 done
-echo 'Vayad did not expose its three public entry controls on the emulator.' >&2
+echo 'Vayad did not expose its public sign-in and read-only template controls on the emulator.' >&2
 exit 1

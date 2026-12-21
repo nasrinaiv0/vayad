@@ -25,9 +25,11 @@ import {clearDraft, demoDraftOwner, DraftProvider} from './lib/draft';
 import {clearProfile, ProfileProvider} from './lib/profile';
 import {useApplyPreferences} from './lib/preferences';
 import {isLocalHash, navigate, parseRoute, useHash} from './lib/router';
-import {LOCAL_OWNER, LocalWorkspaceProvider, useWorkspaceData, WorkspaceDataProvider} from './lib/workspace';
+import {useWorkspaceData, WorkspaceDataProvider} from './lib/workspace';
 import {captureMailReturn} from './features/mail/mailReturn';
 
+const PublicTemplates = lazy(() => import('./features/templates/DesignGallery').then(m => ({default:m.PublicTemplates})));
+const PreviousLocalData = lazy(() => import('./features/landing/PreviousLocalData'));
 const DeletionPage = lazy(() => import('./features/settings/PrivacyRequests').then(m => ({default: m.DeletionPage})));
 
 function AccountWorkspace({owner, user, identityResolved}: {owner: string; user: User | null; identityResolved: boolean}) {
@@ -49,7 +51,7 @@ function Root() {
   useApplyPreferences();
   const {user, challengeFor, resolved, unavailable} = useWorkspaceIdentity();
   const hash = useHash();
-  const local = isLocalHash(hash);
+  const legacy = isLocalHash(hash);
   // A signed-in visitor following public clearing instructions must not land in a
   // different account's data controls. Only the guest workspace can clear guest data.
   const localData = hash === '#local/settings/data';
@@ -59,12 +61,12 @@ function Root() {
   }, [hash]);
   // Resolve the public URL before mounting the private workspace. A late redirect
   // from the sign-in page would otherwise replace the first-run walkthrough.
-  const entryPage = local || ['start', 'signin'].includes(parseRoute(hash).view);
+  const entryPage = legacy || ['start', 'signin'].includes(parseRoute(hash).view);
   useLayoutEffect(() => {
     if (user && resolved && entryPage && !localData) {
       // The public Help Center offers a link that also works before sign-in.
       // Retain the Templates destination without loading a guest draft.
-      navigate(hash === '#local/templates' ? {view:'templates'} : {view:'home'}, {replace:true, local:false});
+      navigate(hash === '#local/templates' ? {view:'templates'} : {view:'home'}, {replace:true});
     }
   }, [user, resolved, entryPage, localData, hash]);
   const [showWelcome, setShowWelcome] = useState(false);
@@ -95,17 +97,18 @@ function Root() {
     <div className="deletion-review panel-stack">
       <h1>Local data is separate</h1>
       <p>Save your account draft and contacts before logging out. Logging out removes this account’s device copies.</p>
-      <p>In the same browser, choose Create an invoice to open local mode. In Settings, open Data &amp; storage and choose Clear data on this device.</p>
-      <button type="button" className="button secondary" onClick={() => navigate({view:'home'}, {replace:true, local:false})}>Back to Vayad</button>
+      <p>After logging out, open the clear local data link on the account deletion page in this browser.</p>
+      <button type="button" className="button secondary" onClick={() => navigate({view:'home'}, {replace:true})}>Back to Vayad</button>
     </div>
   </main>;
   if (entryPage && user) return <Boot/>;
-  if (!user && local) return <LocalWorkspaceProvider>
-    <ToastProvider><WeatherProvider>
-      <AccountWorkspace owner={LOCAL_OWNER} user={null} identityResolved={resolved}/>
-    </WeatherProvider></ToastProvider>
-  </LocalWorkspaceProvider>;
-  if (!user && !fixtureWorkspace) {
+  // These public views are outside the account, profile and draft providers.
+  // Old editor links pass through the same gate as every other private route.
+  if (!user && (legacy || !fixtureWorkspace)) {
+    if (localData) return <Suspense fallback={<Boot/>}><PreviousLocalData/></Suspense>;
+    if (hash === '#templates' || hash === '#local/templates') {
+      return <Suspense fallback={<Boot/>}><PublicTemplates/></Suspense>;
+    }
     const signIn = !!hash && parseRoute(hash).view !== 'start';
     return <main className="content full-screen" key={hash === '#settings/delete' ? 'deletion' : signIn ? 'signin' : 'start'}>
       <div className="view"><Landing signIn={signIn}/></div>

@@ -1,3 +1,4 @@
+import {identity, prepare} from './sessionFixture';
 import {expect, test} from '@playwright/test';
 import {noHorizontalOverflow} from './helpers';
 
@@ -21,23 +22,6 @@ test('Settings groups secondary controls without hiding legal and account action
     await expect(page.getByRole('button',{name})).toBeVisible();
   }
   await expect(page.getByText(/Requires the mobile app/)).toHaveCount(0);
-});
-
-test('a device user can set a sender, read every policy and reach support without an account',async ({page})=>{
-  await page.goto('/#local/settings');
-  await expect(page.getByRole('button',{name:/Profile|plan|connected|sign in|delete account/i})).toHaveCount(0);
-  await page.getByRole('button',{name:'Invoice defaults',exact:true}).click();
-  await page.getByLabel('Draft sender name').fill('Studio North');
-  await page.getByRole('button',{name:'Save sender name'}).click();
-  await expect(page.getByText('Draft sender name saved.')).toBeVisible();
-  await page.reload();
-  await expect(page.getByLabel('Draft sender name')).toHaveValue('Studio North');
-  await expect(page.getByText('Choose a PNG logo')).toHaveCount(0);
-  await page.goto('/#local/settings/help-about');
-  await expect(page.locator('a[href="mailto:support@nasrinai.com"]')).toHaveCount(1);
-  await page.getByRole('button',{name:'Data retention policy',exact:true}).click();
-  await expect(page).toHaveURL(/#local\/settings\/retention$/);
-  expect(await noHorizontalOverflow(page)).toBe(true);
 });
 
 test('payment providers have one destination and no fictitious pending applications', async ({page})=>{
@@ -75,22 +59,47 @@ test('business type and category show their full selection on a narrow phone',as
   }
 });
 
-test('a blocked storage read cannot produce an empty device export', async ({page})=>{
-  let exported=false;
-  page.on('download',()=>{exported=true;});
-  await page.goto('/#local/settings/data');
-  const download=page.getByRole('button',{name:'Export device data'});
-  await expect(download).toBeVisible();
-  await page.evaluate(()=>{
-    const get=Storage.prototype.getItem;
-    Storage.prototype.getItem=function(key){
-      if(key==='vayad.contacts.local-v1') throw new DOMException('Storage unavailable','SecurityError');
-      return get.call(this,key);
-    };
+test.describe('verified account settings',()=>{
+  test.use({baseURL:'http://127.0.0.1:4174'});
+  test.beforeEach(async ({page})=>{
+    const {login}=await prepare(page);
+    await login();
+    await page.getByText('Skip for now').click();
   });
-  await download.click();
-  await expect(page.getByRole('alert')).toHaveText('Device data could not be read.');
-  expect(exported).toBe(false);
+
+  test('a Free account can set a sender, read every policy and reach public help',async ({page})=>{
+    await page.goto('/#settings');
+    await page.getByRole('button',{name:'Invoice defaults',exact:true}).click();
+    await page.getByLabel('Draft sender name').fill('Studio North');
+    await page.getByRole('button',{name:'Save sender name'}).click();
+    await expect(page.getByText('Draft sender name saved.')).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel('Draft sender name')).toHaveValue('Studio North');
+    await expect(page.getByText('Choose a PNG logo')).toHaveCount(0);
+    await page.goto('/#settings/help-about');
+    await expect(page.locator('a[href="mailto:support@nasrinai.com"]')).toHaveCount(1);
+    await page.getByRole('button',{name:'Data retention policy',exact:true}).click();
+    await expect(page).toHaveURL(/#settings\/retention$/);
+    expect(await noHorizontalOverflow(page)).toBe(true);
+  });
+
+  test('a blocked storage read cannot produce an empty device export', async ({page})=>{
+    let exported=false;
+    page.on('download',()=>{exported=true;});
+    await page.goto('/#settings/data');
+    const download=page.getByRole('button',{name:'Export device data'});
+    await expect(download).toBeVisible();
+    await page.evaluate(id=>{
+      const get=Storage.prototype.getItem;
+      Storage.prototype.getItem=function(key){
+        if(key==='vayad.contacts.'+id) throw new DOMException('Storage unavailable','SecurityError');
+        return get.call(this,key);
+      };
+    },identity(1));
+    await download.click();
+    await expect(page.getByRole('alert')).toHaveText('Device data could not be read.');
+    expect(exported).toBe(false);
+  });
 });
 
 for(const problem of ['duplicate','wrong type','missing'] as const) {

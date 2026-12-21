@@ -1,43 +1,8 @@
-import {expect, test, type Page} from '@playwright/test';
+import {prepare,identity} from './sessionFixture';
+import {expect, test} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
-const identity=(n:number)=>('00000000-0000-4000-8000-'+String(n).padStart(12,'0'));
-async function prepare(page:Page, paid=false) {
-  let number=1;
-  const requests:string[]=[];
-  await page.addInitScript(()=>localStorage.setItem('vayad.preferences', JSON.stringify({intro:false})));
-  await page.context().route('https://vayad-fixture.supabase.co/**',async r=>{
-    const path=new URL(r.request().url()).pathname;
-    const id=identity(number);
-    const user={id,email:'person'+number+'@example.test',role:'authenticated',aud:'authenticated',
-      app_metadata:{premium:true},user_metadata:{display_name:'River Lane',premium:true}};
-    const token=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:id,aal:'aal1',exp:2147483647})).toString('base64url'),'fixture'].join('.');
-    if(path==='/auth/v1/verify')return r.fulfill({json:{user,access_token:token,refresh_token:'test',token_type:'bearer',expires_in:3600}});
-    if(path==='/auth/v1/user')return r.fulfill({json:user});
-    if(path==='/auth/v1/logout')return r.fulfill({status:204,body:''});
-    if(path.startsWith('/rest/')) requests.push(path);
-    return r.fulfill({json:path.startsWith('/rest/')?[]:{}});
-  });
-  await page.context().route('**/api/v1/capabilities',async r=>{
-    const headers=r.request().headers();
-    expect(headers.authorization).toMatch(/^Bearer /);
-    expect(headers['x-vayad-workspace']).toBe('personal');
-    const response=await r.fetch();
-    await r.fulfill({response,json:{...await response.json(),verified_identity:true,premium_designs:paid,ai_assistant:true,complete_drafts_configured:true,personal_summary_configured:true}});
-  });
-  page.on('request',r=>{
-    const path=new URL(r.url()).pathname;
-    if(/^\/api\/v1\/(automation|personal|assistant|designs\/generate|mail|demo)\b/.test(path)) requests.push(path);
-  });
-  await page.goto('/#signin');
-  return {requests, setPaid:(value:boolean)=>{paid=value;}, login:async (n=1)=>{
-    number=n;
-    await page.getByLabel('Email address').fill('person'+n+'@example.test');
-    await page.getByRole('button',{name:'Email me a sign-in code'}).click();
-    await page.getByLabel('Sign-in code').fill('123456');
-  }};
-}
 
 test('Free offers a personal walkthrough and blocks every paid workspace directly',async ({page})=>{
   const {requests,login}=await prepare(page);
@@ -412,22 +377,29 @@ test('an unverified plan response grants neither the paid workspace nor a device
   expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
 });
 
-for (const guest of [true, false]) {
-  test(`Support shortcut is public in ${guest ? 'local' : 'Free'} mode`, async ({page}) => {
-    const {login, requests} = await prepare(page);
-    if (!guest) {
-      await login();
-      await page.getByText('Skip for now').click();
-    }
-    await page.goto(guest ? '/#local/settings/contact' : '/#settings/contact');
-    await expect(page.getByRole('heading', {name:'Contact support', exact:true})).toBeFocused();
-    await expect(page.getByRole('link', {name:'support@nasrinai.com'})).toHaveAttribute('href', 'mailto:support@nasrinai.com');
-    await expect(page.getByRole('link', {name:'Open Help Center'})).toHaveAttribute('href', '/support');
-    await expect(page.locator('#sec-title-report, #sec-title-status')).toHaveCount(0);
-    await expect(page.getByRole('button', {name:'Compare plans'})).toHaveCount(0);
-    expect(requests).toEqual([]);
-  });
-}
+test('the old support shortcut opens sign-in, and public help links only to a preview', async ({page}) => {
+  const {requests} = await prepare(page);
+  await page.goto('/#local/settings/contact');
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  await page.goto('/support');
+  await page.getByRole('link', {name:'Browse templates'}).click();
+  await expect(page).toHaveURL(/#templates$/);
+  await expect(page.locator('.app-header,.bill-to')).toHaveCount(0);
+  expect(requests).toEqual([]);
+});
+
+test('Free accounts can reach public support without enabling subscription tools', async ({page}) => {
+  const {login, requests} = await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#settings/contact');
+  await expect(page.getByRole('heading', {name:'Contact support', exact:true})).toBeFocused();
+  await expect(page.getByRole('link', {name:'support@nasrinai.com'})).toHaveAttribute('href', 'mailto:support@nasrinai.com');
+  await expect(page.getByRole('link', {name:'Open Help Center'})).toHaveAttribute('href', '/support');
+  await expect(page.locator('#sec-title-report, #sec-title-status')).toHaveCount(0);
+  await expect(page.getByRole('button', {name:'Compare plans'})).toHaveCount(0);
+  expect(requests).toEqual([]);
+});
 
 test('Free grouped Settings keep cloud, provider and backup tools gated', async ({page}) => {
   const {login, requests} = await prepare(page);
@@ -521,7 +493,8 @@ test('Android does not switch back to browser credentials when the vault is miss
   await prepare(page);
   await expect(page.getByLabel('Email address')).toHaveCount(0);
   await page.goto('/#local/invoices/new');
-  await expect(page.locator('.bill-to')).toBeVisible();
+  await expect(page.getByText(/Sign-in is unavailable/)).toBeVisible();
+  await expect(page.locator('.bill-to,.app-header,.bottom')).toHaveCount(0);
   await expect(page.getByLabel('Email address')).toHaveCount(0);
 });
 
