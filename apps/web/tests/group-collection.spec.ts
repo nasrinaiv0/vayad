@@ -405,7 +405,7 @@ test('inspect and resume the approved schedule without substituting a newer draf
   await expect(sheet).toHaveAccessibleName('Resume schedule?');
   await expect(sheet).toContainText('Quarterly services');
   await expect(sheet).toContainText('Saved v3');
-  await expect(sheet).toContainText('New collections use this schedule.');
+  await expect(sheet).toContainText('New collections use this schedule after you resume.');
   await expect(sheet).toContainText('Earlier versions can resume with their original recipients and rules.');
   await expect(sheet).toContainText('Review holds stay in place.');
   expect(await sheet.evaluate(dialog=>dialog.scrollWidth-dialog.clientWidth)).toBe(0);
@@ -416,6 +416,21 @@ test('inspect and resume the approved schedule without substituting a newer draf
   await expect(controls).toContainText('Saved v3 · active · Approved v2');
   expect(commands).toHaveLength(1);
   expect(commands[0]).toMatchObject({action:'resume',expected_revision:3,expected_active_revision:2,expected_status:'paused'});
+});
+
+test('a stopped approval is historical and cannot describe a future enrollment',async({page})=>{
+  const {controls,commands}=await openWorkflow(page);
+  const snapshot=await approvedSnapshot(page);
+  await page.route('**/workflows/*/approval',route=>route.fulfill({json:{...snapshot,status:'stopped'}}));
+  await controls.getByRole('button',{name:'Stop',exact:true}).click();
+  const sheet=page.getByRole('dialog');
+  await sheet.getByRole('button',{name:'Confirm stop'}).click();
+  await expect(controls).toContainText('Saved v3 · stopped · Approved v2');
+  await controls.getByRole('button',{name:'View approved schedule'}).click();
+  await expect(sheet).toContainText('Stopped. This approval is kept for reference.');
+  await expect(sheet).not.toContainText('New collections use');
+  await expect(sheet.getByRole('button',{name:'Confirm resume'})).toHaveCount(0);
+  expect(commands.map(c=>c.action)).toEqual(['stop']);
 });
 
 test('the approved email limit counts sending steps, including fallbacks, once each',async({page})=>{

@@ -117,9 +117,11 @@ export function ApprovalReview({current,member,request,close,resume,writing,writ
         </div>
         {current.revision!==current.active_revision &&
           <p>Saved v{current.revision} is a newer draft. It hasn’t been approved.</p>}
-        <p>New collections use this schedule.</p>
+        <p>{current.status==='stopped' ? 'Stopped. This approval is kept for reference.' :
+          current.status==='paused' ? 'New collections use this schedule after you resume.' :
+          'New collections use this schedule.'}</p>
         <ApprovalDetails definition={review.approval} options={review.options} known={known}/>
-        {missing && <p role="alert">A folder, recipient or sender is unavailable. Check access before resuming.</p>}
+        {missing && <p role="alert">A folder, recipient or sender is unavailable.{resume && ' Check access before resuming.'}</p>}
         {resume && <p><strong>Resume this sandbox workflow?</strong> Earlier versions can resume with their original recipients and rules. Review holds stay in place.</p>}
       </>}
       {writeError && <p role="alert">{writeError}</p>}

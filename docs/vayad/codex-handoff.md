@@ -482,3 +482,7 @@ Codex reproduced the missing approval reader with PostgreSQL 17 and a local-only
 ## 21 December 2026 — Confirm the full effect of Resume
 
 The independent review session review42 held the prior revision for an incomplete Resume explanation. Before the fix, the scope copy, duplicate-name and refresh tests failed. Codex verified 66 Chromium cases, 476 API tests, 22 repository checks, strict build, type, lint and schema checks. Clean PostgreSQL plus 009 and 019 restores passed. The transactional fixture pauses a v2 assignment under v3, resumes it and verifies v2 rule binding. Captured both themes at 320, 390, 820 and 1280 pixels. Re-review and CI are separate. Preserve sandbox-only restrictions. No hosted, sending or billing actions.
+
+## 21 December 2026 — Historical and paused schedules
+
+Codex reproduced both stale messages in Chromium before changing ApprovalReview. The production web build, all 23 workflow cases and four additional responsive render checks passed on the corrected code. Ask for an independent final check against this revision and green CI before source merge. No release action.
