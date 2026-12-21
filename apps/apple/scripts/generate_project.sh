@@ -3,8 +3,8 @@
 set -euo pipefail
 
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-version=2.49.0
-expected_sha256=ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+version=2.49.1
+expected_sha256=85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 

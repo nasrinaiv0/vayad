@@ -10,10 +10,10 @@ if [[ ! -w /dev/kvm ]]; then
   sudo -n setfacl -m "u:$(id -un):rw" /dev/kvm
 fi
 emulator -accel-check
-echo no | avdmanager create avd --name vayad-test --device pixel_6 --package 'system-images;android-35;default;x86_64'
+echo no | avdmanager create avd --name vayad-test --device pixel_6 --package "${ANDROID_EMULATOR_PACKAGE:?}"
 adb start-server
 emulator -avd vayad-test -port 5554 -no-boot-anim -no-window -no-audio -no-snapshot \
-  -gpu swiftshader_indirect -no-metrics >"$RUNNER_TEMP/emulator.log" 2>&1 &
+  -gpu swiftshader -no-metrics >"$RUNNER_TEMP/emulator.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 export ANDROID_SERIAL=emulator-5554
@@ -34,7 +34,7 @@ for attempt in {1..12}; do
      grep -q 'Sign in' "$RUNNER_TEMP/window.xml"; then
     adb exec-out screencap -p > artifacts/android/android-welcome.png
     test -s artifacts/android/android-welcome.png
-    echo "Android 35 emulator, offline guest entry and sign-in visible" >> artifacts/android/toolchain.txt
+    echo "$ANDROID_EMULATOR_PACKAGE emulator, offline guest entry and sign-in visible" >> artifacts/android/toolchain.txt
     exit 0
   fi
   sleep 1

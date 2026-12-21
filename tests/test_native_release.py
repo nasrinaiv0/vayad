@@ -80,7 +80,7 @@ class NativeReleaseTests(unittest.TestCase):
         for forbidden in ("pull_request_target", "workflow_dispatch", "secrets.", "id-token:", "push:", "self-hosted", "xlarge"):
             self.assertNotIn(forbidden, workflow)
         jobs = re.findall(r"^    runs-on: (\S+)", workflow, re.MULTILINE)
-        self.assertEqual(set(jobs), {"ubuntu-24.04", "macos-26"})
+        self.assertEqual(set(jobs), {"ubuntu-24.04", "xcode-27"})
         self.assertEqual(len(jobs), workflow.count("if: github.event.repository.private == false"))
         self.assertEqual(len(jobs), workflow.count("persist-credentials: false"))
         self.assertIn("permissions:\n  contents: read", workflow)
@@ -94,3 +94,17 @@ class NativeReleaseTests(unittest.TestCase):
         self.assertNotRegex((APPS.parent / "codemagic.yaml").read_text(), r"(?m)^\s*(?:triggering|publishing):")
         self.assertIn("CODE_SIGNING_ALLOWED=NO", (APPS / "apple/scripts/verify-simulators.sh").read_text())
         self.assertIn("apps/android/scripts/verify.sh", workflow)
+
+    def test_mobile_builders_match_the_selected_sdks(self):
+        workflow = (APPS.parent / ".github/workflows/mobile-verification.yml").read_text()
+        self.assertIn("/Applications/Xcode_27.2.app/Contents/Developer", workflow)
+        self.assertIn("iphoneos --show-sdk-version", workflow)
+        self.assertIn("xcode: '27.2'", (APPS.parent / "codemagic.yaml").read_text())
+        self.assertIn("cmdline-tools/latest/bin", workflow)
+        self.assertIn("android-37.2", workflow)
+        self.assertIn("build-tools;37.0.0", workflow)
+        android = APPS / "android/android"
+        self.assertIn("com.android.tools.build:gradle:9.5.3", (android / "build.gradle").read_text())
+        wrapper = (android / "gradle/wrapper/gradle-wrapper.properties").read_text()
+        self.assertIn("gradle-9.9.4-bin.zip", wrapper)
+        self.assertRegex(wrapper, r"distributionSha256Sum=[0-9a-f]{64}")

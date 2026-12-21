@@ -1,14 +1,14 @@
 # Vayad Android build verification
 
-The Capacitor 9.1.1 shell packages the existing Vayad React build and original
-app icon. It targets Android API 37 and supports API 26 and up. The release
+The Capacitor 9.2.0 shell packages the Vayad React build. It compiles
+against API 37.2, targets API 37 and supports API 26 and up. The release
 application ID is `com.nasrinai.vayad`. Debug builds use
 `com.nasrinai.vayad.debug` so they can coexist with a future signed release.
 
 ## Build locally
 
-Use Node 24, a full JDK 21, Android SDK Platform 37.0 and Android Build Tools
-37.0.0. Install the locked root and Capacitor dependencies.
+Use Node 24, a full JDK 21, Android SDK platforms 37.0 (Capacitor) and
+37.2 (app), and Build Tools 37.0.0. Install the locked root and Capacitor dependencies.
 
 ```sh
 npm ci --ignore-scripts
@@ -18,7 +18,8 @@ bash apps/android/scripts/verify.sh
 
 The script runs the native unit tests, builds a debug APK and an unsigned
 release AAB, and writes their SHA-256 checksums under `artifacts/android/`.
-The Gradle wrapper is pinned to 9.8.2 with the published distribution checksum.
+The build uses Android Gradle Plugin 9.5.3 and Gradle 9.9.4. The wrapper
+checks the distribution against its published SHA-256 digest.
 
 ## Native integration
 

@@ -23,10 +23,10 @@ Debug builds use the local API at `http://127.0.0.1:8765`. For fictional test da
 2. Manually run **Vayad Apple · unsigned builds and tests** (`apple-verify`). It requires no Apple signing credentials. Save the build link, toolchain manifest, simulator app ZIPs and test bundles for iPhone, iPad and macOS.
 3. For a signed artifact, import an Apple Distribution certificate and matching App Store provisioning profile for `com.nasrinai.vayad` into the team's iOS code-signing settings. Keep signing material in Codemagic. Run **Vayad Apple · signed IPA artifact** (`apple-ios-archive`) after owner approval and supply the approved HTTPS API origin. The workflow exports an IPA for review. TestFlight and App Store uploads are separate release actions.
 
-Both workflows pin Xcode 27.2 and use the checksum-verified XcodeGen 2.49.0
-release. Public pull requests also build the unsigned targets with the
-GitHub-hosted Xcode toolchain. Verify its recorded version separately from
-the Codemagic pin. Review simulator results and hashes before signing.
+Both workflows pin Xcode 27.2 and use the checksum-verified XcodeGen 2.49.1
+release. The GitHub-hosted `xcode-27` runner selects Xcode 27.2 explicitly
+and verifies the iOS SDK before building. Review simulator results and
+hashes before signing.
 
 The app's privacy manifest declares the required reason for reading and writing its own UserDefaults preferences. Confirm the bundled manifest and the app's current data practices before completing App Store privacy answers. [Apple privacy manifest guidance](https://developer.apple.com/documentation/technotes/tn3183-adding-required-reason-api-entries-to-your-privacy-manifest)
 
