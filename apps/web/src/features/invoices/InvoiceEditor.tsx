@@ -18,7 +18,7 @@ import {useWorkspaceData} from '../../lib/workspace';
 import {DraftFields} from './DraftFields';
 import {DraftPdfDownload} from './DraftPdfDownload';
 import {privateStorageConfigured, saveDraft} from '../account/privateWorkspace';
-import {printDocument, ShareDialog} from '../share/ShareDialog';
+import {useDocumentPrint, ShareDialog} from '../share/ShareDialog';
 import {useToast} from '../../components/ui/Toast';
 import {type PaperLine} from './InvoicePaper';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
@@ -194,7 +194,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
       legacyEnabled={paid && capabilities !== null && capabilities.complete_drafts_configured !== true}
       privacyEnabled={paid && capabilities?.draft_privacy_configured === true}
       onShare={() => { setReview(false); setShare(true); }}/>
-    {paid && <ShareDialog open={share} onClose={() => setShare(false)} fileName="draft-estimate" subtitle={(draft.clientName || 'No client') + ' · Draft estimate'}
+    {paid && <ShareDialog documentVersion={draft} open={share} onClose={() => setShare(false)} fileName="draft-estimate" subtitle={(draft.clientName || 'No client') + ' · Draft estimate'}
       subject="Draft estimate" text={estimateText(draft, totals)}
       draftDownload={user && ready && !draft.legacy && <DraftPdfDownload owner={user.id} draft={draft} fields={fields}/>}/>}
   </section>;
@@ -311,6 +311,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
   fields: SnapshotFields; completeEnabled: boolean; legacyEnabled: boolean; privacyEnabled: boolean;
 }) {
   const {remember, replace, forgetCurrentDraft} = useDraft();
+  const printDocument = useDocumentPrint(draft);
   const paid = useSubscription();
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
@@ -426,7 +427,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
     <div className="button-row stretch">
       {!paid && user && ready && <DraftPdfDownload primary owner={user.id} draft={draft} fields={fields}/>}
       {paid && <button type="button" className="button primary" disabled={saving || !ready} onClick={onShare}><Icon as={Share2} size={18}/>Share estimate</button>}
-      {paid && <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => { close(); window.setTimeout(() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate'), 50); }}><Icon as={Printer} size={18}/>Print estimate</button>}
+      {paid && <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate', close)}><Icon as={Printer} size={18}/>Print estimate</button>}
       {user && privateStorageConfigured && (completeEnabled || legacySave) && <button type="button" className="button secondary"
         disabled={saving || saved || !ready || conflict || confirmDelete} onClick={() => void run('save')}>
         <Icon as={CloudUpload} size={18}/>{saved ? 'Saved to workspace' : 'Save private draft'}</button>}

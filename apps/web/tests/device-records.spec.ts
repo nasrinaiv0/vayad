@@ -248,3 +248,34 @@ for(const acceptLoss of [false,true]) {
     }
   });
 }
+
+for (const [sheet, change] of [['review','reset'], ['share','logout'], ['review','navigate'], ['share','current']] as const) {
+  test('Premium print from '+sheet+' rechecks the document after '+change,async ({page})=>{
+    const now = Date.UTC(2026,11,21,4);
+    await page.clock.install({time:new Date(now)});
+    const {login}=await prepare(page,true);
+    await login();
+    await page.getByText('Skip for now').click();
+    await page.goto('/#invoices/new');
+    await action(page,'Review & finalize').click();
+    if (sheet==='share') await action(page,'Share estimate').click();
+    const print=action(page,sheet==='share'?'Save as PDF or print':'Print estimate');
+    await expect(print).toBeEnabled();
+    await page.clock.pauseAt(now+120_000);
+    const title=await page.title();
+    await page.evaluate(()=>{
+      const printed:string[]=[];
+      Object.assign(window,{printed,print:()=>{
+        printed.push(document.title);
+        window.dispatchEvent(new Event('afterprint'));
+      }});
+    });
+    await print.click();
+    if (change==='reset') await page.evaluate(id=>localStorage.setItem('vayad.record-version.'+id,crypto.randomUUID()),identity(1));
+    if (change==='logout') await page.context().clearCookies();
+    if (change==='navigate') await page.evaluate(()=>{location.hash='#clients';});
+    await page.clock.runFor(150);
+    expect(await page.evaluate(()=>Reflect.get(window,'printed'))).toEqual(change==='current'?['draft-estimate']:[]);
+    expect(await page.title()).toBe(title);
+  });
+}
