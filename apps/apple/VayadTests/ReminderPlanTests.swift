@@ -36,6 +36,7 @@ final class ReminderPlanTests: XCTestCase {
         let request = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? Object)
         XCTAssertEqual(request["issue_date"] as? String, "2026-12-31")
         XCTAssertEqual(request["due_date"] as? String, "2026-12-31")
+        XCTAssertEqual(request["approved_at"] as? String, date.ISO8601Format())
         XCTAssertNil(request["facts"])
         let rule = try XCTUnwrap(request["rule"] as? Object)
         let steps = try XCTUnwrap(rule["steps"] as? [Object])
@@ -68,6 +69,24 @@ final class ReminderPlanTests: XCTestCase {
         XCTAssertNil(ReminderTrial(.unpaid, amount: "1", currency: "XXX"))
     }
 
+    func testLocalBalancesKeepExactMinorUnitsAndRejectGrouping() throws {
+        let fr = Locale(identifier: "fr_FR")
+        let us = Locale(identifier: "en_US")
+        func balance(_ input: String, _ locale: Locale, _ currency: String = "EUR") -> Int? {
+            ReminderTrial(.unpaid, amount: input, currency: currency, locale: locale)?.balance
+        }
+        XCTAssertEqual(balance("12,50", fr), 1_250)
+        XCTAssertEqual(balance("0,01", fr), 1)
+        XCTAssertEqual(balance("12.50", us), 1_250)
+        XCTAssertEqual(balance("١٢٫٥٠", Locale(identifier: "ar_EG")), 1_250)
+        XCTAssertEqual(balance("1200", fr, "JPY"), 1_200)
+        XCTAssertNil(balance("0,01", fr, "JPY"))
+        XCTAssertNil(balance("12,50", us))
+        for invalid in ["1,234", "12.50", "1.234,50", "1 234,50", "12,,1", "1,0x", "1e2", "⅓", "1,"] {
+            XCTAssertNil(balance(invalid, fr), invalid)
+        }
+    }
+
     func testMalformedStepsAndInvalidEditsCannotBeSubmitted() throws {
         let raw = String(decoding: try template(), as: UTF8.self)
         for (before,after) in [("09:00","25:00"),("due_date","issue_date"),("Europe","Unknown"),
@@ -80,14 +99,44 @@ final class ReminderPlanTests: XCTestCase {
         XCTAssertThrowsError(try plan.request(issue: date, due: date, trial: nil))
     }
 
-    private func response(_ simulation: [Object]) throws -> Data {
+    private func response(_ simulation: [Object]?) throws -> Data {
         let dates = ["2027-01-01", "2027-01-04", "2027-01-11", "2027-02-03"]
         let rows = days.enumerated().map { i, day -> Object in
             ["step_index": i, "step_name": "Reminder \(day)", "local": dates[i] + "T09:00:00+01:00",
              "utc": dates[i] + "T08:00:00Z", "note": ""]
         }
-        return try JSONSerialization.data(withJSONObject: ["digest": String(repeating: "c", count: 64),
-            "occurrences": rows, "simulation": simulation] as Object)
+        var body: Object = ["digest": String(repeating: "c", count: 64), "occurrences": rows]
+        body["simulation"] = simulation
+        return try JSONSerialization.data(withJSONObject: body)
+    }
+
+    func testOnlyUnblockedEmailActionsLightTheReminderWires() throws {
+        let plan = try ReminderPlan(template: template())
+        let dates = try plan.read(response(nil), trial: nil)
+        XCTAssertNil(dates.route)
+        XCTAssertFalse(dates.rows.contains(where: \.wouldSend))
+        for scenario in [ReminderTrial.Situation.paid, .reply, .dispute, .proof] {
+            let trial = try XCTUnwrap(ReminderTrial(scenario, amount: "10", currency: "EUR"))
+            let rows = days.enumerated().map { i, day -> Object in
+                ["step_index": i, "step": "Reminder \(day)", "branch": "else", "action": "record_activity",
+                 "path": scenario == .paid ? "paid" : "review", "blocked_by_safety": NSNull(), "profile_checkpoint": NSNull()]
+            }
+            let result = try plan.read(response(rows), trial: trial)
+            XCTAssertEqual(result.route, scenario == .paid ? .paid : .review)
+            XCTAssertFalse(result.rows.contains(where: \.wouldSend), scenario.rawValue)
+        }
+    }
+
+    func testReopeningReviewPreservesTheReasonWhenEditingABalance() throws {
+        for situation in ReminderTrial.Situation.allCases {
+            let trial = try XCTUnwrap(ReminderTrial(situation, amount: "10", currency: "EUR"))
+            let edited = try XCTUnwrap(ReminderTrial(trial.reviewChoice, amount: "25", currency: "EUR"))
+            XCTAssertEqual(edited.balance, 2500)
+            switch situation {
+            case .dispute, .proof, .reply: XCTAssertEqual(edited.situation, situation)
+            case .unpaid, .paid: XCTAssertEqual(edited.situation, .reply)
+            }
+        }
     }
 
     func testIncompleteOrContradictoryHoldsCannotIncreasePreviewedSends() throws {
@@ -106,6 +155,7 @@ final class ReminderPlanTests: XCTestCase {
         }
         let schedule = try plan.read(response(simulation), trial: trial)
         XCTAssertEqual(schedule.rows.map(\.block), [nil, nil, "send limit reached", "send limit reached"])
+        XCTAssertEqual(schedule.rows.map(\.wouldSend), [true, true, false, false])
         for field in ["blocked_by_safety", "profile_checkpoint"] {
             var edited = simulation
             edited[0].removeValue(forKey: field)

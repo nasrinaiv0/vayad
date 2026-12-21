@@ -76,6 +76,7 @@ private struct ReminderWorkspace: View {
     @Environment(DraftStore.self) private var draft
     @Environment(\.scenePhase) private var phase
     @Environment(\.timeZone) private var deviceZone
+    @Environment(\.locale) private var locale
     @State private var setup: ReminderSetup
     @State private var sheet: ReminderSheet?
     @State private var attempt = 0
@@ -91,6 +92,7 @@ private struct ReminderWorkspace: View {
 
     private struct Response {
         let query: Query
+        let checkedAt: Date
         let forecast: ReminderPlan.Forecast?
         let error: String?
     }
@@ -118,8 +120,8 @@ private struct ReminderWorkspace: View {
                 if let message = current?.error {
                     Label(message, systemImage: "exclamationmark.triangle")
                     Button("Try again") { attempt += 1 }.buttonStyle(VayadActionStyle())
-                } else if let forecast = current?.forecast {
-                    timeline(forecast)
+                } else if let current, let forecast = current.forecast {
+                    timeline(forecast, checkedAt: current.checkedAt)
                 } else {
                     ProgressView("Checking schedule").frame(maxWidth: .infinity)
                 }
@@ -132,7 +134,8 @@ private struct ReminderWorkspace: View {
         .task(id: query) { await preview(query) }
         .onDisappear { response = nil }
         .sheet(item: $sheet) { item in
-            ReminderSheetView(item: item, setup: setup, amount: amount, source: source) { setup = $0 }
+            let localized = amount.replacingOccurrences(of: ".", with: locale.decimalSeparator ?? ".")
+            ReminderSheetView(item: item, setup: setup, amount: localized, source: source) { setup = $0 }
                 .modifier(AppLockPrivacyCover())
         }
     }
@@ -141,12 +144,14 @@ private struct ReminderWorkspace: View {
         response = nil
         guard query.active, account.premium, let grant = account.grant else { return }
         let edit = query.setup
+        let checkedAt = Date()
         do {
-            let body = try edit.plan.request(issue: edit.issue, due: edit.due, deviceZone: query.zone, trial: edit.trial)
+            let body = try edit.plan.request(issue: edit.issue, due: edit.due, approved: checkedAt,
+                                             deviceZone: query.zone, trial: edit.trial)
             let data = try await AccountService.workspace("/api/v1/automation/preview", grant: grant, body: body)
             let result = try edit.plan.read(data, trial: edit.trial)
             guard !Task.isCancelled, account.premium, account.grant?.access_token == grant.access_token else { return }
-            response = Response(query: query, forecast: result, error: nil)
+            response = Response(query: query, checkedAt: checkedAt, forecast: result, error: nil)
         } catch {
             guard !Task.isCancelled, account.grant?.access_token == grant.access_token else { return }
             let message: String
@@ -155,13 +160,26 @@ private struct ReminderWorkspace: View {
             case APIError.server(401), APIError.server(403): message = "Check your sign-in and subscription."
             default: message = "Couldn’t check this schedule. No reminders were sent."
             }
-            response = Response(query: query, forecast: nil, error: message)
+            response = Response(query: query, checkedAt: checkedAt, forecast: nil, error: message)
         }
     }
 
-    @ViewBuilder private func timeline(_ result: ReminderPlan.Forecast) -> some View {
-        Text("Schedule preview").font(.headline)
-        Text(setup.plan.zone).font(.caption).foregroundStyle(.secondary)
+    @ViewBuilder private func timeline(_ result: ReminderPlan.Forecast, checkedAt: Date) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Schedule preview").font(.headline)
+                Text("As of \(Dates.instant(checkedAt.ISO8601Format(), timeZone: setup.plan.zone))")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text(setup.plan.zone).font(.caption).foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            Button { attempt += 1 } label: {
+                Label("Refresh preview", systemImage: "arrow.clockwise")
+                    .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.plain)
+        }
         ForEach(result.rows) { row in
             Button { sheet = .time(row.id) } label: {
                 VStack(alignment: .leading, spacing: 4) {
@@ -202,6 +220,7 @@ private extension ReminderPlan.Action {
 /// Copy on open, apply once. Dismissing the sheet never mutates the draft.
 private struct ReminderSheetView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var edit: ReminderSetup
     @State private var selected: ReminderTrial.Situation
     @State private var amount: String
@@ -225,7 +244,7 @@ private struct ReminderSheetView: View {
 
     private var trial: ReminderTrial? {
         ReminderTrial(selected, amount: amount.trimmingCharacters(in: .whitespacesAndNewlines),
-                      currency: source.currency)
+                      currency: source.currency, locale: locale)
     }
 
     private var canApply: Bool {

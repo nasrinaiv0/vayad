@@ -10,11 +10,28 @@ struct ReminderTrial: Equatable, Sendable {
     let situation: Situation
     let balance: Int
 
-    init?(_ situation: Situation, amount: String, currency: String) {
+    var reviewChoice: Situation { expectedRoute == .review ? situation : .reply }
+
+    init?(_ situation: Situation, amount: String, currency: String,
+          locale: Locale = Locale(identifier: "en_US_POSIX")) {
         self.situation = situation
         guard let digits = Money.minorDigits[currency] else { return nil }
         if situation == .paid { balance = 0; return }
-        guard var units = Money.decimal(string: amount), units > 0 else { return nil }
+        // Accept the decimal pad's digits and separator only. NumberFormatter
+        // can accept a prefix or interpret a misplaced separator as grouping.
+        guard amount.unicodeScalars.count <= 19 else { return nil }
+        let separator = locale.decimalSeparator ?? "."
+        var canonical = ""
+        for scalar in amount.unicodeScalars {
+            if String(scalar) == separator, digits > 0 {
+                canonical.append(".")
+            } else if scalar.properties.numericType == .decimal, let n = Character(scalar).wholeNumberValue {
+                canonical += String(n)
+            } else {
+                return nil
+            }
+        }
+        guard var units = Money.decimal(string: canonical), units > 0 else { return nil }
         for _ in 0..<digits { units *= 10 }
         guard units <= 1_000_000_000_000_000 else { return nil }
         let minor = NSDecimalNumber(decimal: units).intValue
@@ -149,6 +166,9 @@ struct ReminderPlan: Sendable, Equatable {
             let name, local, utc, note: String
             let action: Action?
             let block: String?
+
+            // Dates alone, activity records, stops and safety holds are never email paths.
+            var wouldSend: Bool { block == nil && action?.sendsEmail == true }
         }
         let rows: [Row]
         let route: Route?

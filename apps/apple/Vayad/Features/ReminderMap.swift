@@ -14,9 +14,8 @@ struct ReminderMap: View {
 
     var body: some View {
         let branches = stacked ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 0))
-        let dates = (0..<3).map { index in
-            forecast?.rows.contains { $0.id == index && $0.block == nil } == true
-        }
+        let sends = forecast?.rows.map(\.wouldSend) ?? [false, false, false, false]
+        let dates = Array(sends.prefix(3))
         let route = forecast?.route
         VStack(spacing: 0) {
             ViewThatFits {
@@ -38,12 +37,14 @@ struct ReminderMap: View {
             wires(2, [route == .paid, route == .review, route == .outstanding])
             branches {
                 node("Paid", symbol: "checkmark.circle", detail: "Stop", selected: route == .paid, sheet: .scenario(.paid))
-                node("Review", symbol: "bubble.left", detail: "Hold", selected: route == .review, sheet: .scenario(.reply))
+                node("Review", symbol: "bubble.left", detail: "Hold", selected: route == .review,
+                     sheet: .scenario(setup.trial?.reviewChoice ?? .reply))
                 node("Still due", symbol: "envelope.badge.clock", detail: "Test", selected: route == .outstanding,
                      sheet: .scenario(.unpaid))
             }
-            control("30 days late", "calendar.badge.clock", setup.plan.times[3], .time(3))
-                .padding(.top, 12)
+            // Only the still-due outcome can lead to a final email.
+            wires(3, [false, false, route == .outstanding && sends.last == true])
+            control(Self.labels[3], "calendar.badge.clock", setup.plan.times[3], .time(3))
             Text("Preview only. No messages are sent.")
                 .font(.caption).foregroundStyle(.secondary).padding(.top, 12)
         }
@@ -117,25 +118,27 @@ struct ReminderMap: View {
 }
 
 /// Each section draws only its own connectors. A common clock carries one
-/// pulse through the three stages without re-rendering the map or form.
+/// pulse through the four stages without re-rendering the map or form.
 private struct ReminderWires: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("vayad.reduceMotion") private var lessMotion = false
     @Environment(\.scenePhase) private var phase
     let stage: Int
     let active: [Bool]
     let accent: Color
 
     var body: some View {
-        let still = reduceMotion || phase != .active || !active.contains(true)
+        let still = reduceMotion || lessMotion || phase != .active || !active.contains(true)
         TimelineView(.animation(minimumInterval: 1.0 / 24, paused: still)) { tick in
             let elapsed = tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 5.6)
-            let progress = CGFloat(elapsed / 1.7 - Double(stage))
+            let progress = CGFloat(elapsed / 1.3 - Double(stage))
             Canvas { context, size in
                 for index in active.indices {
+                    if stage == 3 && index != active.count - 1 { continue }
                     let center = size.width / 2
                     let x = size.width * (CGFloat(index) + 0.5) / CGFloat(active.count)
-                    let from = stage == 1 ? x : center
-                    let to = stage == 1 ? center : x
+                    let from = stage.isMultiple(of: 2) ? center : x
+                    let to = stage.isMultiple(of: 2) ? x : center
                     let bend: CGFloat = from < to ? 6 : -6
                     var path = Path()
                     path.move(to: CGPoint(x: from, y: 0))

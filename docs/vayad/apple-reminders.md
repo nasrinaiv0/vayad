@@ -1,0 +1,34 @@
+# Apple reminder preview
+
+**21 December 2026 · [PR #44](https://github.com/nasrinaiv0/vayad/pull/44) · Codex implementation**
+
+This screen lets a signed-in subscriber test reminder timing and payment outcomes. It has no controls for approving a collection, changing a balance, enrolling a client or sending mail. Start with [AGENTS.md](../../AGENTS.md). Read the latest PR head and its checks before using this record. The branch started from `fba39d37c9987385826a66a7fa4f6483c11c6c33`. The signed-in entry policy in [PR #43](https://github.com/nasrinaiv0/vayad/pull/43) supersedes older device-only onboarding on that base.
+
+## Follow one preview
+
+1. [Settings](../../apps/apple/Vayad/Features/SettingsView.swift) opens [ReminderPreviewView](../../apps/apple/Vayad/Features/ReminderPreviewView.swift). Keep the subscription check and the grant checks on both sides of each request. The entry point needs the newer Settings links, account deadlines and privacy controls when integrating #43.
+2. The view reads `/api/v1/automation/group-collection/template` into [ReminderPlan](../../apps/apple/Vayad/Core/ReminderPlan.swift). A sheet edits a copy. Cancel discards it. Apply changes the preview only. Preserve calendar dates in the device zone, wall times in the rule zone, the four due-date offsets (−3, 0, 7 and 30) and all other template conditions. Never send invoice lines, recipient details or client names.
+3. The encoder submits rule, issue date, due date, the displayed calculation instant and optional synthetic facts to `POST /api/v1/automation/preview`. Both endpoints require server-side preview access. The [service](../../services/api/collection_decisions.py) resolves business days, daylight-saving transitions, late runs, payment holds and send limits. Keep that authority on the server.
+4. The response must match the submitted steps, path, timestamps, checkpoint and safety decisions. Missing hold fields and impossible email counts fail closed. [ReminderMap](../../apps/apple/Vayad/Features/ReminderMap.swift) uses `Forecast.Row.wouldSend` to highlight eligible email branches. Recording activity cannot light a reminder. The outcome branch can still show Paid or Review. Dates alone show no eligible emails.
+5. Changing inputs, backgrounding the app or tapping Refresh invalidates the displayed preview. The time under Schedule preview identifies the service input, in the rule zone. It is a snapshot. Refresh requests a new calculation. The preview never schedules background work.
+
+## Reproduce the contract check
+
+Run from the repository root with the locked Python environment, Swift 6 and current time-zone data. The command compiles the production model in a temporary directory. Only Linux needs the additional FoundationNetworking import. It makes no HTTP request. Install dependencies in advance when running offline.
+
+```sh
+uv run --locked --python 3.14.4 python -m tools.verify_apple_reminders
+```
+
+[The driver](../../tools/verify_apple_reminders.py) passes the actual Python template through [the Swift encoder and decoder](../../apps/apple/scripts/ReminderCheck.swift). Expect **2,307 comparisons**. Eight zones × six transition dates × two business-day settings × four caps × six scenarios give 2,304. The remaining three compare one 09:00 UTC reminder at 14:59, 15:00 and 15:01. Only the last is missed. With one email available, a missed courtesy email leaves the slot for the due-date notice. The test checks specific UTC instants for Los Angeles and Paris.
+
+This command calls the Python function directly. Exercise HTTP authentication and plan enforcement separately. The [PR workflow](../../.github/workflows/apple-reminders.yml) also checks SwiftUI types for iOS Simulator and macOS on public PRs touching the listed paths. A compiler check supplies no device screenshots or store approval.
+
+## Acceptance before integration
+
+- Run [ReminderPlanTests](../../apps/apple/VayadTests/ReminderPlanTests.swift) in the Vayad scheme on iPhone, iPad and Mac. Follow the [Apple build guide](../../apps/apple/README.md) on the revision being tested. Record the SHA, SDK, device and results. Check both the feature branch and the combined candidate.
+- Test a balance of 12,50 in French and ١٢٫٥٠ in Arabic for EUR. Both represent 1,250 minor units. Reject grouping, mixed separators, negative amounts and fractional yen. Edit the amount on a disputed or proof-pending case and confirm its reason survives.
+- Inspect date-only, paid, replied, disputed, pending-proof, capped unpaid and fully eligible unpaid branches. Check the 30-day line originates at Still due. Try both Reduce Motion controls, large type, VoiceOver, light and dark themes and a narrow split view.
+- Cancel each sheet, refresh across the grace deadline, then change the account or revoke access during the request. Old results must disappear. Confirm no mutation on the source invoice, no outbound messages and no client information in the request.
+
+**Review history.** The initial model, map and response checks landed at `91edc54`, `a77e068` and `ac3442b`. Independent source review found misleading activity pulses, missing preview time, an ignored motion preference and decimal-pad input failures. The follow-up also preserves the reason on edits and covers missed sends and DST. Codex verified the 2,307 comparisons and 26 portable Swift tests locally. Follow the PR for exact subsequent CI results. Physical interaction, approved provider callbacks and release decisions remain separate.
