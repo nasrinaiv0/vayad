@@ -49,7 +49,11 @@ uv run --locked pytest -q
 uv run --locked mypy
 uv run --locked ruff check services/api
 uv run --locked python tools/verify_cx13_migrations.py
-sha256sum -c supabase/operations/migrations.sha256
+if command -v sha256sum >/dev/null; then
+  sha256sum -c supabase/operations/migrations.sha256
+else
+  shasum -a 256 -c supabase/operations/migrations.sha256
+fi
 ```
 
 For web work, prepare the pinned Chromium browser with `npx --no-install playwright install chromium` on a system with the required libraries. Run the suites on loopback using the [foundation workflow](../../.github/workflows/invoice-foundation.yml). The selected development check below is shorter than the full `npm run test:browser` run. For WebKit and Firefox use the exact engine options in [Mobile verification](../../.github/workflows/mobile-verification.yml).

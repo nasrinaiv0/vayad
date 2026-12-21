@@ -2,7 +2,7 @@
 
 **Engineering handoff · 21 December 2026 · Codex**
 
-Read [AGENTS.md](../../AGENTS.md) first. Then check the live pull requests. The last verified source snapshots are below. Later documentation commits and reruns are tracked in each PR. A successful build is evidence for that revision only.
+Read [AGENTS.md](../../AGENTS.md) first. Then check the live pull requests. The source snapshots below are fixed points for reproducing the checks. Each PR tracks subsequent commits and reruns. A successful build is evidence for that revision only.
 
 | Work | Location at this checkpoint | Where to continue |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Read [AGENTS.md](../../AGENTS.md) first. Then check the live pull requests. The 
 
 ## First ten minutes in a new checkout
 
-Check the remote repository, local changes and open reviews before editing. Use a clean checkout for the test commands. The examples assume `origin` is the intended Vayad repository and the PRs are still open. If the branches moved, inspect the newer commits and repeat the affected checks.
+Check the remote repository, local changes and open reviews before editing. Use a clean checkout for the test commands. The examples assume `origin` is the intended Vayad repository and the PRs are still open. If the branches moved, inspect the newer commits and repeat the affected checks. If a PR has merged, start from the verified integration revision on main and retire that PR's temporary checkout instructions.
 
 ```sh
 git status --short --branch
