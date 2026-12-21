@@ -2,6 +2,8 @@
 
 ## 21 December 2026 — signed-in workspace and automation
 
+The [next agent handover](next-agent.md) records the local setup reconciliation at `f9a135b`, the Apple update at `6710c1a`, outstanding provider and currency checks, and the order of work. Use the [verification guide](verification-2026-12-21.md) to reproduce the combined source. Read current PR results before relying on any older entry.
+
 **Setup confirmation · Codex, PR #43.** A 390 × 844 capture showed the fixed confirmation covering Skip and repeating the fox. The account-scoped `SignInFeedback` in `main.tsx` and `features/account/SignInCelebration.tsx` now moves one live status into `SetupProgress` in both onboarding flows. The header restores progress in place after 1.4 seconds. Closing setup drops the message. The existing account checks, timers and output permissions still apply. No new storage or API.
 
 Both layouts failed the original overlap test. The independent `review_mobile_vayad` source review identified an early-Skip replay and a test that missed zero opacity. Codex reproduced the replay, fixed it, checked progress opacity and obtained a second source review. During verification Firefox also crashed on the old read-only property assertion at the preceding source revision. `onboarding-hardening.spec.ts` now checks the HTML attribute, enabled state and inability to edit during the pending code exchange. Together with the two new `plans-and-device.spec.ts` cases, all three tests passed on Chromium, Firefox and WebKit after synchronizing with `93922e9`. Strict TypeScript and 40 repository checks passed. Repeat on physical devices with assistive technology and approved test identities.

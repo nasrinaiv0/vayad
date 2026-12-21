@@ -1,10 +1,19 @@
 # Verification and release handoff
 
-[Start here](continue.md) · [Change map](change-map.md) · [Native acceptance](native-acceptance.md)
+[Start here](continue.md) · [Transfer and next checks](next-agent.md) · [Change map](change-map.md) · [Native acceptance](native-acceptance.md)
 
-**21 December 2026 · Implementation and test execution by Codex.** Results below are pinned to the source revisions. Compare later documentation commits against those revisions. Check the current PR status before relying on CI. Preserve the distinction between individual branches, an isolated combined tree and a deployed release.
+**21 December 2026 · Implementation and test execution by Codex.** Results below are pinned to the source revisions. Review subsequent changes against those revisions. Check the current PR status before relying on CI. Preserve the distinction between individual branches, an isolated combined tree and a deployed release.
 
-## Recorded checks
+## Latest source and branch evidence
+
+| Revision | Verified scope | Still open |
+| --- | --- | --- |
+| #43 at `93922e9`, before the header follow-up | [Foundation](https://github.com/nasrinaiv0/vayad/actions/runs/50879855844) passed 501 Chromium tests, 478 API tests and 40 repository checks. [Mobile](https://github.com/nasrinaiv0/vayad/actions/runs/50879855760) passed 62 checks per WebKit and Firefox, 38 unit and 2 UI tests per iPhone and iPad simulator, Mac compilation with signing off and the Android offline flow. [Brand](https://github.com/nasrinaiv0/vayad/actions/runs/50879855774) and [migration](https://github.com/nasrinaiv0/vayad/actions/runs/50879855975) passed. | These CI counts precede the local setup change. Use [#43 checks](https://github.com/nasrinaiv0/vayad/pull/43/checks) for the current PR revision. |
+| #44 at `6710c1a` | [Foundation](https://github.com/nasrinaiv0/vayad/actions/runs/50882570152) passed 454 Chromium tests, 476 API tests and 22 repository checks. [Apple](https://github.com/nasrinaiv0/vayad/actions/runs/50882570115) type-checked iOS Simulator and macOS and completed 2,307 scheduler comparisons. [Brand](https://github.com/nasrinaiv0/vayad/actions/runs/50882570113) passed. | This run does not cover an integrated UI or establish which currencies the app can select. |
+| #43 source `f9a135b` | Two new walkthrough tests and the existing code-confirmation test passed in Chromium, WebKit and Firefox. Strict TypeScript and 40 repository checks passed. The independent reviewer checked the exit fix and scoped assertions. | The phone layout was verified with synthetic identities. Test the actual provider and assistive technology on devices. |
+| Isolated #43 `f9a135b` and #44 `6710c1a` | The pinned combined source below passed 478 API tests with two warnings, 40 repository checks, 38 portable Swift tests, 2,307 Swift/Python comparisons, generated-file comparisons, all 40 migration hashes, Ruff, mypy and the web production build. Five browser capture checks exercised both setup layouts, templates, file import, plans, the group map and rule editing. | The Linux portability harness excludes Apple-only slot operations and UI. It is separate from native tests. The combined candidate has no deployment or physical-device approval. |
+
+## Earlier recorded checks
 
 | Revision and job | Evidence | Limits |
 | --- | --- | --- |
@@ -16,7 +25,7 @@
 | #44 at `0aa2a47` | [Apple contract](https://github.com/nasrinaiv0/vayad/actions/runs/50864609024) checked the app against iOS Simulator and macOS SDKs on Xcode 27.2. Swift encoded and decoded 2,307 successful Python service comparisons. 26 portable Swift tests passed locally. | Type checking and calling the preview function directly do not exercise the UI, HTTP middleware, active subscription or provider callback. See the branch synchronization note below. |
 | Isolated #43 `a96e526` and #44 `0aa2a47` | Tree `78611d6e7daa4d053951c22a3174c7bc45f7a18e` passed 40 repository checks, 37 portable Swift tests and 2,307 comparisons. An earlier rehearsal with #44 at `ac3442b` passed 165 targeted Chromium tests, 478 API tests and a web production build. | Linux portable tests exercise the compatible model and account tests, excluding Apple-only slot primitives and SwiftUI rendering. The later #44 changes affect the Apple feature, verification and documentation. |
 
-## Mobile evidence
+## Earlier mobile evidence at a96e526
 
 The [Android evidence](https://github.com/nasrinaiv0/vayad/actions/runs/50808741239/artifacts/17441705689) and [simulator evidence](https://github.com/nasrinaiv0/vayad/actions/runs/50808741239/artifacts/17443532319) are time-limited GitHub artifacts. The downloaded evidence ZIP hashes matched GitHub. The build hashes below come from the jobs' manifests. The evidence ZIPs contain receipts and screenshots, not installable distribution builds.
 
@@ -71,8 +80,8 @@ To rehearse both drafts, first fetch and verify the [reviewed commits](continue.
 ```bash
 (
   set -euo pipefail
-  mobile=a96e526fd38c02ae93d9e19c8033f62f66ad276b
-  apple=6ff6f9025b40ffc2dea8ee694f238b0848f745eb
+  mobile=f9a135b669ebe70996924eb1aff799e9cb7476bf
+  apple=6710c1a6597f9d770f162840dbbbd8a5e452a601
   tree=$(git merge-tree --write-tree "$mobile" "$apple")
   target=$(mktemp -d)
   printf 'Tree %s in %s\n' "$tree" "$target"
@@ -82,9 +91,12 @@ To rehearse both drafts, first fetch and verify the [reviewed commits](continue.
 )
 ```
 
-The pinned result is `d3f9534505250f94fda60221126a354d48bc3d3d`. Only three documentation files differ from the original combined rehearsal. This command needs Swift and the locked Python dependencies. Use the [Apple guide](../../apps/apple/README.md) and [Android guide](../../apps/android/README.md) for native builds. Rehearse clean SQL installation and 009 and 019 upgrades in disposable PostgreSQL environments using the [CX13](../../.github/workflows/cx13-forward-migration.yml) and foundation workflows. The final approval-reader migration SHA-256 is `eae85ae024bade6c03391aadd1e9de2b20b9fc50d1c6953008496919584ec6a8`.
+The pinned source tree is `0fea64f9a57c9d67994439c35ca44bfa62e0fc3b`. Current PR heads may include subsequent documentation. Compare the exact files before using the earlier evidence. This command needs Swift and the locked Python dependencies. Use the [Apple guide](../../apps/apple/README.md) and [Android guide](../../apps/android/README.md) for native builds. Rehearse clean SQL installation and 009 and 019 upgrades in disposable PostgreSQL environments using the [CX13](../../.github/workflows/cx13-forward-migration.yml) and foundation workflows. The final approval-reader migration SHA-256 is `eae85ae024bade6c03391aadd1e9de2b20b9fc50d1c6953008496919584ec6a8`.
 
 ## Failures and review findings worth retaining
+
+- **Setup.** At 390 × 844 the success card obscured progress and part of Skip. Both setup variants reproduced the overlap. Moving the confirmation into the progress row exposed a second case on immediate Skip. Detaching the row now retires the confirmation. Tests measure the actual header, single visible fox and progress opacity, with a paused clock and large text at 320 pixels.
+- **Firefox.** The older read-only property assertion crashed the local Firefox test page, including on the unmodified baseline before the setup changes. The replacement assertion verifies the HTML attribute, enabled state and inability to edit while the provider response is held. The three-engine rerun passed. This was a test change. No provider validation was relaxed.
 
 - **Branch synchronization.** The 009 rehearsal on #44 at `0aa2a47` and `44d61d9` used an updated PR workflow with a pre-#42 checkout. It could not open `supabase/tests/collection-approval.sql`. The draft picked up the approved main baseline at `6ff6f90`. No database test was skipped or weakened. [The new rehearsal passed](https://github.com/nasrinaiv0/vayad/actions/runs/50865821466/job/156999474877). The [Apple check](https://github.com/nasrinaiv0/vayad/actions/runs/50865821455) runs separately.
 - **Android network evidence.** Disabling virtual radios left a route to the service. Earlier captures demonstrate navigation only. Use the host network namespace check and the packaged blank gallery from `a96e526` as the offline baseline. Test both loaded previews and the locked draft action.

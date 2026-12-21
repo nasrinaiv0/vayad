@@ -1,6 +1,6 @@
 # Working memory
 
-After [AGENTS.md](AGENTS.md), use the [engineering handoff](docs/vayad/continue.md) to locate the latest work. Recheck the actual remote heads and review threads. Require sign-in before draft creation or editing, including on device. Public templates are read-only.
+After [AGENTS.md](AGENTS.md), use the [engineering handoff](docs/vayad/continue.md) and [next agent handover](docs/vayad/next-agent.md) to locate the latest work and outstanding acceptance checks. Recheck the actual remote heads and review threads. Require sign-in before draft creation or editing, including on device. Public templates are read-only.
 
 ## Git workflow
 

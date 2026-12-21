@@ -2,13 +2,13 @@
 
 **Engineering handoff · 21 December 2026 · Codex**
 
-Read [AGENTS.md](../../AGENTS.md) first. Then check the live pull requests. The source snapshots below are fixed points for reproducing the checks. Each PR tracks subsequent commits and reruns. A successful build is evidence for that revision only.
+Read [AGENTS.md](../../AGENTS.md) first. Check the live pull requests and the [next agent handover](next-agent.md) for the local reconciliation, missing work and acceptance order. The source snapshots below are fixed points for reproducing the checks. Each PR tracks subsequent commits and reruns. A successful build is evidence for that revision only.
 
 | Work | Location at this checkpoint | Where to continue |
 | --- | --- | --- |
 | Web automation, approved schedules and history | [#42](https://github.com/nasrinaiv0/vayad/pull/42) merged into [main at e333bc4](https://github.com/nasrinaiv0/vayad/commit/e333bc4167b89808450901cf8360a305b7ac998c) | Use main as the baseline. Keep the currently approved rule separate from a newer saved draft. |
-| Account access, privacy, design and mobile builds | [#43](https://github.com/nasrinaiv0/vayad/pull/43) on `codex/native-account-free-review`, source `a96e526fd38c02ae93d9e19c8033f62f66ad276b` | Start here for the product experience. This draft contains #42. The branch name predates the sign-in decision. |
-| Apple reminder editor and outcomes | [#44](https://github.com/nasrinaiv0/vayad/pull/44) on `codex/apple-reminder-preview`, checkpoint `6ff6f9025b40ffc2dea8ee694f238b0848f745eb` | Work on this draft separately. The draft includes #42 after a base refresh. The account changes remain in #43. Check the [Apple guide](https://github.com/nasrinaiv0/vayad/blob/44d61d9253643d9726faebfc50a7b79b10ee5ddc/docs/vayad/apple-reminders.md). |
+| Account access, privacy, design and mobile builds | [#43](https://github.com/nasrinaiv0/vayad/pull/43) on `codex/native-account-free-review`, source `f9a135b669ebe70996924eb1aff799e9cb7476bf` | Start here for the product experience. This draft contains #42. The branch name predates the sign-in decision. |
+| Apple reminder editor and outcomes | [#44](https://github.com/nasrinaiv0/vayad/pull/44) on `codex/apple-reminder-preview`, checkpoint `6710c1a6597f9d770f162840dbbbd8a5e452a601` | Work on this draft separately. The draft includes #42 after a base refresh. The account changes remain in #43. Check the [Apple guide](https://github.com/nasrinaiv0/vayad/blob/6710c1a6597f9d770f162840dbbbd8a5e452a601/docs/vayad/apple-reminders.md). |
 
 **The release requires sign-in before creating or editing any draft.** This supersedes the guest flow from #40. A checkout of main or #44 alone can still show older entry behavior. Public templates remain read-only. Never restore unsigned invoice creation to resolve an integration conflict.
 
@@ -32,18 +32,18 @@ done
 git fetch --no-tags origin main refs/pull/43/head refs/pull/44/head
 ```
 
-The last command downloads the objects without switching branches. With GitHub CLI unavailable, inspect the linked PRs and use `git ls-remote origin refs/heads/main refs/pull/43/head refs/pull/44/head`. Set the variables below to the **current** reviewed commit IDs. These defaults reproduce the source checkpoint, including the Apple preview fixes and the #42 baseline.
+The last command downloads the objects without switching branches. With GitHub CLI unavailable, inspect the linked PRs and use `git ls-remote origin refs/heads/main refs/pull/43/head refs/pull/44/head`. Set the variables below to the **current** reviewed commit IDs. These defaults reproduce the source checkpoint, including the recovered setup changes, newer account handling and Apple precision fixes. Later changes to the guides produce a different tree even if runtime code is unchanged.
 
 ```sh
-mobile=a96e526fd38c02ae93d9e19c8033f62f66ad276b
-apple=6ff6f9025b40ffc2dea8ee694f238b0848f745eb
+mobile=f9a135b669ebe70996924eb1aff799e9cb7476bf
+apple=6710c1a6597f9d770f162840dbbbd8a5e452a601
 git merge-base --is-ancestor e333bc4167b89808450901cf8360a305b7ac998c "$mobile"
 git diff --name-status e333bc4167b89808450901cf8360a305b7ac998c..."$mobile"
 git diff --name-status e333bc4167b89808450901cf8360a305b7ac998c..."$apple"
 git merge-tree --write-tree "$mobile" "$apple"
 ```
 
-The final command needs Git 2.38 or later. It computes a tree without moving a branch or changing the working directory. At these revisions the result was `d3f9534505250f94fda60221126a354d48bc3d3d`. Stop on conflicts and review each side. A clean Git result does not verify a SwiftUI build.
+The final command needs Git 2.38 or later. It computes a tree without moving a branch or changing the working directory. At these revisions the result was `0fea64f9a57c9d67994439c35ca44bfa62e0fc3b`. Stop on conflicts and review each side. Verify the running SwiftUI build separately. Compare newer changes with the pinned source before treating them as documentation only.
 
 ## Next work in priority order
 

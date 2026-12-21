@@ -1,6 +1,6 @@
 # Vayad change map
 
-[Resume work](continue.md) · [Reproduce the checks](verification-2026-12-21.md) · [Account rules](account-release.md) · [Group collection contracts](group-invoice-collection.md)
+[Resume work](continue.md) · [Missing work and owners](next-agent.md) · [Reproduce the checks](verification-2026-12-21.md) · [Account rules](account-release.md) · [Group collection contracts](group-invoice-collection.md)
 
 This is a map of the product decisions and implementation through the December 21 source checkpoints. The final behavior in each section takes precedence over the earlier history below it. Feature names describe the product scope. A preview, a paid plan or a green check alone cannot enable a live service.
 
@@ -18,7 +18,7 @@ Web paths above and below are relative to `apps/web/src/`. Browser specs live in
 
 ## Experience and accessibility
 
-- **Setup.** Show one step and point to its control. Speak fixed instructions only after opt-in. Keep names, addresses and payment entries out of speech. The signed-in personal flow covers sender, currency and terms. Preserve text guidance when speech is unavailable. See `features/onboarding/{StepGuide,DeviceSetup,Onboarding}.tsx`.
+- **Setup.** Show one step and point to its control. Speak fixed instructions only after opt-in. Keep names, addresses and payment entries out of speech. The signed-in personal flow covers sender, currency and terms. Preserve text guidance when speech is unavailable. The signed-in confirmation uses the center of the setup header for 1.4 seconds. Keep one fox, visible controls and a single status. Never replay it over Home after Skip. See `features/onboarding/{StepGuide,DeviceSetup,Onboarding}.tsx`.
 - **Navigation.** Back returns to the screen that opened a sheet. Keep the back chevron clear of a circular fill and default browser border, leave keyboard focus visible, hide scrollbar chrome while retaining scrolling and keep touch targets usable. Preserve Home, Invoices, Templates, Automation, Clients, flat selection, glass refraction and hold-to-zoom. Check `shell/{Shell.tsx,useDockScrub.ts}`, `lib/router.ts`, `styles/`, `components/ui/`, `header-navigation.spec.ts` and `dock-scrub.spec.ts`.
 - **Plans and templates.** Compare Free with monthly or annual access. The Compare plans button has no trailing arrow. Keep all eight locked Premium previews visible, desaturated, with a glowing crown. The public blank collection comes from `contracts/templates/premium-collection.json`. The service and packaged Android gallery share those definitions. Preview visibility is independent of permission to use a design.
 - **Brand and motion.** Keep the original fold and gold shadow. The in-app mark is transparent with a black plane in light mode and a light plane in dark mode. Keep the white field on launcher icons and the favicon. Use `components/ui/{BrandMark.tsx,brandPlane.ts,FoxChase.tsx,fox-chase.css}` and Apple `Shared/{VayadMark,FoxFlight}.swift`. The orange fox wears yellow and black. Maintain clearance on hero and compact sheets. Check `branding.spec.ts`, `dispatch-motion.spec.ts` and `FoxFlightTests.swift`.
@@ -35,7 +35,7 @@ Web paths above and below are relative to `apps/web/src/`. Browser specs live in
 | Preview | `WorkflowPreview.tsx`, `Matches.tsx`, `forecast.ts`, `services/api/{automation,collection_decisions}.py` | Resolve due date −3, 0, +7, +30 in the rule's IANA zone. Apply business days, quiet hours, spacing, caps, missed runs and recorded facts. A dry run cannot enroll, mark paid or dispatch. Show eligible branches only and support static motion preferences. |
 | Approve and control | `ApprovalReview.tsx`, `WorkspaceControls.tsx`, `services/api/group_workflow.py`, `readGroupApproval` in the OpenAPI contract | Separate approved revision from latest draft. Managers inspect exact scope, sender, timings, actions and earlier enrollments. Revalidate on resume. Changed approvals require another review. Stopped, paused and active have different meanings. |
 | Discover and audit | `services/api/{group_discovery,group_settlement}.py`, `CollectionHistory.tsx`, [worker guide](collection-worker.md) | Preserve bounded discovery, idempotency, payment and reply holds, reassignment checks and restart recovery. A browser animation cannot prove that a message was delivered or money moved. |
-| Apple preview | [#44 implementation and test guide](https://github.com/nasrinaiv0/vayad/blob/44d61d9253643d9726faebfc50a7b79b10ee5ddc/docs/vayad/apple-reminders.md) | The personal simulation is separate from manager operations. Unblocked email actions alone light date arms. Paid, review and date-only states never show an eligible send. Preserve a dispute or proof reason while editing a balance. Show an as-of time and support refresh. |
+| Apple preview | [#44 implementation and test guide](https://github.com/nasrinaiv0/vayad/blob/6710c1a6597f9d770f162840dbbbd8a5e452a601/docs/vayad/apple-reminders.md) | The personal simulation is separate from manager operations. Unblocked email actions alone light date arms. Paid, review and date-only states never show an eligible send. Preserve a dispute or proof reason while editing a balance. Show an as-of time and support refresh. |
 
 The merged approval reader is in `supabase/migrations/20261220191500_collection_approval_snapshot.sql`. Keep all 40 tracked migration files immutable. Use [the forward preflight](../../supabase/operations/forward-migration-preflight.sql), [migration digests](../../supabase/operations/migrations.sha256) and [the SQL approval test](../../supabase/tests/collection-approval.sql) only in the appropriate authorized environment. Neither open feature PR adds a migration at these source checkpoints.
 
@@ -71,6 +71,9 @@ Follow a commit with `git show --stat <sha>` and `git show <sha> -- <path>`. The
 | `cad5a91`, `e7a5380`, `345412b`, `ff48a41` | Verify packaged account settings, remove unsigned authoring, recover rejected sign-ins and capture fresh Android screen state. |
 | `01db08e`, `c4b605f`, `8deb7c9`, `6e02710` | Pin Apple account transport, clear Android system bars, protect deletion retries and invalidate delayed Premium prints. |
 | `c24f92b`, `acce64f`, `2f51fb7`, `a96e526` | Remove the gallery back-button border, enforce account deadlines, align fox and plane trajectories and verify the packaged gallery with network isolation. |
+| `6342b86`, `6ebacf2` | Add the continuation guide, change history, reproducible verification and ownership instructions. |
+| `93922e9` | Handle authenticated read rejection during refresh. Bind the Apple provider response to one authorization attempt. Preserve logout warnings and lock private data on denial. |
+| `f9a135b` | Reconcile the local header fix with the new account flow. Test progress, early exit and email input during code verification. |
 
 ### Apple personal preview · PR #44
 
@@ -79,5 +82,6 @@ Follow a commit with `git show --stat <sha>` and `git show <sha> -- <path>`. The
 | `91edc54`, `a77e068`, `ac3442b` | Encode the template and selected payment facts, connect the editable map and reject missing holds or impossible send counts. |
 | `0aa2a47`, `44d61d9` | Fix the map, amount entry and refresh behavior. Check the Swift and Python contract on public PRs and record the compiler evidence. |
 | `6ff6f90` | Refresh the draft from main so the 009 upgrade test includes #42’s approval fixture. Keep the PR limited to its 11 intended files. |
+| `6710c1a` | Preserve exact minor units at the scale supplied by the calculation currency. The [handover](next-agent.md) explains the picker and catalog limitations. |
 
 The implementation owner is Codex. Review status and outstanding limits are in the [verification guide](verification-2026-12-21.md). Use later commits and PR evidence to supersede this dated snapshot.
