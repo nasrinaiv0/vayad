@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
 # Both the manual Codemagic build and public PR checks use the same Xcode scheme.
+# Pass one family to test it alone. The public checks give each family its own Mac.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 mkdir -p build
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
 
-for family in iPhone iPad; do
+families=("$@")
+[[ $# -gt 0 ]] || families=(iPhone iPad)
+for family in "${families[@]}"; do
+  case "$family" in iPhone | iPad) ;; *) echo "Unknown device family: $family" >&2; exit 2 ;; esac
   udid=$(xcrun simctl list devices available --json | python3 scripts/select_simulator.py "$family" "$sdk")
   target=$(echo "$family" | tr '[:upper:]' '[:lower:]')
   bundle="build/$target/Build/Products/Debug-iphonesimulator/Vayad.app"
   echo "$family simulator $udid" | tee -a build/toolchain.txt
+  python3 scripts/boot_simulator.py "$udid"
   xcodebuild test -project Vayad.xcodeproj -scheme VayadSimulator \
     -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
     -derivedDataPath "build/$target" -resultBundlePath "build/$target.xcresult" \
@@ -34,4 +39,4 @@ for family in iPhone iPad; do
     xcrun simctl shutdown "$udid"
   fi
 done
-shasum -a 256 build/Vayad-iphonesimulator.zip build/Vayad-ipadsimulator.zip > build/artifact-sha256.txt
+shasum -a 256 build/Vayad-*simulator.zip > build/artifact-sha256.txt

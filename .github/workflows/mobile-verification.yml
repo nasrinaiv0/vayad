@@ -21,6 +21,10 @@ on:
       - '.github/workflows/mobile-verification.yml'
 permissions:
   contents: read
+# A newer commit replaces the checks of the old one, which frees its scarce Mac.
+concurrency:
+  group: mobile-verification-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 jobs:
   apple:
     if: github.event.repository.private == false
@@ -28,6 +32,11 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     timeout-minutes: 35
+    # A second simulator on the same Mac can stall. Each family gets a fresh one, at the same time.
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -43,9 +52,13 @@ jobs:
           python3 apps/apple/scripts/import_app_icon.py | tee -a apps/apple/build/toolchain.txt
           git diff --exit-code -- apps/apple/Vayad/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json
           bash apps/apple/scripts/generate_project.sh | tee -a apps/apple/build/toolchain.txt
-      - name: Test and launch Vayad on iPhone and iPad simulators
-        run: VAYAD_CAPTURE_WELCOME=1 bash apps/apple/scripts/verify-simulators.sh
+      - name: Test and launch Vayad on the ${{ matrix.device }} simulator
+        env:
+          VAYAD_CAPTURE_WELCOME: '1'
+          DEVICE: ${{ matrix.device }}
+        run: bash apps/apple/scripts/verify-simulators.sh "$DEVICE"
       - name: Compile the macOS application without distribution credentials
+        if: matrix.device == 'iPhone'
         working-directory: apps/apple
         run: |
           xcodebuild build -project Vayad.xcodeproj -scheme Vayad \
@@ -53,7 +66,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
-          name: simulator-evidence
+          name: simulator-evidence-${{ matrix.device }}
           path: |
             apps/apple/build/toolchain.txt
             apps/apple/build/artifact-sha256.txt

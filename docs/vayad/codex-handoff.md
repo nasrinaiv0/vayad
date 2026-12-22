@@ -4,6 +4,10 @@
 
 **22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off.
 
+## 22 December 2026 — Separate Macs for iPhone and iPad checks
+
+Executed by Claude Code, following Movo's `ios-build.yml`. The `apple` job now runs once per device family on a fresh `xcode-27` Mac, so the check names are `apple (iPhone)` and `apple (iPad)`. The iPhone job also compiles the Mac app. `boot_simulator.py` limits the simulator start to 450 seconds and restarts it once after a stall. Tests never retry. A newer commit cancels the older run. Codemagic still tests both families in one build. Movo's manual and push triggers and ad hoc signing were not copied: Vayad's safety test forbids those triggers, and Vayad keeps its sign-in in memory. The first hosted run is still outstanding.
+
 ## 22 December 2026 — Disconnecting Apple on account deletion
 
 Executed by Claude Code. `POST /api/v1/account/deletion/apple` takes the deletion request ID and Apple's one-time code, exchanges the code and stores the refresh token encrypted for that request. `supabase/proposals/apple-deletion-grant.sql` accepts only the account's own Apple identity, erases the token on cancellation, and blocks completion while a token remains. `tools/disconnect_apple.py` revokes it during a reviewed deletion.
