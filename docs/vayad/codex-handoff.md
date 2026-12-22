@@ -15,7 +15,7 @@ Tests: `services/api/tests/test_payment_review_cases.py` and `supabase/tests/col
 
 **Codex: decide or review.**
 
-- **Stopping work after a plan ends.** The database lets a current manager with a lapsed plan stop one assignment or a whole group, and the test proves it. The API still returns 403 because `main.py` requires an active plan for the group routes. That boundary is unchanged. Allowing only `stop` there needs an owner decision.
+- **Stopping work after a plan ends.** Keep access closed for now. When a plan ends, the row policies hide the workspace, so `verify_workspace_access` returns nothing and the API answers 401 before it reaches the stop command. The stop functions themselves would accept that manager, but reaching them needs workspace identity and the workflow list to open for lapsed accounts. The lapse already halts work that manager approved: discovery skips it and due jobs fail closed (`collection-plan-guard.sql`). Later steps stay queued and can run if the plan is renewed. Another manager with an active plan can still stop the group. Revisit this before real sending is enabled.
 - **Repeated early refunds.** Provider events carry no refund ID. The same refund sent under two event IDs looks like two partial refunds. The total can never exceed the payment. Check each provider's refund identifier before activation.
 - **Holding one invoice inside a paused group.** A manager cannot add a separate manual pause to an assignment the group already paused, so a group resume restarts it. Decide whether the control should allow this.
 
