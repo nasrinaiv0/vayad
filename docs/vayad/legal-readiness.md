@@ -4,7 +4,7 @@ Updated 22 December 2026 by Claude Code. The public policies are drafts. No lawy
 
 ## Confirmed
 
-NasrinAI is a registered business. Plans will be sold monthly and yearly by in-app purchase. Vayad is for people aged 18 and over. The database is in Asia, and API functions run in Washington, D.C. Resend and Google Workspace handle email.
+NasrinAI is a registered business. Plans will be sold monthly and yearly by in-app purchase. The app will show the price each store returns for the person's country, never a price written in our code. Vayad is for people aged 18 and over. The database is in Singapore, and API functions run in Washington, D.C. Resend and Google Workspace handle email.
 
 ## Remaining work
 
@@ -18,6 +18,6 @@ NasrinAI is a registered business. Plans will be sold monthly and yearly by in-a
 | Agent | Cancel Google mail access on disconnect | Live mail |
 | Agent | Legal hold and lawful expiry for issued invoices | Official invoices |
 | Agent | Country and language codes from Unicode CLDR. Official Apple and Google sign-in marks | Store submission |
-| Owner | Registered name and number, prices, trial, database region, artwork origins, backup period | Final policies |
+| Owner | DTI or SEC registration number, prices and any trial entered in both stores, artwork origins, backup period | Final policies |
 | Lawyer | Contracting party, liability limit, governing law and venue, legal bases, tax ID handling, registration with the privacy regulator | Final policies |
 | Accountant | VAT on plan sales, invoices for store sales, record-keeping period, invoice fields and software registration | Setting prices |

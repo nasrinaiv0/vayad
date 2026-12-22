@@ -46,7 +46,7 @@
             },
             {
                 "heading": "Plans and charges",
-                "body": "You can use Vayad without paying. The plan comparison shows what Free and Premium include. Premium is not on sale yet. A preview does not start a subscription, and no payment is collected by opening a plan comparison.\n\nWhen sales open, Premium will be sold monthly and yearly inside the Vayad apps. The app store on your device will take the payment and renew the plan until you cancel. Before you confirm, the app must show the price, how often you pay, any trial and how to cancel."
+                "body": "You can use Vayad without paying. The plan comparison shows what Free and Premium include. Premium is not on sale yet. A preview does not start a subscription, and no payment is collected by opening a plan comparison.\n\nWhen sales open, Premium will be sold monthly and yearly inside the Vayad apps. The app store on your device will take the payment and renew the plan until you cancel. The price is the one the store shows for your country. Before you confirm, the app must show that price, how often you pay, any trial and how to cancel."
             },
             {
                 "heading": "Cancelling and refunds",
@@ -82,7 +82,7 @@
             },
             {
                 "heading": "Before these terms take effect",
-                "body": "This is a draft. Before launch we will add our registered business name and number, the governing law, where disputes are heard, any limit on liability and notice periods. A lawyer must review them first. We will then ask you to accept the final terms. Local consumer protections and other mandatory rights continue to apply."
+                "body": "This is a draft. Before launch we will add our business registration number, the governing law, where disputes are heard, any limit on liability and notice periods. A lawyer must review them first. We will then ask you to accept the final terms. Local consumer protections and other mandatory rights continue to apply."
             }
         ]
     },
@@ -109,7 +109,7 @@
             },
             {
                 "heading": "Hosting and identity providers",
-                "body": "Vayad uses Vercel to host the app and API and Supabase for authentication and cloud data services. Our API runs in the United States. Our database is hosted in Asia. This means your information can be processed outside your country.\n\nYou can sign in with an email code. Some apps also offer Apple or Google. If you choose one, it returns your email address, an account identifier and, if you allow it, your name. Vayad uses request identifiers, operation names, status and duration to investigate reliability and security problems.\n\nResend delivers our account emails, such as sign-in codes, so it receives your email address and the message. Google Workspace hosts our support and privacy mailboxes."
+                "body": "Vayad uses Vercel to host the app and API and Supabase for authentication and cloud data services. Our API runs in the United States. Our database is hosted in Singapore. This means your information can be processed outside your country.\n\nYou can sign in with an email code. Some apps also offer Apple or Google. If you choose one, it returns your email address, an account identifier and, if you allow it, your name. Vayad uses request identifiers, operation names, status and duration to investigate reliability and security problems.\n\nResend delivers our account emails, such as sign-in codes, so it receives your email address and the message. Google Workspace hosts our support and privacy mailboxes."
             },
             {
                 "heading": "Storage and sign-in protection",
@@ -173,7 +173,7 @@
             },
             {
                 "heading": "Controller and service providers",
-                "body": "NasrinAI uses service providers for hosting, identity, storage and optional features. They may keep logs and support records in other countries. We stay responsible for your data when a provider handles it for us.\n\nThis is a draft. Before launch we will confirm provider contracts, exact database location, retention periods and legal bases for each launch market."
+                "body": "NasrinAI uses service providers for hosting, identity, storage and optional features. They may keep logs and support records in other countries. We stay responsible for your data when a provider handles it for us.\n\nThis is a draft. Before launch we will confirm provider contracts, retention periods and legal bases for each launch market."
             }
         ]
     },

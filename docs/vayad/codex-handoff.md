@@ -13,6 +13,7 @@ Executed by Claude Code. The public policies are rewritten as version `2026-12-2
 - **Logos.** Eight unused brand logos and the Outlook icon are removed. Outlook uses a plain mail icon.
 - **Weather.** The credit names CC BY 4.0, and redirects are followed as MET Norway asks. The content policy still limits the host.
 - **Apple privacy manifest.** It now lists user content and diagnostic data, and no longer claims product interaction or performance data.
+- **Prices.** The owner decided to use store pricing. Purchase screens must show the localized price from StoreKit and Play Billing, with no price in our code.
 - **Plan table.** Free shows email support. Automation is described as drafts and previews.
 
 ## 22 December 2026 — Android tap read as a long press
