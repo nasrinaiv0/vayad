@@ -121,6 +121,31 @@ class MobileAccessTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("Traceback", result.stderr)
 
+    def test_android_taps_only_after_the_same_target_is_read_twice(self):
+        def welcome(x: int) -> str:
+            nodes = "".join(
+                f'<node package="com.nasrinai.vayad.debug" text="{text}" clickable="{click}" enabled="true" bounds="[{x},100][{x + 20},180]"/>'
+                for text, click in [("Sign in to create an invoice.", "false"), ("Sign in", "true"), ("Browse templates", "true")])
+            return f"<hierarchy>{nodes}</hierarchy>"
+
+        # A tap during an entrance transition can land as a long press on a slow emulator.
+        for frames, reads, target in [([20, 20], 2, "30 140"), ([20, 40, 40], 3, "50 140"),
+                                      ([20, None, 20, 20], 4, "30 140"), ([20, 40] * 6, 12, None)]:
+            with self.subTest(frames=frames), tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                for i, x in enumerate(frames, 1):
+                    (base / f"{i}.xml").write_text("" if x is None else welcome(x))
+                adb = base / "adb"
+                adb.write_text('#!/bin/bash\nif [[ "$1" == shell ]]; then n=$(cat "$RUNNER_TEMP/n" 2>/dev/null || echo 0); '
+                               'echo $((n+1)) > "$RUNNER_TEMP/n"; else cat "$RUNNER_TEMP/$(cat "$RUNNER_TEMP/n").xml"; fi\n')
+                adb.chmod(0o755)
+                run = subprocess.run(["bash", "-c", "set -euo pipefail; sleep() { :; }; source apps/android/scripts/screens.sh; wait_for_screen welcome"],
+                                     check=False, cwd=ROOT, capture_output=True, text=True,
+                                     env={"PATH": f"{base}:{os.environ['PATH']}", "RUNNER_TEMP": tmp})
+                self.assertEqual((run.stdout.strip() or None, (base / "n").read_text().strip() if (base / "n").exists() else None),
+                                 (target, str(reads)), run.stderr)
+                self.assertEqual(run.returncode == 0, target is not None)
+
     def test_android_packaging_keeps_system_controls_clear_of_app_and_public_pages(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)

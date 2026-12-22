@@ -32,21 +32,7 @@ adb shell svc data disable
 adb install -t artifacts/android/Vayad-debug.apk
 adb shell am start -W -n com.nasrinai.vayad.debug/com.nasrinai.vayad.MainActivity
 # Exercise the offline public path without ever sending an authentication request.
-wait_for_screen() {
-  local screen=$1 attempt dump
-  for attempt in {1..12}; do
-    # A null accessibility root can report success without writing the file.
-    dump="/sdcard/vayad-$screen-$attempt.xml"
-    if timeout 12s adb shell uiautomator dump "$dump" >/dev/null &&
-       adb exec-out cat "$dump" > "$RUNNER_TEMP/window.xml" &&
-       python3 apps/android/scripts/public_controls.py "$RUNNER_TEMP/window.xml" "$screen"; then
-      return 0
-    fi
-    sleep 1
-  done
-  echo "Vayad could not verify the offline $screen screen." >&2
-  return 1
-}
+source apps/android/scripts/screens.sh
 
 browse=$(wait_for_screen welcome)
 adb exec-out screencap -p > artifacts/android/android-welcome.png

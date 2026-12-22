@@ -4,6 +4,15 @@
 
 **22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off.
 
+## 22 December 2026 — Android tap read as a long press
+
+Executed by Claude Code. The hosted Android smoke test failed three times at the same step: on #43 at `9ae11e3`, and on #45 at `111cd74` and `5e2e917`. The screenshot from `111cd74` shows the word "Sign" selected on the **Sign in** button, with Android's Copy menu open. The test tapped while the Templates screen was still fading in, and the slow emulator treated the tap as a long press.
+
+- Buttons and button links no longer allow text selection (`base.css`), so a slow press cannot select a label on a real device either.
+- `apps/android/scripts/screens.sh` returns a tap target only after two fresh screen dumps in a row agree. It does not repeat a tap, so an ignored tap still fails the job.
+
+Tests: `tests/test_mobile_access.py` and `apps/web/tests/local-entry.spec.ts`. The emulator does not run locally, so the hosted `android` job is the proof.
+
 ## 22 December 2026 — Older queue items checked against the code
 
 Executed by Claude Code on `claude/vibrant-planck-vi2w3g`. Independent review is outstanding. Nothing here is applied to a hosted database.

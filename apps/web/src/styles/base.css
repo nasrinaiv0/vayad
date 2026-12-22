@@ -41,6 +41,8 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: not-allowed; }
+/* A slow press must press the control. Android otherwise selects the label and offers Copy. */
+button, a.button { -webkit-user-select: none; user-select: none; }
 a { color: inherit; }
 img, svg { display: block; }
 /* The hidden attribute always wins over display rules (the mascot swaps a still image and its canvas). */
