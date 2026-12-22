@@ -1,5 +1,24 @@
 # Vayad implementation queue
 
+## 22 December 2026 — Payment review cases
+
+Executed by Claude Code on `claude/vibrant-planck-vi2w3g`, on top of the Share work below. This covers the four [payment cases](next-agent.md#payment-tests-to-write-next) in the handover. Independent accounting review is outstanding. Everything here is simulator code or an unapplied migration.
+
+| Case | What was wrong | Now |
+| --- | --- | --- |
+| 1 · Overlapping holds | Rejecting a proof restarted reminders while a dispute was open or the mailbox was revoked. Any offline payment, even one minor unit, approved every pending proof. | Only a proof hold ends with its review. A dispute, owner pause or revoked mailbox needs an explicit resume, which is refused while a review is due. `record_owner_payment` approves only the proof named in `proof_id`. |
+| 2 · Payment identity | Payments were stored by payment ID alone and events by provider and event ID. A second provider or merchant reusing an ID was dropped as a duplicate or refunded the wrong payment. | Both use provider, merchant and ID, as the sandbox settlement SQL already does. |
+| 3 · Early refund | A refund that arrived before its payment was never applied, and its replay returned `duplicate`. | It waits in review, replays return `review`, and it applies once when the payment arrives. The ledger matches in-order delivery. |
+| 4 · Group pause | Resuming a group restarted assignments with an open dispute, pending payment or pending proof. Single-assignment resume and the worker's paused hold were already correct. | Migration `20261222110000_collection_group_resume_review.sql` adds the three checks. Those assignments stay paused until a manager resumes them. |
+
+Tests: `services/api/tests/test_payment_review_cases.py` and `supabase/tests/collection-overlapping-holds.sql`. Both CI database chains run the SQL test. The migration changes only the resume condition in `control_group_collection` and keeps its grants.
+
+**Codex: decide or review.**
+
+- **Stopping work after a plan ends.** The database lets a current manager with a lapsed plan stop one assignment or a whole group, and the test proves it. The API still returns 403 because `main.py` requires an active plan for the group routes. That boundary is unchanged. Allowing only `stop` there needs an owner decision.
+- **Repeated early refunds.** Provider events carry no refund ID. The same refund sent under two event IDs looks like two partial refunds. The total can never exceed the payment. Check each provider's refund identifier before activation.
+- **Holding one invoice inside a paused group.** A manager cannot add a separate manual pause to an assignment the group already paused, so a group resume restarts it. Decide whether the control should allow this.
+
 ## 22 December 2026 — Share checks access when content leaves the app
 
 Executed by Claude Code on `claude/vibrant-planck-vi2w3g`, based on #43 at `9ae11e3`. This covers the web half of the first coding task in the [next agent handover](next-agent.md). Independent review is outstanding.

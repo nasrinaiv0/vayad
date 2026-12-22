@@ -2,7 +2,7 @@
 
 ## 22 December 2026 · Handover
 
-The [current inventory](../../supabase/operations/migrations.sha256) contains **40 migration files**. The last observed hosted ledger on 21 December had 14 entries through 019. The consolidation described below accounts for the first 21 files. The current candidate has **19 files after 019**. The last three add match forecasting, collection history and immutable approval snapshots. The 16-file count below applies to the 19 December comparison only.
+The [current inventory](../../supabase/operations/migrations.sha256) contains **41 migration files**. The last observed hosted ledger on 21 December had 14 entries through 019. The consolidation described below accounts for the first 21 files. The current candidate has **20 files after 019**. The last four add match forecasting, collection history, immutable approval snapshots and review checks on group resume. The last one is unapplied and awaits review. The 16-file count below applies to the 19 December comparison only.
 
 The [read-only release checks](../../supabase/operations/draft-release-check.sql) for identity and export, storage protection, the hosted RLS guard and private paid access were still false at the last observation. Recheck the current ledger with the database owner, including grants for the RLS function and access to subscription records. Local hash verification and disposable upgrade tests do not clear these gates. Preserve the hosted history. Verify backup restoration and forward recovery before seeking separate authorization for any hosted change.
 

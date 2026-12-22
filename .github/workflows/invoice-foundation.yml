@@ -150,6 +150,7 @@ jobs:
             [[ "$file" > supabase/migrations/20261214043850_cx13_group_collection_discovery.sql ]] || continue
             sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < "$file"
           done
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/collection-overlapping-holds.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-runtime.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-collection-subscription.sql
           uv run --locked python -m tools.verify_group_collection --missed-review

@@ -41,7 +41,7 @@ jobs:
             sql vayad_cx13_clean "$file"
           done
           sql vayad_cx13_clean supabase/tests/cx13-forward-objects.sql
-          for check in subscription-access draft-archive collection-plan-guard; do
+          for check in subscription-access draft-archive collection-plan-guard collection-overlapping-holds; do
             sql vayad_cx13_clean "supabase/tests/$check.sql"
           done
           sudo -u postgres createdb vayad_cx13_baseline
@@ -72,8 +72,9 @@ jobs:
           sql vayad_snapshot_rehearsal supabase/migrations/20261220042500_collection_match_forecast.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261220050000_collection_history.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261220191500_collection_approval_snapshot.sql
+          sql vayad_snapshot_rehearsal supabase/migrations/20261222110000_collection_group_resume_review.sql
           sql vayad_snapshot_rehearsal supabase/tests/upgrade-preservation.sql
-          for check in subscription-access draft-archive collection-plan-guard group-collection-runtime group-collection-subscription; do
+          for check in subscription-access draft-archive collection-plan-guard collection-overlapping-holds group-collection-runtime group-collection-subscription; do
             sql vayad_snapshot_rehearsal "supabase/tests/$check.sql"
           done
           for db in vayad_cx13_clean vayad_snapshot_rehearsal; do
