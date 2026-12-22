@@ -94,5 +94,5 @@ until every mailbox has reconnected.
   verification, a test send from an authorized account, and your written go-ahead. Until then every
   send returns "disabled until provider review".
 - **Provider-side revocation on disconnect.** Disconnect deletes Vayad's stored tokens; users can also
-  remove access in their Google or Microsoft account (the dialog says so). Calling the providers' revoke
-  endpoints is queued for Codex (CX26).
+  remove access in their Google or Microsoft account (both disconnect dialogs say so). Vayad does not call
+  Google's revoke endpoint, because it can end access for other workspaces using the same mailbox (CX26).

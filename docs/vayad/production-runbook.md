@@ -266,8 +266,8 @@ issued capabilities valid. For a key compromise, disable the affected
 workspace portal first and revoke affected existing links during the
 authorized incident response before allowing new issuance.
 
-The portal enforces a shared PostgreSQL lookup budget and recognized-link
-limits. Before any external staging acceptance, test both limits and
+The portal enforces a PostgreSQL limit for each recognized link and a shared
+budget for unknown tokens. Before any external staging acceptance, test both limits and
 the configured edge protection against representative traffic. Keep the
 portal off until the reviewed UI and edge controls are in place.
 Requires an explicit preview or development runtime, an enabled workspace

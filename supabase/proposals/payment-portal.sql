@@ -121,8 +121,9 @@ language sql stable security definer set search_path = '' as $$
     and r.expires_at > statement_timestamp()
 $$;
 
--- Admission is shared by all instances. Unrecognized tokens can consume a
--- source-window attempt but cannot create rows keyed by attacker input.
+-- Admission is shared by all instances. A genuine link has its own allowance and
+-- never touches the shared budget, so made-up tokens cannot lock recipients out.
+-- Unrecognized tokens share one budget and cannot create rows keyed by attacker input.
 create table vayad_private.portal_lookup_budget (
   singleton boolean primary key default true check (singleton),
   window_start timestamptz not null,
@@ -150,14 +151,16 @@ begin
   if p_token_digest is null or p_token_digest !~ '^[0-9a-f]{64}$' then
     return '{"status":"missing"}'::jsonb;
   end if;
-  update vayad_private.portal_lookup_budget q
-    set window_start = bucket,
-        attempts = case when q.window_start = bucket then q.attempts + 1 else 1 end
-    where q.singleton and (q.window_start < bucket or (q.window_start = bucket and q.attempts < 600));
-  if not found then return '{"status":"limited"}'::jsonb; end if;
-
   projection := vayad_private.read_invoice_portal_link(p_token_digest);
-  if projection is null then return '{"status":"missing"}'::jsonb; end if;
+  if projection is null then
+    update vayad_private.portal_lookup_budget q
+      set window_start = bucket,
+          attempts = case when q.window_start = bucket then q.attempts + 1 else 1 end
+      where q.singleton and (q.window_start < bucket or (q.window_start = bucket and q.attempts < 600));
+    if not found then return '{"status":"limited"}'::jsonb; end if;
+    return '{"status":"missing"}'::jsonb;
+  end if;
+
   insert into vayad_private.portal_lookup_limits as q(token_sha256, window_start, attempts)
     values (p_token_digest, bucket, 1)
     on conflict (token_sha256) do update

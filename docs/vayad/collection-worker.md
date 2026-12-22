@@ -146,10 +146,10 @@ expired and revoked links, wrong-workspace writes, anonymous lookup,
 regenerating after revocation, and refusal in production mode.
 
 
-Portal lookups share an atomic budget across API instances. Each minute
-admits at most 600 requests across the environment and 30 per recognized
-link. Missing and throttled attempts consume the shared admission when
-available. Unrecognized tokens create no per-link rows. On 429, preserve
+Portal lookup limits are atomic across API instances. Each minute admits at
+most 30 requests per recognized link and 600 for all unknown, expired or
+revoked tokens together. Recognized links never use the shared budget, so
+made-up tokens cannot block them. Unrecognized tokens create no per-link rows. On 429, preserve
 the last known view only for the same token, stop automatic retries, and
 offer retry after the indicated delay. These database limits complement
 staging access protection and the approved edge abuse configuration.
