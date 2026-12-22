@@ -11,7 +11,9 @@ Executed by Claude Code. The hosted Android smoke test failed three times at the
 - Buttons and button links no longer allow text selection (`base.css`), so a slow press cannot select a label on a real device either.
 - `apps/android/scripts/screens.sh` returns a tap target only after two fresh screen dumps in a row agree. It does not repeat a tap, so an ignored tap still fails the job.
 
-Tests: `tests/test_mobile_access.py` and `apps/web/tests/local-entry.spec.ts`. The emulator does not run locally, so the hosted `android` job is the proof.
+Tests: `tests/test_mobile_access.py` and `apps/web/tests/local-entry.spec.ts`. The emulator does not run locally. The hosted `android` job passed with the fix at `63e06d8`.
+
+At `63e06d8` all 543 browser tests passed in 19 minutes, but `verify` then hit its 20 minute limit before the audits ran. The limit is now 35 minutes. No test or audit was removed.
 
 ## 22 December 2026 — Older queue items checked against the code
 
