@@ -4,7 +4,7 @@ Updated 22 December 2026 by Claude Code. The public policies are drafts. No lawy
 
 ## Confirmed
 
-NasrinAI is a registered business. Plans will be sold monthly and yearly by in-app purchase. The app will show the price each store returns for the person's country, never a price written in our code. Vayad is for people aged 18 and over. The database is in Singapore, and API functions run in Washington, D.C. Resend and Google Workspace handle email.
+NasrinAI is a registered business. Plans will be sold monthly and yearly by in-app purchase. The app will show the price each store returns for the person's country, never a price written in our code. Vayad is for people aged 18 and over. The database is in Sydney, Australia (Supabase region `ap-southeast-2`, read from the live project on 22 December 2026), and API functions run in Washington, D.C. Resend and Google Workspace handle email.
 
 ## Remaining work
 

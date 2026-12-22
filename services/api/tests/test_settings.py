@@ -78,7 +78,7 @@ def test_review_policies_disclose_actual_draft_and_provider_boundaries() -> None
     assert "Create with AI" in privacy["Optional design generation"]
     assert "bank name, account name and account number" in privacy["Drafts, client records and profiles"]
     assert "United States" in privacy["Hosting and identity providers"]
-    assert "Singapore" in privacy["Hosting and identity providers"]
+    assert "Sydney, Australia" in privacy["Hosting and identity providers"]
     assert "cookie" in privacy["Storage and sign-in protection"]
     assert "at least 18" in terms["Who can use Vayad"]
     assert "does not issue official invoices" in terms["Drafts and calculations"]

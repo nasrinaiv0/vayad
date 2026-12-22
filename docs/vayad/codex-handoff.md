@@ -2,7 +2,9 @@
 
 **22 December 2026 — owner decision.** A second reviewer is no longer required. Entries below that wait for independent review do not block a merge or release. See [AGENTS.md](../../AGENTS.md).
 
-**22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off.
+**22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off. #45 merged as `ead2519` with #44 inside it, after WebKit and the full Apple job passed. Its one failing check was the Pillow audit (CVE-2026-137940). No deployment started.
+
+**22 December 2026 — live database, read only.** The Vayad project is in `ap-southeast-2` (Sydney, Australia), not Singapore, so the Privacy Policy now says Sydney. The live schema is at migration 019. Nothing was changed. Before the update: take a backup that can be restored, and decide how existing accounts keep access, because `20261215033100_subscription_access.sql` blocks reading and saving for anyone without a subscription record and creates none.
 
 ## 22 December 2026 — Separate Macs for iPhone and iPad checks
 
