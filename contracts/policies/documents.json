@@ -1,249 +1,313 @@
 {
-  "terms-of-service": {
-    "title": "Terms of Service",
-    "version": "2026-12-21-review.8",
-    "status": "review-draft",
-    "sections": [
-      {
-        "heading": "Who provides Vayad",
-        "body": "NasrinAI provides Vayad. Contact us if you need help, want to report misuse or have a question about these terms.\n\nOur Privacy and Data Protection Officer is Nasrin Abubakar. Email dpo@nasrinai.com.\n\nSupport · support@nasrinai.com\n\nPostal contact · 142 Pag-asa Village, Matina Aplaya, Davao City, Davao del Sur, 8000, Philippines."
-      },
-      {
-        "heading": "Using your workspace",
-        "body": "Vayad helps you prepare invoice drafts, calculate estimates and organize customer records. Use only accounts and workspaces you are authorized to access. Keep your sign-in credentials secure and notify support if you suspect unauthorized access."
-      },
-      {
-        "heading": "When to sign in",
-        "body": "You can browse templates and read the public help and policies before signing in. To create or edit a draft, sign in and complete any required verification. Save a copy of your work before you sign out."
-      },
-      {
-        "heading": "Drafts and calculations",
-        "body": "Review the customer, currency, amounts, rates and due date before sharing a draft. Drafts and sample PDFs are for review. They are not tax invoices, receipts or confirmation that a payment was collected. Country and currency preferences do not establish eligibility for tax invoicing or payment processing."
-      },
-      {
-        "heading": "Customer information",
-        "body": "Enter only information you are authorized to use and need for invoicing. Workspace permissions govern who can see shared records. Check the destination before sharing or downloading any document with customer or business details."
-      },
-      {
-        "heading": "Recurring drafts and connections",
-        "body": "When available, a schedule prepares a copy for your review. Pausing or cancelling a schedule stops future copies. Existing drafts and run history remain available. Creating a draft does not send it, issue it, or collect payment. Any connected service requires its own authorization and may have separate terms."
-      },
-      {
-        "heading": "Plans and charges",
-        "body": "Premium designs may be available to preview. A preview does not start a subscription, and no payment is collected by opening a plan comparison. An available subscription must disclose its price, renewal schedule, applicable trial terms, cancellation process and purchase provider before confirmation."
-      },
-      {
-        "heading": "Changes and account closure",
-        "body": "Save a copy of the records you have a right to keep. To request account deletion, open Privacy & security in Settings. We check your identity and review any shared workspace responsibilities, retention duties and legal holds. Closing your account does not cancel a subscription with another provider."
-      },
-      {
-        "heading": "Your content and designs",
-        "body": "You keep your rights in the names, logos and documents you supply. Give us only the permission needed to process, store and present them for the features you choose. Use designs and branding only where you have the right to do so."
-      },
-      {
-        "heading": "Service changes and problems",
-        "body": "We may restrict access to protect an account, stop misuse or comply with the law. If you believe access was restricted in error, email support@nasrinai.com. Keep a separate copy of important records. Access to a device, connection or third-party service may be interrupted."
-      },
-      {
-        "heading": "Responsible use",
-        "body": "Use Vayad only for legitimate business records. Do not send unsolicited reminders, impersonate another business, misstate a balance or bypass access controls. Confirm that you have permission to contact each recipient and that the amount, due date and payment status are accurate."
-      },
-      {
-        "heading": "Tax and professional advice",
-        "body": "You remain responsible for your records and for local requirements such as registration, invoice numbering, tax treatment, electronic reporting and retention. A draft is for preparation and review only. Obtain qualified advice for your circumstances."
-      },
-      {
-        "heading": "Before these terms take effect",
-        "body": "Commercial terms, the registered contracting details, the governing law and the dispute process require approval before launch. Local consumer protections and other mandatory rights continue to apply."
-      }
-    ]
-  },
-  "privacy-policy": {
-    "title": "Privacy Policy",
-    "version": "2026-12-21-review.8",
-    "status": "review-draft",
-    "sections": [
-      {
-        "heading": "Who is responsible for your data",
-        "body": "Vayad is an invoicing app from NasrinAI. NasrinAI operates Vayad and handles account and service information. If a business added your details to an invoice, it may decide how those records are used. You can ask that business or contact us for help.\n\nOur Privacy and Data Protection Officer is Nasrin Abubakar. Email dpo@nasrinai.com.\n\nSupport · support@nasrinai.com\n\nPostal contact · 142 Pag-asa Village, Matina Aplaya, Davao City, Davao del Sur, 8000, Philippines."
-      },
-      {
-        "heading": "Before and after you sign in",
-        "body": "You can browse public templates and documents without an account. Loading them can reveal your IP address to the host. To work on drafts or contacts, sign in. Your working records can be saved on this device. Save a copy before you sign out.\n\nOlder versions on the web and Android could store records without sign-in. We keep those records separate from accounts. Signing in will not import them. Use Clear local data on the account deletion page in the same browser or app to remove them."
-      },
-      {
-        "heading": "Account and workspace information",
-        "body": "We use your email, optional display name, sign-in provider identifiers, session and workspace role to verify access and keep records separate. Where enabled, two-factor authentication adds a second sign-in step. On supported Apple devices, App Lock relies on system authentication. Vayad does not receive your fingerprint or face data."
-      },
-      {
-        "heading": "Why we use this information",
-        "body": "We process the information needed to provide the features you request, respond to support requests, secure workspaces and meet legal obligations. Features that ask for permission are optional. You can turn them off without losing access to basic drafting. The applicable legal basis depends on your location, the feature and our role."
-      },
-      {
-        "heading": "Hosting and identity providers",
-        "body": "Vayad uses Vercel to host the app and API and Supabase for authentication and cloud data services. If a supported external sign-in option is available and you choose it, the selected provider handles its sign-in and returns the account information needed for the connection. Vayad uses request identifiers, operation names, status and duration to investigate reliability and security problems."
-      },
-      {
-        "heading": "Storage and sign-in protection",
-        "body": "Vayad uses device storage for sessions, preferences and working drafts. It can store a salted account identifier to enforce device limits, including after sign-out. Authentication and hosting services may process IP addresses, timestamps, browser details and security events to prevent abuse. Never give a one-time sign-in code to support."
-      },
-      {
-        "heading": "Optional weather background",
-        "body": "If you enable local weather and grant location permission, the browser rounds your coordinates to one tenth of a degree before requesting a forecast from MET Norway. That provider also receives your IP address. If permission remains available, Vayad can refresh the forecast hourly while the app is open. Turn off weather in Appearance or reload the page to stop it. You can also revoke location access in your device settings. No location is needed to prepare a draft."
-      },
-      {
-        "heading": "Scheduled work and providers",
-        "body": "If you save a recurring schedule, the service uses the selected draft, timing, owner and run history to prepare copies. Business workspaces may link clients, groups, sender addresses, invoice status and payment or reply events. A mail connection can require provider identifiers and protected authorization tokens. A simulation does not deliver a message."
-      },
-      {
-        "heading": "Drafts, client records and profiles",
-        "body": "Signed-in calculations send descriptions, quantities, prices, discounts and tax inputs to the Vayad service. Opening or saving cloud records can involve client and business contacts, addresses, logos, tax identifiers, due dates, notes, payment instructions and invoice revisions. An archive keeps the record. It does not erase it. Share only the fields you need. Do not enter card numbers, passwords or access codes in invoices."
-      },
-      {
-        "heading": "PDF export and sharing",
-        "body": "If you request a Vayad-generated PDF, Vayad processes the draft fields and any prepared logo needed to render that file. Browser print is also available on supported clients. Downloaded and shared copies can contain customer and payment instructions. Review what you share and keep any copies in a location you are authorized to use."
-      },
-      {
-        "heading": "Personal dashboard",
-        "body": "When available, your personal dashboard reads your current private draft revisions and counts records. It groups provisional amounts by currency and counts older incomplete drafts separately. These figures do not represent amounts collected, issued tax invoices or balances payable by clients."
-      },
-      {
-        "heading": "Assistant and AI providers",
-        "body": "Aries can provide on-device suggestions. If optional provider help is enabled and you use a supported help action, Vayad sends a fixed, generic help topic through approved OpenRouter routing that requires zero retention. This route does not send your typed message, customer records, dates, financial inputs, bank details or credentials to the model. Aries cannot issue an invoice, send an email or collect payment from a help response."
-      },
-      {
-        "heading": "Optional design generation",
-        "body": "When the optional design generator is available and you request a design, Vayad sends the use type, business category, style and selected brand colors under its approved provider routing. It does not send uploaded logos, customer records, invoice contents, bank details or sign-in credentials. Built-in designs are also available."
-      },
-      {
-        "heading": "Download and privacy requests",
-        "body": "In Settings, open Data & storage for an export of your device records. Signed-in users can also download saved personal drafts, client contacts, recurring rules and history, privacy requests and their saved profile where available. Personal exports exclude organization records.\n\nDirect downloads have a size limit. Where paging is available, each section reflects the records when it was retrieved. If a download is incomplete, request a copy through Privacy & security. Protect exported files as they may contain client information."
-      },
-      {
-        "heading": "Rights and choices",
-        "body": "Depending on applicable law, you may ask for access, correction, portability, restriction, erasure or blocking, object to processing, or withdraw permission for optional features. Use Privacy & security in Settings or contact dpo@nasrinai.com. We may verify your identity before acting.\n\nYou may also complain to your local data protection authority, including the Philippine National Privacy Commission."
-      },
-      {
-        "heading": "Retention and requests",
-        "body": "Clearing your device or uninstalling Vayad leaves your account in place. To request deletion, open Settings, choose Privacy & security and select Delete account. We may need to retain particular records for legal duties or disputes. Our retention policy explains which copies are affected."
-      },
-      {
-        "heading": "Controller and service providers",
-        "body": "NasrinAI uses service providers for hosting, identity, storage and optional features. Providers may process data in other countries. The processing locations, transfer safeguards, legal bases, role of each business and provider contracts are under review. These details must be confirmed for each launch market."
-      }
-    ]
-  },
-  "retention": {
-    "title": "Data retention policy",
-    "version": "2026-12-21-review.8",
-    "status": "review-draft",
-    "sections": [
-      {
-        "heading": "Who to contact",
-        "body": "NasrinAI operates Vayad. For help with retention, deletion or a request status, contact us. Please omit client records and sign-in codes from your first message.\n\nOur Privacy and Data Protection Officer is Nasrin Abubakar. Email dpo@nasrinai.com.\n\nSupport · support@nasrinai.com\n\nPostal contact · 142 Pag-asa Village, Matina Aplaya, Davao City, Davao del Sur, 8000, Philippines."
-      },
-      {
-        "heading": "Drafts on this device",
-        "body": "Save what you need before signing out. Web and Android versions remove the current account’s working draft from this device on sign-out. A cloud copy, if you saved one, has its own retention period.\n\nOlder drafts and contacts created without an account can remain in that browser or Android app until storage is cleared. The account deletion page offers a separate option to clear those records. Older Apple apps discarded temporary drafts when you left the workspace or closed the app."
-      },
-      {
-        "heading": "Browser and downloaded records",
-        "body": "Clear records removes the open draft and related local account data from this browser and resets device preferences. It does not erase account records held by the service. Downloaded files remain where you saved or shared them."
-      },
-      {
-        "heading": "Recurring drafts and request history",
-        "body": "Cancelling a recurring schedule stops future draft copies. Previously created drafts and run history remain in the account. Where privacy intake is available, an account deletion request starts a review. Submitting the request does not delete the account immediately."
-      },
-      {
-        "heading": "Deleting a complete cloud draft",
-        "body": "Where draft deletion is available, deleting the latest saved revision removes that draft and its earlier revisions from active storage and cancels schedules that use them. Independently saved copies remain. Vayad retains record identifiers while the account exists to prevent a delayed save from restoring deleted draft content. Copies in backups and files you download follow their own retention."
-      },
-      {
-        "heading": "Backups and signed-out devices",
-        "body": "Signing out ends access in the app. Use device settings to clear locally retained records where supported. Active storage, signed-out devices, downloaded copies and backups can retain different records. There is no promise of immediate backup erasure while an approved backup schedule or legal hold applies."
-      },
-      {
-        "heading": "Account deletion and holds",
-        "body": "Eligible personal records should be removed after identity checks and review. A business may need to retain particular invoices, transactions or dispute evidence under local law. Any exception must have a documented purpose and duration. Recovery procedures must prevent an erased account from reappearing after a restore."
-      },
-      {
-        "heading": "Retention and deletion decisions",
-        "body": "Some records may need to remain for legal obligations, disputes or another applicable exception. Before launch, Vayad must approve record-specific retention periods, backup expiry, legal holds, access restrictions and procedures for completing and confirming deletion requests."
-      }
-    ]
-  },
-  "delete-account": {
-    "title": "Delete your Vayad account",
-    "sections": [
-      {
-        "heading": "Request deletion",
-        "body": "NasrinAI operates Vayad. In Settings, choose Privacy & security, then Delete account. You can also start from the account link below. Verify your existing account, choose Request account deletion and confirm. Signing in alone does not submit a request."
-      },
-      {
-        "heading": "What happens next",
-        "body": "We review each request. Check its status in Privacy & security and cancel it while it is marked Received. If requests are closed or you cannot sign in, email dpo@nasrinai.com or support@nasrinai.com with the subject Vayad account deletion. Leave out passwords, codes, bank details and invoices."
-      },
-      {
-        "heading": "Which data is affected",
-        "body": "The request covers the account and associated personal data, including personal drafts, contacts, profile details and connections. Some shared business records, security evidence and legally required records may have to be retained. Record-specific periods and backup expiry are pending approval. A request is not confirmation that information has been erased."
-      },
-      {
-        "heading": "Delete only some data",
-        "body": "To request removal of specific data while keeping your account, open Privacy & security and choose Erase or block my data where available. You can also contact support. Describe the category to remove without sending sensitive content."
-      },
-      {
-        "heading": "Previous local data and downloads",
-        "body": "If you previously used Vayad without an account on the web or Android, open this page in the same browser or app. Save any open account draft before signing out. Choose Clear local data below, then Clear previous local data and confirm. This removes the older drafts, contacts and sender details on this device. It does not delete your account.\n\nDelete downloaded files separately. Signing out or uninstalling the app does not delete cloud records."
-      },
-      {
-        "heading": "Subscriptions",
-        "body": "If you have an active subscription, manage renewal separately with the provider that billed you. Check your store subscriptions before deleting your account. You can still request deletion while a subscription is active."
-      }
-    ]
-  },
-  "support": {
-    "title": "Vayad support",
-    "sections": [
-      {
-        "heading": "Where do I start?",
-        "body": "Sign in, open Invoices and start a draft. Add your client, an item, the quantity and the price. Check the due date, currency and total before you download the PDF."
-      },
-      {
-        "heading": "How do I use a template?",
-        "body": "Choose Browse templates to preview a design. To start an invoice, sign in and choose Standard. Standard is included with Free. Premium designs require a subscription. Previewing a design leaves your draft and plan unchanged."
-      },
-      {
-        "heading": "How do I schedule a reminder?",
-        "body": "On the web and Android, open Automation with Premium to preview the schedule, template and client. In the native Apple app, open Settings and choose Reminder preview. A preview never sends an email. A recurring draft, where available, creates a copy for review. Pause the schedule to stop future copies."
-      },
-      {
-        "heading": "Can I issue an invoice or collect a payment?",
-        "body": "Vayad currently prepares estimates. Drafts have no official invoice number. A PDF, payment instruction or preview is not evidence of payment."
-      },
-      {
-        "heading": "How are totals calculated?",
-        "body": "Vayad calculates your estimate after you sign in. Review quantities, prices, discounts and taxes for each item. Amounts are rounded half up to the currency’s precision."
-      },
-      {
-        "heading": "Where is my draft?",
-        "body": "Sign in with the same account and check Invoices. Look in the archive if your plan includes it. Save a copy before signing out.\n\nOlder drafts created without signing in cannot be opened in an account. The web and Android apps keep those records separate until cleared. Older Apple versions discarded temporary drafts when you left the workspace."
-      },
-      {
-        "heading": "How do I sign in?",
-        "body": "Enter your email and use the latest code. Check your spam folder if it has not arrived. The Android app uses email codes. Other devices may also offer Apple or Google. If you enabled two-factor authentication, enter your authenticator code when prompted. Never share a code with support."
-      },
-      {
-        "heading": "What can Aries see?",
-        "body": "Built-in suggestions can work on your device. With your permission, supported AI help sends a preset question and leaves out your typed message, client names, invoices and amounts. Review AI preferences in Settings where available."
-      },
-      {
-        "heading": "How can I export or remove data?",
-        "body": "On the web and Android, open Settings, then Data & storage. In the native Apple app, use Data on this device to clear the open draft. Delete saved files separately.\n\nTo request a copy, correction or deletion, open Privacy & security. If you cannot sign in, email dpo@nasrinai.com."
-      },
-      {
-        "heading": "How do I contact support?",
-        "body": "Email NasrinAI at support@nasrinai.com with the device, app version and steps that led to the problem. Omit passwords, codes, bank details, invoices and client information."
-      }
-    ]
-  }
+    "terms-of-service": {
+        "title": "Terms of Service",
+        "version": "2026-12-22-review.9",
+        "status": "review-draft",
+        "sections": [
+            {
+                "heading": "Who provides Vayad",
+                "body": "NasrinAI, a registered business, provides Vayad. In these terms, “we” and “us” mean NasrinAI. “You” means the person using Vayad and any business you use it for.\n\nOur Privacy and Data Protection Officer is Nasrin Abubakar. Email dpo@nasrinai.com.\n\nSupport · support@nasrinai.com\n\nPostal contact · 142 Pag-asa Village, Matina Aplaya, Davao City, Davao del Sur, 8000, Philippines."
+            },
+            {
+                "heading": "Who can use Vayad",
+                "body": "You must be at least 18 years old and able to enter into a contract. If you use Vayad for a business, you confirm that you may act for it.\n\nVayad is being prepared for the Philippines first. You can choose other countries and currencies in Settings, but that does not mean the service is approved for use there."
+            },
+            {
+                "heading": "Using your workspace",
+                "body": "Vayad helps you prepare invoice drafts, calculate estimates and organize customer records. Use only accounts and workspaces you are authorized to access. Keep your sign-in details secure and tell support if you suspect that someone else has used your account.\n\nThe owner of a workspace decides who can join it and what they can do."
+            },
+            {
+                "heading": "When to sign in",
+                "body": "You can browse templates and read the public help and policies before signing in. To create or edit a draft, sign in and complete any required verification. Save a copy of your work before you sign out."
+            },
+            {
+                "heading": "Drafts and calculations",
+                "body": "Review the customer, currency, amounts, rates and due date before sharing a draft. Drafts and sample PDFs are for review. They are not tax invoices, official receipts or proof that a payment was made.\n\nVayad does not issue official invoices, send email for you or collect payments from your clients. If one of these features opens later, we will say so in the app and update these terms first. Your country and currency settings do not show that you may issue tax invoices or accept payments."
+            },
+            {
+                "heading": "Suggestions and AI",
+                "body": "Suggestions and generated designs can be wrong or incomplete. Check them before you use them. They are not legal, tax or accounting advice."
+            },
+            {
+                "heading": "Tax and professional advice",
+                "body": "You remain responsible for your records and for local requirements such as registration, invoice contents and numbering, tax treatment, electronic invoicing, electronic reporting and retention.\n\nA draft made in Vayad does not replace the registered invoice that you may have to give your customer. Ask an accountant or the tax authority about your situation."
+            },
+            {
+                "heading": "Customer information",
+                "body": "You decide which customer details to put in Vayad and why. Enter only information you are authorized to use and need for invoicing. Your business is responsible for telling its customers how their information is used and for answering their requests. We handle that information to provide the service to you.\n\nWorkspace permissions govern who can see shared records. Check the destination before sharing or downloading any document with customer or business details."
+            },
+            {
+                "heading": "Recurring drafts and connections",
+                "body": "When available, a schedule prepares a copy for your review. Pausing or cancelling a schedule stops future copies. Existing drafts and run history remain available. Creating a draft does not send it, issue it, or collect payment. A reminder preview does not send a message. Any connected service requires its own authorization and may have separate terms."
+            },
+            {
+                "heading": "Responsible use",
+                "body": "Use Vayad only for real and lawful business records. Do not impersonate another person or business, misstate a balance, due date or payment, present a draft as a tax invoice or receipt, or bypass access controls or plan limits.\n\nYou are responsible for who you remind and what you say. Contact people only about a real amount that is due and where you are allowed to. Do not threaten, insult, shame or mislead anyone, and use reasonable hours. Stop if the person asks you to, disputes the amount or has paid, except where the law allows a formal notice."
+            },
+            {
+                "heading": "Plans and charges",
+                "body": "You can use Vayad without paying. The plan comparison shows what Free and Premium include. Premium is not on sale yet. A preview does not start a subscription, and no payment is collected by opening a plan comparison.\n\nWhen sales open, Premium will be sold monthly and yearly inside the Vayad apps. The app store on your device will take the payment and renew the plan until you cancel. Before you confirm, the app must show the price, how often you pay, any trial and how to cancel."
+            },
+            {
+                "heading": "Cancelling and refunds",
+                "body": "When subscriptions are available, cancel in the subscription settings of the app store that sold it to you. Cancelling stops the next renewal. Deleting the app or your Vayad account does not cancel a store subscription.\n\nAsk the app store for a refund first. If that does not help, email support@nasrinai.com. Nothing in these terms takes away a refund or other remedy the law gives you."
+            },
+            {
+                "heading": "When Premium ends",
+                "body": "Premium features stop when the plan ends. We do not delete your saved records just because it ended. You can still download your personal records or ask for a copy, correction or deletion."
+            },
+            {
+                "heading": "Your content and designs",
+                "body": "You keep your rights in the names, logos, records and documents you supply. You give us permission to process, store and show them only as needed for the features you choose, to keep the service secure and to meet legal duties.\n\nVayad, its name, artwork, designs and software belong to us or our licensors. You may use the designs in your own business documents. You may not sell or give them away as templates."
+            },
+            {
+                "heading": "Service changes and problems",
+                "body": "We work to keep Vayad available and accurate, but we cannot promise that it will never stop or contain a mistake. A device, connection or another provider can interrupt it. Keep a separate copy of important records.\n\nWe may limit an account to protect it, stop misuse or follow the law. Where we can, we will tell you why. If you think we made a mistake, email support@nasrinai.com."
+            },
+            {
+                "heading": "Our responsibility to you",
+                "body": "We will provide Vayad with reasonable care and skill. You are responsible for checking a document before you use it. As far as the law allows, we are not responsible for losses caused by information you entered, by a draft used without being checked or by services we do not control.\n\nThis does not limit responsibility for fraud, deliberate wrongdoing, gross negligence, our data privacy duties or anything else the law does not let us limit. If you are a consumer, you keep all your rights under consumer law."
+            },
+            {
+                "heading": "Closing your account",
+                "body": "Save a copy of the records you have a right to keep. To request account deletion, open Privacy & security in Settings. We check your identity and review any shared workspace responsibilities, retention duties and legal holds."
+            },
+            {
+                "heading": "Changes to these terms",
+                "body": "The current version is always shown in the app. If a change affects your rights or costs, we will tell you before it applies and ask you to agree where the law requires it. If you do not agree, you can stop using Vayad and close your account."
+            },
+            {
+                "heading": "Complaints",
+                "body": "Email support@nasrinai.com with the word Complaint in the subject and say what happened. Leave out passwords, codes and client details. You do not have to wait for us to use your rights. Consumers in the Philippines can complain to the Department of Trade and Industry. For personal data, you can complain to the National Privacy Commission."
+            },
+            {
+                "heading": "Before these terms take effect",
+                "body": "This is a draft. Before launch we will add our registered business name and number, the governing law, where disputes are heard, any limit on liability and notice periods. A lawyer must review them first. We will then ask you to accept the final terms. Local consumer protections and other mandatory rights continue to apply."
+            }
+        ]
+    },
+    "privacy-policy": {
+        "title": "Privacy Policy",
+        "version": "2026-12-22-review.9",
+        "status": "review-draft",
+        "sections": [
+            {
+                "heading": "Who is responsible for your data",
+                "body": "Vayad is an invoicing app from NasrinAI, a registered business. NasrinAI operates Vayad and decides how your account and service information is used.\n\nIf a Vayad user added your details to an invoice, we may hold your name, email, phone, address, tax identification number and invoice details. That business decides how they are used, so ask it first. You can also ask us for help. We do not contact you for our own marketing.\n\nOur Privacy and Data Protection Officer is Nasrin Abubakar. Email dpo@nasrinai.com.\n\nSupport · support@nasrinai.com\n\nPostal contact · 142 Pag-asa Village, Matina Aplaya, Davao City, Davao del Sur, 8000, Philippines."
+            },
+            {
+                "heading": "Before and after you sign in",
+                "body": "You can browse public templates and documents without an account. Loading them can reveal your IP address to the host. To work on drafts or contacts, sign in.\n\nOn the web and Android, your working records can be saved on this device until you sign out. The Apple app keeps the open draft, local contacts and your sign-in in memory only, so they are lost when you sign out or the app closes. Save a copy first.\n\nOlder versions on the web and Android could store records without sign-in. We keep those records separate from accounts. Signing in will not import them. Use Clear local data on the account deletion page in the same browser or app to remove them."
+            },
+            {
+                "heading": "Account and workspace information",
+                "body": "We use your email, optional display name, sign-in provider identifiers, session and workspace role to verify access and keep records separate. Where enabled, two-factor authentication adds a second sign-in step. On supported Apple devices, App Lock relies on system authentication. Vayad does not receive your fingerprint or face data."
+            },
+            {
+                "heading": "Why we use this information",
+                "body": "We use it to create and secure your account, prepare and save your work, protect the service, answer support requests and meet legal duties.\n\nIn most cases we need it to provide the service you asked for. We protect the service and fix faults because we have a legitimate interest in keeping it safe. Location and AI features run only when you choose to use them. You can stop without losing basic drafting. The exact legal basis can depend on your location and is part of our legal review."
+            },
+            {
+                "heading": "Hosting and identity providers",
+                "body": "Vayad uses Vercel to host the app and API and Supabase for authentication and cloud data services. Our API runs in the United States. Our database is hosted in Asia. This means your information can be processed outside your country.\n\nYou can sign in with an email code. Some apps also offer Apple or Google. If you choose one, it returns your email address, an account identifier and, if you allow it, your name. Vayad uses request identifiers, operation names, status and duration to investigate reliability and security problems.\n\nResend delivers our account emails, such as sign-in codes, so it receives your email address and the message. Google Workspace hosts our support and privacy mailboxes."
+            },
+            {
+                "heading": "Storage and sign-in protection",
+                "body": "On the web, a cookie keeps you signed in. It can last up to 400 days, or until you sign out. Android stores your sign-in encrypted in the app. The Apple app keeps it in memory. Browser storage also holds preferences and working drafts. We do not use advertising or analytics cookies.\n\nVayad can store a salted account identifier to enforce device limits, including after sign-out. Authentication and hosting services may process IP addresses, timestamps, browser details and security events to prevent abuse. Never give a one-time sign-in code to support."
+            },
+            {
+                "heading": "Optional weather background",
+                "body": "Local weather is a web feature and is off until you turn it on. If you grant location permission, your browser rounds your coordinates to one tenth of a degree before requesting a forecast straight from MET Norway, a public weather service. That provider also receives your IP address. Vayad does not receive or store your location.\n\nIf permission remains available, the forecast can refresh hourly while the app is open. Turn off weather in Appearance or reload the page to stop it. You can also revoke location access in your device settings. No location is needed to prepare a draft."
+            },
+            {
+                "heading": "Scheduled work and providers",
+                "body": "If you save a recurring schedule, the service uses the selected draft, timing, owner and run history to prepare copies. Business workspaces may link clients, groups, sender addresses, invoice status and payment or reply events. A mail connection can require provider identifiers and protected authorization tokens. A simulation does not deliver a message.\n\nMail connections are off today. If they open, Vayad will ask only for permission to send. It will not read your inbox."
+            },
+            {
+                "heading": "Drafts, client records and profiles",
+                "body": "Signed-in calculations send descriptions, quantities, prices, discounts and tax inputs to the Vayad service. Opening or saving cloud records can involve client and business contacts, addresses, logos, tax identification numbers, bank name, account name and account number, due dates, notes, payment instructions and invoice revisions.\n\nA personal tax identification number can be sensitive information under Philippine law. Add one only if the invoice needs it. Do not enter card numbers, passwords or access codes. An archive keeps the record. It does not erase it."
+            },
+            {
+                "heading": "PDF export and sharing",
+                "body": "If you request a Vayad-generated PDF, Vayad processes the draft fields and any prepared logo needed to render that file. Browser print is also available on supported clients. Downloaded and shared copies can contain customer and payment instructions. Review what you share and keep any copies in a location you are authorized to use. If you share to another app, that app’s privacy policy applies."
+            },
+            {
+                "heading": "Personal dashboard",
+                "body": "When available, your personal dashboard reads your current private draft revisions and counts records. It groups provisional amounts by currency and counts older incomplete drafts separately. These figures do not represent amounts collected, issued tax invoices or balances payable by clients."
+            },
+            {
+                "heading": "Assistant and AI providers",
+                "body": "Aries can provide on-device suggestions. If optional provider help is enabled and you use a supported help action, Vayad sends a fixed, generic help topic to OpenRouter, which passes it to an AI model provider. We request routing that keeps no copy. This route does not send your typed message, customer records, dates, financial inputs, bank details or credentials to the model. Aries cannot issue an invoice, send an email or collect payment from a help response.\n\nTo limit use, we keep a scrambled form of your account identifier and the time of each request."
+            },
+            {
+                "heading": "Optional design generation",
+                "body": "Setup shows built-in designs unless you choose Create with AI. If you choose it and the generator is available, Vayad sends the use type, business category, style and selected brand colors to OpenRouter, which passes them to an AI model provider. Brand colors can come from your logo. It does not send uploaded logos, names, customer records, invoice contents, bank details or sign-in credentials."
+            },
+            {
+                "heading": "Download and privacy requests",
+                "body": "In Settings, open Data & storage for an export of your device records. Signed-in users can also download saved personal drafts, client contacts, recurring rules and history, privacy requests and their saved profile where available. Personal exports exclude organization records.\n\nDirect downloads have a size limit. Where paging is available, each section reflects the records when it was retrieved. If a download is incomplete, request a copy through Privacy & security. Protect exported files as they may contain client information.\n\nThe download leaves out your sign-in details, subscription dates and markers for deleted drafts. Ask us if you need those too."
+            },
+            {
+                "heading": "Rights and choices",
+                "body": "You may ask what we hold about you, get a copy, correct it, erase or block it, move it to another service, object to its use or withdraw permission for optional features. You may also have a right to damages. Use Privacy & security in Settings where available or contact dpo@nasrinai.com. We may verify your identity before acting. We aim to answer within 30 working days.\n\nYou may also complain to your local data protection authority, including the Philippine National Privacy Commission."
+            },
+            {
+                "heading": "Retention and requests",
+                "body": "Clearing your device or uninstalling Vayad leaves your account in place. To request deletion, open Settings, choose Privacy & security and select Delete account. If requests are closed, email dpo@nasrinai.com. We may need to retain particular records for legal duties or disputes. Our retention policy explains which copies are affected."
+            },
+            {
+                "heading": "Purchases",
+                "body": "Premium is not on sale yet. When it opens, the app store will take your payment. We will not receive your card or bank details. We will receive a record of the plan, its dates, renewal status and the store’s transaction number so we can unlock Premium and handle restores and refunds. We will update this policy before sales open."
+            },
+            {
+                "heading": "No ads, tracking or sale",
+                "body": "We do not sell personal data, show ads or track you across other apps and websites. Vayad does not make decisions about you by profiling."
+            },
+            {
+                "heading": "Age",
+                "body": "Vayad is for people aged 18 and over who run a business or work for one. If you think a child has an account, email dpo@nasrinai.com."
+            },
+            {
+                "heading": "If something goes wrong",
+                "body": "If a data breach puts you at real risk, we will notify you and the National Privacy Commission as the law requires."
+            },
+            {
+                "heading": "Controller and service providers",
+                "body": "NasrinAI uses service providers for hosting, identity, storage and optional features. They may keep logs and support records in other countries. We stay responsible for your data when a provider handles it for us.\n\nThis is a draft. Before launch we will confirm provider contracts, exact database location, retention periods and legal bases for each launch market."
+            }
+        ]
+    },
+    "retention": {
+        "title": "Data retention policy",
+        "version": "2026-12-22-review.9",
+        "status": "review-draft",
+        "sections": [
+            {
+                "heading": "Who to contact",
+                "body": "NasrinAI operates Vayad. For help with retention, deletion or a request status, contact us. Please omit client records and sign-in codes from your first message.\n\nOur Privacy and Data Protection Officer is Nasrin Abubakar. Email dpo@nasrinai.com.\n\nSupport · support@nasrinai.com\n\nPostal contact · 142 Pag-asa Village, Matina Aplaya, Davao City, Davao del Sur, 8000, Philippines."
+            },
+            {
+                "heading": "Drafts on this device",
+                "body": "Save what you need before signing out. Web and Android versions remove the current account’s working draft from this device on sign-out. A cloud copy, if you saved one, has its own retention period.\n\nOlder drafts and contacts created without an account can remain in that browser or Android app until storage is cleared. The account deletion page offers a separate option to clear those records. The Apple app keeps an open draft in memory only and discards it when you sign out or close the app."
+            },
+            {
+                "heading": "Browser and downloaded records",
+                "body": "Clear records removes the open draft and related local account data from this browser and resets device preferences. You stay signed in, and a scrambled account marker used for the device limit remains. Clearing does not erase account records held by the service. Downloaded files remain where you saved or shared them."
+            },
+            {
+                "heading": "Recurring drafts and request history",
+                "body": "Cancelling a recurring schedule stops future draft copies. Previously created drafts and run history remain in the account. Where privacy intake is available, an account deletion request starts a review. Submitting the request does not delete the account immediately."
+            },
+            {
+                "heading": "Deleting a complete cloud draft",
+                "body": "Where draft deletion is available, deleting the latest saved revision removes that draft and its earlier revisions from active storage and cancels schedules that use them. Independently saved copies remain. Vayad retains record identifiers while the account exists to prevent a delayed save from restoring deleted draft content. Copies in backups and files you download follow their own retention."
+            },
+            {
+                "heading": "Backups and signed-out devices",
+                "body": "Signing out ends access in the app. Use device settings to clear locally retained records where supported. Active storage, signed-out devices, downloaded copies and backups can retain different records. There is no promise of immediate backup erasure while an approved backup schedule or legal hold applies."
+            },
+            {
+                "heading": "Account deletion and holds",
+                "body": "Eligible personal records should be removed after identity checks and review. A business may need to retain particular invoices, transactions or dispute evidence under local law. Any exception must have a documented purpose and duration. Recovery procedures must prevent an erased account from reappearing after a restore."
+            },
+            {
+                "heading": "Account, profile and contacts",
+                "body": "We keep your account, business profile, saved drafts and contacts while your account is open. Archiving a draft hides it. It does not delete it. If your plan ends, we do not delete saved records for that reason. You can still download them or ask us to erase them."
+            },
+            {
+                "heading": "Shared business records",
+                "body": "Records in a shared business workspace belong to that business and can stay after one member leaves. This can include invoices, reminder history and who approved an action. If a business used Vayad to invoice you, contact that business first."
+            },
+            {
+                "heading": "Tax records",
+                "body": "Philippine rules generally require a business to keep accounting records for five years. That duty belongs to the business that issued the invoice. Keep your own copies. Do not rely on Vayad as your only record."
+            },
+            {
+                "heading": "Retention and deletion decisions",
+                "body": "When we no longer need personal data for the service, a legal duty, a dispute or security, we aim to delete it. We handle most deletions by hand after a request.\n\nBefore launch, Vayad must approve record-specific retention periods, backup expiry and legal holds, and have the tax period confirmed by an adviser."
+            }
+        ]
+    },
+    "delete-account": {
+        "title": "Delete your Vayad account",
+        "sections": [
+            {
+                "heading": "Request deletion",
+                "body": "NasrinAI operates Vayad. In Settings, choose Privacy & security, then Delete account. You can also start from the account link below. Verify your existing account, choose Request account deletion and confirm. Signing in alone does not submit a request."
+            },
+            {
+                "heading": "What happens next",
+                "body": "A person reviews each request, so your account is not deleted at once. Check its status in Privacy & security and cancel it while it is marked Received. If you own a shared workspace, we will ask you who should take it over.\n\nWe aim to finish within 30 working days and will email you when it is done. If requests are closed or you cannot sign in, email dpo@nasrinai.com or support@nasrinai.com with the subject Vayad account deletion. Leave out passwords, codes, bank details and invoices."
+            },
+            {
+                "heading": "Which data is affected",
+                "body": "The request covers the account and associated personal data, including personal drafts, contacts, profile details and connections. Some shared business records, security evidence and legally required records may have to be retained. Record-specific periods and backup expiry are pending approval. A request is not confirmation that information has been erased."
+            },
+            {
+                "heading": "Delete only some data",
+                "body": "You can edit a saved client but cannot delete it in the app yet. To request removal of specific data while keeping your account, open Privacy & security and choose Erase or block my data where available. You can also contact support. Describe the category to remove without sending sensitive content."
+            },
+            {
+                "heading": "Previous local data and downloads",
+                "body": "If you previously used Vayad without an account on the web or Android, open this page in the same browser or app. Save any open account draft before signing out. Choose Clear local data below, then Clear previous local data and confirm. This removes the older drafts, contacts and sender details on this device. It does not delete your account.\n\nDelete downloaded files separately. Signing out or uninstalling the app does not delete cloud records."
+            },
+            {
+                "heading": "Apple, Google and Microsoft access",
+                "body": "Deleting your account does not yet remove Vayad from the list of apps in your Apple, Google or Microsoft account. Remove it in that account’s settings after we confirm deletion."
+            },
+            {
+                "heading": "Subscriptions",
+                "body": "Deleting your Vayad account does not cancel a subscription. The store that billed you can keep charging you until you cancel there. You can still request deletion while a subscription is active."
+            },
+            {
+                "heading": "If you disagree",
+                "body": "If we refuse part of a request, we will tell you why. You can reply to us or complain to the Philippine National Privacy Commission."
+            }
+        ]
+    },
+    "support": {
+        "title": "Vayad support",
+        "sections": [
+            {
+                "heading": "Where do I start?",
+                "body": "Sign in, open Invoices and start a draft. Add your client, an item, the quantity and the price. Check the due date, currency and total before you download the PDF."
+            },
+            {
+                "heading": "How do I use a template?",
+                "body": "Choose Browse templates to preview a design. To start an invoice, sign in and choose Standard. Standard is included with Free. Premium designs require a subscription. Previewing a design leaves your draft and plan unchanged."
+            },
+            {
+                "heading": "How do I schedule a reminder?",
+                "body": "On the web and Android, open Automation with Premium to preview the schedule, template and client. In the native Apple app, open Settings and choose Reminder preview. A preview never sends an email. A recurring draft, where available, creates a copy for review. Pause the schedule to stop future copies."
+            },
+            {
+                "heading": "Can I issue an invoice or collect a payment?",
+                "body": "Vayad currently prepares estimates. Drafts have no official invoice number. A PDF, payment instruction or preview is not evidence of payment."
+            },
+            {
+                "heading": "How are totals calculated?",
+                "body": "Vayad calculates your estimate after you sign in. Review quantities, prices, discounts and taxes for each item. Amounts are rounded half up to the currency’s precision."
+            },
+            {
+                "heading": "Where is my draft?",
+                "body": "Sign in with the same account and check Invoices. Look in the archive if your plan includes it. Save a copy before signing out.\n\nOlder drafts created without signing in cannot be opened in an account. The web and Android apps keep those records separate until cleared. Older Apple versions discarded temporary drafts when you left the workspace."
+            },
+            {
+                "heading": "How do I sign in?",
+                "body": "Enter your email and use the latest code. Check your spam folder if it has not arrived. The Android app uses email codes. Other devices may also offer Apple or Google. If you enabled two-factor authentication, enter your authenticator code when prompted. Never share a code with support."
+            },
+            {
+                "heading": "What can Aries see?",
+                "body": "Built-in suggestions can work on your device. With your permission, supported AI help sends a preset question and leaves out your typed message, client names, invoices and amounts. Review AI preferences in Settings where available."
+            },
+            {
+                "heading": "How can I export or remove data?",
+                "body": "On the web and Android, open Settings, then Data & storage. In the native Apple app, use Data on this device to clear the open draft. Delete saved files separately.\n\nTo request a copy, correction or deletion, open Privacy & security. If you cannot sign in, email dpo@nasrinai.com."
+            },
+            {
+                "heading": "How do I contact support?",
+                "body": "Email NasrinAI at support@nasrinai.com with the device, app version and steps that led to the problem. Omit passwords, codes, bank details, invoices and client information."
+            }
+        ]
+    }
 }

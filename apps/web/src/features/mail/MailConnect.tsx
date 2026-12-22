@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {EyeOff, Send, Unplug} from 'lucide-react';
+import {EyeOff, Mail, Send, Unplug} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon} from '../../components/ui/primitives';
 import {CHANNELS, ChannelMark} from '../intro/channels';
@@ -10,7 +10,7 @@ import './mail.css';
 
 export function ProviderMark({provider, size = 28, className = ''}: {provider: MailProvider; size?: number; className?: string}) {
   const channel = CHANNELS.find(c => c.id === provider);
-  return <span className={('mail-mark ' + className).trim()} aria-hidden="true">{channel && <ChannelMark channel={channel} size={size}/>}</span>;
+  return <span className={('mail-mark ' + className).trim()} aria-hidden="true">{channel ? <ChannelMark channel={channel} size={size}/> : <Icon as={Mail} size={size}/>}</span>;
 }
 
 /**

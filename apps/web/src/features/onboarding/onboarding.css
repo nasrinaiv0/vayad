@@ -148,6 +148,8 @@
   transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur) var(--ease-out);
 }
 .design-card .pi { width: 100%; border-radius: 6px; align-self: start; }
+/* Short screens: fit the sheet to the row's height so it never covers the design's name. */
+@media (max-height: 640px) { .design-card .pi { width: auto; height: 100%; min-height: 0; justify-self: center; } }
 .design-card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 @media (hover: hover) { .design-card:hover:not([aria-checked='true']) { background: var(--surface-2); } }
 .design-card:active { transform: scale(.98); }
@@ -155,6 +157,9 @@
 .design-name { font-weight: 600; font-size: 0.875rem; }
 @keyframes card-deal { from { opacity: 0; transform: perspective(900px) translateY(26px) rotateX(18deg) scale(.94); } }
 .design-source { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.8125rem; }
+.design-ai { display: flex; align-items: center; gap: var(--space-2); }
+.design-ai .button { flex: none; gap: 6px; padding-inline: 0 var(--space-2); font-size: 0.875rem; }
+.design-ai .fine-print { margin: 0; line-height: 1.35; text-wrap: pretty; }
 
 /* Loading: blank sheets with a light sweep, and a line that says what is happening. */
 .designs-loading { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); }
@@ -238,6 +243,11 @@
   display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 1px 7px;
   border-radius: var(--radius-pill); background: color-mix(in srgb, var(--accent) 30%, var(--surface-2));
   color: var(--text); font-size: .6875rem; font-weight: 700;
+}
+/* Short screens: the heading already says Premium, so a small card keeps only the lock. */
+@media (max-height: 640px) {
+  .design-premium { gap: 0; padding: 4px; font-size: 0; }
+  .design-meta-row .design-name { min-width: 0; font-size: .8125rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
 .ob-footer { flex-direction: column; align-items: center; padding-top: 2px; gap: 4px; }

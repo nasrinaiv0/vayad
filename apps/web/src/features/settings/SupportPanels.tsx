@@ -36,9 +36,12 @@ export function Report() {
 
 export function Licenses() {
   const items: ReadonlyArray<[string, string]> = [['React', 'MIT'], ['Supabase JS', 'MIT'], ['Three.js', 'MIT'], ['Lucide icons', 'ISC and MIT'], ['Nunito & Geist Mono', 'SIL Open Font License 1.1'], ['Cinzel & Playfair Display', 'SIL Open Font License 1.1'],
-    ['Channel logos (simple-icons, gilbarbara/logos)', 'CC0 1.0; trademarks of their owners'], ['Microsoft Outlook icon', 'Trademark of Microsoft'],
+    ['Gmail logo', 'Trademark of Google'], ['Weather data from MET Norway', 'CC BY 4.0'], ['Country and language data', 'Unicode License and LGPL 2.1'],
     ['FastAPI', 'MIT'], ['Pydantic', 'MIT'], ['ReportLab', 'BSD'], ['Segno', 'BSD'], ['PyJWT', 'MIT'], ['Vite', 'MIT']];
-  return <ul className="card grouped">{items.map(([name, license]) => <li key={name} className="grouped-row"><span className="grouped-label">{name}</span><span className="grouped-note">{license}</span></li>)}</ul>;
+  return <>
+    <ul className="card grouped">{items.map(([name, license]) => <li key={name} className="grouped-row"><span className="grouped-label">{name}</span><span className="grouped-note">{license}</span></li>)}</ul>
+    <p className="fine-print"><a href="/third-party-notices.txt" target="_blank" rel="noopener noreferrer">Read all license texts</a></p>
+  </>;
 }
 
 

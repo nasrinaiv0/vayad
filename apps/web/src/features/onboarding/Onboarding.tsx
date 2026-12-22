@@ -7,6 +7,7 @@ import {usePlanRequest} from '../../lib/planRequest';
 import {draftLogoBlob, prepareDraftLogo, useDraftLogoUrl} from '../../lib/draftLogo';
 import {emptyProfile, useProfile, type BusinessProfile, type UseType} from '../../lib/profile';
 import {useSound} from '../../lib/sound';
+import {useWorkspaceData} from '../../lib/workspace';
 import {assertPersonalSession} from '../../lib/personalRecords';
 import {workspace} from '../../utils/supabase/client';
 import {isDesignSet, logoColours, type DesignBrief, type TemplateSpec} from '../design/spec';
@@ -49,6 +50,10 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
   const [clients, setClients] = useState<ClientRow[]>(() => [newClient()]);
   const [designs, setDesigns] = useState<Designs>({status: 'idle'});
   const [style, setStyle] = useState(0);
+  // Built-in designs by default. AI runs only for the request the person asked for.
+  const [ai, setAi] = useState(false);
+  const {capabilities} = useWorkspaceData();
+  const offersAi = capabilities?.ai_designs_configured === true;
   const [chosen, setChosen] = useState<TemplateSpec | null>(existing?.design ?? null);
   const [reaction, setReaction] = useState<{step: Step; mood: Mood; n: number} | null>(null);
   const [message, setMessage] = useState('');
@@ -64,12 +69,12 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
     const controller = new AbortController();
     setDesigns({status: 'loading'});
     sound('loading');
-    const brief: DesignBrief = {use: profile.use, category: profile.category, style: STYLES[style % STYLES.length] ?? 'classic', palette_hint: profile.brandColours, count: 3};
+    const brief: DesignBrief = {use: profile.use, category: profile.category, style: STYLES[style % STYLES.length] ?? 'classic', palette_hint: profile.brandColours, count: 3, use_ai: ai};
     request('/api/v1/designs/generate',isDesignSet,controller.signal,brief)
       .then(result => { setDesigns({status: 'ready', set: result}); setChosen(current => result.designs.find(d => d.name === current?.name) ?? result.designs[0] ?? null); sound('pop'); })
       .catch((error: unknown) => { if (!controller.signal.aborted) setDesigns({status: 'error', message: error instanceof Error ? error.message : 'Designs are unavailable'}); });
     return () => controller.abort();
-  }, [step, style, profile.use, profile.category, profile.brandColours, sound, request]);
+  }, [step, style, ai, profile.use, profile.category, profile.brandColours, sound, request]);
 
   function go(next: Step | undefined, dir: 1 | -1) {
     if (!next) return;
@@ -168,7 +173,8 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
       {step === 'payment' && <PaymentStep profile={profile} set={set} onNext={forward}/>}
       {step === 'clients' && <ClientsStep signedIn={!!user} rows={clients} onNext={() => void saveClients()} onSkip={forward} busy={busy} setRows={update => setClients(rows => update(rows).slice(0, MAX_CLIENT_ROWS))} message={message}/>}
       {step === 'design' && <DesignStep profile={profile} logoUrl={logoUrl} designs={designs} chosen={chosen}
-        onChoose={d => { sound('tap'); react('nod'); setChosen(d); }} onMore={() => { sound('tap'); setStyle(s => s + 1); }} onRetry={() => setStyle(s => s + STYLES.length)}/>}
+        onChoose={d => { sound('tap'); react('nod'); setChosen(d); }} onMore={() => { sound('tap'); setAi(false); setStyle(s => s + 1); }}
+        onAi={user && offersAi && !ai ? () => { sound('tap'); setAi(true); setStyle(s => s + 1); } : undefined} onRetry={() => { setAi(false); setStyle(s => s + STYLES.length); }}/>}
       {step === 'done' && <DoneStep profile={profile} design={chosen} logoUrl={logoUrl}/>}
     </div>
     <div className="ob-footer">

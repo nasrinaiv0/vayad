@@ -30,6 +30,7 @@ from .collection_decisions import (
     simulate_steps,
 )
 from .demo import DemoWorkspace, demo_workspace
+from .designs import ai_designs_configured
 from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
 from .draft_snapshots import MAX_SNAPSHOT_BYTES
@@ -280,6 +281,8 @@ class Capabilities(StrictModel):
     mail_connections_configured: bool = False
     # Premium invoice designs, from the verified plan (VerifiedPrincipal.premium). False without one.
     premium_designs: bool = False
+    # AI designs can be requested. Each request still needs the person's own choice (DesignBrief.use_ai).
+    ai_designs_configured: bool = False
 
 
 class SettingsProvider(StrictModel):
@@ -323,6 +326,7 @@ def _deployment_capabilities(request: Request) -> Capabilities:
                         payment_portal_sandbox=verified_identity and portal_configured() is not None,
                         group_collection_sandbox_configured=verified_identity and bool(group_configured_database_url()),
                         mail_connections_configured=verified_identity and bool(configured_providers()),
+                        ai_designs_configured=verified_identity and ai_designs_configured(),
                         premium_designs=_premium(request))
 
 

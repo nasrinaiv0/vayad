@@ -17,6 +17,7 @@ from services.api.designs import (
     Shape,
     TemplateSpec,
     _default_post,
+    ai_designs_configured,
     built_in,
     generate,
     openrouter_designs,
@@ -25,7 +26,8 @@ from services.api.designs import (
 ENV = {"VAYAD_OPENROUTER_API_KEY": "sk-or-test", "VAYAD_DESIGN_GENERATION_ENABLED": "1"}
 DB = "postgresql://vayad_design_api@quota.example.test/postgres"
 QUOTA_ENV = ENV | {"VAYAD_DESIGN_QUOTA_DATABASE_URL": DB}
-BRIEF = DesignBrief(use="business", category="consulting", style="classic", palette_hint=["#0A2540", "#E8C25A"], count=2)
+BRIEF = DesignBrief(use="business", category="consulting", style="classic", palette_hint=["#0A2540", "#E8C25A"], count=2,
+                    use_ai=True)
 REQUESTER = "9fac90d0-c0b8-44f5-91e2-647a898b09ac"
 ATTEMPT = UUID("93000000-0000-4000-8000-000000000010")
 
@@ -52,6 +54,23 @@ def quota_db(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     return connection
 
 
+def test_a_request_that_does_not_ask_for_ai_never_reaches_the_provider(quota_db: MagicMock) -> None:
+    brief = DesignBrief.model_validate(BRIEF.model_dump(exclude={"use_ai"}))
+    post = MagicMock(return_value=reply([good_design()]))
+    result = generate(brief, requester=REQUESTER, post=post, env=QUOTA_ENV)
+    assert brief.use_ai is False
+    assert result.source == "built_in" and result.designs == built_in(brief)
+    post.assert_not_called()
+    quota_db.__enter__.assert_not_called()
+
+
+def test_ai_designs_are_offered_only_when_every_setting_is_present() -> None:
+    assert ai_designs_configured(QUOTA_ENV)
+    for name in ("VAYAD_DESIGN_GENERATION_ENABLED", "VAYAD_OPENROUTER_API_KEY", "VAYAD_DESIGN_QUOTA_DATABASE_URL"):
+        assert not ai_designs_configured({**QUOTA_ENV, name: ""})
+    assert not ai_designs_configured({**QUOTA_ENV, "VAYAD_OPENROUTER_MODELS": "unknown/model"})
+
+
 def test_provider_configuration_alone_cannot_run_a_paid_attempt() -> None:
     def post(*_: object) -> bytes:
         raise AssertionError("provider called without a durable quota")
@@ -73,6 +92,7 @@ def test_provider_key_and_database_still_require_explicit_design_enablement(
     result = generate(BRIEF, requester=REQUESTER, post=post, env=env)
     assert result.source == "built_in" and result.designs == built_in(BRIEF)
     quota_db.__enter__.assert_not_called()
+    assert "unavailable" in result.note  # the person asked for AI, so say it did not run
     post.assert_not_called()
 
 

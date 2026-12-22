@@ -819,6 +819,11 @@ export interface components {
         Capabilities: {
             /** Ai Assistant */
             ai_assistant: boolean;
+            /**
+             * Ai Designs Configured
+             * @default false
+             */
+            ai_designs_configured: boolean;
             /** Complete Drafts Configured */
             complete_drafts_configured: boolean;
             /** Demo Fixtures */
@@ -1351,6 +1356,11 @@ export interface components {
              * @enum {string}
              */
             use: "business" | "personal";
+            /**
+             * Use Ai
+             * @default false
+             */
+            use_ai: boolean;
         };
         /** DesignCollection */
         DesignCollection: {
@@ -2192,10 +2202,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-21-review.8
+             * @default 2026-12-22-review.9
              * @constant
              */
-            version: "2026-12-21-review.8";
+            version: "2026-12-22-review.9";
         };
         /** PolicySection */
         PolicySection: {

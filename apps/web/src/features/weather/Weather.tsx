@@ -55,7 +55,7 @@ export function WeatherProvider({children}:{children:ReactNode}) {
         const timeout = window.setTimeout(()=>{setStatus('unavailable'); controller.abort();},9000);
         try {
           const response = await fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?' + query,{
-            signal, credentials:'omit', referrerPolicy:'origin', redirect:'error',
+            signal, credentials:'omit', referrerPolicy:'origin', redirect:'follow',
           });
           if (!response.ok) throw new Error('No forecast');
           const data = (await response.json()).properties.timeseries[0].data;
@@ -93,6 +93,7 @@ export function WeatherSetting() {
       <Toggle label="Local weather" checked={!['off','denied','unavailable'].includes(status)} onChange={change} description="Uses your approximate location with MET Norway until reload or logout."/>
     </li></ul>
     <p className="fine-print" id="weather-info">For hourly backgrounds your browser shares your IP and location rounded to 0.1° with <a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer">MET Norway</a>. Vayad keeps no location history. Reloading or signing out turns weather off.</p>
+    <p className="fine-print">Based on data from <a href="https://api.met.no/" target="_blank" rel="noopener noreferrer">MET Norway</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Vayad turns the forecast into a simplified background.</p>
     <p className="fine-print" role="status">{labels[status]}</p>
   </div>;
 }

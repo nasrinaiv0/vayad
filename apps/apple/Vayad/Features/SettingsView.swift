@@ -173,7 +173,7 @@ struct SettingsView: View {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
                     if let url = Bundle.main.url(forResource: "LICENSE-UNICODE", withExtension: "txt"),
                        let license = try? String(contentsOf: url, encoding: .utf8) {
-                        NavigationLink("Currency data license") {
+                        NavigationLink("Country and language data license") {
                             ScrollView { Text(license).font(.footnote).textSelection(.enabled).padding() }
                                 .navigationTitle("Unicode")
                         }

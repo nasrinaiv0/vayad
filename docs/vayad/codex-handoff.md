@@ -4,6 +4,17 @@
 
 **22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off.
 
+## 22 December 2026 — Legal drafts and disclosures
+
+Executed by Claude Code. The public policies are rewritten as version `2026-12-22-review.9` and stay review drafts. [Legal readiness](legal-readiness.md) lists the confirmed facts and who does each remaining item.
+
+- **AI designs need a choice.** Setup sent the design brief without asking, and the generator is on in production. `DesignBrief.use_ai` now defaults to false, and the service never contacts the provider without it. Setup offers **Create with AI** with a short notice when `ai_designs_configured` is true.
+- **Licences.** `tools/make_notices.py` builds `public/third-party-notices.txt`, linked from Help & About. Regenerate it whenever a shipped dependency changes.
+- **Logos.** Eight unused brand logos and the Outlook icon are removed. Outlook uses a plain mail icon.
+- **Weather.** The credit names CC BY 4.0, and redirects are followed as MET Norway asks. The content policy still limits the host.
+- **Apple privacy manifest.** It now lists user content and diagnostic data, and no longer claims product interaction or performance data.
+- **Plan table.** Free shows email support. Automation is described as drafts and previews.
+
 ## 22 December 2026 — Android tap read as a long press
 
 Executed by Claude Code. The hosted Android smoke test failed three times at the same step: on #43 at `9ae11e3`, and on #45 at `111cd74` and `5e2e917`. The screenshot from `111cd74` shows the word "Sign" selected on the **Sign in** button, with Android's Copy menu open. The test tapped while the Templates screen was still fading in, and the slow emulator treated the tap as a long press.

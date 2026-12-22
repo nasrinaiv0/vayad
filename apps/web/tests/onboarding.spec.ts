@@ -110,7 +110,8 @@ test('email sign-in leads into business onboarding; only category and colours re
   const designs = page.getByRole('radiogroup', {name: 'Invoice designs'}).getByRole('radio');
   await expect(designs).toHaveCount(3);
   const brief = JSON.parse(sent.brief ?? '{}') as Record<string, unknown>;
-  expect(Object.keys(brief).sort()).toEqual(['category', 'count', 'palette_hint', 'style', 'use']);
+  expect(Object.keys(brief).sort()).toEqual(['category', 'count', 'palette_hint', 'style', 'use', 'use_ai']);
+  expect(brief.use_ai).toBe(false);
   expect(brief.category).toBe('consulting');
   expect(sent.brief).not.toMatch(/Altavera|altavera|555|Meridian|Rivermere|owner@/);
   expect((await axe(page)).violations).toEqual([]);
