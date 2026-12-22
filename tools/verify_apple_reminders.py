@@ -1,0 +1,56 @@
+"""Replay synthetic Swift requests through the Python preview function, without a server or credentials.
+
+From the repository root with Swift installed, run
+    uv run --locked python -m tools.verify_apple_reminders
+"""
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from services.api.automation import group_collection_rule
+from services.api.main import SchedulePreviewRequest, preview_schedule
+
+APPLE = Path(__file__).resolve().parents[1] / "apps" / "apple"
+CORE = APPLE / "Vayad" / "Core"
+
+
+def verify(directory: Path) -> None:
+    client = CORE / "APIClient.swift"
+    if sys.platform == "linux":
+        # Foundation splits URLSession into a separate module on Linux.
+        source = client.read_text(encoding="utf-8")
+        client = directory / client.name
+        client.write_text("import FoundationNetworking\n" + source, encoding="utf-8")
+    # The account branch uses the bundled currency catalog. Keep the probe
+    # runnable on the original four-currency base and on the integrated app.
+    references = CORE / "OfflineReferences.swift"
+    resources: list[Path] = []
+    if references.is_file():
+        resources.append(references)
+        shutil.copyfile(APPLE.parents[1] / "contracts/markets/catalog.json", directory / "catalog.json")
+    probe = directory / "reminder-check"
+    subprocess.run(
+        [
+            "swiftc", "-swift-version", "5", "-j", "2", "-o", probe, client, *resources,
+            CORE / "Models.swift", CORE / "Money.swift", CORE / "ReminderPlan.swift",
+            APPLE / "scripts" / "ReminderCheck.swift",
+        ],
+        check=True,
+    )
+    template = group_collection_rule().model_dump_json(by_alias=True) + "\n"
+    requests = subprocess.run(
+        [probe, "encode"], input=template, stdout=subprocess.PIPE, text=True, check=True
+    ).stdout.splitlines()
+    responses = [template]
+    for line in requests:
+        body = SchedulePreviewRequest.model_validate_json(line)
+        responses.append(preview_schedule(body).model_dump_json(by_alias=True) + "\n")
+    subprocess.run([probe, "check"], input="".join(responses), text=True, check=True)
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory(prefix="vayad-reminders-") as scratch:
+        verify(Path(scratch))
