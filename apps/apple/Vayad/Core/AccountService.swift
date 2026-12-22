@@ -53,6 +53,7 @@ struct AccountService: Sendable {
         let id: UUID
         let email: String?
         let factors: [Factor]?
+        var usesApple = false
         var enrolled: Factor? { factors?.first { $0.status == "verified" } }
     }
     struct Grant: Sendable {
@@ -301,7 +302,8 @@ extension AccountService {
 // Apply the same rule to the provider response, grant, and second-factor reply.
 // Missing flags are allowed for providers that omit false values.
 extension AccountService.Person {
-    private enum Field: String, CodingKey { case id, email, factors, is_anonymous }
+    private enum Field: String, CodingKey { case id, email, factors, is_anonymous, app_metadata }
+    private struct Providers: Decodable { let providers: [String]? }
 
     init(from decoder: Decoder) throws {
         let record = try decoder.container(keyedBy:Field.self)
@@ -311,6 +313,8 @@ extension AccountService.Person {
         id = try record.decode(UUID.self, forKey:.id)
         email = try record.decodeIfPresent(String.self, forKey:.email)
         factors = try record.decodeIfPresent([AccountService.Factor].self, forKey:.factors)
+        let linked = try record.decodeIfPresent(Providers.self, forKey:.app_metadata)
+        usesApple = linked?.providers?.contains("apple") == true
     }
 }
 
@@ -608,6 +612,22 @@ extension AccountService {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("return=representation", forHTTPHeaderField: "Prefer")
         return request
+    }
+
+    /// Apple's code works once and for five minutes. The server checks that it belongs to this account.
+    static func appleDeletionBody(request: UUID, code: Data?) throws -> Data {
+        guard let code, !code.isEmpty, code.count <= 2_048, let text = String(data: code, encoding: .utf8)
+        else { throw APIError.decoding }
+        return try JSONEncoder().encode(["request_id": request.uuidString.lowercased(), "code": text])
+    }
+
+    func confirmAppleDeletion(request: UUID, code: Data?, grant: Grant) async throws {
+        struct Confirmation: Decodable { let status: String }
+        let body = try Self.appleDeletionBody(request: request, code: code)
+        let data = try await Self.workspace("/api/v1/account/deletion/apple", grant: grant, body: body)
+        guard try JSONDecoder().decode(Confirmation.self, from: data).status == "confirmed" else {
+            throw APIError.decoding
+        }
     }
 
     func privacyAvailable(grant: Grant) async throws -> Bool {

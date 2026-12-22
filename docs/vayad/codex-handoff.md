@@ -4,11 +4,11 @@
 
 **22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off.
 
-## 22 December 2026 — Disconnecting Apple on account deletion (server part)
+## 22 December 2026 — Disconnecting Apple on account deletion
 
 Executed by Claude Code. `POST /api/v1/account/deletion/apple` takes the deletion request ID and Apple's one-time code, exchanges the code and stores the refresh token encrypted for that request. `supabase/proposals/apple-deletion-grant.sql` accepts only the account's own Apple identity, erases the token on cancellation, and blocks completion while a token remains. `tools/disconnect_apple.py` revokes it during a reviewed deletion.
 
-Not live: no Apple key is set, the SQL is not applied to any hosted database, and no request has been made to Apple's real service. Tests use a stand-in for Apple. Remaining work: the Apple app must ask the person to confirm with Apple after a deletion request, call this route, and show the manual steps when it returns 503. No alternative exists yet for people who signed in with Apple but request deletion on the web or Android; they get the manual steps.
+Not live: no Apple key is set, the SQL is not applied to any hosted database, and no request has been made to Apple's real service. Tests use a stand-in for Apple. `AppleDisconnectRow.swift` offers the confirmation on an open deletion request to accounts that use Apple, and shows the manual steps when the route returns 503. The Swift code has not been compiled here; the hosted Apple job must build and test it. No alternative exists yet for people who signed in with Apple but request deletion on the web or Android; they get the manual steps.
 
 ## 22 December 2026 — Deleting a saved client
 
