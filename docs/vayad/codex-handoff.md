@@ -4,7 +4,11 @@
 
 **22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off. #45 merged as `ead2519` with #44 inside it, after WebKit and the full Apple job passed. Its one failing check was the Pillow audit (CVE-2026-137940). No deployment started.
 
-**22 December 2026 — live database, read only.** The Vayad project is in `ap-southeast-2` (Sydney, Australia), not Singapore, so the Privacy Policy now says Sydney. The live schema is at migration 019. Nothing was changed. Before the update: take a backup that can be restored, and decide how existing accounts keep access, because `20261215033100_subscription_access.sql` blocks reading and saving for anyone without a subscription record and creates none.
+**22 December 2026 — live database, read only.** The Vayad project is in `ap-southeast-2` (Sydney, Australia), not Singapore, so the Privacy Policy now says Sydney. The live schema was at migration 019 and matched the repository exactly.
+
+**22 December 2026 — live update, part 1.** With the owner's approval, Claude Code saved a private copy of the Vayad tables in schema `vayad_backup_20261222`, then applied 10 migrations, `202612090020` to `20261214043850`. The recorded SQL is byte-identical to `main`, and the live structure matches the rehearsal (625 of 625 items). No rows were lost. `20261214043845` paused one repeating rule, as designed, because its source is an older partial draft. The copy holds personal data: remove it, with the owner's approval, once the update has settled, and before any account deletion is completed. It does not protect against losing the project.
+
+**Still to apply.** The 11 later migrations on `main` wait for an owner decision, because `20261215033100_subscription_access.sql` blocks reading and saving for anyone without a subscription record and creates none.
 
 ## 22 December 2026 — Separate Macs for iPhone and iPad checks
 
