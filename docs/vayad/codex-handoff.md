@@ -4,6 +4,10 @@
 
 **22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off.
 
+## 22 December 2026 — #44, #45 and the legal drafts combined
+
+The owner asked for everything to be merged once implemented and safe. This branch carries #45, the head of #44 (`6710c1a65`) and the legal drafts, so the hosted checks test the code that will reach `main`. Merging it completes #44 as well. A merge does not deploy: `vercel.json` keeps Git deployments off.
+
 ## 22 December 2026 — Legal drafts and disclosures
 
 Executed by Claude Code. The public policies are rewritten as version `2026-12-22-review.9` and stay review drafts. [Legal readiness](legal-readiness.md) lists the confirmed facts and who does each remaining item.
