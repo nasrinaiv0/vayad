@@ -39,7 +39,7 @@ from .mail import (
     valid_email,
 )
 from .market_data import MINOR_UNITS
-from .payments import paid_minor, resume_workflow
+from .payments import can_replace_hold, paid_minor, resume_workflow, review_due
 from .store import (
     LEASED_JOB_STATES,
     MAX_TRANSPORT_ATTEMPTS,
@@ -178,6 +178,8 @@ class Engine:
                 raise ValueError("Workflow has finished")
             if paused:
                 a.status, a.stop_reason = "paused", "owner"
+            elif due := review_due(s, a):
+                raise ValueError(f"Finish the review before resuming: {due}")
             else:
                 resume_workflow(s, a, now)
             inv = s.invoices[a.invoice_id]
@@ -194,7 +196,7 @@ class Engine:
             self._require_role(s, conn.workspace_id, actor, {"owner", "admin"})
             conn.status = "revoked"
             for a in s.assignments.values():
-                if a.connection_id == connection_id and a.status == "active":
+                if a.connection_id == connection_id and can_replace_hold(a):
                     a.status, a.stop_reason = "paused", "connection revoked"
             self.store.audit(s, workspace_id=conn.workspace_id, actor=actor,
                              action="connection.revoke", at=now, detail={"id": connection_id})

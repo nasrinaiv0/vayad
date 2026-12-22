@@ -150,8 +150,9 @@ class State:
     job_keys: set[str] = field(default_factory=set)
     outbox: dict[str, dict[str, Any]] = field(default_factory=dict)
     suppressed: set[tuple[str, str]] = field(default_factory=set)  # (workspace, email)
-    payment_events: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
-    payments: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # Provider event and payment IDs are unique only within one provider and merchant.
+    payment_events: dict[tuple[str, str, str], dict[str, Any]] = field(default_factory=dict)
+    payments: dict[str, dict[str, Any]] = field(default_factory=dict)  # by payments.payment_key
     allocations: list[dict[str, Any]] = field(default_factory=list)
     portal_links: dict[str, dict[str, Any]] = field(default_factory=dict)  # by token sha256
     proofs: dict[str, dict[str, Any]] = field(default_factory=dict)
