@@ -1,11 +1,12 @@
 import {FoxChase} from '../../components/ui/FoxChase';
-import {useLayoutEffect, useRef, useState, type ReactNode} from 'react';
+import {useLayoutEffect, useRef, type ReactNode} from 'react';
 import {useDeviceRecords} from '../../lib/deviceRecords';
 import {useSubscription} from '../../lib/entitlement';
 import {useHash} from '../../lib/router';
 import {Copy, Ellipsis, FileText, Mail, MessageCircle, Printer, Send} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, type IconType} from '../../components/ui/primitives';
+import {deliver, useShareAccess} from './shareAccess';
 
 interface ShareDialogProps {
   open: boolean;
@@ -18,6 +19,8 @@ interface ShareDialogProps {
   onOpenDocument?: () => void;
   draftDownload?: ReactNode;
   documentVersion?: object;
+  /** Throws when the stored document is no longer the one on screen. */
+  assertDocument?: () => void;
 }
 
 /** The approved public address of Vayad: Telegram requires a link, and it must never be localhost or a preview URL. */
@@ -76,43 +79,59 @@ export function useDocumentPrint(version: unknown) {
   };
 }
 
+function openExternal(href: string) {
+  const link = document.createElement('a');
+  link.href = href;
+  link.rel = 'noopener noreferrer';
+  if (href.startsWith('https:')) link.target = '_blank';
+  link.click();
+}
+
+/**
+ * Safari accepts a clipboard write only while the tap is being handled, so hand it the pending
+ * check. If the check fails, the browser copies nothing.
+ */
+async function copyWhenApproved(text: string, approved: Promise<void>) {
+  if (typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function') {
+    const content = approved.then(() => new Blob([text], {type: 'text/plain'}));
+    return navigator.clipboard.write([new ClipboardItem({'text/plain': content})]);
+  }
+  await approved;
+  return navigator.clipboard.writeText(text);
+}
+
 /**
  * Browser print and an optional draft download are separate from sharing a plain-text summary.
  * Messaging apps receive only that summary. Opening another app is never
  * recorded as "sent" or "delivered".
  */
-export function ShareDialog({open, onClose, fileName, subtitle, subject, text, onOpenDocument, draftDownload, documentVersion}: ShareDialogProps) {
+export function ShareDialog({open, onClose, fileName, subtitle, subject, text, onOpenDocument, draftDownload, documentVersion, assertDocument}: ShareDialogProps) {
   const printDocument = useDocumentPrint(documentVersion ?? fileName);
-  const [message, setMessage] = useState('');
+  const {share, checking, message, clearMessage} = useShareAccess({open, version: documentVersion, assertDocument, onStale: onClose});
   const canShare = typeof navigator.share === 'function';
   const encoded = encodeURIComponent(text);
   const file = safeFileName(fileName) + '.pdf';
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setMessage('Summary copied');
-    } catch {
-      setMessage('Copy is unavailable on this device.');
-    }
-  }
-  async function shareNative() {
-    try {
-      await navigator.share({title: subject, text});
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) setMessage('The system share menu is unavailable.');
-    }
-  }
+  const openLink = (href: string) => share(async approved => {
+    await approved;
+    openExternal(href);
+  });
+  const copy = () => share(approved => deliver(() => copyWhenApproved(text, approved), 'Copy is unavailable on this device.'), 'Summary copied');
+  const shareNative = () => share(async approved => {
+    await approved;
+    await deliver(() => navigator.share({title: subject, text}), 'The system share menu is unavailable.');
+  });
 
-  const destinations: Array<{label: string; icon: IconType; tone: string; href?: string; onClick?: () => void}> = [
-    {label: 'Email', icon: Mail, tone: 'blue', href: `mailto:?subject=${encodeURIComponent(subject)}&body=${encoded}`},
-    {label: 'WhatsApp', icon: MessageCircle, tone: 'green', href: `https://wa.me/?text=${encoded}`},
-    {label: 'Telegram', icon: Send, tone: 'sky', href: `https://t.me/share/url?url=${encodeURIComponent(PUBLIC_URL)}&text=${encoded}`},
-    {label: 'Copy summary', icon: Copy, tone: 'gray', onClick: () => void copy()},
+  // Buttons, not links: an href would leave the draft text open to "Copy link" with no check.
+  const destinations: Array<{label: string; icon: IconType; tone: string; send: () => Promise<void>}> = [
+    {label: 'Email', icon: Mail, tone: 'blue', send: () => openLink(`mailto:?subject=${encodeURIComponent(subject)}&body=${encoded}`)},
+    {label: 'WhatsApp', icon: MessageCircle, tone: 'green', send: () => openLink(`https://wa.me/?text=${encoded}`)},
+    {label: 'Telegram', icon: Send, tone: 'sky', send: () => openLink(`https://t.me/share/url?url=${encodeURIComponent(PUBLIC_URL)}&text=${encoded}`)},
+    {label: 'Copy summary', icon: Copy, tone: 'gray', send: copy},
   ];
-  if (canShare) destinations.push({label: 'More', icon: Ellipsis, tone: 'gray', onClick: () => void shareNative()});
+  if (canShare) destinations.push({label: 'More', icon: Ellipsis, tone: 'gray', send: shareNative});
 
-  return <Dialog open={open} onClose={() => { setMessage(''); onClose(); }} title="Share invoice" size="md">
+  return <Dialog open={open} onClose={() => { clearMessage(); onClose(); }} title="Share invoice" size="md">
     {open && <FoxChase moment="share"/>}
     <div className="share-file">
       <span className="row-icon"><Icon as={FileText} size={20}/></span>
@@ -131,9 +150,9 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
     <p className="field-label" id="share-using">Send a text summary</p>
     <ul className="share-grid" aria-labelledby="share-using">
       {destinations.map(item => <li key={item.label}>
-        {item.href
-          ? <a className="share-target" href={item.href} target={item.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer"><span className={'share-icon tone-' + item.tone}><Icon as={item.icon} size={22}/></span>{item.label}</a>
-          : <button type="button" className="share-target" onClick={item.onClick}><span className={'share-icon tone-' + item.tone}><Icon as={item.icon} size={22}/></span>{item.label}</button>}
+        <button type="button" className="share-target" aria-disabled={checking} onClick={() => void item.send()}>
+          <span className={'share-icon tone-' + item.tone}><Icon as={item.icon} size={22}/></span>{item.label}
+        </button>
       </li>)}
     </ul>
     <p role="status" className="field-hint">{message}</p>

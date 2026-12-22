@@ -67,7 +67,7 @@ export function draftPaperLines(draft: Draft, totals: TotalsState): PaperLine[] 
 export function InvoiceEditor({user, clientNames, sellerName, personalBranding, onRecurring}: {
   user: User | null; clientNames: readonly string[]; sellerName: string; personalBranding: boolean; onRecurring: (id: string) => void;
 }) {
-  const {draft, addLine, importLines, replace, saveState, draftLogo} = useDraft();
+  const {draft, addLine, importLines, replace, saveState, draftLogo, assertDraftCurrent} = useDraft();
   const premium = usePremiumDesigns();
   const paid = useSubscription();
   const toast = useToast();
@@ -203,7 +203,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
       legacyEnabled={paid && capabilities !== null && capabilities.complete_drafts_configured !== true}
       privacyEnabled={paid && capabilities?.draft_privacy_configured === true}
       onShare={() => { setReview(false); setShare(true); }}/>
-    {paid && <ShareDialog documentVersion={draft} open={share} onClose={() => setShare(false)} fileName="draft-estimate" subtitle={(draft.clientName || 'No client') + ' · Draft estimate'}
+    {paid && <ShareDialog documentVersion={draft} assertDocument={assertDraftCurrent} open={share} onClose={() => setShare(false)} fileName="draft-estimate" subtitle={(draft.clientName || 'No client') + ' · Draft estimate'}
       subject="Draft estimate" text={estimateText(draft, totals)}
       draftDownload={user && ready && !draft.legacy && <DraftPdfDownload owner={user.id} draft={draft} fields={fields}/>}/>}
   </section>;

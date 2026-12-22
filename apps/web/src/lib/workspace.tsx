@@ -1,6 +1,6 @@
 import {personalRequest} from './personalRecords';
 import {fixtureWorkspace} from '../utils/supabase/client';
-import {createContext, useCallback, useContext, useEffect, useState, type ReactNode} from 'react';
+import {createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
 import type {components} from '../schema';
 import {ApiError, getJson, hasFields, isArrayOf, isDecimal, isInt, isObject, isString, nullable} from './api';
 
@@ -67,14 +67,19 @@ interface WorkspaceContextValue {
   state: WorkspaceState;
   capabilities: Capabilities | null;
   retry: () => void;
+  /** Reads the plan again and rejects unless it includes Premium now. A cached plan never passes. */
+  confirmSubscription: (signal: AbortSignal) => Promise<void>;
 }
 
-const WorkspaceContext = createContext<WorkspaceContextValue>({owner:null, state: {status: 'loading'}, capabilities: null, retry: () => undefined});
+const WorkspaceContext = createContext<WorkspaceContextValue>({owner:null, state: {status: 'loading'}, capabilities: null, retry: () => undefined,
+  confirmSubscription: () => Promise.reject(new ApiError('No workspace', 401))});
 
 export function WorkspaceDataProvider({owner,children}: {owner:string|null;children: ReactNode}) {
   const [state, setState] = useState<WorkspaceState>({status: 'loading'});
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Plan reads can overlap. Order them by when they started, so a slow older grant never replaces a newer downgrade.
+  const reads = useRef({started: 0, applied: 0});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -104,8 +109,10 @@ export function WorkspaceDataProvider({owner,children}: {owner:string|null;child
     const refresh = () => {
       if (checking || document.hidden || !owner || fixtureWorkspace) return;
       checking = true;
+      const read = ++reads.current.started;
       void load().then(next => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || read < reads.current.applied) return;
+        reads.current.applied = read;
         setCapabilities(next);
         setState({status:'empty'});
       }).catch((error:unknown) => {
@@ -126,7 +133,19 @@ export function WorkspaceDataProvider({owner,children}: {owner:string|null;child
   }, [attempt,owner]);
 
   const retry = useCallback(() => setAttempt(n => n + 1), []);
-  return <WorkspaceContext.Provider value={{owner,state, capabilities, retry}}>{children}</WorkspaceContext.Provider>;
+  const confirmSubscription = useCallback(async (signal: AbortSignal) => {
+    // The isolated fixture server has no accounts or plans to check.
+    if (fixtureWorkspace) return;
+    if (!owner) throw new ApiError('Sign in again to continue.', 401);
+    const read = ++reads.current.started;
+    const next = await personalRequest(owner, '/api/v1/capabilities', 'GET', isAccountReport, signal);
+    if (read >= reads.current.applied) {
+      reads.current.applied = read;
+      setCapabilities(next);
+    }
+    if (next.premium_designs !== true) throw new ApiError('Premium is required.', 403);
+  }, [owner]);
+  return <WorkspaceContext.Provider value={{owner,state, capabilities, retry, confirmSubscription}}>{children}</WorkspaceContext.Provider>;
 }
 
 export function useWorkspaceData(): WorkspaceContextValue {

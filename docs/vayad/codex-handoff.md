@@ -1,5 +1,26 @@
 # Vayad implementation queue
 
+## 22 December 2026 — Share checks access when content leaves the app
+
+Executed by Claude Code on `claude/vibrant-planck-vi2w3g`, based on #43 at `9ae11e3`. This covers the web half of the first coding task in the [next agent handover](next-agent.md). Independent review is outstanding.
+
+**Before.** Email, WhatsApp, Telegram, Copy and system sharing sent the draft text with no check. The three links also kept the full text in a copyable address.
+
+**Now.** Each choice reads the plan again under the current session, then confirms the account, the device records and the stored draft before anything is handed over. Any failure shares nothing. A lost session, another owner, an ended plan or a replaced draft also closes the sheet. A check that takes over four seconds stops, because browsers drop the permission from a tap after about five. An older plan response can no longer overwrite a newer downgrade.
+
+| Path | Role |
+| --- | --- |
+| `apps/web/src/features/share/shareAccess.ts` | Runs the check, timeout and cancellation. |
+| `apps/web/src/lib/workspace.tsx` | `confirmSubscription` reads the plan and orders overlapping responses. |
+| `apps/web/src/lib/draft.tsx` | `assertDraftCurrent` compares the stored draft with the one this tab read or saved. |
+| `apps/web/tests/share-access.spec.ts` | Regression cases. |
+
+**Codex: still open.**
+
+- Apple `EditorView.swift` builds its `ShareLink` from the cached plan. Apply the same three checks before the item is created, with device or simulator evidence.
+- Browser print still relies on the cached plan. It rechecks the session, route and document, but does not read the plan again.
+- Confirm WhatsApp, Telegram and Copy on a real iPhone and Android device after a slow check. Automated coverage here is Chromium only.
+
 ## 22 December 2026 — Android build dependency
 
 Integrate #43’s Android lock when rehearsing #44. Both prior locks triggered the same new npm advisory. Keep the strict audit and [compatibility checks](../../apps/android/README.md). Require fresh [#43 checks](https://github.com/nasrinaiv0/vayad/pull/43/checks) and retest on the combined revision.
