@@ -1,7 +1,7 @@
 name: CX13 isolated forward migration
 on:
   pull_request:
-    branches: [main, codex/native-account-free-review, claude/email-connections-production]
+    branches: [main, claude/email-connections-production]
     paths:
       - 'tools/verify_cx13_migrations.py'
       - 'tools/verify_worker_roles.py'

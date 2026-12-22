@@ -2,6 +2,8 @@
 
 **22 December 2026 — owner decision.** A second reviewer is no longer required. Entries below that wait for independent review do not block a merge or release. See [AGENTS.md](../../AGENTS.md).
 
+**22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off.
+
 ## 22 December 2026 — Older queue items checked against the code
 
 Executed by Claude Code on `claude/vibrant-planck-vi2w3g`. Independent review is outstanding. Nothing here is applied to a hosted database.
@@ -31,7 +33,7 @@ Executed by Claude Code on `claude/vibrant-planck-vi2w3g`. Independent review is
 | Apple amounts | Quantity, price and percentages sent whatever the device's number pad typed. | `DecimalField` accepts the device's own digits and separator. Grouping and another region's separator are never guessed: the service refuses them, and the field keeps what was typed. |
 | Repeated refunds | One refund sent under two event IDs was applied twice. | Sandbox events can carry `refund_id`, unique within a provider and merchant. A repeat changes nothing. A repeat with different details stays in review. |
 | One invoice in a paused group | A manager could not hold it longer than the group. | Migration `20261222123000_collection_manual_hold_in_group.sql` lets `pause` replace the group's hold with a manual one. A group resume then leaves it paused. |
-| CI | A dependency advisory hid every test result. The Apple, Android and forward migration jobs skipped PRs based on #43. | The three audits run last and still fail the job. Both workflows also run for PRs based on `codex/native-account-free-review`. |
+| CI | A dependency advisory hid every test result. The Apple, Android and forward migration jobs skipped PRs based on #43. | The three audits run last and still fail the job. Both workflows also ran for PRs based on #43's branch until it merged. |
 
 Tests: `apps/web/tests/share-access.spec.ts`, `apps/apple/VayadTests/{DraftExportTests,MoneyTests}.swift`, `services/api/tests/test_payment_review_cases.py`, `supabase/tests/collection-overlapping-holds.sql`.
 
@@ -40,7 +42,6 @@ Tests: `apps/web/tests/share-access.spec.ts`, `apps/apple/VayadTests/{DraftExpor
 - A real provider adapter must map its own refund identifier to `refund_id`. The PayMongo and Maya adapters report paid events only. Without the field, each event still counts as its own refund.
 - Apple has no public way to close a system share sheet that is already open. A stale sheet stays visible, but every destination receives nothing. Confirm on a real iPhone and Mac.
 - Steps that are not yet due can run if a lapsed plan is renewed. Decide before real sending is enabled.
-- Remove `codex/native-account-free-review` from both workflow filters once #43 has merged.
 
 ## 22 December 2026 — Payment review cases
 
