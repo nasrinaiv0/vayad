@@ -20,6 +20,13 @@ create table auth.sessions (
   aal text,
   not_after timestamptz
 );
+create table auth.identities (
+  id uuid primary key default gen_random_uuid(),
+  provider_id text not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  provider text not null,
+  unique (provider_id, provider)
+);
 create table auth.mfa_factors (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id),

@@ -1,4 +1,4 @@
-"""Fixed HTTPS transport for the mail, Maya sandbox and Play test adapters."""
+"""Fixed HTTPS transport for the mail, Apple sign-in, Maya sandbox and Play test adapters."""
 
 import os
 import re
@@ -8,6 +8,7 @@ from ssl import create_default_context
 from typing import Literal
 from urllib.parse import urlsplit
 
+from .apple_revocation import REVOKE_URL, TOKEN_URL
 from .mail import GmailAdapter, OutlookAdapter
 from .mail_oauth import PROVIDERS
 from .mail_tokens import MAX_TOKEN_RESPONSE_BYTES
@@ -18,11 +19,13 @@ TIMEOUT_SECONDS = 5.0
 MAX_MAIL_RESPONSE_BYTES = 65_536
 MAX_REQUEST_BYTES = 131_072
 
-MAIL_POSTS = {
+APPROVED_POSTS = {
     PROVIDERS["gmail"][1]: MAX_TOKEN_RESPONSE_BYTES,
     PROVIDERS["outlook"][1]: MAX_TOKEN_RESPONSE_BYTES,
     GmailAdapter.endpoint: MAX_MAIL_RESPONSE_BYTES,
     OutlookAdapter.endpoint: MAX_MAIL_RESPONSE_BYTES,
+    TOKEN_URL: MAX_TOKEN_RESPONSE_BYTES,
+    REVOKE_URL: MAX_TOKEN_RESPONSE_BYTES,
 }
 MAYA_PAYMENT = re.compile(
     re.escape(MAYA_SANDBOX_PAYMENTS)
@@ -83,7 +86,7 @@ class ProviderHttpTransport:
     """An explicitly constructed transport. No provider operation runs on import."""
 
     def post(self, url: str, *, headers: dict[str, str], body: bytes) -> tuple[int, dict[str, str], bytes]:
-        limit = MAIL_POSTS.get(url)
+        limit = APPROVED_POSTS.get(url)
         if limit is None:
             raise ProviderTransportError("URL is outside the approved provider endpoints")
         return _exchange("POST", url, headers, body, response_limit=limit)

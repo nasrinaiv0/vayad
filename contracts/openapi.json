@@ -190,6 +190,42 @@
         "title": "ApiErrorDetail",
         "type": "object"
       },
+      "AppleConfirmation": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._~+/=-]+$",
+            "title": "Code",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "code"
+        ],
+        "title": "AppleConfirmation",
+        "type": "object"
+      },
+      "AppleConfirmed": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "const": "confirmed",
+            "default": "confirmed",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "AppleConfirmed",
+        "type": "object"
+      },
       "ApprovedRevision": {
         "additionalProperties": false,
         "properties": {
@@ -5259,6 +5295,94 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/account/deletion/apple": {
+      "post": {
+        "operationId": "confirmAppleDeletion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppleConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppleConfirmed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The Apple account or deletion request does not match"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Apple did not confirm the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Disconnecting Apple is not set up on this deployment"
+          }
+        },
+        "summary": "Confirm Apple Deletion"
+      }
+    },
     "/api/v1/assistant/propose": {
       "post": {
         "description": "Propose one reviewable action. Nothing is created, sent or recorded by this call.",
