@@ -1,5 +1,27 @@
 # Vayad implementation queue
 
+## 22 December 2026 — Close the open points in #45
+
+Executed by Claude Code on `claude/vibrant-planck-vi2w3g`. Independent review is outstanding. Nothing here is deployed or applied to a hosted database.
+
+| Area | Before | Now |
+| --- | --- | --- |
+| Browser print | The review sheet and Share sheet printed from the cached plan. | `useShareAccess().printWith` runs the same check as sharing. A failed check prints nothing, says so and can be retried. The route, account and document are compared again just before the print dialog opens. |
+| Apple Share | `ShareLink` held the estimate text and used the cached plan. | `EstimateShare` gives the text only when the system asks for it. It checks the exact draft revision, reads the identity and plan again, then checks the revision once more. A refusal throws, so the destination receives nothing. |
+| Apple amounts | Quantity, price and percentages sent whatever the device's number pad typed. | `DecimalField` accepts the device's own digits and separator. Grouping and another region's separator are never guessed: the service refuses them, and the field keeps what was typed. |
+| Repeated refunds | One refund sent under two event IDs was applied twice. | Sandbox events can carry `refund_id`, unique within a provider and merchant. A repeat changes nothing. A repeat with different details stays in review. |
+| One invoice in a paused group | A manager could not hold it longer than the group. | Migration `20261222123000_collection_manual_hold_in_group.sql` lets `pause` replace the group's hold with a manual one. A group resume then leaves it paused. |
+| CI | A dependency advisory hid every test result. The Apple, Android and forward migration jobs skipped PRs based on #43. | The three audits run last and still fail the job. Both workflows also run for PRs based on `codex/native-account-free-review`. |
+
+Tests: `apps/web/tests/share-access.spec.ts`, `apps/apple/VayadTests/{DraftExportTests,MoneyTests}.swift`, `services/api/tests/test_payment_review_cases.py`, `supabase/tests/collection-overlapping-holds.sql`.
+
+**Codex: still open.**
+
+- A real provider adapter must map its own refund identifier to `refund_id`. The PayMongo and Maya adapters report paid events only. Without the field, each event still counts as its own refund.
+- Apple has no public way to close a system share sheet that is already open. A stale sheet stays visible, but every destination receives nothing. Confirm on a real iPhone and Mac.
+- Steps that are not yet due can run if a lapsed plan is renewed. Decide before real sending is enabled.
+- Remove `codex/native-account-free-review` from both workflow filters once #43 has merged.
+
 ## 22 December 2026 — Payment review cases
 
 Executed by Claude Code on `claude/vibrant-planck-vi2w3g`, on top of the Share work below. This covers the four [payment cases](next-agent.md#payment-tests-to-write-next) in the handover. Independent accounting review is outstanding. Everything here is simulator code or an unapplied migration.
@@ -16,8 +38,8 @@ Tests: `services/api/tests/test_payment_review_cases.py` and `supabase/tests/col
 **Codex: decide or review.**
 
 - **Stopping work after a plan ends.** Keep access closed for now. When a plan ends, the row policies hide the workspace, so `verify_workspace_access` returns nothing and the API answers 401 before it reaches the stop command. The stop functions themselves would accept that manager, but reaching them needs workspace identity and the workflow list to open for lapsed accounts. The lapse already halts work that manager approved: discovery skips it and due jobs fail closed (`collection-plan-guard.sql`). Later steps stay queued and can run if the plan is renewed. Another manager with an active plan can still stop the group. Revisit this before real sending is enabled.
-- **Repeated early refunds.** Provider events carry no refund ID. The same refund sent under two event IDs looks like two partial refunds. The total can never exceed the payment. Check each provider's refund identifier before activation.
-- **Holding one invoice inside a paused group.** A manager cannot add a separate manual pause to an assignment the group already paused, so a group resume restarts it. Decide whether the control should allow this.
+- **Repeated early refunds.** Closed in the simulator by `refund_id`, see above. Check each provider's refund identifier before activation.
+- **Holding one invoice inside a paused group.** Closed by migration `20261222123000`, see above.
 
 ## 22 December 2026 — Share checks access when content leaves the app
 
@@ -36,8 +58,7 @@ Executed by Claude Code on `claude/vibrant-planck-vi2w3g`, based on #43 at `9ae1
 
 **Codex: still open.**
 
-- Apple `EditorView.swift` builds its `ShareLink` from the cached plan. Apply the same three checks before the item is created, with device or simulator evidence.
-- Browser print still relies on the cached plan. It rechecks the session, route and document, but does not read the plan again.
+- Apple sharing and browser print were closed later the same day, see above.
 - Confirm WhatsApp, Telegram and Copy on a real iPhone and Android device after a slow check. Automated coverage here is Chromium only.
 
 ## 22 December 2026 — Android build dependency

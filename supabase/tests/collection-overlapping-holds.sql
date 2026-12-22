@@ -13,9 +13,9 @@ declare
   runner uuid := gen_random_uuid();
   version text := 'rv_' || left(replace(gen_random_uuid()::text,'-',''),24);
   definition jsonb := '{"timezone":"UTC","steps":[{}]}'::jsonb;
-  names text[] := array['clear','dispute','proof','payment'];
-  bill uuid[] := array[gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid()];
-  held uuid[] := array[gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid()];
+  names text[] := array['clear','dispute','proof','payment','manual'];
+  bill uuid[] := array[gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid()];
+  held uuid[] := array[gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid()];
   item record;
 begin
   insert into auth.users(id) values (manager);
@@ -38,7 +38,7 @@ begin
     (ws,workflow,1,definition,repeat('b',64),sender,true,'{}',true,'{}','{}');
   insert into vayad_private.group_collection_approvals(workspace_id,workflow_id,revision,rule_version_id,approved_by)
     values (ws,workflow,1,version,manager);
-  for n in 1..4 loop
+  for n in 1..5 loop
     insert into public.invoices(id,workspace_id,client_id,number,currency,total_minor,issue_date,due_date,snapshot,snapshot_sha256)
       values (bill[n],ws,client,'HOLD-0'||n,'PHP',2500,current_date,current_date+3,'{}',repeat(n::text,64));
     insert into public.automation_assignments(id,workspace_id,invoice_id,rule_version_id,connection_id)
@@ -59,6 +59,16 @@ begin
   insert into public.payments(provider_payment_id,workspace_id,invoice_id,status,amount_minor)
     values ('hold-'||gen_random_uuid(),ws,bill[4],'pending',500);
 
+  -- A manager can hold one invoice for longer than the group. Repeating it is refused, and so is
+  -- pausing an assignment that is already held for another reason.
+  if public.control_collection_assignment(ws,held[5],gen_random_uuid(),'pause','paused') <> 'paused' then
+    raise exception 'A manual hold inside a paused group failed';
+  end if;
+  begin
+    perform public.control_collection_assignment(ws,held[5],gen_random_uuid(),'pause','paused');
+    raise exception 'A manual hold was recorded twice';
+  exception when check_violation then null; end;
+
   -- One assignment cannot restart while its group is paused. The worker would refuse the
   -- job as an invalid approval and the approved step would be lost.
   begin
@@ -77,6 +87,13 @@ begin
   perform vayad_private.control_group_collection(ws,manager,session,'aal1',workflow,1,'paused',gen_random_uuid(),'resume');
   if (select status from public.automation_assignments where id = held[1]) <> 'active' then
     raise exception 'A group resume did not restart a clear assignment';
+  end if;
+  if (select (status,stop_reason) from public.automation_assignments where id = held[5])
+     is distinct from ('paused'::text,'manual pause'::text) then
+    raise exception 'A group resume restarted an assignment the manager held';
+  end if;
+  if public.control_collection_assignment(ws,held[5],gen_random_uuid(),'resume','paused') <> 'active' then
+    raise exception 'A manual hold could not be resumed after the group';
   end if;
   for n in 2..4 loop
     if (select status from public.automation_assignments where id = held[n]) <> 'paused' then

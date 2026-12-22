@@ -18,7 +18,7 @@ async function openShare(page: Page) {
   await page.addInitScript(() => {
     const sent: string[] = [];
     const external = (href: string) => /^(mailto:|https:\/\/(wa|t)\.me\/)/.test(href);
-    Object.assign(window, {sent});
+    Object.assign(window, {sent, print: () => { sent.push('printed ' + document.title); window.dispatchEvent(new Event('afterprint')); }});
     HTMLAnchorElement.prototype.click = function () { sent.push(this.href); };
     window.open = url => { sent.push(String(url)); return null; };
     window.addEventListener('click', event => {
@@ -184,3 +184,65 @@ test('a slow older plan response cannot undo a downgrade found while sharing', a
   await expect(page.getByRole('button', {name: 'Share estimate'})).toHaveCount(0);
   expect(await sent(page)).toEqual([]);
 });
+
+/* Printing hands over the whole document, so it needs the same check as sharing its summary. */
+for (const from of ['share sheet', 'review sheet'] as const) {
+  const openPrint = async (page: Page) => {
+    const opened = await openShare(page);
+    if (from === 'share sheet') return {...opened, print: opened.sheet.getByRole('button', {name: 'Save as PDF or print'})};
+    await page.keyboard.press('Escape');
+    await expect(opened.sheet).toBeHidden();
+    await page.getByRole('button', {name: 'Review & finalize'}).click();
+    const sheet = page.getByRole('dialog', {name: 'Review draft'});
+    return {...opened, sheet, print: sheet.getByRole('button', {name: 'Print estimate'})};
+  };
+
+  test('printing from the ' + from + ' checks access, then prints once', async ({page}) => {
+    const {sheet, print} = await openPrint(page);
+    const checked = page.waitForRequest(plan);
+    await print.click();
+    await checked;
+    await expect(sheet).toBeHidden();
+    await expect.poll(() => sent(page)).toEqual(['printed draft-estimate']);
+  });
+
+  for (const change of ['the session is revoked', 'another account becomes active', 'the plan ends', 'another tab replaces the draft'] as const) {
+    test('printing from the ' + from + ' does nothing after ' + change, async ({page}) => {
+      const {sheet, print, setPaid} = await openPrint(page);
+      if (change === 'the session is revoked') await page.route(plan, route => route.fulfill({status: 401, json: {detail: 'Verified session required'}}));
+      if (change === 'another account becomes active') await switchOwner(page);
+      if (change === 'the plan ends') setPaid(false);
+      if (change === 'another tab replaces the draft') await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [draftKey, storedDraft('Newer client')]);
+      await print.click();
+      await expect(sheet).toBeHidden();
+      await page.waitForTimeout(300);
+      expect(await sent(page)).toEqual([]);
+    });
+  }
+
+  test('a failed check from the ' + from + ' prints nothing and can be retried', async ({page}) => {
+    const {sheet, print} = await openPrint(page);
+    await page.route(plan, route => route.fulfill({status: 503, json: {detail: 'unavailable'}}));
+    await print.click();
+    await expect(sheet.getByRole('status').filter({hasText: 'Nothing was printed'})).toBeVisible();
+    expect(await sent(page)).toEqual([]);
+    await page.unroute(plan);
+    await print.click();
+    await expect.poll(() => sent(page)).toEqual(['printed draft-estimate']);
+  });
+
+  test('closing the ' + from + ' during the check prints nothing', async ({page}) => {
+    const {sheet, print} = await openPrint(page);
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route(plan, async route => { await held; await route.fallback(); });
+    const started = page.waitForRequest(plan);
+    await print.click();
+    await started;
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    release();
+    await page.waitForTimeout(400);
+    expect(await sent(page)).toEqual([]);
+  });
+}

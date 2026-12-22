@@ -24,6 +24,27 @@ enum Money {
         return Decimal(string: string, locale: Locale(identifier: "en_US_POSIX"))
     }
 
+    /// Typed text in the plain format the service reads. Only the locale's own separator becomes a
+    /// point. A point typed where it groups thousands becomes a comma, which the service refuses,
+    /// so "1.234" in French can never turn into 1.234. Other characters stay and are refused too.
+    static func entry(_ text: String, locale: Locale = .current) -> String {
+        let separator = locale.decimalSeparator ?? "."
+        return text.unicodeScalars.map { scalar -> String in
+            if String(scalar) == separator { return "." }
+            if scalar == "." { return "," }
+            guard scalar.properties.numericType == .decimal, let digit = Character(scalar).wholeNumberValue
+            else { return String(scalar) }
+            return String(digit)
+        }.joined()
+    }
+
+    /// A stored value with the locale's decimal separator. Reading it back gives the same value.
+    static func shown(_ value: String, locale: Locale = .current) -> String {
+        let separator = locale.decimalSeparator ?? "."
+        guard separator != "." else { return value }
+        return value.map { $0 == "." ? separator : $0 == "," ? "." : String($0) }.joined()
+    }
+
     static func zero(currency: String) -> String {
         guard let digits = minorDigits[currency], digits > 0 else { return "0" }
         return "0." + String(repeating:"0", count:digits)

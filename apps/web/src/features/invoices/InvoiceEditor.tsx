@@ -19,6 +19,7 @@ import {DraftFields} from './DraftFields';
 import {DraftPdfDownload} from './DraftPdfDownload';
 import {privateStorageConfigured, saveDraft} from '../account/privateWorkspace';
 import {useDocumentPrint, ShareDialog} from '../share/ShareDialog';
+import {useShareAccess} from '../share/shareAccess';
 import {useToast} from '../../components/ui/Toast';
 import {type PaperLine} from './InvoicePaper';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
@@ -321,7 +322,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
   sellerLogo: string | null; branded: boolean; due: string; onShare: () => void;
   fields: SnapshotFields; completeEnabled: boolean; legacyEnabled: boolean; privacyEnabled: boolean;
 }) {
-  const {remember, replace, forgetCurrentDraft} = useDraft();
+  const {remember, replace, forgetCurrentDraft, assertDraftCurrent} = useDraft();
   const printDocument = useDocumentPrint(draft);
   const paid = useSubscription();
   const [status, setStatus] = useState('');
@@ -343,7 +344,8 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
   const inclusive = draft.lines.some(line => line.tax_inclusive);
   const cancelConfirmation = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (confirmDelete) cancelConfirmation.current?.focus(); }, [confirmDelete]);
-  const close = () => { setStatus(''); setRevisionNotice(''); setConfirmDelete(false); setComparison(null); setConflict(false); setSaved(false); onClose(); };
+  const close = () => { setStatus(''); setRevisionNotice(''); setConfirmDelete(false); setComparison(null); setConflict(false); setSaved(false); print.clearMessage(); onClose(); };
+  const print = useShareAccess({open, version: draft, assertDocument: assertDraftCurrent, onStale: () => close()});
 
   function chooseRevision(source: 'local' | 'latest') {
     if (!comparison || comparison.owner !== user?.id || comparison.original !== draft || !comparison.latest.cloud) return;
@@ -440,7 +442,8 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
     <div className="button-row stretch">
       {!paid && user && ready && <DraftPdfDownload primary owner={user.id} draft={draft} fields={fields}/>}
       {paid && <button type="button" className="button primary" disabled={saving || !ready} onClick={onShare}><Icon as={Share2} size={18}/>Share estimate</button>}
-      {paid && <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate', close)}><Icon as={Printer} size={18}/>Print estimate</button>}
+      {paid && <button type="button" className="button secondary" disabled={saving || !ready} aria-disabled={print.checking}
+        onClick={() => void print.printWith(() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate', close))}><Icon as={Printer} size={18}/>Print estimate</button>}
       {user && privateStorageConfigured && (completeEnabled || legacySave) && <button type="button" className="button secondary"
         disabled={saving || saved || !ready || aboveLimit || conflict || confirmDelete} onClick={() => void run('save')}>
         <Icon as={CloudUpload} size={18}/>{saved ? 'Saved to workspace' : 'Save private draft'}</button>}
@@ -457,8 +460,8 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
         <button type="button" className="button danger" disabled={saving} onClick={() => void run('delete')}>Confirm deletion</button>
       </div>
     </div>}
-    {!revisionNotice && <div role="status" className="field-hint draft-save-state">
-      {saved && <FoxChase moment="success"/>}{status}
+    {(!revisionNotice || print.message) && <div role="status" className="field-hint draft-save-state">
+      {saved && <FoxChase moment="success"/>}{print.message || status}
     </div>}
   </Dialog>;
 }

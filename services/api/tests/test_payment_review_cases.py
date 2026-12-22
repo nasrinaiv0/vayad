@@ -1,12 +1,14 @@
 """Payment cases from the independent accounting review: holds, payment identity, event order."""
 from __future__ import annotations
 
+import json
 from datetime import datetime
 
 import pytest
 
 from services.api.payments import (
     HmacSignedProvider,
+    SignatureError,
     clear_dispute,
     create_portal_link,
     paid_minor,
@@ -245,3 +247,73 @@ def test_an_early_refund_never_reverses_a_different_payment() -> None:
     pay(w, "evt_r", 200_000, AT, kind="payment.refunded", payment_id="pay_unknown")
     assert pay(w, "evt_1", 500_000, AT) == "applied"
     assert paid_minor(w.store.state, "inv_48") == 500_000
+
+
+# ---- One refund reported under several event IDs ---------------------------------------------
+
+def refund(w: World, event_id: str, amount: int, refund_id: str, **kw: str) -> str:
+    return pay(w, event_id, amount, AT, kind="payment.refunded", refund_id=refund_id, **kw)
+
+
+def test_one_refund_under_two_event_ids_reverses_once() -> None:
+    w = build()
+    pay(w, "evt_1", 500_000, AT)
+    assert refund(w, "evt_r1", 200_000, "ref_1") == "review"
+    assert refund(w, "evt_r2", 200_000, "ref_1") == "duplicate"
+    assert paid_minor(w.store.state, "inv_48") == 300_000
+
+
+def test_two_refunds_of_the_same_amount_both_apply() -> None:
+    w = build()
+    pay(w, "evt_1", 500_000, AT)
+    refund(w, "evt_r1", 200_000, "ref_1")
+    assert refund(w, "evt_r2", 200_000, "ref_2") == "review"
+    assert paid_minor(w.store.state, "inv_48") == 100_000
+
+
+def test_an_early_refund_under_two_event_ids_reverses_once_the_payment_arrives() -> None:
+    w = build()
+    for _ in range(2):  # neither delivery nor replay may hide the missing reversal
+        assert refund(w, "evt_r1", 200_000, "ref_1") == "review"
+        assert refund(w, "evt_r2", 200_000, "ref_1") == "review"
+    assert pay(w, "evt_1", 500_000, AT) == "review"
+    assert paid_minor(w.store.state, "inv_48") == 300_000
+    assert refund(w, "evt_r2", 200_000, "ref_1") == "duplicate"
+    assert paid_minor(w.store.state, "inv_48") == 300_000
+
+
+@pytest.mark.parametrize("changed", ["amount", "payment"])
+def test_a_refund_id_with_different_details_changes_nothing_and_stays_in_review(changed: str) -> None:
+    w = build()
+    pay(w, "evt_1", 500_000, AT)
+    pay(w, "evt_2", 400_000, AT, payment_id="pay_2")
+    refund(w, "evt_r1", 200_000, "ref_1")
+    before = list(w.store.state.allocations)
+    for _ in range(2):
+        if changed == "amount":
+            assert refund(w, "evt_r2", 250_000, "ref_1") == "review"
+        else:
+            assert refund(w, "evt_r2", 200_000, "ref_1", payment_id="pay_2") == "review"
+    assert w.store.state.allocations == before
+
+
+def test_a_refund_id_is_only_unique_within_one_provider() -> None:
+    w = build()
+    second = HmacSignedProvider("sandbox-two", [SECRET])
+    pay(w, "evt_1", 500_000, AT)
+    refund(w, "evt_r1", 200_000, "ref_1")
+    for event_id, kind, extra in (("evt_1", "payment.paid", {}),
+                                  ("evt_r1", "payment.refunded", {"refund_id": "ref_1"})):
+        body = event_body(w, event_id, kind, 300_000, at=AT, **extra)
+        event = second.verify({"Vayad-Signature": second.sign(body, AT)}, body, AT)
+        reconcile(w.store, event, merchants=MERCHANTS, now=AT)
+    assert paid_minor(w.store.state, "inv_48") == 300_000
+
+
+@pytest.mark.parametrize("value", ["", "r" * 129, 7, None])
+def test_a_malformed_refund_id_is_refused(value: object) -> None:
+    w = build()
+    body = json.dumps({**json.loads(event_body(w, "evt_r", "payment.refunded", 1, at=AT)),
+                       "refund_id": value}).encode()
+    with pytest.raises(SignatureError):
+        w.payments.verify({"Vayad-Signature": w.payments.sign(body, AT)}, body, AT)

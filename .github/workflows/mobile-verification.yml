@@ -1,7 +1,7 @@
 name: Mobile verification
 on:
   pull_request:
-    branches: [main]
+    branches: [main, codex/native-account-free-review]
     paths:
       - 'apps/**'
       - 'contracts/**'

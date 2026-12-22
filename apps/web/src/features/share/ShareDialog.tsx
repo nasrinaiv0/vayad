@@ -36,7 +36,10 @@ export function safeFileName(name: string): string {
   return cleaned || 'vayad-document';
 }
 
-/** A closed sheet may have left the page before the browser is ready to print. */
+/**
+ * Prints once `useShareAccess` approves it. A closed sheet may have left the page before the
+ * browser is ready to print, so the account, plan and document are compared again.
+ */
 export function useDocumentPrint(version: unknown) {
   const {assertCurrent} = useDeviceRecords();
   const paid = useSubscription();
@@ -107,7 +110,7 @@ async function copyWhenApproved(text: string, approved: Promise<void>) {
  */
 export function ShareDialog({open, onClose, fileName, subtitle, subject, text, onOpenDocument, draftDownload, documentVersion, assertDocument}: ShareDialogProps) {
   const printDocument = useDocumentPrint(documentVersion ?? fileName);
-  const {share, checking, message, clearMessage} = useShareAccess({open, version: documentVersion, assertDocument, onStale: onClose});
+  const {share, printWith, checking, message, clearMessage} = useShareAccess({open, version: documentVersion, assertDocument, onStale: onClose});
   const canShare = typeof navigator.share === 'function';
   const encoded = encodeURIComponent(text);
   const file = safeFileName(fileName) + '.pdf';
@@ -141,7 +144,8 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
       ? <><button type="button" className="button primary block share-pdf" onClick={() => { onClose(); onOpenDocument(); }}>
           <Icon as={Printer} size={18}/>Open to save as PDF</button>
         <p className="fine-print">Opens this invoice, where “Save as PDF or print” prints exactly this document.</p></>
-      : <><button type="button" className="button primary block share-pdf" onClick={() => printDocument(fileName, onClose)}>
+      : <><button type="button" className="button primary block share-pdf" aria-disabled={checking}
+          onClick={() => void printWith(() => printDocument(fileName, onClose))}>
           <Icon as={Printer} size={18}/>Save as PDF or print
         </button>
         <p className="fine-print">Opens your device’s print dialog for the document on this page. Choose “Save as PDF” to keep or attach the file.</p></>}

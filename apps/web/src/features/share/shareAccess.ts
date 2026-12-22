@@ -8,6 +8,9 @@ import {useWorkspaceData} from '../../lib/workspace';
 /** Browsers let a page open an app or write the clipboard for about five seconds after a tap. */
 const CHECK_TIMEOUT_MS = 4000;
 
+/** What the person hears when a check refuses: the content never left the app. */
+type Untouched = 'Nothing was shared.' | 'Nothing was printed.';
+
 /** Hands content over once `approved` resolves. It must not release anything before that. */
 type Deliver = (approved: Promise<void>) => Promise<void>;
 
@@ -21,9 +24,9 @@ export async function deliver(action: () => void | Promise<void>, message: strin
   }
 }
 
-function endedMessage(error: unknown): string | null {
-  if (error instanceof DraftReplacedError) return 'This draft changed in another tab. Reload to share the latest version.';
-  if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return 'Your access changed. Nothing was shared.';
+function endedMessage(error: unknown, untouched: Untouched): string | null {
+  if (error instanceof DraftReplacedError) return 'This draft changed in another tab. Reload to use the latest version.';
+  if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return 'Your access changed. ' + untouched;
   return null;
 }
 
@@ -43,7 +46,7 @@ export function useShareAccess({open, version, assertDocument, onStale}: {
 
   useLayoutEffect(() => () => operation.current?.abort(), [open, version, assertCurrent]);
 
-  async function share(send: Deliver, done = '') {
+  async function share(send: Deliver, done = '', untouched: Untouched = 'Nothing was shared.') {
     if (operation.current) return;
     const controller = new AbortController();
     const {signal} = controller;
@@ -65,14 +68,14 @@ export function useShareAccess({open, version, assertDocument, onStale}: {
       await Promise.all([approved, send(approved)]);
       setMessage(done);
     } catch (error) {
-      const ended = endedMessage(error);
+      const ended = endedMessage(error, untouched);
       if (signal.aborted && !timedOut) setMessage('');
       else if (error instanceof DeliveryError) setMessage(error.message);
       else if (ended) {
         setMessage('');
         onStale();
         toast(ended, 'error');
-      } else setMessage('We couldn’t confirm your access. Nothing was shared. Try again.');
+      } else setMessage('We couldn’t confirm your access. ' + untouched + ' Try again.');
     } finally {
       window.clearTimeout(timer);
       operation.current = null;
@@ -80,5 +83,8 @@ export function useShareAccess({open, version, assertDocument, onStale}: {
     }
   }
 
-  return {share, checking, message, clearMessage: () => setMessage('')};
+  /** Printing hands over the whole document, so it passes the same check. */
+  const printWith = (print: () => void) => share(async approved => { await approved; print(); }, '', 'Nothing was printed.');
+
+  return {share, printWith, checking, message, clearMessage: () => setMessage('')};
 }

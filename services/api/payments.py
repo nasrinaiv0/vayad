@@ -137,6 +137,8 @@ class ProviderEvent:
     merchant_id: str
     checkout_id: str | None = None
     checkout_reference: str | None = None
+    # The provider's own ID for a refund. One refund can arrive under several event IDs.
+    refund_id: str | None = None
 
 
 class SignatureError(Exception):
@@ -173,8 +175,11 @@ def _parse_event(provider: str, body: bytes) -> ProviderEvent:
         raise SignatureError("Invalid event time") from exc
     if occurred.tzinfo is None:
         raise SignatureError("Event time must include an offset")
+    refund_id = data.get("refund_id")
+    if "refund_id" in data and not (isinstance(refund_id, str) and 0 < len(refund_id) <= 128):
+        raise SignatureError("Malformed event")
     return ProviderEvent(provider, data["id"], cast(EventType, kind), data["payment_id"], data["reference"],
-                         amount, data["currency"], occurred, data["merchant_id"])
+                         amount, data["currency"], occurred, data["merchant_id"], refund_id=refund_id)
 
 
 class HmacSignedProvider:
@@ -257,7 +262,7 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
     with store.transaction() as s:
         key = (event.provider, event.merchant_id, event.event_id)
         if previous := s.payment_events.get(key):
-            return "review" if "waiting_refund" in previous else "duplicate"
+            return _refund_replay(s, previous)
         pid = payment_key(event.provider, event.merchant_id, event.payment_id)
         link = s.portal_links.get(event.portal_reference)
         inv = s.invoices.get(link["invoice_id"]) if link else None
@@ -279,9 +284,18 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
                         at=now, detail={"event_id": event.event_id})
             return "rejected"
 
+        repeated: Outcome | None = None
         if event.type == "payment.refunded":
-            entry["waiting_refund"] = WaitingRefund(pid, inv.id, event.amount_minor,
-                                                    event.currency)
+            refund = Refund(pid, inv.id, event.amount_minor, event.currency)
+            refund_key = payment_key(event.provider, event.merchant_id, event.refund_id) \
+                if event.refund_id else None
+            first = _first_report(s, refund_key)
+            entry["refund_key"] = refund_key
+            if first is None:
+                entry["refund"], entry["waiting"] = refund, True
+            else:
+                entry["conflict"] = first["refund"] != refund
+                repeated = _refund_replay(s, entry)
 
         def note(kind: str, summary: str, certainty: Certainty = "verified",
                  amount_minor: int = event.amount_minor) -> None:
@@ -289,6 +303,13 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
                          kind=kind, summary=summary, source="provider", certainty=certainty,
                          data={"payment_id": event.payment_id, "amount_minor": amount_minor,
                                "currency": event.currency})
+
+        if repeated:
+            entry["outcome"] = repeated
+            if entry["conflict"]:
+                note("payment.review", "Refund details changed after the first report; review",
+                     "provider_reported")
+            return repeated
 
         if event.currency != inv.currency:
             entry["outcome"] = "review"
@@ -351,8 +372,7 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
                 note("payment.review", "Refund for an unknown payment needs review",
                      "provider_reported")
                 return "review"
-            if _apply_refund(s, entry["waiting_refund"], now, note):
-                del entry["waiting_refund"]
+            entry["waiting"] = not _apply_refund(s, entry["refund"], now, note)
             entry["outcome"] = "review"
             return "review"
         if event.type == "payment.disputed":
@@ -368,15 +388,29 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
 
 
 @dataclass(frozen=True)
-class WaitingRefund:
-    """A verified refund that has not changed the ledger yet."""
+class Refund:
+    """What the provider reported. ``waiting`` on its event is True until the ledger reflects it."""
     payment_key: str
     invoice_id: str
     amount_minor: int
     currency: str
 
 
-def _apply_refund(s: State, refund: WaitingRefund, now: datetime, note: Note) -> bool:
+def _first_report(s: State, refund_key: str | None) -> dict[str, Any] | None:
+    """The event that introduced this refund. Without a refund ID, every event is its own refund."""
+    if refund_key is None:
+        return None
+    return next((e for e in s.payment_events.values()
+                 if e.get("refund_key") == refund_key and "refund" in e), None)
+
+
+def _refund_replay(s: State, entry: dict[str, Any]) -> Outcome:
+    """Answer a repeated event. Unsettled or conflicting refunds stay in review."""
+    first = _first_report(s, entry.get("refund_key")) or entry
+    return "review" if entry.get("conflict") or first.get("waiting") else "duplicate"
+
+
+def _apply_refund(s: State, refund: Refund, now: datetime, note: Note) -> bool:
     """Reverse one refund, or leave it for review when the payment cannot cover it."""
     # Refund the unapplied excess (held credit) first, then reverse applied money.
     # A refund row records the credit it consumed in ``excess_minor``.
@@ -404,12 +438,11 @@ def _apply_refund(s: State, refund: WaitingRefund, now: datetime, note: Note) ->
 def _apply_waiting_refunds(s: State, pid: str, inv: Invoice, now: datetime, note: Note) -> bool:
     """Settle refunds that arrived before this payment. True when any were waiting."""
     waiting = [entry for entry in s.payment_events.values()
-               if (refund := entry.get("waiting_refund"))
+               if entry.get("waiting") and (refund := entry["refund"])
                and (refund.payment_key, refund.invoice_id, refund.currency)
                == (pid, inv.id, inv.currency)]
     for entry in waiting:
-        if _apply_refund(s, entry["waiting_refund"], now, note):
-            del entry["waiting_refund"]
+        entry["waiting"] = not _apply_refund(s, entry["refund"], now, note)
     return bool(waiting)
 
 

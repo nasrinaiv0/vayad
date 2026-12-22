@@ -5,6 +5,7 @@ import {formatDate, formatDecimal, formatInstant, formatMinor, minorToDecimal} f
 import type {Route} from '../../lib/router';
 import {STATUS_LABEL, useWorkspaceData, type DemoInvoice} from '../../lib/workspace';
 import {useDocumentPrint, ShareDialog} from '../share/ShareDialog';
+import {useShareAccess} from '../share/shareAccess';
 import {InvoicePaper, type PaperProps} from './InvoicePaper';
 import {DetailSkeleton} from '../../components/ui/Skeletons';
 
@@ -41,6 +42,7 @@ const STEP: Record<string, {label: string; icon: IconType; tone: string}> = {
 export function InvoiceDetail({id, demoActive, onOpen}: {id: string; demoActive: boolean; onOpen: (route: Route) => void}) {
   const {state, retry} = useWorkspaceData();
   const printDocument = useDocumentPrint(state);
+  const {printWith, checking, message} = useShareAccess({open: true, version: state, onStale: () => undefined});
   const [share, setShare] = useState(false);
   if (state.status === 'loading') return <DetailSkeleton label="Loading invoice"/>;
   if (state.status === 'error') return <ErrorState message={state.message} onRetry={retry}/>;
@@ -68,7 +70,8 @@ export function InvoiceDetail({id, demoActive, onOpen}: {id: string; demoActive:
         <InvoicePaper {...paperFor(invoice, data.workspace_name)}/>
         <div className="button-stack">
           <button type="button" className="button primary block" onClick={() => setShare(true)}><Icon as={Share2} size={18}/>Share invoice</button>
-          <button type="button" className="button secondary block" onClick={() => printDocument(invoice.number)}><Icon as={Printer} size={18}/>Save as PDF or print</button>
+          <button type="button" className="button secondary block" aria-disabled={checking} onClick={() => void printWith(() => printDocument(invoice.number))}><Icon as={Printer} size={18}/>Save as PDF or print</button>
+          <p role="status" className="field-hint">{message}</p>
         </div>
       </div>
       <div className="detail-side">

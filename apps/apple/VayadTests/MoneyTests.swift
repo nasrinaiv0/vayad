@@ -22,6 +22,34 @@ final class MoneyTests: XCTestCase {
         }
     }
 
+    func testTypedDecimalsFollowTheDeviceAndNeverGuess() {
+        let english = Locale(identifier:"en_US"), french = Locale(identifier:"fr_FR"), arabic = Locale(identifier:"ar_EG")
+        for (typed, locale, plain) in [("12.5", english, "12.5"), ("12,5", french, "12.5"), ("١٢٫٥", arabic, "12.5"),
+                                       ("12٫5", arabic, "12.5"), ("0,125", french, "0.125"), ("7", french, "7"), ("", french, "")] {
+            XCTAssertEqual(Money.entry(typed, locale:locale), plain, typed)
+        }
+        // Grouping, another region's separator and mixed separators must never become a valid amount.
+        for (typed, locale) in [("1,234", english), ("1,234.50", english), ("1.234", french), ("1.234,50", french),
+                                ("1 234,50", french), ("1\u{202F}234,50", french), ("1٬234٫5", arabic), ("12.5", arabic),
+                                ("12,5", arabic), ("1,2,3", french), ("1e3", english), ("-", french), ("5,", french)] {
+            XCTAssertNil(Money.decimal(string:Money.entry(typed, locale:locale), digits:4), typed)
+        }
+        // Too many decimals reach the service unchanged. The app never rounds them away.
+        XCTAssertEqual(Money.entry("1,23456", locale:french), "1.23456")
+        XCTAssertNil(Money.decimal(string:Money.entry("1,23456", locale:french), digits:4))
+    }
+
+    func testStoredDecimalsShowTheDeviceSeparatorAndReadBackTheSame() {
+        for id in ["en_US", "fr_FR", "de_DE", "ar_EG"] {
+            let locale = Locale(identifier:id)
+            for value in ["0.00", "1234.5", "7", ""] {
+                XCTAssertEqual(Money.entry(Money.shown(value, locale:locale), locale:locale), value, id)
+            }
+        }
+        XCTAssertEqual(Money.shown("0.00", locale:Locale(identifier:"fr_FR")), "0,00")
+        XCTAssertEqual(Money.shown(Money.entry("1.234", locale:Locale(identifier:"de_DE")), locale:Locale(identifier:"de_DE")), "1.234")
+    }
+
     func testCatalogPrecisionForCalculationCurrencies() {
         XCTAssertEqual(Money.minorDigits.count, 165)
         XCTAssertNil(Money.minorDigits["XXX"])

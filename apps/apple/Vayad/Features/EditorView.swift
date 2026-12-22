@@ -44,7 +44,7 @@ struct EditorView: View {
                     NavigationLink { LineEditor(line: $line) } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(line.description.isEmpty ? "Untitled item" : line.description)
-                            Text("\(line.quantity)\(line.unit.isEmpty ? "" : " " + line.unit) × \(line.unitPrice)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            Text("\(Money.shown(line.quantity))\(line.unit.isEmpty ? "" : " " + line.unit) × \(Money.shown(line.unitPrice))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -77,6 +77,7 @@ struct EditorView: View {
                     Button(preparing ? "Preparing PDF…" : "Download draft PDF", systemImage:"arrow.down.doc.fill") {
                         pending = draft.exportPermit
                     }.buttonStyle(VayadActionStyle(primary:true))
+                    if !account.shareNotice.isEmpty { Text(account.shareNotice).foregroundStyle(.red) }
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
                     if saved {
                         HStack {
@@ -98,6 +99,7 @@ struct EditorView: View {
             export = false
             saved = false
             error = ""
+            account.shareNotice = ""
         }
         .task(id:pending.map { ObjectIdentifier($0) }) {
             guard let permit = pending else { return }
@@ -140,7 +142,9 @@ struct EditorView: View {
             ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 if account.premium, case .ready(let totals) = draft.totals {
-                    ShareLink(item: estimate(totals)) { Label("Share estimate", systemImage: "square.and.arrow.up") }
+                    ShareLink(item:EstimateShare(text:estimate(totals), permit:draft.exportPermit,
+                                                 confirm: { [account] in try await account.confirmShare() }),
+                              preview:SharePreview("Vayad draft estimate")) { Label("Share estimate", systemImage: "square.and.arrow.up") }
                 }
             }
         }
@@ -167,31 +171,18 @@ struct LineEditor: View {
     var body: some View {
         Form {
             TextField("Description", text: $line.description)
-            TextField("Quantity", text: $line.quantity).keyboardType(.decimal)
+            DecimalField("Quantity", value: $line.quantity)
             TextField("Unit (hr, pc, day)", text: $line.unit)
-            TextField("Unit price", text: $line.unitPrice).keyboardType(.decimal)
+            DecimalField("Unit price", value: $line.unitPrice)
             Section("Adjustments") {
-                TextField("Discount %", text: $line.discountPercent).keyboardType(.decimal)
-                TextField("Tax %", text: $line.taxPercent).keyboardType(.decimal)
+                DecimalField("Discount %", value: $line.discountPercent)
+                DecimalField("Tax %", value: $line.taxPercent)
             }
         }
         .formStyle(.grouped)
         .navigationTitle(line.description.isEmpty ? "Line item" : line.description)
     }
 }
-
-private extension View {
-    /// `keyboardType` exists only on iOS; macOS uses the hardware keyboard.
-    @ViewBuilder func keyboardType(_ type: DecimalKeyboard) -> some View {
-        #if os(iOS)
-        self.keyboardType(UIKeyboardType.decimalPad)
-        #else
-        self
-        #endif
-    }
-}
-
-private enum DecimalKeyboard { case decimal }
 
 private extension View {
     @ViewBuilder func organizationContentType() -> some View {
