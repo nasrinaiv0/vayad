@@ -15,7 +15,16 @@
 .access-brand { position: absolute; top: 12px; z-index: 1; }
 .access-brand { inset-inline-start: 18px; display: flex; gap: 6px; align-items: center; height: 44px;
   font-weight: var(--weight-brand); font-size: 1.15rem; letter-spacing: -.04em; }
-.access-retry { display: grid; place-content: center; padding: 24px; gap: 16px; }
+.access-retry {
+  display: grid; grid-template-columns: minmax(0, 360px); place-content: safe center center; gap: 14px;
+  height: 100%; overflow: auto; text-align: center; text-wrap: pretty;
+  padding: max(24px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));
+}
+.access-retry > img { justify-self: center; }
+.access-retry > h1 { font-size: 1.4rem; line-height: 1.18; }
+.access-retry > p { color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
+.access-retry nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 16px; }
+.access-retry nav a { display: flex; align-items: center; min-height: 44px; text-decoration: underline; }
 .access-notice { text-align: center; margin-bottom: 12px; color: var(--text-2); }
 .access-panel {
   position: relative; width: min(100%, 414px); min-width: 0; display: grid; grid-template-columns: minmax(0,1fr);
@@ -87,7 +96,6 @@
 @keyframes sky-drift { from { transform: translate3d(-6%,-4%,0); } to { transform: translate3d(7%,6%,0); } }
 @media (min-width:820px) and (min-height:560px) {
   .access-sky .access-aries { width:119%; height:79%; top:19%; }
-  .access-sky .fox-walk, .access-sky .fox-wave { height:min(75cqh,40cqw); }
 }
 button.access-brand { padding: 0; background: none; border: 0; border-radius: var(--radius-pill); }
 button.access-brand:hover .brand-mark { transform: translate(2px,-2px); }

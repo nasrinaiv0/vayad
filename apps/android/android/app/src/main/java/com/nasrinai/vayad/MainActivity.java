@@ -22,12 +22,28 @@ public class MainActivity extends BridgeActivity {
         // The outer WebView indicator is separate from the document's nested scrollers.
         bridge.getWebView().setVerticalScrollBarEnabled(false);
         WebSettings settings = bridge.getWebView().getSettings();
+        // Printed pages scale to thumbnail size. WebView's 8px minimum otherwise
+        // expands each invoice label independently. Preserve system text zoom.
+        settings.setMinimumFontSize(1);
+        settings.setMinimumLogicalFontSize(1);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (request.isForMainFrame() && "GET".equals(request.getMethod())) {
+                    String path = ApiOrigin.document(request.getUrl().toString());
+                    if (path != null) {
+                        try {
+                            return new WebResourceResponse("text/html", "UTF-8", getAssets().open(path));
+                        } catch (java.io.IOException error) {
+                            return new WebResourceResponse("text/plain", "UTF-8", 503, "Unavailable", null,
+                                new java.io.ByteArrayInputStream("Contact support@nasrinai.com for a copy."
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                        }
+                    }
+                }
                 if (!request.isForMainFrame() && ApiOrigin.isApiRequest(request.getUrl().toString())) {
                     // Use WebView's normal verified TLS for the existing relative API calls.
                     return null;

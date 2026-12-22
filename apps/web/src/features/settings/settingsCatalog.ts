@@ -18,10 +18,6 @@ export type PanelId = 'routines' | 'profile' | 'plan' | 'connected' | 'export' |
 export interface SettingRow { id: string; label: string; icon: IconType; kind: RowKind; danger?: boolean; keywords?: string; nested?: boolean }
 export interface SettingSection { title: string; rows: SettingRow[] }
 
-// Keep nested pages discoverable in both search surfaces. Only the index is condensed.
-const localPanels = new Set(['appearance','language-region','invoice-defaults','privacy','data','help-about',
-  'terms-of-service','privacy-policy','retention']);
-export const availableLocally = (panel: string) => localPanels.has(panel);
 export const policies = ['terms-of-service','privacy-policy','retention'] as const;
 
 export const SETTINGS: readonly SettingSection[] = [

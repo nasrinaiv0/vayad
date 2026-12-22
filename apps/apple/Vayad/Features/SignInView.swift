@@ -6,7 +6,7 @@ struct SignInView: View {
     @Environment(NativeAccount.self) private var account
     @Environment(\.colorScheme) private var scheme
     @State private var policy: PolicyDraftView.Document?
-    @State private var nonce = ""
+    @State private var appleState: String?
     @State private var email = ""
     @State private var code = ""
 
@@ -14,7 +14,11 @@ struct SignInView: View {
         ScrollView {
             VStack(spacing: 16) {
                 FoxChase().frame(height:155)
-                Text("Sign in to Vayad").font(.title.bold())
+                Text(account.deletionOnly ? "Verify your account" : "Sign in to Vayad").font(.title.bold())
+                if account.deletionOnly {
+                    Text("Sign in to review or request deletion. You will confirm before any request is submitted.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
                 if account.connecting {
                     ProgressView("Connecting to Vayad…")
                 } else if !account.service.configured {
@@ -38,55 +42,88 @@ struct SignInView: View {
                             ["email":account.codeEmail ?? "", "token":code, "type":"email"]
                         code = ""
                         Task { await account.authenticate("/auth/v1/verify", body:body) }
-                    }.buttonStyle(VayadActionStyle(primary:true)).disabled(code.count != 6 || !code.allSatisfy(\.isNumber))
-                    Button("Use another method") { code = ""; account.logout() }
-                } else {
-                    SignInWithAppleButton(.continue) { request in
-                        nonce = UUID().uuidString + UUID().uuidString
-                        request.nonce = SHA256.hash(data:Data(nonce.utf8)).map { String(format:"%02x",$0) }.joined()
-                        request.requestedScopes = [.email, .fullName]
-                    } onCompletion: { result in
-                        let original = nonce
-                        nonce = ""
-                        guard case .success(let authorization) = result,
-                              let apple = authorization.credential as? ASAuthorizationAppleIDCredential,
-                              let bytes = apple.identityToken, let token = String(data:bytes, encoding:.utf8),
-                              !original.isEmpty else {
-                            account.message = "Apple sign-in didn’t finish. Try again or use email."
-                            return
-                        }
-                        Task {
-                            await account.authenticate("/auth/v1/token?grant_type=id_token",
-                                body:["provider":"apple","id_token":token,"nonce":original])
-                        }
+                    }.buttonStyle(VayadActionStyle(primary:true)).disabled(code.count != 6 || !code.allSatisfy { $0.isASCII && $0.isNumber })
+                    Button(account.deletionOnly ? "Use another email" : "Use another method") {
+                        code = ""
+                        if account.deletionOnly { account.startDeletion() } else { account.logout() }
                     }
-                    .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
-                    .frame(height:50).clipShape(Capsule())
-                    Text("or").foregroundStyle(.secondary)
+                } else {
+                    if !account.deletionOnly {
+                        SignInWithAppleButton(.continue) { request in
+                            let challenge = account.beginAppleSignIn()
+                            appleState = challenge.state
+                            request.state = challenge.state
+                            request.nonce = SHA256.hash(data:Data(challenge.nonce.utf8)).map { String(format:"%02x",$0) }.joined()
+                            request.requestedScopes = [.email]
+                        } onCompletion: { result in
+                            guard let state = appleState else { return }
+                            appleState = nil
+                            switch result {
+                            case .success(let authorization):
+                                guard let apple = authorization.credential as? ASAuthorizationAppleIDCredential,
+                                      apple.state == state else {
+                                    account.cancelAppleSignIn(state)
+                                    account.message = "Apple couldn’t verify this request. Try again."
+                                    return
+                                }
+                                let identity = apple.identityToken
+                                let identifier = apple.user
+                                Task { await account.completeAppleSignIn(state:state, identity:identity, identifier:identifier) }
+                            case .failure(let error):
+                                account.cancelAppleSignIn(state)
+                                if (error as? ASAuthorizationError)?.code != .canceled {
+                                    account.message = "Apple sign-in didn’t finish. Try again or use email."
+                                }
+                            }
+                        }
+                        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+                        .frame(height:50).clipShape(Capsule())
+                        Text("or").foregroundStyle(.secondary)
+                    } else {
+                        Text("Use the email on your existing account. If you used Apple’s private relay, you can also request deletion after signing in with Apple.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     TextField("Email address", text:$email).textContentType(.emailAddress)
                         .textFieldStyle(.roundedBorder).autocorrectionDisabled()
                     Button("Email me a sign-in code") {
                         let address = email.trimmingCharacters(in:.whitespacesAndNewlines)
                         Task { await account.authenticate("/auth/v1/otp", body:["email":address]) }
                     }.buttonStyle(VayadActionStyle(primary:true)).disabled(!email.contains("@"))
-                    Text("Signing in creates your account if you’re new.").font(.footnote)
+                    if !account.deletionOnly {
+                        Text("Signing in creates your account if you’re new.").font(.footnote)
+                    }
+                }
+                if !account.deletionOnly && !account.busy && !account.needsFactor && account.codeEmail == nil {
+                    Button("Delete account") { code = ""; account.startDeletion() }
+                        .buttonStyle(.plain).font(.footnote).frame(minHeight: 44)
                 }
                 HStack(spacing:18) {
                     Button("Terms of Service") { policy = .terms }
                     Button("Privacy Policy") { policy = .privacy }
                 }.font(.caption)
+                if account.deletionOnly {
+                    Button("Deletion instructions") { policy = .deletion }.font(.footnote)
+                    Link("Get help from NasrinAI", destination:URL(string:"mailto:dpo@nasrinai.com")!)
+                        .font(.footnote)
+                }
                 if account.busy { ProgressView() }
                 if !account.message.isEmpty { Text(account.message).font(.callout).foregroundStyle(.secondary) }
             }
-            .disabled(account.busy).multilineTextAlignment(.center).padding(24)
+            .disabled(account.busy || appleState != nil).multilineTextAlignment(.center).padding(24)
             .frame(maxWidth:420).frame(maxWidth:.infinity)
         }
         .task { await account.connect() }
+        .onDisappear {
+            if let state = appleState { account.cancelAppleSignIn(state) }
+            appleState = nil
+        }
         .sheet(item:$policy) { document in
             NavigationStack {
                 PolicyDraftView(document:document)
                     .toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { policy = nil } } }
-            }.scrollIndicators(.hidden, axes:.vertical)
+            }
+            .scrollIndicators(.hidden, axes: .vertical)
+            .modifier(AppLockPrivacyCover())
         }
     }
 }

@@ -24,11 +24,11 @@ export type Route =
 
 const SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 
-// Local URLs are explicit. Old links into a private workspace still require identity verification.
+// Recognize old bookmarks for the entry gate. Never create new local workspace URLs.
 export const isLocalHash = (hash: string) => hash.startsWith('#local/');
 
 export function parseRoute(hash: string): Route {
-  if (isLocalHash(hash)) hash = hash.slice('#local/'.length);
+  if (isLocalHash(hash)) return hash === '#local/templates' ? {view:'templates'} : {view:'signin'};
   const [path = '', query] = hash.replace(/^#\/?/, '').toLowerCase().split('?');
   const [head = '', id = ''] = path.split('/');
   const safe = SEGMENT.test(id) ? id : '';
@@ -52,13 +52,7 @@ export function parseRoute(hash: string): Route {
   }
 }
 
-export function routeHash(route: Route, local = isLocalHash(window.location.hash)): string {
-  const hash = destination(route);
-  if (!local || route.view === 'start' || route.view === 'signin') return hash;
-  return '#local/' + hash.slice(1);
-}
-
-function destination(route: Route): string {
+export function routeHash(route: Route): string {
   switch (route.view) {
     case 'home': return '#home';
     case 'start': return '#start';
@@ -102,8 +96,8 @@ export function useHash(): string {
   return useSyncExternalStore(subscribe, () => window.location.hash, () => '');
 }
 
-export function navigate(route: Route, options: {replace?: boolean; retainOrigin?: boolean; local?: boolean} = {}): void {
-  const hash = routeHash(route, options.local);
+export function navigate(route: Route, options: {replace?: boolean; retainOrigin?: boolean} = {}): void {
+  const hash = routeHash(route);
   if (window.location.hash === hash) return;
   if (options.replace) {
     const from = options.retainOrigin ? previousView() : undefined;

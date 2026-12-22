@@ -9,10 +9,12 @@ export interface CatalogTemplate {
   layout: components['schemas']['Selection']['design']['layout'];
 }
 
-// Free entries in contracts/templates/{source-manifest,designs}.json. Keep unreleased
-// designs out of the bundle. The server separately authorizes application and export.
-const freeDesigns = new Map<string, Pick<CatalogTemplate, 'name' | 'layout'>>([
-  ['VAY-001', {name: 'Classic consulting', layout: 'classic'}],
+export const STANDARD_ID = 'VAY-001';
+
+// Historical snapshot IDs. They remain readable across upgrades and downgrades.
+// Current plan access is separate from the original manifest.
+const savedDesigns = new Map<string, Pick<CatalogTemplate, 'name' | 'layout'>>([
+  [STANDARD_ID, {name: 'Classic consulting', layout: 'classic'}],
   ['VAY-002', {name: 'Corporate purple', layout: 'classic'}],
   ['VAY-004', {name: 'Cloud software', layout: 'classic'}],
   ['VAY-007', {name: 'Office supplies', layout: 'classic'}],
@@ -28,7 +30,7 @@ const freeDesigns = new Map<string, Pick<CatalogTemplate, 'name' | 'layout'>>([
 export function catalogTemplateFromReference(value: unknown): CatalogTemplate | undefined {
   if (!isObject(value) || typeof value.id !== 'string' ||
       (value.orientation !== 'portrait' && value.orientation !== 'landscape')) return;
-  const design = freeDesigns.get(value.id);
+  const design = savedDesigns.get(value.id);
   if (design) return {id: value.id, orientation: value.orientation, ...design};
 }
 
@@ -37,8 +39,10 @@ export function isCatalogTemplate(value: unknown): value is CatalogTemplate {
   return !!template && isObject(value) && value.name === template.name && value.layout === template.layout;
 }
 
-export function catalogTemplateFor(draft: Draft): CatalogTemplate | undefined {
+export function catalogTemplateFor(draft: Draft, paid: boolean) {
   const saved = draft.snapshot?.presentation?.catalog_template;
-  if (saved != null) return catalogTemplateFromReference(saved);
-  return isCatalogTemplate(draft.catalogTemplate) ? draft.catalogTemplate : undefined;
+  const requested = saved != null ? catalogTemplateFromReference(saved)
+    : isCatalogTemplate(draft.catalogTemplate) ? draft.catalogTemplate : undefined;
+  const locked = !paid && !!requested && requested.id !== STANDARD_ID;
+  return {template: locked ? undefined : requested, locked};
 }

@@ -1,54 +1,51 @@
 import SwiftUI
 
-/// Previewing a billing interval must never change access.
+/// A read-only comparison. Only the service can verify access for this account.
 struct PlanView: View {
     @Environment(NativeAccount.self) private var account
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var annual = true
 
     var body: some View {
         List {
             Section {
-                VStack(spacing:12) {
-                    FoxChase().frame(maxWidth:320).frame(height:120).id(annual)
-                    Text("Vayad Premium").font(.title.bold())
-                    Picker("Billing period", selection:$annual) {
-                        Text("Annual").tag(true)
-                        Text("Monthly").tag(false)
-                    }.pickerStyle(.segmented)
-                    Text(account.premium ? "Premium is active." : "Your account is on Free.").font(.callout.weight(.semibold))
-                    Text("Plan preview only. No payment is taken.").font(.caption).foregroundStyle(.secondary)
+                VStack(spacing: 8) {
+                    FoxChase().frame(maxWidth: 340).frame(height: 116)
+                    Text(account.grant == nil ? "Vayad" : account.premium ? "Vayad Premium" : "Vayad Free")
+                        .font(.title2.bold())
+                    Text(account.grant == nil ? "Sign in to check your plan." :
+                         account.premium ? "Premium access is active on this account." :
+                            "Save a PDF before signing out to keep your draft.")
+                        .font(.callout).multilineTextAlignment(.center)
                 }
-                .frame(maxWidth:.infinity)
-                .listRowBackground(Color.yellow.opacity(0.12))
-                .animation(reduced ? nil : .easeInOut(duration:0.35), value:annual)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .listRowBackground(
+                    LinearGradient(colors: [.yellow.opacity(0.22), .orange.opacity(0.06)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                )
             }
-            Section("Compare plans") {
-                Grid(alignment:.leading, horizontalSpacing:12, verticalSpacing:14) {
-                    GridRow {
-                        Text("Features")
-                        Text("Free")
-                        Text(annual ? "Annual" : "Monthly")
-                    }.font(.subheadline.bold())
-                    row("Accounts", "1", "Up to 3")
-                    row("PDF", "Download", "Download & share")
-                    row("Designs", "Standard", "All designs")
-                    row("Storage", "Device", "Device & cloud")
-                    ForEach(["Automation","AI","Business profile","Archive","Support"], id:\.self) { feature in
-                        row(feature, "—", "Included")
-                    }
-                }.font(.callout)
+            Section("Every account") {
+                Label("Standard drafts and PDF export", systemImage: "doc.text")
+                Label("Invoice totals, discounts and tax", systemImage: "sum")
+                Label("Help and privacy requests", systemImage: "hand.raised")
             }
-            Link("Open the Vayad workspace", destination:URL(string:"https://vayad.nasrinai.com/#premium")!)
+            Section("Free") {
+                Label("One account per device", systemImage: "person")
+            }
+            Section {
+                Label("Up to three accounts per device", systemImage: "person.2")
+                Label("View and archive saved drafts", systemImage: "archivebox")
+                Label("Reminder previews", systemImage: "calendar")
+                Label("Share estimates", systemImage: "square.and.arrow.up")
+            } header: {
+                Text("With Premium")
+            } footer: {
+                Text("Purchases are unavailable here. A reminder preview never sends an email.")
+            }
+            Section("Help with your account") {
+                Link("support@nasrinai.com", destination: URL(string: "mailto:support@nasrinai.com")!)
+                    .accessibilityHint("Opens your email app.")
+            }
         }
         .navigationTitle("Plans")
-    }
-
-    private func row(_ label:String, _ free:String, _ paid:String) -> some View {
-        GridRow {
-            Text(label)
-            Text(free).foregroundStyle(.secondary).accessibilityLabel(free == "—" ? "Not included" : free)
-            Text(paid).fontWeight(.semibold)
-        }.accessibilityElement(children:.combine)
     }
 }

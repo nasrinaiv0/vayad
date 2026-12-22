@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Both the manual Codemagic build and public PR checks use the same Xcode scheme.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+mkdir -p build
+sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+
+for family in iPhone iPad; do
+  udid=$(xcrun simctl list devices available --json | python3 scripts/select_simulator.py "$family" "$sdk")
+  target=$(echo "$family" | tr '[:upper:]' '[:lower:]')
+  bundle="build/$target/Build/Products/Debug-iphonesimulator/Vayad.app"
+  echo "$family simulator $udid" | tee -a build/toolchain.txt
+  xcodebuild test -project Vayad.xcodeproj -scheme VayadSimulator \
+    -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
+    -derivedDataPath "build/$target" -resultBundlePath "build/$target.xcresult" \
+    CODE_SIGNING_ALLOWED=NO
+  plutil -lint "$bundle/PrivacyInfo.xcprivacy"
+  cmp "$bundle/documents.json" ../../contracts/policies/documents.json
+  cmp "$bundle/catalog.json" ../../contracts/markets/catalog.json
+  ditto -c -k --keepParent "$bundle" "build/Vayad-${target}simulator.zip"
+  if [[ "${VAYAD_CAPTURE_WELCOME:-}" == "1" ]]; then
+    # Only the two named, account-free screenshots can leave the runner.
+    # Never export an entire test report or upload troubleshooting attachments.
+    attachments="build/$target-reader-attachments"
+    xcrun xcresulttool export attachments --path "build/$target.xcresult" --output-path "$attachments"
+    python3 scripts/reader_screens.py "$attachments" "$target"
+    # Use only clean CI simulators. The public landing page needs no credentials.
+    xcrun simctl bootstatus "$udid" -b
+    xcrun simctl install "$udid" "$bundle"
+    xcrun simctl launch --terminate-running-process "$udid" com.nasrinai.vayad
+    # Wait for SwiftUI to present the first frame on a cold simulator.
+    sleep 3
+    xcrun simctl io "$udid" screenshot "build/$target-welcome.png"
+    xcrun simctl shutdown "$udid"
+  fi
+done
+shasum -a 256 build/Vayad-iphonesimulator.zip build/Vayad-ipadsimulator.zip > build/artifact-sha256.txt

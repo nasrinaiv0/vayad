@@ -53,14 +53,15 @@ class DraftCatalogTemplate(StrictModel):
 
     @field_validator("id")
     @classmethod
-    def available_free_design(cls, value: str) -> str:
+    def readable_catalog_design(cls, value: str) -> str:
+        # Decode historical drafts independently of the current plan.
         # The catalog's PDF endpoint imports DraftContent. Resolve its verified
         # registry at validation time so neither module depends on import order.
         from .templates import AVAILABLE
 
         entry = AVAILABLE.get(value)
         if entry is None or entry.tier != "free":
-            raise ValueError("An available free invoice template is required")
+            raise ValueError("A supported saved invoice template is required")
         return value
 
 

@@ -43,9 +43,8 @@ export function Licenses() {
 
 
 export function HelpAbout({onOpen}: {onOpen: (route: Route) => void}) {
-  const paid = useSubscription();
   return <div className="panel-stack">
-    <Block anchor={paid ? 'contact' : 'support'} title="Contact support"><ContactSupport onOpen={onOpen}/></Block>
+    <Block anchor="contact" title="Contact support"><ContactSupport onOpen={onOpen}/></Block>
     <Block anchor="report" title="Report a problem"><Report/></Block>
     <Block anchor="status" title="Service status"><ServiceStatus/></Block>
     <Block anchor="about" title="About Vayad">

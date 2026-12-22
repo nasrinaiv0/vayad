@@ -1,5 +1,19 @@
 # Vayad implementation and verification record
 
+## 22 December 2026 — Android build dependency
+
+Codex · PR #43. The [foundation failure](https://github.com/nasrinaiv0/vayad/actions/runs/50929232095/job/157217064165) at `96a77a7` reproduced on both lockfiles. Keep Capacitor 9.2.0. The scoped Android override selects MIT-licensed `plist` 5.0.1. A clean install, strict npm audit with zero findings, dependency tree, CycloneDX SBOM, CLI version, type check, web build and Capacitor sync passed. The separate `review_mobile_vayad` session verified the lock, SBOM and direct, wrapper and default-import XML checks on Node 24.22.3. The local Gradle run could not recognize the installed SDK 37.2 platform. Use the latest hosted build and emulator receipts before accepting packaging. No product, signing or release configuration changed. The updated [handover](next-agent.md) also records the 176 passing combined Chromium checks in the [verification guide](verification-2026-12-21.md).
+
+## 21 December 2026 — signed-in workspace and automation
+
+The [next agent handover](next-agent.md) records the local setup reconciliation at `f9a135b`, the Apple update at `6710c1a`, outstanding provider and currency checks, and the order of work. Use the [verification guide](verification-2026-12-21.md) to reproduce the combined source. Read current PR results before relying on any older entry.
+
+**Setup confirmation · Codex, PR #43.** A 390 × 844 capture showed the fixed confirmation covering Skip and repeating the fox. The account-scoped `SignInFeedback` in `main.tsx` and `features/account/SignInCelebration.tsx` now moves one live status into `SetupProgress` in both onboarding flows. The header restores progress in place after 1.4 seconds. Closing setup drops the message. The existing account checks, timers and output permissions still apply. No new storage or API.
+
+Both layouts failed the original overlap test. The independent `review_mobile_vayad` source review identified an early-Skip replay and a test that missed zero opacity. Codex reproduced the replay, fixed it, checked progress opacity and obtained a second source review. During verification Firefox also crashed on the old read-only property assertion at the preceding source revision. `onboarding-hardening.spec.ts` now checks the HTML attribute, enabled state and inability to edit during the pending code exchange. Together with the two new `plans-and-device.spec.ts` cases, all three tests passed on Chromium, Firefox and WebKit after synchronizing with `93922e9`. Strict TypeScript and 40 repository checks passed. Repeat on physical devices with assistive technology and approved test identities.
+
+Codex integrated #42 into the signed-in candidate and verified #43 at `a96e526` and the Apple preview changes on #44. The [handoff](continue.md) identifies the next actions and the [change map](change-map.md) records implementation decisions. Keep [per-revision test results and review findings](verification-2026-12-21.md) separate from deployment, provider and physical-device acceptance.
+
 ## 20 December 2026 — source and database verification
 
 Independent audit36 review of d12f1ea identified untrusted Git rewrites, duplicate or conflicting flags and stale export wrappers. Codex reproduced eight response or ref failures plus a stale wrapper. The tool now verifies the public GitHub main ref directly and checks schemas precisely. The read-only SQL pins both function bodies, safe search paths and privileges. Checks passed with PR 35 on clean and restored synthetic databases. The 019 baseline failed every required flag as expected. 21 repository tests, 388 API tests, OpenAPI, mypy and Ruff passed on the integrated mail branch. No deployment or remote SQL.
@@ -692,6 +706,10 @@ Codex addressed the independent review of a345e68 on PR #41. Workflow requests e
 
 Codex integrated main 61352ff (PR #41) into PR #40 following independent source reviews of c009697 and f502c73. Preserve the compact Connected Accounts props, manager-only lazy collection history, the draft history fallback and both change records. Regenerated the API and TypeScript without drift. The hosted release preflight and synthetic checks cover both new collection migration proposals.
 
+## 21 December 2026 — Mobile draft access, privacy and release checks
+
+Codex owns the Apple, Android, web and shared Help changes. Apple has a temporary guest estimate, native policy reader, consolidated Settings, plan comparison and account-independent access to the verified deletion flow. The Apple manifest is a review candidate. Android uses the installed vault and guarded document destinations, with packaged public pages. Web and Android require a current session for private backups. Help and deletion support stay public. No change to policy approval, SQL or issuance. See [native acceptance](native-acceptance.md) for evidence and remaining reviews.
+
 ## 21 December 2026 — Verify the approved schedule on the restored database
 
 Codex reviewed PR #42 at 100be97. Invoice foundation run 50671191143 failed in the 009 restore when the real service requested a function added after the legacy CX13 fixtures. The failure reproduced locally. The workflow now tests the existing fixtures first, applies the remaining verified migrations once in order and checks the sandbox subscription, missed discovery, original approved revision, permission boundaries and settlement. No change to the 39 older migrations, hosted data, grants or sending state.
@@ -703,3 +721,25 @@ Codex resolved the independent review of ee23ab8. The approved schedule applies 
 ## 21 December 2026 — Historical and paused schedules
 
 Review42 confirmed the original merge issues were resolved at 3ede990 and identified one more distinction. A stopped schedule is displayed for reference, a paused schedule is conditional on resuming and only an active schedule applies to new collections. The missing-recipient hint now mentions resuming only in a Resume confirmation.
+
+## 21 December 2026 — Require a verified account for every invoice editor
+
+Owner decision. Creating or changing a draft requires sign-in everywhere. This supersedes the temporary Apple estimate and the earlier guest editor. Codex preserved the newer launcher, SDK and access changes through abbbd24 and integrated the reviewed automation changes at e333bc4. Public templates are read-only. No old draft is restored. The web and Android deletion page links to an isolated, confirmed clear action for local records. Help and the three draft notices now use revision 2026-12-21-review.8. Apply App Lock privacy covers to Apple readers and preview sheets, improve legal-link contrast and run the public document, app-return and locked-launch UI tests on disposable Apple simulators. Limit Gradle worker concurrency after a Maven HTTP 429. No new provider or credential.
+
+## 21 December 2026 — Account recovery and native Apple authorization
+
+Codex · #43 · implementation and local checks complete, platform verification pending. A rejected access token previously left a valid-looking editor open. The web and Android account gate now covers authenticated totals, PDFs, private JSON and Supabase REST. A rejected replacement cancels its pending verification. A newly verified replacement can recover when the old grant fails. Only safe reads can retry after rotation. The lock screen explains which records signing out removes. The Apple app binds a single authorization to its state and nonce, handles cancellation, expiry, credential revocation and account-specific 401s, and shares these decisions across windows. No markers, tokens or identities are added to public logs.
+
+Reproduced the original totals error, then all four follow-up browser cases. Chromium passed 96 focused tests covering access, MFA, storage, plans and PDFs. TypeScript, 40 repository checks, Swift parsing and 10 portable Foundation account tests passed. The separate session_source_audit review identified REST coverage, recovery copy, token races and a lost revocation notification under App Lock. Codex addressed those findings here. That source review was partial. It is neither a PR approval nor a provider test.
+
+## 22 December 2026 — Draft precision, input safety and recovery
+
+Codex · #43 · implementation and local checks complete, independent acceptance pending. Reconciled the 17 pending files with 4ae85e7. Preserved the newer setup confirmation tests and Android lockfile. Web and Apple verify the API line components, totals, currency and precision before review. Web also validates restored revisions. Apple setup, editor and Settings use the same 165-currency draft catalog. Shared text explains discounts, tax and line totals. Canonical prices stay intact and nonzero excess precision stays invalid. Keep the seven-digit saved unit-price bound. Only the full invoice totals POST allows up to 128 KiB to cover 100 Unicode descriptions. No financial authority, issuance, subscription or provider capability changes.
+
+The accounting_review session independently compared 825 Swift results and 660 TypeScript responses with Python, plus 330 snapshot round trips. It found the web truncation, unselectable native currencies, rounded tax label, ambiguous share text and the body limit. Reproduced and corrected those problems. Tested 85 Chromium cases, 482 API tests, 40 repository checks, the production web build, strict types, Ruff and all 40 migration file hashes. Rehearsed against #44 at 6710c1a without a merge. Swift 6.2.3 parsing, 18 money and reminder tests, 10 portable account tests and 2,307 scheduler comparisons passed. This is source and isolated test evidence. CI for the pushed head and formal review are separate.
+
+The independent handoff_readiness_review session found two additional financial display failures. Reproduced a paste of 31 spaces and 123.45 becoming 1, and a follow-up proposal displaying an inconsistent subtotal. Codex removed numeric prefix clipping, bounded overlong values with an invalid marker and applied the shared totals guard to the current assistant proposal. Both new tests failed before the fixes. All eight targeted Chromium checks, the production web build and 40 repository tests passed afterward. That reviewer also flagged sharing after a plan or owner change and localized Apple line entry. These remain open in the [next agent record](next-agent.md). No release approval was given.
+
+## 22 December 2026 — Resume from the draft PRs
+
+Codex · documentation checkpoint after #43 implementation 2ac201120c8c0e648ae3fce22ac731017cc61a49 and #44 6710c1a6597f9d770f162840dbbbd8a5e452a601. The combined source produced d3be9df40a2af473bc51e8befe9c672d6ee688d7 without a merge. Verified one external reminder view and preserved the Settings currency picker. The web build, generated contracts, 482 API tests, 40 repository checks, 40 migration checksums, Ruff, mypy, 28 portable Swift tests, 2,307 scheduler comparisons and 99 Chromium cases passed. The browser count includes three temporary screenshot scenarios. No device approval is implied. Checked 109 relative links. Recheck workflows on the published SHA. Documented distinct source reviews, pending Share and reconciliation regressions, hosted gates and required sign-offs. No hosted changes, provider activity, merge or distribution.

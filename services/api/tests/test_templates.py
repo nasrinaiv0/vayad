@@ -19,8 +19,9 @@ from services.api.templates import (
 
 client = TestClient(app, base_url="http://localhost")
 BASE = "/api/v1/templates"
-FREE = {1, 2, 4, 7, 10, 12, 17, 18, 23, 90}
-PREMIUM = {3, 5, 6, 9, 13, 14, 16, 19, 20, 26, 36, 43, 56, 65, 66, 68, 70, 76, 86, 96}
+FREE = {1}
+LEGACY = {2, 4, 7, 10, 12, 17, 18, 23, 90}
+PREMIUM = LEGACY | {3, 5, 6, 9, 13, 14, 16, 19, 20, 26, 36, 43, 56, 65, 66, 68, 70, 76, 86, 96}
 
 
 @pytest.fixture(autouse=True)
@@ -40,7 +41,7 @@ def test_catalog_exact_ids_and_untrusted_headers() -> None:
     assert response.status_code == 200
     data = response.json()
     assert data["future_count"] == 70
-    assert Counter(t["tier"] for t in data["templates"]) == {"free": 10, "premium": 20}
+    assert Counter(t["tier"] for t in data["templates"]) == {"free": 1, "premium": 29}
     assert {int(t["id"][4:]) for t in data["templates"] if t["tier"] == "free"} == FREE
     assert {int(t["id"][4:]) for t in data["templates"] if t["tier"] == "premium"} == PREMIUM
     assert not any(t["can_apply"] for t in data["templates"])
@@ -51,11 +52,25 @@ def test_catalog_exact_ids_and_untrusted_headers() -> None:
 @pytest.mark.parametrize("paid", [False, True])
 def test_all_100_ids_apply_policy(paid: bool) -> None:
     identity(paid)
+    catalog = client.get(BASE).json()["templates"]
+    assert {int(t["id"][4:]) for t in catalog if t["can_apply"]} == (FREE | PREMIUM if paid else FREE)
     for n in range(1, 101):
         expected = 200 if n in FREE or (paid and n in PREMIUM) else 403 if n in PREMIUM else 404
         assert client.post(f"{BASE}/VAY-{n:03}/apply", json={}).status_code == expected
         if n not in FREE | PREMIUM:
             assert client.get(f"{BASE}/VAY-{n:03}/preview").status_code == 404
+
+
+def test_historic_manifest_does_not_grant_new_free_exports() -> None:
+    draft = fictional_draft().model_dump()
+    identity(False)
+    for number in LEGACY:
+        path = f"{BASE}/VAY-{number:03}"
+        assert client.post(path + "/apply", json={}).status_code == 403
+        assert client.get(path + "/sample.pdf").status_code == 403
+        assert client.post(path + "/draft.pdf", headers={"X-Premium": "true"}, json=draft).status_code == 403
+    identity(True)
+    assert client.post(BASE + "/VAY-090/draft.pdf", json=draft).status_code == 200
 
 
 def test_identity_and_private_pdf_guards() -> None:

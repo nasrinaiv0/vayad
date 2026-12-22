@@ -6,7 +6,7 @@ final class DraftArchiveTests: XCTestCase {
     private let owner = UUID()
     private let service = AccountService(key:"sb_publishable_test")
     private var grant: AccountService.Grant {
-        .init(access_token:"session", expires_in:300, user:.init(id:owner, email:nil, factors:nil))
+        .init(access_token:"session", expiresAt:Date().addingTimeInterval(300), user:.init(id:owner, email:nil, factors:nil))
     }
 
     func testFolderFilterRunsBeforeTheRevisionLimit() {

@@ -18,8 +18,7 @@ enum APIError: LocalizedError, Equatable {
     }
 }
 
-/// Typed client for the Vayad Python API. The service is authoritative for every total;
-/// the app never computes financial values itself.
+/// Typed client for the Vayad Python API. The service is authoritative for signed-in totals.
 struct APIClient: Sendable {
     let baseURL: URL
     var session: URLSession = URLSession(configuration: .ephemeral)

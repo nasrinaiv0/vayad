@@ -1,5 +1,8 @@
 import {FoxChase} from '../../components/ui/FoxChase';
-import {useState, type ReactNode} from 'react';
+import {useLayoutEffect, useRef, useState, type ReactNode} from 'react';
+import {useDeviceRecords} from '../../lib/deviceRecords';
+import {useSubscription} from '../../lib/entitlement';
+import {useHash} from '../../lib/router';
 import {Copy, Ellipsis, FileText, Mail, MessageCircle, Printer, Send} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, type IconType} from '../../components/ui/primitives';
@@ -14,6 +17,7 @@ interface ShareDialogProps {
   /** When the document is not on this page (e.g. a list row), the PDF action opens it instead of printing. */
   onOpenDocument?: () => void;
   draftDownload?: ReactNode;
+  documentVersion?: object;
 }
 
 /** The approved public address of Vayad: Telegram requires a link, and it must never be localhost or a preview URL. */
@@ -29,27 +33,47 @@ export function safeFileName(name: string): string {
   return cleaned || 'vayad-document';
 }
 
-/** The page's own title, kept across overlapping print requests so it is always restored. */
-let titleBeforePrint: string | null = null;
+/** A closed sheet may have left the page before the browser is ready to print. */
+export function useDocumentPrint(version: unknown) {
+  const {assertCurrent} = useDeviceRecords();
+  const paid = useSubscription();
+  const hash = useHash();
+  const cancel = useRef<(() => void) | null>(null);
 
-/**
- * Prints the document on screen. Browsers name a "Save as PDF" file after the page title, so the
- * title is the document's safe file name for the duration of the print dialog only.
- */
-export function printDocument(fileName: string): void {
-  titleBeforePrint ??= document.title;
-  let restored = false;
-  const restore = () => {
-    if (restored) return;
-    restored = true;
-    if (titleBeforePrint !== null) document.title = titleBeforePrint;
-    titleBeforePrint = null;
-    window.removeEventListener('afterprint', restore);
+  useLayoutEffect(() => () => cancel.current?.(), [assertCurrent, paid, hash, version]);
+
+  return (fileName: string, close?: () => void) => {
+    cancel.current?.();
+    if (!paid) return;
+    let timer: number | undefined;
+    let originalTitle: string | undefined;
+    const title = safeFileName(fileName);
+    const stop = () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pagehide', stop);
+      document.removeEventListener('visibilitychange', stop);
+      window.removeEventListener('afterprint', stop);
+      if (originalTitle !== undefined && document.title === title) document.title = originalTitle;
+      cancel.current = null;
+    };
+    const print = () => {
+      if (document.hidden || location.hash !== hash) return stop();
+      // Storage events and the React logout render can lag behind this timer.
+      try { assertCurrent(); } catch { return stop(); }
+      document.removeEventListener('visibilitychange', stop);
+      originalTitle = document.title;
+      document.title = title;
+      window.addEventListener('afterprint', stop);
+      timer = window.setTimeout(stop, TITLE_RESTORE_MS);
+      try { window.print(); } catch { stop(); }
+    };
+    cancel.current = stop;
+    window.addEventListener('pagehide', stop);
+    if (!close) return print();
+    document.addEventListener('visibilitychange', stop);
+    timer = window.setTimeout(print, 50);
+    close();
   };
-  document.title = safeFileName(fileName);
-  window.addEventListener('afterprint', restore);
-  window.setTimeout(restore, TITLE_RESTORE_MS);
-  window.print();
 }
 
 /**
@@ -57,7 +81,8 @@ export function printDocument(fileName: string): void {
  * Messaging apps receive only that summary. Opening another app is never
  * recorded as "sent" or "delivered".
  */
-export function ShareDialog({open, onClose, fileName, subtitle, subject, text, onOpenDocument, draftDownload}: ShareDialogProps) {
+export function ShareDialog({open, onClose, fileName, subtitle, subject, text, onOpenDocument, draftDownload, documentVersion}: ShareDialogProps) {
+  const printDocument = useDocumentPrint(documentVersion ?? fileName);
   const [message, setMessage] = useState('');
   const canShare = typeof navigator.share === 'function';
   const encoded = encodeURIComponent(text);
@@ -78,11 +103,6 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
       if (!(error instanceof DOMException && error.name === 'AbortError')) setMessage('The system share menu is unavailable.');
     }
   }
-  function print() {
-    onClose();
-    // Let the dialog close first so it is not part of the printed page.
-    window.setTimeout(() => printDocument(fileName), 50);
-  }
 
   const destinations: Array<{label: string; icon: IconType; tone: string; href?: string; onClick?: () => void}> = [
     {label: 'Email', icon: Mail, tone: 'blue', href: `mailto:?subject=${encodeURIComponent(subject)}&body=${encoded}`},
@@ -102,7 +122,7 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
       ? <><button type="button" className="button primary block share-pdf" onClick={() => { onClose(); onOpenDocument(); }}>
           <Icon as={Printer} size={18}/>Open to save as PDF</button>
         <p className="fine-print">Opens this invoice, where “Save as PDF or print” prints exactly this document.</p></>
-      : <><button type="button" className="button primary block share-pdf" onClick={print}>
+      : <><button type="button" className="button primary block share-pdf" onClick={() => printDocument(fileName, onClose)}>
           <Icon as={Printer} size={18}/>Save as PDF or print
         </button>
         <p className="fine-print">Opens your device’s print dialog for the document on this page. Choose “Save as PDF” to keep or attach the file.</p></>}

@@ -11,6 +11,7 @@ import {assertPersonalSession} from '../../lib/personalRecords';
 import {workspace} from '../../utils/supabase/client';
 import {isDesignSet, logoColours, type DesignBrief, type TemplateSpec} from '../design/spec';
 import {StepGuide, type Step} from './StepGuide';
+import {SetupProgress} from '../account/SignInCelebration';
 import {DesignStep, DoneStep, type Designs} from './DesignStep';
 import {MascotHero, type Mood} from './MascotHero';
 import {ClientsStep, ContactStep, DetailsStep, FORM_ID, IdentityStep, MAX_CLIENT_ROWS, newClient, PaymentStep, UseStep, type ClientRow} from './steps';
@@ -154,9 +155,7 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
   return <section className="onboarding" data-step={step} aria-labelledby="onboarding-title">
     <div className="ob-bar">
       <button type="button" className="icon-button settings-back" disabled={busy} aria-label={index > 0 && step !== 'done' ? 'Back' : 'Close'} onClick={back}><Icon as={index > 0 && step !== 'done' ? ChevronLeft : X} size={23}/></button>
-      <ol className="onboarding-steps" aria-label={`Step ${Math.min(index + 1, flow.length - 1)} of ${flow.length - 1}`}>
-        {flow.slice(0, -1).map((s, i) => <li key={s} className={i <= index ? 'done' : ''}/>)}
-      </ol>
+      <SetupProgress step={Math.min(index + 1, flow.length - 1)} count={flow.length - 1}/>
       {step === 'use' && <button type="button" className="ob-skip" onClick={onDone}>Skip for now</button>}
     </div>
     <MascotHero mood={mood} replay={reaction?.n ?? 0} celebrate={step === 'done'}/>

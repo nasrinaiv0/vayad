@@ -22,6 +22,7 @@ public final class InvoicePdfPlugin extends Plugin {
     private String ticket;
     private long expires;
     private boolean choosing;
+    private boolean json;
 
     @PluginMethod
     public synchronized void choose(PluginCall call) {
@@ -30,11 +31,18 @@ public final class InvoicePdfPlugin extends Plugin {
             return;
         }
         clear();
+        String filename = call.getString("filename");
+        json = filename != null;
+        if (json && !("vayad-device-export.json".equals(filename) || "vayad-draft-backup.json".equals(filename)
+                || "vayad-personal-records.json".equals(filename))) {
+            call.reject("Unsupported backup.");
+            return;
+        }
         choosing = true;
         Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("application/pdf")
-            .putExtra(Intent.EXTRA_TITLE, "vayad-draft.pdf");
+            .setType(json ? "application/json" : "application/pdf")
+            .putExtra(Intent.EXTRA_TITLE, json ? filename : "vayad-draft.pdf");
         try {
             startActivityForResult(call, picker, "chosen");
         } catch (RuntimeException error) {
@@ -71,20 +79,31 @@ public final class InvoicePdfPlugin extends Plugin {
             return;
         }
         Uri uri = destination;
+        boolean asJson = json;
         clear();
         try {
-            byte[] bytes = InvoicePdf.decode(call.getString("base64"));
+            byte[] bytes;
+            if (asJson) {
+                String content = call.getString("content");
+                if (content == null || content.length() > 12 * 1024 * 1024 || !content.startsWith("{")
+                        || !content.endsWith("}")) throw new IllegalArgumentException();
+                bytes = content.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                if (bytes.length > 12 * 1024 * 1024) throw new IllegalArgumentException();
+            } else {
+                bytes = InvoicePdf.decode(call.getString("base64"));
+            }
             try (OutputStream stream = getContext().getContentResolver().openOutputStream(uri, "wt")) {
                 if (stream == null) throw new IOException("No writable stream");
                 stream.write(bytes);
             }
             call.resolve();
         } catch (IOException | IllegalArgumentException | SecurityException error) {
-            call.reject("The draft PDF could not be saved.");
+            call.reject("The file could not be saved.");
         }
     }
 
     private void clear() {
+        json = false;
         ticket = null;
         destination = null;
         expires = 0;

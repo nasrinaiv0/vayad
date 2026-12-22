@@ -1,8 +1,14 @@
 """Static native distribution checks. No SDK, signing or store access."""
+import importlib.util
 import json
 import plistlib
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -11,6 +17,57 @@ ID = "com.nasrinai.vayad"
 
 
 class NativeReleaseTests(unittest.TestCase):
+    def test_in_app_mark_has_two_folds_and_no_background(self):
+        mark = (APPS / "apple/Vayad/Shared/VayadMark.swift").read_text()
+        self.assertIn("Fold(dx: 13, dy: 10)", mark)
+        self.assertIn("Fold(dx: 3, dy: 1)", mark)
+        self.assertIn("209/255", mark)
+        self.assertNotRegex(mark, r"Rectangle|\.background|var tile")
+        self.assertNotIn("brand-tile", (APPS.parent / "index.html").read_text())
+
+    def test_apple_welcome_cannot_start_a_draft(self):
+        apple = APPS / "apple/Vayad"
+        welcome = (apple / "Features/WelcomeView.swift").read_text()
+        self.assertNotRegex(welcome, r'GuestWorkspace|GuestLine|EditorView\(|DraftStore\(|TextField\(')
+        self.assertIn("Sign in to create an invoice", welcome)
+        self.assertIn("Browse templates", welcome)
+        templates = (apple / "Features/TemplatesView.swift").read_text()
+        self.assertIn("Sign in to use Standard", templates)
+        self.assertNotIn("temporary draft", templates)
+        app = (apple / "VayadApp.swift").read_text()
+        self.assertIn("if let grant = account.grant, let draft = account.draft", app)
+        self.assertEqual(app.count("AccountGate {"), 2)
+        self.assertFalse((apple / "Core/GuestEstimate.swift").exists())
+
+    def test_simulators_stay_on_selected_sdk_with_device_specific_runtimes(self):
+        def device(name, udid, available=True):
+            return {"name": name, "udid": udid, "isAvailable": available}
+
+        devices = {
+            "com.apple.CoreSimulator.SimRuntime.iOS-27-3": [device("iPhone 17", "future")],
+            "com.apple.CoreSimulator.SimRuntime.iOS-27-1-iPhone19-1": [device("iPhone Duo", "older")],
+            "com.apple.CoreSimulator.SimRuntime.tvOS-27-2": [device("Apple TV", "tv")],
+            "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-1": [device("iPhone Duo", "model")],
+            "com.apple.CoreSimulator.SimRuntime.iOS-27-2": [
+                device("iPhone 17", "missing", False), device("iPhone 18 Pro", "phone"),
+                device("iPad (A16)", "pad"),
+            ],
+        }
+
+        def select(family):
+            return subprocess.run(
+                [sys.executable, str(APPS / "apple/scripts/select_simulator.py"), family, "27.2"],
+                input=json.dumps({"devices": devices}), text=True, capture_output=True, check=False,
+            )
+
+        self.assertEqual(select("iPhone").stdout.strip(), "phone")
+        self.assertEqual(select("iPad").stdout.strip(), "pad")
+        devices.pop("com.apple.CoreSimulator.SimRuntime.iOS-27-2")
+        self.assertEqual(select("iPhone").stdout.strip(), "model")
+        missing = select("iPad")
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("No available iPad simulator for iOS 27.2", missing.stderr)
+
     def test_android_packaging(self):
         root = APPS / "android"
         config = json.loads((root / "capacitor.config.json").read_text())
@@ -32,10 +89,176 @@ class NativeReleaseTests(unittest.TestCase):
         root = APPS / "apple"
         project = (root / "project.yml").read_text()
         ids = re.findall(r"^\s*PRODUCT_BUNDLE_IDENTIFIER:\s*(\S+)\s*$", project, re.M)
-        self.assertEqual(ids, [ID, ID + ".tests"])
+        self.assertEqual(ids, [ID, ID + ".tests", ID + ".public-tests"])
         self.assertIn('TARGETED_DEVICE_FAMILY: "1,2"', project)
         self.assertRegex(project, r"Release:\s+VAYAD_API_BASE_URL: https://vayad\.nasrinai\.com\s")
         privacy = plistlib.loads((root / "Vayad/PrivacyInfo.xcprivacy").read_bytes())
         self.assertTrue(privacy["NSPrivacyAccessedAPITypes"])
         entitlements = plistlib.loads((root / "SignIn-iOS.entitlements").read_bytes())
         self.assertIn("Default", entitlements["com.apple.developer.applesignin"])
+
+    def test_apple_catalog_uses_the_same_opaque_launcher_in_both_appearances(self):
+        script = APPS / "apple/scripts/import_app_icon.py"
+        spec = importlib.util.spec_from_file_location("launcher", script)
+        launcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(launcher)
+        catalog = (launcher.ICONSET / "Contents.json").read_bytes()
+        with tempfile.TemporaryDirectory() as scratch, redirect_stdout(StringIO()):
+            launcher.ICONSET = Path(scratch)
+            launcher.main()
+            self.assertEqual((Path(scratch) / "Contents.json").read_bytes(), catalog)
+            rows = json.loads(catalog)["images"]
+            ios = [row for row in rows if row.get("platform") == "ios"]
+            self.assertEqual(len(ios), 2)
+            self.assertNotIn("appearances", ios[0])
+            self.assertEqual(ios[1]["appearances"], [{"appearance": "luminosity", "value": "dark"}])
+            self.assertEqual(sum(row["idiom"] == "mac" for row in rows), 10)
+            for row in rows:
+                points = int(row["size"].split("x")[0])
+                size = points * int(row.get("scale", "1x")[:-1])
+                data = (Path(scratch) / row["filename"]).read_bytes()
+                self.assertEqual(data, (APPS.parent / f"public/logo/vayad-icon-{size}.png").read_bytes())
+                if row in ios:
+                    self.assertEqual(size, 1024)
+                    self.assertEqual(data[24:26], bytes((8, 2)))  # RGB, no alpha channel
+
+    def test_android_adaptive_launcher_matches_the_original_folds(self):
+        src = APPS / "android/android/app/src/main"
+        key = "{http://schemas.android.com/apk/res/android}"
+        app = ElementTree.parse(src / "AndroidManifest.xml").find("application")
+        for attr in ["icon", "roundIcon"]:
+            self.assertEqual(app.get(key + attr), "@mipmap/vayad_launcher")
+        adaptive = ElementTree.parse(src / "res/mipmap-anydpi-v26/vayad_launcher.xml")
+        self.assertEqual(adaptive.find("background").get(key + "drawable"), "@android:color/white")
+        self.assertEqual(adaptive.find("foreground").get(key + "drawable"), "@drawable/vayad_plane")
+        vector = ElementTree.parse(src / "res/drawable/vayad_plane.xml").getroot()
+        svg = ElementTree.parse(APPS.parent / "public/vayad-dispatch.svg")
+        self.assertEqual(svg.find("{*}rect").get("fill"), "#ffffff")
+        shape = svg.find(".//{*}path").get("d")
+        layers = svg.findall("{*}use")
+        self.assertEqual([layer.get("fill") for layer in layers], ["#d1b939", "#000000"])
+        groups = vector.findall("group")
+        self.assertEqual(len(groups), len(layers))
+        left, top, width, height = map(int, svg.getroot().get("viewBox").split())
+        for group, layer in zip(groups, layers):
+            path = group.find("path")
+            self.assertEqual(path.get(key + "pathData"), shape)
+            self.assertEqual(path.get(key + "fillColor").lower(), layer.get("fill"))
+            for axis, origin, extent, field in [("x", left, width, "Width"), ("y", top, height, "Height")]:
+                center = int(vector.get(key + "viewport" + field)) / 2
+                self.assertEqual(int(group.get(key + "translate" + axis.upper())) - center,
+                                 int(layer.get(axis)) - origin - extent / 2)
+
+    def test_apple_disclosures_and_support_do_not_depend_on_billing(self):
+        root = APPS / "apple/Vayad"
+        policy = plistlib.loads((root / "PrivacyInfo.xcprivacy").read_bytes())
+        self.assertIs(policy["NSPrivacyTracking"], False)
+        self.assertFalse(policy.get("NSPrivacyTrackingDomains"))
+        types = policy["NSPrivacyCollectedDataTypes"]
+        names = {item["NSPrivacyCollectedDataType"] for item in types}
+        self.assertEqual(len(types), len(names))
+        self.assertEqual(names, {"NSPrivacyCollectedDataType" + name for name in (
+            "UserID", "EmailAddress", "CustomerSupport", "ProductInteraction", "PerformanceData", "OtherDataTypes",
+        )})
+        for item in types:
+            self.assertIs(item["NSPrivacyCollectedDataTypeTracking"], False)
+            self.assertIs(item["NSPrivacyCollectedDataTypeLinked"], True)
+            self.assertEqual(item["NSPrivacyCollectedDataTypePurposes"],
+                             ["NSPrivacyCollectedDataTypePurposeAppFunctionality"])
+        sign_in = (root / "Features/SignInView.swift").read_text()
+        self.assertIn("requestedScopes = [.email]", sign_in)
+        plans = (root / "Features/PlanView.swift").read_text()
+        self.assertNotIn("https://", plans)
+        self.assertNotIn("Billing period", plans)
+        self.assertIn("mailto:support@nasrinai.com", plans)
+
+    def test_help_requires_sign_in_and_explains_clearing_older_device_records(self):
+        documents = json.loads((APPS.parent / "contracts/policies/documents.json").read_text())
+        help_topics = {item["heading"]: item["body"] for item in documents["support"]["sections"]}
+        for heading in ["Where is my draft?", "How can I export or remove data?", "How do I schedule a reminder?"]:
+            self.assertIn("Apple", help_topics[heading])
+        self.assertIn("Sign in", help_topics["Where do I start?"])
+        self.assertIn("sign in", help_topics["How do I use a template?"])
+        self.assertNotIn("local mode", str(documents).lower())
+        self.assertIn("Clear previous local data", str(documents["delete-account"]))
+        self.assertIn("sign in", str(documents["terms-of-service"]).lower())
+        self.assertIn("sign in", str(documents["privacy-policy"]).lower())
+        self.assertIn("Privacy & security", help_topics["How can I export or remove data?"])
+        for name in ["terms-of-service", "privacy-policy", "retention"]:
+            self.assertEqual(documents[name]["status"], "review-draft")
+        self.assertIn("Android", help_topics["How do I sign in?"])
+
+    def test_native_public_readers_and_lock_are_covered(self):
+        apple = APPS / "apple"
+        for feature in ["WelcomeView", "SignInView"]:
+            screen = (apple / f"Vayad/Features/{feature}.swift").read_text()
+            self.assertGreater(screen.count(".sheet("), 0)
+            self.assertEqual(screen.count(".modifier(AppLockPrivacyCover())"), screen.count(".sheet("))
+        spec = (apple / "project.yml").read_text()
+        self.assertIn("type: bundle.ui-testing", spec)
+        self.assertIn("targets: [VayadTests, VayadPublicTests]", spec)
+        source = (apple / "VayadPublicTests/ReaderTests.swift").read_text()
+        for screen in ["Privacy Policy", "Help Center", "Unlock Vayad"]:
+            self.assertIn(screen, source)
+        self.assertNotIn("typeText(", source)
+
+    def test_export_only_the_named_reader_screens_from_the_public_test(self):
+        script = APPS / "apple/scripts/reader_screens.py"
+        spec = importlib.util.spec_from_file_location("reader", script)
+        reader = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(reader)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / "attachments"
+            folder.mkdir()
+            captures = []
+            for name in ("privacy", "help", "debug"):
+                source = folder / (name + ".png")
+                source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
+                captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
+                                 "exportedFileName": source.name})
+            manifest = [{"testIdentifier": "ReaderTests/testPublicDocumentsAndReturnToApp()",
+                         "attachments": captures},
+                        {"testIdentifier": "AnotherTest", "attachments": captures}]
+            (folder / "manifest.json").write_text(json.dumps(manifest))
+            reader.collect(folder, "iphone")
+            self.assertEqual({f.name for f in root.glob("*.png")}, {"iphone-privacy.png", "iphone-help.png"})
+            captures[0]["exportedFileName"] = "../iphone-privacy.png"
+            (folder / "manifest.json").write_text(json.dumps(manifest))
+            with self.assertRaises(ValueError):
+                reader.collect(folder, "ipad")
+
+    def test_mobile_checks_cannot_publish_or_sign_a_release(self):
+        workflow = (APPS.parent / ".github/workflows/mobile-verification.yml").read_text()
+        self.assertIn("  pull_request:", workflow)
+        for forbidden in ("pull_request_target", "workflow_dispatch", "secrets.", "id-token:", "push:", "self-hosted", "xlarge"):
+            self.assertNotIn(forbidden, workflow)
+        jobs = re.findall(r"^    runs-on: (\S+)", workflow, re.MULTILINE)
+        self.assertEqual(set(jobs), {"ubuntu-24.04", "xcode-27"})
+        self.assertEqual(len(jobs), workflow.count("if: github.event.repository.private == false"))
+        self.assertEqual(len(jobs), workflow.count("persist-credentials: false"))
+        self.assertIn("permissions:\n  contents: read", workflow)
+        uses = re.findall(r"uses: ([^\s]+)", workflow)
+        self.assertTrue(uses)
+        for action in uses:
+            self.assertRegex(action, r"^(?:actions|astral-sh)/[\w-]+@[a-f0-9]{40}$")
+        self.assertNotIn(".aab", workflow)
+        self.assertNotIn(".apk", workflow)
+        self.assertNotIn(".ipa", workflow)
+        self.assertNotRegex((APPS.parent / "codemagic.yaml").read_text(), r"(?m)^\s*(?:triggering|publishing):")
+        self.assertIn("CODE_SIGNING_ALLOWED=NO", (APPS / "apple/scripts/verify-simulators.sh").read_text())
+        self.assertIn("apps/android/scripts/verify.sh", workflow)
+
+    def test_mobile_builders_match_the_selected_sdks(self):
+        workflow = (APPS.parent / ".github/workflows/mobile-verification.yml").read_text()
+        self.assertIn("/Applications/Xcode_27.2.app/Contents/Developer", workflow)
+        self.assertIn("iphoneos --show-sdk-version", workflow)
+        self.assertIn("xcode: '27.2'", (APPS.parent / "codemagic.yaml").read_text())
+        self.assertIn("cmdline-tools/latest/bin", workflow)
+        self.assertIn("android-37.2", workflow)
+        self.assertIn("build-tools;37.0.0", workflow)
+        android = APPS / "android/android"
+        self.assertIn("com.android.tools.build:gradle:9.5.3", (android / "build.gradle").read_text())
+        wrapper = (android / "gradle/wrapper/gradle-wrapper.properties").read_text()
+        self.assertIn("gradle-9.9.4-bin.zip", wrapper)
+        self.assertRegex(wrapper, r"distributionSha256Sum=[0-9a-f]{64}")

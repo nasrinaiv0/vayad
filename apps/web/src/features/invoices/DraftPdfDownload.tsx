@@ -2,10 +2,11 @@ import {useEffect, useRef, useState} from 'react';
 import {Download} from 'lucide-react';
 import {FoxChase} from '../../components/ui/FoxChase';
 import {Icon} from '../../components/ui/primitives';
-import {ApiError} from '../../lib/api';
-import {catalogTemplateFromReference} from '../../lib/catalogTemplate';
+import {ApiError, checkSessionResponse} from '../../lib/api';
+import {catalogTemplateFromReference, STANDARD_ID} from '../../lib/catalogTemplate';
 import {contentFor} from '../../lib/cloudDrafts';
-import type {Draft} from '../../lib/draft';
+import {useDeviceRecords} from '../../lib/deviceRecords';
+import {exceedsSavedPriceLimit, type Draft} from '../../lib/draft';
 import {assertPersonalSession} from '../../lib/personalRecords';
 import type {SnapshotFields} from '../../lib/snapshotFields';
 
@@ -20,7 +21,9 @@ function androidPDF(): AndroidPDF | undefined {
   return typeof plugin?.choose === 'function' && typeof plugin.save === 'function' ? plugin : undefined;
 }
 
-async function saveAndroidPdf(bridge:AndroidPDF, file:Blob, owner:string, signal:AbortSignal) {
+type Verify = () => Promise<string>;
+
+async function saveAndroidPdf(bridge:AndroidPDF, file:Blob, signal:AbortSignal, verify:Verify) {
   if (file.size > 12 * 1024 * 1024) throw new ApiError('PDF too large',413);
   // No invoice bytes in the picker call or in Android's saved activity state.
   const {ticket,cancelled} = await bridge.choose();
@@ -33,7 +36,7 @@ async function saveAndroidPdf(bridge:AndroidPDF, file:Blob, owner:string, signal
     reader.onerror=()=>reject(reader.error);
     reader.readAsDataURL(file);
   });
-  await assertPersonalSession(owner,signal);
+  await verify();
   await bridge.save({ticket,base64});
   return true;
 }
@@ -49,13 +52,14 @@ function downloadFailure(error: unknown): string {
 }
 
 /** The PDF endpoint renders the same canonical content as a save, without storing a revision. */
-async function exportDraftPdf(owner: string, path: string, draft: Draft, fields: SnapshotFields, signal: AbortSignal) {
-  const token = await assertPersonalSession(owner, signal);
+async function exportDraftPdf(path: string, draft: Draft, fields: SnapshotFields, signal: AbortSignal, verify:Verify) {
+  const token = await verify();
   const response = await fetch(path, {
-    method: 'POST', signal, cache: 'no-store', mode: 'same-origin', redirect: 'error',
+    method: 'POST', signal, cache: 'no-store', mode: 'same-origin', redirect: 'error', credentials: 'omit',
     headers: {Authorization: 'Bearer ' + token, 'X-Vayad-Workspace': 'personal', 'Content-Type': 'application/json', Accept: 'application/pdf'},
     body: JSON.stringify(contentFor(draft, fields)),
   });
+  checkSessionResponse(response, token, signal);
   if (response.status !== 200 || response.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/pdf') {
     throw new ApiError('PDF unavailable', response.status);
   }
@@ -63,8 +67,7 @@ async function exportDraftPdf(owner: string, path: string, draft: Draft, fields:
   if (await file.slice(0, 5).text() !== '%PDF-' || !(await file.slice(-1024).text()).trimEnd().endsWith('%%EOF')) {
     throw new ApiError('Incomplete PDF', 502);
   }
-  await assertPersonalSession(owner, signal);
-  signal.throwIfAborted();
+  await verify();
   return file;
 }
 
@@ -81,6 +84,7 @@ function browserDownload(file:Blob) {
 }
 
 export function DraftPdfDownload({owner, draft, fields, primary = false}: {owner: string; draft: Draft; fields: SnapshotFields; primary?: boolean}) {
+  const {assertCurrent} = useDeviceRecords();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<'saved' | 'started' | null>(null);
@@ -90,7 +94,7 @@ export function DraftPdfDownload({owner, draft, fields, primary = false}: {owner
   const template = catalogTemplateFromReference(presentation?.catalog_template);
   const native = androidPDF();
   const unavailable = 'Capacitor' in window ? !native : !('download' in HTMLAnchorElement.prototype);
-  if (unavailable || presentation?.design ||
+  if (unavailable || exceedsSavedPriceLimit(draft) || presentation?.design ||
       (presentation?.catalog_template && !template)) return null;
 
   async function download() {
@@ -102,11 +106,17 @@ export function DraftPdfDownload({owner, draft, fields, primary = false}: {owner
     setError('');
     setResult(null);
     try {
-      const path = '/api/v1/templates/' + (template?.id ?? 'VAY-001') + '/draft.pdf?orientation=' + (template?.orientation ?? 'portrait');
-      const file = await exportDraftPdf(owner, path, draft, fields, controller.signal);
+      const path = '/api/v1/templates/' + (template?.id ?? STANDARD_ID) + '/draft.pdf?orientation=' + (template?.orientation ?? 'portrait');
+      // Keep the initiating version through generation and the system picker.
+      const verify = async () => {
+        const token = await assertPersonalSession(owner,controller.signal);
+        assertCurrent();
+        return token;
+      };
+      const file = await exportDraftPdf(path, draft, fields, controller.signal, verify);
       window.clearTimeout(timer);
       if (native) {
-        if (await saveAndroidPdf(native,file,owner,controller.signal)) setResult('saved');
+        if (await saveAndroidPdf(native,file,controller.signal,verify)) setResult('saved');
       } else {
         browserDownload(file);
         // Browsers confirm the handoff to Downloads, not the user's final file selection.

@@ -6,6 +6,22 @@ import org.junit.Test;
 
 public class ApiOriginTest {
     @Test
+    public void onlyExactFirstPartyDocumentsUsePackagedHtml() {
+        for (String page : new String[]{"terms", "privacy", "retention", "support", "delete-account"}) {
+            org.junit.Assert.assertEquals("public/" + page + "/index.html",
+                ApiOrigin.document("https://vayad.nasrinai.com/" + page + "/?locale=en#section-1"));
+            org.junit.Assert.assertEquals("public/" + page + "/index.html",
+                ApiOrigin.document("https://vayad.nasrinai.com/" + page));
+        }
+        for (String invalid : new String[]{"https://other.test/privacy", "https://vayad.nasrinai.com/%70rivacy",
+                "https://vayad.nasrinai.com/terms/../privacy", "https://vayad.nasrinai.com/api/v1/terms",
+                "http://vayad.nasrinai.com/privacy", "https://user@vayad.nasrinai.com/privacy",
+                "https://vayad.nasrinai.com:8443/privacy", "https://vayad.nasrinai.com/privacy.html"}) {
+            org.junit.Assert.assertNull(ApiOrigin.document(invalid));
+        }
+    }
+
+    @Test
     public void onlyApprovedApiRequestsUseNetwork() {
         assertTrue(ApiOrigin.isApiRequest("https://vayad.nasrinai.com/api/v1/draft/quote"));
         assertTrue(ApiOrigin.isApiRequest("https://vayad.nasrinai.com:443/api/v1/personal/records/drafts?after=value"));

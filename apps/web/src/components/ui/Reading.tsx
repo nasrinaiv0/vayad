@@ -1,4 +1,5 @@
 import {Fragment} from 'react';
+import {BrandMark} from './BrandMark';
 import documents from '../../../../../contracts/policies/documents.json';
 
 export {documents};
@@ -12,7 +13,7 @@ export function ReadingTitle({title, help = false}: {title: string; help?: boole
       <span className="reader-note">{help ? 'Quick answers about drafts, reminders and your data.' : 'Draft for review'}</span>
     </div>
     {!help && <span className="reader-brand" aria-hidden="true">
-      <img alt="" src="/vayad-dispatch.svg" width={29} height={29}/>Vayad
+      <BrandMark size={34}/>Vayad
     </span>}
   </div>;
 }

@@ -7,7 +7,7 @@ import type {User} from '@supabase/supabase-js';
 import {CloudUpload, FileSpreadsheet, FileText, Pencil, Plus, Printer, Share2, Trash} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, PageHeader} from '../../components/ui/primitives';
-import {addDays, importRoom, isBlankDraftLine, priceAtCurrencyPrecision, termsLabel, useDraft, useDraftTotals, type Draft, type DraftLine, type TotalsState} from '../../lib/draft';
+import {addDays, draftNumber, exceedsSavedPriceLimit, importRoom, isBlankDraftLine, priceAtCurrencyPrecision, termsLabel, useDraft, useDraftTotals, type Draft, type DraftLine, type TotalsState} from '../../lib/draft';
 import {formatDate, formatDecimal, symbolFor} from '../../lib/format';
 import {currencies, currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {ApiError} from '../../lib/api';
@@ -18,7 +18,7 @@ import {useWorkspaceData} from '../../lib/workspace';
 import {DraftFields} from './DraftFields';
 import {DraftPdfDownload} from './DraftPdfDownload';
 import {privateStorageConfigured, saveDraft} from '../account/privateWorkspace';
-import {printDocument, ShareDialog} from '../share/ShareDialog';
+import {useDocumentPrint, ShareDialog} from '../share/ShareDialog';
 import {useToast} from '../../components/ui/Toast';
 import {type PaperLine} from './InvoicePaper';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
@@ -38,8 +38,18 @@ export function estimateText(draft: Draft, totals: TotalsState): string {
   return ['Vayad draft estimate', draft.clientName ? 'Bill to: ' + draft.clientName : '',
     draft.snapshot?.sender?.name ? 'From: ' + draft.snapshot.sender.name : '',
     draft.snapshot?.reference ? 'Reference: ' + draft.snapshot.reference : '',
-    ...draft.lines.map((line, i) => `Item ${i + 1}: ${line.description || 'Item ' + (i + 1)} — ${line.quantity} × ${draft.currency} ${line.unit_price}` +
-      (ready ? ` = ${draft.currency} ${ready.lines[i]?.total ?? ''}` : '')),
+    ...draft.lines.map((line, i) => {
+      const result = ready?.lines[i];
+      const quantity = line.quantity + (line.unit ? ' ' + line.unit : '');
+      const detail = ['Item ' + (i + 1) + (line.description ? ' · ' + line.description : ''),
+        quantity + ' × ' + draft.currency + ' ' + line.unit_price];
+      if (result) {
+        if (!/^0(\.0+)?$/.test(result.discount)) detail.push('Discount ' + draft.currency + ' ' + result.discount);
+        detail.push((line.tax_inclusive ? 'Included tax ' : 'Tax ') + draft.currency + ' ' + result.tax);
+        detail.push('Line total ' + draft.currency + ' ' + result.total);
+      }
+      return detail.join(' · ');
+    }),
     draft.notes,
     ...(draft.snapshot?.custom_fields ? Object.entries(draft.snapshot.custom_fields).map(([name, value]) => name + ': ' + value) : []),
     ready ? `Draft total: ${draft.currency} ${ready.total}` : 'Total not calculated',
@@ -60,13 +70,12 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const {draft, addLine, importLines, replace, saveState, draftLogo} = useDraft();
   const premium = usePremiumDesigns();
   const paid = useSubscription();
-  const {local} = useWorkspaceData();
   const toast = useToast();
   const [importing, setImporting] = useState(false);
   const {capabilities} = useWorkspaceData();
   const {state: profileState} = useProfile();
   const profile = personalBranding && profileState.status === 'ready' ? profileState.profile : null;
-  const template = catalogTemplateFor(draft);
+  const {template,locked} = catalogTemplateFor(draft,paid);
   const baseFields: SnapshotFields = draft.snapshot ?? {
     sender: {...emptyParty, name: profile?.name || sellerName, address: profile?.address ?? '',
       email: profile?.email ?? '', phone: profile?.phone ?? '', tax_id: profile?.taxId ?? '', website: profile?.website ?? ''},
@@ -77,10 +86,11 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
       profile.accountNumber && 'Account no.: ' + profile.accountNumber,
     ].filter(Boolean).join('\n') || null : null,
   };
-  // A premium design is shown, saved and exported only on a plan that includes it; the service refuses
-  // it otherwise, so a design captured earlier in a saved snapshot is dropped here rather than rejected.
-  const sourceFields: SnapshotFields = !premium && baseFields.presentation?.design
-    ? {...baseFields, presentation: {...baseFields.presentation, design: null}} : baseFields;
+  // Apply the current plan to this review and download. Keep the original
+  // snapshot intact so a later upgrade can recover its design.
+  const presentation = baseFields.presentation;
+  const sourceFields: SnapshotFields = presentation && (locked || (!premium && presentation.design))
+    ? {...baseFields, presentation: {...presentation, design: null, catalog_template: null}} : baseFields;
   const fields: SnapshotFields = template ? {...sourceFields, presentation: {
     sender_label: sellerName, tagline: '', ...sourceFields.presentation, design: null,
     catalog_template: {id: template.id, orientation: template.orientation},
@@ -97,7 +107,6 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const money = (value: string | undefined) => value === undefined ? '—' : formatDecimal(draft.currency, value);
   const editingIndex = draft.lines.findIndex(l => l.id === editing);
   const inclusive = draft.lines.some(line => line.tax_inclusive);
-  const zeroTax = ready ? /^0(\.0+)?$/.test(ready.tax_total) : false;
 
   function add() {
     setEditing(addLine());
@@ -111,6 +120,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     {draft.legacy && <p className="card panel-card">This older record contains only the currency, quantities and prices. Review and complete its missing details before saving a new draft.</p>}
     <div className="editor-grid">
       <div className="editor-form">
+        {locked && <p className="field-hint">Standard replaces the previous design for this Free download. Your original draft stays intact.</p>}
         {template && <p className="field-hint">{template.name} · {template.orientation === 'portrait' ? 'Portrait' : 'Landscape'}</p>}
         <button type="button" className="card bill-to" onClick={() => setDetails(true)}>
           {/* The accessible name is the visible text (WCAG 2.5.3), introduced as "Invoice details". */}
@@ -161,8 +171,8 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
             <div><dt>{inclusive ? 'Quoted subtotal' : 'Subtotal'}</dt><dd>{money(ready?.subtotal)}</dd></div>
             {ready && !/^0(\.0+)?$/.test(ready.discount_total) && <div><dt>Discounts</dt><dd>−{money(ready.discount_total)}</dd></div>}
             {inclusive && <div><dt>Subtotal before tax</dt><dd>{money(ready?.taxable_total)}</dd></div>}
-            <div><dt>{inclusive ? 'Tax (included where marked)' : 'Tax'}</dt><dd className={zeroTax ? 'tone-warning' : undefined}>{ready ? (zeroTax ? 'Not configured' : money(ready.tax_total)) : '—'}</dd></div>
-            <div className="summary-total"><dt>{local ? 'Local estimate' : 'Draft total'}</dt><dd data-testid="quote-total" aria-live="polite">{ready ? money(ready.total) : totals.status === 'loading' ? 'Calculating…' : 'Not calculated'}</dd></div>
+            <div><dt>{inclusive ? 'Tax (included where marked)' : 'Tax'}</dt><dd>{ready ? money(ready.tax_total) : '—'}</dd></div>
+            <div className="summary-total"><dt>Draft total</dt><dd data-testid="quote-total" aria-live="polite">{ready ? money(ready.total) : totals.status === 'loading' ? 'Calculating…' : 'Not calculated'}</dd></div>
           </dl>
           {totals.status === 'invalid' && <p role="alert" className="inline-error">{totals.message}</p>}
           {totals.status === 'error' && <p role="alert" className="inline-error">{totals.message} <button type="button" className="link-button" onClick={retry}>Retry</button></p>}
@@ -170,10 +180,10 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
         {/* Follow-up scheduling works for every draft; the label names the design the invoice uses. */}
         {paid && <InvoiceSchedule draft={draft} due={due} templateName={template?.name ?? fields.presentation?.design?.name ?? 'Standard design'}
           {...(savedSource ? {onRecurring: () => onRecurring(savedSource)} : {})}/>}
-        <button type="button" className="button primary block" disabled={!ready} onClick={() => setReview(true)}>{local ? 'Review draft' : 'Review & finalize'}</button>
+        <button type="button" className="button primary block" disabled={!ready} onClick={() => setReview(true)}>Review &amp; finalize</button>
         {paid && user && draft.cloud && capabilities?.draft_privacy_configured === true && !ready &&
           <button type="button" className="button secondary block" onClick={() => setReview(true)}>Manage saved draft</button>}
-        <p className="fine-print">{local ? 'Local estimate. Anyone using this browser can open this draft.' : 'Draft estimate only. Vayad calculates totals online.'}</p>
+        <p className="fine-print">Draft estimate only. Vayad calculates totals online.</p>
       </div>
 
       <aside className="editor-preview desk-only-block" aria-label="Live preview">
@@ -193,7 +203,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
       legacyEnabled={paid && capabilities !== null && capabilities.complete_drafts_configured !== true}
       privacyEnabled={paid && capabilities?.draft_privacy_configured === true}
       onShare={() => { setReview(false); setShare(true); }}/>
-    {paid && <ShareDialog open={share} onClose={() => setShare(false)} fileName="draft-estimate" subtitle={(draft.clientName || 'No client') + ' · Draft estimate'}
+    {paid && <ShareDialog documentVersion={draft} open={share} onClose={() => setShare(false)} fileName="draft-estimate" subtitle={(draft.clientName || 'No client') + ' · Draft estimate'}
       subject="Draft estimate" text={estimateText(draft, totals)}
       draftDownload={user && ready && !draft.legacy && <DraftPdfDownload owner={user.id} draft={draft} fields={fields}/>}/>}
   </section>;
@@ -257,23 +267,25 @@ function LineDialog({index, onClose, total, totals}: {index: number; onClose: ()
     <div className="form-stack">
       <label className="field"><span className="field-label">Description</span><input aria-label={'Description ' + n} value={line.description} maxLength={200} placeholder="What did you provide?" onChange={e => change({description: e.target.value})}/></label>
       <div className="field-row two">
-        <label className="field"><span className="field-label">Quantity</span><input aria-label={'Quantity ' + n} inputMode="decimal" maxLength={10} value={line.quantity} onChange={e => change({quantity: e.target.value})}/></label>
+        <label className="field"><span className="field-label">Quantity</span><input aria-label={'Quantity ' + n} inputMode="decimal" value={line.quantity} onChange={e => change({quantity: draftNumber(e.target.value)})}/></label>
         <label className="field"><span className="field-label">Unit</span><input aria-label={'Unit ' + n} maxLength={16} placeholder="hr, pc, day" value={line.unit} onChange={e => change({unit: e.target.value})}/></label>
       </div>
-      <label className="field"><span className="field-label">Unit price ({draft.currency})</span><input aria-label={'Unit price ' + n} inputMode="decimal" maxLength={12} value={line.unit_price} onChange={e => change({unit_price: e.target.value})}/></label>
+      <label className="field"><span className="field-label">Unit price ({draft.currency})</span><input aria-label={'Unit price ' + n} inputMode="decimal" value={line.unit_price} onChange={e => change({unit_price: draftNumber(e.target.value)})}/></label>
       <div className="field-row two">
-        <label className="field"><span className="field-label">Discount %</span><input aria-label={'Discount % ' + n} inputMode="decimal" maxLength={6} value={line.discount_percent} onChange={e => change({discount_percent: e.target.value})}/></label>
-        <label className="field"><span className="field-label">Tax %</span><input aria-label={'Tax % ' + n} inputMode="decimal" maxLength={6} value={line.tax_percent} onChange={e => change({tax_percent: e.target.value})}/></label>
+        <label className="field"><span className="field-label">Discount %</span><input aria-label={'Discount % ' + n} inputMode="decimal" value={line.discount_percent} onChange={e => change({discount_percent: draftNumber(e.target.value)})}/></label>
+        <label className="field"><span className="field-label">Tax %</span><input aria-label={'Tax % ' + n} inputMode="decimal" value={line.tax_percent} onChange={e => change({tax_percent: draftNumber(e.target.value)})}/></label>
       </div>
       <details className="draft-extra">
         <summary>Fixed discount and inclusive tax</summary>
         <div className="form-stack">
           <label className="field"><span className="field-label">Fixed discount ({draft.currency})</span>
-            <input inputMode="decimal" maxLength={12} value={line.discount_amount ?? ''} onChange={e => change({discount_amount: e.target.value})}/>
+            <input inputMode="decimal" value={line.discount_amount ?? ''} onChange={e => change({discount_amount: draftNumber(e.target.value)})}/>
           </label>
           <label><input type="checkbox" checked={line.tax_inclusive === true} onChange={e => change({tax_inclusive: e.target.checked})}/> Price includes tax</label>
         </div>
       </details>
+      {[line.quantity, line.unit_price, line.discount_percent, line.tax_percent, line.discount_amount].includes('…') &&
+        <p className="field-hint" role="alert">Number too long. Replace the … with a shorter number.</p>}
       <div className="line-total-row" aria-live="polite"><span>Line total</span><strong className="amount">{total !== undefined ? formatDecimal(draft.currency, total) : totals.status === 'loading' ? 'Calculating…' : '—'}</strong></div>
       {totals.status === 'invalid' && <p role="alert" className="inline-error">{totals.message}</p>}
     </div>
@@ -310,8 +322,8 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
   fields: SnapshotFields; completeEnabled: boolean; legacyEnabled: boolean; privacyEnabled: boolean;
 }) {
   const {remember, replace, forgetCurrentDraft} = useDraft();
+  const printDocument = useDocumentPrint(draft);
   const paid = useSubscription();
-  const {local} = useWorkspaceData();
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -326,6 +338,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
   const operation = useRef<AbortController | null>(null);
   useEffect(() => () => operation.current?.abort(), [user?.id]);
   const ready = totals.status === 'ready' ? totals.totals : null;
+  const aboveLimit = exceedsSavedPriceLimit(draft);
   const legacySave = legacyEnabled && !draft.cloud && !draft.pendingSave && isLegacyCurrency(draft.currency);
   const inclusive = draft.lines.some(line => line.tax_inclusive);
   const cancelConfirmation = useRef<HTMLButtonElement>(null);
@@ -418,18 +431,18 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
     </Dialog>;
   }
   return <Dialog open={open} onClose={close} title="Review draft" busy={saving} size="lg"
-    description={local ? 'Local draft only. Sign-in is required for PDF downloads.' : paid ? "Review this estimate before sharing or saving it. Numbered invoice issuance is unavailable." : "Review the draft before downloading. Numbered invoice issuance is unavailable."}>
+    description={paid ? "Review this estimate before sharing or saving it. Numbered invoice issuance is unavailable." : "Review the draft before downloading. Numbered invoice issuance is unavailable."}>
     {revisionNotice && <p tabIndex={-1} ref={notice} role="status" className="field-hint">{revisionNotice}</p>}
     <DesignedPaper source={draft} fields={fields} branded={branded} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency} issueDate={draft.issueDate}
       dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
       beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
+    {aboveLimit && <p role="status" className="field-hint">Cloud saves and draft PDFs require unit prices below 10,000,000. Your estimate still shows the full amount.</p>}
     <div className="button-row stretch">
-      {local && <button type="button" className="button primary" onClick={close}>Done</button>}
       {!paid && user && ready && <DraftPdfDownload primary owner={user.id} draft={draft} fields={fields}/>}
       {paid && <button type="button" className="button primary" disabled={saving || !ready} onClick={onShare}><Icon as={Share2} size={18}/>Share estimate</button>}
-      {paid && <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => { close(); window.setTimeout(() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate'), 50); }}><Icon as={Printer} size={18}/>Print estimate</button>}
+      {paid && <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate', close)}><Icon as={Printer} size={18}/>Print estimate</button>}
       {user && privateStorageConfigured && (completeEnabled || legacySave) && <button type="button" className="button secondary"
-        disabled={saving || saved || !ready || conflict || confirmDelete} onClick={() => void run('save')}>
+        disabled={saving || saved || !ready || aboveLimit || conflict || confirmDelete} onClick={() => void run('save')}>
         <Icon as={CloudUpload} size={18}/>{saved ? 'Saved to workspace' : 'Save private draft'}</button>}
     </div>
     {user && legacySave && <p className="fine-print">This workspace saves only currency, quantities and prices. Your other details stay on this device.</p>}

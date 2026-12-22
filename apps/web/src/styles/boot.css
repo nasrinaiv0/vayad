@@ -1,5 +1,12 @@
 /* Loaded before the application bundle. Match the app's adaptive canvas on first paint. */
 body { margin: 0; }
+/* Available on the first paint, before preferences or the app bundle load. */
+:root { --brand-wing: #000; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --brand-wing: #f6f7fa; }
+}
+:root[data-theme='dark'] { --brand-wing: #f6f7fa; }
+svg.brand-mark { color: var(--brand-wing); flex: none; }
 /* Shared from the first paint through portalled sheets. Keep native scrolling, focus
    reveal and momentum. Older Safari and Android WebView use the width fallback. */
 * { scrollbar-width: none; }

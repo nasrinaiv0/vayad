@@ -1,0 +1,48 @@
+import {createContext, useContext} from 'react';
+import {fixtureWorkspace} from '../utils/supabase/client';
+
+// This random version invalidates outstanding writes. It never authorizes an account.
+// Remove it along with the owner's working records at logout.
+export const versionKey = (owner:string) => 'vayad.record-version.' + owner;
+
+export function openDeviceRecords(owner:string):string {
+  const key = versionKey(owner);
+  const version = localStorage.getItem(key);
+  if (version) return version;
+  // Reserve space now so a reset can replace a fixed-size version at full quota.
+  const initial = crypto.randomUUID();
+  localStorage.setItem(key, initial);
+  return initial;
+}
+
+interface Access {
+  assertCurrent: () => void;
+  invalidate: () => void;
+}
+
+export function deviceAccess(owner:string, version:string, hasCurrentSession:(owner:string)=>boolean, onChange:(version:string)=>void):Access {
+  const key = versionKey(owner);
+  // Read synchronously. A storage event can arrive after a timer, pagehide or file picker.
+  function assertCurrent() {
+    if (!hasCurrentSession(owner) || localStorage.getItem(key) !== version) throw new Error('Device data has changed.');
+  }
+  return {
+    assertCurrent,
+    invalidate() {
+      assertCurrent();
+      const next = crypto.randomUUID();
+      localStorage.setItem(key, next);
+      onChange(next);
+    },
+  };
+}
+
+export const DeviceRecordContext = createContext<Access | null>(null);
+const fixtureAccess = {assertCurrent() {}, invalidate() {}};
+
+export function useDeviceRecords() {
+  const access = useContext(DeviceRecordContext);
+  if (fixtureWorkspace) return fixtureAccess;
+  if (!access) throw new Error('No device access.');
+  return access;
+}

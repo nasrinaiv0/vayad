@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The native client can browse the public catalog. Applying a design needs a verified session.
+/// The public catalog can only hand off to sign-in. The account workspace owns editing.
 struct TemplatesView: View {
     let onOpenDraft: () -> Void
     @Environment(NativeAccount.self) private var account
@@ -112,9 +112,11 @@ struct TemplatesView: View {
                 Text(template.tier == "free" ? "Included" : "Premium preview")
                     .font(.subheadline).foregroundStyle(.secondary)
                 if template.tier == "free" {
-                    Text("Continue with your current draft.")
+                    Text(account.grant == nil ? "Sign in before you create a draft." : "Continue with your current draft.")
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Open invoice draft", systemImage: "square.and.pencil", action: onOpenDraft)
+                    Button(account.grant == nil ? "Sign in to use Standard" : "Open invoice draft",
+                           systemImage: account.grant == nil ? "person.crop.circle" : "square.and.pencil",
+                           action: onOpenDraft)
                         .buttonStyle(VayadActionStyle(primary: true))
                 } else {
                     if account.premium {

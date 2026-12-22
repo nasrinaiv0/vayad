@@ -75,3 +75,9 @@
 .skel-designs { list-style: none; }
 .skel-design { display: grid; gap: 8px; }
 .skel-design > .bone:first-child { aspect-ratio: 210 / 297; height: auto; }
+
+.public-designs { max-width: 980px; margin-inline: auto; padding-top: max(12px, env(safe-area-inset-top)); }
+.public-designs-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.public-designs-actions > button { min-height: 44px; }
+.public-designs-back { display: inline-flex; align-items: center; gap: 3px; background: none; border: 0; padding: 0; color: var(--text); font-weight: 680; }
+.public-designs-back svg { color: var(--accent-text); }

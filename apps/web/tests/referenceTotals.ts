@@ -1,4 +1,4 @@
-import type {draftPayload, Totals} from './draft';
+import type {draftPayload, Totals} from '../src/lib/draft';
 
 type Input = ReturnType<typeof draftPayload>;
 const quantity = /^(0|[1-9][0-9]{0,5})(\.[0-9]{1,3})?$/;
@@ -15,10 +15,8 @@ function scaled(text:string, rule:RegExp, digits:number):bigint|null {
 // Inputs are nonnegative. Apply half-up rounding at each line boundary, never to a floating-point sum.
 const rounded = (numerator:bigint, denominator:bigint) => (numerator + denominator/2n) / denominator;
 
-/** Display only in the isolated local editor. Never used to save, issue, charge, send or generate a PDF.
- * The Python contract tests exercise every calculation currency against the signed service.
- */
-export function localEstimate({items,currency}:Input, digits:number|null): Totals|null {
+/** Test-only independent integer reference for cross-checking the Python decimal engine. */
+export function referenceTotals({items,currency}:Input, digits:number|null): Totals|null {
   if (digits===null || !Number.isInteger(digits) || digits<0 || digits>4 || !items.length || items.length>100) return null;
   const scale=10n**BigInt(digits);
   const format=(amount:bigint)=>digits===0?String(amount):

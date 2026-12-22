@@ -4,16 +4,25 @@ import UniformTypeIdentifiers
 /// An in-memory PDF is passed directly to the system file exporter. No temporary shared URL.
 struct InvoicePDF: FileDocument {
     static let readableContentTypes: [UTType] = [.pdf]
-    let bytes: Data
+    private let bytes: Data
+    let permit: DraftExportPermit
 
-    init(_ bytes: Data) { self.bytes = bytes }
+    init(_ bytes: Data, permit: DraftExportPermit) {
+        self.bytes = bytes
+        self.permit = permit
+    }
+
     init(configuration: ReadConfiguration) throws {
-        guard let data = configuration.file.regularFileContents else { throw APIError.decoding }
-        self.bytes = data
+        // Export only. An imported document has no active draft or account.
+        throw CocoaError(.fileReadUnsupportedScheme)
+    }
+
+    func checkedFile() throws -> FileWrapper {
+        try permit.whileValid { FileWrapper(regularFileWithContents:bytes) }
     }
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents:bytes)
+        try checkedFile()
     }
 }
 

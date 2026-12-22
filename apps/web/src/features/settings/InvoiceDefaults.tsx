@@ -1,4 +1,3 @@
-import {useWorkspaceData} from '../../lib/workspace';
 import {Toggle} from '../../components/ui/primitives';
 import {usePreferences, type InvoiceRange, type Preferences} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
@@ -13,7 +12,6 @@ function parseTerms(value: string): Preferences['paymentTermsDays'] {
 
 /** Everything a new invoice starts from, in one place. Server-side rules stay on the server. */
 export function InvoiceDefaults({demoActive, onOpen}: {demoActive:boolean; onOpen: (route: Route) => void}) {
-  const {local}=useWorkspaceData();
   const [prefs, setPref] = usePreferences();
   const paid = useSubscription();
   const {state} = useProfile();
@@ -31,9 +29,9 @@ export function InvoiceDefaults({demoActive, onOpen}: {demoActive:boolean; onOpe
       <Choice<string> label="Default payment terms" value={String(prefs.paymentTermsDays)} onChange={v => setPref('paymentTermsDays', parseTerms(v))}
         options={[{value: '7', label: '7 days'}, {value: '14', label: '14 days'}, {value: '30', label: '30 days'}, {value: '60', label: '60 days'}]} note="Applied to new drafts."/>
     </Block>
-    {!local && <Block anchor="numbering" title="Invoice numbering">
+    <Block anchor="numbering" title="Invoice numbering">
       <p className="card panel-card">Drafts have no official number. Vayad can’t issue tax invoices.</p>
-    </Block>}
+    </Block>
     <Block anchor="tax" title="Tax & discounts">
       <Info rows={[['Discount per item', 'Amount or percentage'], ['Tax per item', 'Included or added'], ['Rounding', 'Half up per line, in the invoice currency']]}
         note="Check local tax rules before using an estimate. Vayad doesn’t file or verify taxes."/>

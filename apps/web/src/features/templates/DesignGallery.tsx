@@ -1,14 +1,15 @@
-import {useWorkspaceData} from '../../lib/workspace';
+import {emptyProfile, useProfile} from '../../lib/profile';
+import {navigate} from '../../lib/router';
+import {previewContent} from '../onboarding/preview';
 import {useState} from 'react';
-import {Crown} from 'lucide-react';
+import {ChevronLeft, Crown} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, ErrorState, Icon, PageHeader} from '../../components/ui/primitives';
 import {DesignsSkeleton} from '../../components/ui/Skeletons';
 import {useToast} from '../../components/ui/Toast';
 import {usePremiumDesigns} from '../../lib/entitlement';
-import {useProfile} from '../../lib/profile';
 import {useDesignPreview, useDesignCollection} from '../design/collection';
-import {PremiumInvoice} from '../design/PremiumInvoice';
+import {PremiumInvoice, type PremiumContent} from '../design/PremiumInvoice';
 import type {TemplateSpec} from '../design/spec';
 import {InvoicePaper} from '../invoices/InvoicePaper';
 import './designGallery.css';
@@ -20,8 +21,7 @@ function PremiumSeal() {
 }
 
 /** The standard preview is empty until the account supplies invoice content. */
-function StandardPreview() {
-  const preview = useDesignPreview();
+function StandardPreview({preview}: {preview:PremiumContent}) {
   return <InvoicePaper number="" status="Preview" seller={preview.seller.name} client={preview.client} currency=""
     issueDate={null} dueDate={null} draft={false} subtotal={null} discount={null} tax={null} total={null}
     lines={[{description:'Your items', detail:'', amount:''}]}/>;
@@ -33,28 +33,50 @@ function StandardPreview() {
  */
 export function DesignGallery({onNewInvoice, onUnlock, onSetup}: {onNewInvoice: () => void; onUnlock: () => void; onSetup: () => void}) {
   const premium = usePremiumDesigns();
-  const {local} = useWorkspaceData();
-  const [attempt, setAttempt] = useState(0);
   const preview = useDesignPreview();
-  const collection = useDesignCollection(attempt);
-  const [selected, setSelected] = useState<Selected | null>(null);
   const {state: profile, save} = useProfile();
   const toast = useToast();
-  const count = collection.status === 'ready' ? collection.designs.length : 0;
 
   async function apply(design: TemplateSpec) {
     if (!premium) return;
-    // A design belongs to the business profile; without one, set the profile up first.
-    if (profile.status !== 'ready' || !profile.profile) { setSelected(null); onSetup(); return; }
+    if (profile.status !== 'ready' || !profile.profile) { onSetup(); return; }
     const result = await save({...profile.profile, design});
     toast(result === 'saved' ? `${design.name} is now your invoice design` : `${design.name} saved on this device`, 'success');
-    setSelected(null);
   }
 
+  return <Gallery preview={preview} onNewInvoice={onNewInvoice} onUnlock={onUnlock} apply={premium ? apply : null}/>;
+}
+
+/** Previewing designs never mounts the editor or reads saved business details. */
+export function PublicTemplates() {
+  const signIn = () => navigate({view:'signin'});
+  const preview = previewContent({...emptyProfile('personal'),name:'Your business'}, null);
+  return <main className="content full-screen">
+    <div className="view public-designs">
+      <div className="public-designs-actions">
+        <button type="button" className="public-designs-back" aria-label="Back to Vayad"
+          onClick={() => navigate({view:'start'}, {replace:true})}><Icon as={ChevronLeft} size={24}/>Vayad</button>
+        <button type="button" className="button secondary small" onClick={signIn}>Sign in</button>
+      </div>
+      <Gallery preview={preview} onNewInvoice={signIn} onUnlock={signIn} apply={null} previewOnly/>
+    </div>
+  </main>;
+}
+
+function Gallery({preview,onNewInvoice,onUnlock,apply,previewOnly = false}: {
+  preview:PremiumContent; onNewInvoice:()=>void; onUnlock:()=>void;
+  apply:((design:TemplateSpec)=>Promise<void>) | null; previewOnly?:boolean;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const collection = useDesignCollection(attempt);
+  const [selected, setSelected] = useState<Selected | null>(null);
+  const count = collection.status === 'ready' ? collection.designs.length : 0;
+  const premium = apply !== null;
+
   return <section className="designs" aria-labelledby="designs-title">
-    <PageHeader title="Templates" subtitle={local ? 'Use Standard for a local draft.' : count ? `Standard and ${count} premium designs` : 'Invoice designs'}/>
+    <PageHeader title="Templates" subtitle={previewOnly ? 'Preview any design. Sign in to create an invoice.' : count ? `Standard and ${count} premium designs` : 'Invoice designs'}/>
     <h2 id="designs-title" className="visually-hidden">Invoice designs</h2>
-    {!local && !premium && <div className="designs-plan">
+    {!previewOnly && !premium && <div className="designs-plan">
       <PremiumSeal/>
       <p><strong>Every design, with Premium.</strong> <span>Standard is free.</span></p>
       <button type="button" className="button primary small" onClick={onUnlock}>See plans</button>
@@ -63,7 +85,7 @@ export function DesignGallery({onNewInvoice, onUnlock, onSetup}: {onNewInvoice: 
     <ul className="designs-grid" aria-label="Invoice designs">
         <li>
           <button type="button" className="design-tile" onClick={() => setSelected({kind: 'standard'})}>
-            <span className="design-frame is-standard" aria-hidden="true"><StandardPreview/></span>
+            <span className="design-frame is-standard" aria-hidden="true"><StandardPreview preview={preview}/></span>
             <span className="design-meta"><strong>Standard</strong><Badge tone="positive">Included</Badge></span>
           </button>
         </li>
@@ -79,22 +101,22 @@ export function DesignGallery({onNewInvoice, onUnlock, onSetup}: {onNewInvoice: 
     </ul>
     {collection.status === 'loading' && <DesignsSkeleton/>}
     {collection.status === 'unavailable' &&
-      (local ? <div className="designs-retry">
+      (previewOnly ? <div className="designs-retry">
         <p role="status">Premium previews are unavailable.</p>
         <button type="button" className="button secondary" onClick={() => setAttempt(n => n + 1)}>Try again</button>
       </div> : <ErrorState message="Designs couldn’t load. Check your connection and try again." onRetry={() => setAttempt(n => n + 1)}/>)}
-    {!local && <p className="fine-print designs-note">Amounts appear when you add items. Your invoices use your own details.</p>}
+    {!previewOnly && <p className="fine-print designs-note">Amounts appear when you add items. Your invoices use your own details.</p>}
 
     {selected && <Dialog open onClose={() => setSelected(null)} size="lg"
       title={selected.kind === 'standard' ? 'Standard' : selected.design.name}
-      description={selected.kind === 'standard' ? (local ? 'Available in local mode' : 'Included with every account') : premium ? 'Included in your plan' : 'Premium design · unlocks with a plan'}
+      description={selected.kind === 'standard' ? 'Included with every account' : premium ? 'Included in your plan' : 'Premium design · unlocks with a plan'}
       footer={selected.kind === 'standard'
-        ? <button type="button" className="button primary block" onClick={() => { setSelected(null); onNewInvoice(); }}>Create an invoice</button>
+        ? <button type="button" className="button primary block" onClick={() => { setSelected(null); onNewInvoice(); }}>{previewOnly ? 'Sign in to use Standard' : 'Create an invoice'}</button>
         : premium
-          ? <button type="button" className="button primary block" onClick={() => void apply(selected.design)}>Use for my invoices</button>
-          : <button type="button" className="button primary block" onClick={() => { setSelected(null); onUnlock(); }}><Icon as={Crown} size={17}/>Unlock with Premium</button>}>
+          ? <button type="button" className="button primary block" onClick={async () => { await apply(selected.design); setSelected(null); }}>Use for my invoices</button>
+          : <button type="button" className="button primary block" onClick={() => { setSelected(null); onUnlock(); }}><Icon as={Crown} size={17}/>{previewOnly ? 'Sign in to see plans' : 'Unlock with Premium'}</button>}>
       <div className="design-large" data-locked={selected.kind === 'premium' && !premium}>
-        {selected.kind === 'standard' ? <StandardPreview/>
+        {selected.kind === 'standard' ? <StandardPreview preview={preview}/>
           : <PremiumInvoice design={selected.design} content={preview} label={`${selected.design.name} invoice design preview`}/>}
       </div>
     </Dialog>}

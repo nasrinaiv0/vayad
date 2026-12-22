@@ -1,9 +1,10 @@
-import {useEffect, useState} from 'react';
+import {android} from '../../utils/android';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import type {AuthError, Session, User} from '@supabase/supabase-js';
-import {fixtureWorkspace, workspace} from '../../utils/supabase/client';
+import {fixtureWorkspace, sessionRecordPresent, validSession, workspace} from '../../utils/supabase/client';
 import {priceAtCurrencyPrecision, type Draft} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
-import {isObject} from '../../lib/api';
+import {isObject, observeSessionDenial} from '../../lib/api';
 import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {parseSignInReturn, signInFailure, type SignInReturn} from './signInReturn';
 export type {SignInReturn} from './signInReturn';
@@ -21,59 +22,128 @@ function hasSecondFactor(session: Session): boolean {
 
 /** Never mount owner data from a cookie alone. Ignore late checks after logout or account changes. */
 export function useWorkspaceIdentity() {
+  const accepted = useRef<Session | null>(null);
+  const hasCurrentSession = useCallback((owner: string) => validSession(accepted.current, owner), []);
   const [session, setSession] = useState<Session | null>(null);
   const [resolved, setResolved] = useState(workspace === null);
-  const [unavailable, setUnavailable] = useState(false);
+  const [rejection, setRejection] = useState(0);
+  const [unavailable, setUnavailable] = useState<'denied' | 'network' | null>(null);
   useEffect(() => {
     const client = workspace;
     if (!client) return;
     let generation = 0;
-    let verified: Session | null = null;
+    let expiry: number | undefined;
+    let denied: string | undefined;
+    let verifying: string | undefined;
+    const stopObserving = observeSessionDenial(token => {
+      if (fixtureWorkspace || (accepted.current?.access_token !== token && verifying !== token)) return;
+      // The SDK may already be using a replacement token before getUser
+      // completes. Lock the editor immediately in either case. Only invalidate
+      // the in-flight check if its own grant was rejected.
+      if (verifying === token) {
+        verifying = undefined;
+        generation++;
+      }
+      window.clearTimeout(expiry);
+      denied = token;
+      accepted.current = null;
+      setUnavailable('denied');
+    });
     function accept(next: Session | null) {
-      verified = next;
+      verifying = undefined;
+      window.clearTimeout(expiry);
+      accepted.current = next;
+      if (next) setRejection(0);
       setSession(next);
       setResolved(true);
-      setUnavailable(false);
+      denied = undefined;
+      setUnavailable(null);
+      if (next && !fixtureWorkspace) checkAccess();
+    }
+    function checkAccess() {
+      const verified = accepted.current;
+      if (!verified || fixtureWorkspace) return;
+      window.clearTimeout(expiry);
+      if (!sessionRecordPresent()) {
+        generation++;
+        history.replaceState(null, '', '/#signin');
+        accept(null);
+        return;
+      }
+      const remaining = (verified.expires_at ?? 0) * 1000 - Date.now();
+      if (!(remaining > 0)) {
+        // Preserve the draft while the provider retries a refresh. Only a newly
+        // verified, current session may reopen the editor.
+        accepted.current = null;
+        setUnavailable('network');
+        return;
+      }
+      expiry = window.setTimeout(checkAccess, Math.min(remaining, 2_147_483_647));
     }
     const subscription = client.auth.onAuthStateChange((event, next) => {
+      if (next && next.access_token === denied) return;
       const current = ++generation;
+      verifying = next?.access_token;
       if (!next) {
         if (event === 'SIGNED_OUT') {
+          // Rejecting an unverified session also emits SIGNED_OUT. Keep a
+          // deletion retry in existing-account mode until the owner logs out.
+          const retryDeletion = !accepted.current && location.hash === '#settings/delete';
           accept(null);
-          if (!fixtureWorkspace) history.replaceState(null, '', '/#signin');
+          if (!fixtureWorkspace && !retryDeletion) history.replaceState(null, '', '/#signin');
         } else void signInRedirect.then(() => { if (current === generation) accept(null); });
         return;
       }
       if (fixtureWorkspace) { accept(next); return; }
-      if (verified?.access_token === next.access_token && event === 'SIGNED_IN') {
+      const verified = accepted.current;
+      if (verified?.access_token === next.access_token && event === 'SIGNED_IN' && validSession(verified,next.user.id)) {
         accept(verified);
         return;
       }
-      if (verified?.user.id !== next.user.id) setResolved(false);
+      if (verified?.user.id !== next.user?.id) {
+        accepted.current = null;
+        setResolved(false);
+      }
       // Do not hold the Supabase auth callback lock during network I/O.
       void Promise.resolve().then(async () => {
         const {data, error} = await client.auth.getUser(next.access_token);
         if (generation !== current) return;
-        if (error || data.user.id !== next.user.id) {
+        if (error || !data.user || data.user.is_anonymous || data.user.id !== next.user?.id) {
           if (error && error.status !== 401 && error.status !== 403 && error.status !== 404) throw error;
+          // A fast rejection can batch the pending and resolved renders. Give
+          // every denial a fresh form even when the loading view never mounted.
+          setRejection(current);
           accept(null);
           await client.auth.signOut({scope:'local'});
           return;
         }
         accept({...next, user:data.user});
-      }).catch(() => { if (generation === current) setUnavailable(true); });
+      }).catch(() => {
+        if (generation !== current) return;
+        verifying = undefined;
+        accepted.current = null;
+        setUnavailable('network');
+      });
     });
-    const restore = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); };
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); else checkAccess(); };
+    const events = ['focus', 'popstate', 'hashchange'];
+    for (const name of events) window.addEventListener(name,checkAccess);
+    document.addEventListener('visibilitychange',checkAccess);
     window.addEventListener('pageshow', restore);
     return () => {
       generation++;
+      accepted.current = null;
+      window.clearTimeout(expiry);
+      for (const name of events) window.removeEventListener(name,checkAccess);
+      document.removeEventListener('visibilitychange',checkAccess);
+      stopObserving();
       subscription.data.subscription.unsubscribe();
       window.removeEventListener('pageshow', restore);
     };
   }, []);
   const user = session?.user ?? null;
   const challenge = session && user?.factors?.some(factor => factor.status === 'verified') && !hasSecondFactor(session);
-  return {user: challenge ? null : user, challengeFor: challenge ? session.user.id : null, resolved, unavailable};
+  return {hasCurrentSession, user: challenge ? null : user, challengeFor: challenge ? session.user.id : null, resolved, unavailable, rejection, setRejection};
 }
 
 export const privateStorageConfigured = workspace !== null;
@@ -199,7 +269,8 @@ export type OAuthProvider = 'apple' | 'google';
 const returnUrl = () => window.location.origin + '/';
 
 export async function signInWithProvider(provider: OAuthProvider): Promise<boolean> {
-  if (!workspace) return false;
+  // The WebView has no verified external-browser return channel. Use email codes.
+  if (!workspace || android) return false;
   const {error} = await workspace.auth.signInWithOAuth({provider, options: {
     redirectTo: returnUrl(), ...(provider === 'apple' ? {scopes: 'name email'} : {queryParams:{prompt:'select_account'}}),
   }});

@@ -5,7 +5,16 @@ final class AccountTests: XCTestCase {
     func testOnlyPublicClientKeysAreAccepted() {
         XCTAssertFalse(AccountService.accepts("sb_secret_fake"))
         XCTAssertFalse(AccountService.accepts("$(VAYAD_AUTH_KEY)"))
+        XCTAssertFalse(AccountService.accepts("sb_publishable_α"))
         XCTAssertTrue(AccountService.accepts("sb_publishable_test"))
+    }
+
+    func testSignedRequestsRequireTheSameOriginAsTheBuild() {
+        XCTAssertTrue(AccountService.allowsSignIn("https://vayad.nasrinai.com"))
+        for origin in [nil, "", "http://127.0.0.1:8765", "https://staging.example.test",
+                       "https://vayad.nasrinai.com.example.test", "https://vayad.nasrinai.com?"] {
+            XCTAssertFalse(AccountService.allowsSignIn(origin))
+        }
     }
 
     func testUnverifiedFactorDoesNotBlockButEnrolledFactorRequiresChallenge() throws {
@@ -28,6 +37,45 @@ extension AccountTests {
         }
     }
 
+    func testAnonymousUsersCannotSupplyAnAccountOrGrant() throws {
+        let id = UUID().uuidString
+        let person = #"{"id":"\#(id)","is_anonymous":true}"#
+        let grant = #"{"access_token":"test","expires_in":300,"user":\#(person)}"#
+        let decoder = JSONDecoder()
+        XCTAssertThrowsError(try decoder.decode(AccountService.Person.self, from:Data(person.utf8)))
+        XCTAssertThrowsError(try AccountService.Grant.issued(Data(grant.utf8), requestedAt:Date()))
+        let known = person.replacingOccurrences(of:"true", with:"false")
+        XCTAssertEqual(try decoder.decode(AccountService.Person.self, from:Data(known.utf8)).id.uuidString, id)
+    }
+
+    func testProviderDeadlineIncludesNetworkTimeAndCannotExtendAnExpiredSession() throws {
+        let id = UUID()
+        let start = Date().addingTimeInterval(-20)
+        let expiry = Int(start.timeIntervalSince1970) + 90
+        let payload = #"{"access_token":"test","expires_in":300,"expires_at":\#(expiry),"user":{"id":"\#(id)"}}"#
+        let issued = try AccountService.Grant.issued(Data(payload.utf8), requestedAt:start)
+        XCTAssertEqual(issued.expiresAt.timeIntervalSince1970, Double(expiry), accuracy:0.001)
+        let slow = try AccountService.Grant.issued(Data(payload.utf8), requestedAt:start.addingTimeInterval(-250))
+        XCTAssertEqual(slow.expiresAt, start.addingTimeInterval(50))
+        XCTAssertThrowsError(try AccountService.Grant.issued(Data(payload.utf8), requestedAt:start.addingTimeInterval(-400)))
+        let expired = payload.replacingOccurrences(of:String(expiry), with:"1")
+        XCTAssertThrowsError(try AccountService.Grant.issued(Data(expired.utf8), requestedAt:Date()))
+    }
+
+    func testSecondFactorRequiresTheSameAccountAndItsOwnDeadline() throws {
+        let owner = AccountService.Person(id:UUID(), email:nil, factors:nil)
+        let start = Date()
+        let data = Data(#"{"access_token":"second","expires_in":90}"#.utf8)
+        let issued = try AccountService.Grant.issued(data, requestedAt:start, matching:owner)
+        XCTAssertEqual(issued.expiresAt, start.addingTimeInterval(90))
+        XCTAssertEqual(issued.user.id, owner.id)
+        XCTAssertThrowsError(try AccountService.Grant.issued(data, requestedAt:start))
+        let other = #"{"access_token":"other","expires_in":90,"user":{"id":"\#(UUID())"}}"#
+        XCTAssertThrowsError(try AccountService.Grant.issued(Data(other.utf8), requestedAt:start, matching:owner))
+        let expired = Data(#"{"access_token":"second","expires_in":90,"expires_at":1}"#.utf8)
+        XCTAssertThrowsError(try AccountService.Grant.issued(expired, requestedAt:start, matching:owner))
+    }
+
     @MainActor func testDeviceSlotsHaveNoRecoverableIdentityOrCredential() throws {
         let suite = "vayad-tests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName:suite))
@@ -46,5 +94,48 @@ extension AccountTests {
         accounts.remove(first)
         XCTAssertTrue(accounts.reserve(second, paid:false))
         XCTAssertTrue(accounts.reserve(fourth, paid:true))
+    }
+}
+
+extension AccountTests {
+    func testAppleReturnIsBoundToTheLatestSingleAttempt() throws {
+        let now = Date()
+        var signIn = AppleSignInAttempt()
+        let first = signIn.begin(now:now)
+        let second = signIn.begin(now:now)
+        XCTAssertNotEqual(first.state, second.state)
+        XCTAssertNotEqual(first.nonce, second.nonce)
+        let token = Data("synthetic-provider-reply".utf8)
+        XCTAssertNil(signIn.consume(returnedState:first.state, identity:token, now:now))
+        let reply = try XCTUnwrap(signIn.consume(returnedState:second.state, identity:token, now:now))
+        XCTAssertEqual(reply, ["nonce":second.nonce, "id_token":"synthetic-provider-reply", "provider":"apple"])
+        XCTAssertNil(signIn.consume(returnedState:second.state, identity:token, now:now))
+    }
+
+    func testAppleReturnCannotResurrectCancelledOrExpiredLogin() {
+        var signIn = AppleSignInAttempt()
+        let token = Data("test".utf8)
+        let now = Date()
+        let cancelled = signIn.begin(now:now)
+        signIn.cancel(state:cancelled.state)
+        XCTAssertNil(signIn.consume(returnedState:cancelled.state, identity:token, now:now))
+        let expired = signIn.begin(now:now)
+        XCTAssertNil(signIn.consume(returnedState:expired.state, identity:token, now:now.addingTimeInterval(601)))
+        let blank = signIn.begin(now:now)
+        XCTAssertNil(signIn.consume(returnedState:blank.state, identity:Data(), now:now))
+        XCTAssertNil(signIn.consume(returnedState:blank.state, identity:token, now:now))
+        _ = signIn.begin(now:now)
+        XCTAssertNil(signIn.consume(returnedState:nil, identity:token, now:now))
+    }
+
+    @MainActor func testOnlyAnUnauthorizedResponseClosesTheAssociatedGrant() async {
+        let person = AccountService.Person(id:UUID(), email:nil, factors:nil)
+        var count = 0
+        var grant = AccountService.Grant(access_token:"test", expiresAt:Date().addingTimeInterval(120), user:person)
+        grant.onUnauthorized = { count += 1 }
+        for status in [200, 403, 422, 429, 503] { await grant.checkResponse(status) }
+        XCTAssertEqual(count, 0)
+        await grant.checkResponse(401)
+        XCTAssertEqual(count, 1)
     }
 }

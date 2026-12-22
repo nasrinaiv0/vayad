@@ -5,7 +5,7 @@ import './welcome.css';
 
 const flight = 'M32 230 C8 149 55 86 93 104 C134 123 92 163 70 122 C38 61 151 13 274 26 C406 40 469 32 488 156 C505 275 449 373 367 386 C227 411 75 393 32 230Z';
 
-/** A fictional, decorative document. It never reads an invoice or represents a sent message. */
+/** A blank paper illustration. It never reads a draft or displays client data. */
 function InvoiceFlight() {
   return <div className="welcome-scene" aria-hidden="true" dir="ltr">
     <svg className="welcome-orbit" viewBox="0 0 520 420" fill="none">
@@ -19,17 +19,16 @@ function InvoiceFlight() {
     </svg>
     <div className="welcome-stack">
       <div className="welcome-sheet">
-        <div className="sample-row"><b className="sample-studio"><i/>Forma Studio</b><span className="sample-draft">Sample draft</span></div>
-        <div className="sample-row sample-name"><b>Invoice</b><span># 0042</span></div>
-        <div className="sample-row sample-to">
-          <div><small>Bill to</small><b>Haven Coffee</b></div>
-          <div><small>Due date</small><b>20 Jan 2027</b></div>
+        <div className="paper-heading"><b>Invoice</b><BrandMark size={30}/></div>
+        <div className="paper-details">
+          <div>Bill to<i/></div>
+          <div>Due date<i/></div>
         </div>
-        <div className="sample-row sample-label"><small>Description</small><small>Amount</small></div>
-        <div className="sample-row sample-line"><span>Brand identity</span><b>₱12,000</b></div>
-        <div className="sample-row sample-line"><span>Menu design</span><b>₱3,500</b></div>
-        <div className="sample-row sample-total"><b>Total</b><b>₱15,500</b></div>
-        <svg className="sample-signature" viewBox="0 0 100 29" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <div className="paper-labels"><span>Description</span><span>Amount</span></div>
+        <div className="paper-item"><i/><i/></div>
+        <div className="paper-item"><i/><i/></div>
+        <div className="paper-total"><b>Total</b><i/></div>
+        <svg className="paper-signature" viewBox="0 0 100 29" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <path pathLength="1" d="M4 24C26 12 35 -3 26 4S8 30 27 19S38 7 36 13S27 25 45 14S43 24 53 18S61 10 62 14S77 13 95 7M30 26Q53 19 82 19"/>
         </svg>
       </div>
@@ -48,17 +47,16 @@ export function Welcome() {
     <div className="welcome-light" aria-hidden="true"/>
     <div className="welcome-frame">
       <div className="welcome-top">
-        <div className="welcome-brand"><BrandMark size={34}/>Vayad</div>
+        <div className="welcome-brand"><BrandMark size={40}/>Vayad</div>
       </div>
       <h1 className="welcome-title">Invoicing,<br/> minus the <span>fuss.<svg viewBox="0 0 160 18" aria-hidden="true">
         <path pathLength="1" d="M4 14Q61 0 155 10" stroke="currentColor" strokeWidth="7" strokeLinecap="round" fill="none"/>
       </svg></span></h1>
       <InvoiceFlight/>
       <div className="welcome-actions">
-        <button type="button" className="welcome-action create" onClick={() => navigate({view:'invoice-editor'}, {local:true})}>Create an invoice</button>
-        <button type="button" className="welcome-action browse" onClick={() => navigate({view:'templates'}, {local:true})}>Browse templates</button>
-        <button type="button" className="welcome-action login" onClick={() => navigate({view:'signin'})}>Sign in</button>
-        <p>No account needed for local drafts</p>
+        <button type="button" className="welcome-action primary" onClick={() => navigate({view:'signin'})}>Sign in</button>
+        <button type="button" className="welcome-action browse" onClick={() => navigate({view:'templates'})}>Browse templates</button>
+        <p>Sign in to create an invoice.</p>
       </div>
       <PolicyLinks/>
     </div>

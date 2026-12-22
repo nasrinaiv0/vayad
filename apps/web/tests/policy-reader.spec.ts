@@ -22,23 +22,24 @@ test('policy switcher keeps a signed-out email intact and updates the dialog tit
 });
 
 for(const colorScheme of ['light','dark'] as const) {
-  test('local policies use numbered sections and accessible navigation in '+colorScheme,async({page})=>{
+  test('public policies use numbered sections and accessible navigation in '+colorScheme,async({page})=>{
     await page.emulateMedia({colorScheme});
     await page.addInitScript(()=>localStorage.setItem('vayad.preferences',JSON.stringify({textSize:'larger',intro:false})));
     await page.setViewportSize({width:320,height:640});
     await page.route('**/api/v1/settings/policies/**',route=>route.abort());
-    await page.goto('/#local/settings/privacy-policy');
+    await page.goto('/#signin');
+    await page.getByRole('button',{name:'Privacy Policy',exact:true}).click();
     await expect(page.locator('.policy-reader')).toContainText('142 Pag-asa Village');
     await expect(page.locator('.policy-reader .reader-number').first()).toHaveText('1.');
     expect(await noHorizontalOverflow(page)).toBe(true);
     await page.getByRole('button',{name:'Retention',exact:true}).click();
-    await expect(page).toHaveURL(/#local\/settings\/retention$/);
+    await expect(page.getByRole('dialog',{name:'Data retention policy'})).toBeVisible();
     await expect(page.locator('.policy-reader')).toContainText('Backup');
     await expect(page.locator('.reader-tabs [aria-current="page"]')).toHaveText('Retention');
     const audit = await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
     expect(audit.violations.map(v=>[v.id,v.nodes[0]?.target])).toEqual([]);
-    await page.getByRole('button',{name:'Back to settings'}).click();
-    await expect(page).toHaveURL(/#local\/settings$/);
+    await page.keyboard.press('Escape');
+    await expect(page.getByLabel('Email address')).toBeEditable();
   });
 }
 
@@ -83,11 +84,11 @@ test('cross-document navigation keeps the plan comparison as the return destinat
   await expect(page).toHaveURL(/#premium$/);
 });
 
-test('local formatting controls show draft limits without an account capability lookup',async({page})=>{
+test('an old formatting link requires authentication before any capability lookup',async({page})=>{
   const calls:string[]=[];
   page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/api/')) calls.push(request.url());});
   await page.goto('/#local/settings/language-region');
-  await expect(page.getByText('Menus stay in English.',{exact:false})).toBeVisible();
-  await expect(page.getByText(/Local mode only prepares estimates/)).toBeVisible();
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  await expect(page.locator('.app-header,.panel-body')).toHaveCount(0);
   expect(calls).toEqual([]);
 });

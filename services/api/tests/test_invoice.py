@@ -61,6 +61,26 @@ def test_denied_hosts_and_large_body() -> None:
                        headers={"content-type": "application/json"}).status_code == 413
 
 
+@pytest.mark.parametrize(("description", "count"), [("w" * 200, 50), ("品" * 80, 50), ("📐" * 200, 100)],
+                         ids=["latin", "cjk", "four_byte"])
+def test_invoice_calculation_accepts_complete_utf8_lines(description: str, count: int) -> None:
+    item = {"description": description, "quantity": "1", "unit": "hr", "unit_price": "100.00",
+            "discount_percent": "0", "tax_percent": "12", "tax_inclusive": False}
+    response = client.post("/api/v1/draft/invoice-totals", json={"currency": "PHP", "items": [item] * count})
+    assert len(response.request.content) > 16_384
+    assert response.status_code == 200
+    assert response.json()["total"] == f"{112 * count}.00"
+    assert len(response.json()["lines"]) == count
+
+
+def test_larger_invoice_limit_is_bounded_and_scoped() -> None:
+    path = "/api/v1/draft/invoice-totals"
+    headers = {"content-type": "application/json"}
+    assert client.post(path, content=b" " * (128 * 1024 + 1), headers=headers).status_code == 413
+    for other in (path + "/", "/api/v1/draft/quote"):
+        assert client.post(other, content=b" " * 16_385, headers=headers).status_code == 413
+
+
 def test_health() -> None:
     response = client.get("/api/v1/health")
     assert response.status_code == 200

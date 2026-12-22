@@ -109,7 +109,10 @@
   font-weight: 820;
   gap: .38rem;
 }
-.reader-brand img { border-radius: 25%; }
+.reading-surface .reader-brand svg { color: #000; }
+@media (prefers-color-scheme: dark) {
+  .reading-surface .reader-brand svg { color: #f6f7fa; }
+}
 .reader-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0,1fr));

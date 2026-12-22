@@ -4,7 +4,7 @@ import {EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, StatusChip, ty
 import {formatDate, formatDecimal, formatInstant, formatMinor, minorToDecimal} from '../../lib/format';
 import type {Route} from '../../lib/router';
 import {STATUS_LABEL, useWorkspaceData, type DemoInvoice} from '../../lib/workspace';
-import {printDocument, ShareDialog} from '../share/ShareDialog';
+import {useDocumentPrint, ShareDialog} from '../share/ShareDialog';
 import {InvoicePaper, type PaperProps} from './InvoicePaper';
 import {DetailSkeleton} from '../../components/ui/Skeletons';
 
@@ -40,6 +40,7 @@ const STEP: Record<string, {label: string; icon: IconType; tone: string}> = {
 
 export function InvoiceDetail({id, demoActive, onOpen}: {id: string; demoActive: boolean; onOpen: (route: Route) => void}) {
   const {state, retry} = useWorkspaceData();
+  const printDocument = useDocumentPrint(state);
   const [share, setShare] = useState(false);
   if (state.status === 'loading') return <DetailSkeleton label="Loading invoice"/>;
   if (state.status === 'error') return <ErrorState message={state.message} onRetry={retry}/>;
@@ -99,7 +100,7 @@ export function InvoiceDetail({id, demoActive, onOpen}: {id: string; demoActive:
         </section>
       </div>
     </div>
-    <ShareDialog open={share} onClose={() => setShare(false)} fileName={invoice.number} subtitle={invoice.client_name + ' · ' + (invoice.lifecycle === 'draft' ? 'Draft' : 'Finalized invoice')}
+    <ShareDialog documentVersion={invoice} open={share} onClose={() => setShare(false)} fileName={invoice.number} subtitle={invoice.client_name + ' · ' + (invoice.lifecycle === 'draft' ? 'Draft' : 'Finalized invoice')}
       subject={'Invoice ' + invoice.number} text={invoiceShareText(invoice, data.workspace_name)}/>
   </section>;
 }

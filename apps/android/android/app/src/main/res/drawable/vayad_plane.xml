@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same two folds as vayad-dispatch.svg, centred on (57,54). The larger viewport
+     compensates for the launcher's crop and keeps the tips in the 66 dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="160" android:viewportHeight="160">
+    <group android:translateX="36" android:translateY="36">
+        <path android:fillColor="#D1B939"
+            android:pathData="M16 38 79 17Q86 15 83 22L60 82Q58 87 54 82L39 60 65 34 33 54 15 45Q9 41 16 38Z"/>
+    </group>
+    <group android:translateX="26" android:translateY="27">
+        <path android:fillColor="#000000"
+            android:pathData="M16 38 79 17Q86 15 83 22L60 82Q58 87 54 82L39 60 65 34 33 54 15 45Q9 41 16 38Z"/>
+    </group>
+</vector>

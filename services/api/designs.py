@@ -18,13 +18,14 @@ import re
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from http.client import HTTPException, HTTPSConnection
+from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, Depends, Request
-from pydantic import Field, StringConstraints, ValidationError, field_validator
+from pydantic import Field, StringConstraints, TypeAdapter, ValidationError, field_validator
 
 from .auth import principal, require_preview
 from .database import validate_database_url
@@ -116,46 +117,10 @@ class DesignSet(StrictModel):
 
 # ---- Built-in premium collection ----------------------------------------------------------------
 
-def _spec(name: str, layout: Layout, ornament: Ornament, colours: tuple[str, ...],
-          display: Literal["cinzel", "playfair", "nunito"], header: Literal["full", "angled", "arched", "none"],
-          table: Literal["solid", "metal", "outline", "minimal"], totals: Literal["bar", "ribbon", "boxed"],
-          footer: Literal["full", "angled", "wave", "line"],
-          closing: Literal["business", "trust", "partnership", "choosing"]) -> TemplateSpec:
-    ink, paper, primary, secondary, metal, metal_light = colours
-    return TemplateSpec(name=name, layout=layout, ornament=ornament,
-                        palette=Palette(ink=ink, paper=paper, primary=primary, secondary=secondary,
-                                        metal=metal, metal_light=metal_light),
-                        typography=Typography(display=display, labels="upper",
-                                              tracking="wide" if display != "nunito" else "normal"),
-                        header=header, table=table, totals=totals, footer=footer, closing=closing, shapes=[])
-
-
-BUILT_IN: dict[str, TemplateSpec] = {
-    "imperial": _spec("Imperial Navy", "crest", "ribbon",
-                      ("#111827", "#FBFAF7", "#0F1F3D", "#1D3461", "#B8893B", "#F3D68A"),
-                      "cinzel", "angled", "solid", "bar", "angled", "business"),
-    "emerald": _spec("Emerald Atelier", "frame", "botanical",
-                     ("#102019", "#FBF9F3", "#0F3D2E", "#17573F", "#B48A3C", "#F1D9A0"),
-                     "playfair", "arched", "metal", "ribbon", "wave", "choosing"),
-    "noir": _spec("Noir and Ivory", "split", "deco",
-                  ("#111111", "#FBF8F1", "#121212", "#2B2B2B", "#C9A14A", "#F1D58B"),
-                  "cinzel", "full", "metal", "boxed", "full", "business"),
-    "burgundy": _spec("Grand Burgundy", "crest", "deco",
-                      ("#1F0E12", "#FCF8F3", "#5A1222", "#7A1F33", "#B8893B", "#F3D68A"),
-                      "cinzel", "arched", "solid", "bar", "full", "trust"),
-    "plum": _spec("Plum Creative", "banner", "botanical",
-                  ("#1D1426", "#FDFBFF", "#3E2650", "#5F3F79", "#C2A06A", "#F2DFB4"),
-                  "playfair", "angled", "outline", "ribbon", "wave", "partnership"),
-    "azure": _spec("Azure Crest", "banner", "geometric",
-                   ("#0E1726", "#F8FAFD", "#0B2A4A", "#1F4F82", "#8A99AB", "#E6EDF5"),
-                   "playfair", "angled", "solid", "bar", "angled", "partnership"),
-    "terracotta": _spec("Terracotta Studio", "split", "wave",
-                        ("#25160F", "#FFFAF5", "#6E331A", "#9A4D2A", "#C9925E", "#F3D2AD"),
-                        "playfair", "full", "metal", "ribbon", "wave", "choosing"),
-    "minimal": _spec("Minimal Luxe", "minimal", "geometric",
-                     ("#161616", "#FFFFFF", "#1A1A1A", "#3A3A3A", "#B08D57", "#E9D3A8"),
-                     "nunito", "none", "minimal", "boxed", "line", "business"),
-}
+# The Android app packages this same data-free catalog for offline previews.
+# Decode every entry with the service's strict schema before using the collection.
+_COLLECTION = Path(__file__).resolve().parents[2] / "contracts/templates/premium-collection.json"
+BUILT_IN = TypeAdapter(dict[str, TemplateSpec]).validate_json(_COLLECTION.read_bytes())
 
 PREFERENCE: dict[str, tuple[str, ...]] = {
     "consulting": ("imperial", "azure", "noir"), "creative": ("plum", "terracotta", "minimal"),

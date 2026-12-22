@@ -123,10 +123,17 @@ class Preview(StrictModel):
     total: str
 
 
+def requires_paid_plan(entry: Source) -> bool:
+    # The original catalog describes proposed launch designs. It remains intact
+    # for snapshot decoding. Only Standard is included in the current Free plan.
+    return entry.id != "VAY-001"
+
+
 def selection(entry: Source, user: VerifiedPrincipal | None) -> Selection:
-    return Selection(id=entry.id, name=entry.name, tier=entry.tier,
+    paid = requires_paid_plan(entry)
+    return Selection(id=entry.id, name=entry.name, tier="premium" if paid else "free",
                      design=registry.designs[entry.id],
-                     can_apply=user is not None and (entry.tier == "free" or user.premium))
+                     can_apply=user is not None and (not paid or user.premium))
 
 
 def entry_for(template_id: str) -> Source:
@@ -139,7 +146,7 @@ def entry_for(template_id: str) -> Source:
 def authorize(entry: Source, user: VerifiedPrincipal | None) -> None:
     if user is None:
         raise HTTPException(401, "Verified workspace session required")
-    if entry.tier == "premium" and not user.premium:
+    if requires_paid_plan(entry) and not user.premium:
         raise HTTPException(403, "Active premium subscription required")
 
 
@@ -271,7 +278,7 @@ def pdf_response(pdf: bytes) -> Response:
 def sample_pdf(template_id: str, user: Identity,
                orientation: Orientation = "portrait") -> Response:
     entry = entry_for(template_id)
-    if entry.tier == "premium":
+    if requires_paid_plan(entry):
         authorize(entry, user)
     return pdf_response(render_pdf(make_preview(entry, fictional_draft(), orientation, user)))
 
@@ -304,6 +311,10 @@ def draft_pdf(draft: DraftContent | InvoiceDraft, user: Identity,
     if isinstance(draft, InvoiceDraft):
         return pdf_response(render_pdf(make_preview(entry, draft, orientation, user)))
 
+    if draft.presentation and (saved := draft.presentation.catalog_template):
+        authorize(entry_for(saved.id), user)
+        if saved.id != entry.id or saved.orientation != orientation:
+            raise HTTPException(422, "Use the design and orientation shown in the draft")
     if draft.presentation and draft.presentation.design:
         if user is None or not user.premium:
             raise HTTPException(403, "Active premium subscription required")

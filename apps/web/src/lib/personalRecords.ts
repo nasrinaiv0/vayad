@@ -1,5 +1,5 @@
 import type {components} from '../schema';
-import {workspace} from '../utils/supabase/client';
+import {validSession, workspace} from '../utils/supabase/client';
 import {ApiError, isObject, privateJson, type Guard} from './api';
 
 export async function assertPersonalSession(owner: string, signal: AbortSignal): Promise<string> {
@@ -7,7 +7,7 @@ export async function assertPersonalSession(owner: string, signal: AbortSignal):
   const session = await workspace?.auth.getSession();
   signal.throwIfAborted();
   const current = session?.data.session;
-  if (session?.error || current?.user.id !== owner || !current.access_token) {
+  if (session?.error || !validSession(current,owner)) {
     throw new ApiError('Sign in again to access your personal workspace.', 401);
   }
   return current.access_token;
@@ -16,7 +16,15 @@ export async function assertPersonalSession(owner: string, signal: AbortSignal):
 export async function personalRequest<T>(owner: string, path: string, method: 'GET' | 'POST' | 'DELETE',
   guard: Guard<T>, signal: AbortSignal, body?: unknown): Promise<T> {
   const token = await assertPersonalSession(owner, signal);
-  const value = await privateJson(path, token, method, guard, signal, body);
+  const value = await privateJson(path, token, method, guard, signal, body).catch(async (error:unknown) => {
+    // A refresh can finish while the previous plan read is in flight. Recheck
+    // once under the new grant. Never replay writes or cross an owner change.
+    if (method === 'GET' && error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      const latest = await assertPersonalSession(owner, signal);
+      if (latest !== token) return privateJson(path, latest, method, guard, signal, body);
+    }
+    throw error;
+  });
   await assertPersonalSession(owner, signal);
   return value;
 }

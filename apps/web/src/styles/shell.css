@@ -25,21 +25,10 @@
 .header-actions .icon-button.soft { background: var(--surface); color: var(--text-2); }
 .header-actions .icon-button.soft:hover { background: var(--surface-2); color: var(--text); }
 .header-actions :is(span,kbd) { display: none; }
-.header-signin {
-  background: var(--text); color: var(--canvas); font: inherit; font-weight: var(--weight-action);
-  min-height: var(--control); border: 0; border-radius: 999px; padding: 8px 1.16em;
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-.header-signin:active { transform: scale(.96); }
 @media (max-width: 639px) {
-  .app-header:not([data-local=true]) .profile-label { display: none; }
+  .app-header .profile-label { display: none; }
   .profile { gap: 6px; }
   .header-actions { gap: 4px; }
-  .header-signin { padding-inline: .88em; }
-  :root:is([data-text-size=large],[data-text-size=larger]) .app-header[data-local=true] .profile-avatar { display: none; }
-}
-@media (max-width: 359px) {
-  .app-header[data-local=true] .profile-avatar { display: none; }
 }
 @media (min-width: 640px) {
   .app-header { padding-block: max(16px,env(safe-area-inset-top)) 8px; }
@@ -50,7 +39,6 @@
 @media (min-width: 1024px) {
   .app-header { display: grid; grid-template-columns: 1fr min(34%,420px) 1fr; padding-block: max(22px,env(safe-area-inset-top)) 14px; }
   .header-actions { display: contents; }
-  .app-header[data-local=true] { grid-template-columns: 1fr min(34%,420px) 1fr auto; }
   .profile { justify-self: start; }
   .header-search kbd { display: inline; margin-inline-start: auto; background: var(--canvas); font: inherit; font-size: .79rem; padding: 2px 8px; border-radius: 6px; }
   .app-header .header-settings { justify-self: end; display: flex; gap: 8px; padding-inline: 16px; }
@@ -122,12 +110,12 @@
 }
 /* 40px discs in the compact pill; the tap area stays 44px. */
 .composer-plus::after, .composer-round::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; }
-.composer-plus:hover, .composer-round:hover:not(:disabled) { background: var(--surface-3); }
+.composer-plus:hover, .composer-round:not(.composer-send):hover:not(:disabled) { background: var(--surface-3); }
 .composer-plus:active, .composer-round:active:not(:disabled) { transform: scale(.88); }
 .composer-plus .soft-icon { transition: transform var(--dur-slow) var(--ease-spring); }
 .composer-plus[aria-expanded='true'] .soft-icon { transform: rotate(45deg); }
-.composer-send { background: var(--accent); color: var(--on-accent); animation: send-ready var(--dur-slow) var(--ease-spring); }
-.composer-send:hover { background: var(--accent-press) !important; }
+.composer-send { background: transparent; animation: send-ready var(--dur-slow) var(--ease-spring); }
+.composer-send:hover:not(:active) { transform: translate(1px,-1px); }
 @keyframes send-ready { from { transform: scale(.88); opacity: .4; } }
 
 .composer.expanded {

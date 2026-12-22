@@ -1,5 +1,17 @@
 # Vayad implementation queue
 
+## 22 December 2026 — Android build dependency
+
+Integrate #43’s Android lock when rehearsing #44. Both prior locks triggered the same new npm advisory. Keep the strict audit and [compatibility checks](../../apps/android/README.md). Require fresh [#43 checks](https://github.com/nasrinaiv0/vayad/pull/43/checks) and retest on the combined revision.
+
+## 21 December 2026 — resume development
+
+The [next agent handover](next-agent.md) records the local setup reconciliation at `f9a135b`, the Apple update at `6710c1a`, outstanding provider and currency checks, and the order of work. Use the [verification guide](verification-2026-12-21.md) to reproduce the combined source. Read current PR results before relying on any older entry.
+
+The setup header now owns the sign-in confirmation while it is visible. Keep the single timer and single fox when editing either walkthrough. The independent reviewer caught a replay after an immediate Skip. Test both an early exit and the return of progress without moving buttons. Retain #43’s newer account recovery at `93922e9` and #44’s currency precision fix at `6710c1a` in the next integration rehearsal.
+
+Start with the [current handoff](continue.md) and [change map](change-map.md). #42 is merged. #43 requires an account before drafting. #44 adds a signed-in Apple reminder preview. Codex should next verify the provider return in an authorized test build and rehearse both drafts on devices. Review [the evidence and remaining limits](verification-2026-12-21.md) before using older instructions.
+
 ## 20 December 2026 — source and database verification
 
 Run the read-only release check only against an authorized deployment. Integration CI must exercise the SQL regression fixture after the PR 35 schema is present. The malformed-response cases use mocks and the SQL tests use disposable databases. Independent acceptance of the final candidate and actual restore evidence remain separate.
@@ -475,6 +487,10 @@ Reproduced a denied pause leaving a private balance visible, combined recipient 
 
 Combined revision passed production build, 474 API tests, 22 repository tests, 63 integration browser checks, strict mypy, service lint, 39 migration hashes, and isolated PostgreSQL 17 fresh and 019 upgrade paths including draft-release-check.sh. Before integration f502c73 passed 36 WebKit checks, all three remote workflows and the second independent assessment. Check the merged head independently and in Actions before source merge. No production authorization or execution.
 
+## 21 December 2026 — Mobile draft access, privacy and release checks
+
+A signed-in browser started a draft backup after its cookies were cleared. The regression now blocks it. On fba39d37 plus this change, 61 focused Chromium cases, 474 API tests, 25 repository checks, production build, contract regeneration, strict Python checks, 39 migration hashes, Capacitor sync, isolated Java routes, Swift parsing and seven Linux Foundation/XCTest checks passed. Full mobile compilation, screenshots, independent review and current Actions results are separate gates. Public PR jobs use standard hosted runners only. Signing, Codemagic account changes, store submissions, hosted data and production remain untouched.
+
 ## 21 December 2026 — Verify the approved schedule on the restored database
 
 Codex reproduced the missing approval reader with PostgreSQL 17 and a local-only Unix socket. The corrected full 009 restore, clean install and synthetic 019 upgrade passed, including the stale-command rollback, review holds, approval projection and 40-file manifest. The new migration is 20261220191500_collection_approval_snapshot.sql, SHA-256 eae85ae024bade6c03391aadd1e9de2b20b9fc50d1c6953008496919584ec6a8. It adds a restricted reader with a three-second lock bound and no data backfill. Keep the prior app until schema and roles are verified, use forward repair, and require an authorized backup and recovery drill before any hosted migration. Independent review, combined browser checks and CI remain open.
@@ -486,3 +502,21 @@ The independent review session review42 held the prior revision for an incomplet
 ## 21 December 2026 — Historical and paused schedules
 
 Codex reproduced both stale messages in Chromium before changing ApprovalReview. The production web build, all 23 workflow cases and four additional responsive render checks passed on the corrected code. Ask for an independent final check against this revision and green CI before source merge. No release action.
+
+## 21 December 2026 — Require a verified account for every invoice editor
+
+Codex verified the combined production build, generated contract, strict types, service lint, 476 API tests, 32 repository tests, 68 Chromium cases, Java routes, Capacitor sync, Swift parsing and all 40 migration digests. Isolated PostgreSQL 17 passed clean and restored 009/019 upgrades. Reviewed earlier iPhone, iPad and Android welcome captures on 4b1eeac. The later account-only revision requires its own renders and independent review. Never treat these test builds as signed or authorized for release. Deployment, hosted migrations, store publishing, sending, payments and policy approvals remain separate.
+
+## 21 December 2026 — Account recovery and native Apple authorization
+
+The owner requires sign-in to create and edit every invoice. Keep the read-only public catalog and the account deletion path. The reviewed inputs were main e333bc4, #43 6ebacf2 and #44 6ff6f90. A clean synthetic tree da2cb3d54a3f9c96ec1b26e30b5138a695152d69 passed 478 API tests, 40 repository tests, static checks, all 40 migration hashes and 2,307 reminder comparisons. Disposable PostgreSQL rehearsals covered fresh, restored 019 and populated 009 schemas. These results describe the starting point only.
+
+For this revision, inspect exact-head CI and repeat integration without merging. The identity administrator still owns live provider configuration, real Apple consent, cancellation, relay, revocation while locked and email/MFA acceptance. Public production account discovery and reader URLs returned 404 at inspection. No production writes, signing, sending, publication or release approval. Continue with financial response validation, hosted drift evidence and rendered device acceptance.
+
+## 22 December 2026 — Draft precision, input safety and recovery
+
+Codex prepared the pending calculations and currency changes on #43 over 4ae85e7, including regression tests for pasted numbers and the assistant subtotal. Recheck sharing authority and native localized input before release. Preserve #44 at 6710c1a for the independent Apple preview. Keep verified sign-in mandatory. The 165 available currency scales govern provisional calculations only. Keep all live operations off. Continue via the [current handover](next-agent.md), starting with the exact heads, overlapping proof/dispute holds, unrelated payment proof acceptance, refund identity and out-of-order event tests. The independent accounting review identified those remaining risks in the in-memory simulator. Do not infer live payment or delivery readiness from these checks.
+
+## 22 December 2026 — Resume from the draft PRs
+
+Codex · [Start here](continue.md) then read the [P0–P3 work and next tests](next-agent.md). Use the current #43 and #44 head SHAs from GitHub. Implementation references are 2ac2011 and 6710c1a. Keep verified sign-in, server financial authority, the patched Android dependency and one reminder preview. Check export permissions at action time, then reproduce the unresolved payment cases with synthetic fixtures. The December 21 verification record is historical. Keep both PRs in draft until separately authorized. No production, signing, paid or store activity.

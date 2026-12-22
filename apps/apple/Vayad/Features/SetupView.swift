@@ -41,9 +41,7 @@ struct SetupView: View {
                     case 0:
                         TextField("Your name", text:$name).textFieldStyle(.roundedBorder)
                     case 1:
-                        Picker("Currency", selection:$currency) {
-                            ForEach(DraftDefaults.currencies, id:\.self) { Text($0) }
-                        }.pickerStyle(.segmented)
+                        DraftCurrencyPicker(selection:$currency)
                     case 2:
                         Picker("Payment terms", selection:$terms) {
                             ForEach(DraftDefaults.terms, id:\.self) { Text("\($0) days").tag($0) }

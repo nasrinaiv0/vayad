@@ -1,4 +1,4 @@
-"""Keep unsigned, display-only estimates aligned with the authoritative signed invoice service."""
+"""Check the authoritative invoice service against an independent integer implementation."""
 import json
 import subprocess
 from pathlib import Path
@@ -9,7 +9,7 @@ from services.api.invoicing import InvoiceDraftInput, TotalsError, compute_total
 from services.api.market_data import MINOR_UNITS
 
 
-def test_guest_estimates_match_the_decimal_engine() -> None:
+def test_integer_reference_matches_the_decimal_engine() -> None:
     checks: list[dict[str, object]] = []
     expected: list[object] = []
 
@@ -48,9 +48,9 @@ def test_guest_estimates_match_the_decimal_engine() -> None:
     check("XXX", [line])
     program = """
 import {readFileSync} from 'node:fs';
-import {localEstimate} from './apps/web/src/lib/localEstimate.ts';
+import {referenceTotals} from './apps/web/tests/referenceTotals.ts';
 const checks=JSON.parse(readFileSync(0,'utf8'));
-console.log(JSON.stringify(checks.map(({input,digits})=>localEstimate(input,digits))));
+console.log(JSON.stringify(checks.map(({input,digits})=>referenceTotals(input,digits))));
 """
     actual = json.loads(subprocess.run(
         ["node", "--input-type=module", "-e", program], cwd=Path(__file__).resolve().parents[3],
