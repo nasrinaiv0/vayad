@@ -115,9 +115,7 @@ struct SettingsView: View {
                     }))
                 } header: { Text("Current session") }
                 Section {
-                    Picker("Currency", selection: $homeCurrency) {
-                        ForEach(DraftDefaults.currencies, id: \.self) { Text($0).tag($0) }
-                    }
+                    DraftCurrencyPicker(selection:$homeCurrency)
                     Picker("Payment terms", selection: $paymentTermsDays) {
                         ForEach(DraftDefaults.terms, id: \.self) { Text("\($0) days").tag($0) }
                     }

@@ -7,7 +7,7 @@ import type {User} from '@supabase/supabase-js';
 import {CloudUpload, FileSpreadsheet, FileText, Pencil, Plus, Printer, Share2, Trash} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, PageHeader} from '../../components/ui/primitives';
-import {addDays, importRoom, isBlankDraftLine, priceAtCurrencyPrecision, termsLabel, useDraft, useDraftTotals, type Draft, type DraftLine, type TotalsState} from '../../lib/draft';
+import {addDays, draftNumber, exceedsSavedPriceLimit, importRoom, isBlankDraftLine, priceAtCurrencyPrecision, termsLabel, useDraft, useDraftTotals, type Draft, type DraftLine, type TotalsState} from '../../lib/draft';
 import {formatDate, formatDecimal, symbolFor} from '../../lib/format';
 import {currencies, currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {ApiError} from '../../lib/api';
@@ -38,8 +38,18 @@ export function estimateText(draft: Draft, totals: TotalsState): string {
   return ['Vayad draft estimate', draft.clientName ? 'Bill to: ' + draft.clientName : '',
     draft.snapshot?.sender?.name ? 'From: ' + draft.snapshot.sender.name : '',
     draft.snapshot?.reference ? 'Reference: ' + draft.snapshot.reference : '',
-    ...draft.lines.map((line, i) => `Item ${i + 1}: ${line.description || 'Item ' + (i + 1)} — ${line.quantity} × ${draft.currency} ${line.unit_price}` +
-      (ready ? ` = ${draft.currency} ${ready.lines[i]?.total ?? ''}` : '')),
+    ...draft.lines.map((line, i) => {
+      const result = ready?.lines[i];
+      const quantity = line.quantity + (line.unit ? ' ' + line.unit : '');
+      const detail = ['Item ' + (i + 1) + (line.description ? ' · ' + line.description : ''),
+        quantity + ' × ' + draft.currency + ' ' + line.unit_price];
+      if (result) {
+        if (!/^0(\.0+)?$/.test(result.discount)) detail.push('Discount ' + draft.currency + ' ' + result.discount);
+        detail.push((line.tax_inclusive ? 'Included tax ' : 'Tax ') + draft.currency + ' ' + result.tax);
+        detail.push('Line total ' + draft.currency + ' ' + result.total);
+      }
+      return detail.join(' · ');
+    }),
     draft.notes,
     ...(draft.snapshot?.custom_fields ? Object.entries(draft.snapshot.custom_fields).map(([name, value]) => name + ': ' + value) : []),
     ready ? `Draft total: ${draft.currency} ${ready.total}` : 'Total not calculated',
@@ -97,7 +107,6 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const money = (value: string | undefined) => value === undefined ? '—' : formatDecimal(draft.currency, value);
   const editingIndex = draft.lines.findIndex(l => l.id === editing);
   const inclusive = draft.lines.some(line => line.tax_inclusive);
-  const zeroTax = ready ? /^0(\.0+)?$/.test(ready.tax_total) : false;
 
   function add() {
     setEditing(addLine());
@@ -162,7 +171,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
             <div><dt>{inclusive ? 'Quoted subtotal' : 'Subtotal'}</dt><dd>{money(ready?.subtotal)}</dd></div>
             {ready && !/^0(\.0+)?$/.test(ready.discount_total) && <div><dt>Discounts</dt><dd>−{money(ready.discount_total)}</dd></div>}
             {inclusive && <div><dt>Subtotal before tax</dt><dd>{money(ready?.taxable_total)}</dd></div>}
-            <div><dt>{inclusive ? 'Tax (included where marked)' : 'Tax'}</dt><dd className={zeroTax ? 'tone-warning' : undefined}>{ready ? (zeroTax ? 'Not configured' : money(ready.tax_total)) : '—'}</dd></div>
+            <div><dt>{inclusive ? 'Tax (included where marked)' : 'Tax'}</dt><dd>{ready ? money(ready.tax_total) : '—'}</dd></div>
             <div className="summary-total"><dt>Draft total</dt><dd data-testid="quote-total" aria-live="polite">{ready ? money(ready.total) : totals.status === 'loading' ? 'Calculating…' : 'Not calculated'}</dd></div>
           </dl>
           {totals.status === 'invalid' && <p role="alert" className="inline-error">{totals.message}</p>}
@@ -258,23 +267,25 @@ function LineDialog({index, onClose, total, totals}: {index: number; onClose: ()
     <div className="form-stack">
       <label className="field"><span className="field-label">Description</span><input aria-label={'Description ' + n} value={line.description} maxLength={200} placeholder="What did you provide?" onChange={e => change({description: e.target.value})}/></label>
       <div className="field-row two">
-        <label className="field"><span className="field-label">Quantity</span><input aria-label={'Quantity ' + n} inputMode="decimal" maxLength={10} value={line.quantity} onChange={e => change({quantity: e.target.value})}/></label>
+        <label className="field"><span className="field-label">Quantity</span><input aria-label={'Quantity ' + n} inputMode="decimal" value={line.quantity} onChange={e => change({quantity: draftNumber(e.target.value)})}/></label>
         <label className="field"><span className="field-label">Unit</span><input aria-label={'Unit ' + n} maxLength={16} placeholder="hr, pc, day" value={line.unit} onChange={e => change({unit: e.target.value})}/></label>
       </div>
-      <label className="field"><span className="field-label">Unit price ({draft.currency})</span><input aria-label={'Unit price ' + n} inputMode="decimal" maxLength={12} value={line.unit_price} onChange={e => change({unit_price: e.target.value})}/></label>
+      <label className="field"><span className="field-label">Unit price ({draft.currency})</span><input aria-label={'Unit price ' + n} inputMode="decimal" value={line.unit_price} onChange={e => change({unit_price: draftNumber(e.target.value)})}/></label>
       <div className="field-row two">
-        <label className="field"><span className="field-label">Discount %</span><input aria-label={'Discount % ' + n} inputMode="decimal" maxLength={6} value={line.discount_percent} onChange={e => change({discount_percent: e.target.value})}/></label>
-        <label className="field"><span className="field-label">Tax %</span><input aria-label={'Tax % ' + n} inputMode="decimal" maxLength={6} value={line.tax_percent} onChange={e => change({tax_percent: e.target.value})}/></label>
+        <label className="field"><span className="field-label">Discount %</span><input aria-label={'Discount % ' + n} inputMode="decimal" value={line.discount_percent} onChange={e => change({discount_percent: draftNumber(e.target.value)})}/></label>
+        <label className="field"><span className="field-label">Tax %</span><input aria-label={'Tax % ' + n} inputMode="decimal" value={line.tax_percent} onChange={e => change({tax_percent: draftNumber(e.target.value)})}/></label>
       </div>
       <details className="draft-extra">
         <summary>Fixed discount and inclusive tax</summary>
         <div className="form-stack">
           <label className="field"><span className="field-label">Fixed discount ({draft.currency})</span>
-            <input inputMode="decimal" maxLength={12} value={line.discount_amount ?? ''} onChange={e => change({discount_amount: e.target.value})}/>
+            <input inputMode="decimal" value={line.discount_amount ?? ''} onChange={e => change({discount_amount: draftNumber(e.target.value)})}/>
           </label>
           <label><input type="checkbox" checked={line.tax_inclusive === true} onChange={e => change({tax_inclusive: e.target.checked})}/> Price includes tax</label>
         </div>
       </details>
+      {[line.quantity, line.unit_price, line.discount_percent, line.tax_percent, line.discount_amount].includes('…') &&
+        <p className="field-hint" role="alert">Number too long. Replace the … with a shorter number.</p>}
       <div className="line-total-row" aria-live="polite"><span>Line total</span><strong className="amount">{total !== undefined ? formatDecimal(draft.currency, total) : totals.status === 'loading' ? 'Calculating…' : '—'}</strong></div>
       {totals.status === 'invalid' && <p role="alert" className="inline-error">{totals.message}</p>}
     </div>
@@ -327,6 +338,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
   const operation = useRef<AbortController | null>(null);
   useEffect(() => () => operation.current?.abort(), [user?.id]);
   const ready = totals.status === 'ready' ? totals.totals : null;
+  const aboveLimit = exceedsSavedPriceLimit(draft);
   const legacySave = legacyEnabled && !draft.cloud && !draft.pendingSave && isLegacyCurrency(draft.currency);
   const inclusive = draft.lines.some(line => line.tax_inclusive);
   const cancelConfirmation = useRef<HTMLButtonElement>(null);
@@ -424,12 +436,13 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
     <DesignedPaper source={draft} fields={fields} branded={branded} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency} issueDate={draft.issueDate}
       dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
       beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
+    {aboveLimit && <p role="status" className="field-hint">Cloud saves and draft PDFs require unit prices below 10,000,000. Your estimate still shows the full amount.</p>}
     <div className="button-row stretch">
       {!paid && user && ready && <DraftPdfDownload primary owner={user.id} draft={draft} fields={fields}/>}
       {paid && <button type="button" className="button primary" disabled={saving || !ready} onClick={onShare}><Icon as={Share2} size={18}/>Share estimate</button>}
       {paid && <button type="button" className="button secondary" disabled={saving || !ready} onClick={() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate', close)}><Icon as={Printer} size={18}/>Print estimate</button>}
       {user && privateStorageConfigured && (completeEnabled || legacySave) && <button type="button" className="button secondary"
-        disabled={saving || saved || !ready || conflict || confirmDelete} onClick={() => void run('save')}>
+        disabled={saving || saved || !ready || aboveLimit || conflict || confirmDelete} onClick={() => void run('save')}>
         <Icon as={CloudUpload} size={18}/>{saved ? 'Saved to workspace' : 'Save private draft'}</button>}
     </div>
     {user && legacySave && <p className="fine-print">This workspace saves only currency, quantities and prices. Your other details stay on this device.</p>}

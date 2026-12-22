@@ -16,12 +16,16 @@ struct DraftLine: Identifiable, Codable, Hashable {
     var unitPrice = "0.00"
     var discountPercent = "0"
     var taxPercent = "0"
+
+    static func empty(currency: String) -> DraftLine {
+        DraftLine(unitPrice:Money.zero(currency:currency))
+    }
 }
 
 enum DraftDefaults {
     static let currencyKey = "vayad.homeCurrency"
     static let termsKey = "vayad.paymentTermsDays"
-    static let currencies = ["PHP", "USD", "EUR"]
+    static let currencies = LocalCurrency.available.map(\.code)
     static let terms = [7, 14, 30, 60]
 
     static func read() -> (currency: String, termsDays: Int) {
@@ -54,14 +58,25 @@ final class DraftExportPermit: @unchecked Sendable {
 /// The active draft belongs to the in-memory account. Totals always come from the API.
 @MainActor @Observable
 final class DraftStore {
-    var currency: String { didSet { changed() } }
+    var currency: String {
+        didSet {
+            guard oldValue != currency else { return }
+            // A currency change never converts or rounds a non-zero price.
+            // Leave an unrepresentable amount intact for the API to explain.
+            lines = lines.map { original in
+                var line = original
+                line.unitPrice = Money.price(original.unitPrice, currency:currency)
+                return line
+            }
+        }
+    }
     var senderName = "" { didSet { invalidateExport() } }
     private(set) var exportPermit: DraftExportPermit
     private var ended = false
     var clientName = "" { didSet { changed() } }
     var issueDate = Date() { didSet { changed() } }
     var termsDays: Int { didSet { changed() } }
-    var lines: [DraftLine] = [DraftLine()] { didSet { changed() } }
+    var lines: [DraftLine] { didSet { changed() } }
     private(set) var totals: LoadState<InvoiceTotals> = .loading
     private var task: Task<Void, Never>?
     private let grant: AccountService.Grant
@@ -70,6 +85,7 @@ final class DraftStore {
         let defaults = DraftDefaults.read()
         currency = defaults.currency
         termsDays = defaults.termsDays
+        lines = [.empty(currency:defaults.currency)]
         self.grant = grant
         exportPermit = DraftExportPermit(expiresAt:grant.expiresAt)
         changed()
@@ -83,13 +99,13 @@ final class DraftStore {
         clientName = ""
         issueDate = Date()
         termsDays = defaults.termsDays
-        lines = [DraftLine()]
+        lines = [.empty(currency:defaults.currency)]
     }
 
     var isBlank: Bool {
         guard let first = lines.first, lines.count == 1 else { return false }
         return clientName.isEmpty && first.description.isEmpty && first.unit.isEmpty &&
-            first.quantity == "1" && first.unitPrice == "0.00" && first.discountPercent == "0" &&
+            first.quantity == "1" && Money.decimal(string:first.unitPrice, digits:4) == 0 && first.discountPercent == "0" &&
             first.taxPercent == "0" && Calendar.current.isDateInToday(issueDate)
     }
 
@@ -105,10 +121,14 @@ final class DraftStore {
         exportPermit = DraftExportPermit(expiresAt:grant.expiresAt)
     }
 
+    var exceedsSavedPriceLimit: Bool {
+        input.items.contains { $0.unit_price.prefix(while: { $0 != "." }).count > 7 }
+    }
+
     var input: DraftInput {
         DraftInput(currency: currency, items: lines.enumerated().map { index, line in
             DraftLineInput(description: line.description.isEmpty ? "Item \(index + 1)" : line.description,
-                           quantity: line.quantity, unit: line.unit, unit_price: line.unitPrice,
+                           quantity: line.quantity, unit: line.unit, unit_price: Money.price(line.unitPrice, currency:currency),
                            discount_percent: line.discountPercent.isEmpty ? "0" : line.discountPercent,
                            tax_percent: line.taxPercent.isEmpty ? "0" : line.taxPercent)
         })
@@ -131,6 +151,7 @@ final class DraftStore {
                 decoder.keyDecodingStrategy = .convertFromSnakeCase
                 let result = try decoder.decode(InvoiceTotals.self, from:data)
                 guard !Task.isCancelled else { return }
+                guard result.matches(currency:body.currency, lineCount:body.items.count) else { throw APIError.decoding }
                 self.totals = .ready(result)
             } catch {
                 guard !Task.isCancelled else { return }

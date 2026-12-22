@@ -6,7 +6,7 @@ import {ApiError, checkSessionResponse} from '../../lib/api';
 import {catalogTemplateFromReference, STANDARD_ID} from '../../lib/catalogTemplate';
 import {contentFor} from '../../lib/cloudDrafts';
 import {useDeviceRecords} from '../../lib/deviceRecords';
-import type {Draft} from '../../lib/draft';
+import {exceedsSavedPriceLimit, type Draft} from '../../lib/draft';
 import {assertPersonalSession} from '../../lib/personalRecords';
 import type {SnapshotFields} from '../../lib/snapshotFields';
 
@@ -94,7 +94,7 @@ export function DraftPdfDownload({owner, draft, fields, primary = false}: {owner
   const template = catalogTemplateFromReference(presentation?.catalog_template);
   const native = androidPDF();
   const unavailable = 'Capacitor' in window ? !native : !('download' in HTMLAnchorElement.prototype);
-  if (unavailable || presentation?.design ||
+  if (unavailable || exceedsSavedPriceLimit(draft) || presentation?.design ||
       (presentation?.catalog_template && !template)) return null;
 
   async function download() {

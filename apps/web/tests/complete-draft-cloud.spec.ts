@@ -152,6 +152,15 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   const restore = review.getByRole('button', {name: 'Restore my edits'});
   const local = () => page.evaluate(owner => JSON.parse(localStorage.getItem('vayad.draft.' + owner) ?? 'null'), uid);
   const failedSave = saves.at(-1);
+  // A malformed revision cannot overwrite the local draft, even on HTTP 200.
+  const inconsistent = structuredClone(next);
+  inconsistent.snapshot.totals.lines[0]!.total = '232';
+  await page.route('**/api/v1/personal/drafts/' + nextId, route => route.fulfill({json: inconsistent}), {times: 1});
+  await loadLatest.click();
+  await expect(review.getByText('Cloud drafts are unavailable right now.', {exact: false})).toBeVisible();
+  await expect(restore).toHaveCount(0);
+  await expect(review.getByText('Unsaved edit', {exact:true})).toBeVisible();
+  expect(await local()).toMatchObject({pendingSave:{id:failedSave},lines:[{description:'Unsaved edit'}]});
   await page.route('**/api/v1/personal/drafts/' + nextId, route => route.fulfill({status: 503}), {times: 1});
   await loadLatest.click();
   await expect(review.getByText('Cloud drafts are unavailable right now.', {exact: false})).toBeVisible();

@@ -3,7 +3,7 @@ import Foundation
 /// Presentation-only money formatting. Values arrive as integer minor units or exact decimal
 /// strings from the Vayad service; conversion uses `Decimal`, never `Double`.
 enum Money {
-    static let minorDigits: [String: Int] = ["PHP": 2, "USD": 2, "EUR": 2, "JPY": 0]
+    static let minorDigits = Dictionary(uniqueKeysWithValues: LocalCurrency.available.map { ($0.code, $0.digits) })
 
     static func decimal(minor: Int, currency: String) -> Decimal {
         let digits = minorDigits[currency] ?? 2
@@ -12,9 +12,31 @@ enum Money {
         return value
     }
 
-    static func decimal(string: String) -> Decimal? {
-        guard string.range(of: #"^-?\d{1,16}(\.\d{1,2})?$"#, options: .regularExpression) != nil else { return nil }
+    /// Decimal(string:) accepts a prefix. Check every byte of the wire value
+    /// first. Decimal-pad localization belongs at the input boundary.
+    static func decimal(string: String, digits: Int = 2) -> Decimal? {
+        guard (0...4).contains(digits), string.utf8.count <= 23 else { return nil }
+        let magnitude = string.first == "-" ? string.dropFirst() : string[...]
+        let parts = magnitude.split(separator: ".", omittingEmptySubsequences: false)
+        guard (1...2).contains(parts.count), (1...17).contains(parts[0].utf8.count),
+              parts.count == 1 || (!parts[1].isEmpty && parts[1].utf8.count <= digits),
+              parts.allSatisfy({ $0.utf8.allSatisfy { (48...57).contains($0) } }) else { return nil }
         return Decimal(string: string, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    static func zero(currency: String) -> String {
+        guard let digits = minorDigits[currency], digits > 0 else { return "0" }
+        return "0." + String(repeating:"0", count:digits)
+    }
+
+    static func price(_ input: String, currency: String) -> String {
+        guard let digits = minorDigits[currency], let number = decimal(string:input, digits:4),
+              !input.hasPrefix("-") else { return input }
+        if number == 0 { return zero(currency:currency) }
+        let parts = input.split(separator:".")
+        guard parts.count == 2, parts[1].count > digits,
+              parts[1].dropFirst(digits).allSatisfy({ $0 == "0" }) else { return input }
+        return String(parts[0]) + (digits == 0 ? "" : "." + parts[1].prefix(digits))
     }
 
     static func format(minor: Int, currency: String, cents: Bool = true) -> String {
@@ -29,7 +51,7 @@ enum Money {
     }
 
     static func format(string: String, currency: String) -> String {
-        guard let value = decimal(string: string) else { return string }
+        guard let digits = minorDigits[currency], let value = decimal(string: string, digits:digits) else { return "—" }
         return format(value, currency: currency)
     }
 
@@ -42,6 +64,48 @@ enum Money {
         let value = Decimal(basisPoints) / 10_000
         let text = value.formatted(.percent.precision(.fractionLength(1)))
         return basisPoints > 0 ? "+" + text : text
+    }
+}
+
+extension LineTotal {
+    /// Share only the amounts checked against this response. The item price
+    /// alone does not account for a discount or added tax.
+    func estimateDetail(currency: String) -> String {
+        var details = [String]()
+        if discount != Money.zero(currency:currency) { details.append("Discount \(currency) \(discount)") }
+        details.append("Tax \(currency) \(tax)")
+        details.append("Line total \(currency) \(total)")
+        return details.joined(separator:" · ")
+    }
+}
+
+extension InvoiceTotals {
+    /// Only accept responses for this draft, at its currency's precision.
+    /// Reconcile the returned components without pricing the draft on device.
+    /// Native DraftLineInput currently sends tax-exclusive items.
+    func matches(currency expected: String, lineCount: Int) -> Bool {
+        guard kind == "provisional", currency == expected, (1...100).contains(lineCount),
+              lines.count == lineCount, let digits = Money.minorDigits[currency] else { return false }
+        func amount(_ text: String) -> Decimal? {
+            guard !text.hasPrefix("-"), let number = Money.decimal(string:text, digits:digits) else { return nil }
+            let parts = text.split(separator:".", omittingEmptySubsequences:false)
+            guard parts[0] == "0" || parts[0].first != "0",
+                  (parts.count == 1 ? 0 : parts[1].count) == digits else { return nil }
+            return number
+        }
+        var gross = Decimal.zero, discounts = Decimal.zero, taxable = Decimal.zero, taxes = Decimal.zero
+        for line in lines {
+            guard let price = amount(line.gross), let discount = amount(line.discount),
+                  let net = amount(line.net), let tax = amount(line.tax), let sum = amount(line.total),
+                  price - discount == net, net + tax == sum else { return false }
+            gross += price
+            discounts += discount
+            taxable += net
+            taxes += tax
+        }
+        return amount(subtotal) == gross && amount(discountTotal) == discounts &&
+            amount(taxableTotal) == taxable && amount(taxTotal) == taxes &&
+            amount(total) == taxable + taxes && taxable + taxes <= 999_999_999_999
     }
 }
 

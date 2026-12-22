@@ -109,14 +109,23 @@ function restore(owner: string): Draft | null {
   }
 }
 
+// Browser maxlength and prefix slicing can turn a pasted amount into a different,
+// valid price. Keep the whole entry or an explicitly invalid, bounded marker.
+export function draftNumber(value: string): string {
+  if (value.length <= 200) return value;
+  const trimmed = value.trim();
+  return trimmed.length <= 200 ? trimmed : '…';
+}
+
 export function parseDraft(value: unknown): Draft | null {
   if (!isObject(value) || !Array.isArray(value.lines) || !isDraftCurrency(value.currency)) return null;
   const lines = value.lines.slice(0, MAX_LINES).flatMap((line, index): DraftLine[] => {
     if (!isObject(line)) return [];
     const text = (key: string, fallback: string) => typeof line[key] === 'string' ? limitCharacters(line[key] as string, 200) : fallback;
-    return [{id: index, description: text('description', ''), quantity: text('quantity', '1'), unit: text('unit', ''),
-      unit_price: text('unit_price', '0.00'), discount_percent: text('discount_percent', '0'), tax_percent: text('tax_percent', '0'),
-      ...(typeof line.discount_amount === 'string' ? {discount_amount: text('discount_amount', '')} : {}),
+    const number = (key: string, fallback: string) => typeof line[key] === 'string' ? draftNumber(line[key] as string) : fallback;
+    return [{id: index, description: text('description', ''), quantity: number('quantity', '1'), unit: text('unit', ''),
+      unit_price: number('unit_price', '0.00'), discount_percent: number('discount_percent', '0'), tax_percent: number('tax_percent', '0'),
+      ...(typeof line.discount_amount === 'string' ? {discount_amount: number('discount_amount', '')} : {}),
       ...(line.tax_inclusive === true ? {tax_inclusive: true} : {})}];
   });
   if (!lines.length) return null;
@@ -367,12 +376,34 @@ export type TotalsState =
   | {status: 'error'; message: string}
   | {status: 'ready'; totals: Totals};
 
-export function isTotals(value: unknown, currency: string, count: number): value is Totals {
-  const money = (v: unknown) => typeof v === 'string' && /^-?\d{1,16}(\.\d{1,4})?$/.test(v);
-  return isObject(value) && value.kind === 'provisional' && value.currency === currency &&
-    ['subtotal', 'discount_total', 'tax_total', 'total', 'taxable_total'].every(key => money(value[key])) &&
-    Array.isArray(value.lines) && value.lines.length === count &&
-    value.lines.every(line => isObject(line) && money(line.net) && money(line.tax) && money(line.total));
+/** Validate the API's internal accounting identities before display, review or
+ * restore. The server alone prices items, applies rates and rounds each line. */
+export function isTotals(value: unknown, currency: string, inclusive: readonly boolean[]): value is Totals {
+  const digits = currencyDigits(currency);
+  if (digits === null || !isObject(value) || value.kind !== 'provisional' || value.currency !== currency ||
+      !Array.isArray(value.lines) || value.lines.length !== inclusive.length || !inclusive.length || inclusive.length > 100) return false;
+  // At most 100 items of up to six quantity and nine unit-price digits. An
+  // aggregate before discounts can be larger than Number.MAX_SAFE_INTEGER.
+  const money = (field: unknown) => {
+    if (typeof field !== 'string' || field.length > 22 || !/^(0|[1-9]\d{0,16})(\.\d{1,4})?$/.test(field)) return null;
+    const [whole, fraction=''] = field.split('.');
+    return fraction.length === digits ? BigInt(whole + fraction) : null;
+  };
+  let subtotal=0n, discounts=0n, taxable=0n, taxes=0n;
+  for (const [index, line] of value.lines.entries()) {
+    if (!isObject(line)) return false;
+    const gross=money(line.gross), discount=money(line.discount), net=money(line.net);
+    const tax=money(line.tax), total=money(line.total);
+    if (gross === null || discount === null || net === null || tax === null || total === null ||
+        net + tax !== total || gross - discount !== (inclusive[index] ? total : net)) return false;
+    subtotal += gross;
+    discounts += discount;
+    taxable += net;
+    taxes += tax;
+  }
+  return money(value.subtotal) === subtotal && money(value.discount_total) === discounts &&
+    money(value.taxable_total) === taxable && money(value.tax_total) === taxes &&
+    money(value.total) === taxable + taxes && taxable + taxes <= 999999999999n * 10n ** BigInt(digits);
 }
 
 export function priceAtCurrencyPrecision(price: string, currency: DraftCurrency): string {
@@ -382,6 +413,12 @@ export function priceAtCurrencyPrecision(price: string, currency: DraftCurrency)
   const fraction = match[2].slice(minorUnits);
   if (!fraction || /[1-9]/.test(fraction)) return price;
   return minorUnits ? match[1] + '.' + match[2].slice(0, minorUnits) : match[1];
+}
+
+// DraftContent (saved drafts and PDF) uses a seven-digit price projection.
+// Calculation alone permits nine whole digits. Never shorten a financial input.
+export function exceedsSavedPriceLimit(draft: Draft): boolean {
+  return draft.lines.some(line => /^\d{8}/.test(line.unit_price.trim()));
 }
 
 export function draftPayload(draft: Draft) {
@@ -409,9 +446,9 @@ export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => 
     const setState=(state:TotalsState)=>setAnswer({payload,state});
     setState({status: 'loading'});
     const body: unknown = JSON.parse(payload);
-    const count = draft.lines.length;
+    const inclusive = draft.lines.map(line => line.tax_inclusive === true);
     const timer = window.setTimeout(() => {
-      request('/api/v1/draft/invoice-totals', (v): v is Totals => isTotals(v, draft.currency, count), controller.signal, body)
+      request('/api/v1/draft/invoice-totals', (v): v is Totals => isTotals(v, draft.currency, inclusive), controller.signal, body)
         .then(totals => { if (!controller.signal.aborted) setState({status: 'ready', totals}); })
         .catch((error: unknown) => {
           if (isAbort(error) || controller.signal.aborted) return;

@@ -651,3 +651,23 @@ test('the paper plane clears the fox across an entire lap on hero and compact sh
   });
   expect(misses).toEqual([]);
 });
+
+test('inconsistent totals never reach review, even with a successful response',async({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  const endpoint='**/api/v1/draft/invoice-totals';
+  await page.route(endpoint,async route=>{
+    const response=await route.fetch();
+    const value=await response.json();
+    await route.fulfill({response,json:{...value,total:'99.01'}});
+  });
+  await page.goto('/#invoices/new');
+  const review=page.getByRole('button',{name:'Review & finalize'});
+  await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
+  await expect(review).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Download draft PDF'})).toHaveCount(0);
+  await page.unroute(endpoint);
+  await page.getByRole('button',{name:'Retry',exact:true}).first().click();
+  await expect(review).toBeEnabled();
+});

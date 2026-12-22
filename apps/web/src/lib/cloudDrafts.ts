@@ -35,7 +35,7 @@ function isComplete(value: unknown): value is Complete {
   if (!isObject(value) || value.status !== 'complete' || !(value.next_draft_id == null || isUuid(value.next_draft_id)) ||
     !isObject(value.snapshot) || value.snapshot.version !== 1 || !isContent(value.snapshot.content)) return false;
   const {invoice} = value.snapshot.content;
-  return isTotals(value.snapshot.totals, invoice.currency, invoice.items.length);
+  return isTotals(value.snapshot.totals, invoice.currency, invoice.items.map(item => item.tax_inclusive === true));
 }
 
 export function contentFor(draft: Draft, fields: SnapshotFields): Content {

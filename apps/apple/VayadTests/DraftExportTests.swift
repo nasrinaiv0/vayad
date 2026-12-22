@@ -2,6 +2,29 @@ import XCTest
 @testable import Vayad
 
 final class DraftExportTests: XCTestCase {
+    @MainActor func testEveryCurrencyCanReachTheDraftInputWithoutRounding() {
+        let draft = DraftStore(grant:.init(access_token:"fixture", expiresAt:.distantPast,
+                                           user:.init(id:UUID(), email:nil, factors:nil)))
+        defer { draft.cancel() }
+        XCTAssertEqual(DraftDefaults.currencies.count, 165)
+        for currency in DraftDefaults.currencies {
+            draft.currency = currency
+            XCTAssertTrue(draft.isBlank)
+            XCTAssertEqual(draft.input.currency, currency)
+            XCTAssertEqual(draft.input.items.first?.unit_price, Money.zero(currency:currency))
+        }
+        draft.currency = "CLF"
+        draft.lines[0].unitPrice = "123456789.1234"
+        XCTAssertTrue(draft.exceedsSavedPriceLimit)
+        XCTAssertEqual(draft.input.items[0].unit_price, "123456789.1234")
+        draft.lines[0].unitPrice = "1234567.1234"
+        XCTAssertFalse(draft.exceedsSavedPriceLimit)
+        draft.currency = "JPY"
+        XCTAssertEqual(draft.input.items[0].unit_price, "1234567.1234")
+        draft.lines[0].unitPrice = "29.000"
+        XCTAssertEqual(draft.input.items[0].unit_price, "29")
+    }
+
     @MainActor func testExpiredAccountCannotSerializeEvenBeforeLogoutRuns() async {
         let draft = DraftStore(grant:.init(access_token:"test", expiresAt:.distantPast,
                                            user:.init(id:UUID(), email:nil, factors:nil)))

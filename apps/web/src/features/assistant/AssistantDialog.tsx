@@ -3,9 +3,9 @@ import {Search, Sparkles} from 'lucide-react';
 import {Aries} from '../../Aries';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon} from '../../components/ui/primitives';
-import {isAbort, isObject} from '../../lib/api';
+import {isAbort} from '../../lib/api';
 import {usePlanRequest} from '../../lib/planRequest';
-import type {DraftCurrency} from '../../lib/draft';
+import {isTotals, type DraftCurrency, type Totals} from '../../lib/draft';
 import {formatDecimal} from '../../lib/format';
 import {askAries, failureOf, helpTopic, type LiveFailure} from './liveAssistant';
 import {parseRequest, type DraftProposal, type NavigateTarget, type Proposal} from './proposal';
@@ -37,7 +37,7 @@ export function AssistantDialog({prompt, onClose, currency, knownClients, onAppr
   const [question, setQuestion] = useState(prompt ?? '');
   const [followUp, setFollowUp] = useState('');
   const [declined, setDeclined] = useState(false);
-  const [subtotal, setSubtotal] = useState<string | null>(null);
+  const [quote, setQuote] = useState<{proposal: DraftProposal; currency: DraftCurrency; subtotal: string}>();
   const request = usePlanRequest();
   const [answer, setAnswer] = useState<Answer>({status: 'thinking'});
   useEffect(() => { if (prompt) { setQuestion(prompt); setDeclined(false); } }, [prompt]);
@@ -62,15 +62,18 @@ export function AssistantDialog({prompt, onClose, currency, knownClients, onAppr
 
   const proposal = answer.status === 'ready' ? answer.proposal : null;
 
+  const subtotal = quote && quote.proposal === proposal && quote.currency === currency ? quote.subtotal : null;
+
   // The subtotal always comes from the totals service, never from the model.
   useEffect(() => {
-    setSubtotal(null);
+    setQuote(undefined);
     if (proposal?.kind !== 'draft') return undefined;
     const controller = new AbortController();
     request('/api/v1/draft/invoice-totals',
-      (v): v is {subtotal: string} => isObject(v) && typeof v.subtotal === 'string', controller.signal,
+      (v): v is Totals => isTotals(v, currency, [false]), controller.signal,
       {currency, items: [{description: proposal.description, quantity: proposal.quantity, unit: proposal.unit, unit_price: proposal.unitPrice}]})
-      .then(r => setSubtotal(r.subtotal)).catch((e: unknown) => { if (!isAbort(e)) setSubtotal(''); });
+      .then(r => { if (!controller.signal.aborted) setQuote({proposal, currency, subtotal: r.subtotal}); })
+      .catch((e: unknown) => { if (!controller.signal.aborted && !isAbort(e)) setQuote({proposal, currency, subtotal: ''}); });
     return () => controller.abort();
   }, [proposal, currency, request]);
 

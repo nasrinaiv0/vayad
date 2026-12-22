@@ -17,9 +17,57 @@ final class MoneyTests: XCTestCase {
 
     func testOnlyStrictDecimalStringsAreAccepted() {
         XCTAssertNotNil(Money.decimal(string: "0.30"))
-        for bad in ["1e3", "0.001", "NaN", "", "12,000.00", " 1"] {
+        for bad in ["1e3", "0.001", "NaN", "", "12,000.00", " 1", "1٢3", "１２.３４", "1\n", "4\r\n", "1\u{2028}"] {
             XCTAssertNil(Money.decimal(string: bad), bad)
         }
+    }
+
+    func testCatalogPrecisionForCalculationCurrencies() {
+        XCTAssertEqual(Money.minorDigits.count, 165)
+        XCTAssertNil(Money.minorDigits["XXX"])
+        XCTAssertEqual(Money.decimal(minor: 1, currency: "KWD"), Decimal(string: "0.001"))
+        XCTAssertEqual(Money.decimal(minor: 1, currency: "CLF"), Decimal(string: "0.0001"))
+        XCTAssertTrue(Money.format(string: "1234.567", currency: "KWD").contains("1,234.567"))
+        XCTAssertTrue(Money.format(string: "1234.5678", currency: "CLF").contains("1,234.5678"))
+    }
+
+    func testOnlyMatchingProvisionalResponsesCanEnterReview() {
+        for currency in LocalCurrency.available {
+            let suffix = currency.digits > 0 ? "." + String(repeating:"0", count:currency.digits) : ""
+            let line = LineTotal(gross:"10"+suffix, discount:"1"+suffix, net:"9"+suffix, tax:"2"+suffix, total:"11"+suffix)
+            func response(_ total: String, kind: String = "provisional", rows: [LineTotal]? = nil) -> InvoiceTotals {
+                InvoiceTotals(currency:currency.code, lines:rows ?? [line], subtotal:"10"+suffix,
+                    discountTotal:"1"+suffix, taxableTotal:"9"+suffix, taxTotal:"2"+suffix, total:total, kind:kind)
+            }
+            let valid = response("11"+suffix)
+            XCTAssertTrue(valid.matches(currency:currency.code, lineCount:1), currency.code)
+            XCTAssertFalse(valid.matches(currency:"XXX", lineCount:1))
+            XCTAssertFalse(valid.matches(currency:currency.code, lineCount:2))
+            XCTAssertFalse(response("11"+suffix,kind:"issued").matches(currency:currency.code, lineCount:1))
+            for bad in ["10"+suffix, "11"+suffix+"\n", "1٢3", "011"+suffix, "11"+suffix+"0", "-11"+suffix] {
+                XCTAssertFalse(response(bad).matches(currency:currency.code, lineCount:1))
+            }
+            let wrong = LineTotal(gross:line.gross,discount:line.discount,net:line.net,tax:line.tax,total:"12"+suffix)
+            XCTAssertFalse(response("11"+suffix,rows:[wrong]).matches(currency:currency.code, lineCount:1))
+        }
+    }
+
+    func testPricesNeverLoseSignificantDigitsOnCurrencyChange() {
+        XCTAssertEqual(Money.zero(currency:"JPY"), "0")
+        XCTAssertEqual(Money.zero(currency:"CLF"), "0.0000")
+        XCTAssertEqual(Money.price("0.00", currency:"KWD"), "0.000")
+        XCTAssertEqual(Money.price("24.5000", currency:"PHP"), "24.50")
+        XCTAssertEqual(Money.price("24.000", currency:"JPY"), "24")
+        XCTAssertEqual(Money.price("24.1234", currency:"KWD"), "24.1234")
+        XCTAssertEqual(Money.price("24.9", currency:"JPY"), "24.9")
+        XCTAssertEqual(Money.price("1٢3", currency:"USD"), "1٢3")
+    }
+
+    func testSharedLineShowsActualAdjustments() {
+        let line = LineTotal(gross:"100.00", discount:"10.00", net:"90.00", tax:"10.80", total:"100.80")
+        XCTAssertEqual(line.estimateDetail(currency:"PHP"), "Discount PHP 10.00 · Tax PHP 10.80 · Line total PHP 100.80")
+        let unadjusted = LineTotal(gross:"72", discount:"0", net:"72", tax:"0", total:"72")
+        XCTAssertEqual(unadjusted.estimateDetail(currency:"JPY"), "Tax JPY 0 · Line total JPY 72")
     }
 
     func testPercentAndDates() {

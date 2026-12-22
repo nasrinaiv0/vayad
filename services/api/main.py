@@ -116,6 +116,7 @@ class SecurityHeaders:
             raise
 
 
+INVOICE_TOTALS_PATH = "/api/v1/draft/invoice-totals"
 DRAFT_PDF_PATH = re.compile(r"/api/v1/templates/VAY-[0-9]{3}/draft[.]pdf")
 
 
@@ -138,7 +139,11 @@ class BoundedRequests:
         path = scope["path"]
         limit = (MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
                  or DRAFT_PDF_PATH.fullmatch(path) else 16_384)
-        if ((scope["method"] == "PUT" and path.startswith(f"{group_workflow_router.prefix}/"))
+        # A full 100-line calculation can carry 200 Unicode characters per
+        # description, in addition to unit labels, rates and canonical prices.
+        if scope["method"] == "POST" and path == INVOICE_TOTALS_PATH:
+            limit = 128 * 1024
+        elif ((scope["method"] == "PUT" and path.startswith(f"{group_workflow_router.prefix}/"))
                 or (scope["method"] == "POST" and path == f"{collection_router.prefix}/group-collection/preview")):
             limit = 48 * 1024
         body = bytearray()
@@ -248,7 +253,7 @@ def quote(draft: DraftQuote) -> QuoteResult:
     return calculate(draft)
 
 
-@app.post("/api/v1/draft/invoice-totals", operation_id="invoiceTotals", dependencies=calculation_checks,
+@app.post(INVOICE_TOTALS_PATH, operation_id="invoiceTotals", dependencies=calculation_checks,
           openapi_extra=calculation_contract, responses=session_responses)
 def invoice_totals(draft: InvoiceDraftInput) -> InvoiceTotals:
     try:

@@ -31,7 +31,7 @@ struct EditorView: View {
                 }
                 TextField("Client or company name", text: $draft.clientName)
                     .organizationContentType()
-                Picker("Currency", selection: $draft.currency) { ForEach(["PHP", "USD", "EUR"], id: \.self) { Text($0) } }
+                DraftCurrencyPicker(selection:$draft.currency)
                 Picker("Payment terms", selection: $draft.termsDays) {
                     Text("Due on receipt").tag(0)
                     ForEach([7, 14, 30, 60], id: \.self) { Text("Net \($0) days").tag($0) }
@@ -49,7 +49,7 @@ struct EditorView: View {
                     }
                 }
                 .onDelete { offsets in if draft.lines.count > offsets.count { draft.lines.remove(atOffsets: offsets) } }
-                Button("Add line item", systemImage: "plus.circle.fill") { draft.lines.append(DraftLine()) }
+                Button("Add line item", systemImage: "plus.circle.fill") { draft.lines.append(.empty(currency:draft.currency)) }
                     .buttonStyle(VayadActionStyle())
                     .disabled(draft.lines.count >= 50)
             }
@@ -60,8 +60,8 @@ struct EditorView: View {
                 case .empty: EmptyView()
                 case .ready(let totals):
                     LabeledContent("Subtotal", value: Money.format(string: totals.subtotal, currency: totals.currency))
-                    if totals.discountTotal != "0.00" { LabeledContent("Discounts", value: "−" + Money.format(string: totals.discountTotal, currency: totals.currency)) }
-                    LabeledContent("Tax", value: totals.taxTotal == "0.00" ? "Not configured" : Money.format(string: totals.taxTotal, currency: totals.currency))
+                    if totals.discountTotal != Money.zero(currency:totals.currency) { LabeledContent("Discounts", value: "−" + Money.format(string: totals.discountTotal, currency: totals.currency)) }
+                    LabeledContent("Tax", value: Money.format(string: totals.taxTotal, currency: totals.currency))
                     LabeledContent("Draft total") {
                         Text(Money.format(string: totals.total, currency: totals.currency))
                             .font(.title3.weight(.semibold).monospacedDigit())
@@ -70,7 +70,10 @@ struct EditorView: View {
             } footer: { Text("Totals are calculated by the Vayad service. Issuing numbered invoices isn't enabled yet.") }
             .monospacedDigit()
             Section {
-                if case .ready = draft.totals {
+                if case .ready = draft.totals, draft.exceedsSavedPriceLimit {
+                    Text("Draft PDFs require unit prices below 10,000,000. Your estimate still shows the full amount.")
+                        .font(.callout).foregroundStyle(.secondary)
+                } else if case .ready = draft.totals {
                     Button(preparing ? "Preparing PDF…" : "Download draft PDF", systemImage:"arrow.down.doc.fill") {
                         pending = draft.exportPermit
                     }.buttonStyle(VayadActionStyle(primary:true))
@@ -146,9 +149,12 @@ struct EditorView: View {
     private func estimate(_ totals: InvoiceTotals) -> String {
         var lines = ["Vayad draft estimate"]
         if !draft.clientName.isEmpty { lines.append("Bill to: \(draft.clientName)") }
-        for (index, line) in draft.lines.enumerated() {
-            let amount = index < totals.lines.count ? Money.format(string: totals.lines[index].total, currency: totals.currency) : ""
-            lines.append("\(line.description.isEmpty ? "Item \(index + 1)" : line.description): \(line.quantity) × \(line.unitPrice) = \(amount)")
+        for (index, pair) in zip(draft.lines, totals.lines).enumerated() {
+            let (line, amounts) = pair
+            let name = line.description.isEmpty ? "Item \(index + 1)" : line.description
+            let quantity = line.unit.isEmpty ? line.quantity : "\(line.quantity) \(line.unit)"
+            let detail = amounts.estimateDetail(currency:totals.currency)
+            lines.append("\(name) · \(quantity) × \(totals.currency) \(line.unitPrice) · \(detail)")
         }
         lines.append("Draft total: \(Money.format(string: totals.total, currency: totals.currency))")
         lines.append("Draft estimate — not a tax invoice. No payment obligation is created.")
