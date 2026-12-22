@@ -12,7 +12,7 @@ After [AGENTS.md](AGENTS.md), use the [engineering handoff](docs/vayad/continue.
 
 - Update the existing project progress record in the same checkpoint as each material change. Record the scope, affected paths or contracts, verification, unresolved findings and next action. Record the pushed head and CI or artifact links in the PR.
 - Codex owns implementation across web, native apps and services under [AGENTS.md](AGENTS.md). Keep open UI and engineering work in the active completion register with its owner, status, affected screen or files, dependencies, acceptance criteria and review evidence. Update it when scope, implementation, evidence or a blocker changes. Link to backend contracts at their source.
-- Update the relevant PR description when the register changes. Keep separate evidence for implementation, independent review and owner approval. Preserve the current ownership and release safeguards in [AGENTS.md](AGENTS.md).
+- Update the relevant PR description when the register changes. Keep separate evidence for implementation, any review and owner approval. Preserve the current ownership and release safeguards in [AGENTS.md](AGENTS.md).
 
 The [completion register](docs/vayad/claude-completion-record.md) and [Group Invoice Collection contract](docs/vayad/group-invoice-collection.md) are in the repository. [PR #22](https://github.com/nasrinaiv0/vayad/pull/22) and [PR #24](https://github.com/nasrinaiv0/vayad/pull/24) retain their original review history.
 

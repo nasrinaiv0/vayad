@@ -63,11 +63,11 @@ export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route:
             ['Invoice PDF','Download','Download & share'],
             ['Invoice designs','Standard','Standard & Premium'],
             ['Storage','Device only','Device & cloud'],
-            ['Automation','—','Included'],
+            ['Automation','—','Drafts & previews'],
             ['Aries AI','—','Included'],
             ['Business profile','—','Included'],
             ['Invoice archive','—','Included'],
-            ['Support','—','Included'],
+            ['Support','Email','Email & in-app'],
           ].map(([feature,free,paid]) => <tr key={feature}><th scope="row">{feature}</th><td>{free === '—' ? <><span aria-hidden="true">—</span><span className="visually-hidden">Not included</span></> : free}</td><td>{paid}</td></tr>)}</tbody>
         </table>
       </section>

@@ -149,6 +149,11 @@ do $$ begin
 end $$;
 reset role;
 
+-- A genuine recipient's link, opened while someone sprays made-up tokens.
+insert into public.portal_links(token_sha256,workspace_id,invoice_id,expires_at,request_id)
+values (repeat('9',64),'98600000-0000-4000-8000-000000000001','98600000-0000-4000-8000-000000000003',
+        clock_timestamp() + interval '1 hour','98600000-0000-4000-8000-000000000010');
+
 set local role vayad_payment_portal_api;
 do $$
 declare
@@ -166,11 +171,21 @@ begin
     end if;
   end loop;
   if not seen_limited then raise exception 'Shared lookup limit did not apply'; end if;
+  -- Same statement, so the same minute: the shared allowance is used up here.
+  for attempt in 1..30 loop
+    if (vayad_private.lookup_invoice_portal_link(repeat('9',64))->>'status') is distinct from 'available' then
+      raise exception 'Made-up tokens used up the allowance of a genuine link';
+    end if;
+  end loop;
+  if (vayad_private.lookup_invoice_portal_link(repeat('9',64))->>'status') is distinct from 'limited' then
+    raise exception 'Genuine link exceeded its own allowance';
+  end if;
 end $$;
 reset role;
 
 do $$ begin
-  if (select count(*) from vayad_private.portal_lookup_limits) <> 1
+  if (select array_agg(token_sha256 order by token_sha256) from vayad_private.portal_lookup_limits)
+       is distinct from array[repeat('9',64),repeat('a',64)]
      or (select attempts from vayad_private.portal_lookup_budget) <> 600 then
     raise exception 'Unknown lookups created keyed rows or exceeded the shared budget';
   end if;

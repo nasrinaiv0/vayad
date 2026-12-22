@@ -1,5 +1,13 @@
+import CoreTransferable
 import XCTest
 @testable import Vayad
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var value: Int { lock.withLock { count } }
+    func add() { lock.withLock { count += 1 } }
+}
 
 final class DraftExportTests: XCTestCase {
     @MainActor func testEveryCurrencyCanReachTheDraftInputWithoutRounding() {
@@ -77,6 +85,68 @@ final class DraftExportTests: XCTestCase {
         let replacement = InvoicePDF(data, permit:draft.exportPermit)
         draft.cancel()
         XCTAssertThrowsError(try replacement.checkedFile())
+    }
+
+    @MainActor private func activeDraft() -> DraftStore {
+        DraftStore(grant:.init(access_token:"test", expiresAt:Date().addingTimeInterval(300),
+                               user:.init(id:UUID(), email:nil, factors:nil)))
+    }
+
+    private func refused(_ share: EstimateShare, _ note: String) async {
+        do {
+            _ = try await share.released()
+            XCTFail(note)
+        } catch {}
+    }
+
+    @MainActor func testSharedTextIsReleasedOnlyAfterAFreshCheck() async throws {
+        let draft = activeDraft()
+        defer { draft.cancel() }
+        let checks = Counter()
+        let share = EstimateShare(text:"Draft total", permit:draft.exportPermit) { checks.add() }
+        XCTAssertEqual(checks.value, 0)
+        let first = try await share.released()
+        XCTAssertEqual(first, "Draft total")
+        _ = try await share.released()
+        XCTAssertEqual(checks.value, 2, "Every release needs its own check")
+        await refused(EstimateShare(text:"Draft total", permit:draft.exportPermit) { throw APIError.server(403) },
+                      "A refused plan released the draft")
+        await refused(EstimateShare(text:"Draft total", permit:draft.exportPermit) { throw APIError.offline },
+                      "An unfinished check released the draft")
+    }
+
+    @MainActor func testSharedTextStopsWhenTheDraftOrAccountChanges() async throws {
+        let draft = activeDraft()
+        defer { draft.cancel() }
+        let checks = Counter()
+        let stale = EstimateShare(text:"Old total", permit:draft.exportPermit) { checks.add() }
+        draft.lines[0].unitPrice = "25.00"
+        await refused(stale, "An edited draft released its old text")
+        XCTAssertEqual(checks.value, 0, "A stale sheet needs no request")
+        // The change lands while the account check is still running.
+        await refused(EstimateShare(text:"Old total", permit:draft.exportPermit) { await draft.reset() },
+                      "A draft replaced during the check was released")
+        await refused(EstimateShare(text:"Old total", permit:draft.exportPermit) { await draft.cancel() },
+                      "A sign-out during the check released the draft")
+    }
+
+    @MainActor func testShareSheetReceivesPlainTextThroughTheSameCheck() async throws {
+        let draft = activeDraft()
+        defer { draft.cancel() }
+        func load(_ share: EstimateShare) async -> Data? {
+            let provider = NSItemProvider()
+            provider.register(share)
+            XCTAssertTrue(provider.hasItemConformingToTypeIdentifier("public.utf8-plain-text"))
+            return await withCheckedContinuation { result in
+                _ = provider.loadDataRepresentation(forTypeIdentifier:"public.utf8-plain-text") { data, _ in
+                    result.resume(returning:data)
+                }
+            }
+        }
+        let allowed = await load(EstimateShare(text:"Draft total", permit:draft.exportPermit) {})
+        XCTAssertEqual(allowed, Data("Draft total".utf8))
+        let blocked = await load(EstimateShare(text:"Draft total", permit:draft.exportPermit) { throw APIError.server(401) })
+        XCTAssertNil(blocked)
     }
     #endif
 }

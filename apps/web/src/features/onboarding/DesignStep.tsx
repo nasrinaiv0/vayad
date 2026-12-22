@@ -18,9 +18,9 @@ const LINE_MS = 900;
 const selectedIndex = (list: readonly TemplateSpec[], chosen: TemplateSpec | null) =>
   chosen ? (list.includes(chosen) ? list.indexOf(chosen) : list.findIndex(d => d.name === chosen.name)) : -1;
 
-export function DesignStep({profile, logoUrl, designs, chosen, onChoose, onMore, onRetry}: {
+export function DesignStep({profile, logoUrl, designs, chosen, onChoose, onMore, onAi, onRetry}: {
   profile: BusinessProfile; logoUrl: string | null; designs: Designs; chosen: TemplateSpec | null;
-  onChoose: (design: TemplateSpec) => void; onMore: () => void; onRetry: () => void;
+  onChoose: (design: TemplateSpec) => void; onMore: () => void; onAi?: (() => void) | undefined; onRetry: () => void;
 }) {
   const gallery = useRef<HTMLDivElement>(null);
   // Premium designs are a preview unless the plan includes them (owner direction, 14 December).
@@ -46,7 +46,12 @@ export function DesignStep({profile, logoUrl, designs, chosen, onChoose, onMore,
             <span className="design-meta-row"><span className="design-name">{d.name}</span>{!premium && <span className="design-premium"><Icon as={LockKeyhole} size={12}/>Premium</span>}</span></div>;
         })}
       </div>
-      <p className="design-source"><AriesGlyph size={16}/>{designs.set.note}</p>
+      {onAi
+        ? <div className="design-ai">
+          <button type="button" className="button ghost" aria-describedby="design-ai-note" onClick={onAi}><AriesGlyph size={16}/>Create with AI</button>
+          <p id="design-ai-note" className="fine-print">Sends your category, style and logo colors to an AI provider.</p>
+        </div>
+        : <p className="design-source"><AriesGlyph size={16}/>{designs.set.note}</p>}
     </>}
   </>;
 }

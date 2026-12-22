@@ -277,3 +277,42 @@ test('without a plan that includes it, a saved premium design is not applied to 
   await expect(preview.locator('article.paper, .paper').first()).toBeVisible();
   await expect(preview.locator('article.pi')).toHaveCount(0);
 });
+
+test('AI designs run only after the person asks for them', async ({page}) => {
+  await page.route('**/api/v1/capabilities', async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...(await response.json()), ai_designs_configured: true}});
+  });
+  await mockSupabase(page, () => []);
+  const asked: boolean[] = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/api/v1/designs/generate')) asked.push((request.postDataJSON() as {use_ai: boolean}).use_ai);
+  });
+  await page.goto('/#home');
+  await page.getByRole('banner').getByRole('button', {name: /Switch account/}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
+  await page.getByLabel('Email address').fill('owner@example.test');
+  await completeEmailSignIn(page, {onboarding: false});
+  await page.getByRole('radio', {name: /For personal use/}).click();
+  await continueSteps(page);
+  await page.getByLabel('Your name').fill('Mara Santos');
+  await continueSteps(page, 3);
+  await page.getByRole('button', {name: 'Choose later'}).click();
+  const create = page.getByRole('button', {name: 'Create with AI'});
+  await expect(create).toBeVisible();
+  // The smallest supported phone still shows each design's name below its preview.
+  await page.setViewportSize({width: 320, height: 568});
+  await expect.poll(() => page.locator('.design-card').first().evaluate(card =>
+    card.querySelector('.design-meta-row')!.getBoundingClientRect().top - card.querySelector('.pi')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
+  await expect(create).toHaveAccessibleDescription('Sends your category, style and logo colors to an AI provider.');
+  expect(asked.every(value => value === false)).toBe(true);
+  asked.length = 0;
+  await create.click();
+  await expect.poll(() => asked.at(-1)).toBe(true);
+  // The outcome is reported in place of the offer, including when AI could not be used.
+  await expect(create).toHaveCount(0);
+  await expect(page.locator('.design-source')).toContainText('showing the Vayad premium collection');
+  // Browsing more built-in styles does not keep the earlier choice.
+  await page.getByRole('button', {name: 'More styles'}).click();
+  await expect.poll(() => asked.at(-1)).toBe(false);
+});

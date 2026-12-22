@@ -130,3 +130,10 @@ test('deletion email failure offers a real recovery route without suggesting hid
   await expect(page.getByRole('alert')).not.toContainText(/Apple|Google/);
   await expect(page.getByRole('link',{name:'Deletion help'})).toHaveAttribute('href','/delete-account');
 });
+
+test('the full license texts ship with the app', async ({request}) => {
+  const response = await request.get('/third-party-notices.txt');
+  expect(response.status()).toBe(200);
+  const text = await response.text();
+  for (const part of ['Copyright (c) Meta Platforms', 'SIL OPEN FONT LICENSE', 'Unicode', 'iso-codes', 'Apache License']) expect(text).toContain(part);
+});

@@ -22,8 +22,8 @@ Use React and TypeScript strict mode with a shared component library, CSS custom
 ## Interaction and performance
 Use restrained 120-280ms transitions, immediate press feedback, skeletons matched to content, stable list updates and streaming AI where supported. Reduced-motion and reduced-transparency alternatives are mandatory. Prefer shared components/tokens and progressive enhancement, lazy previews, pagination/virtualization, dynamic imports and efficient caching; avoid expensive continuous backdrop filters. Target representative 60fps motion; web field targets p75 LCP <=2.5s, INP <=200ms, CLS <=0.1. Measure rather than assert success.
 
-## Independent review instruction
-Obtain review from a separate authorized reviewer who did not implement the candidate. Record their identity, evidence and findings. Review frontend optimization, CSS reuse, padding, controls, fonts, alignment, density, accessibility, all viewports, scroll/keyboard handling, animation costs, dependency/security posture, and actual screenshot evidence. Resolve confirmed defects, avoid reviewer self-approval, rerun exact-head tests, and document unresolved issues. No fabricated review or evidence.
+## Review before owner approval
+A separate reviewer is optional ([owner decision](../../AGENTS.md), 22 December 2026). Record who checked the candidate, with evidence and findings. Review frontend optimization, CSS reuse, padding, controls, fonts, alignment, density, accessibility, all viewports, scroll/keyboard handling, animation costs, dependency/security posture, and actual screenshot evidence. Resolve confirmed defects, rerun exact-head tests, and document unresolved issues. No fabricated review or evidence.
 
 ## Acceptance
 Acceptance requires documented progress before commit, isolated sandbox verification, actual screenshots with named viewport/theme/route/commit, responsive and accessibility regression tests, native/browser coverage, and exact-head CI and applicable Vercel preview verification. No production deployment, merge or publication until separate authorization and required approvals.

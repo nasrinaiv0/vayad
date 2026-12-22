@@ -1,5 +1,114 @@
 # Vayad implementation queue
 
+**22 December 2026 — owner decision.** A second reviewer is no longer required. Entries below that wait for independent review do not block a merge or release. See [AGENTS.md](../../AGENTS.md).
+
+**22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off.
+
+## 22 December 2026 — #44, #45 and the legal drafts combined
+
+The owner asked for everything to be merged once implemented and safe. This branch carries #45, the head of #44 (`6710c1a65`) and the legal drafts, so the hosted checks test the code that will reach `main`. Merging it completes #44 as well. A merge does not deploy: `vercel.json` keeps Git deployments off.
+
+## 22 December 2026 — Legal drafts and disclosures
+
+Executed by Claude Code. The public policies are rewritten as version `2026-12-22-review.9` and stay review drafts. [Legal readiness](legal-readiness.md) lists the confirmed facts and who does each remaining item.
+
+- **AI designs need a choice.** Setup sent the design brief without asking, and the generator is on in production. `DesignBrief.use_ai` now defaults to false, and the service never contacts the provider without it. Setup offers **Create with AI** with a short notice when `ai_designs_configured` is true.
+- **Licences.** `tools/make_notices.py` builds `public/third-party-notices.txt`, linked from Help & About. Regenerate it whenever a shipped dependency changes.
+- **Logos.** Eight unused brand logos and the Outlook icon are removed. Outlook uses a plain mail icon.
+- **Weather.** The credit names CC BY 4.0, and redirects are followed as MET Norway asks. The content policy still limits the host.
+- **Apple privacy manifest.** It now lists user content and diagnostic data, and no longer claims product interaction or performance data.
+- **Prices.** The owner decided to use store pricing. Purchase screens must show the localized price from StoreKit and Play Billing, with no price in our code.
+- **Plan table.** Free shows email support. Automation is described as drafts and previews.
+
+## 22 December 2026 — Android tap read as a long press
+
+Executed by Claude Code. The hosted Android smoke test failed three times at the same step: on #43 at `9ae11e3`, and on #45 at `111cd74` and `5e2e917`. The screenshot from `111cd74` shows the word "Sign" selected on the **Sign in** button, with Android's Copy menu open. The test tapped while the Templates screen was still fading in, and the slow emulator treated the tap as a long press.
+
+- Buttons and button links no longer allow text selection (`base.css`), so a slow press cannot select a label on a real device either.
+- `apps/android/scripts/screens.sh` returns a tap target only after two fresh screen dumps in a row agree. It does not repeat a tap, so an ignored tap still fails the job.
+
+Tests: `tests/test_mobile_access.py` and `apps/web/tests/local-entry.spec.ts`. The emulator does not run locally. The hosted `android` job passed with the fix at `63e06d8`.
+
+At `63e06d8` all 543 browser tests passed in 19 minutes, but `verify` then hit its 20 minute limit before the audits ran. The limit is now 35 minutes. No test or audit was removed.
+
+## 22 December 2026 — Older queue items checked against the code
+
+Executed by Claude Code on `claude/vibrant-planck-vi2w3g`. Independent review is outstanding. Nothing here is applied to a hosted database.
+
+| Item | Result |
+| --- | --- |
+| CX22 · Public portal lookups | **Fixed in the proposal.** Every lookup used one budget of 600 a minute, so made-up tokens could lock out genuine recipients. `payment-portal.sql` now recognizes the link first. A genuine link has only its own allowance of 30 a minute. Unknown, expired and revoked tokens share the 600. `supabase/tests/payment-portal.sql` failed before the change. |
+| CX26 · Disconnect a mailbox | **Closed by keeping local deletion.** Google's guide says revocation removes every scope granted to the project, so one workspace's disconnect could break the same mailbox in another workspace. Both disconnect dialogs now say how to remove Vayad completely. |
+| CX16 · Late invoices | **Already implemented** by `20261219155800_missed_collection_review.sql`. A late candidate goes to review and is never queued for sending. |
+| CX6 · Premium designs | **Already implemented** for saved drafts. `personal_drafts.py` refuses a premium design without a verified plan. |
+| CX11 · Browser bundle | **Entry chunk reduced** from 675 kB to 349 kB. Supabase is a separate 234 kB chunk that still loads at start. LCP has not been measured on real devices. |
+
+**Codex: review or decide.**
+
+- CX22 uses no client address, so it adds no personal data and trusts no proxy header. It does not stop a flood of traffic. Set an edge rate limit on `/api/v1/payment-portal/lookup` before the portal is opened to the public.
+- During a flood, an expired or revoked link returns 429 instead of 404 until the next minute.
+- CX25 and CX27 are open security checks. A separate reviewer is optional.
+
+## 22 December 2026 — Close the open points in #45
+
+Executed by Claude Code on `claude/vibrant-planck-vi2w3g`. Independent review is outstanding. Nothing here is deployed or applied to a hosted database.
+
+| Area | Before | Now |
+| --- | --- | --- |
+| Browser print | The review sheet and Share sheet printed from the cached plan. | `useShareAccess().printWith` runs the same check as sharing. A failed check prints nothing, says so and can be retried. The route, account and document are compared again just before the print dialog opens. |
+| Apple Share | `ShareLink` held the estimate text and used the cached plan. | `EstimateShare` gives the text only when the system asks for it. It checks the exact draft revision, reads the identity and plan again, then checks the revision once more. A refusal throws, so the destination receives nothing. |
+| Apple amounts | Quantity, price and percentages sent whatever the device's number pad typed. | `DecimalField` accepts the device's own digits and separator. Grouping and another region's separator are never guessed: the service refuses them, and the field keeps what was typed. |
+| Repeated refunds | One refund sent under two event IDs was applied twice. | Sandbox events can carry `refund_id`, unique within a provider and merchant. A repeat changes nothing. A repeat with different details stays in review. |
+| One invoice in a paused group | A manager could not hold it longer than the group. | Migration `20261222123000_collection_manual_hold_in_group.sql` lets `pause` replace the group's hold with a manual one. A group resume then leaves it paused. |
+| CI | A dependency advisory hid every test result. The Apple, Android and forward migration jobs skipped PRs based on #43. | The three audits run last and still fail the job. Both workflows also ran for PRs based on #43's branch until it merged. |
+
+Tests: `apps/web/tests/share-access.spec.ts`, `apps/apple/VayadTests/{DraftExportTests,MoneyTests}.swift`, `services/api/tests/test_payment_review_cases.py`, `supabase/tests/collection-overlapping-holds.sql`.
+
+**Codex: still open.**
+
+- A real provider adapter must map its own refund identifier to `refund_id`. The PayMongo and Maya adapters report paid events only. Without the field, each event still counts as its own refund.
+- Apple has no public way to close a system share sheet that is already open. A stale sheet stays visible, but every destination receives nothing. Confirm on a real iPhone and Mac.
+- Steps that are not yet due can run if a lapsed plan is renewed. Decide before real sending is enabled.
+
+## 22 December 2026 — Payment review cases
+
+Executed by Claude Code on `claude/vibrant-planck-vi2w3g`, on top of the Share work below. This covers the four [payment cases](next-agent.md#payment-tests-to-write-next) in the handover. Independent accounting review is outstanding. Everything here is simulator code or an unapplied migration.
+
+| Case | What was wrong | Now |
+| --- | --- | --- |
+| 1 · Overlapping holds | Rejecting a proof restarted reminders while a dispute was open or the mailbox was revoked. Any offline payment, even one minor unit, approved every pending proof. | Only a proof hold ends with its review. A dispute, owner pause or revoked mailbox needs an explicit resume, which is refused while a review is due. `record_owner_payment` approves only the proof named in `proof_id`. |
+| 2 · Payment identity | Payments were stored by payment ID alone and events by provider and event ID. A second provider or merchant reusing an ID was dropped as a duplicate or refunded the wrong payment. | Both use provider, merchant and ID, as the sandbox settlement SQL already does. |
+| 3 · Early refund | A refund that arrived before its payment was never applied, and its replay returned `duplicate`. | It waits in review, replays return `review`, and it applies once when the payment arrives. The ledger matches in-order delivery. |
+| 4 · Group pause | Resuming a group restarted assignments with an open dispute, pending payment or pending proof. Single-assignment resume and the worker's paused hold were already correct. | Migration `20261222110000_collection_group_resume_review.sql` adds the three checks. Those assignments stay paused until a manager resumes them. |
+
+Tests: `services/api/tests/test_payment_review_cases.py` and `supabase/tests/collection-overlapping-holds.sql`. Both CI database chains run the SQL test. The migration changes only the resume condition in `control_group_collection` and keeps its grants.
+
+**Codex: decide or review.**
+
+- **Stopping work after a plan ends.** Keep access closed for now. When a plan ends, the row policies hide the workspace, so `verify_workspace_access` returns nothing and the API answers 401 before it reaches the stop command. The stop functions themselves would accept that manager, but reaching them needs workspace identity and the workflow list to open for lapsed accounts. The lapse already halts work that manager approved: discovery skips it and due jobs fail closed (`collection-plan-guard.sql`). Later steps stay queued and can run if the plan is renewed. Another manager with an active plan can still stop the group. Revisit this before real sending is enabled.
+- **Repeated early refunds.** Closed in the simulator by `refund_id`, see above. Check each provider's refund identifier before activation.
+- **Holding one invoice inside a paused group.** Closed by migration `20261222123000`, see above.
+
+## 22 December 2026 — Share checks access when content leaves the app
+
+Executed by Claude Code on `claude/vibrant-planck-vi2w3g`, based on #43 at `9ae11e3`. This covers the web half of the first coding task in the [next agent handover](next-agent.md). Independent review is outstanding.
+
+**Before.** Email, WhatsApp, Telegram, Copy and system sharing sent the draft text with no check. The three links also kept the full text in a copyable address.
+
+**Now.** Each choice reads the plan again under the current session, then confirms the account, the device records and the stored draft before anything is handed over. Any failure shares nothing. A lost session, another owner, an ended plan or a replaced draft also closes the sheet. A check that takes over four seconds stops, because browsers drop the permission from a tap after about five. An older plan response can no longer overwrite a newer downgrade.
+
+| Path | Role |
+| --- | --- |
+| `apps/web/src/features/share/shareAccess.ts` | Runs the check, timeout and cancellation. |
+| `apps/web/src/lib/workspace.tsx` | `confirmSubscription` reads the plan and orders overlapping responses. |
+| `apps/web/src/lib/draft.tsx` | `assertDraftCurrent` compares the stored draft with the one this tab read or saved. |
+| `apps/web/tests/share-access.spec.ts` | Regression cases. |
+
+**Codex: still open.**
+
+- Apple sharing and browser print were closed later the same day, see above.
+- Confirm WhatsApp, Telegram and Copy on a real iPhone and Android device after a slow check. Automated coverage here is Chromium only.
+
 ## 22 December 2026 — Android build dependency
 
 Integrate #43’s Android lock when rehearsing #44. Both prior locks triggered the same new npm advisory. Keep the strict audit and [compatibility checks](../../apps/android/README.md). Require fresh [#43 checks](https://github.com/nasrinaiv0/vayad/pull/43/checks) and retest on the combined revision.
@@ -31,6 +140,10 @@ Before #36 follow-up commit, Codex on 812480a. Require the #35 verified export p
 > See the [responsibility charter](../../AGENTS.md) and [current work record](claude-completion-record.md#13-december--codex-implementation-ownership).
 
 ## Current work
+
+For the signed-in Apple reminder preview, use the [PR #44 implementation and test guide](apple-reminders.md). The Xcode 27.2 type checks passed on `0aa2a47`. Preserve the newer account checks from #43 at integration. The next acceptance step is an interactive iPhone, iPad and Mac review.
+
+**21 December 2026 — Exact reminder balances.** Keep #44 separate from #43. Refresh both branch hashes before repeating the combined rehearsal. Exercise local balances with decimal comma, Arabic digits, zero-, three- and four-place currency scales. The four-currency base and the expanded #43 catalog must both pass. Owner approval is outstanding for all releases. No sending, merge or publication.
 
 Codex maintains this queue and the [work record](claude-completion-record.md) together. Local work on `codex/vayad-experience` starts from draft PR #26 at `3b2d189`. The first local revision is `58e515b`. Check the exact local commit and hosted status separately.
 
@@ -88,12 +201,12 @@ and stored revisions to return a bounded, currency-separated draft summary.
 | CX3 | P1 | Implemented; operator budget and monitoring pending (C12) | Aries now shares the design account/hour and global daily reservations and provider circuit. A disabled or unavailable durable quota blocks provider transport. | Retain on-device fallback for 429/503 and use hourly limit text. | Receipt-backed quota race passed locally. Calculate the approved cost ceiling, verify provider budget alerts and record live acceptance. |
 | CX4 | P1 | Source reviewed | `GET /api/v1/designs/collection` returns the checked-in `BUILT_IN` values. The public handler performs no database or provider calls. Web premium access and applying a design remain covered by CX6. | The Premium hero and gallery consume the read-only preview catalog. | Preserve the public catalog response and verify featured previews on the release candidate. |
 | CX5 | P1 | Owner/Codex (C14) | **Environment.** Set `VAYAD_SUPABASE_PUBLISHABLE_KEY` to the `sb_publishable_…` key (it holds an image URL); rename `VAYAD_OPENROUTER_MODEL` to `VAYAD_OPENROUTER_MODELS` or remove it. | None; the same-project fallback in `auth.py` (`ca92449`) covers identity until fixed. | Variable corrected; fallback can then be removed or kept by Codex decision. |
-| CX6 | P2 | Open (C6) | **Template entitlements.** Server check for premium templates (preview vs. use). | `TemplateLibrary.tsx` shows previews and free samples only. | Premium use gated server-side by CX1. |
+| CX6 | P2 | Implemented for saved drafts; review pending | **Template entitlements.** Server check for premium templates (preview vs. use). | `TemplateLibrary.tsx` shows previews and free samples only. | Premium use gated server-side by CX1. |
 | CX7 | P1 | Web download implemented. Native sharing requires a verified device flow (C3) | The existing `exportDraftPdf` handles canonical `DraftContent`, preserves the legacy input, and uses server totals. Supports authorized catalog styles and the embedded font's scripts. Browser print covers custom vector designs and additional scripts. | In the share panel, consume typed PDF bytes for web download or native file share. | 50-line Unicode and exact totals verified locally; validate real share paths and visual fidelity on supported devices. [Contract](complete-draft-handoff.md#complete-draft-pdf-download) |
 | CX8 | P1 | Sandbox invoice portal candidate implemented; providers pending (C4) | Existing ledger and portal table back manager-only link issuance, expiry, revocation and a read-only lookup. Keep live payments off. | Consume typed [sandbox link and QR contracts](collection-worker.md#sandbox-payment-portal-contract) after acceptance. | Validate the receiving route and verified recipient, then require separate checkout, provider reconciliation and live release evidence. |
 | CX9 | P2 | Web summary implemented and tested locally. Hosted acceptance pending (C5) | `GET /api/v1/personal/summary` derives current provisional drafts and counts by currency under verified personal session/MFA. The capability defaults off. | Use the [personal summary contract](complete-draft-handoff.md#personal-home-summary) in Home. | Synthetic restore and two-account isolation passed. Approve the private SQL, configuration, and accurate UI labels before enabling. |
 | CX10 | P3 | Implemented and tested (C10) | `services/api/engine.py` labels sample email acceptance as the sample email service. | Keep `activityText()` in `lib/format.ts` while historical summaries may still use the older adapter label. | Synthetic collection test confirms the label and existing delivery semantics. |
-| CX11 | P2 | Open (C9) | **Supabase browser client size:** agree a deferral or slimmer client without weakening sessions (entry chunk 675 kB, auth-js dominant). | Claude measures LCP before and after. | Smaller entry chunk, unchanged session security. |
+| CX11 | P2 | Entry chunk 349 kB; LCP not measured | **Supabase browser client size:** agree a deferral or slimmer client without weakening sessions (entry chunk 675 kB, auth-js dominant). | Claude measures LCP before and after. | Smaller entry chunk, unchanged session security. |
 | CX12 | P0 | Owner/Codex (C1, C2, C11, C8) | Migration rollout incl. complete-draft storage; hosted identity acceptance (OTP, Google/Apple, MFA); production email delivery ("We can't send sign-in emails right now" on the owner's phone); `main` branch protection. | UI ready and gated by capabilities. | As in the completion record. |
 
 ### From the 13 December PR audit ([full report](pr-audit-2026-12-13.md))
@@ -103,13 +216,13 @@ and stored revisions to return a bounded, currency-separated draft summary.
 | CX13 | P0 | Tracked development candidate; review pending | Move the functions and tables that migration 019 calls (`require_collection_manager`, `approve_collection_rule`, `invoice_receivable`, `invoice_corrections`, `group_collection_discovery_exceptions`) into tracked forward migrations after 023 without rewriting 019. | PR #24 `supabase/migrations/202612090019_group_collection_workflows.sql:227` | Numbered-only clean install and synthetic 019 upgrade; independent review and production recovery remain required. |
 | CX14 | P0 | Done by Claude `edc5791`; review requested | Isolate group discovery from the collection batch and heartbeat (own try/except, logged). | PR #24 `services/api/collection_worker.py:187` | A failing discovery candidate still lets `run_batch` and the heartbeat run. |
 | CX15 | P0 | Done by Claude `d1a7f8d` | Error boundary with retry around route and dialog `Suspense`, or keep dock tabs and the offline dialogs eager. | PR #26 `apps/web/src/app/App.tsx:21-33, 247` | Offline or stale-chunk navigation shows a recoverable error, never a blank page; the on-device assistant opens offline. |
-| CX16 | P1 | Open (Claude: not changed) | Discovery and preview match a window (`due_date` up to `today + 3`, not equal), routing late candidates to review. | PR #24 `20261214043850_cx13_group_collection_discovery.sql:128`, migration 018 `:106` | Missed worker days and late-issued invoices are enrolled or flagged. |
+| CX16 | P1 | Implemented in `20261219155800`; review pending | Discovery and preview match a window (`due_date` up to `today + 3`, not equal), routing late candidates to review. | PR #24 `20261214043850_cx13_group_collection_discovery.sql:128`, migration 018 `:106` | Missed worker days and late-issued invoices are enrolled or flagged. |
 | CX17 | P1 | Done by Claude `edc5791` (engine, worker, migration 023); review requested | Do not record "no client reply" checkpoints for disputed, payment-pending or proof-under-review invoices (SQL and engine). | PR #24 `collection_worker.py:123`, migration 017 `:144` | Profile timeline never misstates a client with an open dispute or pending proof. |
 | CX18 | P1 | Done by Claude `d1a7f8d` | Skip the intro after a public page is shown (or only on the first route of the session) and never swallow the first keystroke. | PR #26 `App.tsx:233`, `IntroScene.tsx:23` | Landing → "Create an invoice" opens the editor immediately with input intact. |
 | CX19 | P1 | Done by Claude `d1a7f8d` | Treat unresolved identity as part of the boot state before choosing the public landing route. | PR #26 `App.tsx:94` | Returning signed-in users never see the landing page flash. |
 | CX20 | P1 | Done by Claude `d1a7f8d` | Do not abort mutating Automation requests on `Activity` hide, or disable the mode switch while saving and re-read after an aborted write. | PR #26 `features/automation/WorkspaceControls.tsx:18` | No silent lost saves or self-inflicted 409s. |
 | CX21 | P1 | Decision | Aries scope: either serve the three help topics statically (no provider call) or adopt consented free text with redaction. | PR #22 `services/api/assistant.py` | Owner decision recorded; UI copy matches. |
-| CX22 | P2 | Open (Claude: not changed) | Per-client buckets for the public portal lookup rate limit. | PR #22 `payment_portal.py`, `payment-portal.sql` | Token spraying cannot exhaust lookups for genuine recipients. |
+| CX22 | P2 | Fixed in the proposal, 22 December; review pending | Separate allowances for genuine links and unknown tokens (first proposed as per-client buckets). | PR #22 `payment_portal.py`, `payment-portal.sql` | Token spraying cannot exhaust lookups for genuine recipients. |
 | CX23 | P2 | B6, B7, A6 done by Claude (`edc5791`, `d1a7f8d`); B5 open | Minors: preview uses the rule time zone (B5); recurring-draft backlog beyond 50/day (B6); 409/503 → 422 mapping (B7); intro `pointer-events` during fade (A6). | PR #24, PR #26 | As in the audit report. |
 | CX24 | P2 | Owner/Codex | Align AGENTS.md §1 and CLAUDE.md role text with the 12 December reassignment; protect `main` (required checks + review); close #23; confirm production should stay on `main` (`835fd04`, Aries off). | Repository | Charter consistent; protection on; owner confirmation recorded. |
 
@@ -130,7 +243,7 @@ the [email go-live checklist](email-go-live-checklist.md).
 | ID | Priority | Status | What Codex does | Where | Acceptance |
 | --- | --- | --- | --- | --- | --- |
 | CX25 | P0 | Review requested | **Security review of the mailbox connection slice** before any production database change: `services/api/mail_connections.py` (authorize, complete, list, disconnect, callback), `mail_identity.py` (mailbox from the OpenID token received over TLS from the token endpoint: issuer, audience, expiry, Google `email_verified`; Outlook falls back to `preferred_username`), the `id_token` field added to `ProviderTokens`, and `supabase/proposals/mail-connections.sql` (prepare/list/read/revoke; one live row per mailbox; revoke deletes tokens through the existing trigger). Decide whether Outlook needs Graph `/me` (adds `User.Read`) to bind the sender. | `d1a7f8d`; tests `test_mail_connections.py`, `supabase/tests/mail-connections.sql`, `tools/verify_mail_connections.py` (sandbox provider, PKCE checked, replay, viewer, reconnect, decrypt, disconnect) | Review recorded; findings fixed; then apply the proposals with owner authorization (checklist step 3). |
-| CX26 | P2 | Open | Revoke the provider grant on disconnect (Google `oauth2.googleapis.com/revoke`, Microsoft has no single-token revoke: document). | `disconnect()` in `mail_connections.py` | Disconnect also ends the grant at the provider, or the UI copy stays as is. |
+| CX26 | P2 | Closed 22 December: UI copy kept | Revoke the provider grant on disconnect (Google `oauth2.googleapis.com/revoke`, Microsoft has no single-token revoke: document). | `disconnect()` in `mail_connections.py` | Disconnect also ends the grant at the provider, or the UI copy stays as is. |
 | CX27 | P1 | Review requested | Migration `202612130023_collection_checkpoint_open_items.sql` (CX17 database side). Not applied anywhere hosted. | `edc5791`; `supabase/tests/collection-checkpoint-open-items.sql` fails without it | Reviewed; applied with the next authorized rollout. |
 
 **Left for Codex on purpose (13 Dec):**

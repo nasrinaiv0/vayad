@@ -16,7 +16,7 @@ Vercel inventory confirmed production targets for `CRON_SECRET`, `VAYAD_RECURRIN
 - [x] Codex rehearsed advisor hardening 022 on fresh and restored PostgreSQL. The event trigger still enabled RLS on a new public table after browser execute grants were revoked. Workspace isolation and the covered foreign keys passed tests.
 - [ ] Hosted advisory checks still report password protection, overlapping policies and index findings. Apply 020–022 only after approved backup and release procedures, rerun the advisors and measure unused indexes against real workloads before considering removal.
 - [ ] Claude Opus owns all customer-facing changes in PR #22. This environment has no authorized Opus runner. Track complete drafts, PDF, Home, five-destination automation, editable nodes and native presentation in the existing handoff.
-- [ ] Release requires a fresh approved backup, independent review, exact-head CI, operational rehearsal and separate authorization. Use synthetic data and provider stubs in local tests.
+- [ ] Release requires a fresh approved backup, exact-head CI, operational rehearsal and separate authorization. Use synthetic data and provider stubs in local tests.
 - [ ] Accept the existing full draft, PDF and Home API contracts with two hosted accounts and multiple devices. The complete snapshot and summary schema proposals remain separately gated. Owner and Codex own hosted acceptance. Claude Opus owns the user flows.
 - [ ] Approve and test the separate preview Group Collection login, full browser lifecycle and a persistent worker host. Codex owns provider and operational acceptance. Claude Opus owns the Studio, dialogs and client timeline integration.
 - [ ] Owner and Codex need approved billing product details and store sandbox setup for verified subscriptions. Provider-backed mail, payments, disputes and refunds each need sandbox onboarding and evidence. Native signing and store submissions, regional legal approval, hosted authentication and operational alert routing are separate release gates.
@@ -146,13 +146,12 @@ spells out the frontend acceptance needed across both active lanes. The
   preserve the RLS event trigger and the existing index set. [Release record](codex-readiness.md) · [Database linter](https://supabase.com/docs/guides/database/database-linter)
 - Public GitHub rules lookup for main returned an empty ruleset list. The
   classic protection and protected environment settings require authenticated
-  inspection. Proposed main controls are up-to-date branch, approvals from two
-  independent maintainers, stale approval dismissal, conversation resolution,
+  inspection. Proposed main controls are up-to-date branch, a pull request
+  with no required approvals (single developer), conversation resolution,
   no force pushes, restricted bypass, and required `verify`,
   `draft-isolation`, `source`, and `original-assets` check contexts.
   Make the branding workflow run for all release PR updates before requiring
-  its contexts. Configure CODEOWNERS with verified maintainers or review
-  teams after the owner identifies them. Require manual production approval
+  its contexts. Require manual production approval by the owner,
   tied to exact commit and explicit release scope. [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
 
 ## Release decisions

@@ -3,7 +3,7 @@ import {Ellipsis} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon} from '../../components/ui/primitives';
 import type {Membership} from '../automation/collection';
-import {disconnectMailbox, mailError, PROVIDER_NAME, type MailProvider, type Mailbox} from './mailApi';
+import {disconnectMailbox, mailError, PROVIDER_HOST, PROVIDER_NAME, type MailProvider, type Mailbox} from './mailApi';
 import type {Notice} from './mailHooks';
 
 /** The page's overflow: refresh, and disconnect every account for this provider (confirmed first). */
@@ -46,7 +46,8 @@ export function MailMoreMenu({provider, member, boxes, onReload, onNotice}: {
         Disconnect all accounts</button>
     </div>}
     {confirming && <Dialog open size="sm" busy={busy} onClose={() => setConfirming(false)} title={`Disconnect all ${PROVIDER_NAME[provider]} accounts?`}
-      description={`${boxes.length} account${boxes.length === 1 ? '' : 's'} in ${member.name}. Workflows using them stop sending.`}>
+      description={`${boxes.length} account${boxes.length === 1 ? '' : 's'} in ${member.name}. Vayad deletes its stored access. Workflows using them stop sending.`}>
+      <p className="fine-print">To remove Vayad completely, also remove it from each {PROVIDER_HOST[provider]} account’s connected apps.</p>
       <div className="button-row stretch">
         <button type="button" className="button secondary" data-autofocus disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
         <button type="button" className="button danger" disabled={busy} onClick={() => void disconnectAll()}>{busy ? 'Disconnecting…' : 'Disconnect all'}</button>

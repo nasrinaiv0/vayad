@@ -1,0 +1,23 @@
+# Legal readiness
+
+Updated 22 December 2026 by Claude Code. The public policies are drafts. No lawyer or accountant has reviewed them, and they stay marked "Draft for review" until one has. The working papers are held by the owner, outside this public repository.
+
+## Confirmed
+
+NasrinAI is a registered business. Plans will be sold monthly and yearly by in-app purchase. The app will show the price each store returns for the person's country, never a price written in our code. Vayad is for people aged 18 and over. The database is in Singapore, and API functions run in Washington, D.C. Resend and Google Workspace handle email.
+
+## Remaining work
+
+| Owner | Work | Needed before |
+| --- | --- | --- |
+| Agent | Sign in with Apple revocation on account deletion | App Store submission |
+| Agent | Alerts and due dates for privacy requests, then propose switching intake on | App Store submission |
+| Agent | Let people delete a saved client | Public launch |
+| Agent | Record acceptance of the terms, with version and time | Final terms |
+| Agent | Deletion for workspace creators and rule approvers, keeping shared contacts | Shared workspaces |
+| Agent | Cancel Google mail access on disconnect | Live mail |
+| Agent | Legal hold and lawful expiry for issued invoices | Official invoices |
+| Agent | Country and language codes from Unicode CLDR. Official Apple and Google sign-in marks | Store submission |
+| Owner | DTI or SEC registration number, prices and any trial entered in both stores, artwork origins, backup period | Final policies |
+| Lawyer | Contracting party, liability limit, governing law and venue, legal bases, tax ID handling, registration with the privacy regulator | Final policies |
+| Accountant | VAT on plan sales, invoices for store sales, record-keeping period, invoice fields and software registration | Setting prices |

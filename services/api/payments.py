@@ -5,7 +5,8 @@ Invariants:
 * GET on the portal never creates or mutates payments.
 * Only signature-verified provider events (or owner-recorded payments with an audit actor)
   change the ledger. Redirects, QR scans, screenshots and emails are never evidence.
-* Each provider event id and provider payment id is processed at most once.
+* A provider event or payment id is unique only within one provider and merchant, and takes
+  effect at most once. A refund that has not taken effect is never reported as a duplicate.
 * Amounts are integer minor units; currencies are never mixed.
 """
 from __future__ import annotations
@@ -24,7 +25,7 @@ import segno
 
 from .automation import missed_run
 from .invoicing import payment_status
-from .store import Assignment, State, Store
+from .store import Assignment, Certainty, Invoice, State, Store
 
 PORTAL_TTL = timedelta(days=60)
 SIGNATURE_TOLERANCE = timedelta(minutes=5)
@@ -136,6 +137,8 @@ class ProviderEvent:
     merchant_id: str
     checkout_id: str | None = None
     checkout_reference: str | None = None
+    # The provider's own ID for a refund. One refund can arrive under several event IDs.
+    refund_id: str | None = None
 
 
 class SignatureError(Exception):
@@ -172,8 +175,11 @@ def _parse_event(provider: str, body: bytes) -> ProviderEvent:
         raise SignatureError("Invalid event time") from exc
     if occurred.tzinfo is None:
         raise SignatureError("Event time must include an offset")
+    refund_id = data.get("refund_id")
+    if "refund_id" in data and not (isinstance(refund_id, str) and 0 < len(refund_id) <= 128):
+        raise SignatureError("Malformed event")
     return ProviderEvent(provider, data["id"], cast(EventType, kind), data["payment_id"], data["reference"],
-                         amount, data["currency"], occurred, data["merchant_id"])
+                         amount, data["currency"], occurred, data["merchant_id"], refund_id=refund_id)
 
 
 class HmacSignedProvider:
@@ -216,7 +222,19 @@ class HmacSignedProvider:
 
 # ---- Ledger and reconciliation ---------------------------------------------------------------
 
+class Note(Protocol):
+    """Record one provider event in the client's activity."""
+
+    def __call__(self, kind: str, summary: str, certainty: Certainty = ...,
+                 amount_minor: int = ...) -> None: ...
+
+
 Outcome = Literal["applied", "duplicate", "rejected", "review", "recorded"]
+
+
+def payment_key(provider: str, merchant_id: str, payment_id: str) -> str:
+    """Identify a payment the way the SQL settlement does. JSON keeps the parts unambiguous."""
+    return json.dumps([provider, merchant_id, payment_id])
 
 
 def paid_minor(s: State, invoice_id: str) -> int:
@@ -242,9 +260,10 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
               now: datetime) -> Outcome:
     """Apply one verified event atomically. ``merchants`` maps workspace -> merchant id."""
     with store.transaction() as s:
-        key = (event.provider, event.event_id)
-        if key in s.payment_events:
-            return "duplicate"
+        key = (event.provider, event.merchant_id, event.event_id)
+        if previous := s.payment_events.get(key):
+            return _refund_replay(s, previous)
+        pid = payment_key(event.provider, event.merchant_id, event.payment_id)
         link = s.portal_links.get(event.portal_reference)
         inv = s.invoices.get(link["invoice_id"]) if link else None
         entry: dict[str, Any] = {"type": event.type, "received_at": now, "outcome": "rejected"}
@@ -259,18 +278,38 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
                         at=now, detail={"event_id": event.event_id})
             return "rejected"
 
-        payment = s.payments.get(event.payment_id)
+        payment = s.payments.get(pid)
         if payment is not None and payment["invoice_id"] != inv.id:
             store.audit(s, workspace_id=ws_id, actor="provider", action="payment.invoice_mismatch",
                         at=now, detail={"event_id": event.event_id})
             return "rejected"
 
-        def note(kind: str, summary: str, certainty: Literal["verified", "provider_reported"]
-                 = "verified") -> None:
+        repeated: Outcome | None = None
+        if event.type == "payment.refunded":
+            refund = Refund(pid, inv.id, event.amount_minor, event.currency)
+            refund_key = payment_key(event.provider, event.merchant_id, event.refund_id) \
+                if event.refund_id else None
+            first = _first_report(s, refund_key)
+            entry["refund_key"] = refund_key
+            if first is None:
+                entry["refund"], entry["waiting"] = refund, True
+            else:
+                entry["conflict"] = first["refund"] != refund
+                repeated = _refund_replay(s, entry)
+
+        def note(kind: str, summary: str, certainty: Certainty = "verified",
+                 amount_minor: int = event.amount_minor) -> None:
             store.record(s, workspace_id=ws_id, client_id=client.id, invoice_id=inv.id, at=now,
                          kind=kind, summary=summary, source="provider", certainty=certainty,
-                         data={"payment_id": event.payment_id, "amount_minor": event.amount_minor,
+                         data={"payment_id": event.payment_id, "amount_minor": amount_minor,
                                "currency": event.currency})
+
+        if repeated:
+            entry["outcome"] = repeated
+            if entry["conflict"]:
+                note("payment.review", "Refund details changed after the first report; review",
+                     "provider_reported")
+            return repeated
 
         if event.currency != inv.currency:
             entry["outcome"] = "review"
@@ -279,8 +318,8 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
 
         if event.type == "payment.pending":
             if payment is None:
-                s.payments[event.payment_id] = {"invoice_id": inv.id, "status": "pending",
-                                                "amount_minor": event.amount_minor}
+                s.payments[pid] = {"invoice_id": inv.id, "status": "pending",
+                                   "amount_minor": event.amount_minor}
             entry["outcome"] = "recorded"
             note("payment.pending", "Payment pending provider confirmation", "provider_reported")
             return "recorded"
@@ -305,16 +344,16 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
             outstanding = inv.total_minor - paid_minor(s, inv.id)
             applied = min(event.amount_minor, max(outstanding, 0))
             excess = event.amount_minor - applied
-            s.payments[event.payment_id] = {"invoice_id": inv.id, "status": "paid",
-                                            "amount_minor": event.amount_minor}
+            s.payments[pid] = {"invoice_id": inv.id, "status": "paid",
+                               "amount_minor": event.amount_minor}
             if applied:
-                s.allocations.append({"invoice_id": inv.id, "payment_id": event.payment_id,
+                s.allocations.append({"invoice_id": inv.id, "payment_id": pid,
                                       "amount_minor": applied, "kind": "payment", "at": now})
             new_paid = paid_minor(s, inv.id)
             status = payment_status(inv.total_minor, new_paid)
             note("payment.verified", f"Verified payment applied ({status.replace('_', ' ')})")
             if excess:
-                s.allocations.append({"invoice_id": inv.id, "payment_id": event.payment_id,
+                s.allocations.append({"invoice_id": inv.id, "payment_id": pid,
                                       "amount_minor": 0, "kind": "credit", "excess_minor": excess,
                                       "at": now})
                 note("payment.overpaid", "Overpayment held as credit for owner review")
@@ -323,34 +362,17 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
                 revoke_portal_links(s, inv.id, now)
                 note("automation.stopped", f"Collection stopped: paid in full; {cancelled} "
                      "pending reminders cancelled")
-            entry["outcome"] = "review" if excess else "applied"
-            return "review" if excess else "applied"
+            # Refunds can arrive first. Apply them now, as if they had arrived in order.
+            refunded = _apply_waiting_refunds(s, pid, inv, now, note)
+            entry["outcome"] = "review" if excess or refunded else "applied"
+            return "review" if excess or refunded else "applied"
         if event.type == "payment.refunded":
             if not payment or payment["status"] != "paid":
                 entry["outcome"] = "review"
                 note("payment.review", "Refund for an unknown payment needs review",
                      "provider_reported")
                 return "review"
-            # Refund the unapplied excess (held credit) first, then reverse applied money.
-            # A refund row records the credit it consumed in ``excess_minor``.
-            mine = [a for a in s.allocations if a["payment_id"] == event.payment_id]
-            applied = sum(a["amount_minor"] for a in mine)
-            credit = sum(a.get("excess_minor", 0) for a in mine if a["kind"] == "credit") - \
-                sum(a.get("excess_minor", 0) for a in mine if a["kind"] == "refund")
-            from_credit = min(event.amount_minor, max(credit, 0))
-            reverse = min(event.amount_minor - from_credit, applied)
-            if event.amount_minor <= 0 or from_credit + reverse < event.amount_minor:
-                note("payment.review", "Refund exceeds what this payment still holds; review",
-                     "provider_reported")
-                entry["outcome"] = "review"
-                return "review"
-            s.allocations.append({"invoice_id": inv.id, "payment_id": event.payment_id,
-                                  "amount_minor": -reverse, "kind": "refund",
-                                  "excess_minor": from_credit, "at": now})
-            fully = reverse == applied and from_credit == credit
-            payment["status"] = "refunded" if fully else "paid"
-            # Policy: never restart dunning automatically after a reversal.
-            note("payment.refunded", "Refund recorded; collection not restarted automatically")
+            entry["waiting"] = not _apply_refund(s, entry["refund"], now, note)
             entry["outcome"] = "review"
             return "review"
         if event.type == "payment.disputed":
@@ -365,10 +387,100 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
         return "review"
 
 
+@dataclass(frozen=True)
+class Refund:
+    """What the provider reported. ``waiting`` on its event is True until the ledger reflects it."""
+    payment_key: str
+    invoice_id: str
+    amount_minor: int
+    currency: str
+
+
+def _first_report(s: State, refund_key: str | None) -> dict[str, Any] | None:
+    """The event that introduced this refund. Without a refund ID, every event is its own refund."""
+    if refund_key is None:
+        return None
+    return next((e for e in s.payment_events.values()
+                 if e.get("refund_key") == refund_key and "refund" in e), None)
+
+
+def _refund_replay(s: State, entry: dict[str, Any]) -> Outcome:
+    """Answer a repeated event. Unsettled or conflicting refunds stay in review."""
+    first = _first_report(s, entry.get("refund_key")) or entry
+    return "review" if entry.get("conflict") or first.get("waiting") else "duplicate"
+
+
+def _apply_refund(s: State, refund: Refund, now: datetime, note: Note) -> bool:
+    """Reverse one refund, or leave it for review when the payment cannot cover it."""
+    # Refund the unapplied excess (held credit) first, then reverse applied money.
+    # A refund row records the credit it consumed in ``excess_minor``.
+    mine = [a for a in s.allocations if a["payment_id"] == refund.payment_key]
+    applied = sum(a["amount_minor"] for a in mine)
+    credit = sum(a.get("excess_minor", 0) for a in mine if a["kind"] == "credit") - \
+        sum(a.get("excess_minor", 0) for a in mine if a["kind"] == "refund")
+    from_credit = min(refund.amount_minor, max(credit, 0))
+    reverse = min(refund.amount_minor - from_credit, applied)
+    if refund.amount_minor <= 0 or from_credit + reverse < refund.amount_minor:
+        note("payment.review", "Refund exceeds what this payment still holds; review",
+             "provider_reported", refund.amount_minor)
+        return False
+    s.allocations.append({"invoice_id": refund.invoice_id, "payment_id": refund.payment_key,
+                          "amount_minor": -reverse, "kind": "refund",
+                          "excess_minor": from_credit, "at": now})
+    fully = reverse == applied and from_credit == credit
+    s.payments[refund.payment_key]["status"] = "refunded" if fully else "paid"
+    # Policy: never restart dunning automatically after a reversal.
+    note("payment.refunded", "Refund recorded; collection not restarted automatically",
+         "verified", refund.amount_minor)
+    return True
+
+
+def _apply_waiting_refunds(s: State, pid: str, inv: Invoice, now: datetime, note: Note) -> bool:
+    """Settle refunds that arrived before this payment. True when any were waiting."""
+    waiting = [entry for entry in s.payment_events.values()
+               if entry.get("waiting") and (refund := entry["refund"])
+               and (refund.payment_key, refund.invoice_id, refund.currency)
+               == (pid, inv.id, inv.currency)]
+    for entry in waiting:
+        entry["waiting"] = not _apply_refund(s, entry["refund"], now, note)
+    return bool(waiting)
+
+
+def can_replace_hold(a: Assignment) -> bool:
+    """Reviewing a proof ends its hold, so a hold that needs an explicit resume replaces it."""
+    return a.status == "active" or (a.status, a.stop_reason) == ("paused", "proof_pending")
+
+
 def _pause_for_review(s: State, invoice_id: str, reason: str) -> None:
     for a in s.assignments.values():
-        if a.invoice_id == invoice_id and a.status == "active":
+        if a.invoice_id == invoice_id and can_replace_hold(a):
             a.status, a.stop_reason = "paused", reason
+
+
+def review_due(s: State, a: Assignment) -> str:
+    """Why this workflow may not resume yet; empty when nothing is due. Mirrors the
+    dispute, payment, proof and connection checks in ``control_collection_assignment``."""
+    if s.invoices[a.invoice_id].disputed:
+        return "dispute"
+    if any(p["invoice_id"] == a.invoice_id and p["status"] == "pending_review"
+           for p in s.proofs.values()):
+        return "proof_pending"
+    if any(p["invoice_id"] == a.invoice_id and p["status"] == "pending"
+           for p in s.payments.values()):
+        return "payment pending"
+    if s.connections[a.connection_id].status != "connected":
+        return "connection unavailable"
+    return ""
+
+
+def _release_proof_hold(s: State, invoice_id: str, now: datetime) -> None:
+    """End the hold a reviewed proof caused, unless something else still needs the owner."""
+    for a in s.assignments.values():
+        if a.invoice_id == invoice_id and (a.status, a.stop_reason) == ("paused", "proof_pending"):
+            if due := review_due(s, a):
+                a.stop_reason = due
+            else:
+                resume_workflow(s, a, now)
 
 
 def _require_owner(s: State, workspace_id: str, actor: str) -> None:
@@ -403,12 +515,7 @@ def reject_proof(store: Store, proof_id: str, *, actor: str, now: datetime) -> N
                      invoice_id=inv.id, at=now, kind="payment.proof_rejected",
                      summary="Owner rejected the submitted payment proof", source="owner",
                      certainty="owner_recorded", actor=actor)
-        if any(p["invoice_id"] == inv.id and p["status"] == "pending_review"
-               for p in s.proofs.values()):
-            return
-        for a in s.assignments.values():
-            if a.invoice_id == inv.id and (a.status, a.stop_reason) == ("paused", "proof_pending"):
-                resume_workflow(s, a, now)
+        _release_proof_hold(s, inv.id, now)
 
 
 def clear_dispute(store: Store, invoice_id: str, *, actor: str, now: datetime) -> None:
@@ -448,8 +555,12 @@ def submit_proof(store: Store, token: str, *, note_text: str, now: datetime) -> 
 
 
 def record_owner_payment(store: Store, *, workspace_id: str, invoice_id: str, amount_minor: int,
-                         reference: str, actor: str, now: datetime) -> None:
-    """Owner-verified offline payment (e.g. bank transfer they confirmed). Audited."""
+                         reference: str, actor: str, now: datetime,
+                         proof_id: str | None = None) -> None:
+    """Owner-verified offline payment (e.g. bank transfer they confirmed). Audited.
+
+    ``proof_id`` names the one submitted proof this payment confirms. Every other proof stays
+    in review, whatever the amount."""
     if type(amount_minor) is not int or not 0 < amount_minor <= MAX_LEDGER_MINOR or not (
         1 <= len(reference) <= 64
     ):
@@ -459,9 +570,13 @@ def record_owner_payment(store: Store, *, workspace_id: str, invoice_id: str, am
         inv = s.invoices[invoice_id]
         if inv.workspace_id != workspace_id or inv.lifecycle != "issued":
             raise PermissionError("Invoice not in workspace")
-        pid = f"owner:{workspace_id}:{reference}"
+        pid = payment_key("owner", workspace_id, reference)
         if pid in s.payments:
             raise ValueError("Payment reference already recorded")
+        proof = s.proofs.get(proof_id) if proof_id is not None else None
+        if proof_id is not None and (
+                proof is None or (proof["invoice_id"], proof["status"]) != (inv.id, "pending_review")):
+            raise ValueError("This proof is not waiting for review on this invoice")
         outstanding = max(inv.total_minor - paid_minor(s, inv.id), 0)
         applied = min(amount_minor, outstanding)
         s.payments[pid] = {"invoice_id": inv.id, "status": "paid", "amount_minor": amount_minor}
@@ -472,12 +587,11 @@ def record_owner_payment(store: Store, *, workspace_id: str, invoice_id: str, am
         if excess:
             s.allocations.append({"invoice_id": inv.id, "payment_id": pid, "amount_minor": 0,
                                   "kind": "credit", "excess_minor": excess, "at": now})
-        for proof in s.proofs.values():
-            if proof["invoice_id"] == inv.id and proof["status"] == "pending_review":
-                proof["status"] = "accepted"
+        if proof is not None:
+            proof["status"] = "accepted"
         store.audit(s, workspace_id=workspace_id, actor=actor, action="payment.owner_recorded",
                     at=now, detail={"invoice_id": inv.id, "amount_minor": amount_minor,
-                                    "held_credit_minor": excess})
+                                    "held_credit_minor": excess, "proof_id": proof_id})
         store.record(s, workspace_id=workspace_id, client_id=inv.client_id, invoice_id=inv.id,
                      at=now, kind="payment.owner_recorded",
                      summary="Payment recorded by owner", source="owner",
@@ -486,6 +600,4 @@ def record_owner_payment(store: Store, *, workspace_id: str, invoice_id: str, am
             _cancel_collection(s, inv.id, "paid")
             revoke_portal_links(s, inv.id, now)
         else:
-            for a in s.assignments.values():
-                if a.invoice_id == inv.id and a.status == "paused" and a.stop_reason == "proof_pending":
-                    resume_workflow(s, a, now)
+            _release_proof_hold(s, inv.id, now)

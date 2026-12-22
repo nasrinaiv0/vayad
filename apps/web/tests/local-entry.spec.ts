@@ -109,6 +109,9 @@ test('signed-out entry offers sign-in and preview only, with no editor or storag
   await expect(page.getByText('Sign in to create an invoice.')).toBeVisible();
   await expect(action(page,'Sign in')).toBeVisible();
   await expect(action(page,'Browse templates')).toBeVisible();
+  // A slow press on Android must press the control, never select its label.
+  for (const label of ['Sign in','Browse templates']) await expect(action(page,label)).toHaveCSS('user-select','none');
+  await expect(page.getByText('Sign in to create an invoice.')).toHaveCSS('user-select','auto');
   await expect(page.locator('.app-header,.bill-to,.bottom')).toHaveCount(0);
   expect(await page.evaluate(()=>localStorage.getItem('vayad.local-cleared'))).toBeNull();
 });

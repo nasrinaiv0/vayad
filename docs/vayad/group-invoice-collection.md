@@ -223,7 +223,9 @@ approvals remain readable with fallback labels.
 
 An edit creates an immutable revision. Activating a new revision affects future
 enrollment. Earlier assignments retain their approved scope and rule. Group pause
-holds active assignments. Resume leaves corrected or ambiguous ones held. Stop
+holds active assignments. Resume leaves corrected or ambiguous ones held, and any with an open dispute, pending
+payment or pending proof. Resume those one at a time after the review. To hold one
+invoice for longer than its group, pause that assignment while the group is paused. Stop
 cancels undispatched jobs and preserves activity. Handle 401, 403, 404, 409, 422 and
 503 distinctly. After 409, reload the record and preserve unsaved edits. If the
 earlier shared rule approval has lost its manager, prepare a new rule revision and

@@ -200,8 +200,9 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 .share-pdf { gap: 8px; margin-top: 4px; }
 .share-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr)); gap: 12px 4px; }
 .share-target { width: 100%; display: grid; justify-items: center; gap: 6px; padding: 4px 0; border: 0; background: transparent; text-decoration: none; font-size: var(--label-size); color: var(--text); border-radius: var(--radius-md); }
-.share-icon { width: 52px; height: 52px; border-radius: var(--radius-lg); display: grid; place-items: center; color: #fff; transition: transform var(--dur-fast) var(--ease-spring); }
+.share-icon { width: 52px; height: 52px; border-radius: var(--radius-lg); display: grid; place-items: center; color: #fff; transition: transform var(--dur-fast) var(--ease-spring), opacity var(--dur-fast); }
 .share-target:active .share-icon { transform: scale(.92); }
+.share-target[aria-disabled='true'] .share-icon { opacity: .45; }
 .share-icon.tone-blue { background: #3f72e8; }
 .share-icon.tone-green { background: #22a35a; }
 .share-icon.tone-sky { background: #2a95d5; }

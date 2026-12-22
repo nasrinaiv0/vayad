@@ -13,6 +13,7 @@ from services.api.payments import (
     clear_dispute,
     create_portal_link,
     paid_minor,
+    payment_key,
     record_owner_payment,
     reject_proof,
     submit_proof,
@@ -21,6 +22,8 @@ from services.api.store import Client, Conflict, EmailConnection, Invoice, Job
 
 from .fixtures import OWNER, World, build, event_body, manila
 from .test_automation import pay, sent_actions
+
+PAY_1 = payment_key("sandbox", "merchant_fixture_1", "pay_1")
 
 
 def step0(w: World) -> Job:
@@ -63,10 +66,10 @@ def test_refund_consumes_held_credit_before_reversing_applied_payment() -> None:
     assert pay(w, "evt_1", 3_000_000, at) == "review"
     assert pay(w, "evt_2", 500_000, at, kind="payment.refunded") == "review"
     assert paid_minor(w.store.state, "inv_48") == 2_500_000
-    assert w.store.state.payments["pay_1"]["status"] == "paid"
+    assert w.store.state.payments[PAY_1]["status"] == "paid"
     assert pay(w, "evt_3", 2_500_000, at, kind="payment.refunded") == "review"
     assert paid_minor(w.store.state, "inv_48") == 0
-    assert w.store.state.payments["pay_1"]["status"] == "refunded"
+    assert w.store.state.payments[PAY_1]["status"] == "refunded"
     # A refund larger than what remains is never applied blindly.
     assert pay(w, "evt_4", 1, at, kind="payment.refunded") == "review"
     assert paid_minor(w.store.state, "inv_48") == 0

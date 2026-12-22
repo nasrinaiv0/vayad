@@ -1,11 +1,18 @@
 # AGENTS.md — Vayad coding-agent responsibility charter
 
+> **Owner decision, 22 December 2026.** Vayad has one developer, the owner. Review
+> by a second person or a separate session is no longer required to merge or release.
+> This replaces every independent review, second reviewer and no-self-approval rule
+> in this repository, including those in older records. Extra reviews are optional.
+> Never record a review that did not happen. Tests, CI, security checks, the owner's
+> approval of each merge and release, and qualified legal or tax advice still apply.
+
 > **Owner decision, 13 December 2026.** Codex owns all Vayad implementation,
 > including every responsibility previously assigned to Claude. This covers
 > web, Apple and Android UI, design, motion, performance, testing, debugging,
 > engineering, documentation and remaining work. No Claude or Opus session
 > is required. Historical assignments and model requirements are superseded.
-> Independent review, security and release approvals remain separate.
+> Security and release approvals remain separate.
 > See the [current work record](docs/vayad/claude-completion-record.md#13-december--codex-implementation-ownership).
 
 **MANDATORY FIRST READ. Owner decision: 7 December 2026 (Asia/Manila).** This root file is the single source of truth for coding ownership. Codex, Claude, and any other authorized coding assistant must read it before planning, editing, executing implementation commands, running state-changing tools, committing or opening a PR. For UI work, also read the frontend guidance in CLAUDE.md. Read applicable scoped instructions and task specifications; they may refine implementation but must not silently change the ownership or safety rules below. If this file is missing from the working branch, recover the verified owner-approved revision or report the blocker; do not assume an old handoff is current.
@@ -36,7 +43,7 @@ Record the actual executor and evidence for each change. Keep earlier authorship
 - Trace cross-layer defects to their cause. Review UI changes for permissions, security, privacy and financial meaning. Review backend changes for accessibility, performance and user-visible consequences.
 - Maintain store and legal controls, approved disclosures, consent flows, permission explanations and accessible assets. Verify current platform and jurisdiction requirements. Version drafts and obtain evidence and qualified review before making compliance claims.
 - Coordinate overlapping edits, record changes to shared contracts and preserve a single source for each service. Keep commits reviewable and document unresolved dependencies.
-- A distinct authorized reviewer or session must assess the candidate for architecture, security, financial correctness, compliance, visual fidelity, accessibility and frontend performance. Record the reviewer and findings separately from implementation tests.
+- Before asking the owner to approve a candidate, check it for architecture, security, financial correctness, compliance, visual fidelity, accessibility and frontend performance. The implementer may do this. Record who checked it and what they found, and do not call it an independent review.
 
 ### Migration and native build ownership — Codex
 
@@ -52,7 +59,7 @@ Record the actual executor and evidence for each change. Keep earlier authorship
 3. Discover the actual repository, clean/dirty worktree, target branch and exact base/head commits. Inspect existing implementation, all relevant open/closed PRs, descriptions, review threads, changed files and CI. Recover the latest applicable implementation and preserve original assets and existing PR branches. Do not create duplicate routes, tables, components, engines, dependencies or PRs.
 4. Record the accountable owner, scope, affected paths/contracts, assumptions, risks, task order, sandbox strategy, test/acceptance plan and current progress before changing code or committing. Identify dependencies and contract changes that require cross-agent coordination. Verify tool authority and release/cost safeguards before any remote write.
 5. Implement in small test-first slices using the existing TypeScript/Python architecture and isolated cloud sandboxes with synthetic data, no production credentials and no unauthorized paid execution. Reuse existing tested code and approved assets. Review proposed upstream tools/dependencies and licenses/security before adoption. Consult appropriate coding/security/design skills where available; never install untrusted code blindly.
-6. Validate the actual candidate: typecheck, lint, strict Python checks, unit/integration/contract and adversarial tests, accounting/concurrency/idempotency/tenant tests, dependency/secret/license/SBOM checks, and browser/native/accessibility/performance tests as relevant. Document results and inspect exact-head CI and Vercel status. Missing, skipped or stale checks are not passes. Fix confirmed defects, rerun affected checks and obtain independent review.
+6. Validate the actual candidate: typecheck, lint, strict Python checks, unit/integration/contract and adversarial tests, accounting/concurrency/idempotency/tenant tests, dependency/secret/license/SBOM checks, and browser/native/accessibility/performance tests as relevant. Document results and inspect exact-head CI and Vercel status. Missing, skipped or stale checks are not passes. Fix confirmed defects, and rerun affected checks.
 7. Handoff with concise objective, owner, exact SHA and PR, changed paths, contract/decision changes, test evidence, failures, remaining blockers, assumptions and manual steps. Recheck remote state when resuming. Present actual rendered screenshots for UI changes, not conceptual mockups; do not fabricate evidence. Include recommendations with advantages/disadvantages and unresolved risks.
 
 8. Follow the [Git workflow and change records](MEMORY.md) for every checkpoint. Commit and push task changes to the appropriate PR, verify its remote head, and update the existing progress record and Claude handoff whenever the work or its status changes.

@@ -146,7 +146,9 @@ test('the overflow menu refreshes and disconnects every account after confirming
   await expect(page.getByRole('menu')).toHaveCount(0);
   await page.getByRole('button', {name: 'More options'}).click();
   await page.getByRole('menuitem', {name: 'Disconnect all accounts'}).click();
-  await page.getByRole('dialog', {name: 'Disconnect all Gmail accounts?'}).getByRole('button', {name: 'Disconnect all'}).click();
+  const confirm = page.getByRole('dialog', {name: 'Disconnect all Gmail accounts?'});
+  await expect(confirm).toContainText('also remove it from each Google account’s connected apps');
+  await confirm.getByRole('button', {name: 'Disconnect all'}).click();
   await expect(page.getByRole('status').filter({hasText: 'All Gmail accounts disconnected.'})).toBeVisible();
   expect(removed).toBe(1);
 });

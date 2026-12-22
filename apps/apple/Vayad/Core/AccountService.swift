@@ -109,6 +109,13 @@ struct AccountService: Sendable {
         return try Self.subscription(data)
     }
 
+    /// Reads the identity and the plan again. Throws unless both allow Premium work now.
+    func confirmPremium(_ grant: Grant) async throws {
+        _ = try await validate(grant)
+        guard try await subscribed(grant) else { throw APIError.server(403) }
+        try grant.requireCurrent()
+    }
+
     func validate(_ grant: Grant) async throws -> Grant {
         let data = try await request("/auth/v1/user", grant:grant)
         let person = try JSONDecoder().decode(Person.self, from:data)
@@ -319,6 +326,7 @@ final class NativeAccount {
     private(set) var premium = false
     var contacts = [LocalContact]()
     var setupOffered = false
+    var shareNotice = ""
     private let slots = AccountSlots()
     private var checkedAt: Date?
     private var checking = false
@@ -348,6 +356,27 @@ final class NativeAccount {
             return
         }
         premium = paid
+    }
+
+    /// A cached plan never releases content. A refusal clears the cache so the screen follows it.
+    func confirmShare() async throws {
+        shareNotice = ""
+        expireIfNeeded()
+        guard let current = grant else { throw APIError.server(401) }
+        do {
+            try await service.confirmPremium(current)
+            guard grant?.access_token == current.access_token else { throw APIError.server(401) }
+        } catch {
+            guard grant?.access_token == current.access_token, !(error is CancellationError) else { throw error }
+            if error as? APIError == .server(403) {
+                shareNotice = "Your access changed. Nothing was shared."
+                checkedAt = nil
+                await recheckPlan()
+            } else {
+                shareNotice = "We couldn’t confirm your access. Nothing was shared. Try again."
+            }
+            throw error
+        }
     }
 
     func removeFromDevice() {
@@ -536,6 +565,7 @@ final class NativeAccount {
         premium = false
         checkedAt = nil
         setupOffered = false
+        shareNotice = ""
         contacts.removeAll()
         draft?.cancel()
         draft = nil

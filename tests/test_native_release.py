@@ -158,7 +158,7 @@ class NativeReleaseTests(unittest.TestCase):
         names = {item["NSPrivacyCollectedDataType"] for item in types}
         self.assertEqual(len(types), len(names))
         self.assertEqual(names, {"NSPrivacyCollectedDataType" + name for name in (
-            "UserID", "EmailAddress", "CustomerSupport", "ProductInteraction", "PerformanceData", "OtherDataTypes",
+            "UserID", "EmailAddress", "CustomerSupport", "OtherDiagnosticData", "OtherUserContent",
         )})
         for item in types:
             self.assertIs(item["NSPrivacyCollectedDataTypeTracking"], False)

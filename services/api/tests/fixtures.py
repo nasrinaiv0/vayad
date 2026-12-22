@@ -64,8 +64,9 @@ def build(rule: RuleDefinition | None = None, *, total_minor: int = 2_500_000,
 
 
 def event_body(w: World, event_id: str, kind: str, amount: int, *, payment_id: str = "pay_1",
-               currency: str = "PHP", at: datetime, merchant: str = "merchant_fixture_1") -> bytes:
-    return json.dumps({"id": event_id, "type": kind, "payment_id": payment_id,
+               currency: str = "PHP", at: datetime, merchant: str = "merchant_fixture_1",
+               **extra: str) -> bytes:
+    return json.dumps({**extra, "id": event_id, "type": kind, "payment_id": payment_id,
                        "reference": token_hash(w.token), "amount_minor": amount,
                        "currency": currency, "occurred_at": at.astimezone(UTC).isoformat(),
                        "merchant_id": merchant}).encode()

@@ -270,7 +270,8 @@ for (const [sheet, change] of [['review','reset'], ['share','logout'], ['review'
         window.dispatchEvent(new Event('afterprint'));
       }});
     });
-    await print.click();
+    await Promise.all([page.waitForResponse('**/api/v1/capabilities'), print.click()]);
+    await expect(print).toBeHidden();
     if (change==='reset') await page.evaluate(id=>localStorage.setItem('vayad.record-version.'+id,crypto.randomUUID()),identity(1));
     if (change==='logout') await page.context().clearCookies();
     if (change==='navigate') await page.evaluate(()=>{location.hash='#clients';});

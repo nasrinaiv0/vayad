@@ -107,6 +107,8 @@ class DesignBrief(StrictModel):
     style: Literal["classic", "modern", "bold", "minimal"] = "classic"
     palette_hint: Annotated[list[Hex], Field(max_length=3, default_factory=list)]
     count: Annotated[int, Field(ge=1, le=3)] = 3
+    # The person chose AI for this request. Without it the brief never leaves the service.
+    use_ai: bool = False
 
 
 class DesignSet(StrictModel):
@@ -314,17 +316,30 @@ def record_design_attempt(database_url: str, attempt: UUID, *, succeeded: bool) 
         log.warning("design outcome recording failed (%s)", type(exc).__name__)
 
 
+def ai_designs_configured(env: dict[str, str] | None = None) -> bool:
+    """Whether AI designs can be offered. Reads settings only; it does not call the provider or database."""
+    settings = os.environ if env is None else env
+    try:
+        configured_models(settings.get("VAYAD_OPENROUTER_MODELS", ""))
+    except ValueError:
+        return False
+    return (settings.get("VAYAD_DESIGN_GENERATION_ENABLED") == "1" and bool(settings.get("VAYAD_OPENROUTER_API_KEY"))
+            and bool(settings.get("VAYAD_DESIGN_QUOTA_DATABASE_URL", "").strip()))
+
+
 def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default_post,
              env: dict[str, str] | None = None) -> DesignSet:
     settings = os.environ if env is None else env
     key = settings.get("VAYAD_OPENROUTER_API_KEY", "")
-    if settings.get("VAYAD_DESIGN_GENERATION_ENABLED") != "1" or not key:
+    unavailable = "The design service is unavailable; showing the Vayad premium collection"
+    if not brief.use_ai:
         return DesignSet(source="built_in", designs=built_in(brief), note="Vayad premium collection")
+    if settings.get("VAYAD_DESIGN_GENERATION_ENABLED") != "1" or not key:
+        return DesignSet(source="built_in", designs=built_in(brief), note=unavailable)
     if requester is None:
         return DesignSet(source="built_in", designs=built_in(brief),
                          note="Sign in to generate new designs; showing the Vayad premium collection")
     database_url = settings.get("VAYAD_DESIGN_QUOTA_DATABASE_URL", "").strip()
-    unavailable = "The design service is unavailable; showing the Vayad premium collection"
     if not database_url:
         return DesignSet(source="built_in", designs=built_in(brief), note=unavailable)
     attempt = None
