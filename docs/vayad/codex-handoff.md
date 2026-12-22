@@ -516,3 +516,7 @@ For this revision, inspect exact-head CI and repeat integration without merging.
 ## 22 December 2026 — Draft precision, input safety and recovery
 
 Codex prepared the pending calculations and currency changes on #43 over 4ae85e7, including regression tests for pasted numbers and the assistant subtotal. Recheck sharing authority and native localized input before release. Preserve #44 at 6710c1a for the independent Apple preview. Keep verified sign-in mandatory. The 165 available currency scales govern provisional calculations only. Keep all live operations off. Continue via the [current handover](next-agent.md), starting with the exact heads, overlapping proof/dispute holds, unrelated payment proof acceptance, refund identity and out-of-order event tests. The independent accounting review identified those remaining risks in the in-memory simulator. Do not infer live payment or delivery readiness from these checks.
+
+## 22 December 2026 — Resume from the draft PRs
+
+Codex · [Start here](continue.md) then read the [P0–P3 work and next tests](next-agent.md). Use the current #43 and #44 head SHAs from GitHub. Implementation references are 2ac2011 and 6710c1a. Keep verified sign-in, server financial authority, the patched Android dependency and one reminder preview. Check export permissions at action time, then reproduce the unresolved payment cases with synthetic fixtures. The December 21 verification record is historical. Keep both PRs in draft until separately authorized. No production, signing, paid or store activity.

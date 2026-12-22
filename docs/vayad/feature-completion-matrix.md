@@ -1,6 +1,6 @@
 # Completion register
 
-For the 21 December handover, use the [current remaining work and acceptance criteria](next-agent.md) and [verification record](verification-2026-12-21.md) first. The table below preserves earlier findings. Later changes include 40 migration digests, missed-run review and native simulator checks. Production readiness still needs separate evidence.
+For the 22 December handover, use the [current remaining work and acceptance criteria](next-agent.md) and [earlier verification record](verification-2026-12-21.md) first. The table below preserves earlier findings. Later changes include 40 migration digests, missed-run review and native simulator checks. Production readiness still needs separate evidence.
 
 All entries owned by Codex. Production disabled for all candidate changes. Candidate commit and PR are recorded by checkpoint in the linked PR history, pending until publication. Acceptance requires independent review. See production-release-evidence.md for historical checks.
 

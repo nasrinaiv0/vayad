@@ -2,7 +2,11 @@
 
 [Resume work](continue.md) · [Missing work and owners](next-agent.md) · [Reproduce the checks](verification-2026-12-21.md) · [Account rules](account-release.md) · [Group collection contracts](group-invoice-collection.md)
 
-This is a map of the product decisions and implementation through the December 21 source checkpoints. The final behavior in each section takes precedence over the earlier history below it. Feature names describe the product scope. A preview, a paid plan or a green check alone cannot enable a live service.
+This is a map of the product decisions and implementation through the December 22 source checkpoints. The final behavior in each section takes precedence over the earlier history below it. Feature names describe the product scope. A preview, a paid plan or a green check alone cannot enable a live service.
+
+## 22 December · Draft calculation and review
+
+[Source 2ac2011](https://github.com/nasrinaiv0/vayad/commit/2ac201120c8c0e648ae3fce22ac731017cc61a49) follows the Android lockfile correction at `4ae85e7`. [Invoice input and totals](../../apps/web/src/lib/draft.tsx), [assistant proposal](../../apps/web/src/features/assistant/AssistantDialog.tsx), [cloud response](../../apps/web/src/lib/cloudDrafts.ts) and [Apple amounts](../../apps/apple/Vayad/Core/Money.swift) reject malformed results. [Currency selection](../../apps/apple/Vayad/Features/DraftCurrencyPicker.swift) covers the bundled draft scales. [Browser tests](../../apps/web/tests/totals-contract.spec.ts), [Apple tests](../../apps/apple/VayadTests/MoneyTests.swift) and [API tests](../../services/api/tests/test_invoice.py) cover the contract. See [remaining work](next-agent.md) for share-time authorization, localized line entry, reconciliation tests and release gates.
 
 ## Account and invoice boundaries
 

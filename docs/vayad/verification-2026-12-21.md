@@ -4,7 +4,9 @@
 
 **21 December 2026 · Implementation and test execution by Codex.** Results below are pinned to the source revisions. Review subsequent changes against those revisions. Check the current PR status before relying on CI. Preserve the distinction between individual branches, an isolated combined tree and a deployed release.
 
-## Latest source and branch evidence
+See the [22 December results and open work](next-agent.md#what-changed-and-what-passed-on-22-december) for the subsequent Android correction, draft calculations and newer combined source. Use the latest head of each PR for CI.
+
+## Source and branch evidence on 21 December
 
 | Revision | Verified scope | Still open |
 | --- | --- | --- |

@@ -1,19 +1,20 @@
 # Continue Vayad development
 
-**Engineering handoff · 21 December 2026 · Codex**
+**Engineering handoff · 22 December 2026 · Codex**
 
 Read [AGENTS.md](../../AGENTS.md) first. Check the live pull requests and the [next agent handover](next-agent.md) for the local reconciliation, missing work and acceptance order. The source snapshots below are fixed points for reproducing the checks. Each PR tracks subsequent commits and reruns. A successful build is evidence for that revision only.
 
 | Work | Location at this checkpoint | Where to continue |
 | --- | --- | --- |
 | Web automation, approved schedules and history | [#42](https://github.com/nasrinaiv0/vayad/pull/42) merged into [main at e333bc4](https://github.com/nasrinaiv0/vayad/commit/e333bc4167b89808450901cf8360a305b7ac998c) | Use main as the baseline. Keep the currently approved rule separate from a newer saved draft. |
-| Account access, privacy, design and mobile builds | [#43](https://github.com/nasrinaiv0/vayad/pull/43) on `codex/native-account-free-review`, setup checkpoint `f9a135b669ebe70996924eb1aff799e9cb7476bf` | Start here for the product experience. This draft contains #42. The branch name predates the sign-in decision. |
+| Account access, privacy, design and mobile builds | [#43](https://github.com/nasrinaiv0/vayad/pull/43) on `codex/native-account-free-review`, source checkpoint [`2ac201120c8c0e648ae3fce22ac731017cc61a49`](https://github.com/nasrinaiv0/vayad/commit/2ac201120c8c0e648ae3fce22ac731017cc61a49) | Start here for the product experience. This draft contains #42. The branch name predates the sign-in decision. |
 | Apple reminder editor and outcomes | [#44](https://github.com/nasrinaiv0/vayad/pull/44) on `codex/apple-reminder-preview`, checkpoint `6710c1a6597f9d770f162840dbbbd8a5e452a601` | Work on this draft separately. The draft includes #42 after a base refresh. The account changes remain in #43. Check the [Apple guide](https://github.com/nasrinaiv0/vayad/blob/6710c1a6597f9d770f162840dbbbd8a5e452a601/docs/vayad/apple-reminders.md). |
 
 **The release requires sign-in before creating or editing any draft.** This supersedes the guest flow from #40. A checkout of main or #44 alone can still show older entry behavior. Public templates remain read-only. Never restore unsigned invoice creation to resolve an integration conflict.
 
+- [Resume with the release blockers](next-agent.md#resume-here-on-22-december). Check sharing authorization at use time first. The same record covers payment test cases, remaining approvals and evidence from the two source branches.
 - [Change map](change-map.md) ties requirements, code, failure modes and commits together.
-- [Verification guide](verification-2026-12-21.md) records test scope, evidence, failure history and reproducible commands.
+- [Earlier verification guide](verification-2026-12-21.md) records test scope, evidence, failure history and reproducible commands.
 - [Mobile acceptance](native-acceptance.md) and [controlled release](controlled-release.md) cover the remaining release gates. Older entries in the [queue](codex-handoff.md) and [work record](claude-completion-record.md) preserve historical decisions.
 
 ## First ten minutes in a new checkout
@@ -37,13 +38,25 @@ The last command downloads the objects without switching branches. With GitHub C
 ```sh
 mobile=$(gh pr view 43 --repo nasrinaiv0/vayad --json headRefOid --jq .headRefOid)
 apple=$(gh pr view 44 --repo nasrinaiv0/vayad --json headRefOid --jq .headRefOid)
-git merge-base --is-ancestor e333bc4167b89808450901cf8360a305b7ac998c "$mobile"
-git diff --name-status e333bc4167b89808450901cf8360a305b7ac998c..."$mobile"
-git diff --name-status e333bc4167b89808450901cf8360a305b7ac998c..."$apple"
+base=$(git ls-remote origin refs/heads/main | cut -f1)
+test -n "$base" && git merge-base --is-ancestor "$base" "$mobile"
+test -n "$base" && git merge-base --is-ancestor "$base" "$apple"
+git diff --name-status "$base"..."$mobile"
+git diff --name-status "$base"..."$apple"
 git merge-tree --write-tree "$mobile" "$apple"
 ```
 
-The final command needs Git 2.38 or later. It computes a tree without moving a branch or changing the working directory. Stop on conflicts and review each side. Verify the running SwiftUI build separately. The older `f9a135b` and `6710c1a` rehearsal produced `0fea64f9a57c9d67994439c35ca44bfa62e0fc3b`. That snapshot predates the Android dependency correction. Preserve #43’s patched lock when integrating #44 and rerun both npm audits. See the [build notes](../../apps/android/README.md).
+The final command needs Git 2.38 or later. It computes a tree without moving a branch or changing the working directory. Stop on conflicts and review each side. Verify the running SwiftUI build separately. The 22 December source rehearsal with `2ac2011` and `6710c1a` produced `d3be9df40a2af473bc51e8befe9c672d6ee688d7`. The documentation follow-up changes the tree ID. Match the exact heads and checks in the PR descriptions. A failed ancestry check requires reviewing the intervening main changes before accepting a combined result. Preserve #43’s patched lock when integrating #44 and rerun both npm audits. See the [build notes](../../apps/android/README.md).
+
+For a quick check after the [dependency setup](verification-2026-12-21.md), run these in a disposable #43 checkout with synthetic identities and no provider credentials. On #44 or the combined tree, also run `uv run --locked python -m tools.verify_apple_reminders` with Swift installed.
+
+```sh
+npm run build
+npm run test:browser -- totals-contract.spec.ts plans-and-device.spec.ts session-validity.spec.ts
+uv run --locked pytest -q services/api/tests/test_invoice.py services/api/tests/test_review_findings.py services/api/tests/test_automation.py
+python3 tools/verify_cx13_migrations.py
+sha256sum --check supabase/operations/migrations.sha256
+```
 
 ## Next work in priority order
 
