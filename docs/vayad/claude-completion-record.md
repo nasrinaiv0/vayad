@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 22 December 2026 — Android build dependency
+
+Codex · PR #43. The [foundation failure](https://github.com/nasrinaiv0/vayad/actions/runs/50929232095/job/157217064165) at `96a77a7` reproduced on both lockfiles. Keep Capacitor 9.2.0. The scoped Android override selects MIT-licensed `plist` 5.0.1. A clean install, strict npm audit with zero findings, dependency tree, CycloneDX SBOM, CLI version, type check, web build and Capacitor sync passed. The separate `review_mobile_vayad` session verified the lock, SBOM and direct, wrapper and default-import XML checks on Node 24.22.3. The local Gradle run could not recognize the installed SDK 37.2 platform. Use the latest hosted build and emulator receipts before accepting packaging. No product, signing or release configuration changed. The updated [handover](next-agent.md) also records the 176 passing combined Chromium checks in the [verification guide](verification-2026-12-21.md).
+
 ## 21 December 2026 — signed-in workspace and automation
 
 The [next agent handover](next-agent.md) records the local setup reconciliation at `f9a135b`, the Apple update at `6710c1a`, outstanding provider and currency checks, and the order of work. Use the [verification guide](verification-2026-12-21.md) to reproduce the combined source. Read current PR results before relying on any older entry.

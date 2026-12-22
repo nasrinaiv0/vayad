@@ -1,5 +1,9 @@
 # Vayad implementation queue
 
+## 22 December 2026 — Android build dependency
+
+Integrate #43’s Android lock when rehearsing #44. Both prior locks triggered the same new npm advisory. Keep the strict audit and [compatibility checks](../../apps/android/README.md). Require fresh [#43 checks](https://github.com/nasrinaiv0/vayad/pull/43/checks) and retest on the combined revision.
+
 ## 21 December 2026 — resume development
 
 The [next agent handover](next-agent.md) records the local setup reconciliation at `f9a135b`, the Apple update at `6710c1a`, outstanding provider and currency checks, and the order of work. Use the [verification guide](verification-2026-12-21.md) to reproduce the combined source. Read current PR results before relying on any older entry.

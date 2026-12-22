@@ -74,6 +74,7 @@ Follow a commit with `git show --stat <sha>` and `git show <sha> -- <path>`. The
 | `6342b86`, `6ebacf2` | Add the continuation guide, change history, reproducible verification and ownership instructions. |
 | `93922e9` | Handle authenticated read rejection during refresh. Bind the Apple provider response to one authorization attempt. Preserve logout warnings and lock private data on denial. |
 | `f9a135b` | Reconcile the local header fix with the new account flow. Test progress, early exit and email input during code verification. |
+| `96a77a7` and the Android build follow-up | Document the integration rehearsal. Override the CLI’s transitive `plist` in `apps/android/package.json` and its lock without changing Capacitor or the runtime. See the [toolchain checks](../../apps/android/README.md). |
 
 ### Apple personal preview · PR #44
 

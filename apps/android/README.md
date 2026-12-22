@@ -21,6 +21,35 @@ release AAB, and writes their SHA-256 checksums under `artifacts/android/`.
 The build uses Android Gradle Plugin 9.5.3 and Gradle 9.9.4. The wrapper
 checks the distribution against its published SHA-256 digest.
 
+## Recheck the Android toolchain lock
+
+Capacitor 9.2.0 still requests an older `plist` through several CLI paths.
+`apps/android/package.json` pins the MIT-licensed `plist` 5.0.1 for
+[GHSA-rwwr-mcmf-whxp](https://github.com/advisories/GHSA-rwwr-mcmf-whxp).
+It runs in the Node build tools. The Swift app builds separately.
+When upgrading Capacitor, remove the override in an isolated checkout
+and regenerate the lock. Retire the pin only after all dependency paths
+resolve to patched versions, both XML interfaces work on the CI Node version,
+and the normal Android build and emulator checks pass.
+
+After a clean install, run these checks from the repository root.
+
+```sh
+npm --prefix apps/android audit --audit-level=low
+npm --prefix apps/android ls plist
+(
+  cd apps/android || exit 1
+  node <<'JS'
+const assert = require('node:assert/strict')
+const plist = require('plist')
+const simple = require('simple-plist')
+const data = {label: 'Vayad & Co', enabled: true, fields: ['name', 'total'], count: 2}
+assert.deepEqual(plist.parse(plist.build(data)), data)
+assert.deepEqual(simple.parse(simple.stringify(data)), data)
+JS
+)
+```
+
 ## Check sign-in packaging
 
 For an authenticated build, supply the Vayad project URL in `VITE_SUPABASE_URL`

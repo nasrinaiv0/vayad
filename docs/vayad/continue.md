@@ -7,7 +7,7 @@ Read [AGENTS.md](../../AGENTS.md) first. Check the live pull requests and the [n
 | Work | Location at this checkpoint | Where to continue |
 | --- | --- | --- |
 | Web automation, approved schedules and history | [#42](https://github.com/nasrinaiv0/vayad/pull/42) merged into [main at e333bc4](https://github.com/nasrinaiv0/vayad/commit/e333bc4167b89808450901cf8360a305b7ac998c) | Use main as the baseline. Keep the currently approved rule separate from a newer saved draft. |
-| Account access, privacy, design and mobile builds | [#43](https://github.com/nasrinaiv0/vayad/pull/43) on `codex/native-account-free-review`, source `f9a135b669ebe70996924eb1aff799e9cb7476bf` | Start here for the product experience. This draft contains #42. The branch name predates the sign-in decision. |
+| Account access, privacy, design and mobile builds | [#43](https://github.com/nasrinaiv0/vayad/pull/43) on `codex/native-account-free-review`, setup checkpoint `f9a135b669ebe70996924eb1aff799e9cb7476bf` | Start here for the product experience. This draft contains #42. The branch name predates the sign-in decision. |
 | Apple reminder editor and outcomes | [#44](https://github.com/nasrinaiv0/vayad/pull/44) on `codex/apple-reminder-preview`, checkpoint `6710c1a6597f9d770f162840dbbbd8a5e452a601` | Work on this draft separately. The draft includes #42 after a base refresh. The account changes remain in #43. Check the [Apple guide](https://github.com/nasrinaiv0/vayad/blob/6710c1a6597f9d770f162840dbbbd8a5e452a601/docs/vayad/apple-reminders.md). |
 
 **The release requires sign-in before creating or editing any draft.** This supersedes the guest flow from #40. A checkout of main or #44 alone can still show older entry behavior. Public templates remain read-only. Never restore unsigned invoice creation to resolve an integration conflict.
@@ -32,18 +32,18 @@ done
 git fetch --no-tags origin main refs/pull/43/head refs/pull/44/head
 ```
 
-The last command downloads the objects without switching branches. With GitHub CLI unavailable, inspect the linked PRs and use `git ls-remote origin refs/heads/main refs/pull/43/head refs/pull/44/head`. Set the variables below to the **current** reviewed commit IDs. These defaults reproduce the source checkpoint, including the recovered setup changes, newer account handling and Apple precision fixes. Later changes to the guides produce a different tree even if runtime code is unchanged.
+The last command downloads the objects without switching branches. With GitHub CLI unavailable, inspect the linked PRs and use `git ls-remote origin refs/heads/main refs/pull/43/head refs/pull/44/head`. Use the **current** revisions for the next review. Confirm that both SHAs match the PRs you inspected. The commands below require both PRs to remain available. With no GitHub CLI, set the variables to the full SHAs from `git ls-remote`.
 
 ```sh
-mobile=f9a135b669ebe70996924eb1aff799e9cb7476bf
-apple=6710c1a6597f9d770f162840dbbbd8a5e452a601
+mobile=$(gh pr view 43 --repo nasrinaiv0/vayad --json headRefOid --jq .headRefOid)
+apple=$(gh pr view 44 --repo nasrinaiv0/vayad --json headRefOid --jq .headRefOid)
 git merge-base --is-ancestor e333bc4167b89808450901cf8360a305b7ac998c "$mobile"
 git diff --name-status e333bc4167b89808450901cf8360a305b7ac998c..."$mobile"
 git diff --name-status e333bc4167b89808450901cf8360a305b7ac998c..."$apple"
 git merge-tree --write-tree "$mobile" "$apple"
 ```
 
-The final command needs Git 2.38 or later. It computes a tree without moving a branch or changing the working directory. At these revisions the result was `0fea64f9a57c9d67994439c35ca44bfa62e0fc3b`. Stop on conflicts and review each side. Verify the running SwiftUI build separately. Compare newer changes with the pinned source before treating them as documentation only.
+The final command needs Git 2.38 or later. It computes a tree without moving a branch or changing the working directory. Stop on conflicts and review each side. Verify the running SwiftUI build separately. The older `f9a135b` and `6710c1a` rehearsal produced `0fea64f9a57c9d67994439c35ca44bfa62e0fc3b`. That snapshot predates the Android dependency correction. Preserve #43’s patched lock when integrating #44 and rerun both npm audits. See the [build notes](../../apps/android/README.md).
 
 ## Next work in priority order
 
