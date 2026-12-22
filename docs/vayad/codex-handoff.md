@@ -1,5 +1,7 @@
 # Vayad implementation queue
 
+**22 December 2026 — owner decision.** A second reviewer is no longer required. Entries below that wait for independent review do not block a merge or release. See [AGENTS.md](../../AGENTS.md).
+
 ## 22 December 2026 — Older queue items checked against the code
 
 Executed by Claude Code on `claude/vibrant-planck-vi2w3g`. Independent review is outstanding. Nothing here is applied to a hosted database.
@@ -16,7 +18,7 @@ Executed by Claude Code on `claude/vibrant-planck-vi2w3g`. Independent review is
 
 - CX22 uses no client address, so it adds no personal data and trusts no proxy header. It does not stop a flood of traffic. Set an edge rate limit on `/api/v1/payment-portal/lookup` before the portal is opened to the public.
 - During a flood, an expired or revoked link returns 429 instead of 404 until the next minute.
-- CX25 and CX27 still need an independent reviewer.
+- CX25 and CX27 are open security checks. A separate reviewer is optional.
 
 ## 22 December 2026 — Close the open points in #45
 

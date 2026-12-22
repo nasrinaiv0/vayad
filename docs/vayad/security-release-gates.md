@@ -15,7 +15,7 @@ Use strict TypeScript and typed Python with validated OpenAPI contracts; authori
 - Unit/integration/concurrent invoice tests, workspace isolation, export integrity, AI adversarial, automation replay, offline recovery, accessibility and native/browser tests.
 - Actual runtime screenshots, interaction and motion evidence for mobile/tablet/desktop, light/dark, focus, keyboard, safe areas and error/empty/loading states.
 - Exact-head CI and applicable Vercel preview; inspect failed or pending jobs, resolve reproducible defects, retest. Missing checks are not a pass. No weakening required gates.
-- Independent review of architecture, frontend optimization and security; report model/access accurately. Document unresolved blockers and obtain required human approvals. No automatic merge, production changes or release without separate authorization.
+- Check architecture, frontend optimization and security; report model/access accurately. A separate reviewer is optional ([owner decision](../../AGENTS.md), 22 December 2026). Document unresolved blockers and obtain the owner's approval. No automatic merge, production changes or release without separate authorization.
 
 Planning PRs have docs-only scope and no runtime results. Do not represent concept images as test screenshots or proposed security controls as implemented.
 

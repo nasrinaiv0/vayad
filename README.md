@@ -3,7 +3,7 @@ invoice generator
 
 ## Implementation ownership
 
-Read [AGENTS.md](AGENTS.md) before changing Vayad and [CLAUDE.md](CLAUDE.md) for the frontend standards. Codex owns every implementation area, including web, Apple and Android design and development, testing and all work previously assigned to Claude. Independent review and release approval remain separate.
+Read [AGENTS.md](AGENTS.md) before changing Vayad and [CLAUDE.md](CLAUDE.md) for the frontend standards. Codex owns every implementation area, including web, Apple and Android design and development, testing and all work previously assigned to Claude. Release approval remains with the owner.
 
 To resume development, open the [engineering handoff](docs/vayad/continue.md). For local changes, missing features, current limitations and prioritized acceptance steps, see the [next agent handover](docs/vayad/next-agent.md). Use the [change map](docs/vayad/change-map.md) to find a feature and the [verification guide](docs/vayad/verification-2026-12-21.md) to reproduce the checks.
 

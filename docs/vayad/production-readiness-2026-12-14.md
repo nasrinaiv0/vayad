@@ -40,13 +40,13 @@ after-deploy measurement goes in the change log below. Lab numbers are not field
 | 1 | Fresh production backup, checksum and restored rehearsal before any hosted schema write | Owner + Codex | Open: no authorized backup artifact yet |
 | 2 | CX13: promote the proposals migration 019 depends on into a tracked forward migration | Codex | In progress: PR #28 (draft, CI green) |
 | 3 | Apply migrations 020–023 and the approved proposals to the hosted database | Codex, with owner authorization | Blocked on 1 and 2 |
-| 4 | CX25: security review of the mailbox connection slice | Codex | Open |
-| 5 | CX27: review of migration 023 | Codex | Open |
+| 4 | CX25: security check of the mailbox connection slice (separate reviewer optional) | Codex | Open |
+| 5 | CX27: check of migration 023 (separate reviewer optional) | Codex | Open |
 | 6 | CX16: late-enrolment window (changes discovery and preview together) | Codex | Implemented 19 December in `20261219155800`; review pending |
 | 7 | CX22: limits for the public portal lookup | Codex | Fixed in the proposal 22 December; review and edge limit pending |
 | 8 | Supabase advisor findings after restore (SECURITY DEFINER grants, leaked-password protection, indexes) | Codex | Open |
-| 9 | Protect `main`: required checks and review | Owner (repository admin) | Open: `main` is unprotected |
-| 10 | Independent review of the stack (#22 → #24 → #26 → #27) | Codex, plus another reviewer for Claude's code | Open: no reviews recorded |
+| 9 | Protect `main`: required checks | Owner (repository admin) | Open: `main` is unprotected |
+| 10 | Independent review of the stack | — | Not required since the owner's decision of 22 December |
 | 11 | Merge the stack to `main` in one merge from #27's branch | Owner authorization | After 1–10 |
 
 ## Optional features: each needs its own approval

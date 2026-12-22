@@ -7,7 +7,7 @@ The web app serves the approved draft-only build. Consult the current [Codex rel
 | Gate | Evidence | Owner |
 |---|---|---|
 | Exact-head CI green (`verify`, `draft-isolation` incl. DB isolation + race) | GitHub Actions run for the release SHA | Engineering |
-| Independent review findings resolved | Exact release PR review record for each affected domain | Engineering |
+| Known findings resolved. No second reviewer needed | Exact release PR record for each affected domain | Engineering |
 | Apple `apple-verify` green on Codemagic | Codemagic build log | ★ Owner starts the run |
 | Visual approval of new automation UI and native app | Screenshots in PR | ★ Owner |
 | Legal/tax: BIR invoicing, Data Privacy Act, terms, privacy policy, retention | Signed review | ★ Owner + counsel |
@@ -280,7 +280,7 @@ financial actions require their separate release approvals.
 
 ## 5. Release sequence ★
 
-1. Resolve superseded branch dependencies without replaying previously deployed SQL. Obtain independent review and exact-head green CI for each candidate before marking it ready and merging.
+1. Resolve superseded branch dependencies without replaying previously deployed SQL. Obtain exact-head green CI and the owner's approval for each candidate before marking it ready and merging.
 2. After deployment approval, promote the reviewed candidate and confirm the expected aliases and commit.
 3. Use two authorized test accounts to check sign-in, MFA, revoked access, private drafts and clients, sample PDFs and settings.
 4. Run `apple-verify` on approved macOS CI. After signing approval, produce and check the IPA with `apple-ios-archive`. TestFlight and App Review follow separate authorization and approved privacy disclosures.
