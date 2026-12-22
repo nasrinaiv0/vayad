@@ -1,7 +1,7 @@
 {
     "terms-of-service": {
         "title": "Terms of Service",
-        "version": "2026-12-22-review.9",
+        "version": "2026-12-22-review.10",
         "status": "review-draft",
         "sections": [
             {
@@ -88,7 +88,7 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-22-review.9",
+        "version": "2026-12-22-review.10",
         "status": "review-draft",
         "sections": [
             {
@@ -179,7 +179,7 @@
     },
     "retention": {
         "title": "Data retention policy",
-        "version": "2026-12-22-review.9",
+        "version": "2026-12-22-review.10",
         "status": "review-draft",
         "sections": [
             {
@@ -245,7 +245,7 @@
             },
             {
                 "heading": "Delete only some data",
-                "body": "You can edit a saved client but cannot delete it in the app yet. To request removal of specific data while keeping your account, open Privacy & security and choose Erase or block my data where available. You can also contact support. Describe the category to remove without sending sensitive content."
+                "body": "On the web and Android, open a saved client and choose Delete client. To request removal of specific data while keeping your account, open Privacy & security and choose Erase or block my data where available. You can also contact support. Describe the category to remove without sending sensitive content."
             },
             {
                 "heading": "Previous local data and downloads",

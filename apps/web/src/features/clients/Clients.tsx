@@ -1,7 +1,5 @@
-import {contactsKey, useDraft} from '../../lib/draft';
 import {useSubscription} from '../../lib/entitlement';
-import {assertPersonalSession} from '../../lib/personalRecords';
-import {lazy, Suspense, useEffect, useRef, useState, type FormEvent} from 'react';
+import {lazy, Suspense, useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {Clock, History, Layers, Pencil, Plus, Users} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
@@ -13,6 +11,8 @@ import type {Route} from '../../lib/router';
 import {useWorkspaceData, type DemoClient} from '../../lib/workspace';
 import {workspace} from '../../utils/supabase/client';
 import {ClientSummary} from './ClientDetail';
+import {ContactDialog} from './ContactDialog';
+import {isContact, localContacts, type Contact} from './contacts';
 import {KpisSkeleton, ListSkeleton, LoadingRegion, RowsSkeleton} from '../../components/ui/Skeletons';
 
 const BusinessActivity = lazy(() => import('../automation/WorkspaceControls').then(m => ({default: m.BusinessActivity})));
@@ -85,16 +85,7 @@ function DemoClients({clients, currency, activeCount, onOpen, onInvoiceClient}: 
 
 /* ---- Private directory (signed-in, owner-only via RLS) ----------------------------------------- */
 
-type Contact = {id: string; name: string; email: string};
 const PAGE = 25;
-const isContact = (v: unknown): v is Contact => !!v && typeof v === 'object' &&
-  typeof (v as Contact).id === 'string' && typeof (v as Contact).name === 'string' && typeof (v as Contact).email === 'string';
-
-function localContacts(owner:string):Contact[] {
-  const data:unknown=JSON.parse(localStorage.getItem(contactsKey(owner)) ?? '[]');
-  if (!Array.isArray(data) || !data.every(isContact)) throw new Error('Invalid contacts');
-  return data;
-}
 
 function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceClient: (name: string) => void}) {
   const paid=useSubscription();
@@ -171,53 +162,4 @@ function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceCli
     </section>
     {editing && <ContactDialog owner={owner} paid={paid} contact={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setSearch(''); setPage(0); setRefresh(n => n + 1); }}/>}
   </section>;
-}
-
-function ContactDialog({owner,paid,contact, onClose, onSaved}: {owner:string; paid:boolean; contact: Contact; onClose: () => void; onSaved: () => void}) {
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const lock = useRef(false);
-  const {assertDeviceSession} = useDraft();
-  const existing = contact.name !== '';
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (lock.current) return;
-    const fields = new FormData(event.currentTarget);
-    const name = String(fields.get('name') ?? '').trim();
-    const email = String(fields.get('email') ?? '').trim();
-    if (!name) { setError('Enter a client name.'); return; }
-    lock.current = true;
-    setSaving(true);
-    setError('');
-    try {
-      if (!paid) {
-        const contacts=localContacts(owner).filter(entry=>entry.id!==contact.id);
-        assertDeviceSession();
-        localStorage.setItem(contactsKey(owner), JSON.stringify([...contacts,{id:contact.id,name,email}]));
-        onSaved();
-        return;
-      }
-      if (!workspace) throw new Error('Client storage unavailable');
-      const signal = AbortSignal.timeout(15000);
-      const token = await assertPersonalSession(owner,signal);
-      const result = existing
-        ? await workspace.from('workspace_clients').update({name, email}).eq('id', contact.id).select('id').setHeader('Authorization','Bearer '+token).abortSignal(signal).single()
-        : await workspace.from('workspace_clients').insert({id: contact.id, name, email}).select('id').setHeader('Authorization','Bearer '+token).abortSignal(signal).single();
-      if (result.error) throw result.error;
-      onSaved();
-    } catch {
-      setError('Could not save this client. Your entries are still here.');
-    } finally {
-      lock.current = false;
-      setSaving(false);
-    }
-  }
-  return <Dialog open onClose={onClose} title={existing ? 'Client details' : 'Add client'} busy={saving} size="sm">
-    <form onSubmit={save} className="form-stack">
-      <label className="field"><span className="field-label">Client name</span><input name="name" defaultValue={contact.name} required maxLength={120} autoComplete="organization"/></label>
-      <label className="field"><span className="field-label">Email address (optional)</span><input name="email" type="email" defaultValue={contact.email} maxLength={254} autoComplete="email"/></label>
-      {error && <p role="alert" className="inline-error">{error}</p>}
-      <button className="button primary block" disabled={saving}>{saving ? 'Saving…' : 'Save client'}</button>
-    </form>
-  </Dialog>;
 }

@@ -4,13 +4,17 @@
 
 **22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off.
 
+## 22 December 2026 — Deleting a saved client
+
+Executed by Claude Code. `ContactDialog.tsx` lets people delete their own contact after one confirmation, on the web and Android. Free contacts leave the device. Premium contacts need migration `20261222211000_personal_contact_deletion.sql`, which allows deletion of a person's own private contacts only. Shared business contacts are refused. Until that migration is applied, the app reports that the contact was not deleted. It has not been applied to any hosted database. The Apple app has no delete action yet.
+
 ## 22 December 2026 — #44, #45 and the legal drafts combined
 
 The owner asked for everything to be merged once implemented and safe. This branch carries #45, the head of #44 (`6710c1a65`) and the legal drafts, so the hosted checks test the code that will reach `main`. Merging it completes #44 as well. A merge does not deploy: `vercel.json` keeps Git deployments off.
 
 ## 22 December 2026 — Legal drafts and disclosures
 
-Executed by Claude Code. The public policies are rewritten as version `2026-12-22-review.9` and stay review drafts. [Legal readiness](legal-readiness.md) lists the confirmed facts and who does each remaining item.
+Executed by Claude Code. The public policies are rewritten as version `2026-12-22-review.10` and stay review drafts. [Legal readiness](legal-readiness.md) lists the confirmed facts and who does each remaining item.
 
 - **AI designs need a choice.** Setup sent the design brief without asking, and the generator is on in production. `DesignBrief.use_ai` now defaults to false, and the service never contacts the provider without it. Setup offers **Create with AI** with a short notice when `ai_designs_configured` is true.
 - **Licences.** `tools/make_notices.py` builds `public/third-party-notices.txt`, linked from Help & About. Regenerate it whenever a shipped dependency changes.

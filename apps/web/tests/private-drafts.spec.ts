@@ -6,6 +6,7 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   const token=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:uid,exp:2147483647})).toString('base64url'),'fixture'].join('.');
   let stored=false;
   let contact:{id:string;name:string;email:string}|undefined;
+  let deletes=0;
   let refreshed=false;
   await page.clock.install();
   await page.route('https://vayad-fixture.supabase.co/**',async route=>{
@@ -26,6 +27,15 @@ test('private workspace sign-in and draft save use the signed-in identity',async
       if(method==='PATCH'&&contact){
         Object.assign(contact,route.request().postDataJSON());
         return route.fulfill({json:{id:contact.id}});
+      }
+      if(method==='DELETE'&&contact){
+        deletes++;
+        const query=new URL(route.request().url()).searchParams;
+        expect(query.get('id')).toBe('eq.'+contact.id);
+        expect(query.get('workspace_id')).toBe('is.null');
+        if(deletes===1)return route.fulfill({status:403,json:{code:'42501',message:'permission denied'}});
+        const id=contact.id;contact=undefined;
+        return route.fulfill({json:{id}});
       }
       return route.fulfill({json:contact?[contact]:[]});
     }
@@ -70,4 +80,21 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   await dialog.getByRole('button',{name:'Save client'}).click();
   await expect(page.getByRole('button',{name:/North Design/})).toBeVisible();
   expect(contact?.name).toBe('North Design');
+
+  // Deleting asks once, keeps the contact when cancelled or refused, and never claims success early.
+  await page.getByRole('button',{name:/North Design/}).click();
+  dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'Delete client'}).click();
+  await expect(dialog.getByRole('button',{name:'Keep client'})).toBeFocused();
+  await dialog.getByRole('button',{name:'Keep client'}).click();
+  await expect(dialog.getByLabel('Client name')).toHaveValue('North Design');
+  expect(deletes).toBe(0);
+  await dialog.getByRole('button',{name:'Delete client'}).click();
+  await dialog.getByRole('button',{name:'Delete client'}).click();
+  await expect(dialog.getByRole('alert')).toContainText('Could not delete this client.');
+  expect(contact).toBeDefined();
+  await dialog.getByRole('button',{name:'Delete client'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('No clients yet')).toBeVisible();
+  expect(contact).toBeUndefined();
 });

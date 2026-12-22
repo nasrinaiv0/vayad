@@ -12,7 +12,7 @@ NasrinAI is a registered business. Plans will be sold monthly and yearly by in-a
 | --- | --- | --- |
 | Agent | Sign in with Apple revocation on account deletion | App Store submission |
 | Agent | Alerts and due dates for privacy requests, then propose switching intake on | App Store submission |
-| Agent | Let people delete a saved client | Public launch |
+| Agent | Apply `20261222211000_personal_contact_deletion.sql` with the approved database release. Add the same delete action to the Apple app | Public launch |
 | Agent | Record acceptance of the terms, with version and time | Final terms |
 | Agent | Deletion for workspace creators and rule approvers, keeping shared contacts | Shared workspaces |
 | Agent | Cancel Google mail access on disconnect | Live mail |

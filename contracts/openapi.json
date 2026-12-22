@@ -3908,8 +3908,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-22-review.9",
-            "default": "2026-12-22-review.9",
+            "const": "2026-12-22-review.10",
+            "default": "2026-12-22-review.10",
             "title": "Version",
             "type": "string"
           }
