@@ -24,12 +24,12 @@
 
 ## Tasks
 
-- [ ] **1. Decide** `client_reply.py`: `decide(emails: Sequence[ClientEmail], *, label: str, message_id: str) -> Outcome` with `Outcome = Literal["send", "more_time", "paid", "question", "stop", "unclear"]`.
-- [ ] **2. Read** `client_mail.py`: `read_client(source: Source, client: str, since: datetime) -> list[ClientEmail]`. Gmail, Graph and IMAP. Errors: `ReadRefused`, `ReadFailed`.
-- [ ] **3. Permissions** `mail.py`, `mail_tokens.py`: `with_reading(cfg)`, exact scope check for both sets. Existing connections unchanged.
-- [ ] **4. Database** `20261223210000_automatic_follow_ups.sql`: acceptance columns, `follow_ups`, `follow_up_steps`, `follow_up_settings`, functions and SQL test, hash and workflow lines.
-- [ ] **5. Person's API** `follow_ups.py`: start (after an accepted email), list, pause, continue, remove, pause all, accept for an app password. `mailboxes.py`: acceptance in the sign-in.
-- [ ] **6. Job** `follow_up_runner.py`: take, read, decide, claim, send, record. `vercel.json` schedule.
-- [ ] **7. Client's page** `follow_up_choice.py` and `features/followUps/ChoosePayDate.tsx`.
-- [ ] **8. Screens** `features/followUps/`: Automation card, accept page, follow-up setup after an email, list.
-- [ ] **9. Words** privacy policy, terms, Help, handoff, manual steps. Full checks.
+- [x] **1. Decide** `client_reply.py`: `decide(emails: Sequence[ClientEmail], *, label: str, message_id: str) -> Outcome` with `Outcome = Literal["send", "more_time", "paid", "question", "stop", "unclear"]`.
+- [x] **2. Read** `client_mail.py`: `read_client(source: Source, client: str, since: datetime) -> list[ClientEmail]`. Gmail, Graph and IMAP. Errors: `ReadRefused`, `ReadFailed`.
+- [x] **3. Permissions** `mail.py`, `mail_tokens.py`: `with_reading(cfg)`, exact scope check for both sets. Existing connections unchanged.
+- [x] **4. Database** `20261223210000_automatic_follow_ups.sql`: acceptance columns, `follow_ups`, `follow_up_steps`, `follow_up_settings`, functions and SQL test, hash and workflow lines.
+- [x] **5. Person's API** `follow_ups.py`: start (after an accepted email), list, pause, continue, remove, pause all, accept for an app password. `mailboxes.py`: acceptance in the sign-in.
+- [x] **6. Job** `follow_up_runner.py`: take, read, decide, claim, send, record. `vercel.json` schedule.
+- [x] **7. Client's page** `follow_up_choice.py` and `features/followUps/ChoosePayDate.tsx`.
+- [x] **8. Screens** `features/followUps/`: Automation card, accept page, follow-up setup after an email, list.
+- [x] **9. Words** privacy policy, terms, Help, handoff, manual steps. Full checks.

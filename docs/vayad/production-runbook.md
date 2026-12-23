@@ -112,6 +112,9 @@ hosting require separate acceptance.
 | `VAYAD_MAILBOXES_ENABLED=1`, `VAYAD_MAILBOX_DATABASE_URL` | API server | A person's own mailboxes. Default off. The dedicated `vayad_mailbox_login` assumes only the `vayad_mailbox_api` role over verified TLS. |
 | `VAYAD_MAIL_CREDENTIAL_KEYS`, `VAYAD_MAIL_CREDENTIAL_ACTIVE_KEY`, `VAYAD_MAIL_STATE_KEY` | API server | Encrypt mailbox access and sign the OAuth state. Losing a credential key means that everyone connects again. Keep old keys in the list while rotating. |
 | `VAYAD_GMAIL_CLIENT_ID`, `VAYAD_GMAIL_CLIENT_SECRET`, `VAYAD_OUTLOOK_CLIENT_ID`, `VAYAD_OUTLOOK_CLIENT_SECRET` | API server | Optional. Without them Gmail and Outlook show “Not available yet”. Redirect: `VAYAD_PUBLIC_ORIGIN` + `/api/v1/mail/oauth/{gmail or outlook}/callback` |
+| `VAYAD_FOLLOW_UPS_ENABLED=1`, `VAYAD_FOLLOW_UP_DATABASE_URL` | API server | Automatic follow-ups. Default off. Needs the mailbox variables. The dedicated `vayad_follow_up_login` is `noinherit` and may only set the role `vayad_follow_up_runner`. |
+| `CRON_SECRET` | API server | At least 32 random characters. Vercel sends it with the scheduled run every 15 minutes. Without it no reminder goes out. |
+| `VAYAD_GMAIL_READING_ENABLED=1` | API server | Only after Google has approved `gmail.readonly` for this app. Until then follow-ups are not offered for Gmail. |
 | Webhook signing secrets (2 for rotation) | Worker/API env | ≥ 32 bytes; rotate by adding the new one first |
 | OAuth client IDs/secrets | Worker env (secret manager) | Refresh tokens stored as `vault://` references only |
 | iOS signing assets | Codemagic signing | The manual `apple-ios-archive` workflow exports a signed IPA |
