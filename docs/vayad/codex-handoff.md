@@ -8,7 +8,9 @@
 
 **22 December 2026 — live update, part 1.** With the owner's approval, Claude Code saved a private copy of the Vayad tables in schema `vayad_backup_20261222`, then applied 10 migrations, `202612090020` to `20261214043850`. The recorded SQL is byte-identical to `main`, and the live structure matches the rehearsal (625 of 625 items). No rows were lost. `20261214043845` paused one repeating rule, as designed, because its source is an older partial draft. The copy holds personal data: remove it, with the owner's approval, once the update has settled, and before any account deletion is completed. It does not protect against losing the project.
 
-**Still to apply.** The 11 later migrations on `main` wait for an owner decision, because `20261215033100_subscription_access.sql` blocks reading and saving for anyone without a subscription record and creates none.
+**23 December 2026 — live update, part 2.** With the owner's approval, Claude Code applied the 11 migrations from `20261215033100` to `20261222123000` and gave both existing accounts one year of access, until 23 December 2027. The live structure matches the rehearsal (674 of 674 items). No rows changed. New accounts have no access record, so they cannot save clients or drafts online until one is added.
+
+**Still to apply.** `20261222211000_personal_contact_deletion.sql` and the proposals wait for an owner decision.
 
 **23 December 2026 — #46 merged** as `f658b6b` after both Apple jobs passed. Its one failing check was the Pillow audit (CVE-2026-137940). No deployment started.
 
@@ -20,12 +22,10 @@ Executed by Claude Code. The owner decided that Vayad's AI is mainly for buildin
 - **Templates.** `DesignBrief.description` is up to 240 characters and refuses email addresses, links and long numbers. The model returns the strict `TemplateSpec`.
 - **Backgrounds.** `POST /api/v1/designs/background` uses OpenRouter's Image API with zero retention required. The service re-encodes the picture, crops it to A4 and lightens it until the text contrast passes, then returns a WebP. Each picture waits for its own button.
 - **Storage.** `BusinessProfile.background` and `DraftPresentation.background` hold the picture. A logo and a background together stay under 400,000 characters. No migration is needed.
-- **PDF.** OpenRouter accepts PDFs as input and does not make them. The web app prints custom designs through the browser. `pdf_document.py` still returns 422 for them, so Android cannot export one yet.
+- **PDF.** OpenRouter accepts PDFs as input and does not make them, so Vayad draws the PDF itself. `design_pdf.py` prints the same artwork, palette, background and totals as the page on screen, on as many pages as the draft needs. **Download draft PDF** now covers custom designs on the web and Android.
 - **Policies.** Version `2026-12-23.1` removes the "Draft for review" label by owner decision and describes the new AI use. See [legal readiness](legal-readiness.md).
 
 Not live: `VAYAD_BACKGROUND_GENERATION_ENABLED` is unset and nothing is deployed. No request has been made to OpenRouter's image service. Tests use stand-ins, so real output quality is unknown until the owner approves a paid trial.
-
-**Next:** add server PDF output for custom designs, so Android and downloads include them.
 
 ## 22 December 2026 — Separate Macs for iPhone and iPad checks
 

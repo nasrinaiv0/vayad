@@ -67,16 +67,21 @@ class PdfDocument:
 
 
 @cache
-def load_glyphs() -> frozenset[int]:
+def load_face(name: str, file: Path, digest: str) -> frozenset[int]:
+    """Register one bundled font and return the characters it can draw. Call with FONT_LOCK held."""
     try:
-        data = FONT_FILE.read_bytes()
+        data = file.read_bytes()
     except OSError as exc:
         raise PdfUnavailable("PDF font is unavailable") from exc
-    if sha256(data).hexdigest() != FONT_SHA256:
+    if sha256(data).hexdigest() != digest:
         raise PdfUnavailable("PDF font integrity check failed")
-    font = TTFont(EMBEDDED_FONT, BytesIO(data), validate=1, shapable=False)
+    font = TTFont(name, BytesIO(data), validate=1, shapable=False)
     pdfmetrics.registerFont(font)
     return frozenset(code for code, glyph in font.face.charToGlyph.items() if glyph)
+
+
+def load_glyphs() -> frozenset[int]:
+    return load_face(EMBEDDED_FONT, FONT_FILE, FONT_SHA256)
 
 
 def text_markup(text: str, glyphs: frozenset[int] | None) -> str:

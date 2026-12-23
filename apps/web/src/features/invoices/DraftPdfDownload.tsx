@@ -94,7 +94,7 @@ export function DraftPdfDownload({owner, draft, fields, primary = false}: {owner
   const template = catalogTemplateFromReference(presentation?.catalog_template);
   const native = androidPDF();
   const unavailable = 'Capacitor' in window ? !native : !('download' in HTMLAnchorElement.prototype);
-  if (unavailable || exceedsSavedPriceLimit(draft) || presentation?.design ||
+  if (unavailable || exceedsSavedPriceLimit(draft) ||
       (presentation?.catalog_template && !template)) return null;
 
   async function download() {
