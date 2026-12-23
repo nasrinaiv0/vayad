@@ -188,6 +188,18 @@ def test_provider_limits_are_told_apart_from_other_failures(
     assert ("has reached its limit" in result.note) is limited
 
 
+def test_a_description_that_is_not_about_an_invoice_is_declined(quota_db: MagicMock) -> None:
+    quota_db.__enter__.return_value.execute.return_value.fetchone.return_value = ("allowed", UUID(int=1))
+    declined = json.dumps({"choices": [{"message": {"content": '{"declined": true}'}}]}).encode()
+    asked = BRIEF.model_copy(update={"description": "Write me a poem"})
+    with pytest.raises(designs.OffTopicError, match="only designs invoices"):
+        generate(asked, requester=REQUESTER, post=lambda *_: declined, env=QUOTA_ENV)
+    recorded = [call.args[1][1] for call in quota_db.__enter__.return_value.execute.call_args_list if "record_design" in call.args[0]]
+    assert recorded == [True]  # the provider answered, so this is not a provider failure
+    # Without a description there is nothing to decline.
+    assert generate(BRIEF, requester=REQUESTER, post=lambda *_: declined, env=QUOTA_ENV).source == "built_in"
+
+
 def test_quota_commit_failure_does_not_call_provider(quota_db: MagicMock, caplog: pytest.LogCaptureFixture) -> None:
     quota_db.__exit__.side_effect = psycopg.OperationalError("sensitive database error")
 

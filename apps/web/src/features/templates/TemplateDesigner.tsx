@@ -8,7 +8,7 @@ import type {BusinessProfile} from '../../lib/profile';
 import {useBackgroundUrl} from '../design/background';
 import {PremiumInvoice, type PremiumContent} from '../design/PremiumInvoice';
 import type {TemplateSpec} from '../design/spec';
-import {describeProblem, MAX_DESCRIPTION, useTemplateDesigner} from './useTemplateDesigner';
+import {describeProblem, MAX_DESCRIPTION, MONTHLY_BACKGROUNDS, useTemplateDesigner} from './useTemplateDesigner';
 import './templateDesigner.css';
 
 const IDEAS = [
@@ -24,7 +24,7 @@ export function TemplateDesigner({initial, profile, preview, premium, background
 }) {
   const [text, setText] = useState(initial.slice(0, MAX_DESCRIPTION));
   const [saving, setSaving] = useState(false);
-  const {templates, index, design, background, create, choose, addBackground, removeBackground} = useTemplateDesigner(profile);
+  const {templates, index, design, background, remaining, create, choose, addBackground, removeBackground} = useTemplateDesigner(profile);
   const image = background.status === 'ready' ? background.image : '';
   const url = useBackgroundUrl(image);
   const hint = useId();
@@ -72,6 +72,9 @@ export function TemplateDesigner({initial, profile, preview, premium, background
             </button>
             {background.status === 'ready' && <button type="button" className="icon-button" aria-label="Remove background" onClick={removeBackground}><Icon as={Trash2} size={18}/></button>}
           </div>}
+          {premium && backgrounds && <p className="fine-print">{remaining === null
+            ? `You can make ${MONTHLY_BACKGROUNDS} AI backgrounds a month. Each try that makes one counts.`
+            : `${remaining} of ${MONTHLY_BACKGROUNDS} AI backgrounds left this month.`}</p>}
           {background.status === 'error' && <p role="alert" className="field-error">{background.message}</p>}
           <span className="visually-hidden" role="status">{background.status === 'ready' ? 'Background added' : ''}</span>
         </>}
