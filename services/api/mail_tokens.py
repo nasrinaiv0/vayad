@@ -1,6 +1,7 @@
 """Server-side Gmail and Outlook OAuth token exchange, usable with an isolated transport."""
 import re
-from dataclasses import dataclass, field
+from collections.abc import Collection
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Annotated
 from urllib.parse import urlencode
@@ -20,6 +21,8 @@ from .mail_oauth import PROVIDERS
 Opaque = Annotated[str, StringConstraints(pattern=r"^[!-~]+$", max_length=8192)]
 MAX_TOKEN_RESPONSE_BYTES = 32_768
 PKCE_VERIFIER = re.compile(r"[A-Za-z0-9._~-]{43,128}")
+# Asked for only after the person accepted follow-ups. Neither provider can limit it to one sender; client_mail.py does.
+READING: dict[Provider, str] = {"gmail": "https://www.googleapis.com/auth/gmail.readonly", "outlook": "https://graph.microsoft.com/Mail.Read"}
 
 
 class TokenExchangeError(RuntimeError):
@@ -59,22 +62,34 @@ class MailTokens:
     identity_token: str | None = field(default=None, repr=False)
 
 
-def approved_mail_scopes(provider: Provider, scopes: frozenset[str]) -> frozenset[str]:
+def with_reading(cfg: OAuthProviderConfig) -> OAuthProviderConfig:
+    return replace(cfg, scopes=(*cfg.scopes, READING[cfg.name]))
+
+
+def can_read(scopes: Collection[str]) -> bool:
+    return any(scope in scopes for scope in READING.values())
+
+
+def approved_mail_scopes(provider: Provider, scopes: frozenset[str], *, reading: bool = False) -> frozenset[str]:
     if provider == "gmail":
         normalized = frozenset(
             "email" if scope == "https://www.googleapis.com/auth/userinfo.email" else scope for scope in scopes
         )
         allowed, required = set(GMAIL_SCOPES), GMAIL_SCOPES[0]
     else:
-        normalized = frozenset(OUTLOOK_SCOPES[0] if scope == "Mail.Send" else scope for scope in scopes)
+        short = {"Mail.Send": OUTLOOK_SCOPES[0], "Mail.Read": READING["outlook"]}
+        normalized = frozenset(short.get(scope, scope) for scope in scopes)
         allowed, required = set(OUTLOOK_SCOPES), OUTLOOK_SCOPES[0]
+    if reading:
+        allowed.add(READING[provider])
     if required not in normalized or normalized - allowed:
         raise TokenExchangeError("Mail provider granted an unexpected scope")
     return normalized
 
 
 def require_mail_provider_config(cfg: OAuthProviderConfig, *, client_secret: str) -> None:
-    if (PROVIDERS.get(cfg.name) != (cfg.authorize_url, cfg.token_url, cfg.scopes)
+    authorize_url, token_url, scopes = PROVIDERS[cfg.name]
+    if ((cfg.authorize_url, cfg.token_url) != (authorize_url, token_url) or cfg.scopes not in (scopes, (*scopes, READING[cfg.name]))
             or not 1 <= len(cfg.client_id) <= 256 or not 1 <= len(client_secret) <= 1024):
         raise TokenExchangeError("Mail provider configuration is unavailable")
 
@@ -105,7 +120,7 @@ def _exchange(
 
     reported = (frozenset(response.scope.split()) if response.scope is not None else
                 previous.scopes if previous is not None else frozenset())
-    scopes = approved_mail_scopes(cfg.name, reported)
+    scopes = approved_mail_scopes(cfg.name, reported, reading=can_read(cfg.scopes))
     if previous is not None and scopes - previous.scopes:
         raise TokenExchangeError("Mail refresh unexpectedly changed scopes")
     refresh = response.refresh_token or (previous.refresh if previous is not None else None)
@@ -133,6 +148,6 @@ def refresh_mail_tokens(
 ) -> MailTokens:
     if previous.provider != cfg.name or not 1 <= len(previous.refresh) <= 8192:
         raise TokenExchangeError("Mail refresh credentials do not match the provider")
-    approved_mail_scopes(previous.provider, previous.scopes)
+    approved_mail_scopes(previous.provider, previous.scopes, reading=can_read(cfg.scopes))
     return _exchange(cfg, transport, client_secret=client_secret, now=now, previous=previous,
                      fields={"grant_type": "refresh_token", "refresh_token": previous.refresh})

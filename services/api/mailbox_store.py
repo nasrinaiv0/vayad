@@ -65,6 +65,7 @@ class MailboxView(StrictModel):
     address: Annotated[str, Field(max_length=254)]
     ready: bool = Field(description="False when the provider refused this access. The person has to connect it again.")
     connected_at: Annotated[AwareDatetime, Field(strict=False)]
+    reads_version: str | None = Field(default=None, description="The follow-up page the person accepted for this mailbox, if any.")
 
 
 _VIEWS = TypeAdapter(list[MailboxView])

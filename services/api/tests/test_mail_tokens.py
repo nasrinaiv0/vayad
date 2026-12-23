@@ -5,7 +5,15 @@ from urllib.parse import parse_qs
 
 import pytest
 
-from services.api.mail_tokens import TokenExchangeError, exchange_mail_code, refresh_mail_tokens
+from services.api.mail import OAuthProviderConfig
+from services.api.mail_oauth import PROVIDERS
+from services.api.mail_tokens import (
+    TokenExchangeError,
+    can_read,
+    exchange_mail_code,
+    refresh_mail_tokens,
+    with_reading,
+)
 
 from .test_mail_oauth import CONFIG
 
@@ -63,3 +71,30 @@ def test_ambiguous_token_exchange_is_not_retried() -> None:
     with pytest.raises(TokenExchangeError, match="response was unavailable"):
         exchange_mail_code(CONFIG, transport, client_secret=SECRET, code=CODE, verifier=VERIFIER, now=NOW)
     transport.post.assert_called_once()
+
+
+READING = {"gmail": "https://www.googleapis.com/auth/gmail.readonly", "outlook": "https://graph.microsoft.com/Mail.Read"}
+
+
+@pytest.mark.parametrize("cfg", [CONFIG, OAuthProviderConfig("outlook", *PROVIDERS["outlook"], "fixture-client", "https://vayad.example/cb")])
+def test_reading_is_only_asked_for_and_kept_when_the_person_agreed(cfg: OAuthProviderConfig) -> None:
+    reading = with_reading(cfg)
+    assert set(reading.scopes) - set(cfg.scopes) == {READING[cfg.name]} and READING[cfg.name] not in cfg.scopes
+    transport = Mock()
+    transport.post.return_value = token_response(scope=" ".join(reading.scopes))
+    with pytest.raises(TokenExchangeError, match="unexpected scope"):
+        exchange_mail_code(cfg, transport, client_secret=SECRET, code=CODE, verifier=VERIFIER, now=NOW)
+    tokens = exchange_mail_code(reading, transport, client_secret=SECRET, code=CODE, verifier=VERIFIER, now=NOW)
+    assert can_read(tokens.scopes)
+
+    transport.post.return_value = token_response(scope=None)
+    assert can_read(refresh_mail_tokens(reading, transport, client_secret=SECRET, previous=tokens, now=NOW).scopes)
+    with pytest.raises(TokenExchangeError, match="unexpected scope"):
+        refresh_mail_tokens(cfg, transport, client_secret=SECRET, previous=tokens, now=NOW)
+
+    # The person can untick reading at the provider. Sending still works, and reading is never assumed.
+    transport.post.return_value = token_response(scope=" ".join(cfg.scopes))
+    assert not can_read(exchange_mail_code(reading, transport, client_secret=SECRET, code=CODE, verifier=VERIFIER, now=NOW).scopes)
+    transport.post.return_value = token_response(scope=" ".join([*reading.scopes, "https://mail.google.com/"]))
+    with pytest.raises(TokenExchangeError, match="unexpected scope"):
+        exchange_mail_code(reading, transport, client_secret=SECRET, code=CODE, verifier=VERIFIER, now=NOW)
