@@ -46,6 +46,7 @@ class PasswordAccess(_Access):
     port: int
     username: str
     password: str = Field(repr=False)
+    incoming: str | None = None  # the server for reading, only where the person gave one
 
 
 Access = OAuthAccess | PasswordAccess
