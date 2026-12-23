@@ -15,6 +15,7 @@ from .auth import principal
 from .designs import (
     OPENROUTER_URL,
     Post,
+    ProviderLimitError,
     _default_post,
     configured_models,
     record_design_attempt,
@@ -142,7 +143,7 @@ router = APIRouter()
 
 @router.post("/api/v1/assistant/propose", operation_id="proposeAssistantAction", responses={
     401: {"description": "A verified signed-in session is required"},
-    429: {"description": "Too many requests; try again in a few minutes"},
+    429: {"description": "The AI service has reached its limit; use the on-device suggestions"},
     503: {"description": "The assistant is unavailable; use the on-device suggestions"},
 })
 def propose_action(body: AssistantRequest, request: Request) -> AssistantReply:
@@ -160,14 +161,15 @@ def propose_action(body: AssistantRequest, request: Request) -> AssistantReply:
     succeeded = False
     try:
         models = configured_models(os.environ.get("VAYAD_OPENROUTER_MODELS", ""))
-        reservation, attempt = reserve_design_attempt(database_url, user.subject, "help")
-        if reservation == "account_limit":
-            raise HTTPException(429, "Hourly Aries AI limit reached. Use the on-device suggestion.")
+        _, attempt = reserve_design_attempt(database_url, user.subject, "help")
         if attempt is None:
             raise HTTPException(503, "Use the on-device Aries suggestion")
         result = propose(topic, key=key, models=models, post=transport)
         succeeded = True
         return result
+    except ProviderLimitError:
+        log.warning("assistant provider limit reached")
+        raise HTTPException(429, "The AI service has reached its limit. Use the on-device suggestion.") from None
     except (psycopg.Error, OSError, HTTPTransportError, ValueError, TypeError, KeyError,
             IndexError, RecursionError) as exc:
         log.warning("assistant proposal unavailable", extra={"error_type": type(exc).__name__})

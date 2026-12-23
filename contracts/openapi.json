@@ -5535,7 +5535,7 @@
             "description": "Validation Error"
           },
           "429": {
-            "description": "Too many requests; try again in a few minutes"
+            "description": "The AI service has reached its limit; use the on-device suggestions"
           },
           "503": {
             "description": "The assistant is unavailable; use the on-device suggestions"
@@ -6243,7 +6243,7 @@
             "description": "Validation Error"
           },
           "429": {
-            "description": "Hourly limit reached; try again later"
+            "description": "The AI service has reached its limit; try again later"
           },
           "503": {
             "description": "Backgrounds are unavailable; the template still works without one"

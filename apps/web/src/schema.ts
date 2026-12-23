@@ -3013,7 +3013,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Too many requests; try again in a few minutes */
+            /** @description The AI service has reached its limit; use the on-device suggestions */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -3758,7 +3758,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Hourly limit reached; try again later */
+            /** @description The AI service has reached its limit; try again later */
             429: {
                 headers: {
                     [name: string]: unknown;

@@ -32,6 +32,7 @@ from services.api.designs import (
     OPENROUTER_IMAGES_URL,
     DesignBrief,
     Palette,
+    ProviderLimitError,
     openrouter_designs,
 )
 from services.api.draft_snapshots import DraftPresentation
@@ -208,10 +209,15 @@ def test_a_premium_account_gets_one_prepared_background(setup: Setup) -> None:
     assert setup.outcomes() == [True]
 
 
+def test_provider_limit_is_reported_as_the_providers(setup: Setup) -> None:
+    setup.post.side_effect = ProviderLimitError("private provider detail")
+    status, body = setup.ask()
+    assert status == 429 and body["detail"] == "The AI service has reached its limit. Try again later."
+    assert setup.outcomes() == [False]
+
+
 def test_no_paid_request_without_a_session_plan_quota_or_switch(setup: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
-    setup.quota.return_value = ("account_limit", None)
-    assert setup.ask()[0] == 429
-    for reason in ("service_limit", "disabled", "circuit_open"):
+    for reason in ("disabled", "circuit_open"):
         setup.quota.return_value = (reason, None)
         assert setup.ask()[0] == 503
     monkeypatch.setenv("VAYAD_BACKGROUND_GENERATION_ENABLED", "0")

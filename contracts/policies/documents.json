@@ -137,7 +137,7 @@
             },
             {
                 "heading": "Assistant and AI providers",
-                "body": "Aries can provide on-device suggestions. If optional provider help is enabled and you use a supported help action, Vayad sends a fixed, generic help topic to OpenRouter, which passes it to an AI model provider. We request routing that keeps no copy. This route does not send your typed message, customer records, dates, financial inputs, bank details or credentials to the model. Aries cannot issue an invoice, send an email or collect payment from a help response.\n\nTo limit use, we keep a scrambled form of your account identifier and the time of each request."
+                "body": "Aries can provide on-device suggestions. If optional provider help is enabled and you use a supported help action, Vayad sends a fixed, generic help topic to OpenRouter, which passes it to an AI model provider. We request routing that keeps no copy. This route does not send your typed message, customer records, dates, financial inputs, bank details or credentials to the model. Aries cannot issue an invoice, send an email or collect payment from a help response.\n\nTo count use and spot misuse, we keep a scrambled form of your account identifier and the time of each request."
             },
             {
                 "heading": "Optional design generation",

@@ -12,7 +12,6 @@ export function describe({action, detail}: HistoryEntry): string {
     case 'access_ended': return 'Premium ended early. It ran until ' + formatDate(detail);
     case 'ai_on': return feature(detail) + ' turned on';
     case 'ai_off': return feature(detail) + ' turned off';
-    case 'ai_limit': return `Daily AI limit set to ${detail}`;
     case 'request_moved': {
       const [kind = '', status = ''] = detail.split(' ');
       return has(REQUEST_KINDS, kind) && has(REQUEST_STATUS, status) ? `${REQUEST_KINDS[kind]}: ${REQUEST_STATUS[status].toLowerCase()}` : detail;

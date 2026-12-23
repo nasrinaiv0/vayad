@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from services.api import assistant, auth
 from services.api.assistant import AssistantRequest, HelpTopic, propose
-from services.api.designs import DEFAULT_MODELS, OPENROUTER_URL
+from services.api.designs import DEFAULT_MODELS, OPENROUTER_URL, ProviderLimitError
 from services.api.main import app
 
 SUBJECT = "80000000-0000-4000-8000-000000000001"
@@ -123,11 +123,9 @@ def test_free_text_never_reaches_quota_or_provider(
     assert enabled.post("/api/v1/assistant/propose", json={**HELP, "message": message}).status_code == 503
 
 
-@pytest.mark.parametrize(("admission", "http_status"), [
-    ("account_limit", 429), ("service_limit", 503), ("disabled", 503), ("circuit_open", 503),
-])
+@pytest.mark.parametrize("admission", ["disabled", "circuit_open"])
 def test_rejected_durable_admission_blocks_transport(
-    enabled: TestClient, monkeypatch: pytest.MonkeyPatch, admission: str, http_status: int,
+    enabled: TestClient, monkeypatch: pytest.MonkeyPatch, admission: str,
 ) -> None:
     def reserve(database_url: str, subject: str, feature: str) -> tuple[str, UUID | None]:
         assert (database_url, subject, feature) == ("postgresql://synthetic", SUBJECT, "help")
@@ -136,7 +134,20 @@ def test_rejected_durable_admission_blocks_transport(
     monkeypatch.setattr(assistant, "reserve_design_attempt", reserve)
     monkeypatch.setattr(assistant, "transport", unexpected)
     monkeypatch.setattr(assistant, "record_design_attempt", unexpected)
-    assert enabled.post("/api/v1/assistant/propose", json=HELP).status_code == http_status
+    assert enabled.post("/api/v1/assistant/propose", json=HELP).status_code == 503
+
+
+def test_provider_limit_is_reported_as_the_providers(enabled: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    def limited(*_: object) -> bytes:
+        raise ProviderLimitError("private provider detail")
+
+    outcomes: list[bool] = []
+    monkeypatch.setattr(assistant, "reserve_design_attempt", lambda *_: ("allowed", UUID(int=1)))
+    monkeypatch.setattr(assistant, "record_design_attempt", lambda *_, succeeded: outcomes.append(succeeded))
+    monkeypatch.setattr(assistant, "transport", limited)
+    response = enabled.post("/api/v1/assistant/propose", json=HELP)
+    assert response.status_code == 429 and "The AI service has reached its limit" in response.text
+    assert "private" not in response.text and outcomes == [False]
 
 
 @pytest.mark.parametrize(("bad_models", "database_fails"), [("unapproved/model", False), ("", True)])
