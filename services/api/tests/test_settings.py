@@ -15,6 +15,7 @@ def test_settings_status_reports_runtime_capabilities_without_connection_data() 
     assert response.headers["cache-control"] == "no-store"
     assert response.json() == {
         "capabilities": capabilities,
+        "ai_setup": {"designs": False, "help": False, "backgrounds": False},
         "automation_mode": "preview-only",
         "providers": [
             {"id": "gmail", "kind": "email", "connection_available": False},

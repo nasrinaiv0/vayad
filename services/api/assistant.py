@@ -160,7 +160,7 @@ def propose_action(body: AssistantRequest, request: Request) -> AssistantReply:
     succeeded = False
     try:
         models = configured_models(os.environ.get("VAYAD_OPENROUTER_MODELS", ""))
-        reservation, attempt = reserve_design_attempt(database_url, user.subject)
+        reservation, attempt = reserve_design_attempt(database_url, user.subject, "help")
         if reservation == "account_limit":
             raise HTTPException(429, "Hourly Aries AI limit reached. Use the on-device suggestion.")
         if attempt is None:

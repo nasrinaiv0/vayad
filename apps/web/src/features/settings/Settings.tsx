@@ -6,7 +6,7 @@ import {goBack, navigate, previousView} from '../../lib/router';
 import {Dialog} from '../../components/ui/Dialog';
 import {lazy, Suspense, useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {ChevronLeft, CircleHelp, Smartphone, KeyRound, UserX, Sparkles, Building} from 'lucide-react';
+import {ChevronLeft, CircleHelp, Smartphone, KeyRound, UserX, Sparkles, Building, Gauge} from 'lucide-react';
 import {Icon, SearchField, Toggle} from '../../components/ui/primitives';
 import {usePreferences} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
@@ -31,8 +31,11 @@ import {DataStorage, PersonalExport} from './DataPanels';
 import {HelpAbout} from './SupportPanels';
 import {assertPersonalSession} from '../../lib/personalRecords';
 import {Block, PolicyLinks, LinkRow} from './SettingsParts';
+import {PanelSkeleton} from '../../components/ui/Skeletons';
+import {consoleEntry} from '../console/consoleData';
 
 const AutomationStudio = lazy(() => import('../automation/AutomationStudio').then(m => ({default:m.AutomationStudio})));
+const OwnerConsole = lazy(() => import('../console/OwnerConsole'));
 const CollectionHistory = lazy(() => import('../automation/CollectionHistory'));
 
 const SETTING_ROWS = SETTINGS.flatMap(group => group.rows);
@@ -47,6 +50,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
 }) {
   const [query, setQuery] = useState('');
   const paid = useSubscription();
+  const ownsVayad = useOwnsVayad(user?.id);
   const requested = section === 'lock' || section === 'biometric' ? 'privacy' : isPanel(section) ? section : null;
   // Merged pages keep working: the old id opens its parent and scrolls to the matching block.
   const alias = requested ? PANEL_ALIAS[requested] : undefined;
@@ -86,6 +90,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
     return (row.kind.type === 'panel' && matchingAliases.has(row.kind.panel)) ||
       [group.title, row.label, row.keywords].join(' ').toLocaleLowerCase().includes(term);
   })})).filter(group => group.rows.length);
+  const showConsole = ownsVayad && 'owner console accounts access ai requests'.includes(term);
   return <section className="settings settings-index" aria-labelledby="settings-title">
     <div className="back-header"><BackButton label="Close settings" onClick={onExit}/><h1 id="settings-title">Settings</h1>
       <span className="workspace-mode">{demoActive ? 'Demo' : paid ? 'Premium' : 'Free'}</span>
@@ -101,18 +106,36 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
       <div className="settings-header">
         <SearchField label="Search settings" value={query} onChange={setQuery} placeholder="Search settings"/>
       </div>
-      {sections.length === 0 && <p className="muted-note" role="status">No settings match “{query}”.</p>}
+      {sections.length === 0 && !showConsole && <p className="muted-note" role="status">No settings match “{query}”.</p>}
       <div className={'settings-columns' + (!paid && !term ? ' personal-settings' : '')}>
         {sections.map(s => <section key={s.title} className="settings-group" aria-labelledby={groupId(s.title)}>
           <h2 tabIndex={-1} id={groupId(s.title)}>{s.title}</h2>
           <ul className="card grouped">{s.rows.map(row => <SettingItem key={row.id} row={row} onOpen={onOpen} summary={!term}/>)}</ul>
         </section>)}
+        {showConsole && <section className="settings-group" aria-labelledby="settings-owner">
+          <h2 tabIndex={-1} id="settings-owner">Owner</h2>
+          <ul className="card grouped"><LinkRow icon={Gauge} title="Owner console" onClick={() => onOpen({view: 'settings', section: 'console'})}/></ul>
+        </section>}
       </div>
       {!term && <div className="settings-footer" id="settings-help-about" tabIndex={-1}>
         <PolicyLinks onOpen={onOpen}/>
       </div>}
     </div>
   </section>;
+}
+
+/** Only an owner signed in with two-factor sees the entry. The console checks again on every request. */
+function useOwnsVayad(userId: string | undefined): boolean {
+  const [owner, setOwner] = useState<string | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    consoleEntry(userId, controller.signal)
+      .then(open => { if (!controller.signal.aborted) setOwner(open ? userId : null); })
+      .catch(() => { if (!controller.signal.aborted) setOwner(null); });
+    return () => controller.abort();
+  }, [userId]);
+  return userId !== undefined && owner === userId;
 }
 
 function BackButton({label, onClick}: {label: string; onClick: () => void}) {
@@ -204,6 +227,8 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
       <p className="fine-print">{!user || demoActive ? 'Sign in to a personal workspace to check availability.' :
         capabilities?.ai_assistant !== true ? 'AI help is unavailable. Built-in help still works.' : 'This choice resets when you reload or switch accounts.'}</p>
     </section>;
+    case 'console': return <Suspense fallback={<PanelSkeleton label="Opening the console" rows={4}/>}>
+      <OwnerConsole user={demoActive ? null : user} onSignIn={onSignIn} onTwoFactor={() => onOpen({view: 'settings', section: 'mfa'})}/></Suspense>;
     case 'sessions': return <AccountSessions user={user} onSignIn={onSignIn}/>;
     case 'mfa': return <AccountMfa user={user} onSignIn={onSignIn}/>;
     case 'delete': return <PrivacyRequests user={user} onSignIn={onSignIn} deletionOnly/>;

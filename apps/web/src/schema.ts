@@ -760,6 +760,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AiSetup
+         * @description What the server is set up to run, before the owner's own switches.
+         */
+        AiSetup: {
+            /** Backgrounds */
+            backgrounds: boolean;
+            /** Designs */
+            designs: boolean;
+            /** Help */
+            help: boolean;
+        };
         /** All */
         "All-Input": {
             /** All */
@@ -2659,6 +2671,7 @@ export interface components {
         };
         /** SettingsStatus */
         SettingsStatus: {
+            ai_setup: components["schemas"]["AiSetup"];
             /**
              * Automation Mode
              * @constant

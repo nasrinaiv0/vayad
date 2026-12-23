@@ -10,6 +10,7 @@ import psycopg
 import pytest
 from pydantic import ValidationError
 
+from services.api import designs
 from services.api.designs import (
     BUILT_IN,
     OPENROUTER_URL,
@@ -18,6 +19,7 @@ from services.api.designs import (
     TemplateSpec,
     _default_post,
     ai_designs_configured,
+    ai_switches,
     built_in,
     generate,
     openrouter_designs,
@@ -129,7 +131,7 @@ def test_brief_sent_to_openrouter_contains_no_business_details(quota_db: MagicMo
     headers = sent["headers"]
     assert isinstance(headers, dict) and set(headers) == {"Authorization", "Content-Type", "X-Title"}
     execute = quota_db.__enter__.return_value.execute
-    execute.assert_any_call("select * from vayad_private.reserve_design_generation(%s)", (UUID(REQUESTER),))
+    execute.assert_any_call("select * from vayad_private.reserve_design_generation(%s, %s)", (UUID(REQUESTER), "designs"))
     execute.assert_any_call("select vayad_private.record_design_generation(%s, %s)", (ATTEMPT, True))
 
 
@@ -276,3 +278,24 @@ def test_collection_lists_every_built_in_design_without_calling_a_provider(monke
     assert response.status_code == 200
     names = [TemplateSpec.model_validate(d).name for d in response.json()["designs"]]
     assert names == [spec.name for spec in BUILT_IN.values()]
+
+
+@pytest.mark.parametrize(("answer", "expected"), [
+    ((True, False, True), (True, False, True)), ((None, 1, "on"), (False, False, False)),
+    (None, (False, False, False)), (psycopg.OperationalError("private detail"), (False, False, False)),
+])
+def test_owner_switches_are_off_unless_the_database_says_on(
+    quota_db: MagicMock, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, answer: object, expected: tuple[bool, ...],
+) -> None:
+    monkeypatch.setattr(designs, "_switches", None)
+    execute = quota_db.__enter__.return_value.execute
+    if isinstance(answer, Exception):
+        execute.side_effect = answer
+    else:
+        # The connection check reads its own row first.
+        execute.return_value.fetchone.side_effect = [(True,), answer]
+    assert tuple(ai_switches(QUOTA_ENV)) == expected
+    calls = execute.call_count
+    assert tuple(ai_switches(QUOTA_ENV)) == expected and execute.call_count == calls  # remembered briefly, failures too
+    assert "private detail" not in caplog.text
+    assert not any(ai_switches({}))

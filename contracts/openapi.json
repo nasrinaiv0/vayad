@@ -1,6 +1,31 @@
 {
   "components": {
     "schemas": {
+      "AiSetup": {
+        "additionalProperties": false,
+        "description": "What the server is set up to run, before the owner's own switches.",
+        "properties": {
+          "backgrounds": {
+            "title": "Backgrounds",
+            "type": "boolean"
+          },
+          "designs": {
+            "title": "Designs",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "designs",
+          "help",
+          "backgrounds"
+        ],
+        "title": "AiSetup",
+        "type": "object"
+      },
       "All-Input": {
         "additionalProperties": false,
         "properties": {
@@ -4787,6 +4812,9 @@
       "SettingsStatus": {
         "additionalProperties": false,
         "properties": {
+          "ai_setup": {
+            "$ref": "#/components/schemas/AiSetup"
+          },
           "automation_mode": {
             "const": "preview-only",
             "title": "Automation Mode",
@@ -4805,6 +4833,7 @@
         },
         "required": [
           "capabilities",
+          "ai_setup",
           "automation_mode",
           "providers"
         ],

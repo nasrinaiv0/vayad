@@ -58,6 +58,7 @@ MM = WIDTH / 210
 SIDE = 6.6 * U
 FOOT = 30 * MM
 MIN_AMOUNT_SIZE = 6.0
+WATERMARK = .12  # shapes behind the text stay a hint; same value in PremiumInvoice.tsx
 
 FACES = {
     "VayadCapitals-SemiBold": "bfa793a8e55432350dc56733c15665f12d37bb0d473169100a26c3707bf0e8e2",
@@ -191,7 +192,7 @@ class Art:
         self.canvas.clipPath(edge, stroke=0, fill=0)
         for s in own:
             self.path(s.d, lambda p: (left + p[0] * width / 100, top - p[1] * height / 100), fill=s.fill, stroke=s.stroke,
-                      width=s.stroke_width * .75, opacity=s.opacity * (.25 if zone == "watermark" else 1))
+                      width=s.stroke_width * .75, opacity=s.opacity * (WATERMARK if zone == "watermark" else 1))
         self.canvas.restoreState()
 
 
@@ -268,7 +269,7 @@ def draw_footer(art: Art, spec: TemplateSpec) -> None:
             art.path("M20 36H190M30 33H180", _bottom, stroke="metal", width=.5 * MM)
         case "botanical":
             for i in range(3):
-                art.path(LEAF, _leaf(182 + i * 6, 30 - i * 4, 200 + i * 12, _bottom), fill="metal")
+                art.path(LEAF, _leaf(184 + i * 7, 42 - i, 200 + i * 12, _bottom), fill="metal")
         case "geometric":
             art.path("M0 60L0 30L48 60Z", _bottom, fill="secondary", opacity=.6)
         case "wave":

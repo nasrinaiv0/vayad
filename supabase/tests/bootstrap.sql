@@ -10,6 +10,9 @@ end $$;
 create schema auth;
 create table auth.users (
   id uuid primary key,
+  email text,
+  created_at timestamptz,
+  last_sign_in_at timestamptz,
   banned_until timestamptz,
   deleted_at timestamptz,
   is_anonymous boolean not null default false

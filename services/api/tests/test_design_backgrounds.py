@@ -87,14 +87,14 @@ def test_every_template_keeps_its_text_readable_on_dark_artwork(name: str) -> No
     assert (darkest + 0.05) / (designs._luminance(palette.primary) + 0.05) >= 4.3
 
 
-def test_pale_artwork_is_left_as_it_is_and_metadata_is_dropped() -> None:
+def test_pale_artwork_keeps_its_colour_in_the_margins_and_metadata_is_dropped() -> None:
     source = Image.new("RGB", (900, 1200), "#F6F1E4")
     exif = Image.Exif()
     exif[0x010E] = "private note"
     output = BytesIO()
     source.save(output, "JPEG", quality=95, exif=exif)
     value = prepare(output.getvalue(), PALETTE)
-    assert all(abs(a - b) <= 3 for a, b in zip(opened(value).getpixel((500, 700)), (0xF6, 0xF1, 0xE4), strict=True))  # type: ignore[arg-type]
+    assert all(abs(a - b) <= 3 for a, b in zip(opened(value).getpixel((12, 700)), (0xF6, 0xF1, 0xE4), strict=True))  # type: ignore[arg-type]
     assert b"private note" not in base64.b64decode(value.removeprefix(WEBP_PREFIX))
 
 
@@ -229,3 +229,18 @@ def test_provider_failures_are_recorded_without_leaking_details(setup: Setup, fa
     status, body = setup.ask()
     assert status == 503 and body["detail"] == "Backgrounds are unavailable right now. Your template works without one."
     assert setup.outcomes() == [False]
+
+
+def test_artwork_fades_behind_the_content_and_stays_in_the_margins() -> None:
+    palette = PALETTE
+    output = BytesIO()
+    Image.new("RGB", (900, 1273), palette.metal).save(output, "PNG")
+    page = opened(prepare(output.getvalue(), palette)).convert("RGB")
+    paper = bytes.fromhex(palette.paper[1:])
+    def distance(x: int, y: int) -> int:
+        return sum(abs(a - b) for a, b in zip(page.crop((x, y, x + 1, y + 1)).tobytes(), paper, strict=True))
+    margin = distance(12, 700)
+    assert margin > 40
+    # The first and last columns of the table are as quiet as the middle of the page.
+    for x, y in ((90, 120), (500, 700), (910, 700), (910, 1230), (90, 1230)):
+        assert distance(x, y) < margin * 0.25, (x, y)

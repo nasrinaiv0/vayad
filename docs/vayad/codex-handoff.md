@@ -10,9 +10,23 @@
 
 **23 December 2026 — live update, part 2.** With the owner's approval, Claude Code applied the 11 migrations from `20261215033100` to `20261222123000` and gave both existing accounts one year of access, until 23 December 2027. The live structure matches the rehearsal (674 of 674 items). No rows changed. New accounts have no access record, so they cannot save clients or drafts online until one is added.
 
-**Still to apply.** `20261222211000_personal_contact_deletion.sql` and the proposals wait for an owner decision.
+**Still to apply.** `20261222211000_personal_contact_deletion.sql`, `20261223050000_owner_console.sql` and the proposals wait for an owner decision. Apply the console migration before deploying the server that uses it: that server reads the AI switches from it, and AI stays off without it.
 
 **23 December 2026 — #46 merged** as `f658b6b` after both Apple jobs passed. Its one failing check was the Pillow audit (CVE-2026-137940). No deployment started.
+
+## 23 December 2026 — Owner console
+
+Executed by Claude Code at the owner's request. Open it from **Settings → Owner console**, or `#settings/console`.
+
+- **What it changes.** Premium access for an account (add a month, add a year, end), the three AI switches, the daily AI limit, and the status of privacy requests. Each change adds a line to a history that the console cannot edit.
+- **Who can open it.** Only accounts in `vayad_private.console_owners`, and only with a two-factor session (`aal2`). A database operator adds an owner; no function does. Every function checks again, so the web entry is only a shortcut.
+- **What it never returns.** Invoices, drafts, clients, payment details or user IDs beyond the account list. Emails, sign-in dates and access end dates are visible to the owner.
+- **AI switches.** Server settings still decide what can run. The switches decide what does, and the database checks them again when it reserves a paid call. Backgrounds start off.
+- **Stale screens.** Access and request changes send the value on screen. If it has changed, nothing is saved.
+- **Limits.** Access can run at most three years ahead. Store purchases need their own records before they write to `subscription_entitlements`, or a purchase and a gift could overwrite each other.
+- **Checks.** `supabase/tests/owner-console.sql`, `owner-console.spec.ts`, `test_designs.py`.
+
+**To switch it on:** apply the migration, add the owner's account to `console_owners`, deploy, and turn on two-factor for that account.
 
 ## 23 December 2026 — Aries designs templates and backgrounds
 
@@ -22,6 +36,7 @@ Executed by Claude Code. The owner decided that Vayad's AI is mainly for buildin
 - **Templates.** `DesignBrief.description` is up to 240 characters and refuses email addresses, links and long numbers. The model returns the strict `TemplateSpec`.
 - **Backgrounds.** `POST /api/v1/designs/background` uses OpenRouter's Image API with zero retention required. The service re-encodes the picture, crops it to A4 and lightens it until the text contrast passes, then returns a WebP. Each picture waits for its own button.
 - **Storage.** `BusinessProfile.background` and `DraftPresentation.background` hold the picture. A logo and a background together stay under 400,000 characters. No migration is needed.
+- **Readable first.** `clear_content` fades artwork to 14% behind the text column, and drawn watermark shapes are 12%. The picture keeps its colour in the margins only.
 - **PDF.** OpenRouter accepts PDFs as input and does not make them, so Vayad draws the PDF itself. `design_pdf.py` prints the same artwork, palette, background and totals as the page on screen, on as many pages as the draft needs. **Download draft PDF** now covers custom designs on the web and Android.
 - **Policies.** Version `2026-12-23.1` removes the "Draft for review" label by owner decision and describes the new AI use. See [legal readiness](legal-readiness.md).
 

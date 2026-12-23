@@ -21,7 +21,9 @@ from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
-from typing import Annotated, Literal
+from threading import Lock
+from time import monotonic
+from typing import Annotated, Literal, NamedTuple
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -48,6 +50,7 @@ Category = Literal["consulting", "creative", "hospitality", "wellness", "legal",
                    "events", "logistics", "personal", "other"]
 Layout = Literal["crest", "banner", "split", "frame", "minimal"]
 Ornament = Literal["ribbon", "deco", "botanical", "geometric", "wave", "none"]
+AiFeature = Literal["designs", "help", "backgrounds"]
 Ink = Literal["primary", "secondary", "metal", "paper", "ink", "none"]
 Zone = Literal["header", "footer", "corner_tl", "corner_br", "watermark"]
 
@@ -324,10 +327,44 @@ def design_quota_database(database_url: str) -> Iterator[psycopg.Connection[tupl
         yield db
 
 
-def reserve_design_attempt(database_url: str, requester: str) -> tuple[str, UUID | None]:
+class AiSwitches(NamedTuple):
+    """The owner's switches. Settings on the server decide what can run; these decide what does."""
+    designs: bool = False
+    help: bool = False
+    backgrounds: bool = False
+
+
+SWITCH_TTL_S = 30.0
+_switches: tuple[float, AiSwitches] | None = None
+_switch_lock = Lock()
+
+
+def ai_switches(env: dict[str, str] | None = None) -> AiSwitches:
+    """What the owner has turned on, for display. A paid call is checked again when it is reserved."""
+    global _switches
+    settings = os.environ if env is None else env
+    database_url = settings.get("VAYAD_DESIGN_QUOTA_DATABASE_URL", "").strip()
+    if not database_url:
+        return AiSwitches()
+    with _switch_lock:
+        if _switches is not None and _switches[0] > monotonic():
+            return _switches[1]
+        found = AiSwitches()  # an unreachable database cannot reserve a call either
+        try:
+            with design_quota_database(database_url) as db:
+                row = db.execute("select designs, help, backgrounds from vayad_private.read_ai_switches()").fetchone()
+            if row is not None:
+                found = AiSwitches(*(value is True for value in row))
+        except (psycopg.Error, OSError, ValueError) as exc:
+            log.warning("AI switches unavailable (%s)", type(exc).__name__)
+        _switches = (monotonic() + SWITCH_TTL_S, found)
+        return found
+
+
+def reserve_design_attempt(database_url: str, requester: str, feature: AiFeature) -> tuple[str, UUID | None]:
     with design_quota_database(database_url) as db:
-        row = db.execute("select * from vayad_private.reserve_design_generation(%s)",
-                         (UUID(requester),)).fetchone()
+        row = db.execute("select * from vayad_private.reserve_design_generation(%s, %s)",
+                         (UUID(requester), feature)).fetchone()
         if row is None:
             raise psycopg.DatabaseError("Invalid design quota result")
         status, attempt = row
@@ -379,7 +416,7 @@ def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default
     succeeded = False
     try:
         models = configured_models(settings.get("VAYAD_OPENROUTER_MODELS", ""))
-        reservation, attempt = reserve_design_attempt(database_url, requester)
+        reservation, attempt = reserve_design_attempt(database_url, requester, "designs")
         if attempt is None:
             note = ("Generation limit reached for this hour; showing the Vayad premium collection"
                     if reservation == "account_limit" else unavailable)

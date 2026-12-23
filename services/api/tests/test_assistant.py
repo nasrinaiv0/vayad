@@ -129,8 +129,8 @@ def test_free_text_never_reaches_quota_or_provider(
 def test_rejected_durable_admission_blocks_transport(
     enabled: TestClient, monkeypatch: pytest.MonkeyPatch, admission: str, http_status: int,
 ) -> None:
-    def reserve(database_url: str, subject: str) -> tuple[str, UUID | None]:
-        assert (database_url, subject) == ("postgresql://synthetic", SUBJECT)
+    def reserve(database_url: str, subject: str, feature: str) -> tuple[str, UUID | None]:
+        assert (database_url, subject, feature) == ("postgresql://synthetic", SUBJECT, "help")
         return admission, None
 
     monkeypatch.setattr(assistant, "reserve_design_attempt", reserve)
@@ -162,8 +162,8 @@ def test_receipt_records_success_and_provider_failure_without_request_details(
 ) -> None:
     events: list[tuple[str, object]] = []
 
-    def reserve(database_url: str, subject: str) -> tuple[str, UUID | None]:
-        assert database_url == "postgresql://synthetic"
+    def reserve(database_url: str, subject: str, feature: str) -> tuple[str, UUID | None]:
+        assert (database_url, feature) == ("postgresql://synthetic", "help")
         events.append(("reserve", subject))
         return "allowed", ATTEMPT
 
