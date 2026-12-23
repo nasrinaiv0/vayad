@@ -120,7 +120,7 @@ struct PolicyDraftView: View {
                 Text(selection == .help ? "VAYAD · HELP & SUPPORT" : "VAYAD · IMPORTANT INFORMATION")
                     .font(.caption2.bold()).tracking(1).foregroundStyle(accent)
                 Text(selection.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Text(selection.isPolicy ? "Draft for review" :
+                Text(selection.isPolicy ? "Updated 23 December 2026" :
                         selection == .help ? "Drafts, reminders and your data" : "How to submit and track a request")
                     .font(.footnote).foregroundStyle(.secondary)
             }

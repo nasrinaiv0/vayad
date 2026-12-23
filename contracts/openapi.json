@@ -333,6 +333,65 @@
         "title": "AssistantRequest",
         "type": "object"
       },
+      "BackgroundBrief": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "consulting",
+              "creative",
+              "hospitality",
+              "wellness",
+              "legal",
+              "retail",
+              "interiors",
+              "food",
+              "construction",
+              "health",
+              "technology",
+              "education",
+              "events",
+              "logistics",
+              "personal",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 240,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Description",
+            "type": "string"
+          },
+          "palette": {
+            "$ref": "#/components/schemas/Palette"
+          }
+        },
+        "required": [
+          "category",
+          "palette"
+        ],
+        "title": "BackgroundBrief",
+        "type": "object"
+      },
+      "BackgroundImage": {
+        "additionalProperties": false,
+        "properties": {
+          "image": {
+            "description": "Prepared A4 WebP data URL, light enough to print text on.",
+            "maxLength": 96000,
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "BackgroundImage",
+        "type": "object"
+      },
       "BusinessProfileExportRecord": {
         "additionalProperties": false,
         "properties": {
@@ -367,6 +426,11 @@
         "properties": {
           "ai_assistant": {
             "title": "Ai Assistant",
+            "type": "boolean"
+          },
+          "ai_backgrounds_configured": {
+            "default": false,
+            "title": "Ai Backgrounds Configured",
             "type": "boolean"
           },
           "ai_designs_configured": {
@@ -1763,6 +1827,13 @@
             "title": "Count",
             "type": "integer"
           },
+          "description": {
+            "default": "",
+            "maxLength": 240,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Description",
+            "type": "string"
+          },
           "palette_hint": {
             "items": {
               "pattern": "^#[0-9a-fA-F]{6}$",
@@ -2167,6 +2238,19 @@
       "DraftPresentation": {
         "additionalProperties": false,
         "properties": {
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 96000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Prepared A4 WebP data URL printed behind a premium design.",
+            "title": "Background"
+          },
           "catalog_template": {
             "anyOf": [
               {
@@ -3934,8 +4018,8 @@
             "type": "array"
           },
           "status": {
-            "const": "review-draft",
-            "default": "review-draft",
+            "const": "published",
+            "default": "published",
             "title": "Status",
             "type": "string"
           },
@@ -3944,8 +4028,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-22-review.10",
-            "default": "2026-12-22-review.10",
+            "const": "2026-12-23.1",
+            "default": "2026-12-23.1",
             "title": "Version",
             "type": "string"
           }
@@ -6086,6 +6170,57 @@
           }
         },
         "summary": "Get Demo Workspace"
+      }
+    },
+    "/api/v1/designs/background": {
+      "post": {
+        "description": "Make one page background for a template. Nothing is saved by this call.",
+        "operationId": "generateDesignBackground",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackgroundBrief"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundImage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified signed-in session is required"
+          },
+          "403": {
+            "description": "A plan with premium designs is required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Hourly limit reached; try again later"
+          },
+          "503": {
+            "description": "Backgrounds are unavailable; the template still works without one"
+          }
+        },
+        "summary": "Generate Background"
       }
     },
     "/api/v1/designs/collection": {

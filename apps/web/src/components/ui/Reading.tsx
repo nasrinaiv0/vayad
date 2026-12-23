@@ -10,7 +10,7 @@ export function ReadingTitle({title, help = false}: {title: string; help?: boole
     <div>
       <p className="reader-kicker">Vayad · {help ? 'Help & support' : 'Important information'}</p>
       <strong className="reader-title">{title}</strong>
-      <span className="reader-note">{help ? 'Quick answers about drafts, reminders and your data.' : 'Draft for review'}</span>
+      <span className="reader-note">{help ? 'Quick answers about drafts, reminders and your data.' : 'Updated 23 December 2026'}</span>
     </div>
     {!help && <span className="reader-brand" aria-hidden="true">
       <BrandMark size={34}/>Vayad

@@ -11,11 +11,15 @@ export interface DraftProposal {
 }
 
 export type NavigateTarget = 'invoices' | 'clients' | 'templates' | 'automation';
-export type Proposal = DraftProposal | {kind: 'navigate'; target: NavigateTarget; label: string} | {kind: 'answer'; text: string} | {kind: 'unknown'};
+export type Proposal = DraftProposal | {kind: 'design'; description: string} | {kind: 'navigate'; target: NavigateTarget; label: string} | {kind: 'answer'; text: string} | {kind: 'unknown'};
 
 export const NAVIGATE_LABEL: Record<NavigateTarget, string> = {
   invoices: 'Show invoices', clients: 'Show clients', templates: 'Browse templates', automation: 'Open automated reminders',
 };
+
+/** "Design a sage template" asks for a look. A price or quantity still means an invoice. */
+const WANTS_DESIGN = /^\s*(?:please\s+)?(?:re)?design\b|\b(?:create|make|build|generate|draw|paint|new|want|need)\b[^.]*\b(?:templates?|backgrounds?|letterhead)\b/i;
+const DESIGN_FILLER = /^\s*(?:please\s+)?(?:(?:can|could) you\s+)?(?:i (?:want|need)\s+)?(?:create|make|build|generate|draw|paint|(?:re)?design)?\s*(?:me\s+)?(?:an?|the|my|new)?\s*/i;
 
 const UNIT = /(hours?|hrs?|h|days?|pcs?|pieces?|items?|units?|sessions?|months?|x)\b/i;
 
@@ -28,6 +32,7 @@ export function parseRequest(input: string, knownClients: readonly string[]): Pr
   const lower = text.toLocaleLowerCase();
   const quantity = /(\d+(?:\.\d{1,3})?)\s*(hours?|hrs?|h|days?|pcs?|pieces?|items?|units?|sessions?|months?)?\s*(?:x|×|at|@)\s*(?:₱|php|\$|usd|€|eur)?\s*([\d,]+(?:\.\d{1,2})?)/i.exec(text);
   const priceOnly = /(?:₱|php|\$|€)\s*([\d,]+(?:\.\d{1,2})?)/i.exec(text);
+  if (!quantity && !priceOnly && WANTS_DESIGN.test(text)) return {kind: 'design', description: text.replace(DESIGN_FILLER, '').trim().slice(0, 240)};
   const wantsInvoice = /\b(invoice|bill|estimate|quote|draft)\b/i.test(text) && /\b(create|make|draft|new|prepare|bill)\b/i.test(text);
   if (wantsInvoice || quantity) {
     const known = knownClients.find(name => lower.includes(name.toLocaleLowerCase()));

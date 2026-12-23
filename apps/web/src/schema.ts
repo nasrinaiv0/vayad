@@ -286,6 +286,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/designs/background": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate Background
+         * @description Make one page background for a template. Nothing is saved by this call.
+         */
+        post: operations["generateDesignBackground"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/designs/collection": {
         parameters: {
             query?: never;
@@ -834,6 +854,28 @@ export interface components {
              */
             today: string;
         };
+        /** BackgroundBrief */
+        BackgroundBrief: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "consulting" | "creative" | "hospitality" | "wellness" | "legal" | "retail" | "interiors" | "food" | "construction" | "health" | "technology" | "education" | "events" | "logistics" | "personal" | "other";
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            palette: components["schemas"]["Palette"];
+        };
+        /** BackgroundImage */
+        BackgroundImage: {
+            /**
+             * Image
+             * @description Prepared A4 WebP data URL, light enough to print text on.
+             */
+            image: string;
+        };
         /** BusinessProfileExportRecord */
         BusinessProfileExportRecord: {
             /** Profile */
@@ -855,6 +897,11 @@ export interface components {
         Capabilities: {
             /** Ai Assistant */
             ai_assistant: boolean;
+            /**
+             * Ai Backgrounds Configured
+             * @default false
+             */
+            ai_backgrounds_configured: boolean;
             /**
              * Ai Designs Configured
              * @default false
@@ -1379,6 +1426,11 @@ export interface components {
              * @default 3
              */
             count: number;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
             /** Palette Hint */
             palette_hint?: string[];
             /**
@@ -1536,6 +1588,11 @@ export interface components {
         };
         /** DraftPresentation */
         DraftPresentation: {
+            /**
+             * Background
+             * @description Prepared A4 WebP data URL printed behind a premium design.
+             */
+            background?: string | null;
             catalog_template?: components["schemas"]["DraftCatalogTemplate"] | null;
             design?: components["schemas"]["TemplateSpec"] | null;
             /**
@@ -2230,18 +2287,18 @@ export interface components {
             sections: components["schemas"]["PolicySection"][];
             /**
              * Status
-             * @default review-draft
+             * @default published
              * @constant
              */
-            status: "review-draft";
+            status: "published";
             /** Title */
             title: string;
             /**
              * Version
-             * @default 2026-12-22-review.10
+             * @default 2026-12-23.1
              * @constant
              */
-            version: "2026-12-22-review.10";
+            version: "2026-12-23.1";
         };
         /** PolicySection */
         PolicySection: {
@@ -3640,6 +3697,67 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DemoWorkspace"];
                 };
+            };
+        };
+    };
+    generateDesignBackground: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackgroundBrief"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundImage"];
+                };
+            };
+            /** @description A verified signed-in session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A plan with premium designs is required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Hourly limit reached; try again later */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Backgrounds are unavailable; the template still works without one */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

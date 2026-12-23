@@ -31,6 +31,8 @@ from .collection_decisions import (
     simulate_steps,
 )
 from .demo import DemoWorkspace, demo_workspace
+from .design_backgrounds import ai_backgrounds_configured
+from .design_backgrounds import router as design_backgrounds_router
 from .designs import ai_designs_configured
 from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
@@ -284,6 +286,8 @@ class Capabilities(StrictModel):
     premium_designs: bool = False
     # AI designs can be requested. Each request still needs the person's own choice (DesignBrief.use_ai).
     ai_designs_configured: bool = False
+    # Page backgrounds can be requested (POST /api/v1/designs/background, premium plans only).
+    ai_backgrounds_configured: bool = False
 
 
 class SettingsProvider(StrictModel):
@@ -328,6 +332,7 @@ def _deployment_capabilities(request: Request) -> Capabilities:
                         group_collection_sandbox_configured=verified_identity and bool(group_configured_database_url()),
                         mail_connections_configured=verified_identity and bool(configured_providers()),
                         ai_designs_configured=verified_identity and ai_designs_configured(),
+                        ai_backgrounds_configured=verified_identity and ai_backgrounds_configured(),
                         premium_designs=_premium(request))
 
 
@@ -391,6 +396,7 @@ def get_demo_workspace() -> DemoWorkspace:
 
 app.include_router(router)
 app.include_router(designs_router)
+app.include_router(design_backgrounds_router)
 app.include_router(assistant_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(settings_policy_router)
 app.include_router(personal_drafts_router)

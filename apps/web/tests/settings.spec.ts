@@ -7,13 +7,13 @@ test('Philippines and policy panels distinguish review from approved availabilit
   await expect(page.getByText('Under review', {exact: true})).toBeVisible();
   await expect(page.getByText('Unavailable', {exact: true})).toHaveCount(2);
   for (const {id, heading} of [
-    {id: 'terms-of-service', heading: 'Before these terms take effect'},
+    {id: 'terms-of-service', heading: 'Governing law and limits'},
     {id: 'privacy-policy', heading: 'Download and privacy requests'},
     {id: 'retention', heading: 'Retention and deletion decisions'},
   ]) {
     await page.goto('/#settings/' + id);
-    await expect(page.getByText('Draft for review', {exact: true})).toBeVisible();
-    await expect(page.getByText('Version 2026-12-22-review.10. Pending approval.')).toBeVisible();
+    await expect(page.getByText('Updated 23 December 2026', {exact: true})).toBeVisible();
+    await expect(page.getByText('Version 2026-12-23.1')).toBeVisible();
     await expect(page.getByRole('heading', {name: heading, exact: true})).toBeVisible();
   }
 });

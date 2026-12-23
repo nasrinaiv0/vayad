@@ -13,6 +13,7 @@ from uuid import UUID
 from PIL import Image
 from pydantic import Field, Strict, StringConstraints, field_validator, model_validator
 
+from .design_backgrounds import PreparedBackground
 from .designs import TemplateSpec
 from .domain import DraftQuote, StrictModel
 from .invoicing import InvoiceDraftInput, InvoiceTotals, OptionalText, compute_totals
@@ -20,7 +21,9 @@ from .market_data import MINOR_UNITS
 
 MAX_TEXT_BYTES = 65_536
 MAX_LOGO_CHARS = 400_000  # existing prepared browser logo limit, including the prefix
-MAX_SNAPSHOT_BYTES = MAX_TEXT_BYTES + MAX_LOGO_CHARS
+# A logo and a page background share one allowance, so saved drafts keep their stored size limit.
+MAX_IMAGE_CHARS = MAX_LOGO_CHARS
+MAX_SNAPSHOT_BYTES = MAX_TEXT_BYTES + MAX_IMAGE_CHARS
 PNG_PREFIX = "data:image/png;base64,"
 PNG_HEADER = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
 ClientName = Annotated[str, StringConstraints(max_length=120, pattern=r"^[^\x00-\x1f\x7f]*$")]
@@ -74,11 +77,19 @@ class DraftPresentation(StrictModel):
         default=None, exclude_if=is_missing,
         description="Prepared PNG data URL. Private and embedded in this snapshot.",
     )
+    background: PreparedBackground | None = Field(
+        default=None, exclude_if=is_missing,
+        description="Prepared A4 WebP data URL printed behind a premium design.",
+    )
 
     @model_validator(mode="after")
     def single_design(self) -> DraftPresentation:
         if self.design is not None and self.catalog_template is not None:
             raise ValueError("Choose only one invoice design")
+        if self.background is not None and self.design is None:
+            raise ValueError("A background belongs to a premium design")
+        if len(self.logo_png or "") + len(self.background or "") > MAX_IMAGE_CHARS:
+            raise ValueError("The logo and background are too large together")
         return self
 
     @field_validator("logo_png")
@@ -179,8 +190,8 @@ def encode_snapshot(snapshot: DraftSnapshot) -> tuple[str, str]:
                       sort_keys=True, separators=(",", ":"), allow_nan=False)
     data = text.encode("utf-8")
     presentation = validated.content.presentation
-    logo_chars = len(presentation.logo_png or "") if presentation else 0
-    if len(data) - logo_chars > MAX_TEXT_BYTES:
+    image_chars = len((presentation.logo_png or "") + (presentation.background or "")) if presentation else 0
+    if len(data) - image_chars > MAX_TEXT_BYTES:
         raise ValueError("Draft snapshot is too large")
     return text, hashlib.sha256(data).hexdigest()
 

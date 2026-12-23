@@ -60,7 +60,7 @@ function render([path,id]:typeof pages[number]) {
       <div>
         <p class="reader-kicker">Vayad · ${help?'Help &amp; support':policy?'Important information':'Privacy &amp; security'}</p>
         <h1 class="reader-title">${title}</h1>
-        <span class="reader-note">${help?'Quick answers about drafts, reminders and your data.':policy?'Draft for review':'What to save and how to make a request.'}</span>
+        <span class="reader-note">${help?'Quick answers about drafts, reminders and your data.':policy?'Updated 23 December 2026':'What to save and how to make a request.'}</span>
       </div>
       ${help?'':`<span class="reader-brand" aria-hidden="true">
         <svg viewBox="${PLANE_VIEWBOX}" width="34" height="34" focusable="false">
@@ -72,7 +72,7 @@ function render([path,id]:typeof pages[number]) {
     <details class="reader-index"><summary>On this page</summary><ol>${index}</ol></details>`:''}
     ${body}
     <div class="reader-end">
-      ${policy ? `<p>Version ${escapeText(doc.version)}. Pending approval.</p>` : ''}
+      ${policy ? `<p>Version ${escapeText(doc.version)}</p>` : ''}
       <a href="#main">Back to top</a>
       ${path!=='delete-account'?'<a href="/delete-account">Account deletion</a>':''}
     </div>

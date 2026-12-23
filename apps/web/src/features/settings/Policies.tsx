@@ -71,7 +71,7 @@ export function Policy({id, onSelect}: {id: PolicyId; onSelect: (next: PolicyId)
       <ReadingBody body={section.body}/>
     </section>)}
     <div className="reader-end">
-      <p>Version {doc.version}. Pending approval.</p>
+      <p>Version {doc.version}</p>
       <a href="/delete-account">Account deletion</a>
       <button type="button" onClick={() => {
         indexTitle.current?.focus({preventScroll: true});

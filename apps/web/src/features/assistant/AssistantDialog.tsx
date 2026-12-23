@@ -8,7 +8,7 @@ import {usePlanRequest} from '../../lib/planRequest';
 import {isTotals, type DraftCurrency, type Totals} from '../../lib/draft';
 import {formatDecimal} from '../../lib/format';
 import {askAries, failureOf, helpTopic, type LiveFailure} from './liveAssistant';
-import {parseRequest, type DraftProposal, type NavigateTarget, type Proposal} from './proposal';
+import {NAVIGATE_LABEL, parseRequest, type DraftProposal, type NavigateTarget, type Proposal} from './proposal';
 
 interface AssistantDialogProps {
   prompt: string | null;
@@ -17,6 +17,8 @@ interface AssistantDialogProps {
   knownClients: readonly string[];
   onApprove: (proposal: DraftProposal) => void;
   onNavigate: (target: NavigateTarget) => void;
+  /** Opens the template designer with the person's description. Nothing is sent until they choose Create designs. */
+  onDesign: ((description: string) => void) | null;
   /** Signed-in account that may use Aries AI, when the service offers it; otherwise on-device only. */
   liveOwner: string | null;
   allowHelp: boolean;
@@ -33,7 +35,7 @@ const FALLBACK_NOTE: Record<LiveFailure, string> = {
   unavailable: 'Aries AI is unavailable right now. Here is the on-device suggestion.',
 };
 
-export function AssistantDialog({prompt, onClose, currency, knownClients, onApprove, onNavigate, liveOwner, allowHelp, setAllowHelp}: AssistantDialogProps) {
+export function AssistantDialog({prompt, onClose, currency, knownClients, onApprove, onNavigate, onDesign, liveOwner, allowHelp, setAllowHelp}: AssistantDialogProps) {
   const [question, setQuestion] = useState(prompt ?? '');
   const [followUp, setFollowUp] = useState('');
   const [declined, setDeclined] = useState(false);
@@ -44,9 +46,14 @@ export function AssistantDialog({prompt, onClose, currency, knownClients, onAppr
 
   const [dismissed,setDismissed] = useState(false);
   const topic = helpTopic(question);
+  const canDesign = onDesign !== null;
   useEffect(() => {
     if (!question) return undefined;
-    const device = (): Proposal => topic ? {kind:'answer',text:topic[1]} : parseRequest(question, knownClients);
+    const device = (): Proposal => {
+      if (topic) return {kind:'answer',text:topic[1]};
+      const parsed = parseRequest(question, knownClients);
+      return parsed.kind === 'design' && !canDesign ? {kind:'navigate', target:'templates', label:NAVIGATE_LABEL.templates} : parsed;
+    };
     if (!liveOwner || !allowHelp || !topic) { setAnswer({status: 'ready', proposal: device(), source: 'device'}); return undefined; }
     const controller = new AbortController();
     setAnswer({status: 'thinking'});
@@ -58,7 +65,7 @@ export function AssistantDialog({prompt, onClose, currency, knownClients, onAppr
       });
     return () => controller.abort();
     // knownClients only refines matching; asking again when it changes would repeat a paid request.
-  }, [question, liveOwner, currency, allowHelp, topic]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [question, liveOwner, currency, allowHelp, topic, canDesign]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const proposal = answer.status === 'ready' ? answer.proposal : null;
 
@@ -110,10 +117,12 @@ export function AssistantDialog({prompt, onClose, currency, knownClients, onAppr
           </>}
           {proposal?.kind === 'draft' && declined && <p>Okay, I discarded that proposal. Nothing was changed.</p>}
           {proposal?.kind === 'navigate' && <><p>I can take you there.</p><button type="button" className="button secondary" onClick={() => onNavigate(proposal.target)}>{proposal.label}</button></>}
+          {proposal?.kind === 'design' && onDesign && <><p>I can design that template. You choose before anything changes.</p>
+            <button type="button" className="button primary" onClick={() => onDesign(proposal.description)}>Open the designer</button></>}
           {proposal?.kind === 'answer' && <p className="assistant-answer">{proposal.text}</p>}
           {proposal?.kind === 'unknown' && <p>{answer.status === 'ready' && answer.source === 'model'
-            ? 'I can help you draft invoices, find invoices and clients, browse templates or set up reminders.'
-            : 'I can’t answer that offline yet. Try “Set up payment reminders”.'}</p>}
+            ? 'I can design invoice templates, draft invoices, find invoices and clients or set up reminders.'
+            : 'I can’t answer that offline yet. Try “Design a botanical template”.'}</p>}
         </div>
       </div>
       {live && topic && !allowHelp && !dismissed && <div className="card panel-card">

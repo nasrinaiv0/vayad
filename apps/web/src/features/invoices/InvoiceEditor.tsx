@@ -81,7 +81,8 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     sender: {...emptyParty, name: profile?.name || sellerName, address: profile?.address ?? '',
       email: profile?.email ?? '', phone: profile?.phone ?? '', tax_id: profile?.taxId ?? '', website: profile?.website ?? ''},
     presentation: {sender_label: profile?.name || sellerName, tagline: profile?.tagline ?? '',
-      logo_png: personalBranding ? profile?.logo || draftLogo || null : null, design: premium ? profile?.design ?? null : null},
+      logo_png: personalBranding ? profile?.logo || draftLogo || null : null, design: premium ? profile?.design ?? null : null,
+      ...(premium && profile?.design && profile.background ? {background: profile.background} : {})},
     payment_instructions: profile ? [
       profile.bankName && 'Bank: ' + profile.bankName, profile.accountName && 'Account name: ' + profile.accountName,
       profile.accountNumber && 'Account no.: ' + profile.accountNumber,
@@ -91,9 +92,9 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   // snapshot intact so a later upgrade can recover its design.
   const presentation = baseFields.presentation;
   const sourceFields: SnapshotFields = presentation && (locked || (!premium && presentation.design))
-    ? {...baseFields, presentation: {...presentation, design: null, catalog_template: null}} : baseFields;
+    ? {...baseFields, presentation: {...presentation, design: null, background: null, catalog_template: null}} : baseFields;
   const fields: SnapshotFields = template ? {...sourceFields, presentation: {
-    sender_label: sellerName, tagline: '', ...sourceFields.presentation, design: null,
+    sender_label: sellerName, tagline: '', ...sourceFields.presentation, design: null, background: null,
     catalog_template: {id: template.id, orientation: template.orientation},
   }} : sourceFields;
   const savedSource = paid && user && capabilities?.complete_drafts_configured && !draft.pendingSave ? draft.cloud?.id : undefined;

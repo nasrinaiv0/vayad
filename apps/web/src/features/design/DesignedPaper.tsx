@@ -6,6 +6,7 @@ import {formatDate, formatDecimal} from '../../lib/format';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
 import {categorySubtitle, useProfile} from '../../lib/profile';
 import {InvoicePaper, type PaperProps} from '../invoices/InvoicePaper';
+import {useBackgroundUrl} from './background';
 import type {PremiumContent} from './PremiumInvoice';
 
 const PremiumInvoice = lazy(() => import('./PremiumInvoice').then(m => ({default: m.PremiumInvoice})));
@@ -23,6 +24,7 @@ export function DesignedPaper({source: draft, branded, ...paper}: PaperProps & {
   // Premium designs render only on a plan that includes them; otherwise the standard paper is used.
   const premium = usePremiumDesigns();
   const design = premium ? (snapshot ? presentation?.design : profile?.design) : null;
+  const background = useBackgroundUrl((design && (snapshot ? presentation?.background : profile?.background)) || '');
   const party = snapshot?.sender;
   const number = snapshot?.draft_number || paper.number;
   const seller = snapshot ? party?.name || presentation?.sender_label || 'Your business' : paper.seller;
@@ -60,5 +62,5 @@ export function DesignedPaper({source: draft, branded, ...paper}: PaperProps & {
     subtotal: money(paper.currency, paper.subtotal), discount: nonZero(paper.currency, paper.discount),
     beforeTax: money(paper.currency, paper.beforeTax ?? null), tax: nonZero(paper.currency, paper.tax), total: money(paper.currency, paper.total), notes: draft.notes, draft: paper.draft,
   };
-  return <Suspense fallback={standard}><PremiumInvoice design={design} content={content}/></Suspense>;
+  return <Suspense fallback={standard}><PremiumInvoice design={design} content={content} background={background}/></Suspense>;
 }

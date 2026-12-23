@@ -21,12 +21,16 @@ export function checkSessionResponse(response: Response, token: string, signal?:
 }
 
 const TIMEOUT_MS = 8000;
+/** An AI provider answers more slowly. Each limit sits just above the server's own. */
+const SLOW_MS: ReadonlyMap<string, number> = new Map([
+  ['/api/v1/assistant/propose', 16_000], ['/api/v1/designs/generate', 20_000], ['/api/v1/designs/background', 30_000],
+]);
 
 interface Init { method: 'GET' | 'POST' | 'DELETE' | 'PUT'; headers?: Record<string, string>; body?: string }
 
 async function request<T>(url: string, guard: Guard<T>, init: Init, signal?: AbortSignal, token?: string): Promise<T> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = window.setTimeout(() => controller.abort(), SLOW_MS.get(url) ?? TIMEOUT_MS);
   const forward = () => controller.abort();
   if (signal?.aborted) controller.abort();
   signal?.addEventListener('abort', forward, {once: true});

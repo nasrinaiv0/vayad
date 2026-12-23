@@ -1,18 +1,24 @@
 import {emptyProfile, useProfile} from '../../lib/profile';
 import {navigate} from '../../lib/router';
 import {previewContent} from '../onboarding/preview';
-import {useState} from 'react';
+import {lazy, Suspense, useState, type ReactNode} from 'react';
 import {ChevronLeft, Crown} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, ErrorState, Icon, PageHeader} from '../../components/ui/primitives';
 import {DesignsSkeleton} from '../../components/ui/Skeletons';
 import {useToast} from '../../components/ui/Toast';
+import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {usePremiumDesigns} from '../../lib/entitlement';
+import {useWorkspaceData} from '../../lib/workspace';
+import {fitsWithLogo} from '../design/background';
 import {useDesignPreview, useDesignCollection} from '../design/collection';
 import {PremiumInvoice, type PremiumContent} from '../design/PremiumInvoice';
 import type {TemplateSpec} from '../design/spec';
 import {InvoicePaper} from '../invoices/InvoicePaper';
 import './designGallery.css';
+import './templateDesigner.css';
+
+const TemplateDesigner = lazy(() => import('./TemplateDesigner').then(m => ({default: m.TemplateDesigner})));
 
 type Selected = {kind: 'standard'} | {kind: 'premium'; design: TemplateSpec};
 
@@ -31,20 +37,42 @@ function StandardPreview({preview}: {preview:PremiumContent}) {
  * Templates: the standard invoice (free) and every premium design. Premium designs are always
  * visible; only a plan that includes them (reported by the Vayad service) can apply one.
  */
-export function DesignGallery({onNewInvoice, onUnlock, onSetup}: {onNewInvoice: () => void; onUnlock: () => void; onSetup: () => void}) {
+export function DesignGallery({onNewInvoice, onUnlock, onSetup, request, setRequest}: {
+  onNewInvoice: () => void; onUnlock: () => void; onSetup: () => void;
+  /** The description to design from, or null while the designer is closed. */
+  request: string | null; setRequest: (description: string | null) => void;
+}) {
   const premium = usePremiumDesigns();
   const preview = useDesignPreview();
   const {state: profile, save} = useProfile();
+  const {capabilities} = useWorkspaceData();
+  const designer = capabilities?.ai_designs_configured === true;
   const toast = useToast();
 
-  async function apply(design: TemplateSpec) {
+  async function apply(design: TemplateSpec, background = '') {
     if (!premium) return;
     if (profile.status !== 'ready' || !profile.profile) { onSetup(); return; }
-    const result = await save({...profile.profile, design});
+    if (!fitsWithLogo(background, profile.profile.logo)) {
+      toast('Your logo is too detailed to use with a background. Remove the background or choose a simpler logo.', 'info');
+      return;
+    }
+    const result = await save({...profile.profile, design, background});
+    setRequest(null);
     toast(result === 'saved' ? `${design.name} is now your invoice design` : `${design.name} saved on this device`, 'success');
   }
 
-  return <Gallery preview={preview} onNewInvoice={onNewInvoice} onUnlock={onUnlock} apply={premium ? apply : null}/>;
+  return <>
+    <Gallery preview={preview} onNewInvoice={onNewInvoice} onUnlock={onUnlock} apply={premium ? apply : null} lead={designer &&
+      <div className="designs-create">
+        <span className="designs-create-mark" aria-hidden="true"><AriesGlyph size={22}/></span>
+        <p><strong>Design your own</strong> <span>Describe a look. Aries draws the template{capabilities.ai_backgrounds_configured ? ' and its background' : ''}.</span></p>
+        <button type="button" className={'button ' + (premium ? 'primary' : 'secondary')} onClick={() => setRequest('')}>Design</button>
+      </div>}/>
+    {designer && request !== null && profile.status === 'ready' && <Suspense fallback={null}>
+      <TemplateDesigner initial={request} profile={profile.profile} preview={preview} premium={premium} backgrounds={capabilities.ai_backgrounds_configured === true}
+        onClose={() => setRequest(null)} onApply={apply} onUnlock={() => { setRequest(null); onUnlock(); }}/>
+    </Suspense>}
+  </>;
 }
 
 /** Previewing designs never mounts the editor or reads saved business details. */
@@ -63,9 +91,9 @@ export function PublicTemplates() {
   </main>;
 }
 
-function Gallery({preview,onNewInvoice,onUnlock,apply,previewOnly = false}: {
+function Gallery({preview,onNewInvoice,onUnlock,apply,previewOnly = false,lead}: {
   preview:PremiumContent; onNewInvoice:()=>void; onUnlock:()=>void;
-  apply:((design:TemplateSpec)=>Promise<void>) | null; previewOnly?:boolean;
+  apply:((design:TemplateSpec)=>Promise<void>) | null; previewOnly?:boolean; lead?:ReactNode;
 }) {
   const [attempt, setAttempt] = useState(0);
   const collection = useDesignCollection(attempt);
@@ -76,6 +104,7 @@ function Gallery({preview,onNewInvoice,onUnlock,apply,previewOnly = false}: {
   return <section className="designs" aria-labelledby="designs-title">
     <PageHeader title="Templates" subtitle={previewOnly ? 'Preview any design. Sign in to create an invoice.' : count ? `Standard and ${count} premium designs` : 'Invoice designs'}/>
     <h2 id="designs-title" className="visually-hidden">Invoice designs</h2>
+    {lead}
     {!previewOnly && !premium && <div className="designs-plan">
       <PremiumSeal/>
       <p><strong>Every design, with Premium.</strong> <span>Standard is free.</span></p>

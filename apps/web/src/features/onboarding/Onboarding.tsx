@@ -10,6 +10,7 @@ import {useSound} from '../../lib/sound';
 import {useWorkspaceData} from '../../lib/workspace';
 import {assertPersonalSession} from '../../lib/personalRecords';
 import {workspace} from '../../utils/supabase/client';
+import {fitsWithLogo} from '../design/background';
 import {isDesignSet, logoColours, type DesignBrief, type TemplateSpec} from '../design/spec';
 import {StepGuide, type Step} from './StepGuide';
 import {SetupProgress} from '../account/SignInCelebration';
@@ -69,7 +70,7 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
     const controller = new AbortController();
     setDesigns({status: 'loading'});
     sound('loading');
-    const brief: DesignBrief = {use: profile.use, category: profile.category, style: STYLES[style % STYLES.length] ?? 'classic', palette_hint: profile.brandColours, count: 3, use_ai: ai};
+    const brief: DesignBrief = {use: profile.use, category: profile.category, style: STYLES[style % STYLES.length] ?? 'classic', palette_hint: profile.brandColours, count: 3, description: '', use_ai: ai};
     request('/api/v1/designs/generate',isDesignSet,controller.signal,brief)
       .then(result => { setDesigns({status: 'ready', set: result}); setChosen(current => result.designs.find(d => d.name === current?.name) ?? result.designs[0] ?? null); sound('pop'); })
       .catch((error: unknown) => { if (!controller.signal.aborted) setDesigns({status: 'error', message: error instanceof Error ? error.message : 'Designs are unavailable'}); });
@@ -99,6 +100,7 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
     setMessage('');
     try {
       const logo = await prepareDraftLogo(file);
+      if (!fitsWithLogo(profile.background, logo)) throw new Error('This logo is too detailed to use with your page background. Try a simpler PNG.');
       setProfile(p => ({...p, logo}));
       sound('pop');
       react('wave');
@@ -136,7 +138,9 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
   async function finish() {
     if (!chosen && designs.status !== 'error') return;
     setBusy(true);
-    const result = await save({...profile, design: chosen});
+    // A background belongs to the design it was made for.
+    const kept = chosen !== null && chosen.name === existing?.design?.name ? profile.background : '';
+    const result = await save({...profile, design: chosen, background: kept});
     setBusy(false);
     // The flow ends on the celebration; a device-only save is reported as a toast that outlives it.
     if (result === 'device-only' && user) toast('Saved on this device. Reopen your business profile and save it again when connected.', 'info');

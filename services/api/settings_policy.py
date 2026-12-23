@@ -1,4 +1,4 @@
-"""Public draft content. Review status is deliberately independent of currency and locale."""
+"""Public policies and help. Publishing them is not evidence of a legal review; see docs/vayad/legal-readiness.md."""
 import json
 from pathlib import Path
 from typing import Literal, get_args
@@ -18,8 +18,8 @@ class PolicySection(StrictModel):
 
 class PolicyDraft(StrictModel):
     title: str
-    version: Literal["2026-12-22-review.10"] = "2026-12-22-review.10"
-    status: Literal["review-draft"] = "review-draft"
+    version: Literal["2026-12-23.1"] = "2026-12-23.1"
+    status: Literal["published"] = "published"
     sections: list[PolicySection]
 
 

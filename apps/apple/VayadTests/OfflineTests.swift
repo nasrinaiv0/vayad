@@ -10,7 +10,7 @@ final class OfflineTests: XCTestCase {
             XCTAssertFalse(page.sections.isEmpty)
             if !["support", "delete-account"].contains(key) {
                 let body = page.sections.map(\.body).joined()
-                XCTAssertEqual(page.status, "review-draft")
+                XCTAssertEqual(page.status, "published")
                 XCTAssertEqual(page.version, pages["privacy-policy"]?.version)
                 XCTAssertTrue(body.contains("Nasrin Abubakar"))
                 XCTAssertTrue(body.contains("dpo@nasrinai.com"))
