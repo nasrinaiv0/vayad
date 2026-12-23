@@ -17,7 +17,7 @@ const EVENT: Record<ClientEvent['kind'], {label: string; icon: IconType}> = {
 const UNDO_MS = 15_000;
 
 function Estimates({profile, onPay}: {profile: ClientProfile; onPay: (estimate: ClientEstimate) => void}) {
-  if (!profile.estimates.length) return <EmptyState small art="happy" title="No estimates yet">Create one with New invoice and save it. It appears here with its balance.</EmptyState>;
+  if (!profile.estimates.length) return <EmptyState level={2} small art="happy" title="No estimates yet">Create one with New invoice and save it. It appears here with its balance.</EmptyState>;
   return <><ul className="rows">{profile.estimates.map(estimate => {
     const {label, tone} = STATE[estimate.state];
     const open = ['due', 'partly_paid', 'overdue'].includes(estimate.state);
@@ -33,7 +33,7 @@ function Estimates({profile, onPay}: {profile: ClientProfile; onPay: (estimate: 
 }
 
 function Activity({events, busy, onUndo}: {events: ClientEvent[]; busy: boolean; onUndo: (payment: string) => void}) {
-  if (!events.length) return <EmptyState small title="No activity yet">Saved estimates, payments and reminders are listed here.</EmptyState>;
+  if (!events.length) return <EmptyState level={2} small title="No activity yet">Saved estimates, payments and reminders are listed here.</EmptyState>;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return <ol className="timeline">{events.map((event, index) => {
     const {label, icon} = EVENT[event.kind];

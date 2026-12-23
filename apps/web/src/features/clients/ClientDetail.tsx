@@ -64,7 +64,7 @@ export function ClientDetail({id, demoActive, onOpen, onInvoiceClient}: ClientAc
   if (demoActive && state.status === 'error') return <ErrorState message={state.message} onRetry={retry}/>;
   const client = demoActive && state.status === 'ready' ? state.data.clients.find(c => c.id === id) : undefined;
   if (state.status !== 'ready' || !client) {
-    return <EmptyState title="Client not found" action={<button type="button" className="button secondary" onClick={() => onOpen({view: 'clients'})}>Back to clients</button>}>
+    return <EmptyState level={1} title="Client not found" action={<button type="button" className="button secondary" onClick={() => onOpen({view: 'clients'})}>Back to clients</button>}>
       This client may belong to another workspace.
     </EmptyState>;
   }

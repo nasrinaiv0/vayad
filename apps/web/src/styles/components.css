@@ -310,7 +310,7 @@
 @keyframes pulse { 50% { opacity: .55; } }
 /* Nothing to show: the fox on a soft disc, a clear title, one line and one action on the centre line. */
 .empty { display: grid; justify-items: center; gap: 8px; text-align: center; padding: clamp(28px, 6dvh, 56px) 16px 24px; animation: rise-in 420ms var(--ease-out) both; }
-.empty h3 { font-size: 1.2rem; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.empty :is(h1, h2, h3) { font-size: 1.2rem; font-weight: var(--weight-action); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
 .empty p { color: var(--muted); max-width: 40ch; font-size: 0.9375rem; line-height: 1.5; text-wrap: balance; }
 .empty-art { position: relative; width: 120px; height: 120px; display: grid; place-items: center; margin-bottom: 4px; }
 .empty-art::before { content: ''; position: absolute; inset: 10%; border-radius: 50%; background: color-mix(in srgb, var(--accent) 26%, transparent); }
@@ -319,7 +319,7 @@
 .empty .button { margin-top: 6px; }
 .empty-small { gap: 4px; padding: 14px 12px 16px; }
 .empty-small .empty-art { width: 84px; height: 84px; margin-bottom: 2px; }
-.empty-small h3 { font-size: 1rem; }
+.empty-small :is(h1, h2, h3) { font-size: 1rem; }
 .empty-small p { font-size: 0.875rem; }
 .empty-tips { display: grid; gap: 8px; margin: 14px 0 0; padding: 14px 16px; list-style: none; text-align: start; width: min(100%, 420px);
   border-radius: var(--radius-lg); background: var(--surface); }

@@ -38,8 +38,8 @@ export function ChoosePayDate({token}: {token: string}) {
   return <main className="pay-date">
     <div className="card pay-date-card" aria-busy={state.status === 'loading'}>
       {state.status === 'loading' ? <div className="pay-date-loading" role="status"><span className="visually-hidden">Loading</span><span className="skeleton"/><span className="skeleton"/><span className="skeleton"/></div>
-        : state.status === 'closed' ? <EmptyState title="This link is no longer open">Reply to the email you got, and the business will help you.</EmptyState>
-        : state.status === 'error' ? <EmptyState title="This page didn’t load" action={<button type="button" className="button primary" onClick={() => setAttempt(n => n + 1)}>Try again</button>}>{state.message}</EmptyState>
+        : state.status === 'closed' ? <EmptyState level={1} title="This link is no longer open">Reply to the email you got, and the business will help you.</EmptyState>
+        : state.status === 'error' ? <EmptyState level={1} title="This page didn’t load" action={<button type="button" className="button primary" onClick={() => setAttempt(n => n + 1)}>Try again</button>}>{state.message}</EmptyState>
         : <Choice token={token} data={state.data} onSaved={show}/>}
     </div>
     <p className="pay-date-brand"><BrandMark size={20}/>Sent with Vayad</p>
@@ -75,7 +75,7 @@ function Choice({token, data, onSaved}: {token: string; data: PayDate; onSaved: 
   </header>;
 
   if (!changing && data.pay_on) return <>{head}
-    <EmptyState small art="happy" live title={`You chose ${formatDate(data.pay_on)}`}
+    <EmptyState level={1} small art="happy" live title={`You chose ${formatDate(data.pay_on)}`}
       action={data.choices_left > 0 ? <button type="button" className="button secondary" onClick={() => setChanging(true)}>Change the date</button> : undefined}>
       {`${data.business} can see this. You’ll get a reminder that day, and one more a week later.`}</EmptyState>
     <Notes data={data}/></>;

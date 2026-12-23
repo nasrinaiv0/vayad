@@ -108,7 +108,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
       <div className="settings-header">
         <SearchField label="Search settings" value={query} onChange={setQuery} placeholder="Search settings"/>
       </div>
-      {sections.length === 0 && !showConsole && <EmptyState live title={`No settings match “${query}”`} action={<button type="button" className="button secondary" onClick={() => setQuery('')}>Clear search</button>}>Try a shorter word.</EmptyState>}
+      {sections.length === 0 && !showConsole && <EmptyState level={2} live title={`No settings match “${query}”`} action={<button type="button" className="button secondary" onClick={() => setQuery('')}>Clear search</button>}>Try a shorter word.</EmptyState>}
       <div className={'settings-columns' + (!paid && !term ? ' personal-settings' : '')}>
         {sections.map(s => <section key={s.title} className="settings-group" aria-labelledby={groupId(s.title)}>
           <h2 tabIndex={-1} id={groupId(s.title)}>{s.title}</h2>

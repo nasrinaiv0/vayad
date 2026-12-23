@@ -211,6 +211,8 @@ test('a client chooses a date without an account, and opening the page changes n
   await page.getByRole('button', {name: /^Pay on/}).click();
   await expect(page.getByRole('status')).toContainText('You chose');
   await expect(page.getByRole('main')).toContainText('twice more');
+  await page.waitForTimeout(500); // the card's entrance
+  expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
   expect(asked.at(-1)).toEqual({path: 'choose', body: {token: TOKEN, date: '2027-01-21'}});
   expect(others).toEqual([]);
 });
@@ -226,7 +228,8 @@ test('another date has to be inside the range', async ({page}) => {
 
 test('a closed link and a failed load say what to do', async ({page}) => {
   await visit(page, {status: 404, json: {detail: 'This link is no longer open.'}});
-  await expect(page.getByRole('heading', {name: 'This link is no longer open'})).toBeVisible();
+  await expect(page.getByRole('heading', {level: 1, name: 'This link is no longer open'})).toBeVisible();
+  expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
   await page.unroute('**/api/v1/pay-date/*');
   await page.route('**/api/v1/pay-date/*', route => route.fulfill({status: 503, json: {detail: 'This page is unavailable right now.'}}));
   await page.reload();

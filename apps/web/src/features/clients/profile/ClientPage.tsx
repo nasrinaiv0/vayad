@@ -28,7 +28,7 @@ export function ClientPage({owner, id, onOpen, onInvoiceClient}: {
   const back = () => onOpen({view: 'clients'});
   if (state.status === 'loading') return <DetailSkeleton label="Loading client"/>;
   if (state.status === 'error') return <ErrorState message="This client could not be loaded." onRetry={reload}/>;
-  if (state.status === 'missing') return <EmptyState title="Client not found" action={<button type="button" className="button secondary" onClick={back}>Back to clients</button>}>
+  if (state.status === 'missing') return <EmptyState level={1} title="Client not found" action={<button type="button" className="button secondary" onClick={back}>Back to clients</button>}>
     They may have been deleted, or belong to another account.</EmptyState>;
   const {contact, profile} = state;
   return <section className="client-page" aria-labelledby="client-name">
@@ -47,7 +47,7 @@ export function ClientPage({owner, id, onOpen, onInvoiceClient}: {
       <ClientMoney money={profile.money}/>
       <ClientDesignRow owner={owner} client={contact} design={profile.design} onSaved={reload}/>
       <ClientRecords owner={owner} profile={profile} onChange={show}/>
-    </> : <div className="card"><EmptyState small title={paid ? 'History isn’t available yet' : 'See what they paid and owe'}
+    </> : <div className="card"><EmptyState level={2} small title={paid ? 'History isn’t available yet' : 'See what they paid and owe'}
         action={paid ? undefined : <button type="button" className="button secondary" onClick={() => onOpen({view: 'premium'})}>See plans</button>}>
         {paid ? 'Payments and activity appear here once complete draft storage is on.' : 'Premium keeps each client’s estimates, payments and own invoice design.'}</EmptyState></div>}
     {settings && <ContactDialog owner={owner} paid={paid} contact={contact} onClose={() => setSettings(false)}

@@ -72,7 +72,7 @@ function Overview({data, newButton, resume, onOpen}: {data: DemoWorkspace; newBu
   const recent = data.invoices.filter(i => i.lifecycle !== 'void').slice(0, 6);
   const overdue = data.invoices.filter(i => i.lifecycle === 'issued' && i.overdue);
   const upcoming = preferences.paymentReminders ? data.upcoming.slice(0, 4) : [];
-  if (!totals) return <EmptyState title="No issued invoices yet">Issued invoices will appear here.</EmptyState>;
+  if (!totals) return <EmptyState level={1} title="No issued invoices yet">Issued invoices will appear here.</EmptyState>;
   const currency = totals.currency;
   const trend = totals.trend_bp;
   return <section aria-labelledby="overview-title" className="home">

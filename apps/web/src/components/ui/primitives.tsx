@@ -44,14 +44,16 @@ export type AriesMood = 'happy' | 'curious' | 'cheerful' | 'calm' | 'proud' | 'r
 /**
  * A screen or list with nothing to show (owner direction, 23 December): the fox in a mood that fits, a title, one
  * line and at most one action, centred. `curious` looks for something, `happy` welcomes. `small` fits inside a card.
+ * `level` keeps the headings in order: 1 when this is the whole page, 2 directly under the page's title.
  */
-export function EmptyState({art = 'curious', title, children, action, tips, small = false, live = false}: {
-  art?: 'happy' | 'curious'; title: string; children?: ReactNode; action?: ReactNode; tips?: readonly string[]; small?: boolean; live?: boolean;
+export function EmptyState({art = 'curious', title, children, action, tips, small = false, live = false, level = 3}: {
+  art?: 'happy' | 'curious'; title: string; children?: ReactNode; action?: ReactNode; tips?: readonly string[]; small?: boolean; live?: boolean; level?: 1 | 2 | 3;
 }) {
   const size = small ? 84 : 120;
+  const Title = `h${level}` as const;
   return <div className={'empty' + (small ? ' empty-small' : '')} role={live ? 'status' : undefined}>
     <span className="empty-art" aria-hidden="true"><img src={art === 'curious' ? '/fox/working.webp' : '/fox/welcome.webp'} alt="" width={size} height={size} decoding="async"/></span>
-    <h3>{title}</h3>
+    <Title>{title}</Title>
     {children && <p>{children}</p>}
     {action}
     {tips && tips.length > 0 && <ul className="empty-tips">{tips.map(t => <li key={t}>{t}</li>)}</ul>}
