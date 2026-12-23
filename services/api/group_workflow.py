@@ -24,7 +24,7 @@ from .auth import Identity
 from .automation import RuleDefinition, validate_group_schedule
 from .collection_api import Cursor, GroupSelection, InputUUID, require_workspace
 from .collection_history import CollectionHistoryPage, RecordedTime, history_page
-from .database import validate_database_url
+from .database import DATABASE_CA, validate_database_url
 from .domain import StrictModel
 
 router = APIRouter(prefix="/api/v1/automation/group-collection/workflows")
@@ -160,7 +160,7 @@ def group_database() -> Iterator[Connection[tuple[object, ...]]]:
     if url is None:
         raise HTTPException(503, "Isolated workflow storage unavailable")
     try:
-        with psycopg.connect(url, sslmode="verify-full", sslrootcert="system", gssencmode="disable",
+        with psycopg.connect(url, sslmode="verify-full", sslrootcert=DATABASE_CA, gssencmode="disable",
                              connect_timeout=3, prepare_threshold=None,
                              application_name="vayad-group-configuration") as db:
             db.execute("set local statement_timeout = '5s'")

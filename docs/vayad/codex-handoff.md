@@ -10,7 +10,11 @@
 
 **23 December 2026 — live update, part 2.** With the owner's approval, Claude Code applied the 11 migrations from `20261215033100` to `20261222123000` and gave both existing accounts one year of access, until 23 December 2027. The live structure matches the rehearsal (674 of 674 items). No rows changed. New accounts have no access record, so they cannot save clients or drafts online until one is added.
 
-**Applied since, 23 December 2026, approved by the owner.** `20261222211000_personal_contact_deletion.sql` and `20261223050000_owner_console.sql`, plus one `console_owners` row for the owner's account. The live structure matched a rehearsed build (711 of 711 items) and row counts did not change. The deployed server still uses the one-argument `reserve_design_generation`, which was kept, so it does not follow the console's AI switches until the next deployment. The files in `supabase/proposals/` still wait for an owner decision.
+**Applied since, 23 December 2026, approved by the owner.** `20261222211000_personal_contact_deletion.sql` and `20261223050000_owner_console.sql`, plus one `console_owners` row for the owner's account. The live structure matched a rehearsed build (711 of 711 items) and row counts did not change. The files in `supabase/proposals/` still wait for an owner decision.
+
+**23 December 2026 — released.** With the owner's approval, Claude Code deployed `main` at `5b6e2de` as `dpl_BrosWeETfhfVnrrvGevZZ24AY89U`. The home page, privacy policy, terms, health, capabilities, settings status and template list returned 200 from `vayad.nasrinai.com`, and the API reported that revision. The previous deployment, `dpl_3cgJJwqfzssP4ne9GKQM8rGtax9G`, is the fallback. No signed-in journey was tested on the live site.
+
+**Found after that release: AI is off on the live site.** The server logs `AI switches unavailable (OperationalError)`, and the database shows no login attempt from it. Every server connection trusted only the system certificate list, but Supabase signs its database certificates with its own authority. A local server signed by a private authority gives the same refusal. The live design quota tables have never recorded a call, so AI had not worked on the earlier release either. The fix trusts Supabase's published certificate (`services/api/supabase-ca.crt`), allows 5 seconds to reach Sydney and logs the kind of failure without the host or login. It needs a deployment. Afterwards, `ai_assistant` and `ai_designs_configured` should be true in `/api/v1/capabilities`. If they are not, the log names the next cause. The same fix is needed before online drafts, repeating drafts, mail or payment storage are turned on.
 
 **23 December 2026 — #46 merged** as `f658b6b` after both Apple jobs passed. Its one failing check was the Pillow audit (CVE-2026-137940). No deployment started.
 
@@ -26,7 +30,7 @@ Executed by Claude Code at the owner's request. Open it from **Settings → Owne
 - **Limits.** Access can run at most three years ahead. Store purchases need their own records before they write to `subscription_entitlements`, or a purchase and a gift could overwrite each other.
 - **Checks.** `supabase/tests/owner-console.sql`, `owner-console.spec.ts`, `test_designs.py`.
 
-**Left to do:** deploy, and turn on two-factor for the owner's account. The migration and the owner row are live.
+**Left to do:** turn on two-factor for the owner's account. The migration, the owner row and the console are live.
 
 ## 23 December 2026 — Aries designs templates and backgrounds
 

@@ -117,7 +117,7 @@ hosting require separate acceptance.
 
 ### Complete personal drafts ★
 
-After the migration and backup gates, verify that `vayad_draft_login` has no application table access and can assume only `vayad_draft_api`. Avoid granting the API role to browser or provider roles. Confirm the database endpoint supports certificate and hostname verification with the API runtime's trust store.
+After the migration and backup gates, verify that `vayad_draft_login` has no application table access and can assume only `vayad_draft_api`. Avoid granting the API role to browser or provider roles. Every server connection checks the hostname and trusts only Supabase's published authority, `services/api/supabase-ca.crt`, which expires on 26 April 2031. A test fails 180 days before that.
 
 Apply the tracked currency migration before the complete-draft storage
 migration. The old partial save remains limited to PHP, USD and EUR. Enable

@@ -7,6 +7,7 @@ import pytest
 from services.api import collection_worker
 from services.api.automation import Clause, IsTrue, Policy, RuleDefinition, Schedule, Step
 from services.api.collection_worker import DecisionInput, decide
+from services.api.database import DATABASE_CA
 
 NOW = datetime(2027, 1, 20, 9, tzinfo=UTC)
 
@@ -122,7 +123,7 @@ def test_health_check_uses_separate_role_and_alerts_on_unhealthy_state(
     assert collection_worker.check_heartbeat() == (0 if status == "healthy" else 1)
     assert connect.call_args.args == (monitor_url,)
     assert connect.call_args.kwargs["sslmode"] == "verify-full"
-    assert connect.call_args.kwargs["sslrootcert"] == "system"
+    assert connect.call_args.kwargs["sslrootcert"] == DATABASE_CA
     assert db.execute.call_args_list[1].args[1] == ("vayad_collection_monitor",)
     db.execute.assert_any_call("select vayad_private.collection_heartbeat_status()")
     run.assert_not_called()

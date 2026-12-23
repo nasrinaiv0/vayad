@@ -6,6 +6,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from services.api.database import DATABASE_CA
 from services.api.main import app
 
 PATH = "/api/v1/automation/internal/recurring-drafts"
@@ -84,7 +85,7 @@ def test_authorized_run_uses_only_the_fixed_database_operation(
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     assert response.json() == {"drafts_created": drafts_created}
-    connect.assert_called_once_with(DB, sslmode="verify-full", sslrootcert="system",
+    connect.assert_called_once_with(DB, sslmode="verify-full", sslrootcert=DATABASE_CA,
                                     gssencmode="disable", connect_timeout=5, prepare_threshold=None,
                                     application_name="vayad-recurring-scheduler")
     calls = db.execute.call_args_list

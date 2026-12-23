@@ -39,7 +39,7 @@ from pydantic import (
 )
 
 from .auth import principal, require_preview
-from .database import validate_database_url
+from .database import DATABASE_CA, connection_fault, validate_database_url
 from .domain import StrictModel
 
 log = logging.getLogger("vayad.designs")
@@ -316,8 +316,8 @@ router = APIRouter()
 @contextmanager
 def design_quota_database(database_url: str) -> Iterator[psycopg.Connection[tuple[object, ...]]]:
     validate_database_url(database_url)
-    with psycopg.connect(database_url, sslmode="verify-full", sslrootcert="system",
-                         gssencmode="disable", connect_timeout=2, prepare_threshold=None,
+    with psycopg.connect(database_url, sslmode="verify-full", sslrootcert=DATABASE_CA,
+                         gssencmode="disable", connect_timeout=5, prepare_threshold=None,
                          application_name="vayad-design-quota") as db:
         db.execute("set transaction isolation level read committed")
         db.execute("set local statement_timeout = '2s'")
@@ -356,7 +356,7 @@ def ai_switches(env: dict[str, str] | None = None) -> AiSwitches:
             if row is not None:
                 found = AiSwitches(*(value is True for value in row))
         except (psycopg.Error, OSError, ValueError) as exc:
-            log.warning("AI switches unavailable (%s)", type(exc).__name__)
+            log.warning("AI switches unavailable (%s, %s)", type(exc).__name__, connection_fault(exc))
         _switches = (monotonic() + SWITCH_TTL_S, found)
         return found
 

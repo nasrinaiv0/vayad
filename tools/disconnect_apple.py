@@ -12,7 +12,7 @@ import psycopg
 
 from services.api.apple_deletion import apple_deletion_setup, disconnect_for_request
 from services.api.apple_revocation import AppleRevocationError
-from services.api.database import validate_database_url
+from services.api.database import DATABASE_CA, validate_database_url
 from services.api.provider_http import ProviderHttpTransport, ProviderTransportError
 
 
@@ -30,7 +30,7 @@ def main(arguments: list[str]) -> int:
         print("The Apple settings are missing or invalid.", file=sys.stderr)
         return 2
     try:
-        with psycopg.connect(url, sslmode="verify-full", sslrootcert="system", gssencmode="disable",
+        with psycopg.connect(url, sslmode="verify-full", sslrootcert=DATABASE_CA, gssencmode="disable",
                              connect_timeout=5, autocommit=True, application_name="vayad-apple-disconnect") as db:
             db.execute("set role vayad_privacy_reviewer")
             db.execute("set statement_timeout = '5s'")
