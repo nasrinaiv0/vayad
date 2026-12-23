@@ -73,6 +73,45 @@ async function drawnWidth(page: Page, x: number, y: number) {
   }, [...shot]);
 }
 
+// Owner direction (23 December): the icons, highlight and bar stay as they were. Only a press or slide magnifies.
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`at rest the ${colorScheme} dock looks the same with drawn glass as without`, async ({page, context}) => {
+    test.slow();
+    const look = async (tab: Page) => {
+      await tab.emulateMedia({colorScheme});
+      await tab.setViewportSize({width: 390, height: 844});
+      await tab.goto('/#templates');
+      const dock = tab.getByRole('navigation', {name: 'Primary'});
+      await expect(dock).toBeVisible();
+      return dock;
+    };
+    const plain = await context.newPage();
+    const before = (await (await look(plain)).boundingBox())!;
+    await graphicsChip(page);
+    const after = (await (await look(page)).boundingBox())!;
+    await drawn(page, '.dock-lens');
+    expect(after).toEqual(before);
+    const different = async () => {
+      const shots = await Promise.all([plain, page].map(tab => tab.screenshot({clip: before, animations: 'disabled'})));
+      return page.evaluate(async ([a, b]) => {
+        const read = async (bytes: number[]) => {
+          const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], {type: 'image/png'}));
+          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+          context.drawImage(bitmap, 0, 0);
+          return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+        };
+        const [first, second] = [await read(a!), await read(b!)];
+        let changed = 0;
+        for (let i = 0; i < first.length; i += 4) {
+          if (Math.max(...[0, 1, 2].map(c => Math.abs(first[i + c]! - second[i + c]!))) > 48) changed++;
+        }
+        return changed / (first.length / 4);
+      }, shots.map(shot => [...shot]));
+    };
+    await expect.poll(different, {timeout: 10_000}).toBeLessThan(.01);
+  });
+}
+
 // Owner direction (23 December): the dock magnifies like the iOS tab bar.
 test('drawn as glass, a held lens magnifies the icon beneath it, follows the finger and settles', async ({page}) => {
   test.slow();
@@ -81,7 +120,7 @@ test('drawn as glass, a held lens magnifies the icon beneath it, follows the fin
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/#invoices');
   const dock = page.getByRole('navigation', {name: 'Primary'});
-  await drawn(page, '.dock');
+  await drawn(page, '.dock-lens');
   const middle = async (name: string) => {
     const box = (await dock.getByRole('button', {name}).boundingBox())!;
     return {x: box.x + box.width / 2, y: box.y + box.height / 2};

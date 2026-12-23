@@ -29,22 +29,27 @@ for (const width of [320, 390]) {
   });
 }
 
-test('the dock and composer float as separate frosted glass and respect reduced transparency', async ({page}) => {
+test('the separate dock uses progressive frost and respects reduced transparency', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'no-preference'}]});
-  await page.goto('/#invoices');
-  const frost = () => page.locator('.bottom').evaluate(bar => {
-    const blur = (part: string) => getComputedStyle(bar.querySelector(part)!).backdropFilter;
-    return {bar: getComputedStyle(bar).backdropFilter, dock: blur('.dock'), composer: blur('.composer'), veil: getComputedStyle(bar, '::before').content};
-  });
-  const glass = 'blur(18px) saturate(1.4)';
-  expect(await frost()).toEqual({bar: 'none', dock: glass, composer: glass, veil: '""'});
-  const gap = await page.locator('.bottom').evaluate(bar =>
-    bar.querySelector('.dock')!.getBoundingClientRect().top - bar.querySelector('.composer')!.getBoundingClientRect().bottom);
-  expect(gap).toBeGreaterThanOrEqual(4);
+  await page.goto('/#settings');
+  const dock = page.locator('.bottom');
+  // Progressive frost (owner reference): a light blur fading in above the composer, then a heavier one
+  // behind the dock. Both start feathered, so the bar has no visible top edge or line.
+  const frost = () => dock.evaluate(el => (['::before', '::after'] as const).map(part => {
+    const style = getComputedStyle(el, part);
+    return {filter: style.backdropFilter, mask: style.maskImage};
+  }));
+  expect(await frost()).toEqual([
+    {filter: 'blur(16px) saturate(1.5)', mask: expect.stringMatching(/^linear-gradient\(rgba\(0, 0, 0, 0\)/)},
+    {filter: 'blur(36px) saturate(1.4)', mask: expect.stringMatching(/^linear-gradient\(rgba\(0, 0, 0, 0\)/)},
+  ]);
+  const reach = await dock.evaluate(el => ({frostTop: el.getBoundingClientRect().top + parseFloat(getComputedStyle(el, '::before').top),
+    composerTop: el.querySelector('.composer')!.getBoundingClientRect().top}));
+  expect(reach.frostTop).toBeLessThan(reach.composerTop - 24); // the frost covers the composer row too
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
-  expect(await frost()).toEqual({bar: 'none', dock: 'none', composer: 'none', veil: 'none'});
+  expect(await frost()).toEqual([{filter: 'none', mask: 'none'}, {filter: 'none', mask: 'none'}]);
 });
 
 test('skip link is hidden after pointer navigation and usable by keyboard', async ({page}) => {

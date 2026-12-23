@@ -43,15 +43,17 @@ The owner then asked for an image model. Production now has `VAYAD_OPENROUTER_IM
 ## 23 December 2026: drawn glass, magnifying dock and provider logos
 
 - **Glass.** `@moerat/liquid-glass` 0.1.0 (MIT, exact version, no dependencies, first published 19 December) draws the
-  dock, composer, create menu and plan cards. `components/ui/glass.ts` holds the one scene. It loads after the first
+  dock's lens, composer, create menu and plan cards. `components/ui/glass.ts` holds the one scene. It loads after the first
   screen, only with a real graphics chip, and stops for reduced transparency or Liquid Glass off. Everything else sees the
   plain frost. The Android app shows the same web build.
 - **Security policy.** Unchanged. `tools/policyPlugin.ts` swaps the parts of the package that the policy refuses (blob
   worker, style element, style attributes, `data:` icons) and stops the build if a new version moved them. It also fixes
   three's SVG renderer, which left the paper plane black on the live site. `security-policy.spec.ts` opens the production
   build under the real policy.
-- **Dock.** `shell/useDockLens.ts` lifts a lens under a finger that magnifies the icon, follows a slide and settles, like
-  the iOS tab bar. The buttons, labels and keyboard use are the same elements as before.
+- **Dock.** Owner direction (23 December): the icons, highlight and bar stay as they were; only a press or slide changes.
+  `shell/useDockLens.ts` lifts a glass lens over the highlight, enlarges the icon, follows the finger and settles. The lens
+  is a separate layer (`.dock-lens`) with its own copies of the icons, so the bar at rest is untouched. A test compares the
+  bar with and without drawn glass, pixel by pixel.
 - **Readable.** Text on glass keeps 4.5:1 over a fully white or black page at the default clarity (tested). The Settings
   slider is now Clarity; the old refraction value is ignored.
 - **Logos.** Gmail and Yahoo show their logo, Outlook shows the Microsoft logo. Microsoft's trademark page requires a

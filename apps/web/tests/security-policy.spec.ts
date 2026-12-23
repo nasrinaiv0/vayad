@@ -42,7 +42,7 @@ test('the production build draws the paper plane and the glass under the site se
   await expect.poll(colours).toContain('rgb(229, 200, 59)');
   await page.getByLabel('Sign-in code').fill('123456');
   await page.getByText('Skip for now').click();
-  for (const part of ['.dock', '.composer']) await drawn(page, part);
+  for (const part of ['.dock-lens', '.composer']) await drawn(page, part);
   await expect(page.locator('[data-lg-fallback]')).toHaveCount(0);
   expect(served.filter(path => /^\/assets\/liquid-glass-\w+\.js$/.test(path))).toHaveLength(1);
   expect(refused).toEqual([]);

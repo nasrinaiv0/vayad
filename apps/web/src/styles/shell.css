@@ -78,7 +78,7 @@
   --bottom-width: min(100%, 460px);
   position: relative; isolation: isolate; background: var(--canvas); min-width: 0;
   display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px;
-  padding: 6px max(12px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  padding: 6px max(12px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 /* The controls always own their row, even when the keyboard shortens the viewport. */
 :root[data-keyboard='open'] .bottom { padding-block-end: 6px; }
@@ -165,7 +165,7 @@
 }
 .dock-thumb {
   position: absolute; z-index: -1; top: 2px; bottom: 2px; inset-inline-start: 0; width: calc(100% / var(--tabs));
-  display: grid; place-items: center; pointer-events: none; color: var(--dock-active);
+  display: grid; place-items: center; pointer-events: none;
   transform: translateX(calc(var(--index) * var(--travel, 100%))); transition: transform var(--dur-slow) var(--ease-spring);
 }
 /* Compact capsule hugging the icon (owner reference); the button's hit area stays full height. A real
@@ -181,7 +181,7 @@
 .dock[data-scrub='on'] .dock-thumb { transform: translateX(var(--drag-x, 0px)); transition: transform 110ms var(--ease-out); }
 .dock[data-scrub='on'] .dock-pill { transform: scale(1.22, 1.28); transition-duration: var(--dur-fast); }
 .dock[data-scrub='on'] button[aria-current='page']:not(.is-preview) { color: var(--muted); }
-.dock button.is-preview { color: var(--dock-active); }
+.dock:not([data-lens='on']) button.is-preview { color: var(--dock-active); }
 .dock button {
   min-width: 44px; min-height: 56px; display: grid; place-items: center; font-size: max(12px, .75rem);
   border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted);
@@ -198,7 +198,7 @@
   }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :root:not([data-motion=reduce]) .dock[data-scrub='on'] .is-preview .dock-icon {
+  :root:not([data-motion=reduce]) .dock[data-scrub='on']:not([data-lens='on']) .is-preview .dock-icon {
     transform: translateY(-2px) scale(1.23);
     transition: transform 220ms var(--ease-spring);
   }
@@ -211,6 +211,10 @@
   100% { transform: scale(1) translateY(0); }
 }
 .dock button:focus-visible { outline-offset: -2px; }
+/* Where glass can be drawn, a layer over the bar holds the lens and its own copies of the icons. */
+.dock-lens { position: absolute; inset: 0; display: none; grid-template-columns: repeat(var(--tabs), minmax(0, 1fr)); place-items: center;
+  color: var(--dock-active); pointer-events: none; }
+.dock[data-lens='on'] .dock-lens { display: grid; }
 .soft-icon { display: block; }
 
 @media (prefers-reduced-transparency: no-preference) {
@@ -224,25 +228,41 @@
     :root[data-glass='on'] #root > main:not(.full-screen, .boot) {
       padding-bottom: var(--bottom-h, 0px); scroll-padding-bottom: calc(var(--bottom-h, 0px) + 12px);
     }
-    /* The dock and composer are pieces of glass over the page. A soft veil under them keeps text that
-       scrolls through the gaps from competing with the controls. */
-    :root[data-glass='on'] .bottom::before {
-      content: ''; position: absolute; z-index: -1; inset: -28px 0 0; pointer-events: none;
-      background: linear-gradient(to bottom, transparent, var(--glass-veil) 70%);
+    /* Progressive frost (owner reference, 15 December): the whole bar sits on frosted glass that fades in
+       above the composer, so there is no edge or line where it starts. Two masked layers ramp the blur
+       from light (behind the composer) to heavy (behind the dock), the way a real frosted pane deepens. */
+    :root[data-glass='on'] .bottom::before, :root[data-glass='on'] .bottom::after {
+      content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; pointer-events: none;
     }
-    :root[data-glass='on'] .dock { margin-top: 4px; padding: 2px 6px; border-radius: var(--radius-pill); }
-    :root[data-glass='on'] .dock-thumb { inset-inline-start: 6px; width: calc((100% - 12px) / var(--tabs)); }
+    :root[data-glass='on'] .bottom::before {
+      top: -40px;
+      --frost-mask: linear-gradient(to bottom, transparent, black 72px);
+      background: linear-gradient(to bottom, transparent, var(--glass-veil) 96px);
+      -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
+      -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
+    }
+    :root[data-glass='on'] .bottom::after {
+      top: 30%;
+      --frost-mask: linear-gradient(to bottom, transparent, black 56px);
+      -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
+      -webkit-backdrop-filter: blur(36px) saturate(1.4); backdrop-filter: blur(36px) saturate(1.4);
+    }
+    :root[data-glass='on'] .dock-pill {
+      background: color-mix(in srgb, var(--dock-thumb) var(--pill-fill, 80%), transparent); /* flat: no gradient (owner) */
+      -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+    }
     /* Plain frost until the drawn glass has its first frame, or where the GPU can't draw it. */
-    :root[data-glass='on'] :is(.dock, .composer, .quick-menu):not([data-lg-shown]) {
+    :root[data-glass='on'] :is(.composer, .quick-menu):not([data-lg-shown]) {
       background: color-mix(in srgb, var(--surface) 76%, transparent);
       -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
     }
-    :root[data-glass='on'] .dock-pill { background: color-mix(in srgb, var(--dock-thumb) 80%, transparent); }
-    :root[data-glass='on'] :is(.dock, .composer, .quick-menu)[data-lg-shown] { background: none; box-shadow: none; }
-    /* Drawn glass has its own lens, which magnifies: the pill and the icons' own growth would double it. */
-    :root[data-glass='on'] .dock[data-lg-shown] .dock-pill { visibility: hidden; }
-    :root[data-glass='on'] .dock[data-lg-shown] .dock-icon { animation: none; transform: none; transition: none; }
-    :root[data-glass='on'] .dock[data-lg-shown] button::before { display: none; }
+    :root[data-glass='on'] :is(.composer, .quick-menu)[data-lg-shown] { background: none; box-shadow: none; }
+    /* With drawn glass, a press lifts a lens over the highlight (useDockLens.ts). It sets the highlight's place
+       and size, so the stylesheet's own growing and following stand aside. */
+    .dock[data-lens='on'] .dock-thumb { transform: translateX(var(--pill-x, 0px)); transition: none; }
+    .dock[data-lens='on'] .dock-pill { transform: scale(var(--pill-size, 1)); transition: none;
+      box-shadow: 0 0 8px 13px color-mix(in srgb, var(--canvas) var(--pill-halo, 0%), transparent); } /* hides page text under the lens's rim */
+    .dock[data-lens='on'] .dock-icon { animation: none; transform: none; transition: none; }
   }
 }
 

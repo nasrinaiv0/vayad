@@ -124,7 +124,7 @@ const ICONS: Record<Tab, () => ReactNode> = {
 export function Dock({active, onSelect}: {active: Tab; onSelect: (tab: Tab) => void}) {
   // Tapping the current destination again replays only its glyph, keeping the button focused.
   const [replay, setReplay] = useState(0);
-  // One piece of glass: the bar over the page, with the lens that marks the current tab and magnifies a held one.
+  // At rest the dock is ordinary elements. A press lifts a glass lens that magnifies the icon under the finger.
   const lens = useDockLens(TABS.indexOf(active));
   // Press and slide: the pill grows, follows the finger and selects the tab it is released over.
   const {preview, onPointerDown, onClickCapture} = useDockScrub(TABS.length, index => {
@@ -133,15 +133,16 @@ export function Dock({active, onSelect}: {active: Tab; onSelect: (tab: Tab) => v
     if (tab === active) setReplay(value => value + 1);
     onSelect(tab);
   }, lens);
-  return <nav className="dock" aria-label="Primary" ref={lens.ref} onPointerDown={onPointerDown} onClickCapture={onClickCapture}
+  return <nav className="dock" aria-label="Primary" onPointerDown={onPointerDown} onClickCapture={onClickCapture}
     style={{'--index': TABS.indexOf(active), '--tabs': TABS.length} as CSSProperties}>
-    <span className="dock-thumb" aria-hidden="true" data-lg-ignore=""><span className="dock-pill"/></span>
+    <span className="dock-thumb" aria-hidden="true"><span className="dock-pill"/></span>
     {TABS.map((tab, index) => <button type="button" key={tab} aria-label={tab} title={tab} aria-current={active === tab ? 'page' : undefined}
       className={preview === index ? 'is-preview' : undefined} onClick={() => {
         if (active === tab) setReplay(value => value + 1);
         onSelect(tab);
       }}>
-      <span className="dock-icon" key={active === tab ? replay : 0}>{ICONS[tab]()}</span>
+      <span className="dock-icon" data-lg-ignore="" key={active === tab ? replay : 0}>{ICONS[tab]()}</span>
     </button>)}
+    <span className="dock-lens" aria-hidden="true" ref={lens.ref}>{TABS.map(tab => <span key={tab}>{ICONS[tab]()}</span>)}</span>
   </nav>;
 }

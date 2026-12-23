@@ -36,7 +36,7 @@ test('the dock, composer and menu are drawn as glass under ordinary, readable co
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/#invoices');
   expect(await backdrop(page, '.composer')).toBe('blur(18px) saturate(1.4)');  // frost until the first frame
-  for (const part of ['.dock', '.composer']) await drawn(page, part);
+  for (const part of ['.dock-lens', '.composer']) await drawn(page, part);
   expect(await backdrop(page, '.composer')).toBe('none');
   await page.getByRole('button', {name: 'Create', exact: true}).click();
   await drawn(page, '.quick-menu');
@@ -88,19 +88,17 @@ test('the plain bar and its icons stay until the drawn glass is on the page', as
     const gaps: string[] = [];
     Object.assign(window, {gaps});
     const look = () => {
-      for (const element of document.querySelectorAll('.dock, .composer')) {
-        const canvas = element.querySelector<HTMLCanvasElement>(':scope > canvas[data-lg-canvas]');
-        if (canvas && (canvas.width !== 300 || canvas.height !== 150)) continue;  // its first picture has arrived
-        const icon = element.querySelector('.dock-icon path');
-        if (getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)') gaps.push(element.className + ' has no surface');
-        if (icon && getComputedStyle(icon).fill === 'rgba(0, 0, 0, 0)') gaps.push('the dock has no icons');
-      }
+      const composer = document.querySelector('.composer'), icon = document.querySelector('.dock-icon path');
+      const canvas = composer?.querySelector<HTMLCanvasElement>(':scope > canvas[data-lg-canvas]');
+      const waiting = !canvas || (canvas.width === 300 && canvas.height === 150);  // until its first picture arrives
+      if (composer && waiting && getComputedStyle(composer).backgroundColor === 'rgba(0, 0, 0, 0)') gaps.push('the composer has no surface');
+      if (icon && getComputedStyle(icon).fill === 'rgba(0, 0, 0, 0)') gaps.push('the dock has no icons');
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
   });
   await page.goto('/#invoices');
-  for (const surface of ['.dock', '.composer']) await drawn(page, surface);
+  for (const surface of ['.dock-lens', '.composer']) await drawn(page, surface);
   expect(await page.evaluate(() => [...new Set((window as unknown as {gaps: string[]}).gaps)])).toEqual([]);
 });
 
@@ -110,7 +108,7 @@ test('without a graphics chip the page keeps its plain frost and loads no glass 
   await transparency(page, 'no-preference');
   await page.goto('/#invoices');
   await page.locator('.row-item').first().waitFor();
-  await expect.poll(() => backdrop(page, '.dock')).toBe('blur(18px) saturate(1.4)');
+  await expect.poll(() => backdrop(page, '.composer')).toBe('blur(18px) saturate(1.4)');
   await expect(page.locator('canvas[data-lg-canvas]')).toHaveCount(0);
   expect(engine).toEqual([]);
 });
