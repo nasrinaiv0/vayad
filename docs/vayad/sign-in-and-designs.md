@@ -24,7 +24,7 @@ The passwordless onboarding build is deployed from `claude/onboarding-premium-te
 ### OpenRouter (Vercel project → Environment Variables, Production and Preview, server-side only)
 - `VAYAD_OPENROUTER_API_KEY`: a key created for Vayad with a monthly credit limit set in OpenRouter.
 - `VAYAD_OPENROUTER_MODELS` optionally sets up to three comma-separated OpenRouter slugs. Defaults are Sonnet 5.5 followed by GPT-4o. Every request requires zero retention and denies provider data collection. If no matching endpoint responds, Vayad uses the built-in collection.
-- `VAYAD_BACKGROUND_GENERATION_ENABLED=1` turns on page backgrounds, which are billed per image. `VAYAD_OPENROUTER_IMAGE_MODEL` picks one of the approved models in `design_backgrounds.py`. Backgrounds also need `VAYAD_DESIGN_GENERATION_ENABLED=1`, the key and a Premium plan, and share the hourly design allowance.
+- `VAYAD_BACKGROUND_GENERATION_ENABLED=1` turns on page backgrounds, which are billed per image. `VAYAD_OPENROUTER_IMAGE_MODEL` picks one of the approved models in `design_backgrounds.py`. Backgrounds also need `VAYAD_DESIGN_GENERATION_ENABLED=1`, the key and a Premium plan, and count against the same OpenRouter limits.
 - This backend candidate also requires verified account identity, and a scoped quota database login. Vayad sets no request limit of its own: the limits on the OpenRouter key apply. Guests and requests without an approved reservation receive the built-in collection. See [the release record](codex-readiness.md) for activation and the remaining UI integration.
 
 ## Verification (this branch)

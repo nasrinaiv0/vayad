@@ -20,7 +20,9 @@
 
 **23 December 2026 — #50 released, AI design and help on.** With the owner's approval, Claude Code merged #50 as `079e650`, applied `20261223090000_provider_ai_limits.sql` to the live database and deployed `main` as `dpl_7FQvQKYugeeea52ox2vXdX2Jyewi`. The live structure matched a rehearsed build (709 of 709 items) and the counts of drafts, clients, users and access records did not change. The home page, policies, health, capabilities and settings status returned 200 at that revision, and the terms, privacy and retention pages show no postal address. `dpl_BrosWeETfhfVnrrvGevZZ24AY89U` is the previous deployment, but it still shows the address. No signed-in journey was tested.
 
-The certificate fix works: the server now reaches the database. The database pooler then refused it with `password authentication failed for user "vayad_design_api"`, because the password in `VAYAD_DESIGN_QUOTA_DATABASE_URL` did not match the login. With the owner's approval, Claude Code replaced that password in the database and in Vercel and redeployed the same commit as `dpl_CR2R6V9Wbc73tQNo6pmoSBrfZpr3`. `/api/v1/capabilities` then returned `ai_assistant` and `ai_designs_configured` as true. No paid AI request has been made, so the OpenRouter key and model are untested. AI backgrounds stay off. The two other database URLs saved around the same time, for repeating drafts and collection, have not been tested and may need the same.
+The certificate fix works: the server now reaches the database. The database pooler then refused it with `password authentication failed for user "vayad_design_api"`, because the password in `VAYAD_DESIGN_QUOTA_DATABASE_URL` did not match the login. With the owner's approval, Claude Code replaced that password in the database and in Vercel and redeployed the same commit as `dpl_CR2R6V9Wbc73tQNo6pmoSBrfZpr3`. `/api/v1/capabilities` then returned `ai_assistant` and `ai_designs_configured` as true. No paid AI request has been made, so the OpenRouter key and models are untested.
+
+The owner then asked for an image model. Production now has `VAYAD_OPENROUTER_IMAGE_MODEL=google/gemini-3.1-flash-lite-image` and `VAYAD_BACKGROUND_GENERATION_ENABLED=1`, and the `backgrounds` switch is on in the live database (set directly, so the console history has no line for it). OpenRouter listed no model with PDF output on this date, so the PDF exporter stays Vayad's own and needs no setting. The two other database URLs saved around the same time, for repeating drafts and collection, have not been tested and may need the same.
 
 **23 December 2026 — #46 merged** as `f658b6b` after both Apple jobs passed. Its one failing check was the Pillow audit (CVE-2026-137940). No deployment started.
 
@@ -50,7 +52,7 @@ Executed by Claude Code. The owner decided that Vayad's AI is mainly for buildin
 - **PDF.** OpenRouter accepts PDFs as input and does not make them, so Vayad draws the PDF itself. `design_pdf.py` prints the same artwork, palette, background and totals as the page on screen, on as many pages as the draft needs. **Download draft PDF** now covers custom designs on the web and Android.
 - **Policies.** Version `2026-12-23.2` has no postal address: the owner does not publish a physical address, so do not add one. Contact is by email. Version `2026-12-23.1` removed the "Draft for review" label by owner decision and describes the new AI use. See [legal readiness](legal-readiness.md).
 
-Not live: `VAYAD_BACKGROUND_GENERATION_ENABLED` is unset and nothing is deployed. No request has been made to OpenRouter's image service. Tests use stand-ins, so real output quality is unknown until the owner approves a paid trial.
+Turned on for the live site on 23 December 2026 at the owner's request. No request has been made to OpenRouter's image service yet. Tests use stand-ins, so real output quality is unknown until the first paid image.
 
 ## 22 December 2026 — Separate Macs for iPhone and iPad checks
 
