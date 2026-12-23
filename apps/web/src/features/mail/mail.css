@@ -33,7 +33,7 @@
 /* ---- Provider list and provider page (list → detail, like the app's plugin screens) ---------- */
 .mail-tile { width: 32px; height: 32px; padding: 5px; border-radius: 9px; background: var(--surface-2); box-sizing: border-box; }
 /* Company logos keep their own colours, so they sit on white in both themes. */
-.mail-mark:has(.channel-mark):is(.mail-tile, .mail-connect *) { background: #fff; }
+.mail-mark:has(.channel-mark):is(.mail-tile, .mail-hero-mark, .mail-connect *) { background: #fff; }
 .mail-list .grouped-row, .mail-accounts .grouped-row { grid-template-columns: 32px minmax(0, 1fr) auto; min-height: 60px; }
 .mail-page { display: grid; gap: var(--space-5, 20px); }
 .mail-hero { display: grid; justify-items: start; gap: 4px; padding: 20px; }

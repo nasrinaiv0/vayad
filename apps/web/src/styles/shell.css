@@ -78,7 +78,7 @@
   --bottom-width: min(100%, 460px);
   position: relative; isolation: isolate; background: var(--canvas); min-width: 0;
   display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px;
-  padding: 6px max(12px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  padding: 6px max(12px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 /* The controls always own their row, even when the keyboard shortens the viewport. */
 :root[data-keyboard='open'] .bottom { padding-block-end: 6px; }
