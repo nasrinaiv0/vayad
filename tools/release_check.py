@@ -14,8 +14,9 @@ DISABLED = (
     "issuance", "payments_live", "email_live", "demo_fixtures", "voice_input", "document_scan",
     "premium_designs", "complete_drafts_configured", "draft_privacy_configured",
     "personal_summary_configured", "group_collection_sandbox_configured", "payment_portal_sandbox",
-    "mail_connections_configured",
+    "mail_connections_configured", "ai_backgrounds_configured",
 )
+AI_FEATURES = {"designs", "help", "backgrounds"}
 
 
 class Blocked(Exception):
@@ -99,12 +100,18 @@ def check_status(data):
         raise Blocked("Health mismatch")
     caps = data["capabilities"]
     settings = data["settings/status"]
-    if not isinstance(settings, dict) or set(settings) != {"capabilities", "automation_mode", "providers"}:
+    if not isinstance(settings, dict) or set(settings) != {"capabilities", "ai_setup", "automation_mode", "providers"}:
         raise Blocked("Unexpected settings response")
+    # Setup is what the server can run. The owner's switches decide what does, so only paid backgrounds are pinned.
+    setup = settings["ai_setup"]
+    if (not isinstance(setup, dict) or set(setup) != AI_FEATURES or setup["backgrounds"] is not False
+            or any(not isinstance(value, bool) for value in setup.values())):
+        raise Blocked("Unexpected AI setup")
     for current in (caps, settings["capabilities"]):
         if (not isinstance(current, dict) or current.get("mode") != "draft-only" or current.get("verified_identity") is not True
                 or current.get("ai_assistant") is not True
-                or set(current) != {"mode", "verified_identity", "ai_assistant", *DISABLED}
+                or set(current) != {"mode", "verified_identity", "ai_assistant", "ai_designs_configured", *DISABLED}
+                or not isinstance(current["ai_designs_configured"], bool)
                 or any(current[key] is not False for key in DISABLED)):
             raise Blocked("Unexpected draft release capabilities")
     providers = settings["providers"]

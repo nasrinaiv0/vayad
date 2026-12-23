@@ -16,11 +16,13 @@ class ReleaseChecks(unittest.TestCase):
                          voice_input=False, document_scan=False, premium_designs=False,
                          complete_drafts_configured=False, draft_privacy_configured=False,
                          personal_summary_configured=False, group_collection_sandbox_configured=False,
-                         payment_portal_sandbox=False, mail_connections_configured=False)
+                         payment_portal_sandbox=False, mail_connections_configured=False,
+                         ai_designs_configured=True, ai_backgrounds_configured=False)
         self.data = {
             "health": dict(status="ok", mode="draft-only"),
             "capabilities": self.caps,
             "settings/status": dict(capabilities=self.caps.copy(), automation_mode="preview-only",
+                                    ai_setup=dict(designs=True, help=True, backgrounds=False),
                                     providers=[dict(id=name, connection_available=False,
                                                     kind="email" if name in ("gmail","outlook") else "payment")
                                                for name in ("gmail","outlook","maya","paymongo")]),
@@ -42,6 +44,12 @@ class ReleaseChecks(unittest.TestCase):
         self.data["settings/status"]["capabilities"]["ai_assistant"] = False
         with self.assertRaises(Blocked):
             check_status(self.data)
+
+    def test_reject_unexpected_ai_setup(self):
+        for setup in (None, {}, dict(designs=True, help=True, backgrounds=True), dict(designs=1, help=True, backgrounds=False)):
+            self.data["settings/status"]["ai_setup"] = setup
+            with self.assertRaises(Blocked):
+                check_status(self.data)
 
     def test_no_alias_or_external_preview(self):
         for value in ("vayad.nasrinai.com", PREVIEW+".invalid", "user@"+PREVIEW,
