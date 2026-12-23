@@ -2307,10 +2307,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-23.1
+             * @default 2026-12-23.2
              * @constant
              */
-            version: "2026-12-23.1";
+            version: "2026-12-23.2";
         };
         /** PolicySection */
         PolicySection: {

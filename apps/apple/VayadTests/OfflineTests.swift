@@ -14,7 +14,7 @@ final class OfflineTests: XCTestCase {
                 XCTAssertEqual(page.version, pages["privacy-policy"]?.version)
                 XCTAssertTrue(body.contains("Nasrin Abubakar"))
                 XCTAssertTrue(body.contains("dpo@nasrinai.com"))
-                XCTAssertTrue(body.contains("142 Pag-asa Village"))
+                XCTAssertFalse(body.contains("Postal contact"))
                 XCTAssertTrue(body.contains("support@nasrinai.com"))
             }
         }

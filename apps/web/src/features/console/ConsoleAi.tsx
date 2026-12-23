@@ -34,6 +34,9 @@ function DailyLimit({ai, busy, save}: {ai: AiState; busy: boolean; save: Save}) 
   const [value, setValue] = useState(ai.daily_limit === null ? '' : String(ai.daily_limit));
   const limit = /^\d{1,4}$/.test(value) ? Number(value) : 0;
   const valid = limit >= 1 && limit <= MAX_LIMIT;
+  const hint = value !== '' && !valid ? `Choose a number from 1 to ${MAX_LIMIT}.`
+    : ai.daily_limit === null ? 'AI stays off until you save a limit.'
+    : `${ai.used} used in the last 24 hours, by everyone together.`;
   return <form className="card panel-card" onSubmit={event => {
     event.preventDefault();
     if (valid) void save({type: 'limit', limit}, `Daily limit set to ${limit}.`);
@@ -42,6 +45,6 @@ function DailyLimit({ai, busy, save}: {ai: AiState; busy: boolean; save: Save}) 
       <span className="console-limit"><input inputMode="numeric" value={value} maxLength={4} aria-describedby="console-limit-hint"
         aria-invalid={value !== '' && !valid} onChange={event => setValue(event.target.value)}/>
       <button type="submit" className="button secondary" disabled={busy || !valid || limit === ai.daily_limit}>Save limit</button></span></label>
-    <p id="console-limit-hint" className="fine-print">{valid || value === '' ? `${ai.used} used in the last 24 hours, by everyone together.` : `Choose a number from 1 to ${MAX_LIMIT}.`}</p>
+    <p id="console-limit-hint" className="fine-print">{hint}</p>
   </form>;
 }

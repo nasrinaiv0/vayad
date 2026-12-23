@@ -35,7 +35,7 @@ def test_market_review_and_policy_drafts_do_not_enable_regulated_actions() -> No
         response = client.get(f"/api/v1/settings/policies/{key}")
         assert response.status_code == 200
         policy = response.json()
-        assert policy["status"] == "published" and policy["version"] == "2026-12-23.1"
+        assert policy["status"] == "published" and policy["version"] == "2026-12-23.2"
         assert all(section["body"] for section in policy["sections"])
     assert client.get("/api/v1/settings/policies/unsupported").status_code == 422
 
@@ -104,9 +104,9 @@ def test_public_operator_and_privacy_channels_are_present_in_every_policy() -> N
     client = TestClient(app, base_url="http://localhost")
     for document in ("terms-of-service", "privacy-policy", "retention"):
         notice = client.get(f"/api/v1/settings/policies/{document}").json()
-        assert notice["version"] == "2026-12-23.1" and notice["status"] == "published"
+        assert notice["version"] == "2026-12-23.2" and notice["status"] == "published"
         text = "\n".join(section["body"] for section in notice["sections"])
-        for contact in ("NasrinAI", "support@nasrinai.com", "Nasrin Abubakar", "dpo@nasrinai.com",
-                        "142 Pag-asa Village, Matina Aplaya, Davao City, Davao del Sur, 8000, Philippines"):
+        for contact in ("NasrinAI", "support@nasrinai.com", "Nasrin Abubakar", "dpo@nasrinai.com"):
             assert contact in text
+        assert "postal contact" not in text.lower(), "The owner does not publish a physical address"
         assert "MOVO" not in text.upper()

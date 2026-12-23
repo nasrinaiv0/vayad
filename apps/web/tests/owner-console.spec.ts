@@ -14,7 +14,7 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
   const calls: Call[] = [];
   const store = {
     accounts: {total: 2, rows: [{...customer}, {...customer, id: identity(1), email: 'person1@example.test', owner: true, until: '2099-12-23T00:00:00Z', last_seen: '2026-12-23T00:00:00Z'}]},
-    requests: [{...request}], ai: {designs: true, help: true, backgrounds: false, daily_limit: 100, used: 4}, history: [] as object[],
+    requests: [{...request}], ai: {designs: true, help: true, backgrounds: false, daily_limit: null as number | null, used: 4}, history: [] as object[],
   };
   const fail = {code: ''};
   const session = await prepare(page);
@@ -38,6 +38,7 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
       store.history = [{id: 1, at: '2026-12-23T04:00:00Z', action: 'access_given', detail: '2099-01-23', email: customer.email}];
     }
     if (name === 'console_set_ai') store.ai = {...store.ai, [String(body.p_feature)]: body.p_on};
+    if (name === 'console_set_ai_limit') store.ai = {...store.ai, daily_limit: Number(body.p_limit)};
     if (name === 'console_move_request') store.requests = store.requests.map(item => ({...item, status: String(body.p_to), open: body.p_to === 'in_review'}));
     return route.fulfill({json: null});
   });
@@ -103,11 +104,13 @@ test('paid backgrounds need a confirmation, and the daily limit stays in range',
   await expect(page.getByRole('switch', {name: 'AI page backgrounds'})).toBeChecked();
   await expect(page.getByText('On, but not set up on the server yet').first()).toBeVisible();
   const limit = page.getByLabel('AI requests allowed in 24 hours');
+  await expect(page.getByText('AI stays off until you save a limit.')).toBeVisible();
   await limit.fill('2000');
   await expect(page.getByRole('button', {name: 'Save limit'})).toBeDisabled();
   await limit.fill('50');
   await page.getByRole('button', {name: 'Save limit'}).click();
   await expect(page.getByText('Daily limit set to 50.')).toBeVisible();
+  await expect(page.getByText('4 used in the last 24 hours, by everyone together.')).toBeVisible();
   expect(calls.filter(call => call.name.startsWith('console_set')).map(call => call.body)).toEqual([
     {p_feature: 'backgrounds', p_on: true}, {p_limit: 50}]);
 });

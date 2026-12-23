@@ -688,7 +688,7 @@ Independent review identified a stale guest write after clearing. Reproduced imm
 
 ## 20 December 2026 — Vayad notices and Help Center
 
-Owner confirmed the same officer, DPO mailbox and postal contact as the supplied NasrinAI reference. Use Nasrin Abubakar, dpo@nasrinai.com and the Davao City address alongside support@nasrinai.com. Share version 2026-12-20-review.7 across the policy API, the web reader and five static pages. Rework help, colored tabs, numbered sections, narrow layouts, return navigation, large text and keyboard index. Bundled legal text can be read without a policy API request. Guest region controls do not query the account service. The policies remain review drafts.
+Owner confirmed the same officer and DPO mailbox as the supplied NasrinAI reference. Use Nasrin Abubakar and dpo@nasrinai.com alongside support@nasrinai.com. The postal contact added here was removed on 23 December 2026: the owner does not publish a physical address. Share version 2026-12-20-review.7 across the policy API, the web reader and five static pages. Rework help, colored tabs, numbered sections, narrow layouts, return navigation, large text and keyboard index. Bundled legal text can be read without a policy API request. Guest region controls do not query the account service. The policies remain review drafts.
 
 ## 20 December 2026 — Local storage recovery and motion checks
 

@@ -4053,8 +4053,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-23.1",
-            "default": "2026-12-23.1",
+            "const": "2026-12-23.2",
+            "default": "2026-12-23.2",
             "title": "Version",
             "type": "string"
           }

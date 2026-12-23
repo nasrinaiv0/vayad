@@ -29,7 +29,8 @@ for(const colorScheme of ['light','dark'] as const) {
     await page.route('**/api/v1/settings/policies/**',route=>route.abort());
     await page.goto('/#signin');
     await page.getByRole('button',{name:'Privacy Policy',exact:true}).click();
-    await expect(page.locator('.policy-reader')).toContainText('142 Pag-asa Village');
+    await expect(page.locator('.policy-reader')).toContainText('dpo@nasrinai.com');
+    await expect(page.locator('.policy-reader')).not.toContainText('Postal contact');
     await expect(page.locator('.policy-reader .reader-number').first()).toHaveText('1.');
     expect(await noHorizontalOverflow(page)).toBe(true);
     await page.getByRole('button',{name:'Retention',exact:true}).click();
