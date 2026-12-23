@@ -144,9 +144,23 @@ Verify the requester, retention and legal holds with the assigned operator.
 Resolve workspaces that would lose their owner and route retained financial
 approvals to qualified review. After authorizing the individual request,
 revoke sessions and verify the preflight reports zero active sessions.
+Before removing the Auth identity, disconnect Sign in with Apple:
+`uv run --locked python -m tools.disconnect_apple REQUEST_ID`. It uses the
+privacy reviewer role, asks Apple to revoke access and then erases the stored
+token. Run it again after any failure. If nothing is stored, the person removes
+Vayad in their Apple Account settings.
 Perform the reviewed Auth operation separately. The request can become
 `completed` only after its Auth identity has been removed. Confirm retained
 records, Auth, provider revocations and the approved communication channel.
+
+Apple disconnection stays off until all of these are in place: the reviewed
+[grant SQL](../../supabase/proposals/apple-deletion-grant.sql), the draft
+connection above, and the server secrets `VAYAD_APPLE_TEAM_ID`,
+`VAYAD_APPLE_KEY_ID`, `VAYAD_APPLE_PRIVATE_KEY` (the Sign in with Apple key) and
+`VAYAD_APPLE_GRANT_KEY` (32 random bytes, base64url). The disconnect command also
+needs `VAYAD_PRIVACY_DATABASE_URL`, for a login that can assume only
+`vayad_privacy_reviewer`. Keep it off the web server. Losing the grant key makes
+stored tokens unreadable, so finish open deletions before replacing it.
 
 ### Personal Home summary ★
 

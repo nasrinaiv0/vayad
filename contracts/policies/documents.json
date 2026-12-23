@@ -1,7 +1,7 @@
 {
     "terms-of-service": {
         "title": "Terms of Service",
-        "version": "2026-12-22-review.9",
+        "version": "2026-12-22-review.10",
         "status": "review-draft",
         "sections": [
             {
@@ -88,7 +88,7 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-22-review.9",
+        "version": "2026-12-22-review.10",
         "status": "review-draft",
         "sections": [
             {
@@ -109,7 +109,7 @@
             },
             {
                 "heading": "Hosting and identity providers",
-                "body": "Vayad uses Vercel to host the app and API and Supabase for authentication and cloud data services. Our API runs in the United States. Our database is hosted in Singapore. This means your information can be processed outside your country.\n\nYou can sign in with an email code. Some apps also offer Apple or Google. If you choose one, it returns your email address, an account identifier and, if you allow it, your name. Vayad uses request identifiers, operation names, status and duration to investigate reliability and security problems.\n\nResend delivers our account emails, such as sign-in codes, so it receives your email address and the message. Google Workspace hosts our support and privacy mailboxes."
+                "body": "Vayad uses Vercel to host the app and API and Supabase for authentication and cloud data services. Our API runs in the United States. Our database is hosted in Sydney, Australia. This means your information can be processed outside your country.\n\nYou can sign in with an email code. Some apps also offer Apple or Google. If you choose one, it returns your email address, an account identifier and, if you allow it, your name. Vayad uses request identifiers, operation names, status and duration to investigate reliability and security problems.\n\nResend delivers our account emails, such as sign-in codes, so it receives your email address and the message. Google Workspace hosts our support and privacy mailboxes."
             },
             {
                 "heading": "Storage and sign-in protection",
@@ -179,7 +179,7 @@
     },
     "retention": {
         "title": "Data retention policy",
-        "version": "2026-12-22-review.9",
+        "version": "2026-12-22-review.10",
         "status": "review-draft",
         "sections": [
             {
@@ -245,7 +245,7 @@
             },
             {
                 "heading": "Delete only some data",
-                "body": "You can edit a saved client but cannot delete it in the app yet. To request removal of specific data while keeping your account, open Privacy & security and choose Erase or block my data where available. You can also contact support. Describe the category to remove without sending sensitive content."
+                "body": "On the web and Android, open a saved client and choose Delete client. To request removal of specific data while keeping your account, open Privacy & security and choose Erase or block my data where available. You can also contact support. Describe the category to remove without sending sensitive content."
             },
             {
                 "heading": "Previous local data and downloads",

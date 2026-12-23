@@ -68,6 +68,48 @@ class NativeReleaseTests(unittest.TestCase):
         self.assertNotEqual(missing.returncode, 0)
         self.assertIn("No available iPad simulator for iOS 27.2", missing.stderr)
 
+    def test_a_stalled_simulator_restarts_once_and_other_failures_stop_the_check(self):
+        path = APPS / "apple/scripts/boot_simulator.py"
+        spec = importlib.util.spec_from_file_location("boot_simulator", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        stall = subprocess.TimeoutExpired("simctl", 1)
+        broken = subprocess.CalledProcessError(1, "simctl")
+
+        def attempt(*results):
+            calls, answers = [], iter(results)
+
+            def runner(command, timeout):
+                self.assertGreater(timeout, 0)
+                calls.append(command[2])
+                answer = next(answers)
+                if answer is not None:
+                    raise answer
+            with redirect_stdout(StringIO()):
+                try:
+                    module.boot("phone", runner)
+                except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
+                    return calls, error
+            return calls, None
+
+        self.assertEqual(attempt(None), (["bootstatus"], None))
+        self.assertEqual(attempt(stall, None, None), (["bootstatus", "shutdown", "bootstatus"], None))
+        self.assertEqual(attempt(stall, None, stall), (["bootstatus", "shutdown", "bootstatus"], stall))
+        self.assertEqual(attempt(broken), (["bootstatus"], broken))
+        self.assertEqual(attempt(stall, broken), (["bootstatus", "shutdown"], broken))
+
+    def test_each_apple_device_family_is_tested_on_its_own_mac(self):
+        workflow = (APPS.parent / ".github/workflows/mobile-verification.yml").read_text()
+        self.assertIn("device: [iPhone, iPad]", workflow)
+        self.assertIn('verify-simulators.sh "$DEVICE"', workflow)
+        # The manual Codemagic build still covers both families in one run.
+        script = (APPS / "apple/scripts/verify-simulators.sh").read_text()
+        self.assertIn("families=(iPhone iPad)", script)
+        wrong = subprocess.run(["bash", "-c", "xcrun() { echo 27.2; }; export -f xcrun; bash \"$0\" Watch",
+                                str(APPS / "apple/scripts/verify-simulators.sh")], capture_output=True, text=True, check=False)
+        self.assertEqual(wrong.returncode, 2)
+        self.assertIn("Unknown device family: Watch", wrong.stderr)
+
     def test_android_packaging(self):
         root = APPS / "android"
         config = json.loads((root / "capacitor.config.json").read_text())

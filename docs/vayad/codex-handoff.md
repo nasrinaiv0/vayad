@@ -2,7 +2,27 @@
 
 **22 December 2026 — owner decision.** A second reviewer is no longer required. Entries below that wait for independent review do not block a merge or release. See [AGENTS.md](../../AGENTS.md).
 
-**22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off.
+**22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off. #45 merged as `ead2519` with #44 inside it, after WebKit and the full Apple job passed. Its one failing check was the Pillow audit (CVE-2026-137940). No deployment started.
+
+**22 December 2026 — live database, read only.** The Vayad project is in `ap-southeast-2` (Sydney, Australia), not Singapore, so the Privacy Policy now says Sydney. The live schema was at migration 019 and matched the repository exactly.
+
+**22 December 2026 — live update, part 1.** With the owner's approval, Claude Code saved a private copy of the Vayad tables in schema `vayad_backup_20261222`, then applied 10 migrations, `202612090020` to `20261214043850`. The recorded SQL is byte-identical to `main`, and the live structure matches the rehearsal (625 of 625 items). No rows were lost. `20261214043845` paused one repeating rule, as designed, because its source is an older partial draft. The copy holds personal data: remove it, with the owner's approval, once the update has settled, and before any account deletion is completed. It does not protect against losing the project.
+
+**Still to apply.** The 11 later migrations on `main` wait for an owner decision, because `20261215033100_subscription_access.sql` blocks reading and saving for anyone without a subscription record and creates none.
+
+## 22 December 2026 — Separate Macs for iPhone and iPad checks
+
+Executed by Claude Code, following Movo's `ios-build.yml`. The `apple` job now runs once per device family on a fresh `xcode-27` Mac, so the check names are `apple (iPhone)` and `apple (iPad)`. The iPhone job also compiles the Mac app. `boot_simulator.py` limits the simulator start to 450 seconds and restarts it once after a stall. Tests never retry. A newer commit cancels the older run. Codemagic still tests both families in one build. Movo's manual and push triggers and ad hoc signing were not copied: Vayad's safety test forbids those triggers, and Vayad keeps its sign-in in memory. The first hosted run is still outstanding.
+
+## 22 December 2026 — Disconnecting Apple on account deletion
+
+Executed by Claude Code. `POST /api/v1/account/deletion/apple` takes the deletion request ID and Apple's one-time code, exchanges the code and stores the refresh token encrypted for that request. `supabase/proposals/apple-deletion-grant.sql` accepts only the account's own Apple identity, erases the token on cancellation, and blocks completion while a token remains. `tools/disconnect_apple.py` revokes it during a reviewed deletion.
+
+Not live: no Apple key is set, the SQL is not applied to any hosted database, and no request has been made to Apple's real service. Tests use a stand-in for Apple. `AppleDisconnectRow.swift` offers the confirmation on an open deletion request to accounts that use Apple, and shows the manual steps when the route returns 503. The Swift code has not been compiled here; the hosted Apple job must build and test it. No alternative exists yet for people who signed in with Apple but request deletion on the web or Android; they get the manual steps.
+
+## 22 December 2026 — Deleting a saved client
+
+Executed by Claude Code. `ContactDialog.tsx` lets people delete their own contact after one confirmation, on the web and Android. Free contacts leave the device. Premium contacts need migration `20261222211000_personal_contact_deletion.sql`, which allows deletion of a person's own private contacts only. Shared business contacts are refused. Until that migration is applied, the app reports that the contact was not deleted. It has not been applied to any hosted database. The Apple app has no delete action yet.
 
 ## 22 December 2026 — #44, #45 and the legal drafts combined
 
@@ -10,7 +30,7 @@ The owner asked for everything to be merged once implemented and safe. This bran
 
 ## 22 December 2026 — Legal drafts and disclosures
 
-Executed by Claude Code. The public policies are rewritten as version `2026-12-22-review.9` and stay review drafts. [Legal readiness](legal-readiness.md) lists the confirmed facts and who does each remaining item.
+Executed by Claude Code. The public policies are rewritten as version `2026-12-22-review.10` and stay review drafts. [Legal readiness](legal-readiness.md) lists the confirmed facts and who does each remaining item.
 
 - **AI designs need a choice.** Setup sent the design brief without asking, and the generator is on in production. `DesignBrief.use_ai` now defaults to false, and the service never contacts the provider without it. Setup offers **Create with AI** with a short notice when `ai_designs_configured` is true.
 - **Licences.** `tools/make_notices.py` builds `public/third-party-notices.txt`, linked from Help & About. Regenerate it whenever a shipped dependency changes.

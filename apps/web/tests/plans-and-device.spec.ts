@@ -671,3 +671,28 @@ test('inconsistent totals never reach review, even with a successful response',a
   await page.getByRole('button',{name:'Retry',exact:true}).first().click();
   await expect(review).toBeEnabled();
 });
+
+test('a Free account can delete a client saved on this device',async({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#clients');
+  for(const name of ['Client to keep','Client to delete']){
+    await page.getByRole('button',{name:'Add client'}).first().click();
+    await expect(page.getByRole('dialog').getByRole('button',{name:'Delete client'})).toHaveCount(0);
+    await page.getByLabel('Client name').fill(name);
+    await page.getByRole('button',{name:'Save client'}).click();
+    await expect(page.getByRole('button',{name})).toBeVisible();
+  }
+  await page.getByRole('button',{name:'Client to delete'}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'Delete client'}).click();
+  expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+  await dialog.getByRole('button',{name:'Delete client'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button',{name:'Client to delete'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Client to keep'})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Client to keep'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Client to delete'})).toHaveCount(0);
+});

@@ -17,6 +17,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import auth
+from .apple_deletion import router as apple_deletion_router
 from .assistant import configured as assistant_configured
 from .assistant import router as assistant_router
 from .automation import RuleDefinition, example_rule, group_collection_rule
@@ -393,5 +394,6 @@ app.include_router(designs_router)
 app.include_router(assistant_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(settings_policy_router)
 app.include_router(personal_drafts_router)
+app.include_router(apple_deletion_router)
 app.include_router(payment_portal_router)
 app.include_router(mail_connections_router)

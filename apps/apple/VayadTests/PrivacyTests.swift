@@ -50,4 +50,24 @@ final class PrivacyTests: XCTestCase {
         XCTAssertThrowsError(try PrivacyRecord.validate(data, for: .cancel(id), owner: UUID()))
         XCTAssertThrowsError(try PrivacyRecord.validate(data, for: .submit(.deletion), owner: owner))
     }
+
+    func testAppleConfirmationCarriesOnlyTheRequestAndCode() throws {
+        let id = UUID()
+        let body = try AccountService.appleDeletionBody(request: id, code: Data("c0de.value".utf8))
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: body),
+                       ["request_id": id.uuidString.lowercased(), "code": "c0de.value"])
+        for bad in [nil, Data(), Data([0xff]), Data(repeating: 97, count: 2_049)] as [Data?] {
+            XCTAssertThrowsError(try AccountService.appleDeletionBody(request: id, code: bad))
+        }
+    }
+
+    func testAppleIsOfferedOnlyToAccountsThatUseIt() throws {
+        func person(_ metadata: String) throws -> AccountService.Person {
+            try JSONDecoder().decode(AccountService.Person.self, from: Data("{\"id\":\"\(owner)\"\(metadata)}".utf8))
+        }
+        XCTAssertTrue(try person(#","app_metadata":{"provider":"email","providers":["email","apple"]}"#).usesApple)
+        XCTAssertFalse(try person(#","app_metadata":{"providers":["email"]}"#).usesApple)
+        XCTAssertFalse(try person(#","app_metadata":{}"#).usesApple)
+        XCTAssertFalse(try person("").usesApple)
+    }
 }

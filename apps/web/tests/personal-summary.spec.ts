@@ -12,6 +12,9 @@ const summary = {
   ],
 };
 
+// Playwright discards fetched responses when a test ends, so let a running handler finish first.
+test.afterEach(({page}) => page.unrouteAll({behavior: 'wait'}));
+
 async function personalHome(page: Page, reply: (route: Route, period: string) => Promise<void>, enabled = true) {
   await page.addInitScript(owner => sessionStorage.setItem('vayad.onboarding.offered.' + owner, '1'), uid);
   await page.route('**/api/v1/capabilities', async route => {

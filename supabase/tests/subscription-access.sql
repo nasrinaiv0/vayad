@@ -6,8 +6,9 @@ insert into auth.sessions(id,user_id,aal) values
 ('fd000000-0000-4000-8000-000000000001','fc000000-0000-4000-8000-000000000001','aal1'),
 ('fd000000-0000-4000-8000-000000000002','fc000000-0000-4000-8000-000000000002','aal1');
 insert into public.workspace_clients(owner_id,name) values
-('fc000000-0000-4000-8000-000000000001','Personal contact'),
-('fc000000-0000-4000-8000-000000000002','Other contact');
+('fc000000-0000-4000-8000-000000000001','Personal contact');
+insert into public.workspace_clients(id,owner_id,name) values
+('fe000000-0000-4000-8000-000000000002','fc000000-0000-4000-8000-000000000002','Other contact');
 set local role authenticated;
 set local request.jwt.claim.sub='fc000000-0000-4000-8000-000000000001';
 set local request.jwt.claims='{"session_id":"fd000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":false,"aal":"aal1","user_metadata":{"premium":true}}';
@@ -33,8 +34,31 @@ do $$ begin
   if public.verify_workspace_access('personal') is distinct from '["owner",true]'::jsonb
     or (select count(*) from public.workspace_clients) <> 1 then raise exception 'Paid isolation failed'; end if;
   insert into public.workspace_clients(name) values ('My new client');
+  -- People can delete their own personal contacts and nothing else.
+  insert into public.workspace_clients(name) values ('Contact to delete');
+  delete from public.workspace_clients where name = 'Contact to delete';
+  if (select count(*) from public.workspace_clients) <> 2 then raise exception 'Own contact was not deleted'; end if;
+  delete from public.workspace_clients where id = 'fe000000-0000-4000-8000-000000000002';
   insert into public.business_profiles(profile) values ('{"use":"business"}');
   perform vayad_private.create_workspace('My workspace');
+end $$;
+reset role;
+do $$ begin
+  if not exists (select from public.workspace_clients where id = 'fe000000-0000-4000-8000-000000000002') then
+    raise exception 'Deleted another account''s contact'; end if;
+  if has_table_privilege('anon', 'public.workspace_clients', 'delete') then raise exception 'Anonymous delete granted'; end if;
+end $$;
+-- A contact shared with a business stays, even for the person who added it as the owner.
+insert into public.workspace_clients(id,owner_id,workspace_id,name)
+select 'fe000000-0000-4000-8000-000000000003','fc000000-0000-4000-8000-000000000001',id,'Shared contact'
+  from public.workspaces where created_by = 'fc000000-0000-4000-8000-000000000001';
+set local role authenticated;
+do $$ begin
+  if not exists (select from public.workspace_clients where id = 'fe000000-0000-4000-8000-000000000003') then
+    raise exception 'Shared contact fixture is not visible'; end if;
+  delete from public.workspace_clients where id = 'fe000000-0000-4000-8000-000000000003';
+  if not exists (select from public.workspace_clients where id = 'fe000000-0000-4000-8000-000000000003') then
+    raise exception 'A shared business contact was deleted'; end if;
 end $$;
 reset role;
 update vayad_private.subscription_entitlements set revoked_at=now() where owner_id='fc000000-0000-4000-8000-000000000001';

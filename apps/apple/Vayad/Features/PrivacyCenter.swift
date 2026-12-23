@@ -56,6 +56,10 @@ struct PrivacyCenter: View {
                                 Text("\(record.status.title) · \(date.formatted(date: .abbreviated, time: .omitted))")
                                     .font(.footnote).foregroundStyle(.secondary)
                             }
+                            if record.kind == .deletion && record.open && grant.user.usesApple {
+                                AppleDisconnectRow(request: record.id, grant: grant, service: account.service,
+                                                   validSession: { validSession })
+                            }
                             if record.status == .received {
                                 Button("Cancel request") {
                                     proposal = .cancel(record.id)
