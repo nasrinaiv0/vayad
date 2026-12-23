@@ -46,4 +46,4 @@ export const graphicsChip = (page: Page) => page.addInitScript(() => {
   WebGL2RenderingContext.prototype.getParameter = function (name) { return name === 0x9246 ? 'Graphics chip' : get.call(this, name); };
 });
 export const drawn = (page: Page, selector: string) =>
-  expect(page.locator(selector)).toHaveAttribute('data-lg-entered', /.*/, {timeout: 25_000});
+  expect(page.locator(selector)).toHaveAttribute('data-lg-shown', /.*/, {timeout: 25_000});

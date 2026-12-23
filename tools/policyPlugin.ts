@@ -21,7 +21,11 @@ type Swap = readonly [from: string, to: string];
 const STYLES: readonly Swap[] = [[
   'let n = e.createElement("style");\n\tn.setAttribute("data-lg-styles", ""), n.textContent = c, d(e, "liquid-glass") ? t.append(n) : t.prepend(n);',
   'let n = new CSSStyleSheet();\n\tn.replaceSync(c), e.adoptedStyleSheets = [...e.adoptedStyleSheets, n];',
-]];
+],
+// Hide the real icons only once their drawn copies are on the page (see markShown in components/ui/glass.ts).
+['[data-lg-labels],[data-lg-labels] *{color', '[data-lg-shown][data-lg-labels],[data-lg-shown][data-lg-labels] *{color'],
+['[data-lg-labels] svg,[data-lg-labels] svg *{', '[data-lg-shown][data-lg-labels] svg,[data-lg-shown][data-lg-labels] svg *{'],
+['[data-lg-labels] :is(img,picture,video){', '[data-lg-shown][data-lg-labels] :is(img,picture,video){']];
 const ICONS: readonly Swap[] = [
   ['let a = e === 0 ? "" : n.getAttribute("style") ?? "";\n\t\ta && !a.trimEnd().endsWith(";") && (a += ";");', 'r.removeAttribute("style");'],
   ['t && (a += `${e}:${t};`);', 't && r.setAttribute(e, t);'],

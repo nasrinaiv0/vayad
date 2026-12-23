@@ -16,11 +16,36 @@ interface Surface {options: SurfaceOptions; attach: GlassAttachment | undefined;
 const surfaces = new Map<HTMLElement, Surface>();
 let drawing: {engine: Engine; scene: GlassScene} | null = null;
 
+/**
+ * Marks `element` with `data-lg-shown` once the glass is really on the page. The package's own mark comes from its
+ * worker, a few frames before the browser shows the picture, and hiding the plain bar then would leave a gap.
+ * A canvas drawn elsewhere takes the size of its picture (300 by 150 until then) when that picture arrives.
+ */
+function markShown(element: HTMLElement): () => void {
+  let frame = 0, waited = 0;
+  const look = () => {
+    const own = element.querySelector(':scope > canvas[data-lg-canvas]') ?? element.previousElementSibling;
+    const canvas = own instanceof HTMLCanvasElement ? own : null;
+    const arrived = !canvas || canvas.width !== 300 || canvas.height !== 150;
+    if (arrived || ++waited > MOST_FRAMES) element.setAttribute('data-lg-shown', '');
+    else frame = requestAnimationFrame(look);
+  };
+  const entered = new MutationObserver(() => {
+    if (!element.hasAttribute('data-lg-entered')) return;
+    entered.disconnect();
+    look();
+  });
+  entered.observe(element, {attributeFilter: ['data-lg-entered']});
+  return () => { entered.disconnect(); cancelAnimationFrame(frame); element.removeAttribute('data-lg-shown'); };
+}
+const MOST_FRAMES = 120;
+
 function connect(element: HTMLElement, options: SurfaceOptions, attach: GlassAttachment | undefined) {
   if (!drawing) { surfaces.set(element, {options, attach, remove: null}); return; }
   const handle = drawing.scene.addSurface(element, options);
+  const unmark = markShown(element);
   const detach = attach?.({...drawing, handle, element});
-  surfaces.set(element, {options, attach, remove: () => { detach?.(); handle.remove(); }});
+  surfaces.set(element, {options, attach, remove: () => { detach?.(); unmark(); handle.remove(); }});
 }
 function disconnect(element: HTMLElement) {
   surfaces.get(element)?.remove?.();

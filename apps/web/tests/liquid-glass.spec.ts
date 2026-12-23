@@ -81,6 +81,29 @@ for (const [scheme, page_colour, ink] of [['dark', '#fff', [158, 158, 158]], ['l
   });
 }
 
+test('the plain bar and its icons stay until the drawn glass is on the page', async ({page}) => {
+  test.slow();
+  await graphicsChip(page);
+  await page.addInitScript(() => {
+    const gaps: string[] = [];
+    Object.assign(window, {gaps});
+    const look = () => {
+      for (const element of document.querySelectorAll('.dock, .composer')) {
+        const canvas = element.querySelector<HTMLCanvasElement>(':scope > canvas[data-lg-canvas]');
+        if (canvas && (canvas.width !== 300 || canvas.height !== 150)) continue;  // its first picture has arrived
+        const icon = element.querySelector('.dock-icon path');
+        if (getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)') gaps.push(element.className + ' has no surface');
+        if (icon && getComputedStyle(icon).fill === 'rgba(0, 0, 0, 0)') gaps.push('the dock has no icons');
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto('/#invoices');
+  for (const surface of ['.dock', '.composer']) await drawn(page, surface);
+  expect(await page.evaluate(() => [...new Set((window as unknown as {gaps: string[]}).gaps)])).toEqual([]);
+});
+
 test('without a graphics chip the page keeps its plain frost and loads no glass engine', async ({page}) => {
   const engine: string[] = [];
   page.on('request', request => { if (/liquid-glass/.test(request.url())) engine.push(request.url()); });

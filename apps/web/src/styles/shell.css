@@ -233,16 +233,16 @@
     :root[data-glass='on'] .dock { margin-top: 4px; padding: 2px 6px; border-radius: var(--radius-pill); }
     :root[data-glass='on'] .dock-thumb { inset-inline-start: 6px; width: calc((100% - 12px) / var(--tabs)); }
     /* Plain frost until the drawn glass has its first frame, or where the GPU can't draw it. */
-    :root[data-glass='on'] :is(.dock, .composer, .quick-menu):not([data-lg-entered]) {
+    :root[data-glass='on'] :is(.dock, .composer, .quick-menu):not([data-lg-shown]) {
       background: color-mix(in srgb, var(--surface) 76%, transparent);
       -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
     }
     :root[data-glass='on'] .dock-pill { background: color-mix(in srgb, var(--dock-thumb) 80%, transparent); }
-    :root[data-glass='on'] :is(.dock, .composer, .quick-menu)[data-lg-entered] { background: none; box-shadow: none; }
+    :root[data-glass='on'] :is(.dock, .composer, .quick-menu)[data-lg-shown] { background: none; box-shadow: none; }
     /* Drawn glass has its own lens, which magnifies: the pill and the icons' own growth would double it. */
-    :root[data-glass='on'] .dock[data-lg-entered] .dock-pill { visibility: hidden; }
-    :root[data-glass='on'] .dock[data-lg-entered] .dock-icon { animation: none; transform: none; transition: none; }
-    :root[data-glass='on'] .dock[data-lg-entered] button::before { display: none; }
+    :root[data-glass='on'] .dock[data-lg-shown] .dock-pill { visibility: hidden; }
+    :root[data-glass='on'] .dock[data-lg-shown] .dock-icon { animation: none; transform: none; transition: none; }
+    :root[data-glass='on'] .dock[data-lg-shown] button::before { display: none; }
   }
 }
 

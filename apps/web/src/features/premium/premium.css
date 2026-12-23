@@ -98,8 +98,8 @@
     }
     :root[data-glass='on'] .premium-plan:hover .plan-glass { box-shadow: 0 9px 26px #08081050; }
   }
-  :root[data-glass='on'] .premium-plan:not(:has(:checked)) .plan-glass[data-lg-entered] { background: none; }
-  :root[data-glass='on'] .premium-plan .plan-glass[data-lg-entered] { backdrop-filter: none; box-shadow: none; }
+  :root[data-glass='on'] .premium-plan:not(:has(:checked)) .plan-glass[data-lg-shown] { background: none; }
+  :root[data-glass='on'] .premium-plan .plan-glass[data-lg-shown] { backdrop-filter: none; box-shadow: none; }
 }
 .premium-safe { display: flex; gap: 6px; justify-content: center; font-size: var(--label-size); font-weight: var(--weight-action); align-items: center; }
 .premium-safe svg { color: var(--beam); flex: none; }
