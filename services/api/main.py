@@ -39,6 +39,8 @@ from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, 
 from .draft_snapshots import MAX_SNAPSHOT_BYTES
 from .group_workflow import group_configured_database_url
 from .group_workflow import router as group_workflow_router
+from .invoice_email import EMAIL_PATHS, MAX_EMAIL_REQUEST_BYTES, invoice_email_configured
+from .invoice_email import router as invoice_email_router
 from .invoicing import InvoiceDraftInput, InvoiceTotals, TotalsError, compute_totals
 from .mail_connections import configured_providers
 from .mail_connections import router as mail_connections_router
@@ -141,7 +143,8 @@ class BoundedRequests:
             await JSONResponse({"detail": "JSON required"}, 415)(scope, receive, send)
             return
         path = scope["path"]
-        limit = (MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
+        limit = (MAX_EMAIL_REQUEST_BYTES if path in EMAIL_PATHS else
+                 MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
                  or DRAFT_PDF_PATH.fullmatch(path) else 16_384)
         # A full 100-line calculation can carry 200 Unicode characters per
         # description, in addition to unit labels, rates and canonical prices.
@@ -288,6 +291,8 @@ class Capabilities(StrictModel):
     ai_designs_configured: bool = False
     # Page backgrounds can be requested (POST /api/v1/designs/background, premium plans only).
     ai_backgrounds_configured: bool = False
+    # A signed-in Premium account can email a draft to a client. Never automatic: each send is confirmed.
+    invoice_email_configured: bool = False
 
 
 class SettingsProvider(StrictModel):
@@ -348,6 +353,7 @@ def _deployment_capabilities(request: Request) -> Capabilities:
                         mail_connections_configured=verified_identity and bool(configured_providers()),
                         ai_designs_configured=setup.designs and switches.designs,
                         ai_backgrounds_configured=setup.backgrounds and switches.backgrounds,
+                        invoice_email_configured=verified_identity and invoice_email_configured(),
                         premium_designs=_premium(request))
 
 
@@ -414,6 +420,7 @@ app.include_router(router)
 app.include_router(designs_router)
 app.include_router(design_backgrounds_router)
 app.include_router(assistant_router, dependencies=[Depends(auth.require_subscription)])
+app.include_router(invoice_email_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(settings_policy_router)
 app.include_router(personal_drafts_router)
 app.include_router(apple_deletion_router)

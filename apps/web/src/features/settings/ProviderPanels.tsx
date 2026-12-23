@@ -89,7 +89,7 @@ export function ServiceStatus() {
   return <div className="panel-stack"><Info rows={[
     ['Vayad service', capabilities.mode === 'draft-only' ? 'Operational · draft-only' : 'Operational'],
     ['Invoice issuance', capabilities.issuance ? 'Enabled' : 'Off'],
-    ['Email sending', capabilities.email_live ? 'Enabled' : 'Off'],
+    ['Email sending', capabilities.email_live || capabilities.invoice_email_configured ? 'Enabled' : 'Off'],
     ['Payments', capabilities.payments_live ? 'Enabled' : 'Off'],
     ['Automation', automation === 'preview-only' ? 'Preview and dry run' : automation],
   ]}/><button type="button" className="button secondary" onClick={retry}>Check again</button></div>;

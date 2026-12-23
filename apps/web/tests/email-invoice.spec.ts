@@ -1,0 +1,146 @@
+import {expect, test, type Page, type Route} from '@playwright/test';
+import {identity, prepare} from './sessionFixture';
+
+/* Emailing a draft leaves the app for good, so each case records exactly what would be sent. */
+test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}});
+
+const key = 'vayad.draft.' + identity(1);
+const draft = (clientName: string) => JSON.stringify({currency: 'PHP', clientName, issueDate: '2026-12-01', termsDays: 30, notes: '',
+  lines: [{description: 'Design review', quantity: '3', unit_price: '9.25'}],
+  snapshot: {sender: {name: 'River Lane Studio', address: '', email: 'studio@example.test', phone: '', tax_id: '', website: ''},
+    customer: {name: clientName, address: '', email: 'accounts@example.test', phone: '', tax_id: '', website: ''}, draft_number: 'EST-7'}});
+const envelope = {sender: 'River Lane Studio via Vayad', reply_to: 'studio@example.test', subject: 'Estimate EST-7 from River Lane Studio', attachment: 'estimate-EST-7.pdf'};
+interface Sent { to: string; message: string; send_id: string; draft: {client_name: string; draft_number: string} }
+
+async function open(page: Page, {configured = true, ready = envelope as object, status = 200} = {}) {
+  const sent: Sent[] = [];
+  const reply: {with: (route: Route) => Promise<void>} = {with: route => route.fulfill({json: {status: 'accepted', to: sent.at(-1)?.to}})};
+  const fixture = await prepare(page, true);
+  await page.context().route('**/api/v1/capabilities', async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...await response.json(), verified_identity: true, premium_designs: true, complete_drafts_configured: true,
+      invoice_email_configured: configured}});
+  });
+  await page.route('**/api/v1/draft/email/preview', route => route.fulfill({status, json: ready}));
+  await page.route('**/api/v1/draft/email', route => {
+    expect(route.request().headers().authorization).toMatch(/^Bearer /);
+    expect(route.request().headers()['x-vayad-workspace']).toBe('personal');
+    sent.push(route.request().postDataJSON() as Sent);
+    return reply.with(route);
+  });
+  await page.evaluate(([name, value]) => localStorage.setItem(name!, value!), [key, draft('Fictional Studio')]);
+  await fixture.login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Share estimate'}).click();
+  return {sent, reply, share: page.getByRole('dialog', {name: 'Share invoice'}), sheet: page.getByRole('dialog', {name: 'Email to client'})};
+}
+
+const start = (page: Page) => page.getByRole('button', {name: 'Email to client'}).click();
+const send = (page: Page) => page.getByRole('button', {name: 'Send email'});
+
+test('a reviewed draft is emailed once, after the person confirms it', async ({page}) => {
+  const {sent, sheet} = await open(page);
+  await start(page);
+  for (const value of Object.values(envelope)) await expect(sheet.getByText(value, {exact: true})).toBeVisible();
+  await expect(sheet.getByLabel('To')).toHaveValue('accounts@example.test');
+  await expect(sheet).toContainText('not a tax invoice');
+  expect(sent).toEqual([]);
+  await sheet.getByLabel('Message (optional)').fill('Hello,\nhere it is.');
+  await send(page).click();
+  const done = page.getByRole('dialog', {name: 'Email sent'});
+  await expect(done.getByRole('status')).toContainText('accounts@example.test');
+  await expect(done).toContainText('can’t see whether it was delivered');
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({to: 'accounts@example.test', message: 'Hello,\nhere it is.', draft: {client_name: 'Fictional Studio', draft_number: 'EST-7'}});
+  expect(sent[0]).not.toHaveProperty('draft.totals');
+
+  // Done starts a new message; it is a separate, deliberate send.
+  await done.getByRole('button', {name: 'Done'}).click();
+  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Share estimate'}).click();
+  await start(page);
+  await send(page).click();
+  await expect(done).toBeVisible();
+  expect(sent[1]?.send_id).not.toBe(sent[0]?.send_id);
+});
+
+test('an unknown result can be retried safely, even after the sheet is closed', async ({page}) => {
+  const {sent, reply, sheet} = await open(page);
+  reply.with = route => route.abort('connectionreset');
+  await start(page);
+  await send(page).click();
+  await expect(sheet.getByRole('alert')).toContainText('won’t be sent twice');
+  await sheet.getByRole('button', {name: 'Close'}).click();
+  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Share estimate'}).click();
+  await start(page);
+  await send(page).click();
+  await expect(sheet.getByRole('alert')).toBeVisible();
+  expect(sent.map(mail => mail.send_id)).toEqual([sent[0]?.send_id, sent[0]?.send_id]);
+});
+
+test('the sheet stays open and sends once while a message is on its way', async ({page}) => {
+  const {sent, reply, sheet} = await open(page);
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  reply.with = async route => { await held; await route.fulfill({json: {status: 'accepted', to: 'accounts@example.test'}}); };
+  await start(page);
+  await send(page).click();
+  await expect(sheet.getByRole('button', {name: 'Sending…'})).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeVisible();
+  release();
+  await expect(page.getByRole('dialog', {name: 'Email sent'})).toBeVisible();
+  expect(sent).toHaveLength(1);
+});
+
+test('a wrong address, a provider limit and a changed draft send nothing and say so', async ({page}) => {
+  const {sent, reply, sheet} = await open(page);
+  await start(page);
+  for (const wrong of ['', 'client', 'a@b.test, c@d.test', 'a@b']) {
+    await sheet.getByLabel('To').fill(wrong);
+    await send(page).click();
+    await expect(sheet.getByRole('alert')).toContainText('Enter one email address');
+  }
+  expect(sent).toEqual([]);
+  await sheet.getByLabel('To').fill('client@example.test');
+  reply.with = route => route.fulfill({status: 429, json: {detail: 'The email service has reached its limit. Nothing was sent. Try again tomorrow.'}});
+  await send(page).click();
+  await expect(sheet.getByRole('alert')).toContainText('Nothing was sent. Try again tomorrow.');
+  await expect(send(page)).toBeEnabled();
+
+  const before = sent.length;
+  await page.evaluate(([name, value]) => localStorage.setItem(name!, value!), [key, draft('Someone Else')]);
+  await send(page).click();
+  await expect(sheet.getByRole('alert')).toContainText('changed in another tab');
+  expect(sent).toHaveLength(before);
+});
+
+test('missing business details are explained before anything can be sent', async ({page}) => {
+  const {sheet} = await open(page, {status: 422, ready: {detail: 'Add your business email to this invoice, so your client can reply to you.'}});
+  await start(page);
+  await expect(sheet.getByRole('alert')).toContainText('Add your business email');
+  await expect(send(page)).toHaveCount(0);
+});
+
+test('without the email service, Email still opens the person’s own mail app', async ({page}) => {
+  const {share} = await open(page, {configured: false});
+  await expect(share.getByRole('button', {name: 'Email', exact: true})).toBeVisible();
+  await expect(share.getByRole('button', {name: 'Email to client'})).toHaveCount(0);
+});
+
+for (const [width, height, scheme] of [[320, 640, 'light'], [390, 844, 'dark'], [1440, 900, 'light']] as const) {
+  test(`the email sheet fits at ${width}px in ${scheme} mode`, async ({page}) => {
+    await page.setViewportSize({width, height});
+    await page.emulateMedia({colorScheme: scheme, reducedMotion: 'reduce'});
+    const {sheet} = await open(page);
+    await start(page);
+    await expect(sheet.getByText(envelope.subject)).toBeVisible();
+    expect(await sheet.evaluate(node => node.scrollWidth <= node.clientWidth && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const box = await send(page).boundingBox();
+    expect(box && box.height >= 44 && box.y + box.height <= height).toBe(true);
+    if (process.env.SHOTS) await page.screenshot({path: `${process.env.SHOTS}/email-sheet-${width}-${scheme}.png`});
+  });
+}

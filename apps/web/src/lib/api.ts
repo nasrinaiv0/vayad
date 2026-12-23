@@ -24,6 +24,7 @@ const TIMEOUT_MS = 8000;
 /** An AI provider answers more slowly. Each limit sits just above the server's own. */
 const SLOW_MS: ReadonlyMap<string, number> = new Map([
   ['/api/v1/assistant/propose', 16_000], ['/api/v1/designs/generate', 20_000], ['/api/v1/designs/background', 30_000],
+  ['/api/v1/draft/email', 25_000],
 ]);
 
 interface Init { method: 'GET' | 'POST' | 'DELETE' | 'PUT'; headers?: Record<string, string>; body?: string }

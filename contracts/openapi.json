@@ -409,6 +409,20 @@
             "maxLength": 96000,
             "title": "Image",
             "type": "string"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pictures this account can still make this calendar month (UTC), when known.",
+            "title": "Remaining"
           }
         },
         "required": [
@@ -488,6 +502,11 @@
           "group_collection_sandbox_configured": {
             "default": false,
             "title": "Group Collection Sandbox Configured",
+            "type": "boolean"
+          },
+          "invoice_email_configured": {
+            "default": false,
+            "title": "Invoice Email Configured",
             "type": "boolean"
           },
           "issuance": {
@@ -2463,6 +2482,102 @@
           "outstanding_minor"
         ],
         "title": "EligibleInvoice",
+        "type": "object"
+      },
+      "EmailDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/DraftContent"
+          }
+        },
+        "required": [
+          "draft"
+        ],
+        "title": "EmailDraft",
+        "type": "object"
+      },
+      "EmailEnvelope": {
+        "additionalProperties": false,
+        "description": "What the client will see around the message, for review before it is sent.",
+        "properties": {
+          "attachment": {
+            "title": "Attachment",
+            "type": "string"
+          },
+          "reply_to": {
+            "title": "Reply To",
+            "type": "string"
+          },
+          "sender": {
+            "title": "Sender",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sender",
+          "reply_to",
+          "subject",
+          "attachment"
+        ],
+        "title": "EmailEnvelope",
+        "type": "object"
+      },
+      "EmailReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "const": "accepted",
+            "default": "accepted",
+            "title": "Status",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "title": "EmailReceipt",
+        "type": "object"
+      },
+      "EmailRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/DraftContent"
+          },
+          "message": {
+            "default": "",
+            "maxLength": 1000,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$",
+            "title": "Message",
+            "type": "string"
+          },
+          "send_id": {
+            "description": "Chosen when the person starts a message and kept for retries, so one message is sent once.",
+            "format": "uuid",
+            "title": "Send Id",
+            "type": "string"
+          },
+          "to": {
+            "maxLength": 254,
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft",
+          "to",
+          "send_id"
+        ],
+        "title": "EmailRequest",
         "type": "object"
       },
       "GroupApproval": {
@@ -6233,17 +6348,10 @@
             "description": "A plan with premium designs is required"
           },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Invalid brief, or a description that is not about an invoice"
           },
           "429": {
-            "description": "The AI service has reached its limit; try again later"
+            "description": "The month's pictures are used up, or the AI service has reached its limit"
           },
           "503": {
             "description": "Backgrounds are unavailable; the template still works without one"
@@ -6296,17 +6404,104 @@
             "description": "Successful Response"
           },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Invalid brief, or a description that is not about an invoice"
           }
         },
         "summary": "Generate Designs"
+      }
+    },
+    "/api/v1/draft/email": {
+      "post": {
+        "description": "Send one confirmed message. Accepted by the email service is not the same as delivered.",
+        "operationId": "sendDraftEmail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified workspace session required"
+          },
+          "403": {
+            "description": "Active premium subscription required"
+          },
+          "409": {
+            "description": "This message is being sent, or may already have been sent"
+          },
+          "413": {
+            "description": "Draft exceeds the upload limit"
+          },
+          "422": {
+            "description": "Invalid draft or address, or a draft that cannot be made into a PDF"
+          },
+          "429": {
+            "description": "The email service has reached its limit; nothing was sent"
+          },
+          "502": {
+            "description": "The result is unknown; retrying the same message cannot send it twice"
+          },
+          "503": {
+            "description": "Email sending is unavailable; nothing was sent"
+          }
+        },
+        "summary": "Send Email"
+      }
+    },
+    "/api/v1/draft/email/preview": {
+      "post": {
+        "description": "Who the email is from, where replies go and what is attached. Sends nothing.",
+        "operationId": "previewDraftEmail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified workspace session required"
+          },
+          "403": {
+            "description": "Active premium subscription required"
+          },
+          "422": {
+            "description": "The draft needs a business name and a reply address"
+          },
+          "503": {
+            "description": "Email sending is unavailable"
+          }
+        },
+        "summary": "Preview Email"
       }
     },
     "/api/v1/draft/invoice-totals": {

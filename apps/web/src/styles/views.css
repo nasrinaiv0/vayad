@@ -198,6 +198,10 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 /* ---- Share ------------------------------------------------------------------------------------------ */
 .share-file { display: flex; align-items: center; gap: 12px; padding-bottom: 4px; }
 .share-pdf { gap: 8px; margin-top: 4px; }
+.email-facts { margin-top: 4px; }
+.email-pending { width: 9rem; height: 1rem; margin-block: .15rem; }
+.email-unready { display: grid; gap: 10px; justify-items: start; margin-top: 8px; }
+.email-sent { align-items: center; font-size: 1rem; overflow-wrap: anywhere; }
 .share-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr)); gap: 12px 4px; }
 .share-target { width: 100%; display: grid; justify-items: center; gap: 6px; padding: 4px 0; border: 0; background: transparent; text-decoration: none; font-size: var(--label-size); color: var(--text); border-radius: var(--radius-md); }
 .share-icon { width: 52px; height: 52px; border-radius: var(--radius-lg); display: grid; place-items: center; color: #fff; transition: transform var(--dur-fast) var(--ease-spring), opacity var(--dur-fast); }

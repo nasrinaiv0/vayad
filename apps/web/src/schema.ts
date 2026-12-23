@@ -343,6 +343,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/draft/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Email
+         * @description Send one confirmed message. Accepted by the email service is not the same as delivered.
+         */
+        post: operations["sendDraftEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/draft/email/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Email
+         * @description Who the email is from, where replies go and what is attached. Sends nothing.
+         */
+        post: operations["previewDraftEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/draft/invoice-totals": {
         parameters: {
             query?: never;
@@ -887,6 +927,11 @@ export interface components {
              * @description Prepared A4 WebP data URL, light enough to print text on.
              */
             image: string;
+            /**
+             * Remaining
+             * @description Pictures this account can still make this calendar month (UTC), when known.
+             */
+            remaining?: number | null;
         };
         /** BusinessProfileExportRecord */
         BusinessProfileExportRecord: {
@@ -940,6 +985,11 @@ export interface components {
              * @default false
              */
             group_collection_sandbox_configured: boolean;
+            /**
+             * Invoice Email Configured
+             * @default false
+             */
+            invoice_email_configured: boolean;
             /**
              * Issuance
              * @constant
@@ -1674,6 +1724,52 @@ export interface components {
             invoice_number: string;
             /** Outstanding Minor */
             outstanding_minor: number;
+        };
+        /** EmailDraft */
+        EmailDraft: {
+            draft: components["schemas"]["DraftContent"];
+        };
+        /**
+         * EmailEnvelope
+         * @description What the client will see around the message, for review before it is sent.
+         */
+        EmailEnvelope: {
+            /** Attachment */
+            attachment: string;
+            /** Reply To */
+            reply_to: string;
+            /** Sender */
+            sender: string;
+            /** Subject */
+            subject: string;
+        };
+        /** EmailReceipt */
+        EmailReceipt: {
+            /**
+             * Status
+             * @default accepted
+             * @constant
+             */
+            status: "accepted";
+            /** To */
+            to: string;
+        };
+        /** EmailRequest */
+        EmailRequest: {
+            draft: components["schemas"]["DraftContent"];
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Send Id
+             * Format: uuid
+             * @description Chosen when the person starts a message and kept for retries, so one message is sent once.
+             */
+            send_id: string;
+            /** To */
+            to: string;
         };
         /**
          * GroupApproval
@@ -3749,16 +3845,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Invalid brief, or a description that is not about an invoice */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
-            /** @description The AI service has reached its limit; try again later */
+            /** @description The month's pictures are used up, or the AI service has reached its limit */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -3816,14 +3910,144 @@ export interface operations {
                     "application/json": components["schemas"]["DesignSet"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Invalid brief, or a description that is not about an invoice */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                content?: never;
+            };
+        };
+    };
+    sendDraftEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["EmailReceipt"];
+                };
+            };
+            /** @description Verified workspace session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active premium subscription required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This message is being sent, or may already have been sent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Draft exceeds the upload limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid draft or address, or a draft that cannot be made into a PDF */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The email service has reached its limit; nothing was sent */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The result is unknown; retrying the same message cannot send it twice */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email sending is unavailable; nothing was sent */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewDraftEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailEnvelope"];
+                };
+            };
+            /** @description Verified workspace session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Active premium subscription required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The draft needs a business name and a reply address */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email sending is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

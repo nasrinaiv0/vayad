@@ -664,14 +664,14 @@ class DesignPage:
                 self.items([line.total for line in totals.lines], digits), gap, KeepTogether([summary]), gap, self.panels()]
 
 
-def _render(draft: DraftContent, spec: TemplateSpec) -> bytes:
+def _render(draft: DraftContent, spec: TemplateSpec, repeatable: bool) -> bytes:
     glyphs = {name: load_face(name, FONT_FILE.with_name(name + ".ttf"), digest) for name, digest in FACES.items()}
     page = DesignPage(draft, spec, Type(glyphs, load_glyphs()))
     output = BytesIO()
     top = page.pad + page.head + 2.6 * U
     def frame(above: float) -> Frame:
         return Frame(SIDE, FOOT, page.inner, HEIGHT - FOOT - above, leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
-    doc = BaseDocTemplate(output, pagesize=A4, title="Vayad draft estimate", author="Vayad", pageTemplates=[
+    doc = BaseDocTemplate(output, pagesize=A4, title="Vayad draft estimate", author="Vayad", invariant=int(repeatable), pageTemplates=[
         PageTemplate("first", [frame(top)], onPage=page.first), PageTemplate("later", [frame(17 * MM)], onPage=page.later)])
     try:
         doc.build(page.story())
@@ -682,12 +682,13 @@ def _render(draft: DraftContent, spec: TemplateSpec) -> bytes:
     return output.getvalue()
 
 
-def render_design(draft: DraftContent, spec: TemplateSpec) -> bytes:
+def render_design(draft: DraftContent, spec: TemplateSpec, *, repeatable: bool = False) -> bytes:
+    """`repeatable` leaves out the creation time, so the same draft always gives the same bytes."""
     # Registered fonts and their per-document subsets are not safe to use from two requests at once.
     if not FONT_LOCK.acquire(timeout=2):
         raise PdfUnavailable("PDF renderer is busy")
     try:
-        return _render(draft, spec)
+        return _render(draft, spec, repeatable)
     finally:
         FONT_LOCK.release()
 

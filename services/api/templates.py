@@ -286,6 +286,31 @@ def sample_pdf(template_id: str, user: Identity,
     return pdf_response(render_pdf(make_preview(entry, fictional_draft(), orientation, user)))
 
 
+def render_draft(draft: DraftContent, user: VerifiedPrincipal | None, entry: Source, orientation: Orientation,
+                 *, repeatable: bool = False) -> bytes:
+    """The one way a complete draft becomes a PDF, whether it is downloaded or emailed."""
+    if draft.presentation and (saved := draft.presentation.catalog_template):
+        authorize(entry_for(saved.id), user)
+        if saved.id != entry.id or saved.orientation != orientation:
+            raise HTTPException(422, "Use the design and orientation shown in the draft")
+    design = draft.presentation.design if draft.presentation else None
+    if design:
+        if user is None or not user.premium:
+            raise HTTPException(403, "Active premium subscription required")
+        if entry.id != STANDARD_ID or orientation != "portrait":
+            raise HTTPException(422, "Use the design and orientation shown in the draft")
+    try:
+        if design:
+            return render_design(draft, design, repeatable=repeatable)
+        return render_document(complete_document(entry, draft, orientation), repeatable=repeatable)
+    except TotalsError:
+        raise HTTPException(422, "Invalid complete draft totals") from None
+    except UnsupportedPdf as exc:
+        raise HTTPException(422, str(exc)) from None
+    except PdfUnavailable:
+        raise HTTPException(503, "PDF export temporarily unavailable") from None
+
+
 def _authorize_draft_export(template_id: str, user: Identity) -> Source:
     entry = entry_for(template_id)
     authorize(entry, user)
@@ -314,23 +339,4 @@ def draft_pdf(draft: DraftContent | InvoiceDraft, user: Identity,
     if isinstance(draft, InvoiceDraft):
         return pdf_response(render_pdf(make_preview(entry, draft, orientation, user)))
 
-    if draft.presentation and (saved := draft.presentation.catalog_template):
-        authorize(entry_for(saved.id), user)
-        if saved.id != entry.id or saved.orientation != orientation:
-            raise HTTPException(422, "Use the design and orientation shown in the draft")
-    design = draft.presentation.design if draft.presentation else None
-    if design:
-        if user is None or not user.premium:
-            raise HTTPException(403, "Active premium subscription required")
-        if entry.id != STANDARD_ID or orientation != "portrait":
-            raise HTTPException(422, "Use the design and orientation shown in the draft")
-    try:
-        if design:
-            return pdf_response(render_design(draft, design))
-        return pdf_response(render_document(complete_document(entry, draft, orientation)))
-    except TotalsError:
-        raise HTTPException(422, "Invalid complete draft totals") from None
-    except UnsupportedPdf as exc:
-        raise HTTPException(422, str(exc)) from None
-    except PdfUnavailable:
-        raise HTTPException(503, "PDF export temporarily unavailable") from None
+    return pdf_response(render_draft(draft, user, entry, orientation))

@@ -27,6 +27,7 @@ import {usePremiumDesigns,useSubscription} from '../../lib/entitlement';
 import {DesignedPaper} from '../design/DesignedPaper';
 
 const TERMS = [0, 7, 14, 30, 60] as const;
+const EmailDialog = lazy(() => import('./EmailDialog').then(m => ({default: m.EmailDialog})));
 const LineImportDialog = lazy(() => import('./lineImport/LineImportDialog').then(m => ({default: m.LineImportDialog})));
 
 export function lineDetail(line: DraftLine, currency: string): string {
@@ -104,11 +105,16 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const [editing, setEditing] = useState<number | null>(null);
   const [review, setReview] = useState(false);
   const [share, setShare] = useState(false);
+  const [emailing, setEmailing] = useState(false);
+  // Kept when the sheet closes, so trying again after an unknown result cannot send the same email twice.
+  const [sendId, setSendId] = useState(() => crypto.randomUUID());
   const due = addDays(draft.issueDate, draft.termsDays);
   const ready = totals.status === 'ready' ? totals.totals : null;
   const money = (value: string | undefined) => value === undefined ? '—' : formatDecimal(draft.currency, value);
   const editingIndex = draft.lines.findIndex(l => l.id === editing);
   const inclusive = draft.lines.some(line => line.tax_inclusive);
+
+  const canEmail = Boolean(paid && user && ready && !draft.legacy && !exceedsSavedPriceLimit(draft) && capabilities?.invoice_email_configured);
 
   function add() {
     setEditing(addLine());
@@ -207,7 +213,10 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
       onShare={() => { setReview(false); setShare(true); }}/>
     {paid && <ShareDialog documentVersion={draft} assertDocument={assertDraftCurrent} open={share} onClose={() => setShare(false)} fileName="draft-estimate" subtitle={(draft.clientName || 'No client') + ' · Draft estimate'}
       subject="Draft estimate" text={estimateText(draft, totals)}
-      draftDownload={user && ready && !draft.legacy && <DraftPdfDownload owner={user.id} draft={draft} fields={fields}/>}/>}
+      draftDownload={user && ready && !draft.legacy && <DraftPdfDownload owner={user.id} draft={draft} fields={fields}/>}
+      {...(canEmail ? {onEmail: () => { setShare(false); setEmailing(true); }} : {})}/>}
+    {canEmail && emailing && <Suspense fallback={null}><EmailDialog draft={draft} fields={fields} sendId={sendId} assertDocument={assertDraftCurrent}
+      onClose={() => setEmailing(false)} onSent={() => { setEmailing(false); setSendId(crypto.randomUUID()); }}/></Suspense>}
   </section>;
 }
 
