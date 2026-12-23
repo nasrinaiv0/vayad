@@ -165,7 +165,7 @@
 }
 .dock-thumb {
   position: absolute; z-index: -1; top: 2px; bottom: 2px; inset-inline-start: 0; width: calc(100% / var(--tabs));
-  display: grid; place-items: center; pointer-events: none;
+  display: grid; place-items: center; pointer-events: none; color: var(--dock-active);
   transform: translateX(calc(var(--index) * var(--travel, 100%))); transition: transform var(--dur-slow) var(--ease-spring);
 }
 /* Compact capsule hugging the icon (owner reference); the button's hit area stays full height. A real
@@ -237,8 +237,12 @@
       background: color-mix(in srgb, var(--surface) 76%, transparent);
       -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
     }
-    :root[data-glass='on'] .dock-pill:not([data-lg-entered]) { background: color-mix(in srgb, var(--dock-thumb) 80%, transparent); }
-    :root[data-glass='on'] :is(.dock, .dock-pill, .composer, .quick-menu)[data-lg-entered] { background: none; box-shadow: none; }
+    :root[data-glass='on'] .dock-pill { background: color-mix(in srgb, var(--dock-thumb) 80%, transparent); }
+    :root[data-glass='on'] :is(.dock, .composer, .quick-menu)[data-lg-entered] { background: none; box-shadow: none; }
+    /* Drawn glass has its own lens, which magnifies: the pill and the icons' own growth would double it. */
+    :root[data-glass='on'] .dock[data-lg-entered] .dock-pill { visibility: hidden; }
+    :root[data-glass='on'] .dock[data-lg-entered] .dock-icon { animation: none; transform: none; transition: none; }
+    :root[data-glass='on'] .dock[data-lg-entered] button::before { display: none; }
   }
 }
 

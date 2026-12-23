@@ -5,6 +5,7 @@ import {FileText, LayoutGrid, Palette, Search, Settings, UserPlus, Users} from '
 import {Icon} from '../components/ui/primitives';
 import {READABLE, useGlass} from '../components/ui/glass';
 import {useDockScrub} from './useDockScrub';
+import {useDockLens} from './useDockLens';
 import {AriesGlyph} from '../components/ui/AriesBotIcon';
 import {FlowSoft, CardsSoft, HomeSoft, PeopleSoft, PlusSoft, StackSoft} from '../components/ui/SoftIcons';
 import {avatarHue, initials} from '../lib/format';
@@ -123,19 +124,18 @@ const ICONS: Record<Tab, () => ReactNode> = {
 export function Dock({active, onSelect}: {active: Tab; onSelect: (tab: Tab) => void}) {
   // Tapping the current destination again replays only its glyph, keeping the button focused.
   const [replay, setReplay] = useState(0);
-  // Two pieces of glass: the bar over the page, and a clear lens on it that marks the current tab.
-  const bar = useGlass({radius: 'capsule', tint: READABLE});
-  const pill = useGlass({radius: 'capsule', material: 'clear'});
+  // One piece of glass: the bar over the page, with the lens that marks the current tab and magnifies a held one.
+  const lens = useDockLens(TABS.indexOf(active));
   // Press and slide: the pill grows, follows the finger and selects the tab it is released over.
   const {preview, onPointerDown, onClickCapture} = useDockScrub(TABS.length, index => {
     const tab = TABS[index];
     if (!tab) return;
     if (tab === active) setReplay(value => value + 1);
     onSelect(tab);
-  });
-  return <nav className="dock" aria-label="Primary" ref={bar} onPointerDown={onPointerDown} onClickCapture={onClickCapture}
+  }, lens);
+  return <nav className="dock" aria-label="Primary" ref={lens.ref} onPointerDown={onPointerDown} onClickCapture={onClickCapture}
     style={{'--index': TABS.indexOf(active), '--tabs': TABS.length} as CSSProperties}>
-    <span className="dock-thumb" aria-hidden="true"><span className="dock-pill" ref={pill}/></span>
+    <span className="dock-thumb" aria-hidden="true" data-lg-ignore=""><span className="dock-pill"/></span>
     {TABS.map((tab, index) => <button type="button" key={tab} aria-label={tab} title={tab} aria-current={active === tab ? 'page' : undefined}
       className={preview === index ? 'is-preview' : undefined} onClick={() => {
         if (active === tab) setReplay(value => value + 1);

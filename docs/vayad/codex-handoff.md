@@ -40,6 +40,24 @@ The owner then asked for an image model. Production now has `VAYAD_OPENROUTER_IM
 
 **23 December 2026 — #46 merged** as `f658b6b` after both Apple jobs passed. Its one failing check was the Pillow audit (CVE-2026-137940). No deployment started.
 
+## 23 December 2026: drawn glass, magnifying dock and provider logos
+
+- **Glass.** `@moerat/liquid-glass` 0.1.0 (MIT, exact version, no dependencies, first published 19 December) draws the
+  dock, composer, create menu and plan cards. `components/ui/glass.ts` holds the one scene. It loads after the first
+  screen, only with a real graphics chip, and stops for reduced transparency or Liquid Glass off. Everything else sees the
+  plain frost. The Android app shows the same web build.
+- **Security policy.** Unchanged. `tools/policyPlugin.ts` swaps the parts of the package that the policy refuses (blob
+  worker, style element, style attributes, `data:` icons) and stops the build if a new version moved them. It also fixes
+  three's SVG renderer, which left the paper plane black on the live site. `security-policy.spec.ts` opens the production
+  build under the real policy.
+- **Dock.** `shell/useDockLens.ts` lifts a lens under a finger that magnifies the icon, follows a slide and settles, like
+  the iOS tab bar. The buttons, labels and keyboard use are the same elements as before.
+- **Readable.** Text on glass keeps 4.5:1 over a fully white or black page at the default clarity (tested). The Settings
+  slider is now Clarity; the old refraction value is ignored.
+- **Logos.** Gmail and Yahoo show their logo, Outlook shows the Microsoft logo. Microsoft's trademark page requires a
+  licence for product icons such as Outlook's. iCloud Mail keeps a plain mail icon.
+- **To check.** Frame rate and battery on real phones: tests here draw in software.
+
 ## 23 December 2026 — Owner console
 
 Executed by Claude Code at the owner's request. Open it from **Settings → Owner console**, or `#settings/console`.
@@ -92,7 +110,7 @@ Executed by Claude Code. The public policies are rewritten as version `2026-12-2
 
 - **AI designs need a choice.** Setup sent the design brief without asking, and the generator is on in production. `DesignBrief.use_ai` now defaults to false, and the service never contacts the provider without it. Setup offers **Create with AI** with a short notice when `ai_designs_configured` is true.
 - **Licences.** `tools/make_notices.py` builds `public/third-party-notices.txt`, linked from Help & About. Regenerate it whenever a shipped dependency changes.
-- **Logos.** Eight unused brand logos and the Outlook icon are removed. Outlook uses a plain mail icon.
+- **Logos.** Eight unused brand logos and the Outlook icon are removed. Outlook uses a plain mail icon (replaced on 23 December).
 - **Weather.** The credit names CC BY 4.0, and redirects are followed as MET Norway asks. The content policy still limits the host.
 - **Apple privacy manifest.** It now lists user content and diagnostic data, and no longer claims product interaction or performance data.
 - **Prices.** The owner decided to use store pricing. Purchase screens must show the localized price from StoreKit and Play Billing, with no price in our code.

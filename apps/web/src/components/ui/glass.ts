@@ -8,14 +8,22 @@ import {usePreferences} from '../../lib/preferences';
  * focus or input. Until a surface has its first frame, or where the GPU can't draw it, the stylesheet's
  * plain frost shows instead.
  */
-const surfaces = new Map<HTMLElement, {options: SurfaceOptions; handle: GlassSurfaceHandle | null}>();
-let scene: GlassScene | null = null;
+type Engine = typeof import('@moerat/liquid-glass');
+/** Adds moving parts to a surface once it can be drawn. Returns what undoes them. */
+export type GlassAttachment = (at: {engine: Engine; scene: GlassScene; handle: GlassSurfaceHandle; element: HTMLElement}) => () => void;
+interface Surface {options: SurfaceOptions; attach: GlassAttachment | undefined; remove: (() => void) | null}
 
-function connect(element: HTMLElement, options: SurfaceOptions) {
-  surfaces.set(element, {options, handle: scene?.addSurface(element, options) ?? null});
+const surfaces = new Map<HTMLElement, Surface>();
+let drawing: {engine: Engine; scene: GlassScene} | null = null;
+
+function connect(element: HTMLElement, options: SurfaceOptions, attach: GlassAttachment | undefined) {
+  if (!drawing) { surfaces.set(element, {options, attach, remove: null}); return; }
+  const handle = drawing.scene.addSurface(element, options);
+  const detach = attach?.({...drawing, handle, element});
+  surfaces.set(element, {options, attach, remove: () => { detach?.(); handle.remove(); }});
 }
 function disconnect(element: HTMLElement) {
-  surfaces.get(element)?.handle?.remove();
+  surfaces.get(element)?.remove?.();
   surfaces.delete(element);
 }
 
@@ -51,32 +59,32 @@ export function useGlassScene() {
     if (!on || !hasGraphicsChip()) return undefined;
     let live = true;
     // The engine is a separate download, so the first screen never waits for it.
-    void import('@moerat/liquid-glass').then(({createGlassScene}) => {
+    void import('@moerat/liquid-glass').then(engine => {
       if (!live) return;
-      scene = createGlassScene({root: document.body, ...latest.current});
-      for (const surface of surfaces) connect(surface[0], surface[1].options);
+      drawing = {engine, scene: engine.createGlassScene({root: document.body, ...latest.current})};
+      for (const [element, {options, attach}] of [...surfaces]) connect(element, options, attach);
     }, () => undefined);  // Offline or blocked: the plain frost stays.
     return () => {
       live = false;
-      surfaces.forEach(surface => { surface.handle?.remove(); surface.handle = null; });
-      scene?.destroy();
-      scene = null;
+      surfaces.forEach(surface => { surface.remove?.(); surface.remove = null; });
+      drawing?.scene.destroy();
+      drawing = null;
     };
   }, [on]);
 
-  useEffect(() => { scene?.configure(latest.current); }, [look.appearance, look.tintAmount]);
+  useEffect(() => { drawing?.scene.configure(latest.current); }, [look.appearance, look.tintAmount]);
 }
 
 /** Glass that carries text: enough of the page's own surface colour that words stay readable over anything. */
 export const READABLE = 'var(--glass-tint)';
 
-/** Makes the element this ref is given to a piece of glass. `options` must not change between renders. */
-export function useGlass(options: SurfaceOptions): (element: HTMLElement | null) => void {
-  const fixed = useRef(options);
+/** Makes the element this ref is given to a piece of glass. Neither argument may change between renders. */
+export function useGlass(options: SurfaceOptions, attach?: GlassAttachment): (element: HTMLElement | null) => void {
+  const fixed = useRef({options, attach});
   const current = useRef<HTMLElement | null>(null);
   return useCallback((element: HTMLElement | null) => {
     if (current.current) disconnect(current.current);
     current.current = element;
-    if (element) connect(element, fixed.current);
+    if (element) connect(element, fixed.current.options, fixed.current.attach);
   }, []);
 }

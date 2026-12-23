@@ -36,15 +36,15 @@ test('the dock, composer and menu are drawn as glass under ordinary, readable co
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/#invoices');
   expect(await backdrop(page, '.composer')).toBe('blur(18px) saturate(1.4)');  // frost until the first frame
-  for (const part of ['.dock', '.dock-pill', '.composer']) await drawn(page, part);
+  for (const part of ['.dock', '.composer']) await drawn(page, part);
   expect(await backdrop(page, '.composer')).toBe('none');
   await page.getByRole('button', {name: 'Create', exact: true}).click();
   await drawn(page, '.quick-menu');
-  await expect(page.locator('canvas[data-lg-canvas]')).toHaveCount(4);
+  await expect(page.locator('canvas[data-lg-canvas]')).toHaveCount(3);
   expect(await page.locator('canvas[data-lg-canvas]').evaluateAll(all => all.every(canvas =>
     canvas.getAttribute('aria-hidden') === 'true' && getComputedStyle(canvas).pointerEvents === 'none'))).toBe(true);
   await page.keyboard.press('Escape');
-  await expect(page.locator('canvas[data-lg-canvas]')).toHaveCount(3);
+  await expect(page.locator('canvas[data-lg-canvas]')).toHaveCount(2);
   await page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Clients'}).click();
   await expect(page).toHaveURL(/#clients/);
 
