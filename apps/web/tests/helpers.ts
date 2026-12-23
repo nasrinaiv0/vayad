@@ -39,3 +39,11 @@ export async function completeEmailSignIn(page: Page, {onboarding = true}: {onbo
 export async function continueSteps(page: Page, steps = 1) {
   for (let i = 0; i < steps; i++) await page.getByRole('button', {name: 'Continue', exact: true}).click();
 }
+
+/** Test machines draw in software, where Vayad keeps its plain frost. Tests of the drawn glass hide that. */
+export const graphicsChip = (page: Page) => page.addInitScript(() => {
+  const get = WebGL2RenderingContext.prototype.getParameter;
+  WebGL2RenderingContext.prototype.getParameter = function (name) { return name === 0x9246 ? 'Graphics chip' : get.call(this, name); };
+});
+export const drawn = (page: Page, selector: string) =>
+  expect(page.locator(selector)).toHaveAttribute('data-lg-entered', /.*/, {timeout: 25_000});

@@ -35,8 +35,8 @@ export function Report() {
 
 
 export function Licenses() {
-  const items: ReadonlyArray<[string, string]> = [['React', 'MIT'], ['Supabase JS', 'MIT'], ['Three.js', 'MIT'], ['Lucide icons', 'ISC and MIT'], ['Nunito & Geist Mono', 'SIL Open Font License 1.1'], ['Cinzel & Playfair Display', 'SIL Open Font License 1.1'],
-    ['Gmail logo', 'Trademark of Google'], ['Weather data from MET Norway', 'CC BY 4.0'], ['Country and language data', 'Unicode License and LGPL 2.1'],
+  const items: ReadonlyArray<[string, string]> = [['React', 'MIT'], ['Supabase JS', 'MIT'], ['Three.js', 'MIT'], ['Lucide icons', 'ISC and MIT'], ['Liquid Glass', 'MIT'], ['Nunito & Geist Mono', 'SIL Open Font License 1.1'], ['Cinzel & Playfair Display', 'SIL Open Font License 1.1'],
+    ['Gmail logo', 'Trademark of Google'], ['Microsoft logo', 'Trademark of Microsoft'], ['Yahoo logo', 'Trademark of Yahoo'], ['Weather data from MET Norway', 'CC BY 4.0'], ['Country and language data', 'Unicode License and LGPL 2.1'],
     ['FastAPI', 'MIT'], ['Pydantic', 'MIT'], ['ReportLab', 'BSD'], ['Segno', 'BSD'], ['PyJWT', 'MIT'], ['Vite', 'MIT']];
   return <>
     <ul className="card grouped">{items.map(([name, license]) => <li key={name} className="grouped-row"><span className="grouped-label">{name}</span><span className="grouped-note">{license}</span></li>)}</ul>

@@ -29,27 +29,22 @@ for (const width of [320, 390]) {
   });
 }
 
-test('the separate dock uses progressive frost and respects reduced transparency', async ({page}) => {
+test('the dock and composer float as separate frosted glass and respect reduced transparency', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'no-preference'}]});
-  await page.goto('/#settings');
-  const dock = page.locator('.bottom');
-  // Progressive frost (owner reference): a light blur fading in above the composer, then a heavier one
-  // behind the dock. Both start feathered, so the bar has no visible top edge or line.
-  const frost = () => dock.evaluate(el => (['::before', '::after'] as const).map(part => {
-    const style = getComputedStyle(el, part);
-    return {filter: style.backdropFilter, mask: style.maskImage};
-  }));
-  expect(await frost()).toEqual([
-    {filter: 'blur(16px) saturate(1.5)', mask: expect.stringMatching(/^linear-gradient\(rgba\(0, 0, 0, 0\)/)},
-    {filter: 'blur(36px) saturate(1.4)', mask: expect.stringMatching(/^linear-gradient\(rgba\(0, 0, 0, 0\)/)},
-  ]);
-  const reach = await dock.evaluate(el => ({frostTop: el.getBoundingClientRect().top + parseFloat(getComputedStyle(el, '::before').top),
-    composerTop: el.querySelector('.composer')!.getBoundingClientRect().top}));
-  expect(reach.frostTop).toBeLessThan(reach.composerTop - 24); // the frost covers the composer row too
+  await page.goto('/#invoices');
+  const frost = () => page.locator('.bottom').evaluate(bar => {
+    const blur = (part: string) => getComputedStyle(bar.querySelector(part)!).backdropFilter;
+    return {bar: getComputedStyle(bar).backdropFilter, dock: blur('.dock'), composer: blur('.composer'), veil: getComputedStyle(bar, '::before').content};
+  });
+  const glass = 'blur(18px) saturate(1.4)';
+  expect(await frost()).toEqual({bar: 'none', dock: glass, composer: glass, veil: '""'});
+  const gap = await page.locator('.bottom').evaluate(bar =>
+    bar.querySelector('.dock')!.getBoundingClientRect().top - bar.querySelector('.composer')!.getBoundingClientRect().bottom);
+  expect(gap).toBeGreaterThanOrEqual(4);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
-  expect(await frost()).toEqual([{filter: 'none', mask: 'none'}, {filter: 'none', mask: 'none'}]);
+  expect(await frost()).toEqual({bar: 'none', dock: 'none', composer: 'none', veil: 'none'});
 });
 
 test('skip link is hidden after pointer navigation and usable by keyboard', async ({page}) => {
@@ -94,30 +89,19 @@ test('short landscape allows all fields and navigation to be reached', async ({p
   expect(await noHorizontalOverflow(page)).toBeTruthy();
 });
 
-test('the active dock pill is a rimless lens and turns solid without transparency', async ({page}) => {
+test('the active dock pill is flat frost without a graphics chip and solid without transparency', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'no-preference'}]});
   await page.goto('/#invoices');
   const pill = () => page.locator('.dock-pill').evaluate(el => {
     const style = getComputedStyle(el);
-    return {filter: style.backdropFilter, colour: style.backgroundColor, rim: style.boxShadow, image: style.backgroundImage};
+    return {colour: style.backgroundColor, rim: style.boxShadow, image: style.backgroundImage};
   });
-  // Chromium bends the backdrop through the edge lens (no blur); about a fifth of the pill is see-through.
-  await expect(page.locator('html')).toHaveAttribute('data-lens', 'on');
-  await expect.poll(async () => (await pill()).filter).toMatch(/^url\("#lens[^"]+"\) saturate\(1\.3\)$/);
-  const glass = await pill();
-  expect(glass.colour).toMatch(/0\.8\)$/);
-  expect(glass.rim).toBe('none');
-  expect(glass.image).toBe('none'); // flat fill, no gradient (owner)
-  const lens = await page.locator('.dock .lens-defs filter').evaluate(f => ({
-    image: f.querySelector('feImage')!.getAttribute('href') ?? '', channels: f.querySelectorAll('feDisplacementMap').length,
-  }));
-  // A blob: edge map (allowed by the production CSP) and three displacement passes for dispersion.
-  expect(lens.image).toMatch(/^blob:/);
-  expect(lens.channels).toBe(3);
+  await expect.poll(async () => (await pill()).colour).toMatch(/0\.8\)$/);
+  expect(await pill()).toMatchObject({rim: 'none', image: 'none'});
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
-  expect(await pill()).toEqual({filter: 'none', colour: expect.not.stringMatching(/0\.8\)$/), rim: 'none', image: 'none'});
+  expect(await pill()).toEqual({colour: expect.not.stringMatching(/0\.8\)$/), rim: 'none', image: 'none'});
 });
 
 test('the composer and quick actions reserve space without covering invoices', async ({page}) => {

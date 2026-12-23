@@ -3,7 +3,7 @@ import {DispatchMark} from '../components/ui/DispatchMark';
 import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode} from 'react';
 import {FileText, LayoutGrid, Palette, Search, Settings, UserPlus, Users} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
-import {useLiquidGlass} from '../components/ui/LiquidGlass';
+import {READABLE, useGlass} from '../components/ui/glass';
 import {useDockScrub} from './useDockScrub';
 import {AriesGlyph} from '../components/ui/AriesBotIcon';
 import {FlowSoft, CardsSoft, HomeSoft, PeopleSoft, PlusSoft, StackSoft} from '../components/ui/SoftIcons';
@@ -52,9 +52,9 @@ export function Composer({demoActive, canDesign, onSubmit, onQuick}: {demoActive
   const [menu, setMenu] = useState(false);
   const plus = useRef<HTMLButtonElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
-  // The composer and its menu float over the page, so they are lenses too (owner direction: no rim).
-  const [field, fieldLens] = useLiquidGlass(24);
-  const [sheet, sheetLens] = useLiquidGlass(22);
+  // The composer and its menu float over the page, so they are glass too.
+  const field = useGlass({tint: READABLE});
+  const sheet = useGlass({floating: true, tint: READABLE});
   const empty = value.trim().length === 0;
   const expanded = focused || value.length > 0;
 
@@ -97,7 +97,6 @@ export function Composer({demoActive, canDesign, onSubmit, onQuick}: {demoActive
       if (event.relatedTarget instanceof Node && wrap.current?.contains(event.relatedTarget)) return;
       setFocused(false);
     }}>
-    {fieldLens}{sheetLens}
     {menu && <div className="quick-menu" role="menu" aria-label="Create" ref={sheet}>
       {item('New invoice', FileText, 'invoice')}
       {canDesign && item('Design a template', Palette, 'design')}
@@ -124,8 +123,9 @@ const ICONS: Record<Tab, () => ReactNode> = {
 export function Dock({active, onSelect}: {active: Tab; onSelect: (tab: Tab) => void}) {
   // Tapping the current destination again replays only its glyph, keeping the button focused.
   const [replay, setReplay] = useState(0);
-  // The active pill is a real lens over whatever scrolls beneath the dock (owner direction: no rim).
-  const [pill, lens] = useLiquidGlass(999);
+  // Two pieces of glass: the bar over the page, and a clear lens on it that marks the current tab.
+  const bar = useGlass({radius: 'capsule', tint: READABLE});
+  const pill = useGlass({radius: 'capsule', material: 'clear'});
   // Press and slide: the pill grows, follows the finger and selects the tab it is released over.
   const {preview, onPointerDown, onClickCapture} = useDockScrub(TABS.length, index => {
     const tab = TABS[index];
@@ -133,9 +133,8 @@ export function Dock({active, onSelect}: {active: Tab; onSelect: (tab: Tab) => v
     if (tab === active) setReplay(value => value + 1);
     onSelect(tab);
   });
-  return <nav className="dock" aria-label="Primary" onPointerDown={onPointerDown} onClickCapture={onClickCapture}
+  return <nav className="dock" aria-label="Primary" ref={bar} onPointerDown={onPointerDown} onClickCapture={onClickCapture}
     style={{'--index': TABS.indexOf(active), '--tabs': TABS.length} as CSSProperties}>
-    {lens}
     <span className="dock-thumb" aria-hidden="true"><span className="dock-pill" ref={pill}/></span>
     {TABS.map((tab, index) => <button type="button" key={tab} aria-label={tab} title={tab} aria-current={active === tab ? 'page' : undefined}
       className={preview === index ? 'is-preview' : undefined} onClick={() => {

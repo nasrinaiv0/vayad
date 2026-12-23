@@ -174,7 +174,6 @@
   display: block; width: min(88%, var(--dock-pill-w, 76px)); height: var(--dock-pill-h, 40px);
   border-radius: var(--radius-pill); background: var(--dock-thumb);
 }
-.lens-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 /* Press and slide (owner direction): held, the pill grows and tracks the finger; released, it springs to the
    chosen tab and settles back to size. Only transform moves, so sliding stays on the compositor. */
 .dock { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -225,42 +224,21 @@
     :root[data-glass='on'] #root > main:not(.full-screen, .boot) {
       padding-bottom: var(--bottom-h, 0px); scroll-padding-bottom: calc(var(--bottom-h, 0px) + 12px);
     }
-    /* Progressive frost (owner reference, 15 December): the whole bar sits on frosted glass that fades in
-       above the composer, so there is no edge or line where it starts. Two masked layers ramp the blur
-       from light (behind the composer) to heavy (behind the dock), the way a real frosted pane deepens. */
-    :root[data-glass='on'] .bottom::before, :root[data-glass='on'] .bottom::after {
-      content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; pointer-events: none;
-    }
+    /* The dock and composer are pieces of glass over the page. A soft veil under them keeps text that
+       scrolls through the gaps from competing with the controls. */
     :root[data-glass='on'] .bottom::before {
-      top: -40px;
-      --frost-mask: linear-gradient(to bottom, transparent, black 72px);
-      background: linear-gradient(to bottom, transparent, var(--glass-veil) 96px);
-      -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
-      -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
+      content: ''; position: absolute; z-index: -1; inset: -28px 0 0; pointer-events: none;
+      background: linear-gradient(to bottom, transparent, var(--glass-veil) 70%);
     }
-    :root[data-glass='on'] .bottom::after {
-      top: 30%;
-      --frost-mask: linear-gradient(to bottom, transparent, black 56px);
-      -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
-      -webkit-backdrop-filter: blur(36px) saturate(1.4); backdrop-filter: blur(36px) saturate(1.4);
+    :root[data-glass='on'] .dock { margin-top: 4px; padding: 2px 6px; border-radius: var(--radius-pill); }
+    :root[data-glass='on'] .dock-thumb { inset-inline-start: 6px; width: calc((100% - 12px) / var(--tabs)); }
+    /* Plain frost until the drawn glass has its first frame, or where the GPU can't draw it. */
+    :root[data-glass='on'] :is(.dock, .composer, .quick-menu):not([data-lg-entered]) {
+      background: color-mix(in srgb, var(--surface) 76%, transparent);
+      -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
     }
-    /* Lenses: no rim and no blur; the dock pill is a flat fill with no gradient (Chromium bends the backdrop through --lens;
-       other engines get a light frost instead, below). */
-    :root[data-glass='on'] .dock-pill {
-      background: color-mix(in srgb, var(--dock-thumb) 80%, transparent); /* flat: no gradient (owner) */
-      -webkit-backdrop-filter: var(--lens,) saturate(1.3); backdrop-filter: var(--lens,) saturate(1.3);
-    }
-    /* These carry text: the same lens bends what passes under their curved edges, then a light blur
-       keeps anything behind from competing with what is typed (legibility over the pure clear lens). */
-    :root[data-glass='on'] .composer, :root[data-glass='on'] .quick-menu {
-      background:
-        linear-gradient(to bottom, var(--pill-lens), transparent 60%),
-        color-mix(in srgb, var(--surface) 76%, transparent);
-      -webkit-backdrop-filter: var(--lens,) blur(18px) saturate(1.4); backdrop-filter: var(--lens,) blur(18px) saturate(1.4);
-    }
-    :root[data-glass='on']:not([data-lens='on']) :is(.dock-pill, .composer, .quick-menu) {
-      -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
-    }
+    :root[data-glass='on'] .dock-pill:not([data-lg-entered]) { background: color-mix(in srgb, var(--dock-thumb) 80%, transparent); }
+    :root[data-glass='on'] :is(.dock, .dock-pill, .composer, .quick-menu)[data-lg-entered] { background: none; box-shadow: none; }
   }
 }
 

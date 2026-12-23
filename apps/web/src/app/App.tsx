@@ -3,7 +3,7 @@ import {DeviceWorkspace,PlanRequired} from '../features/device/DeviceWorkspace';
 import {Activity, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {WifiOff} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
-import {lensSupported} from '../components/ui/LiquidGlass';
+import {useGlassScene} from '../components/ui/glass';
 import {haptic} from '../lib/motion';
 import {useProfile} from '../lib/profile';
 import {useToast} from '../components/ui/Toast';
@@ -127,10 +127,10 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   // Pages scroll beneath the floating glass bar; this live height is the space they reserve so nothing
   // stays hidden behind it (including while the composer grows or its menu is open).
   // A callback ref: the bar mounts after the startup screen, so measuring must follow the element itself.
+  useGlassScene();
   const [bottomBar, setBottomBar] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const root = document.documentElement;
-    if (lensSupported) root.dataset.lens = 'on';
     if (!bottomBar) return undefined;
     const measure = () => root.style.setProperty('--bottom-h', bottomBar.offsetHeight + 'px');
     measure();

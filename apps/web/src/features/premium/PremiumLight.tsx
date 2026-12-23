@@ -1,17 +1,8 @@
-import {createElement} from 'react';
-import {useLiquidGlass} from '../../components/ui/LiquidGlass';
+import {useGlass} from '../../components/ui/glass';
 
-// Same lens controls as the owner's liquid-glass example, rendered by the shared rimless lens
-// (components/ui/LiquidGlass): no third-party script and no WebGL context.
-const lens = {radius: 30, refraction: 100, dispersion: 63, highlight: 100, blur: 0};
-
-/** A plan card's glass: the shared rimless lens, over the silk backdrop it refracts. */
+/** A plan card's glass, over the silk backdrop it refracts. Labels and radio inputs stay above it. */
 export function PlanGlass() {
-  const [ref, defs] = useLiquidGlass(lens.radius / 1.5);
-  return <>{defs}{createElement('liquid-glass', {
-    ...lens, ref, 'aria-hidden': true, className: 'plan-glass',
-    style: {borderRadius: lens.radius / 1.5, opacity: lens.highlight / 100},
-  })}</>;
+  return <span className="plan-glass" aria-hidden="true" ref={useGlass({radius: 20, material: 'clear'})}/>;
 }
 
 /** Keep the distortion and colour separation off the labels and native radio inputs. */
