@@ -1,3 +1,5 @@
+import {navigate} from '../../lib/router';
+import type {SendNumber} from './useDraftEmail';
 import {FoxChase} from '../../components/ui/FoxChase';
 import {DispatchMark} from '../../components/ui/DispatchMark';
 import {catalogTemplateFor} from '../../lib/catalogTemplate';
@@ -107,14 +109,18 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const [share, setShare] = useState(false);
   const [emailing, setEmailing] = useState(false);
   // Kept when the sheet closes, so trying again after an unknown result cannot send the same email twice.
-  const [sendId, setSendId] = useState(() => crypto.randomUUID());
+  const [sendNumber] = useState<SendNumber>(() => {
+    const number = {current: crypto.randomUUID() as string, next: () => (number.current = crypto.randomUUID())};
+    return number;
+  });
   const due = addDays(draft.issueDate, draft.termsDays);
   const ready = totals.status === 'ready' ? totals.totals : null;
   const money = (value: string | undefined) => value === undefined ? '—' : formatDecimal(draft.currency, value);
   const editingIndex = draft.lines.findIndex(l => l.id === editing);
   const inclusive = draft.lines.some(line => line.tax_inclusive);
 
-  const canEmail = Boolean(paid && user && ready && !draft.legacy && !exceedsSavedPriceLimit(draft) && capabilities?.invoice_email_configured);
+  const canEmail = Boolean(paid && user && ready && !draft.legacy && !exceedsSavedPriceLimit(draft) &&
+    (capabilities?.invoice_email_configured || capabilities?.mailboxes_configured));
 
   function add() {
     setEditing(addLine());
@@ -215,8 +221,9 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
       subject="Draft estimate" text={estimateText(draft, totals)}
       draftDownload={user && ready && !draft.legacy && <DraftPdfDownload owner={user.id} draft={draft} fields={fields}/>}
       {...(canEmail ? {onEmail: () => { setShare(false); setEmailing(true); }} : {})}/>}
-    {canEmail && emailing && <Suspense fallback={null}><EmailDialog draft={draft} fields={fields} sendId={sendId} assertDocument={assertDraftCurrent}
-      onClose={() => setEmailing(false)} onSent={() => { setEmailing(false); setSendId(crypto.randomUUID()); }}/></Suspense>}
+    {canEmail && emailing && <Suspense fallback={null}><EmailDialog draft={draft} fields={fields} number={sendNumber} assertDocument={assertDraftCurrent}
+      onClose={() => setEmailing(false)} onSent={() => { setEmailing(false); sendNumber.next(); }}
+      onConnect={() => { setEmailing(false); navigate({view: 'settings', section: 'connected'}); }}/></Suspense>}
   </section>;
 }
 

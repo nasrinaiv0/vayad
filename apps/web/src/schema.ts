@@ -2579,10 +2579,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-23.3
+             * @default 2026-12-23.4
              * @constant
              */
-            version: "2026-12-23.3";
+            version: "2026-12-23.4";
         };
         /** PolicySection */
         PolicySection: {
@@ -4138,7 +4138,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description This message may already have been sent, or the mailbox has to be connected again */
+            /** @description Vayad is already sending this message, or the mailbox has to be connected again */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4166,7 +4166,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The result is unknown; the same message is never sent twice */
+            /** @description The message may have been sent; the same message is never sent twice */
             502: {
                 headers: {
                     [name: string]: unknown;

@@ -12,19 +12,27 @@ const draft = (clientName: string) => JSON.stringify({currency: 'PHP', clientNam
     customer: {name: clientName, address: '', email: 'accounts@example.test', phone: '', tax_id: '', website: ''}, draft_number: 'EST-7'}});
 const PAGE = readFileSync('apps/web/tests/fixtures/email-page.png');
 const picture = 'data:image/png;base64,' + PAGE.toString('base64');
-const envelope = {sender: 'River Lane Studio via Vayad', reply_to: 'studio@example.test', subject: 'Estimate EST-7 from River Lane Studio', attachment: 'estimate-EST-7.pdf'};
-interface Sent { to: string; message: string; send_id: string; draft: {client_name: string; draft_number: string} }
+const envelope = {sender: 'River Lane Studio via Vayad', address: 'invoices@mail.example.test', reply_to: 'studio@example.test', subject: 'Estimate EST-7 from River Lane Studio', attachment: 'estimate-EST-7.pdf'};
+interface Sent { mailbox_id?: string; to: string; message: string; send_id: string; draft: {client_name: string; draft_number: string} }
 
-async function open(page: Page, {configured = true, ready = {...envelope, pages: [picture]} as object, status = 200} = {}) {
+async function open(page: Page, {configured = true, ready = {...envelope, pages: [picture]} as object, status = 200,
+  mailboxes = null as object[] | null, mailboxStatus = 200} = {}) {
   const sent: Sent[] = [];
+  const previews: (string | undefined)[] = [];
   const reply: {with: (route: Route) => Promise<void>} = {with: route => route.fulfill({json: {status: 'accepted', to: sent.at(-1)?.to}})};
   const fixture = await prepare(page, true);
   await page.context().route('**/api/v1/capabilities', async route => {
     const response = await route.fetch();
     await route.fulfill({response, json: {...await response.json(), verified_identity: true, premium_designs: true, complete_drafts_configured: true,
-      invoice_email_configured: configured}});
+      invoice_email_configured: configured, mailboxes_configured: mailboxes !== null}});
   });
-  await page.route('**/api/v1/draft/email/preview', route => route.fulfill({status, json: ready}));
+  await page.route('**/api/v1/mailboxes', route => route.fulfill({status: mailboxStatus, json: {providers: [{id: 'yahoo', available: true}], items: mailboxes}}));
+  await page.route('**/api/v1/draft/email/preview', route => {
+    const {mailbox_id: from} = route.request().postDataJSON() as Partial<Sent>;
+    previews.push(from);
+    const own = mailboxes?.find(box => (box as {id: string}).id === from) as {address: string} | undefined;
+    return route.fulfill({status, json: own ? {...ready, sender: 'River Lane Studio', address: own.address, reply_to: own.address} : ready});
+  });
   await page.route('**/api/v1/draft/email', route => {
     expect(route.request().headers().authorization).toMatch(/^Bearer /);
     expect(route.request().headers()['x-vayad-workspace']).toBe('personal');
@@ -37,7 +45,7 @@ async function open(page: Page, {configured = true, ready = {...envelope, pages:
   await page.goto('/#invoices/new');
   await page.getByRole('button', {name: 'Review & finalize'}).click();
   await page.getByRole('button', {name: 'Share estimate'}).click();
-  return {sent, reply, share: page.getByRole('dialog', {name: 'Share invoice'}), sheet: page.getByRole('dialog', {name: 'Email to client'})};
+  return {sent, previews, reply, share: page.getByRole('dialog', {name: 'Share invoice'}), sheet: page.getByRole('dialog', {name: 'Email to client'})};
 }
 
 const start = (page: Page) => page.getByRole('button', {name: 'Email to client'}).click();
@@ -153,11 +161,76 @@ test('without the email service, Email still opens the person’s own mail app',
   await expect(share.getByRole('button', {name: 'Email to client'})).toHaveCount(0);
 });
 
+const mailbox = (n: number, address: string, ready = true) => ({id: identity(600 + n), provider: 'yahoo', address, ready, connected_at: '2026-12-23T08:00:00+00:00'});
+
+test('with a connected mailbox, the email goes from it unless the person chooses Vayad', async ({page}) => {
+  const {sent, previews, sheet} = await open(page, {mailboxes: [mailbox(1, 'studio@yahoo.com'), mailbox(2, 'old@yahoo.com', false)]});
+  await start(page);
+  const from = sheet.getByRole('combobox', {name: 'From'});
+  await expect(from.locator('option')).toHaveText(['studio@yahoo.com', 'Vayad']);  // one that needs connecting again is not offered
+  await expect(from).toHaveValue(identity(601));
+  await expect(sheet.getByText('River Lane Studio', {exact: true})).toBeVisible();
+  await from.selectOption({label: 'Vayad'});
+  await expect(sheet.getByText(envelope.sender, {exact: true})).toBeVisible();
+  await from.selectOption({label: 'studio@yahoo.com'});
+  await expect(sheet.getByText('River Lane Studio', {exact: true})).toBeVisible();
+  await send(page).click();
+  await expect(page.getByRole('dialog', {name: 'Email sent'})).toContainText('from studio@yahoo.com');
+  expect(previews).toEqual([identity(601), undefined, identity(601)]);
+  expect(sent.map(mail => mail.mailbox_id)).toEqual([identity(601)]);
+});
+
+test('an unknown result from the person’s own mailbox is never repeated by itself', async ({page}) => {
+  const {sent, reply, sheet} = await open(page, {configured: false, mailboxes: [mailbox(1, 'studio@yahoo.com')]});
+  reply.with = route => route.abort('connectionreset');
+  await start(page);
+  await expect(sheet.getByText('studio@yahoo.com').first()).toBeVisible();
+  await send(page).click();
+  await expect(sheet.getByRole('alert')).toContainText('Check your Sent folder');
+  await expect(sheet.getByRole('alert')).not.toContainText('won’t be sent twice');
+  reply.with = route => route.fulfill({json: {status: 'accepted', to: 'accounts@example.test'}});
+  await sheet.getByRole('button', {name: 'Send again'}).click();
+  await expect(page.getByRole('dialog', {name: 'Email sent'})).toBeVisible();
+  // A new, deliberate message: the service would refuse the first one's number.
+  expect(sent).toHaveLength(2);
+  expect(sent[1]?.send_id).not.toBe(sent[0]?.send_id);
+});
+
+test('a refusal that sent nothing keeps the ordinary Send button', async ({page}) => {
+  const {sent, reply, sheet} = await open(page, {configured: false, mailboxes: [mailbox(1, 'studio@yahoo.com')]});
+  reply.with = route => route.fulfill({status: 409, json: {detail: 'Connect studio@yahoo.com again in Settings. Nothing was sent.'}});
+  await start(page);
+  await send(page).click();
+  await expect(sheet.getByRole('alert')).toContainText('Nothing was sent.');
+  await send(page).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]?.send_id).toBe(sent[0]?.send_id);
+});
+
+test('with no way to send yet, the sheet leads to connecting a mailbox', async ({page}) => {
+  const {previews, sheet} = await open(page, {configured: false, mailboxes: []});
+  await start(page);
+  await expect(send(page)).toHaveCount(0);
+  await sheet.getByRole('button', {name: 'Connect a mailbox'}).click();
+  await expect(page).toHaveURL(/#settings\/connected$/);
+  expect(previews).toEqual([]);
+});
+
+test('if the mailbox list fails, the sheet says so and Vayad can still send', async ({page}) => {
+  const {sent, sheet} = await open(page, {mailboxes: [], mailboxStatus: 503});
+  await start(page);
+  await expect(sheet).toContainText('couldn’t load your mailboxes');
+  await expect(sheet.getByText(envelope.sender, {exact: true})).toBeVisible();
+  await send(page).click();
+  await expect(page.getByRole('dialog', {name: 'Email sent'})).toBeVisible();
+  expect(sent[0]).not.toHaveProperty('mailbox_id');
+});
+
 for (const [width, height, scheme] of [[320, 640, 'light'], [390, 844, 'dark'], [1440, 900, 'light']] as const) {
   test(`the email sheet fits at ${width}px in ${scheme} mode`, async ({page}) => {
     await page.setViewportSize({width, height});
     await page.emulateMedia({colorScheme: scheme, reducedMotion: 'reduce'});
-    const {sheet} = await open(page);
+    const {sheet} = await open(page, {mailboxes: [mailbox(1, 'a-very-long-studio-address-for-invoices@river-lane-studio.example.test')]});
     await start(page);
     await expect(sheet.getByText(envelope.subject)).toBeVisible();
     expect(await sheet.evaluate(node => node.scrollWidth <= node.clientWidth && document.documentElement.scrollWidth <= innerWidth)).toBe(true);

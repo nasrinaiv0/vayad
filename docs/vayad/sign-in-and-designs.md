@@ -29,6 +29,7 @@ The passwordless onboarding build is deployed from `claude/onboarding-premium-te
 
 ### Email to client (Resend, server-side only)
 - `VAYAD_RESEND_API_KEY`: a sending-only key for the verified domain. `VAYAD_INVOICE_EMAIL_FROM`: the address on that domain. `VAYAD_INVOICE_EMAIL_ENABLED=1` turns it on. Needs a Premium plan and a personal workspace.
+- People can also send from their own mailbox. See the variables in the [production runbook](production-runbook.md).
 
 ## Verification (this branch)
 `uv run --locked pytest -q` (design generator: privacy of the request, validation of generated output, fallbacks, rate limit); SQL suites on fresh PostgreSQL 16 including `supabase/tests/business-profiles.sql`; Playwright `onboarding.spec.ts`, `settings-fullscreen.spec.ts` and the full suite. Native iPhone/iPad/Mac sign-in is not part of this change (the SwiftUI app still needs Sign in with Apple wired natively).

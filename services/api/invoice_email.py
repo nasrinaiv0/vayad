@@ -350,11 +350,11 @@ def preview_email(request: EmailDraft, user: Identity) -> EmailPreview:
     401: {"description": "Verified workspace session required"},
     403: {"description": "Active premium subscription required"},
     404: {"description": "The chosen mailbox is no longer connected"},
-    409: {"description": "This message may already have been sent, or the mailbox has to be connected again"},
+    409: {"description": "Vayad is already sending this message, or the mailbox has to be connected again"},
     413: {"description": "Draft exceeds the upload limit, or the message is too large for the mailbox"},
     422: {"description": "Invalid draft or address, or a draft that cannot be made into a PDF"},
     429: {"description": "The email service has reached its limit; nothing was sent"},
-    502: {"description": "The result is unknown; the same message is never sent twice"},
+    502: {"description": "The message may have been sent; the same message is never sent twice"},
     503: {"description": "Email sending is unavailable; nothing was sent"},
 })
 def send_email(request: EmailRequest, user: Identity) -> EmailReceipt:

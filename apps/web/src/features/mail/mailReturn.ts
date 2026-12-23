@@ -13,6 +13,9 @@ export type MailReturn =
 
 type Pending = {provider: MailProvider; workspace: string; owner: string; at: number};
 
+/** A person's own mailbox belongs to no business workspace. It finishes on Connected Accounts. */
+export const PERSONAL = 'personal';
+
 const PENDING_KEY = 'vayad.mail.pending';
 /** Matches the server's ten-minute authorization window. */
 const PENDING_MS = 10 * 60 * 1000;
@@ -32,7 +35,7 @@ function takePending(provider: MailProvider): Pending | null {
     const value: unknown = raw ? JSON.parse(raw) : null;
     if (typeof value !== 'object' || value === null) return null;
     const p = value as Record<string, unknown>;
-    if (p.provider !== provider || typeof p.workspace !== 'string' || !UUID.test(p.workspace) ||
+    if (p.provider !== provider || typeof p.workspace !== 'string' || (p.workspace !== PERSONAL && !UUID.test(p.workspace)) ||
       typeof p.owner !== 'string' || typeof p.at !== 'number' || !Number.isSafeInteger(p.at) || p.at > Date.now() || Date.now() - p.at >= PENDING_MS) return null;
     return {provider, workspace: p.workspace, owner: p.owner, at: p.at};
   } catch { return null; }
@@ -48,12 +51,13 @@ export function captureMailReturn() {
   if (!keys.some(key => params.has(key))) return;
   const url = new URL(window.location.href);
   for (const key of keys) url.searchParams.delete(key);
+  const pending = provider === 'gmail' || provider === 'outlook' ? takePending(provider) : null;
+  if (pending?.workspace === PERSONAL) url.hash = '#settings/connected';
   history.replaceState(history.state, '', url.href);
   if (provider !== 'gmail' && provider !== 'outlook') return;
   const result = params.get('mail_result');
   const code = params.get('mail_code');
   const state = params.get('mail_state');
-  const pending = takePending(provider);
   if (keys.some(key => params.getAll(key).length > 1) || (result !== null && (code !== null || state !== null))) {
     captured = {provider, kind:'stale'};
   } else if (result === 'denied' || result === 'failed') captured = {provider, kind: result};

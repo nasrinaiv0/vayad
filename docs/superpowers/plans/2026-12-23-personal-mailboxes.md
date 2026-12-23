@@ -23,23 +23,23 @@
 - Host name that resolves to a private address: refused before any connection.
 
 ### Task 1: storage
-- [ ] `supabase/tests/personal-mailboxes.sql`: no direct table access; another account and a revoked session are refused; ten attempts an hour; ten mailboxes; reconnect replaces; send claim returns `new`, then `accepted` or `unknown`; a refused send can be retried; account deletion removes everything.
-- [ ] `supabase/migrations/20261223180000_personal_mailboxes.sql`: tables `personal_mailboxes`, `personal_mailbox_states`, `personal_mailbox_attempts`, `personal_mailbox_sends`; role `vayad_mailbox_api`; functions `begin_mailbox_oauth`, `complete_mailbox_oauth`, `begin_mailbox_check`, `save_mailbox`, `list_mailboxes`, `read_mailbox`, `refresh_mailbox`, `flag_mailbox`, `remove_mailbox`, `claim_mailbox_send`, `finish_mailbox_send`.
+- [x] `supabase/tests/personal-mailboxes.sql`: no direct table access; another account and a revoked session are refused; ten attempts an hour; ten mailboxes; reconnect replaces; send claim returns `new`, then `accepted` or `unknown`; a refused send can be retried; account deletion removes everything.
+- [x] `supabase/migrations/20261223180000_personal_mailboxes.sql`: tables `personal_mailboxes`, `personal_mailbox_states`, `personal_mailbox_attempts`, `personal_mailbox_sends`; role `vayad_mailbox_api`; functions `begin_mailbox_oauth`, `complete_mailbox_oauth`, `begin_mailbox_check`, `save_mailbox`, `list_mailboxes`, `read_mailbox`, `refresh_mailbox`, `flag_mailbox`, `remove_mailbox`, `claim_mailbox_send`, `finish_mailbox_send`.
 
 ### Task 2: vault and SMTP
-- [ ] `services/api/mailbox_vault.py`: `seal(keys, binding, credential) -> bytes`, `unseal(keys, binding, envelope) -> Credential`, where `Credential = OAuthCredential | PasswordCredential`.
-- [ ] `services/api/mailbox_smtp.py`: `check(server, login)` and `send(server, login, sender, recipient, message) -> SendOutcome`; `public_address(host) -> str`.
-- [ ] Tests against a local TLS SMTP server.
+- [x] `services/api/mailbox_vault.py`: `seal(keys, binding, credential) -> bytes`, `unseal(keys, binding, envelope) -> Credential`, where `Credential = OAuthCredential | PasswordCredential`.
+- [x] `services/api/mailbox_smtp.py`: `check(server, login)` and `send(server, login, sender, recipient, message) -> SendOutcome`; `public_address(host) -> str`.
+- [x] Tests against a local TLS SMTP server.
 
 ### Task 3: connecting
-- [ ] `services/api/mailboxes.py`: `GET /api/v1/mailboxes`, `POST /mailboxes/{provider}/authorize`, `POST /mailboxes/{provider}/complete`, `POST /mailboxes/password`, `POST /mailboxes/{id}/disconnect`.
+- [x] `services/api/mailboxes.py`: `GET /api/v1/mailboxes`, `POST /mailboxes/{provider}/authorize`, `POST /mailboxes/{provider}/complete`, `POST /mailboxes/password`, `POST /mailboxes/{id}/disconnect`.
 
 ### Task 4: sending
-- [ ] `services/api/mailbox_send.py`: one MIME message for Gmail upload, Graph and SMTP; claim, send, settle.
-- [ ] `invoice_email.py`: `mailbox_id` on preview and send; 409 for a possible repeat.
+- [x] `services/api/mailbox_send.py`: one MIME message for Gmail upload, Graph and SMTP; claim, send, settle.
+- [x] `invoice_email.py`: `mailbox_id` on preview and send; 502 for a possible repeat.
 
 ### Task 5: web
-- [ ] `apps/web/src/features/mailboxes/`: list and connect sheet in Settings, From choice in Email to client.
-- [ ] Browser tests at 320, 390, 834 and 1440, light and dark, keyboard and axe.
+- [x] `apps/web/src/features/mailboxes/`: list and connect sheet in Settings, From choice in Email to client.
+- [x] Browser tests at 320, 390, 834 and 1440, light and dark, keyboard and axe.
 
 ### Task 6: policies, docs, full checks, draft PR

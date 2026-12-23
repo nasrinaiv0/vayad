@@ -11,19 +11,17 @@ type Envelope = components['schemas']['EmailPreview'];
 type Receipt = components['schemas']['EmailReceipt'];
 
 export type Preview = {status: 'loading'} | {status: 'error'; message: string} | {status: 'ready'; envelope: Envelope};
-export type Delivery = {status: 'editing'} | {status: 'sending'} | {status: 'error'; message: string} | {status: 'accepted'; to: string};
+export type Delivery = {status: 'editing'} | {status: 'sending'} | {status: 'error'; message: string}
+  | {status: 'unconfirmed'; message: string} | {status: 'accepted'; to: string};
 
 const PICTURE = /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/]+={0,2})$/;
 const arePictures = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every(page => isString(page) && PICTURE.test(page));
 const isEnvelope: Guard<Envelope> = (v): v is Envelope =>
-  hasFields(v, {sender: isString, reply_to: isString, subject: isString, attachment: isString, pages: arePictures});
+  hasFields(v, {sender: isString, address: isString, reply_to: isString, subject: isString, attachment: isString, pages: arePictures});
 const isReceipt: Guard<Receipt> = (v): v is Receipt => hasFields(v, {status: s => s === 'accepted', to: isString});
 
-const ADDRESS = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
-/** The service applies the same rule. */
-export const isAddress = (value: string) => value.length <= 254 && ADDRESS.test(value);
-
 const UNCONFIRMED = 'We couldn’t confirm that the email was sent. Try again: the same email won’t be sent twice.';
+const CHECK_FIRST = 'We couldn’t confirm that the email was sent. Check your Sent folder, or ask your client, before you send it again.';
 
 function failure(error: unknown): string {
   if (error instanceof DraftReplacedError) return 'This draft changed in another tab. Nothing was sent. Reload to use the latest version.';
@@ -34,6 +32,8 @@ function failure(error: unknown): string {
   // Status 0 is a lost connection: the service may already have the message.
   return error.status === 0 ? UNCONFIRMED : error.message;
 }
+
+const sender = (from: string | null) => from === null ? {} : {mailbox_id: from};
 
 /** The site's security policy shows blob: pictures only, so each page gets an object URL while the sheet is open. */
 export function usePictures(pages: readonly string[]): readonly string[] {
@@ -49,12 +49,19 @@ export function usePictures(pages: readonly string[]): readonly string[] {
   return urls;
 }
 
+/** A mail server can't tell whether it has seen a message before, so only the person can decide to send again. */
+const isUnknown = (error: unknown) => error instanceof ApiError ? error.status === 0 || error.status === 502 : !(error instanceof DraftReplacedError);
+
+/** The send numbers for one invoice. The current one outlives the sheet; `next` starts a new, deliberate message. */
+export interface SendNumber { current: string; next: () => string }
+
 /**
- * Reads what the client will see, then sends one confirmed message. `sendId` outlives the sheet, so
- * retrying after an unknown result can never send the same message twice.
+ * Reads what the client will see, then sends one confirmed message. Retrying keeps the same number, so
+ * an unknown result can never send the same message twice. `from` is a mailbox, null for Vayad's own
+ * address, or undefined while that isn't known yet.
  */
-export function useDraftEmail({draft, fields, sendId, assertDocument}: {
-  draft: Draft; fields: SnapshotFields; sendId: string; assertDocument: () => void;
+export function useDraftEmail({draft, fields, from, number, assertDocument}: {
+  draft: Draft; fields: SnapshotFields; from: string | null | undefined; number: SendNumber; assertDocument: () => void;
 }) {
   const request = usePlanRequest();
   const {assertCurrent} = useDeviceRecords();
@@ -66,33 +73,36 @@ export function useDraftEmail({draft, fields, sendId, assertDocument}: {
   const sending = useRef(false);
 
   useEffect(() => {
-    const controller = new AbortController();
     setPreview({status: 'loading'});
-    request('/api/v1/draft/email/preview', isEnvelope, controller.signal, {draft: content})
+    setDelivery({status: 'editing'});
+    if (from === undefined) return undefined;
+    const controller = new AbortController();
+    request('/api/v1/draft/email/preview', isEnvelope, controller.signal, {draft: content, ...sender(from)})
       .then(envelope => { if (!controller.signal.aborted) setPreview({status: 'ready', envelope}); })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isAbort(error)) return;
-        setPreview({status: 'error', message: error instanceof ApiError && error.status === 422 ? error.message : 'Email is unavailable right now. Try again.'});
+        setPreview({status: 'error', message: error instanceof ApiError && [404, 409, 422].includes(error.status) ? error.message : 'Email is unavailable right now. Try again.'});
       });
     return () => controller.abort();
-  }, [request, content, attempt]);
+  }, [request, content, from, attempt]);
 
+  const again = delivery.status === 'unconfirmed';
   const send = useCallback(async (to: string, message: string) => {
-    if (sending.current) return;
+    if (sending.current || from === undefined) return;
     sending.current = true;
     setDelivery({status: 'sending'});
     try {
       assertCurrent();
       assertDocument();
       // Never cancelled: the service may already be sending when the page changes.
-      const receipt = await request('/api/v1/draft/email', isReceipt, new AbortController().signal, {draft: content, to, message, send_id: sendId});
+      const receipt = await request('/api/v1/draft/email', isReceipt, new AbortController().signal, {draft: content, ...sender(from), to, message, send_id: again ? number.next() : number.current});
       setDelivery({status: 'accepted', to: receipt.to});
     } catch (error) {
-      setDelivery({status: 'error', message: failure(error)});
+      setDelivery(from !== null && isUnknown(error) ? {status: 'unconfirmed', message: CHECK_FIRST} : {status: 'error', message: failure(error)});
     } finally {
       sending.current = false;
     }
-  }, [request, assertCurrent, assertDocument, content, sendId]);
+  }, [request, assertCurrent, assertDocument, content, from, again, number]);
 
   return {preview, delivery, send, retryPreview: () => setAttempt(n => n + 1)};
 }

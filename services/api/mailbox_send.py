@@ -105,7 +105,7 @@ class Result(Enum):
     ACCEPTED = 200, ""
     UNKNOWN = 502, ("We couldn't confirm that the email was sent. Check your Sent folder, or ask your client, "
                     "before you send it again.")
-    REPEATED = 409, ("This email may already have been sent. Check your Sent folder, or ask your client, "
+    REPEATED = 502, ("This email may already have been sent. Check your Sent folder, or ask your client, "
                      "before you send it again.")
     RECONNECT = 409, "Connect {address} again in Settings. Nothing was sent."
     REFUSED = 422, "Your mailbox didn't accept this message. Check the client's address. Nothing was sent."

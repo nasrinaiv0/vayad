@@ -167,7 +167,7 @@ def test_an_unknown_result_is_never_repeated(world: World) -> None:
     assert status == 502 and "couldn't confirm" in reply["detail"] and "won't be sent twice" not in reply["detail"]
     world.smtp_answer = "accepted"
     status, reply = world.send(box)
-    assert status == 409 and "may already have been sent" in reply["detail"] and len(world.smtp) == 1
+    assert status == 502 and "may already have been sent" in reply["detail"] and len(world.smtp) == 1
 
 
 @pytest.mark.parametrize(("answer", "expected", "words"), [

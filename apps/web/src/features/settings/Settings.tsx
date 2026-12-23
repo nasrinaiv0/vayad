@@ -35,6 +35,7 @@ import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {consoleEntry} from '../console/consoleData';
 
 const AutomationStudio = lazy(() => import('../automation/AutomationStudio').then(m => ({default:m.AutomationStudio})));
+const LeftoverMailboxes = lazy(() => import('../mailboxes/MyMailboxes').then(m => ({default: m.LeftoverMailboxes})));
 const OwnerConsole = lazy(() => import('../console/OwnerConsole'));
 const CollectionHistory = lazy(() => import('../automation/CollectionHistory'));
 
@@ -184,7 +185,7 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
           </Suspense>
         : drafts;
     }
-    case 'connected': return <Connected user={demoActive ? null : user} onOpen={onOpen}/>;
+    case 'connected': return <Connected user={demoActive ? null : user} onOpen={onOpen} onSignIn={onSignIn}/>;
     case 'email-gmail': case 'email-outlook': return <EmailProvider provider={id === 'email-gmail' ? 'gmail' : 'outlook'}
       user={demoActive ? null : user} onSignIn={onSignIn} onOpen={onOpen}/>;
     case 'profile': return <div className="panel-stack">
@@ -213,6 +214,7 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
           {paid && <LinkRow icon={Sparkles} title="AI data sharing" sub={allowHelp ? 'Preset help questions only' : 'Off'} onClick={() => onOpen({view: 'settings', section: 'ai'})}/>}
           <LinkRow icon={UserX} title="Delete account" sub="Request deletion and track its progress." onClick={() => onOpen({view: 'settings', section: 'delete'})}/>
         </ul></section>
+      {!paid && !demoActive && user && capabilities?.mailboxes_configured && <Suspense fallback={null}><LeftoverMailboxes key={user.id} owner={user.id}/></Suspense>}
       <PrivacyRequests user={user} onSignIn={onSignIn}/>
       {user && <PersonalExport key={user.id} user={user} onSignIn={onSignIn} onOpen={onOpen} inPrivacy/>}
       <p className="fine-print">{paid ? 'Private records are limited to your authorized workspace.' : 'Signing out clears drafts and contacts from this device.'} Use your device passcode to protect local data.</p>

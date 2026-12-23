@@ -199,6 +199,9 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 .share-file { display: flex; align-items: center; gap: 12px; padding-bottom: 4px; }
 .share-pdf { gap: 8px; margin-top: 4px; }
 .email-facts { margin-top: 4px; }
+.email-facts dt { flex: none; overflow-wrap: normal; white-space: nowrap; }
+.email-facts dd { min-width: 0; overflow-wrap: anywhere; }
+.email-address { display: block; color: var(--muted); font-size: .8125rem; }
 .email-pending { width: 9rem; height: 1rem; margin-block: .15rem; }
 .email-pages { display: grid; gap: 10px; }
 .email-page { display: block; width: 100%; height: auto; min-height: 0; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); }

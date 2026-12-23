@@ -18,7 +18,13 @@
 
 - *AI pictures.* Only for invoices, and ten a calendar month (UTC) for each account. `require_invoice_look()` checks the description before any paid picture. `20261223150000_monthly_background_allowance.sql` counts each picture made and gives back a request that made none. Apply it before deploying this code: the new server reads the count from it. Template designs still have no Vayad limit.
 - *Email to client.* `services/api/invoice_email.py` sends one confirmed draft through Resend. The message shows pictures of the attached PDF's own pages, so it is the person's template exactly, and `email/preview` returns the same pictures for the sheet. It is off until `VAYAD_INVOICE_EMAIL_ENABLED=1`, `VAYAD_RESEND_API_KEY` and `VAYAD_INVOICE_EMAIL_FROM` are set. It shares the Resend quota with sign-in codes. Nothing has been sent to a real mailbox yet.
-- *Own mailbox.* Sending from Gmail, Outlook, Yahoo, iCloud Mail or another mailbox is being designed. The existing Gmail and Outlook code serves business workspaces and plain text only.
+- *Own mailbox.* A person connects Gmail, Outlook, Yahoo, iCloud Mail or another mailbox in Settings › Connected Accounts and picks it under **From** in Email to client. Design: [personal mailboxes](../superpowers/specs/2026-12-23-personal-mailboxes-design.md).
+  - Gmail and Outlook use OAuth with permission to send only. The others use an app password over TLS, on port 465 or 587 and to public addresses only. Access is encrypted with the mail credential keys and bound to the owner and mailbox.
+  - `20261223180000_personal_mailboxes.sql` adds the tables, the `vayad_mailbox_api` role and its functions. Apply it, create the login `vayad_mailbox_login` with only that role, then set the variables in the [runbook](production-runbook.md). Without them the mailbox screens do not appear.
+  - An unknown result is never sent again by itself. The person sees **Send again** after a warning to check their Sent folder.
+  - The older Gmail and Outlook code for business workspaces is separate and unchanged. When both are set up, its list appears under **Business reminders**.
+  - Not done: Google and Microsoft app registration and Google's verification (owner), a real provider test, outbound SMTP from Vercel, and withdrawing Google's grant at Google on disconnect. Vayad deletes its copy only.
+  - Checks: `test_mailbox_*.py`, `personal-mailboxes.sql`, `tools/verify_personal_mailboxes.py`, `mailboxes.spec.ts`, `email-invoice.spec.ts`.
 
 The same change keeps a centred tagline inside angled headers, on screen and in the PDF. It was printed white on white.
 
@@ -58,7 +64,7 @@ Executed by Claude Code. The owner decided that Vayad's AI is mainly for buildin
 - **Storage.** `BusinessProfile.background` and `DraftPresentation.background` hold the picture. A logo and a background together stay under 400,000 characters. No migration is needed.
 - **Readable first.** `clear_content` fades artwork to 14% behind the text column, and drawn watermark shapes are 12%. The picture keeps its colour in the margins only.
 - **PDF.** OpenRouter accepts PDFs as input and does not make them, so Vayad draws the PDF itself. `design_pdf.py` prints the same artwork, palette, background and totals as the page on screen, on as many pages as the draft needs. **Download draft PDF** now covers custom designs on the web and Android.
-- **Policies.** Version `2026-12-23.3` has no postal address: the owner does not publish a physical address, so do not add one. Contact is by email. Version `2026-12-23.1` removed the "Draft for review" label by owner decision and describes the new AI use. See [legal readiness](legal-readiness.md).
+- **Policies.** Version `2026-12-23.4` describes connected mailboxes and app passwords. Since version `2026-12-23.3` the policies have no postal address: the owner does not publish a physical address, so do not add one. Contact is by email. Version `2026-12-23.1` removed the "Draft for review" label by owner decision and describes the new AI use. See [legal readiness](legal-readiness.md).
 
 Turned on for the live site on 23 December 2026 at the owner's request. No request has been made to OpenRouter's image service yet. Tests use stand-ins, so real output quality is unknown until the first paid image.
 

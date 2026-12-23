@@ -94,7 +94,7 @@ def main_check() -> None:
         email(google["id"])
         assert sent == ["Bearer renewed"] and Google.renewals == 1, "An accepted email was sent twice, or old access was used"
         email(yahoo["id"], 502)
-        email(yahoo["id"], 409)
+        email(yahoo["id"], 502)
         assert sent == ["Bearer renewed", "abcdefgh"], "An unknown result was sent again"
 
         for box in (google, yahoo):

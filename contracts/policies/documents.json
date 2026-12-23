@@ -1,7 +1,7 @@
 {
     "terms-of-service": {
         "title": "Terms of Service",
-        "version": "2026-12-23.3",
+        "version": "2026-12-23.4",
         "status": "published",
         "sections": [
             {
@@ -22,7 +22,7 @@
             },
             {
                 "heading": "Drafts and calculations",
-                "body": "Review the customer, currency, amounts, rates and due date before sharing a draft. Drafts and sample PDFs are for review. They are not tax invoices, official receipts or proof that a payment was made.\n\nWhere Email to client is available, Vayad sends a draft only after you check it, choose the recipient and confirm. Email only people who expect to hear from your business. We can tell you that our email service accepted a message, not that it was delivered or read.\n\nVayad does not issue official invoices or collect payments from your clients. If one of these features opens later, we will say so in the app and update these terms first. Your country and currency settings do not show that you may issue tax invoices or accept payments."
+                "body": "Review the customer, currency, amounts, rates and due date before sharing a draft. Drafts and sample PDFs are for review. They are not tax invoices, official receipts or proof that a payment was made.\n\nWhere Email to client is available, Vayad sends a draft only after you check it, choose the recipient and confirm. Email only people who expect to hear from your business. We can tell you that an email service accepted a message, not that it was delivered or read.\n\nYou can connect your own mailbox and send from it. Connect only an address you may use for your business. Your mail provider’s terms and sending limits apply to those emails, and your provider may keep a copy in your Sent folder.\n\nVayad does not issue official invoices or collect payments from your clients. If one of these features opens later, we will say so in the app and update these terms first. Your country and currency settings do not show that you may issue tax invoices or accept payments."
             },
             {
                 "heading": "Suggestions and AI",
@@ -88,7 +88,7 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-23.3",
+        "version": "2026-12-23.4",
         "status": "published",
         "sections": [
             {
@@ -121,7 +121,11 @@
             },
             {
                 "heading": "Scheduled work and providers",
-                "body": "If you save a recurring schedule, the service uses the selected draft, timing, owner and run history to prepare copies. Business workspaces may link clients, groups, sender addresses, invoice status and payment or reply events. A mail connection can require provider identifiers and protected authorization tokens. A simulation does not deliver a message.\n\nConnecting your own mailbox is off today. If it opens, Vayad will ask only for permission to send. It will not read your inbox."
+                "body": "If you save a recurring schedule, the service uses the selected draft, timing, owner and run history to prepare copies. Business workspaces may link clients, groups, sender addresses, invoice status and payment or reply events. A mail connection can require provider identifiers and protected authorization tokens. A simulation does not deliver a message.\n\nThe next section covers a mailbox you connect yourself."
+            },
+            {
+                "heading": "Your own mailbox",
+                "body": "You can connect a mailbox so that invoices go out from your own address. This is optional and off until you connect one. We store the address, the provider and what Vayad needs to send. We encrypt that access and use it only when you press Send.\n\nGmail and Outlook: you sign in with Google or Microsoft. Vayad asks to see your email address and to send email for you. It cannot read, search or delete your mail. Vayad’s use and transfer of information received from Google APIs follows the Google API Services User Data Policy, including the Limited Use requirements.\n\nYahoo, iCloud and other mailboxes: you give Vayad an app password. An app password can usually read mail as well as send it. Vayad uses it only to sign in to your provider’s sending server and does not open your inbox. You can cancel it in your mail account at any time.\n\nYour mail provider then receives your client’s address, your message and the invoice, as a picture and a PDF. Vayad does not keep a copy of the email. To stop the same email going out twice, we keep a scrambled code for it for about a day."
             },
             {
                 "heading": "Drafts, client records and profiles",
@@ -179,7 +183,7 @@
     },
     "retention": {
         "title": "Data retention policy",
-        "version": "2026-12-23.3",
+        "version": "2026-12-23.4",
         "status": "published",
         "sections": [
             {
@@ -213,6 +217,10 @@
             {
                 "heading": "Account, profile and contacts",
                 "body": "We keep your account, business profile, saved drafts and contacts while your account is open. Archiving a draft hides it. It does not delete it. If your plan ends, we do not delete saved records for that reason. You can still download them or ask us to erase them."
+            },
+            {
+                "heading": "Connected mailboxes",
+                "body": "We keep access to a mailbox you connect until you disconnect it or your account is deleted. Disconnecting deletes the stored sign-in access or app password from the active database at once. Backups follow their own schedule. Also cancel the app password, or remove Vayad, in your mail account.\n\nIf your plan ends, open Privacy & security to disconnect a mailbox."
             },
             {
                 "heading": "Shared business records",
