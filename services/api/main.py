@@ -33,7 +33,7 @@ from .collection_decisions import (
 from .demo import DemoWorkspace, demo_workspace
 from .design_backgrounds import ai_backgrounds_configured
 from .design_backgrounds import router as design_backgrounds_router
-from .designs import ai_designs_configured
+from .designs import AiSwitches, ai_designs_configured, ai_switches
 from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
 from .draft_snapshots import MAX_SNAPSHOT_BYTES
@@ -296,10 +296,23 @@ class SettingsProvider(StrictModel):
     connection_available: bool = False
 
 
+class AiSetup(StrictModel):
+    """What the server is set up to run, before the owner's own switches."""
+    designs: bool
+    help: bool
+    backgrounds: bool
+
+
 class SettingsStatus(StrictModel):
     capabilities: Capabilities
+    ai_setup: AiSetup
     automation_mode: Literal["preview-only"]
     providers: list[SettingsProvider]
+
+
+def _ai_setup(verified_identity: bool) -> AiSetup:
+    return AiSetup(designs=verified_identity and ai_designs_configured(), help=verified_identity and assistant_configured(),
+                   backgrounds=verified_identity and ai_backgrounds_configured())
 
 
 def _premium(request: Request) -> bool:
@@ -322,8 +335,10 @@ def capabilities(request: Request) -> Capabilities:
 def _deployment_capabilities(request: Request) -> Capabilities:
     verified_identity = (request.app.state.jwt_config is not None
                          and request.app.state.membership_resolver is not None)
+    setup = _ai_setup(verified_identity)
+    switches = ai_switches() if any(setup.model_dump().values()) else AiSwitches()
     return Capabilities(mode="draft-only", issuance=False, email_live=False, payments_live=False,
-                        ai_assistant=verified_identity and assistant_configured(), voice_input=False, document_scan=False,
+                        ai_assistant=setup.help and switches.help, voice_input=False, document_scan=False,
                         verified_identity=verified_identity, demo_fixtures=auth.demo_enabled(request),
                         complete_drafts_configured=verified_identity and bool(configured_database_url()),
                         draft_privacy_configured=verified_identity and privacy_configured(),
@@ -331,8 +346,8 @@ def _deployment_capabilities(request: Request) -> Capabilities:
                         payment_portal_sandbox=verified_identity and portal_configured() is not None,
                         group_collection_sandbox_configured=verified_identity and bool(group_configured_database_url()),
                         mail_connections_configured=verified_identity and bool(configured_providers()),
-                        ai_designs_configured=verified_identity and ai_designs_configured(),
-                        ai_backgrounds_configured=verified_identity and ai_backgrounds_configured(),
+                        ai_designs_configured=setup.designs and switches.designs,
+                        ai_backgrounds_configured=setup.backgrounds and switches.backgrounds,
                         premium_designs=_premium(request))
 
 
@@ -343,6 +358,7 @@ def settings_status(request: Request) -> SettingsStatus:
     mail = configured_providers() if availability.mail_connections_configured else frozenset()
     return SettingsStatus(
         capabilities=availability,
+        ai_setup=_ai_setup(availability.verified_identity),
         automation_mode="preview-only",
         providers=[
             SettingsProvider(id="gmail", kind="email", connection_available="gmail" in mail),

@@ -2,7 +2,7 @@ import {Suspense, lazy, useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {Badge} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
-import {getJson, isArrayOf, isObject} from '../../lib/api';
+import {getJson, hasFields, isArrayOf, isObject} from '../../lib/api';
 import type {Route} from '../../lib/router';
 import {isCapabilities} from '../../lib/workspace';
 import type {components} from '../../schema';
@@ -17,6 +17,8 @@ export const PROVIDERS: Record<Provider['id'], string> = {
   gmail: 'Gmail', outlook: 'Microsoft Outlook', paymongo: 'PayMongo', maya: 'Maya Checkout',
 };
 
+const isBool = (value: unknown) => typeof value === 'boolean';
+
 export function isProvider(value: unknown): value is Provider {
   return isObject(value) && typeof value.id === 'string' && Object.hasOwn(PROVIDERS, value.id) &&
     (value.id === 'gmail' || value.id === 'outlook'
@@ -26,6 +28,7 @@ export function isProvider(value: unknown): value is Provider {
 
 export function isSettingsStatus(value: unknown): value is SettingsStatus {
   return isObject(value) && isCapabilities(value.capabilities) && value.automation_mode === 'preview-only' &&
+    hasFields(value.ai_setup, {designs: isBool, help: isBool, backgrounds: isBool}) &&
     isArrayOf(value.providers, isProvider) && value.providers.length === Object.keys(PROVIDERS).length &&
     new Set(value.providers.map(provider => provider.id)).size === value.providers.length;
 }

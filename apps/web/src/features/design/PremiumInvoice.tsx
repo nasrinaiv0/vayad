@@ -84,12 +84,15 @@ function BottomOrnament({spec, metal}: {spec: TemplateSpec; metal: string}) {
   switch (spec.ornament) {
     case 'ribbon': return <path d="M0 36C70 50 140 22 210 38V42C140 27 70 54 0 40Z" fill={metal}/>;
     case 'deco': return <path d="M20 36H190M30 33H180" stroke={metal} strokeWidth=".5" fill="none"/>;
-    case 'botanical': return <g fill={metal}>{[0, 1, 2].map(i => <path key={i} transform={`translate(${182 + i * 6} ${30 - i * 4}) rotate(${200 + i * 12})`} d="M0 0Q5 -5 10 0Q5 4 0 0Z"/>)}</g>;
+    case 'botanical': return <g fill={metal}>{[0, 1, 2].map(i => <path key={i} transform={`translate(${184 + i * 7} ${42 - i}) rotate(${200 + i * 12})`} d="M0 0Q5 -5 10 0Q5 4 0 0Z"/>)}</g>;
     case 'geometric': return <path d="M0 60L0 30L48 60Z" fill={p.secondary} opacity=".6"/>;
     case 'wave': return <path d="M0 40C50 28 92 52 140 40S198 30 210 38" fill="none" stroke={metal} strokeWidth="1"/>;
     case 'none': return null;
   }
 }
+
+/** Shapes behind the text stay a hint. The server PDF uses the same value. */
+const WATERMARK = 0.12;
 
 function paint(ink: Shape['fill'] | undefined, palette: Palette, metal: string): string {
   if (!ink || ink === 'none') return 'none';
@@ -102,7 +105,7 @@ function Shapes({shapes, zone, palette, metal, box}: {shapes: readonly Shape[]; 
   if (!own.length) return null;
   return <svg x={box[0]} y={box[1]} width={box[2]} height={box[3]} viewBox="0 0 100 100" preserveAspectRatio="none" overflow="hidden">
     {own.map((s, i) => <path key={i} d={s.d} fill={paint(s.fill, palette, metal)} stroke={paint(s.stroke, palette, metal)}
-      strokeWidth={s.stroke_width ?? 0} vectorEffect="non-scaling-stroke" opacity={(s.opacity ?? 1) * (zone === 'watermark' ? 0.25 : 1)}/>)}
+      strokeWidth={s.stroke_width ?? 0} vectorEffect="non-scaling-stroke" opacity={(s.opacity ?? 1) * (zone === 'watermark' ? WATERMARK : 1)}/>)}
   </svg>;
 }
 

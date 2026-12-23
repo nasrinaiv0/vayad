@@ -2,8 +2,8 @@
 
 The provider receives the described look, the business category and the template's colours. It never
 receives names, contacts, the logo, clients or amounts. The image that comes back is untrusted: it is
-decoded within fixed limits, cropped to A4, lightened until the template's text stays readable, and
-saved again as a small WebP without the original file's metadata.
+decoded within fixed limits, cropped to A4, lightened until the template's text stays readable, faded
+almost to plain paper behind the content, and saved again as a small WebP without the original file's metadata.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from typing import Annotated
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request
-from PIL import Image, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from pydantic import AfterValidator, Field, StringConstraints
 
 from .auth import principal, require_preview
@@ -53,6 +53,9 @@ QUALITIES = (76, 58, 40)
 SOFTEN = (0.0, 1.5, 4.0)  # blur radius: very detailed artwork is softened rather than refused
 TEXT_CONTRAST = 7.0  # body text, against the darkest part of the background
 LABEL_CONTRAST = 4.5  # headings and labels in the template's main colour
+CONTENT = (56, 40, 944, 1414)  # the text column on every page; artwork keeps its strength in the margins
+CONTENT_FADE = 0.86  # how much plain paper covers the artwork behind text
+FADE_EDGE = 12  # blur radius, so the fade has no visible edge
 
 
 class BackgroundBrief(StrictModel):
@@ -108,6 +111,13 @@ def lighten(image: Image.Image, palette: Palette) -> Image.Image:
     return Image.blend(image, Image.new("RGB", image.size, palette.paper), step / 20)
 
 
+def clear_content(image: Image.Image, palette: Palette) -> Image.Image:
+    """Fade the artwork behind the text column, so the page reads first and the picture second."""
+    cover = Image.new("L", image.size, 0)
+    ImageDraw.Draw(cover).rectangle(CONTENT, fill=round(255 * CONTENT_FADE))
+    return Image.composite(Image.new("RGB", image.size, palette.paper), image, cover.filter(ImageFilter.GaussianBlur(FADE_EDGE)))
+
+
 def prepare(data: bytes, palette: Palette) -> str:
     with warnings.catch_warnings():
         warnings.simplefilter("error", Image.DecompressionBombWarning)
@@ -118,7 +128,7 @@ def prepare(data: bytes, palette: Palette) -> str:
             source.load()
             flat = Image.new("RGBA", source.size, palette.paper)
             flat.alpha_composite(source.convert("RGBA"))
-    page = lighten(ImageOps.fit(flat.convert("RGB"), PAGE, Image.Resampling.LANCZOS), palette)
+    page = clear_content(lighten(ImageOps.fit(flat.convert("RGB"), PAGE, Image.Resampling.LANCZOS), palette), palette)
     for radius, quality in product(SOFTEN, QUALITIES):
         output = BytesIO()
         (page.filter(ImageFilter.GaussianBlur(radius)) if radius else page).save(output, "WEBP", quality=quality, method=4)
@@ -205,7 +215,7 @@ def generate_background(brief: BackgroundBrief, request: Request) -> BackgroundI
     succeeded = False
     try:
         model = configured_image_model(os.environ.get("VAYAD_OPENROUTER_IMAGE_MODEL", ""))
-        reservation, attempt = reserve_design_attempt(database_url, user.subject)
+        reservation, attempt = reserve_design_attempt(database_url, user.subject, "backgrounds")
         if reservation == "account_limit":
             raise HTTPException(429, "You’ve reached this hour’s design limit. Try again later.")
         if attempt is None:

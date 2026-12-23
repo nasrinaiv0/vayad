@@ -11,6 +11,7 @@ from fastapi.responses import Response
 from pydantic import Field, StringConstraints, model_validator
 
 from .auth import Identity, PublicIdentity, VerifiedPrincipal, require_fixture
+from .design_pdf import render_design
 from .domain import (
     ApiErrorDetail,
     DraftQuote,
@@ -29,6 +30,8 @@ MANIFEST_SHA = "35bf4cc96fe2faced228feeb2e0a385a8458dd268b261a24a5b1f7f175379e4a
 raw = (ROOT / "source-manifest.json").read_bytes()
 if sha256(raw).hexdigest() != MANIFEST_SHA:
     raise RuntimeError("Template manifest integrity failure")
+
+STANDARD_ID = "VAY-001"
 
 
 class Source(StrictModel):
@@ -126,7 +129,7 @@ class Preview(StrictModel):
 def requires_paid_plan(entry: Source) -> bool:
     # The original catalog describes proposed launch designs. It remains intact
     # for snapshot decoding. Only Standard is included in the current Free plan.
-    return entry.id != "VAY-001"
+    return entry.id != STANDARD_ID
 
 
 def selection(entry: Source, user: VerifiedPrincipal | None) -> Selection:
@@ -315,12 +318,15 @@ def draft_pdf(draft: DraftContent | InvoiceDraft, user: Identity,
         authorize(entry_for(saved.id), user)
         if saved.id != entry.id or saved.orientation != orientation:
             raise HTTPException(422, "Use the design and orientation shown in the draft")
-    if draft.presentation and draft.presentation.design:
+    design = draft.presentation.design if draft.presentation else None
+    if design:
         if user is None or not user.premium:
             raise HTTPException(403, "Active premium subscription required")
-        # The browser is the renderer for custom vector designs. Do not silently alter them.
-        raise HTTPException(422, "Use browser print for this custom design")
+        if entry.id != STANDARD_ID or orientation != "portrait":
+            raise HTTPException(422, "Use the design and orientation shown in the draft")
     try:
+        if design:
+            return pdf_response(render_design(draft, design))
         return pdf_response(render_document(complete_document(entry, draft, orientation)))
     except TotalsError:
         raise HTTPException(422, "Invalid complete draft totals") from None

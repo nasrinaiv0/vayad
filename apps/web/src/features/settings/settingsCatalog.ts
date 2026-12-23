@@ -13,7 +13,7 @@ export type PanelId = 'routines' | 'profile' | 'plan' | 'connected' | 'export' |
   'tax' | 'terms' | 'corners' | 'automation' | 'automation-history' | 'status' | 'report' | 'storage' | 'clear' | 'licenses' | 'sync' |
   'business' | 'range' | 'offline' | 'privacy' | 'backup' | 'ai' | 'region' | 'language' | 'layout' | 'branding' | 'sessions' |
   'delete' | 'terms-of-service' | 'privacy-policy' | 'retention' | 'contact' | 'methods' | 'template' | 'recurring' | 'mfa' |
-  'email-gmail' | 'email-outlook' | 'appearance' | 'language-region' | 'invoice-defaults' | 'notifications' | 'data' | 'help-about';
+  'email-gmail' | 'email-outlook' | 'appearance' | 'language-region' | 'invoice-defaults' | 'notifications' | 'data' | 'help-about' | 'console';
 
 export interface SettingRow { id: string; label: string; icon: IconType; kind: RowKind; danger?: boolean; keywords?: string; nested?: boolean }
 export interface SettingSection { title: string; rows: SettingRow[] }
@@ -88,7 +88,7 @@ export const PANEL_TITLE: Record<PanelId, string> = {
   contact: 'Contact support', methods: 'Payment methods', template: 'Default invoice template', recurring: 'Recurring invoices',
   mfa: 'Two-factor authentication', 'email-gmail': 'Gmail', 'email-outlook': 'Outlook',
   appearance: 'Appearance', 'language-region': 'Language & region', 'invoice-defaults': 'Invoice defaults', notifications: 'Notifications',
-  data: 'Data & storage', 'help-about': 'Support & about',
+  data: 'Data & storage', 'help-about': 'Support & about', console: 'Owner console',
 };
 
 /** Pages opened from another settings page go back there, not to the Settings index. */

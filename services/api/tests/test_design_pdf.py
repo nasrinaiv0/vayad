@@ -1,0 +1,152 @@
+"""Premium designs printed on the server: same draft, exact totals, whole pages."""
+import json
+from collections.abc import Iterator
+from io import BytesIO
+from math import hypot
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from services.api import design_pdf
+from services.api.auth import VerifiedPrincipal, principal
+from services.api.design_backgrounds import WEBP_PREFIX, prepare
+from services.api.designs import BUILT_IN, TemplateSpec
+from services.api.draft_snapshots import DraftContent
+from services.api.main import app
+from services.api.pdf_document import FONT_FILE, UnsupportedPdf
+from services.api.svg_path import parse_path
+
+URL = "/api/v1/templates/VAY-001/draft.pdf"
+
+
+def body(spec: TemplateSpec, *, items: int = 2, seller: str = "Altavera Studio", **changes: object) -> dict[str, object]:
+    return {
+        "client_name": "Rivermere Holdings", "payment_terms_days": 30, "draft_number": "EST-22", "reference": "PO-9",
+        "sender": {"name": seller, "address": "First street\nSecond floor", "tax_id": "SYNTHETIC-1"},
+        "customer": {"name": "Rivermere Holdings", "email": "accounts@example.test"},
+        "payment_instructions": "Use the reference above.", "custom_fields": {"Project": "<b>Harbor</b>"},
+        "presentation": {"sender_label": seller, "tagline": "Quiet interiors", "design": spec.model_dump(mode="json")},
+        "invoice": {"currency": "PHP", "issue_date": "2026-12-01", "due_date": "2026-12-31", "terms": "Net 30 days",
+                    "notes": "Thank you for the visit.",
+                    "items": [{"description": f"Service {i}", "unit": "hour", "quantity": "2", "unit_price": "62.50",
+                               "discount_percent": "20", "tax_percent": "12"} for i in range(1, items + 1)]},
+        **changes,
+    }
+
+
+def content(spec: TemplateSpec, **options: object) -> DraftContent:
+    return DraftContent.model_validate_json(json.dumps(body(spec, **options)))  # type: ignore[arg-type]
+
+
+def pages(pdf: bytes) -> int:
+    return pdf.count(b"/Type /Page\n")
+
+
+@pytest.fixture
+def words(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Every string that reaches the page, whether drawn directly or as a paragraph."""
+    seen: list[str] = []
+    markup = design_pdf.Type.markup
+
+    def record(self: design_pdf.Type, text: str, preferred: str) -> tuple[str, str]:
+        seen.append(text)
+        return markup(self, text, preferred)
+    monkeypatch.setattr(design_pdf.Type, "markup", record)
+    return seen
+
+
+@pytest.mark.parametrize("key", list(BUILT_IN))
+def test_every_design_prints_one_whole_page(key: str) -> None:
+    pdf = design_pdf.render_design(content(BUILT_IN[key]), BUILT_IN[key])
+    assert pdf.startswith(b"%PDF-") and pdf.rstrip().endswith(b"%%EOF")
+    assert pages(pdf) == 1
+
+
+def test_the_page_holds_every_field_with_exact_totals(words: list[str]) -> None:
+    spec = BUILT_IN["emerald"]
+    design_pdf.render_design(content(spec), spec)
+    for expected in ("EST-22", "Dec 1, 2026", "Dec 31, 2026", "First street\nSecond floor", "Tax ID SYNTHETIC-1", "accounts@example.test",
+                     "Service 2", "per hour, 20% discount, 12% tax added", "62.50", "112.00", "250.00", "50.00", "24.00", "PHP 224.00",
+                     "Use the reference above.", "Project: <b>Harbor</b>", "Reference PO-9", "Thank you for the visit.",
+                     "Payment is due net 30 days from the invoice date.", "Draft, not a tax invoice", design_pdf.NOTICE):
+        assert expected in words, expected
+
+
+def test_long_drafts_continue_and_every_page_says_draft(words: list[str]) -> None:
+    spec = BUILT_IN["imperial"]
+    pdf = design_pdf.render_design(content(spec, items=50), spec)
+    assert pages(pdf) >= 3
+    assert "Service 50" in words
+    assert words.count(design_pdf.NOTICE) >= pages(pdf)  # the notes, and the head of each later page
+    noted = body(spec)
+    assert isinstance(noted["invoice"], dict)
+    noted["invoice"]["notes"] = "Note line. " * 90
+    noted["payment_instructions"] = "Pay by transfer.\n" * 40
+    assert pages(design_pdf.render_design(DraftContent.model_validate_json(json.dumps(noted)), spec)) == 2
+
+
+def test_names_outside_the_design_fonts_still_print_and_unknown_scripts_are_refused() -> None:
+    spec = BUILT_IN["imperial"]
+    assert pages(design_pdf.render_design(content(spec, seller="Đặng & Проект"), spec)) == 1
+    with pytest.raises(UnsupportedPdf):
+        design_pdf.render_design(content(spec, seller="工作室"), spec)
+    with pytest.raises(UnsupportedPdf):
+        design_pdf.render_design(content(spec, seller="W" * 100), spec)
+
+
+def test_background_and_generated_shapes_are_drawn() -> None:
+    noise = BytesIO()
+    Image.radial_gradient("L").resize((896, 1200)).save(noise, "PNG")
+    base = BUILT_IN["emerald"]
+    spec = TemplateSpec.model_validate({**base.model_dump(mode="json"), "shapes": [
+        {"zone": "header", "d": "M10 10a20 10 30 1 1 20 20s5 5 10 0t5 5h4v3z", "fill": "metal"},
+        {"zone": "watermark", "d": "M0 0Q50 50 100 0", "stroke": "primary", "stroke_width": 2, "opacity": .5}]})
+    draft = body(spec)
+    assert isinstance(draft["presentation"], dict)
+    draft["presentation"]["background"] = prepare(noise.getvalue(), base.palette)
+    pdf = design_pdf.render_design(DraftContent.model_validate_json(json.dumps(draft)), spec)
+    assert b"/Subtype /Image" in pdf
+    broken = TemplateSpec.model_validate({**base.model_dump(mode="json"), "shapes": [{"zone": "footer", "d": "M0 0L5", "fill": "ink"}]})
+    with pytest.raises(UnsupportedPdf):
+        design_pdf.render_design(content(broken), broken)
+
+
+def test_path_commands_become_absolute_curves() -> None:
+    assert parse_path("m1 1 2 0v3h-2z l1 1") == [
+        ("M", ((1, 1),)), ("L", ((3, 1),)), ("L", ((3, 4),)), ("L", ((1, 4),)), ("Z", ()), ("L", ((2, 2),))]
+    assert parse_path("M0 0C0 1 1 2 2 2S4 3 4 4")[-1] == ("C", ((3, 2), (4, 3), (4, 4)))
+    # A half circle of radius 5 stays on its circle and ends exactly where the path says.
+    arc = parse_path("M0 0A5 5 0 0 1 10 0")[1:]
+    assert len(arc) == 2 and arc[-1][1][-1] == (10, 0)
+    assert arc[0][1][-1] == pytest.approx((5, -5))
+    assert hypot(arc[0][1][-1][0] - 5, arc[0][1][-1][1]) == pytest.approx(5)
+    for bad in ("M0", "M0 0L1", "M0 0Z4 4"):
+        with pytest.raises(ValueError):
+            parse_path(bad)
+
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    with TestClient(app, base_url="https://localhost") as test_client:
+        yield test_client
+    app.dependency_overrides.pop(principal, None)
+
+
+def test_the_route_needs_a_plan_and_the_design_on_screen(client: TestClient) -> None:
+    draft = body(BUILT_IN["noir"])
+    for premium, path, status in ((False, URL, 403), (True, URL, 200), (True, URL + "?orientation=landscape", 422),
+                                  (True, URL.replace("VAY-001", "VAY-090"), 422)):
+        app.dependency_overrides[principal] = lambda premium=premium: VerifiedPrincipal(
+            subject="fictional-test", workspace="personal:fictional-test", premium=premium, role="owner")
+        response = client.post(path, json=draft)
+        assert response.status_code == status, path
+    assert WEBP_PREFIX not in response.text
+
+
+def test_bundled_fonts_keep_their_licence() -> None:
+    folder = FONT_FILE.parent
+    notice = (folder / "OFL-VayadPdf.txt").read_text()
+    assert "SIL Open Font License, Version 1.1" in notice
+    for name in design_pdf.FACES:
+        assert (folder / f"{name}.ttf").is_file() and name.split("-")[0] in notice
