@@ -35,17 +35,22 @@
 .map-clients [aria-current=true] .map-avatar { background:var(--accent); color:var(--on-accent); }
 .flow-canvas .collection-map .map-decision { min-height:46px; font-size:.9rem; }
 .map-decision svg { color:var(--accent-text); }
+/* Where an invoice ends up. The chosen route is a solid card with a ring in its own colour. */
+.map-outcomes button { padding:12px 6px 10px; gap:6px; border-radius:18px; }
+.outcome-icon {
+  display:grid; place-items:center; width:36px; height:36px; border-radius:50%;
+  color:var(--route); background:color-mix(in srgb,var(--route) 12%,transparent);
+}
 .map-outcomes strong { font-weight:670; }
-.map-outcomes small { font-weight:520; color:var(--text-2); font-size:.79rem; }
+.map-outcomes small {
+  padding:2px 10px; border-radius:var(--radius-pill); background:var(--surface-2);
+  font-weight:600; color:var(--text-2); font-size:.76rem; line-height:1.5;
+}
 .map-outcomes [data-outcome=paid] { --route:var(--positive); }
 .map-outcomes [data-outcome=review] { --route:var(--warning); }
 .map-outcomes [data-outcome=outstanding] { --route:var(--accent-text); }
-.map-outcomes button svg { color:var(--route); }
-.collection-map .map-outcomes [aria-current=step] {
-  background: color-mix(in srgb,var(--route) 11%,var(--surface));
-  box-shadow: 0 3px 18px color-mix(in srgb,var(--route) 10%,transparent);
-}
-.collection-map .map-outcomes [aria-current=step] small { color:var(--route); }
+.collection-map .map-outcomes [aria-current=step] { box-shadow:inset 0 0 0 1.5px var(--route); }
+.map-outcomes [aria-current=step] :is(.outcome-icon, small) { background:var(--route); color:var(--surface); }
 @media (hover:hover) {
   .collection-map button:hover { background:var(--surface-3); }
 }

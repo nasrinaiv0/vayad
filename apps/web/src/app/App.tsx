@@ -1,8 +1,9 @@
 import {useSubscription} from '../lib/entitlement';
 import {DeviceWorkspace,PlanRequired} from '../features/device/DeviceWorkspace';
-import {Activity, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {Activity, lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {WifiOff} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
+import {EdgeBlur} from '../components/ui/EdgeBlur';
 import {useGlassScene} from '../components/ui/glass';
 import {haptic} from '../lib/motion';
 import {useProfile} from '../lib/profile';
@@ -15,6 +16,7 @@ import {goBack, previousView, navigate, parseRoute, routeHash, tabFor, TABS, use
 import {useWorkspaceData} from '../lib/workspace';
 import {Boot, Intro, useIntro} from '../features/intro/Intro';
 import {LoadBoundary} from '../components/ui/LoadBoundary';
+import {useBarInset} from '../lib/useBarInset';
 import {useKeyboardInset} from '../lib/useKeyboardInset';
 import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
 import {Landing} from '../features/landing/Landing';
@@ -124,20 +126,13 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     if (route.view !== 'invoice' && route.view !== 'invoices') invoiceList.current = null;
   }, [route.view]);
   const lastTab = useRef<Tab>('Home');
-  // Pages scroll beneath the floating glass bar; this live height is the space they reserve so nothing
-  // stays hidden behind it (including while the composer grows or its menu is open).
-  // A callback ref: the bar mounts after the startup screen, so measuring must follow the element itself.
+  // Callback refs: the bars mount after the startup screen, so measuring must follow the elements themselves.
   useGlassScene();
   const [bottomBar, setBottomBar] = useState<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    if (!bottomBar) return undefined;
-    const measure = () => root.style.setProperty('--bottom-h', bottomBar.offsetHeight + 'px');
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(bottomBar);
-    return () => observer.disconnect();
-  }, [bottomBar]);
+  const [topBar, setTopBar] = useState<HTMLElement | null>(null);
+  const [offlineBar, setOfflineBar] = useState<HTMLDivElement | null>(null);
+  useBarInset('--bottom-h', [bottomBar]);
+  useBarInset('--top-h', [topBar, offlineBar]);
   const tab = tabFor(route, lastTab.current);
   lastTab.current = tab;
 
@@ -286,9 +281,9 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   return <>
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
-    {!fullScreen && <Header identity={identity}
+    {!fullScreen && <Header measure={setTopBar} identity={identity}
       onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
-    {!online && <div className="offline" role="status"><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
+    {!online && <div className="offline" role="status" ref={setOfflineBar}><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
     <main id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       {paid && (route.view === 'automation' || (route.view === 'settings' && previousView() === 'automation')) &&
         <Activity mode={route.view === 'automation' ? 'visible' : 'hidden'}>
@@ -300,6 +295,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     </main>
     {/* Kept mounted while hidden so text typed in the composer survives a visit to Settings. */}
     <div className="bottom" ref={setBottomBar} hidden={fullScreen} inert={fullScreen}>
+      <EdgeBlur/>
       {paid && <Composer demoActive={demoActive} canDesign={canDesign} onSubmit={setPrompt} onQuick={quick}/>}
       <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
     </div>

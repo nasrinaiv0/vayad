@@ -22,7 +22,7 @@ test('settings and policy links stay below the back button, including in landsca
   await expect(heading).toBeInViewport({ratio: 1});
   const position = await body.evaluate(el => {
     const bar = document.querySelector('.back-header')!.getBoundingClientRect();
-    return {scroll: el.scrollTop, gap: el.getBoundingClientRect().top - bar.bottom, overflow: el.scrollWidth - el.clientWidth};
+    return {scroll: el.scrollTop, gap: document.activeElement!.getBoundingClientRect().top - bar.bottom, overflow: el.scrollWidth - el.clientWidth};
   });
   expect(position.scroll).toBeGreaterThan(0);
   expect(position.gap).toBeGreaterThanOrEqual(0);

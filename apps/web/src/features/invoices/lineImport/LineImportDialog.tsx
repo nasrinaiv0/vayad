@@ -2,7 +2,7 @@ import {useMemo, useRef, useState, type ReactNode} from 'react';
 import {ClipboardPaste, Download, FileSpreadsheet, Plus, Sparkles} from 'lucide-react';
 import {Dialog} from '../../../components/ui/Dialog';
 import {FoxChase} from '../../../components/ui/FoxChase';
-import {Icon} from '../../../components/ui/primitives';
+import {Icon, SwitchRow} from '../../../components/ui/primitives';
 import type {Draft} from '../../../lib/draft';
 import {useSubscription} from '../../../lib/entitlement';
 import {findTableStart} from './analyze';
@@ -164,10 +164,10 @@ function Review({stage, currency, room, back, onClose, onImport, current, replac
       <details className="draft-extra import-columns" open={mapping.unit_price < 0}>
         <summary>Columns</summary>
         <div className="form-stack">
-          <label className="check-row"><input type="checkbox" checked={hasHeader} onChange={e => {
-            setHasHeader(e.target.checked);
-            setMapping(guessMapping(table, e.target.checked));
-          }}/>First row has column titles</label>
+          <SwitchRow label="First row has column titles" checked={hasHeader} onChange={titles => {
+            setHasHeader(titles);
+            setMapping(guessMapping(table, titles));
+          }}/>
           <div className="import-mapping">
             {FIELDS.map(({field, label, required}) => <label key={field} className="field">
               <span className="field-label">{label}{required ? '' : ' (optional)'}</span>

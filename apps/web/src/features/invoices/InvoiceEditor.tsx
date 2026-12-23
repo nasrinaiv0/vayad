@@ -8,7 +8,7 @@ import {lazy, Suspense, useEffect, useId, useRef, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {CloudUpload, FileSpreadsheet, FileText, Pencil, Plus, Printer, Share2, Trash} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
-import {Icon, PageHeader} from '../../components/ui/primitives';
+import {Icon, PageHeader, SwitchRow} from '../../components/ui/primitives';
 import {addDays, draftNumber, exceedsSavedPriceLimit, importRoom, isBlankDraftLine, priceAtCurrencyPrecision, termsLabel, useDraft, useDraftTotals, type Draft, type DraftLine, type TotalsState} from '../../lib/draft';
 import {formatDate, formatDecimal, symbolFor} from '../../lib/format';
 import {currencies, currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
@@ -299,7 +299,7 @@ function LineDialog({index, onClose, total, totals}: {index: number; onClose: ()
           <label className="field"><span className="field-label">Fixed discount ({draft.currency})</span>
             <input inputMode="decimal" value={line.discount_amount ?? ''} onChange={e => change({discount_amount: draftNumber(e.target.value)})}/>
           </label>
-          <label><input type="checkbox" checked={line.tax_inclusive === true} onChange={e => change({tax_inclusive: e.target.checked})}/> Price includes tax</label>
+          <SwitchRow label="Price includes tax" checked={line.tax_inclusive === true} onChange={tax_inclusive => change({tax_inclusive})}/>
         </div>
       </details>
       {[line.quantity, line.unit_price, line.discount_percent, line.tax_percent, line.discount_amount].includes('…') &&

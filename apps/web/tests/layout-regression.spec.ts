@@ -29,27 +29,72 @@ for (const width of [320, 390]) {
   });
 }
 
-test('the separate dock uses progressive frost and respects reduced transparency', async ({page}) => {
+// Owner direction (23 December): like iOS, pages blur gradually as they pass beneath either bar. No band, no line.
+const edges = (page: import('@playwright/test').Page, bar: string) => page.locator(bar).evaluate(el => {
+  const edge = el.querySelector('.edge-blur')!;
+  return {
+    display: getComputedStyle(edge).position, background: getComputedStyle(el).backgroundColor, border: getComputedStyle(el).borderBottomWidth,
+    layers: [...edge.querySelectorAll('i')].map(layer => {
+      const style = getComputedStyle(layer);
+      return {blur: parseFloat(style.backdropFilter.replace('blur(', '')) || 0, feathered: style.maskImage.startsWith('linear-gradient(') && style.maskImage.includes('rgba(0, 0, 0, 0)')};
+    }),
+    bar: el.getBoundingClientRect().toJSON() as DOMRect, edge: edge.getBoundingClientRect().toJSON() as DOMRect,
+  };
+});
+
+test('pages blur gradually beneath the header and the bottom bar', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'no-preference'}]});
-  await page.goto('/#settings');
-  const dock = page.locator('.bottom');
-  // Progressive frost (owner reference): a light blur fading in above the composer, then a heavier one
-  // behind the dock. Both start feathered, so the bar has no visible top edge or line.
-  const frost = () => dock.evaluate(el => (['::before', '::after'] as const).map(part => {
-    const style = getComputedStyle(el, part);
-    return {filter: style.backdropFilter, mask: style.maskImage};
-  }));
-  expect(await frost()).toEqual([
-    {filter: 'blur(16px) saturate(1.5)', mask: expect.stringMatching(/^linear-gradient\(rgba\(0, 0, 0, 0\)/)},
-    {filter: 'blur(36px) saturate(1.4)', mask: expect.stringMatching(/^linear-gradient\(rgba\(0, 0, 0, 0\)/)},
-  ]);
-  const reach = await dock.evaluate(el => ({frostTop: el.getBoundingClientRect().top + parseFloat(getComputedStyle(el, '::before').top),
-    composerTop: el.querySelector('.composer')!.getBoundingClientRect().top}));
-  expect(reach.frostTop).toBeLessThan(reach.composerTop - 24); // the frost covers the composer row too
+  await page.goto('/#invoices');
+  await page.locator('.row-item').first().waitFor();
+  for (const bar of ['.app-header', '.bottom']) {
+    const at = await edges(page, bar);
+    expect(at.background, bar).toBe('rgba(0, 0, 0, 0)');
+    expect(at.border, bar).toBe('0px');
+    const strengths = at.layers.map(layer => layer.blur);
+    expect(strengths.length).toBeGreaterThanOrEqual(3);
+    expect(strengths).toEqual([...strengths].sort((a, b) => a - b));
+    expect(strengths[0]).toBeLessThan(3);
+    expect(at.layers.every(layer => layer.feathered), bar).toBe(true);
+    expect(at.edge.width).toBe(390);
+  }
+  const top = await edges(page, '.app-header'), bottom = await edges(page, '.bottom');
+  expect(top.edge.bottom).toBeGreaterThan(top.bar.bottom + 12);   // it starts before the bar, softly
+  expect(bottom.edge.top).toBeLessThan(bottom.bar.top - 24);
+  // Pages really run beneath the header, and still open clear of it.
+  const main = await page.locator('main').evaluate(el => ({top: el.getBoundingClientRect().top, first: el.querySelector('h1')!.getBoundingClientRect().top}));
+  expect(main.top).toBeLessThan(top.bar.top + 1);
+  expect(main.first).toBeGreaterThanOrEqual(top.bar.bottom - 1);
+
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
-  expect(await frost()).toEqual([{filter: 'none', mask: 'none'}, {filter: 'none', mask: 'none'}]);
+  await expect.poll(async () => (await edges(page, '.bottom')).layers.map(layer => layer.blur)).toEqual([0, 0, 0, 0]);
+  expect((await edges(page, '.app-header')).bar.bottom).toBeLessThanOrEqual(await page.locator('main').evaluate(el => el.getBoundingClientRect().top) + 1);
+});
+
+test('iPhones get the glass although Safari cannot answer the reduced transparency question', async ({page}) => {
+  // Safari drops any style wrapped in a media feature it does not know, so none may be.
+  const wrapped = async () => page.evaluate(() => {
+    const found: string[] = [];
+    const walk = (rules: CSSRuleList) => { for (const rule of rules) {
+      if (rule instanceof CSSMediaRule && /reduced-transparency: *no-preference/.test(rule.conditionText)) found.push(rule.conditionText);
+      if ('cssRules' in rule && rule.cssRules instanceof CSSRuleList) walk(rule.cssRules);
+    } };
+    for (const sheet of document.styleSheets) walk(sheet.cssRules);
+    return found;
+  });
+  await page.addInitScript(() => {
+    const ask = window.matchMedia.bind(window);
+    window.matchMedia = query => ask(query.replace(/\(prefers-reduced-transparency: reduce\)/g, 'not all'));
+  });
+  await page.goto('/#invoices');
+  await page.locator('.row-item').first().waitFor();
+  expect(await wrapped()).toEqual([]);
+  await expect(page.locator('html')).toHaveAttribute('data-glass', 'on');
+  expect((await edges(page, '.bottom')).layers.at(-1)!.blur).toBeGreaterThan(12);
+  await page.goto('/#premium');
+  await page.locator('.plan-glass').first().waitFor();
+  expect(await wrapped()).toEqual([]);
 });
 
 test('skip link is hidden after pointer navigation and usable by keyboard', async ({page}) => {

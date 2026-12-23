@@ -1,9 +1,9 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {CollectionMap, type ClientIntent, type Recipient} from './CollectionMap';
 import {MailPrompt} from '../mail/MailPrompt';
-import {Building2, CalendarClock, CheckCheck, FolderOpen, GitBranch, Mail, Phone, ReceiptText, Users, X, type LucideIcon} from 'lucide-react';
+import {Building2, CalendarClock, CheckCheck, ChevronDown, ChevronRight, FolderOpen, GitBranch, History, Mail, Phone, ReceiptText, ShieldCheck, Users, X, type LucideIcon} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
-import {Badge, ErrorState, Icon, Toggle} from '../../components/ui/primitives';
+import {Badge, ErrorState, Icon, SwitchRow, Toggle} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {usePlanRequest} from '../../lib/planRequest';
 import {useWorkspaceData} from '../../lib/workspace';
@@ -145,6 +145,7 @@ function Editor({template,member,sandbox,businesses,switchBusiness}:{
   const node = (item:Node) => <button type="button" className={'flow-node flow-'+item.kind} aria-haspopup="dialog" onClick={()=>edit(item)}>
     <span><Icon as={item.icon} size={19}/></span>
     <span><strong>{item.title}</strong><small>{item.hint}</small></span>
+    <Icon as={ChevronRight} size={17}/>
   </button>;
   const send = (i:number):Node => {
     const step = rule.steps[i]!;
@@ -184,8 +185,8 @@ function Editor({template,member,sandbox,businesses,switchBusiness}:{
       {match?<button type="button" className="match-trace" onClick={clearMatch}>
         <span className="visually-hidden">Exit preview for </span>
         <bdi>{match.invoice_number}</bdi> · {matchLabel(match)} <Icon as={X} size={15}/>
-      </button>:<p className="map-note" aria-live="polite">{member && dirty && 'Unsaved edits · '}
-        {preview.loading?'Checking schedule…':preview.error?'Check the schedule below':preview.test.label+' preview'} · No live messages are sent.</p>
+      </button>:<p className="map-note" aria-live="polite"><Icon as={ShieldCheck} size={16}/><span>{member && dirty && 'Unsaved edits · '}
+        {preview.loading?'Checking schedule…':preview.error?'Check the schedule below':preview.test.label+' preview'} · No live messages are sent.</span></p>
       }
     </div>
     <aside id="group-preview" tabIndex={-1} className="flow-preview" aria-label="Test this workflow">
@@ -195,7 +196,11 @@ function Editor({template,member,sandbox,businesses,switchBusiness}:{
       </section>}
       <section className="card map-follow-up" inert={saving}>
         <details>
-          <summary>Activity and delivery</summary>
+          <summary>
+            <span className="follow-up-icon"><Icon as={History} size={19}/></span>
+            <span><strong>Activity and delivery</strong><small>What happens after the reminders</small></span>
+            <Icon as={ChevronDown} size={18}/>
+          </summary>
           {node({title:'Finish or review',kind:'finish',icon:CheckCheck,hint:'Settlement and reply checks'})}
           {node({title:'Day 7 profile',kind:'records',icon:ReceiptText,index:7,hint:'View recorded activity'})}
           {node({title:'Day 30 profile',kind:'records',icon:ReceiptText,index:30,hint:'View recorded activity'})}
@@ -290,21 +295,21 @@ function NodeEditor({item,draft,source,member,close,save,testUnpaid}:{
       <fieldset className="node-fields" disabled={!editable && item.kind !== 'records'}>
         {item.kind==='folders' && <>
           <p>Select folders with issued invoices.</p>
-          <label><input type="checkbox" checked={scope.all_folders} onChange={e=>select({all_folders:e.target.checked})}/> All folders</label>
+          <SwitchRow label="All folders" checked={scope.all_folders} onChange={all_folders=>select({all_folders})}/>
           {!scope.all_folders && <ScopePicker kind="folders" source={source} selected={scope.folder_ids??[]} change={folder_ids=>select({folder_ids})}/>}
         </>}
         {item.kind==='clients' && recipient && <>
           <p>Choose whether to include this {recipient.group?'group':'client'} in this workflow.</p>
-          <label><input type="checkbox" checked={included.includes(recipient.id)}
-            onChange={e=>select({[recipientKey]:e.target.checked?[...included,recipient.id]:included.filter(id=>id!==recipient.id)})}/>
+          <SwitchRow label={recipient.name} checked={included.includes(recipient.id)}
+            onChange={on=>select({[recipientKey]:on?[...included,recipient.id]:included.filter(id=>id!==recipient.id)})}>
             <bdi>{recipient.name}</bdi>
-          </label>
+          </SwitchRow>
           <p className="fine-print">This only changes this selection. A client can still be included through another group.</p>
         </>}
         {item.kind==='clients' && !recipient && <>
           <p>{item.clientIntent==='groups' ? 'Select groups to include their clients. Each invoice is counted once.' :
             'Choose who to include. Each invoice is counted once.'}</p>
-          <label><input type="checkbox" checked={scope.all_clients} onChange={e=>select({all_clients:e.target.checked})}/> All eligible clients</label>
+          <SwitchRow label="All eligible clients" checked={scope.all_clients} onChange={all_clients=>select({all_clients})}/>
           {!scope.all_clients && <>
             {item.clientIntent==='groups' ? groups : people}
             {item.clientIntent==='groups' ? people : groups}
@@ -317,7 +322,7 @@ function NodeEditor({item,draft,source,member,close,save,testUnpaid}:{
             {Array.from(new Set([...ZONES,rule.timezone,...(Intl.supportedValuesOf?.('timeZone') ?? [])])).map(z=><option key={z}>{z}</option>)}
           </select></label>
           <label className="field">Courtesy reminder time<input type="time" required value={step!.schedule.local_time} onChange={e=>setStep({schedule:{...step!.schedule,local_time:e.target.value}})}/></label>
-          <label><input type="checkbox" checked={rule.policy.business_days_only} onChange={e=>setRule({policy:{...rule.policy,business_days_only:e.target.checked}})}/> Business days only</label>
+          <SwitchRow label="Business days only" checked={rule.policy.business_days_only} onChange={business_days_only=>setRule({policy:{...rule.policy,business_days_only}})}/>
         </>}
         {(item.kind==='send' || item.kind==='schedule') && step && <>
           <label className="field">Reminder name<input required maxLength={80} pattern=".*\S.*" value={step.name} onChange={e=>setStep({name:e.target.value})}/></label>

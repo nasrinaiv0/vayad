@@ -56,7 +56,7 @@
   --danger: #b3261e; --danger-bg: rgba(179, 38, 30, .09);
   --info: #2356b5; --info-bg: rgba(35, 86, 181, .09);
   --chart: #8e8a10;
-  --toggle-on: #2fa557;
+  --toggle-on: #34c759; --toggle-off: rgba(120, 120, 128, .32); --live: #2fa557;
   --focus-ring: #0a0a0a;
   --dock-thumb: var(--accent);
   --dock-active: var(--on-accent);
@@ -84,7 +84,7 @@
     --warning: #e8bb4f; --warning-bg: rgba(232, 187, 79, .13);
     --danger: #f38b7f; --danger-bg: rgba(243, 139, 127, .12);
     --info: #94b6f7; --info-bg: rgba(148, 182, 247, .12);
-    --chart: #f2ea4e; --toggle-on: #34c35f; --focus-ring: #f2ea4e;
+    --chart: #f2ea4e; --toggle-on: #30d158; --toggle-off: rgba(120, 120, 128, .46); --live: #34c35f; --focus-ring: #f2ea4e;
     --dock-thumb: #262626; --dock-active: #f2ea4e;
     --glass-veil: rgba(0, 0, 0, .34);
     --glass-tint: rgba(17, 17, 17, .8);
@@ -103,7 +103,7 @@
   --warning: #e8bb4f; --warning-bg: rgba(232, 187, 79, .13);
   --danger: #f38b7f; --danger-bg: rgba(243, 139, 127, .12);
   --info: #94b6f7; --info-bg: rgba(148, 182, 247, .12);
-  --chart: #f2ea4e; --toggle-on: #34c35f; --focus-ring: #f2ea4e;
+  --chart: #f2ea4e; --toggle-on: #30d158; --toggle-off: rgba(120, 120, 128, .46); --live: #34c35f; --focus-ring: #f2ea4e;
   --dock-thumb: #262626; --dock-active: #f2ea4e;
   --glass-veil: rgba(0, 0, 0, .34);
   --glass-tint: rgba(17, 17, 17, .8);
@@ -120,5 +120,5 @@
 :root[data-font='system'] { --weight-body: 400; --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
 
 @media (prefers-contrast: more) {
-  :root { --hairline: rgba(0, 0, 0, .3); --hairline-strong: rgba(0, 0, 0, .5); --muted: #3a3a3a; }
+  :root { --hairline: rgba(0, 0, 0, .3); --hairline-strong: rgba(0, 0, 0, .5); --muted: #3a3a3a; --toggle-on: #248a3d; --toggle-off: rgba(60, 60, 67, .62); }
 }

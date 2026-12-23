@@ -27,15 +27,12 @@ const pinnedTop = async (page: Page, name: string) => {
   expect(box, name).not.toBeNull();
   expect(box!.y).toBeGreaterThanOrEqual(0);
   expect(box!.y).toBeLessThan(40);
-  // Scrolled content must never show through the pinned row (Liquid Glass is on by default).
-  const {background, alpha} = await back.evaluate(button => {
-    const color = getComputedStyle(button.closest('.back-header')!).backgroundColor;
-    const pixel = document.createElement('canvas').getContext('2d')!; // any CSS colour syntax
-    pixel.fillStyle = color;
-    pixel.fillRect(0, 0, 1, 1);
-    return {background: color, alpha: pixel.getImageData(0, 0, 1, 1).data[3]};
+  // The page blurs away beneath the row (owner direction, 23 December), strongest behind the title.
+  const strongest = await back.evaluate(button => {
+    const layer = button.closest('.back-header')!.querySelector('.edge-blur i:last-child')!;
+    return parseFloat(getComputedStyle(layer).backdropFilter.replace('blur(', ''));
   });
-  expect(alpha, `opaque pinned header (${background})`).toBe(255);
+  expect(strongest, 'blur behind the pinned header').toBeGreaterThan(12);
 };
 
 for (const [width, height] of [[390, 844], [834, 1194], [1440, 1024]] as const) {

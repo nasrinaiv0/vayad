@@ -1,13 +1,14 @@
 import {BrandMark} from '../components/ui/BrandMark';
 import {DispatchMark} from '../components/ui/DispatchMark';
-import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode} from 'react';
-import {FileText, LayoutGrid, Palette, Search, Settings, UserPlus, Users} from 'lucide-react';
+import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode, type Ref} from 'react';
+import {FileText, LayoutGrid, Palette, UserPlus, Users} from 'lucide-react';
+import {EdgeBlur} from '../components/ui/EdgeBlur';
 import {Icon} from '../components/ui/primitives';
 import {READABLE, useGlass} from '../components/ui/glass';
 import {useDockScrub} from './useDockScrub';
 import {useDockLens} from './useDockLens';
 import {AriesGlyph} from '../components/ui/AriesBotIcon';
-import {FlowSoft, CardsSoft, HomeSoft, PeopleSoft, PlusSoft, StackSoft} from '../components/ui/SoftIcons';
+import {FlowSoft, CardsSoft, HomeSoft, PeopleSoft, PlusSoft, SearchSoft, SettingsSoft, StackSoft} from '../components/ui/SoftIcons';
 import {avatarHue, initials} from '../lib/format';
 import {TABS, type Tab} from '../lib/router';
 
@@ -18,12 +19,15 @@ export interface Identity {
   synced: boolean;
 }
 
-export function Header({identity, onAccount, onSearch, onSettings}: {
+export function Header({identity, onAccount, onSearch, onSettings, measure}: {
   identity: Identity; onAccount: () => void;
+  /** Pages scroll beneath the header, so the app reserves its live height. */
+  measure: Ref<HTMLElement>;
   onSearch: () => void; onSettings: () => void;
 }) {
   const label = identity.title.includes('@') || identity.title.length > 20 ? 'Vayad' : identity.title;
-  return <header className="app-header">
+  return <header className="app-header" ref={measure}>
+    <EdgeBlur/>
     <button type="button" className="profile" onClick={onAccount} aria-haspopup="dialog"
       aria-label={`${identity.title}, ${identity.subtitle}. Switch account`}>
       <span className={identity.brand ? 'profile-avatar brand' : 'profile-avatar'} aria-hidden="true" style={{'--hue': avatarHue(identity.title)} as CSSProperties}>
@@ -34,11 +38,11 @@ export function Header({identity, onAccount, onSearch, onSettings}: {
     </button>
     <div className="header-actions">
       <button type="button" className="icon-button soft header-search" aria-label="Search" aria-keyshortcuts="Control+k Meta+k"
-        aria-haspopup="dialog" onClick={onSearch}><Icon as={Search} size={20}/><span>Search</span>
+        aria-haspopup="dialog" onClick={onSearch}><SearchSoft size={22}/><span>Search</span>
         <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
       </button>
       <button type="button" className="icon-button soft header-settings" aria-label="Settings" onClick={onSettings}>
-        <Icon as={Settings} size={21}/><span>Settings</span>
+        <SettingsSoft size={23}/><span>Settings</span>
       </button>
     </div>
   </header>;

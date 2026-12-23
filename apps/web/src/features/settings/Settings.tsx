@@ -1,3 +1,4 @@
+import {BackHeader} from './BackHeader';
 import {requiresSubscription,useSubscription} from '../../lib/entitlement';
 import {PlanRequired} from '../device/DeviceWorkspace';
 import {deviceSlot} from '../account/deviceAccounts';
@@ -69,11 +70,11 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
     : parent ? 'Back to ' + PANEL_TITLE[parent] : 'Back to settings';
   if (panel) {
     return <section className={'settings' + (panel === 'automation' ? ' settings-wide' : '')} aria-labelledby="panel-title">
-      <div className="back-header">
+      <BackHeader>
         <BackButton label={backLabel} onClick={() => goBack({view: 'settings', section: parent ?? null})}/>
         {/* Provider pages carry their name in a hero card, like the app's other detail pages. */}
         <h1 id="panel-title" className={parent ? 'visually-hidden' : undefined}>{PANEL_TITLE[panel]}</h1>
-      </div>
+      </BackHeader>
       <div className="settings-scroll" tabIndex={0}>
         <div className="panel-body">{!paid && (requiresSubscription(requested) || requiresSubscription(panel))
           ? <PlanRequired title={requested ? PANEL_TITLE[requested] : 'Premium'} onCompare={()=>onOpen({view:'premium'})}/>
@@ -93,7 +94,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
   })})).filter(group => group.rows.length);
   const showConsole = ownsVayad && 'owner console accounts access ai requests'.includes(term);
   return <section className="settings settings-index" aria-labelledby="settings-title">
-    <div className="back-header"><BackButton label="Close settings" onClick={onExit}/><h1 id="settings-title">Settings</h1>
+    <BackHeader><BackButton label="Close settings" onClick={onExit}/><h1 id="settings-title">Settings</h1>
       <span className="workspace-mode">{demoActive ? 'Demo' : paid ? 'Premium' : 'Free'}</span>
       <button type="button" className="icon-button" aria-label="Help" onClick={() => {
         setQuery('');
@@ -102,7 +103,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
           target?.focus({preventScroll:true});
           target?.scrollIntoView({block:'center'});
         });
-      }}><Icon as={CircleHelp} size={20}/></button></div>
+      }}><Icon as={CircleHelp} size={20}/></button></BackHeader>
     <div className="settings-scroll" tabIndex={0}>
       <div className="settings-header">
         <SearchField label="Search settings" value={query} onChange={setQuery} placeholder="Search settings"/>

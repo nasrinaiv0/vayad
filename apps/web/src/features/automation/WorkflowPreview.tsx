@@ -1,10 +1,9 @@
 import {useEffect, useState} from 'react';
-import {CalendarClock, FlaskConical} from 'lucide-react';
-import {Badge, Icon, Segmented} from '../../components/ui/primitives';
+import {Badge, Segmented} from '../../components/ui/primitives';
 import {LoadingRegion, RowsSkeleton} from '../../components/ui/Skeletons';
 import {ApiError, isAbort} from '../../lib/api';
 import {addDays, useDraft} from '../../lib/draft';
-import {formatInstant} from '../../lib/format';
+import {Occurrences} from './Occurrences';
 import {usePlanRequest} from '../../lib/planRequest';
 import type {components} from '../../schema';
 import {isForecast,type Forecast} from './forecast';
@@ -104,28 +103,23 @@ export function PreviewPanels({preview,group=false}:{preview:Preview;group?:bool
   const other=otherCases.find(s=>s.value===test.value);
   return <>
     <section className="card preview-panel" aria-labelledby={titleId} aria-busy={loading}>
-      <div className="section-header"><h3 id={titleId} tabIndex={-1}><Icon as={CalendarClock} size={18}/>Schedule preview</h3>
+      <div className="section-header"><h3 id={titleId} tabIndex={-1}>Schedule preview</h3>
         <span className="muted-note">{rule.timezone}</span>
       </div>
-      <div className="field-row two">
-        <label className="field"><span className="field-label">Issue date</span><input type="date" value={issue} onChange={e=>e.target.value && setIssue(e.target.value)}/></label>
-        <label className="field"><span className="field-label">Due date</span><input type="date" value={due} onChange={e=>e.target.value && setDue(e.target.value)}/></label>
+      <div className="date-rows">
+        <label><span>Issue date</span><input type="date" value={issue} onChange={e=>e.target.value && setIssue(e.target.value)}/></label>
+        <label><span>Due date</span><input type="date" value={due} onChange={e=>e.target.value && setDue(e.target.value)}/></label>
+        <label><span>Approval time <small>(UTC)</small></span>
+          <input type="datetime-local" value={approval} onChange={e=>e.target.value && setApproval(e.target.value.slice(0,16))}/></label>
       </div>
-      <label className="field">
-        <span className="field-label">Approval time (UTC)</span>
-        <input type="datetime-local" value={approval} onChange={e=>e.target.value && setApproval(e.target.value.slice(0,16))}/>
-      </label>
       {error && <p role="alert" className="inline-error">{error}
         {error==='Preview unavailable' && <button type="button" className="link-button" onClick={retry}>Retry</button>}
       </p>}
       {loading && <LoadingRegion label="Preparing preview"><RowsSkeleton rows={2} shape="tile" end={false}/></LoadingRegion>}
-      {forecast && <ol className="timeline">{forecast.occurrences.map(o=><li key={o.step_index} className="tone-accent">
-        <span className="timeline-dot"><Icon as={CalendarClock} size={16}/></span>
-        <span className="timeline-body"><strong>{o.step_name}</strong><small>{formatInstant(o.local,rule.timezone)} local · {o.utc.slice(0,16).replace('T',' ')} UTC{o.note?' · '+o.note:''}</small></span>
-      </li>)}</ol>}
+      {forecast && <Occurrences forecast={forecast} due={due} zone={rule.timezone}/>}
     </section>
     <section className="card preview-panel" aria-labelledby={runId}>
-      <div className="section-header"><h3 id={runId}><Icon as={FlaskConical} size={18}/>Dry run</h3><span className="muted-note">Sends nothing</span></div>
+      <div className="section-header"><h3 id={runId}>Dry run</h3><Badge>Sends nothing</Badge></div>
       <div className="test-cases">
         <Segmented label="Test scenario" value={test.value} onChange={selectScenario} options={commonCases}/>
         <label className="field">

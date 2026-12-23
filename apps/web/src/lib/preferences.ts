@@ -128,17 +128,34 @@ export function usePreferences(): [Preferences, typeof setPreference] {
   return [value, useCallback(setPreference, [])];
 }
 
+/* Safari has no prefers-reduced-transparency, and skips any style wrapped in it: iPhones then lost the glass
+   entirely. So the question is asked here, where an unknown answer means "not reduced", and the stylesheets
+   only read data-glass. On iPhone, Settings > Liquid Glass is the way to turn it off. */
+const LESS_TRANSPARENCY = '(prefers-reduced-transparency: reduce), (forced-colors: active)';
+function watchTransparency(changed: () => void) {
+  const query = matchMedia(LESS_TRANSPARENCY);
+  query.addEventListener('change', changed);
+  return () => query.removeEventListener('change', changed);
+}
+/** Whether this person wants see-through surfaces: their Vayad setting, unless the device asks for less. */
+export function useGlassAllowed(): boolean {
+  const [{glass}] = usePreferences();
+  const less = useSyncExternalStore(watchTransparency, () => matchMedia(LESS_TRANSPARENCY).matches, () => false);
+  return glass && !less;
+}
+
 /** Applies theme, text size and glass preferences to the document root. */
 export function useApplyPreferences(): void {
   const [prefs] = usePreferences();
+  const glass = useGlassAllowed();
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = prefs.theme;
     root.dataset.textSize = prefs.textSize;
     root.dataset.font = prefs.font;
-    root.dataset.glass = prefs.glass ? 'on' : 'off';
+    root.dataset.glass = glass ? 'on' : 'off';
     root.dataset.motion = prefs.reduceMotion ? 'reduce' : 'system';
     root.dataset.corners = prefs.corners;
     root.dataset.density = prefs.density;
-  }, [prefs.theme, prefs.textSize, prefs.font, prefs.glass, prefs.corners, prefs.reduceMotion, prefs.density]);
+  }, [prefs.theme, prefs.textSize, prefs.font, glass, prefs.corners, prefs.reduceMotion, prefs.density]);
 }

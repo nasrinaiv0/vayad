@@ -1,6 +1,6 @@
-import {useCallback, useEffect, useRef, useSyncExternalStore} from 'react';
+import {useCallback, useEffect, useRef} from 'react';
 import type {GlassScene, GlassSurfaceHandle, SurfaceOptions} from '@moerat/liquid-glass';
-import {usePreferences} from '../../lib/preferences';
+import {useGlassAllowed, usePreferences} from '../../lib/preferences';
 
 /**
  * Vayad's liquid glass. One scene draws every glass surface on the GPU, from a copy of the page that never
@@ -52,14 +52,6 @@ function disconnect(element: HTMLElement) {
   surfaces.delete(element);
 }
 
-const LESS_TRANSPARENCY = '(prefers-reduced-transparency: reduce), (forced-colors: active)';
-function subscribe(changed: () => void) {
-  const query = matchMedia(LESS_TRANSPARENCY);
-  query.addEventListener('change', changed);
-  return () => query.removeEventListener('change', changed);
-}
-const lessTransparency = () => matchMedia(LESS_TRANSPARENCY).matches;
-
 /** Drawing glass without a real graphics chip would slow the whole page, so those devices keep the plain frost. */
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i;
 function hasGraphicsChip(): boolean {
@@ -73,9 +65,8 @@ function hasGraphicsChip(): boolean {
 
 /** Mounted once by the app: starts the scene when glass is wanted and frees the GPU when it isn't. */
 export function useGlassScene() {
-  const [{glass, glassClarity, theme}] = usePreferences();
-  const plain = useSyncExternalStore(subscribe, lessTransparency);
-  const on = glass && !plain;
+  const [{glassClarity, theme}] = usePreferences();
+  const on = useGlassAllowed();
   const look = {appearance: theme === 'system' ? 'auto' as const : theme, tintAmount: 1 - glassClarity / 100, adaptive: false};
   const latest = useRef(look);
   latest.current = look;

@@ -119,15 +119,7 @@ export function Segmented<T extends string>({label, options, value, onChange, di
   </div>;
 }
 
-export function Toggle({label, checked, onChange, disabled = false, description}: {label: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean; description?: string}) {
-  const id = useId();
-  return <span className="toggle-wrap">
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} aria-describedby={description ? id : undefined} className="toggle" disabled={disabled} onClick={() => onChange(!checked)}>
-      <span className="toggle-thumb" aria-hidden="true"/>
-    </button>
-    {description && <span id={id} className="visually-hidden">{description}</span>}
-  </span>;
-}
+export {Toggle, SwitchRow} from './Toggle';
 
 export function FictionalLabel() {
   return <span className="fictional" title="Values come from the demo engine with fictional clients">Fictional sample data</span>;
