@@ -124,6 +124,9 @@ function MetalGradient({id, palette}: {id: string; palette: Palette}) {
   </linearGradient>;
 }
 
+/** Long business names print smaller, as they do in the server PDF. */
+const nameSize = (name: string) => name.length > 48 ? '2.8cqi' : name.length > 24 ? '3.4cqi' : '4cqi';
+
 /* ---- Page ----------------------------------------------------------------------------------------- */
 
 function Field({label, children}: {label: string; children: ReactNode}) {
@@ -149,9 +152,10 @@ export function PremiumInvoice({design, content, label, background = null}: {des
     '--pi-on-secondary': onColour(p.secondary, p), '--pi-display': DISPLAY[design.typography.display],
     '--pi-label-case': design.typography.labels === 'upper' ? 'uppercase' : 'none',
     '--pi-tracking': design.typography.tracking === 'wide' ? '0.16em' : '0.04em',
-    '--pi-head-ink': banded ? onBand : p.ink,
+    '--pi-head-ink': banded ? onBand : p.ink, '--pi-name': nameSize(s.name),
   } as CSSProperties;
-  const classes = ['pi', `pi-${design.layout}`, `pi-table-${design.table}`, `pi-totals-${design.totals}`, `pi-footer-${design.footer}`, banded ? 'pi-banded' : 'pi-plain'];
+  const classes = ['pi', `pi-${design.layout}`, `pi-table-${design.table}`, `pi-totals-${design.totals}`, `pi-footer-${design.footer}`, banded ? 'pi-banded' : 'pi-plain',
+    ...(banded && design.ornament === 'ribbon' ? ['pi-under-ribbon'] : [])];
 
   return <article className={classes.join(' ')} style={style} aria-label={label ?? `${content.draft ? 'Estimate' : 'Invoice'} ${content.number} from ${s.name || 'your business'}`}>
     {background && <img className="pi-background" src={background} alt=""/>}

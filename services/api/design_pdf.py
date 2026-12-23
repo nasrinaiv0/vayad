@@ -523,7 +523,9 @@ class DesignPage:
 
     def brand(self, canvas: Canvas) -> None:
         p = self.palette
-        side = (8.6 if self.centred else 11) * U
+        # A ribbon sweeps under the name, so its crest starts at the top and a tagline stays clear of it.
+        ribbon = self.centred and self.spec.header != "none" and self.spec.ornament == "ribbon"
+        side = (7.4 if ribbon else 8.6 if self.centred else 11) * U
         gap = (1 if self.centred else 2.4) * U
         names = self.name_lines(self.inner if self.centred else self.inner - side - gap - 12 * U)
         tagline = self.type.run(self.presentation.tagline.upper(), TEXT, 1.3 * U, .32) if self.presentation.tagline else None
@@ -531,7 +533,7 @@ class DesignPage:
             tagline = tagline._replace(space=0, size=max(5.5, tagline.size * .85))
         text_height = sum(run.size * 1.08 for run in names) + (2.2 * U if tagline else 0)
         block = side + gap + text_height if self.centred else max(side, text_height)
-        top = HEIGHT - self.pad - max(0, self.head - block) / 2
+        top = HEIGHT - self.pad - (0 if ribbon else max(0, self.head - block) / 2)
         x = (WIDTH - side) / 2 if self.centred else SIDE
         self.logo(canvas, x, top - (side if self.centred else (block + side) / 2), side)
         canvas.setFillColor(HexColor(on_colour(p.primary, p) if self.spec.header != "none" else p.ink))
@@ -566,7 +568,7 @@ class DesignPage:
                    ("Proposed due date", _day(invoice.due_date))]
         if invoice.terms and len(invoice.terms) <= 40:
             entries.append(("Terms", invoice.terms))
-        title = Title([(self.type.run("ESTIMATE", self.display, 8.2 * U, .06), HexColor(p.primary)),
+        title = Title([(self.type.run("ESTIMATE", self.display, 7.4 * U, .04), HexColor(p.primary)),
                        (self.type.run("Draft, not a tax invoice", STRONG, 1.35 * U, .06), HexColor(p.ink))], self.centred)
         top_rule = ("LINEABOVE", (0, 0), (-1, 0), .22 * U, HexColor(p.metal))
         if not self.centred:
@@ -575,7 +577,8 @@ class DesignPage:
             return [self.table([[title, meta]], [self.inner - 38 * U, 38 * U], [])]
         cells: list[Flowable | list[Flowable] | str] = [
             [self.text(self.label(name), 1.18, STRONG, align=1, colour=p.primary), self.text(value, 1.42, align=1)] for name, value in entries]
-        return [title, Spacer(1, 1.4 * U), self.table([cells], [self.inner / len(cells)] * len(cells),
+        above = [Spacer(1, 1 * U)] if self.spec.header != "none" and self.spec.ornament == "ribbon" else []
+        return [*above, title, Spacer(1, 1.4 * U), self.table([cells], [self.inner / len(cells)] * len(cells),
                 [top_rule, ("LINEBELOW", (0, 0), (-1, -1), .12 * U, _mix(p.metal, .55))], pad=.6)]
 
     def parties(self) -> Table:

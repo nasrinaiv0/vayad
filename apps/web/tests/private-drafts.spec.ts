@@ -75,14 +75,15 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   await dialog.getByLabel('Email address (optional)').fill('studio@example.test');
   await dialog.getByRole('button',{name:'Save client'}).click();
   await page.getByRole('button',{name:/Studio North/}).click();
+  await page.getByRole('button',{name:'Client settings'}).click();
   dialog=page.getByRole('dialog');
   await dialog.getByLabel('Client name').fill('North Design');
   await dialog.getByRole('button',{name:'Save client'}).click();
-  await expect(page.getByRole('button',{name:/North Design/})).toBeVisible();
+  await expect(page.getByRole('heading',{level:1,name:'North Design'})).toBeVisible();
   expect(contact?.name).toBe('North Design');
 
   // Deleting asks once, keeps the contact when cancelled or refused, and never claims success early.
-  await page.getByRole('button',{name:/North Design/}).click();
+  await page.getByRole('button',{name:'Client settings'}).click();
   dialog=page.getByRole('dialog');
   await dialog.getByRole('button',{name:'Delete client'}).click();
   await expect(dialog.getByRole('button',{name:'Keep client'})).toBeFocused();

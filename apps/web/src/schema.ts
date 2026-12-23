@@ -653,6 +653,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/personal/clients/design": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Design
+         * @description After an estimate is saved, its design becomes that client's. A new name joins the directory.
+         */
+        post: operations["saveNamedClientDesign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/clients/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["getClientProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/clients/{client_id}/design": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Design */
+        post: operations["saveClientDesign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/clients/{client_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record
+         * @description Record money the person says they received. Vayad does not collect or confirm it.
+         */
+        post: operations["recordClientPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/clients/{client_id}/payments/{payment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove */
+        delete: operations["removeClientPayment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/personal/drafts/{draft_id}": {
         parameters: {
             query?: never;
@@ -1166,6 +1257,69 @@ export interface components {
             /** When */
             when: components["schemas"]["IsTrue"] | components["schemas"]["StatusIs"] | components["schemas"]["Compare"] | components["schemas"]["All-Output"] | components["schemas"]["AnyOf-Output"] | components["schemas"]["Not-Output"];
         };
+        /**
+         * ClientDesign
+         * @description No design means Vayad's standard paper.
+         */
+        ClientDesign: {
+            /** Background */
+            background?: string | null;
+            design: components["schemas"]["TemplateSpec"] | null;
+        };
+        /** ClientEstimate */
+        ClientEstimate: {
+            /** Balance */
+            balance: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Issue Date
+             * Format: date
+             */
+            issue_date: string;
+            /** Number */
+            number: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "due" | "partly_paid" | "overdue" | "paid" | "archived" | "nothing_to_pay";
+            /** Total */
+            total: string;
+        };
+        /** ClientEvent */
+        ClientEvent: {
+            /** Amount */
+            amount?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Currency */
+            currency?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "saved" | "updated" | "payment" | "reminder";
+            /** Label */
+            label: string;
+            /** Paid On */
+            paid_on?: string | null;
+            /** Payment Id */
+            payment_id?: string | null;
+        };
         /** ClientExportRecord */
         ClientExportRecord: {
             /** Email */
@@ -1182,6 +1336,38 @@ export interface components {
              * @enum {string}
              */
             section: "clients";
+        };
+        /** ClientMoney */
+        ClientMoney: {
+            /** Collected */
+            collected: string;
+            /** Currency */
+            currency: string;
+            /** Due */
+            due: string;
+            /** Overdue */
+            overdue: string;
+        };
+        /** ClientProfile */
+        ClientProfile: {
+            /** Activity */
+            activity: components["schemas"]["ClientEvent"][];
+            design: components["schemas"]["ClientDesign"] | null;
+            /** Email */
+            email: string;
+            /** Estimate Count */
+            estimate_count: number;
+            /** Estimates */
+            estimates: components["schemas"]["ClientEstimate"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Money */
+            money: components["schemas"]["ClientMoney"][];
+            /** Name */
+            name: string;
         };
         /** CollectionActivity */
         CollectionActivity: {
@@ -2332,6 +2518,11 @@ export interface components {
              */
             provider: "gmail" | "outlook" | "yahoo" | "icloud" | "other";
             /**
+             * Reads Version
+             * @description The follow-up page the person accepted for this mailbox, if any.
+             */
+            reads_version?: string | null;
+            /**
              * Ready
              * @description False when the provider refused this access. The person has to connect it again.
              */
@@ -2407,6 +2598,29 @@ export interface components {
             /** Month */
             month: string;
         };
+        /** NamedClient */
+        NamedClient: {
+            /** Created */
+            created: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** NamedClientDesign */
+        NamedClientDesign: {
+            /**
+             * Client Email
+             * @default
+             */
+            client_email: string;
+            /** Client Name */
+            client_name: string;
+            design: components["schemas"]["ClientDesign"];
+        };
         /** NavigateIdea */
         NavigateIdea: {
             /**
@@ -2419,6 +2633,26 @@ export interface components {
              * @enum {string}
              */
             target: "invoices" | "clients" | "templates" | "automation";
+        };
+        /** NewPayment */
+        NewPayment: {
+            /** Amount */
+            amount: string;
+            /**
+             * Estimate Id
+             * Format: uuid
+             */
+            estimate_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
         };
         /** Not */
         "Not-Input": {
@@ -5225,6 +5459,326 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiErrorDetail"];
                 };
+            };
+        };
+    };
+    saveNamedClientDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamedClientDesign"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedClient"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The client or estimate is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getClientProfile: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientProfile"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The client or estimate is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveClientDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientDesign"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The client or estimate is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    recordClientPayment: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPayment"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientProfile"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The client or estimate is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The estimate or balance changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeClientPayment: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientProfile"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The client or estimate is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

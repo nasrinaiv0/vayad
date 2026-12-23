@@ -1,7 +1,7 @@
 import {useSubscription} from '../../lib/entitlement';
 import {lazy, Suspense, useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {Clock, History, Layers, Pencil, Plus, Users} from 'lucide-react';
+import {ChevronRight, Clock, History, Layers, Plus, Users} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, PageHeader, SearchField} from '../../components/ui/primitives';
 import {formatDate, formatMinor} from '../../lib/format';
@@ -13,6 +13,7 @@ import {workspace} from '../../utils/supabase/client';
 import {ClientSummary} from './ClientDetail';
 import {ContactDialog} from './ContactDialog';
 import {isContact, localContacts, type Contact} from './contacts';
+import './profile/clientPage.css';
 import {KpisSkeleton, ListSkeleton, LoadingRegion, RowsSkeleton} from '../../components/ui/Skeletons';
 
 const BusinessActivity = lazy(() => import('../automation/WorkspaceControls').then(m => ({default: m.BusinessActivity})));
@@ -25,7 +26,7 @@ const CLIENT_TIPS = [
 
 export function Clients({demoActive, user, onSignIn, onOpen, onInvoiceClient}: {demoActive: boolean; onInvoiceClient: (name: string) => void; user: User | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
   const {state, retry} = useWorkspaceData();
-  if (user && workspace && !demoActive) return <PrivateDirectory key={user.id} owner={user.id} onInvoiceClient={onInvoiceClient}/>;
+  if (user && workspace && !demoActive) return <PrivateDirectory key={user.id} owner={user.id} onOpen={onOpen}/>;
   const signIn = workspace && !user ? <button type="button" className="button secondary small" onClick={onSignIn}>Sign in to view clients</button> : null;
   const showsSample = demoActive && state.status !== 'empty';
   return <section className="clients" aria-labelledby="clients-heading">
@@ -87,7 +88,7 @@ function DemoClients({clients, currency, activeCount, onOpen, onInvoiceClient}: 
 
 const PAGE = 25;
 
-function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceClient: (name: string) => void}) {
+function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route) => void}) {
   const paid=useSubscription();
   const [activity, setActivity] = useState(false);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -135,7 +136,6 @@ function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceCli
     <h2 id="private-clients" className="visually-hidden">Private clients</h2>
     <div className="toolbar">
       <SearchField label="Find a client" value={search} onChange={value => { setSearch(value); setPage(0); }} placeholder="Search clients by name"/>
-      {paid && <button className="button secondary small" type="button" aria-haspopup="dialog" onClick={() => setActivity(true)}><Icon as={History} size={16}/>Business collection history</button>}
     </div>
     {activity && <Dialog open title="Business collection history" onClose={() => setActivity(false)}>
       <Suspense fallback={<p role="status">Opening history…</p>}><BusinessActivity owner={owner}/></Suspense>
@@ -145,14 +145,13 @@ function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceCli
         : state === 'error' ? <ErrorState message="Your client directory could not be loaded." onRetry={() => setRefresh(n => n + 1)}/>
         : contacts.length === 0 ? <EmptyState art={search ? 'curious' : 'happy'} title={search ? 'No clients match your search' : 'No clients yet'}
             action={search ? <button className="button secondary" type="button" onClick={() => { setSearch(''); setPage(0); }}>Clear search</button> : undefined}>
-            {search ? 'Try a different name.' : 'Add a client to reuse their name on future invoices.'}</EmptyState>
-        : <ul className="rows">{contacts.map(contact => <li key={contact.id} className="row-item private-contact">
-          <button type="button" className="row" aria-haspopup="dialog" onClick={() => setEditing(contact)}>
+            {search ? 'Try a different name.' : 'Add a client to keep their details, history and invoice design together.'}</EmptyState>
+        : <ul className="rows">{contacts.map(contact => <li key={contact.id} className="row-item">
+          <button type="button" className="row private-client" onClick={() => onOpen({view: 'client', id: contact.id})}>
             <Avatar name={contact.name}/>
-            <span className="row-main"><strong dir="auto" id={'contact-' + contact.id}>{contact.name}</strong><small>{contact.email || 'No email'}</small></span>
-            <span className="visually-hidden">Edit client</span><Icon as={Pencil} size={16}/>
+            <span className="row-main"><strong dir="auto">{contact.name}</strong><small>{contact.email || 'No email'}</small></span>
+            <Icon as={ChevronRight} size={18}/>
           </button>
-          <button type="button" className="button secondary small" aria-describedby={'contact-' + contact.id} onClick={() => onInvoiceClient(contact.name)}>New invoice</button>
         </li>)}</ul>}
       {(page > 0 || more) && <div className="pager">
         <button type="button" className="button secondary" disabled={!page} onClick={() => setPage(n => n - 1)}>Previous</button>
@@ -160,6 +159,7 @@ function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceCli
         <button type="button" className="button secondary" disabled={!more} onClick={() => setPage(n => n + 1)}>Next</button>
       </div>}
     </section>
+    {paid && <button className="link-button client-history" type="button" aria-haspopup="dialog" onClick={() => setActivity(true)}><Icon as={History} size={16}/>Business collection history</button>}
     {editing && <ContactDialog owner={owner} paid={paid} contact={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setSearch(''); setPage(0); setRefresh(n => n + 1); }}/>}
   </section>;
 }

@@ -1,4 +1,4 @@
-import {useSubscription} from '../lib/entitlement';
+import {usePremiumDesigns, useSubscription} from '../lib/entitlement';
 import {DeviceWorkspace,PlanRequired} from '../features/device/DeviceWorkspace';
 import {Activity, lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {WifiOff} from 'lucide-react';
@@ -23,6 +23,9 @@ import {Landing} from '../features/landing/Landing';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
 import {dismissSignInNotice, pendingSignInNotice} from '../features/account/signInReturn';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
+import {clientFields, startingFields} from '../features/invoices/startingFields';
+import {snapshotFields} from '../lib/snapshotFields';
+import type {InvoicedClient} from '../features/clients/profile/ClientPage';
 import type {InvoiceListPosition} from '../features/invoices/InvoiceList';
 import type {DraftProposal} from '../features/assistant/proposal';
 import {RouteSkeleton} from '../components/ui/Skeletons';
@@ -31,6 +34,7 @@ const Home = lazy(() => import('../features/home/Home').then(m => ({default:m.Ho
 
 // Less-visited, heavier views load on demand to keep the first paint small.
 const ClientDetail = lazy(() => import('../features/clients/ClientDetail').then(m => ({default: m.ClientDetail})));
+const ClientPage = lazy(() => import('../features/clients/profile/ClientPage').then(m => ({default: m.ClientPage})));
 const Clients = lazy(() => import('../features/clients/Clients').then(m => ({default: m.Clients})));
 const InvoiceDetail = lazy(() => import('../features/invoices/InvoiceDetail').then(m => ({default: m.InvoiceDetail})));
 const InvoiceEditor = lazy(() => import('../features/invoices/InvoiceEditor').then(m => ({default: m.InvoiceEditor})));
@@ -138,7 +142,9 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   const data = demoActive && state.status === 'ready' ? state.data : null;
 
-  const {draft, dirty, replace, remember, reset, draftSender} = useDraft();
+  const {draft, dirty, replace, remember, reset, draftSender, draftLogo} = useDraft();
+  const {state: profileState} = useProfile();
+  const premium = usePremiumDesigns();
   const toast = useToast();
   const [prefs] = usePreferences();
   // Consent ends when the account, workspace or page session changes.
@@ -210,8 +216,13 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     setPending(null);
     open({view: 'invoice-editor'});
   }
-  function invoiceClient(name: string) {
-    startDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), clientName: name});
+  function invoiceClient(client: InvoicedClient) {
+    const base = {...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), clientName: client.name};
+    const own = !demoActive && profileState.status === 'ready' && (client.email || client.design);
+    if (!own) { startDraft(base); return; }
+    const profile = paid ? profileState.profile : null;
+    const fields = startingFields({profile, sellerName, premium, logo: paid ? profile?.logo || draftLogo || null : null});
+    startDraft({...base, snapshot: snapshotFields(clientFields(fields, client))});
   }
   function fromProposal(p: DraftProposal) {
     setPrompt(null);
@@ -269,8 +280,10 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     // free standard invoice and every premium design; only a plan that includes them can apply one.
     case 'templates': view = <DesignGallery onSetup={() => open({view: 'welcome'})} onNewInvoice={() => startDraft('blank')}
       onUnlock={() => open({view: 'premium'})} request={designRequest} setRequest={setDesignRequest}/>; break;
-    case 'clients': view = <Clients onInvoiceClient={invoiceClient} demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
-    case 'client': view = !paid ? <Clients onInvoiceClient={invoiceClient} demoActive={false} user={user} onSignIn={()=>setAccount('signin')} onOpen={open}/> : <ClientDetail demoActive={demoActive} onInvoiceClient={invoiceClient} id={route.id} onOpen={open}/>; break;
+    case 'clients': view = <Clients onInvoiceClient={name => invoiceClient({name})} demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
+    case 'client': view = demoActive ? <ClientDetail demoActive onInvoiceClient={name => invoiceClient({name})} id={route.id} onOpen={open}/>
+      : user && privateStorageConfigured ? <ClientPage key={user.id + route.id} owner={user.id} id={route.id} onInvoiceClient={invoiceClient} onOpen={open}/>
+      : <Clients onInvoiceClient={name => invoiceClient({name})} demoActive={false} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
     case 'settings': view = <Settings recurringSourceId={recurringSourceId} allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}
       onExit={() => goBack(TAB_ROUTE[tab])} onSignIn={() => setAccount('signin')}/>; break;
     case 'help': view = !paid ? locked('Support') : <Help onOpen={open}/>; break;

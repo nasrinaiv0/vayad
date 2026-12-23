@@ -28,8 +28,8 @@
 }
 .pi-monogram { display: grid; place-items: center; font-family: var(--pi-display); font-size: 5.4cqi; font-weight: 600; color: var(--pi-primary); }
 .pi-brand strong {
-  display: block; font-family: var(--pi-display); font-size: 4cqi; font-weight: 600; line-height: 1.08;
-  letter-spacing: var(--pi-tracking); text-transform: uppercase; overflow-wrap: anywhere;
+  display: block; font-family: var(--pi-display); font-size: var(--pi-name, 4cqi); font-weight: 600; line-height: 1.08;
+  letter-spacing: var(--pi-tracking); text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance;
 }
 .pi-brand small { display: block; margin-top: .9cqi; font-size: 1.3cqi; letter-spacing: .32em; text-transform: uppercase; opacity: .88; }
 .pi-crest .pi-head, .pi-frame .pi-head { flex-direction: column; justify-content: center; gap: 1cqi; text-align: center; }
@@ -37,6 +37,10 @@
 .pi-crest .pi-body, .pi-frame .pi-body { padding-top: 3cqi; }
 .pi-crest .pi-logo, .pi-frame .pi-logo { width: 8.6cqi; height: 8.6cqi; padding: .6cqi; }
 .pi-crest .pi-brand small, .pi-frame .pi-brand small { margin-top: .5cqi; }
+/* A ribbon sweeps under the name, so the crest starts at the top and a tagline stays clear of it. */
+.pi-crest.pi-under-ribbon .pi-head, .pi-frame.pi-under-ribbon .pi-head { justify-content: flex-start; }
+.pi-crest.pi-under-ribbon .pi-logo, .pi-frame.pi-under-ribbon .pi-logo { width: 7.4cqi; height: 7.4cqi; }
+.pi-crest.pi-under-ribbon .pi-title, .pi-frame.pi-under-ribbon .pi-title { margin-top: 1cqi; }
 .pi-minimal .pi-head { min-height: 0; }
 /* On banded designs the title must start below the band: the header reserves the band's height. */
 .pi-banded .pi-head { min-height: calc(100cqi * 44 / 210); }
@@ -44,7 +48,7 @@
 /* Title and meta */
 .pi-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 4cqi; }
 .pi-title h2 {
-  font-family: var(--pi-display); font-size: 8.2cqi; font-weight: 700; line-height: 1; letter-spacing: .06em;
+  font-family: var(--pi-display); font-size: 7.4cqi; font-weight: 700; line-height: 1; letter-spacing: .04em; white-space: nowrap;
   text-transform: uppercase; color: var(--pi-primary);
 }
 .pi-title p { margin-top: 1.1cqi; font-size: 1.35cqi; letter-spacing: .42em; text-transform: uppercase; opacity: .8; }
@@ -69,6 +73,7 @@
 }
 .pi-parties strong { font-family: var(--pi-display); font-size: 2cqi; font-weight: 600; overflow-wrap: anywhere; }
 .pi-parties p { font-size: 1.38cqi; overflow-wrap: anywhere; }
+.pi-parties .paper-contact { font-size: 1.38cqi; line-height: 1.4; overflow-wrap: anywhere; }
 .pi-address { white-space: pre-line; }
 
 /* Items */

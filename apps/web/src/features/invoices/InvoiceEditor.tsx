@@ -1,12 +1,11 @@
 import {navigate} from '../../lib/router';
 import type {SendNumber} from './useDraftEmail';
-import {FoxChase} from '../../components/ui/FoxChase';
 import {DispatchMark} from '../../components/ui/DispatchMark';
 import {catalogTemplateFor} from '../../lib/catalogTemplate';
 import {InvoiceSchedule} from '../automation/InvoiceSchedule';
 import {lazy, Suspense, useEffect, useId, useRef, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {CloudUpload, FileSpreadsheet, FileText, Pencil, Plus, Printer, Share2, Trash} from 'lucide-react';
+import {Check, CloudUpload, FileSpreadsheet, FileText, Pencil, Plus, Printer, Share2, Trash} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, PageHeader, SwitchRow} from '../../components/ui/primitives';
 import {addDays, draftNumber, exceedsSavedPriceLimit, importRoom, isBlankDraftLine, priceAtCurrencyPrecision, termsLabel, useDraft, useDraftTotals, type Draft, type DraftLine, type TotalsState} from '../../lib/draft';
@@ -15,7 +14,10 @@ import {currencies, currencyDigits, isDraftCurrency, isLegacyCurrency} from '../
 import {ApiError} from '../../lib/api';
 import {commitCompleteDraft, deleteCompleteDraft, draftFailure, loadLatestDraft, planCompleteDraft} from '../../lib/cloudDrafts';
 import {useProfile} from '../../lib/profile';
-import {emptyParty, type SnapshotFields} from '../../lib/snapshotFields';
+import type {SnapshotFields} from '../../lib/snapshotFields';
+import {keepDesignFor} from '../clients/profile/clientProfile';
+import {startingFields} from './startingFields';
+import './review.css';
 import {useWorkspaceData} from '../../lib/workspace';
 import {DraftFields} from './DraftFields';
 import {DraftPdfDownload} from './DraftPdfDownload';
@@ -80,17 +82,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const {state: profileState} = useProfile();
   const profile = personalBranding && profileState.status === 'ready' ? profileState.profile : null;
   const {template,locked} = catalogTemplateFor(draft,paid);
-  const baseFields: SnapshotFields = draft.snapshot ?? {
-    sender: {...emptyParty, name: profile?.name || sellerName, address: profile?.address ?? '',
-      email: profile?.email ?? '', phone: profile?.phone ?? '', tax_id: profile?.taxId ?? '', website: profile?.website ?? ''},
-    presentation: {sender_label: profile?.name || sellerName, tagline: profile?.tagline ?? '',
-      logo_png: personalBranding ? profile?.logo || draftLogo || null : null, design: premium ? profile?.design ?? null : null,
-      ...(premium && profile?.design && profile.background ? {background: profile.background} : {})},
-    payment_instructions: profile ? [
-      profile.bankName && 'Bank: ' + profile.bankName, profile.accountName && 'Account name: ' + profile.accountName,
-      profile.accountNumber && 'Account no.: ' + profile.accountNumber,
-    ].filter(Boolean).join('\n') || null : null,
-  };
+  const baseFields = draft.snapshot ?? startingFields({profile, sellerName, premium, logo: personalBranding ? profile?.logo || draftLogo || null : null});
   // Apply the current plan to this review and download. Keep the original
   // snapshot intact so a later upgrade can recover its design.
   const presentation = baseFields.presentation;
@@ -359,6 +351,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
   const aboveLimit = exceedsSavedPriceLimit(draft);
   const legacySave = legacyEnabled && !draft.cloud && !draft.pendingSave && isLegacyCurrency(draft.currency);
   const inclusive = draft.lines.some(line => line.tax_inclusive);
+  const designFor = completeEnabled && !fields.presentation?.catalog_template ? draft.clientName.trim() : '';
   const cancelConfirmation = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (confirmDelete) cancelConfirmation.current?.focus(); }, [confirmDelete]);
   const close = () => { setStatus(''); setRevisionNotice(''); setConfirmDelete(false); setComparison(null); setConflict(false); setSaved(false); print.clearMessage(); onClose(); };
@@ -381,6 +374,18 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
     setStatus('');
     setComparison(null);
     setConflict(false);
+  }
+
+  /** Saving also makes this design the client's default (owner direction). The draft is safe either way. */
+  async function keepForClient(owner: string, signal: AbortSignal): Promise<string> {
+    if (!designFor) return '';
+    const {design = null, background = null} = fields.presentation ?? {};
+    try {
+      const {name} = await keepDesignFor(owner, {client_name: designFor, client_email: fields.customer?.email ?? '', design: {design, background}}, signal);
+      return `New invoices for ${name} start with this design.`;
+    } catch {
+      return `The design could not be set as the default for ${designFor}.`;
+    }
   }
 
   async function run(action: 'save' | 'delete' | 'reload') {
@@ -422,7 +427,7 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
           remember(working);
         }
         setSaved(true);
-        setStatus('Draft saved to your workspace');
+        setStatus('Draft saved to your workspace. ' + await keepForClient(user.id, controller.signal));
       } else if (action === 'save' && legacySave) {
         await saveDraft(user.id, id.current, draft, controller.signal);
         if (controller.signal.aborted) return;
@@ -449,36 +454,43 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
       <RevisionChoice latest={comparison.latest} choose={chooseRevision}/>
     </Dialog>;
   }
-  return <Dialog open={open} onClose={close} title="Review draft" busy={saving} size="lg"
-    description={paid ? "Review this estimate before sharing or saving it. Numbered invoice issuance is unavailable." : "Review the draft before downloading. Numbered invoice issuance is unavailable."}>
-    {revisionNotice && <p tabIndex={-1} ref={notice} role="status" className="field-hint">{revisionNotice}</p>}
-    <DesignedPaper source={draft} fields={fields} branded={branded} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency} issueDate={draft.issueDate}
-      dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
-      beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
-    {aboveLimit && <p role="status" className="field-hint">Cloud saves and draft PDFs require unit prices below 10,000,000. Your estimate still shows the full amount.</p>}
-    <div className="button-row stretch">
-      {!paid && user && ready && <DraftPdfDownload primary owner={user.id} draft={draft} fields={fields}/>}
-      {paid && <button type="button" className="button primary" disabled={saving || !ready} onClick={onShare}><Icon as={Share2} size={18}/>Share estimate</button>}
-      {paid && <button type="button" className="button secondary" disabled={saving || !ready} aria-disabled={print.checking}
-        onClick={() => void print.printWith(() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate', close))}><Icon as={Printer} size={18}/>Print estimate</button>}
-      {user && privateStorageConfigured && (completeEnabled || legacySave) && <button type="button" className="button secondary"
-        disabled={saving || saved || !ready || aboveLimit || conflict || confirmDelete} onClick={() => void run('save')}>
-        <Icon as={CloudUpload} size={18}/>{saved ? 'Saved to workspace' : 'Save private draft'}</button>}
-    </div>
-    {user && legacySave && <p className="fine-print">This workspace saves only currency, quantities and prices. Your other details stay on this device.</p>}
-    {paid && user && !completeEnabled && !legacySave && <p className="fine-print">Complete cloud storage is unavailable. Keep working on this device or export a draft backup in Settings.</p>}
-    {user && draft.cloud && privacyEnabled && !conflict && !confirmDelete && <button type="button" className="link-button danger"
-      disabled={saving} onClick={() => setConfirmDelete(true)}>Delete cloud draft</button>}
-    {conflict && <button type="button" className="button secondary" disabled={saving} onClick={() => void run('reload')}>Review latest revision</button>}
-    {confirmDelete && <div className="card panel-card">
-      <p>Delete this draft and its earlier revisions? This also cancels their schedules. Separate copies stay available.</p>
-      <div className="button-row">
-        <button type="button" ref={cancelConfirmation} className="button secondary" disabled={saving} onClick={() => setConfirmDelete(false)}>Keep current draft</button>
-        <button type="button" className="button danger" disabled={saving} onClick={() => void run('delete')}>Confirm deletion</button>
+  const canSave = Boolean(user && privateStorageConfigured && (completeEnabled || legacySave));
+  const note = !paid ? 'Draft only. Numbered invoice issuance is unavailable.'
+    : user && legacySave ? 'This workspace saves only currency, quantities and prices. Your other details stay on this device.'
+    : user && !completeEnabled ? 'Complete cloud storage is unavailable. Keep working on this device or export a draft backup in Settings.'
+    : canSave && designFor && !saved ? `Saving also makes this design the default for ${designFor}.`
+    : 'Draft estimate. Numbered invoice issuance is unavailable.';
+  const result = print.message || (revisionNotice ? '' : status);
+  // Everything fits one screen: the page takes the room that is left, and only a long page scrolls inside its frame.
+  return <Dialog open={open} onClose={close} title="Review draft" busy={saving} size="lg">
+    <div className="review">
+      {revisionNotice && <p tabIndex={-1} ref={notice} role="status" className="field-hint">{revisionNotice}</p>}
+      <div className="review-paper" role="group" aria-label="Estimate preview" tabIndex={0}>
+        <DesignedPaper source={draft} fields={fields} branded={branded} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency} issueDate={draft.issueDate}
+          dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
+          beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
       </div>
-    </div>}
-    {(!revisionNotice || print.message) && <div role="status" className="field-hint draft-save-state">
-      {saved && <FoxChase moment="success"/>}{print.message || status}
-    </div>}
+      {aboveLimit && <p role="status" className="field-hint">Cloud saves and draft PDFs require unit prices below 10,000,000. Your estimate still shows the full amount.</p>}
+      {confirmDelete ? <div className="review-confirm">
+        <p>Delete this draft and its earlier revisions? This also cancels their schedules. Separate copies stay available.</p>
+        <div className="button-row stretch">
+          <button type="button" ref={cancelConfirmation} className="button secondary" disabled={saving} onClick={() => setConfirmDelete(false)}>Keep current draft</button>
+          <button type="button" className="button danger" disabled={saving} onClick={() => void run('delete')}>Confirm deletion</button>
+        </div>
+      </div> : <div className="review-actions">
+        {!paid && user && ready && <DraftPdfDownload primary owner={user.id} draft={draft} fields={fields}/>}
+        {canSave && <button type="button" className="button secondary" aria-label={saved ? 'Saved to workspace' : 'Save private draft'}
+          disabled={saving || saved || !ready || aboveLimit || conflict} onClick={() => void run('save')}>
+          <Icon as={saved ? Check : CloudUpload} size={18}/>{saved ? 'Saved' : 'Save'}</button>}
+        {paid && <button type="button" className="button secondary review-print" aria-label="Print estimate" title="Print" disabled={saving || !ready} aria-disabled={print.checking}
+          onClick={() => void print.printWith(() => printDocument(draft.snapshot?.draft_number?.trim() || 'draft-estimate', close))}><Icon as={Printer} size={19}/></button>}
+        {paid && <button type="button" className="button primary" aria-label="Share estimate" disabled={saving || !ready} onClick={onShare}><Icon as={Share2} size={18}/>Share</button>}
+      </div>}
+      {conflict && <button type="button" className="button secondary block" disabled={saving} onClick={() => void run('reload')}>Review latest revision</button>}
+      <div role="status" className="review-status" data-saved={saved || undefined}>{result}</div>
+      {!result && !confirmDelete && <p className="fine-print">{note}</p>}
+      {user && draft.cloud && privacyEnabled && !conflict && !confirmDelete && <button type="button" className="link-button danger review-delete"
+        disabled={saving} onClick={() => setConfirmDelete(true)}>Delete cloud draft</button>}
+    </div>
   </Dialog>;
 }

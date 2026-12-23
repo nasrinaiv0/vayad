@@ -685,6 +685,8 @@ test('a Free account can delete a client saved on this device',async({page})=>{
     await expect(page.getByRole('button',{name})).toBeVisible();
   }
   await page.getByRole('button',{name:'Client to delete'}).click();
+  expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+  await page.getByRole('button',{name:'Client settings'}).click();
   const dialog=page.getByRole('dialog');
   await dialog.getByRole('button',{name:'Delete client'}).click();
   expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);

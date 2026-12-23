@@ -700,6 +700,183 @@
         "title": "Clause",
         "type": "object"
       },
+      "ClientDesign": {
+        "additionalProperties": false,
+        "description": "No design means Vayad's standard paper.",
+        "properties": {
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 96000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background"
+          },
+          "design": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "design"
+        ],
+        "title": "ClientDesign",
+        "type": "object"
+      },
+      "ClientEstimate": {
+        "additionalProperties": false,
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "issue_date": {
+            "format": "date",
+            "title": "Issue Date",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "state": {
+            "enum": [
+              "due",
+              "partly_paid",
+              "overdue",
+              "paid",
+              "archived",
+              "nothing_to_pay"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "issue_date",
+          "due_date",
+          "currency",
+          "total",
+          "balance",
+          "state"
+        ],
+        "title": "ClientEstimate",
+        "type": "object"
+      },
+      "ClientEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "kind": {
+            "enum": [
+              "saved",
+              "updated",
+              "payment",
+              "reminder"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "label"
+        ],
+        "title": "ClientEvent",
+        "type": "object"
+      },
       "ClientExportRecord": {
         "additionalProperties": false,
         "properties": {
@@ -736,6 +913,102 @@
           "email"
         ],
         "title": "ClientExportRecord",
+        "type": "object"
+      },
+      "ClientMoney": {
+        "additionalProperties": false,
+        "properties": {
+          "collected": {
+            "title": "Collected",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "due": {
+            "title": "Due",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "collected",
+          "due",
+          "overdue"
+        ],
+        "title": "ClientMoney",
+        "type": "object"
+      },
+      "ClientProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/ClientEvent"
+            },
+            "maxItems": 50,
+            "title": "Activity",
+            "type": "array"
+          },
+          "design": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientDesign"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "estimate_count": {
+            "title": "Estimate Count",
+            "type": "integer"
+          },
+          "estimates": {
+            "items": {
+              "$ref": "#/components/schemas/ClientEstimate"
+            },
+            "maxItems": 50,
+            "title": "Estimates",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "money": {
+            "items": {
+              "$ref": "#/components/schemas/ClientMoney"
+            },
+            "title": "Money",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "design",
+          "money",
+          "estimate_count",
+          "estimates",
+          "activity"
+        ],
+        "title": "ClientProfile",
         "type": "object"
       },
       "CollectionActivity": {
@@ -3744,6 +4017,18 @@
             "title": "Provider",
             "type": "string"
           },
+          "reads_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The follow-up page the person accepted for this mailbox, if any.",
+            "title": "Reads Version"
+          },
           "ready": {
             "description": "False when the provider refused this access. The person has to connect it again.",
             "title": "Ready",
@@ -3913,6 +4198,59 @@
         "title": "MonthPoint",
         "type": "object"
       },
+      "NamedClient": {
+        "additionalProperties": false,
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created"
+        ],
+        "title": "NamedClient",
+        "type": "object"
+      },
+      "NamedClientDesign": {
+        "additionalProperties": false,
+        "properties": {
+          "client_email": {
+            "default": "",
+            "maxLength": 254,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Client Email",
+            "type": "string"
+          },
+          "client_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Client Name",
+            "type": "string"
+          },
+          "design": {
+            "$ref": "#/components/schemas/ClientDesign"
+          }
+        },
+        "required": [
+          "client_name",
+          "design"
+        ],
+        "title": "NamedClientDesign",
+        "type": "object"
+      },
       "NavigateIdea": {
         "additionalProperties": false,
         "properties": {
@@ -3937,6 +4275,39 @@
           "target"
         ],
         "title": "NavigateIdea",
+        "type": "object"
+      },
+      "NewPayment": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "pattern": "^(0|[1-9][0-9]{0,15})([.][0-9]{1,4})?$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "estimate_id": {
+            "format": "uuid",
+            "title": "Estimate Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "estimate_id",
+          "amount",
+          "paid_on"
+        ],
+        "title": "NewPayment",
         "type": "object"
       },
       "Not-Input": {
@@ -7616,6 +7987,328 @@
         "tags": [
           "sandbox payment portal"
         ]
+      }
+    },
+    "/api/v1/personal/clients/design": {
+      "post": {
+        "description": "After an estimate is saved, its design becomes that client's. A new name joins the directory.",
+        "operationId": "saveNamedClientDesign",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NamedClientDesign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedClient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "description": "The client or estimate is not in the active account"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Keep Design"
+      }
+    },
+    "/api/v1/personal/clients/{client_id}": {
+      "get": {
+        "operationId": "getClientProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "description": "The client or estimate is not in the active account"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Read"
+      }
+    },
+    "/api/v1/personal/clients/{client_id}/design": {
+      "post": {
+        "operationId": "saveClientDesign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientDesign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "description": "The client or estimate is not in the active account"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Change Design"
+      }
+    },
+    "/api/v1/personal/clients/{client_id}/payments": {
+      "post": {
+        "description": "Record money the person says they received. Vayad does not collect or confirm it.",
+        "operationId": "recordClientPayment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPayment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "description": "The client or estimate is not in the active account"
+          },
+          "409": {
+            "description": "The estimate or balance changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Record"
+      }
+    },
+    "/api/v1/personal/clients/{client_id}/payments/{payment_id}": {
+      "delete": {
+        "operationId": "removeClientPayment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Payment Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "description": "The client or estimate is not in the active account"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Remove"
       }
     },
     "/api/v1/personal/drafts/{draft_id}": {

@@ -1,23 +1,11 @@
 .client-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .side-panel .client-actions .button { flex: 1 1 auto; padding-inline: 10px; }
-.client-actions button, .private-contact .button { min-height: 44px; }
-.private-contact { gap: 16px; }
-.private-contact .row { grid-template-columns: auto minmax(0, 1fr) auto; }
-.private-contact .row > svg { color: var(--muted); }
+.client-actions button { min-height: 44px; }
 .client-detail :is(.detail-side, .tab-panel, .rows) { grid-template-columns: minmax(0, 1fr); }
 .client-detail .row-main small { white-space: normal; overflow-wrap: anywhere; }
 
-@media (max-width: 479px) {
-  .private-contact { gap: 10px; }
-  .private-contact .row { gap: 8px; }
-  .private-contact .button { padding-inline: 10px; }
-  .private-contact .row-main strong { white-space: normal; overflow-wrap: anywhere; }
-}
-
 @media (max-width: 359px) {
   .clients .page-action .button.small { padding-inline: 10px; font-size: 0.8125rem; }
-  .private-contact .avatar { display: none; }
-  .private-contact .row { grid-template-columns: minmax(0, 1fr) auto; }
 }
 
 .client-detail .row:has(> .row-main:first-child) { grid-template-columns: minmax(0, 1fr) auto; }
