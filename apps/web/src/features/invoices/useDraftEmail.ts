@@ -12,7 +12,7 @@ type Receipt = components['schemas']['EmailReceipt'];
 
 export type Preview = {status: 'loading'} | {status: 'error'; message: string} | {status: 'ready'; envelope: Envelope};
 export type Delivery = {status: 'editing'} | {status: 'sending'} | {status: 'error'; message: string}
-  | {status: 'unconfirmed'; message: string} | {status: 'accepted'; to: string};
+  | {status: 'unconfirmed'; message: string} | {status: 'accepted'; to: string; request: components['schemas']['EmailRequest']};
 
 const PICTURE = /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/]+={0,2})$/;
 const arePictures = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every(page => isString(page) && PICTURE.test(page));
@@ -95,8 +95,9 @@ export function useDraftEmail({draft, fields, from, number, assertDocument}: {
       assertCurrent();
       assertDocument();
       // Never cancelled: the service may already be sending when the page changes.
-      const receipt = await request('/api/v1/draft/email', isReceipt, new AbortController().signal, {draft: content, ...sender(from), to, message, send_id: again ? number.next() : number.current});
-      setDelivery({status: 'accepted', to: receipt.to});
+      const email = {draft: content, ...sender(from), to, message, send_id: again ? number.next() : number.current};
+      const receipt = await request('/api/v1/draft/email', isReceipt, new AbortController().signal, email);
+      setDelivery({status: 'accepted', to: receipt.to, request: email});
     } catch (error) {
       setDelivery(from !== null && isUnknown(error) ? {status: 'unconfirmed', message: CHECK_FIRST} : {status: 'error', message: failure(error)});
     } finally {

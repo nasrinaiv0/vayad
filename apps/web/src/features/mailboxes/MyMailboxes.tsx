@@ -3,7 +3,7 @@ import {CheckCircle2, ChevronRight, CircleAlert, Plus} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {RETURN_TEXT} from '../mail/mailHooks';
-import {peekMailReturn, PERSONAL, takeMailReturn} from '../mail/mailReturn';
+import {FOLLOW_UPS, peekMailReturn, PERSONAL, takeMailReturn} from '../mail/mailReturn';
 import {ConnectMailboxDialog, MailboxMark} from './ConnectMailboxDialog';
 import {MailboxDialog} from './MailboxDialog';
 import {completeMailbox, MAILBOX_NAME, mailboxError, useMailboxes, type Mailbox} from './mailboxApi';
@@ -59,7 +59,7 @@ function useReturn(owner: string, notify: (notice: Notice) => void, reload: () =
   useEffect(() => {
     const waiting = peekMailReturn();
     // A sign-in for a business workspace finishes on that provider's own page.
-    if (started.current || !waiting || (waiting.kind === 'code' && waiting.workspace !== PERSONAL)) return;
+    if (started.current || !waiting || (waiting.workspace !== PERSONAL && (waiting.kind === 'code' || waiting.workspace === FOLLOW_UPS))) return;
     started.current = true;
     const back = takeMailReturn();
     if (!back) return;

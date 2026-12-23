@@ -74,8 +74,8 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await page.getByRole('button',{name:'Add client'}).first().click();
   await page.getByLabel('Client name').fill('Local contact');
   await page.getByRole('button',{name:'Save client'}).click();
-  await expect(page.getByText('Local contact')).toBeVisible();
-  await page.getByRole('button',{name:'New invoice'}).first().click();
+  await page.getByRole('button',{name:/Local contact/}).click();
+  await page.getByRole('button',{name:'New invoice'}).click();
   await expect(page.getByText('Local contact').first()).toBeVisible();
   await expect(page.getByText(/Schedule an email|Schedule a follow-up/)).toHaveCount(0);
   await page.getByRole('button',{name:'Review & finalize'}).click();
@@ -129,12 +129,12 @@ test('a paid archive moves a saved draft without changing or deleting the invoic
   await archive.click();
   await expect(page.getByRole('radio',{name:'Archived'})).toBeDisabled();
   finish();
-  await expect(page.getByText('No saved drafts yet.')).toBeVisible();
+  await expect(page.getByText('No saved drafts yet')).toBeVisible();
   await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
   await page.getByRole('radio',{name:'Archived'}).click();
   await expect(page.getByText('USD draft · 1 item')).toBeVisible();
   await page.getByRole('button',{name:/^Restore draft in USD/}).click();
-  await expect(page.getByText('No archived drafts.')).toBeVisible();
+  await expect(page.getByText('No archived drafts')).toBeVisible();
   await page.getByRole('radio',{name:'Active',exact:true}).click();
   await expect(archive).toBeVisible();
   expect(writes).toEqual(['POST','POST','DELETE']);
@@ -673,6 +673,7 @@ test('inconsistent totals never reach review, even with a successful response',a
 });
 
 test('a Free account can delete a client saved on this device',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
   const {login}=await prepare(page);
   await login();
   await page.getByText('Skip for now').click();
@@ -685,6 +686,7 @@ test('a Free account can delete a client saved on this device',async({page})=>{
     await expect(page.getByRole('button',{name})).toBeVisible();
   }
   await page.getByRole('button',{name:'Client to delete'}).click();
+  await expect(page.getByRole('heading',{level:1,name:'Client to delete'})).toBeVisible();
   expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
   await page.getByRole('button',{name:'Client settings'}).click();
   const dialog=page.getByRole('dialog');

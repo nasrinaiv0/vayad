@@ -69,7 +69,7 @@ test('automation studio previews the 3-days-before schedule and dry-runs safely'
   await expect(dryRun.getByText(/missed run/)).toHaveCount(1);
   await preview.getByLabel('Approval time (UTC)').fill('2027-01-01T09:00');
   await page.getByLabel('Step 1 days').fill('5');
-  await expect(preview).toContainText('Fri 15 Jan, 09:00 local');
+  await expect(preview).toContainText(/15 JanSend invoice5 days before dueFri 09:00/);
   await expect(page.getByRole('button', {name: 'Approve & enable'}).last()).toBeDisabled();
   expect((await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
 });

@@ -6,7 +6,7 @@ import {isAddress} from '../../lib/emailAddress';
 import {CHANNELS, ChannelMark} from '../intro/channels';
 import {PERSONAL, rememberPending} from '../mail/mailReturn';
 import {
-  authorizeMailbox, connectPassword, MAILBOX_NAME, mailboxError, usesSignIn,
+  authorizeMailbox, connectPassword, HOST, MAILBOX_NAME, mailboxError, usesSignIn,
   type Mailbox, type MailboxList, type MailboxProvider, type OAuthProvider, type PasswordProvider,
 } from './mailboxApi';
 
@@ -24,10 +24,10 @@ const WAY: Record<MailboxProvider, string> = {
 };
 
 /** Choose a provider, then connect it: one sheet, one action at a time. `again` reconnects a mailbox that stopped working. */
-export function ConnectMailboxDialog({owner, providers, again, onClose, onConnected}: {
-  owner: string; providers: MailboxList['providers']; again?: Mailbox | undefined; onClose: () => void; onConnected: (box: Mailbox) => void;
+export function ConnectMailboxDialog({owner, providers, again, start, onClose, onConnected}: {
+  owner: string; providers: MailboxList['providers']; again?: Mailbox | undefined; start?: MailboxProvider | undefined; onClose: () => void; onConnected: (box: Mailbox) => void;
 }) {
-  const [step, setStep] = useState<Step>(() => again ? stepFor(again.provider, again.address) : {at: 'choose'});
+  const [step, setStep] = useState<Step>(() => again ? stepFor(again.provider, again.address) : start ? stepFor(start) : {at: 'choose'});
   if (step.at === 'sign-in') return <SignInStep owner={owner} provider={step.provider} onClose={onClose}/>;
   if (step.at === 'password') return <PasswordStep owner={owner} provider={step.provider} initial={step.address} onClose={onClose} onConnected={onConnected}/>;
   return <Dialog open size="sm" title="Connect a mailbox" description="Your clients get invoices from your own address." onClose={onClose}>
@@ -59,7 +59,7 @@ function SignInStep({owner, provider, onClose}: {owner: string; provider: OAuthP
     footer={<button type="button" className="button primary block" data-autofocus disabled={busy} onClick={() => void proceed()}>{busy ? 'Opening…' : 'Continue to ' + company}</button>}>
     <ul className="mail-promises">
       <li><Icon as={Send} size={17}/><span>Vayad sends an email only when you press Send.</span></li>
-      <li><Icon as={EyeOff} size={17}/><span>It can’t read, search or delete your mail.</span></li>
+      <li><Icon as={EyeOff} size={17}/><span>This connection can’t read, search or delete your mail.</span></li>
       <li><Icon as={Unplug} size={17}/><span>Disconnect here at any time.</span></li>
     </ul>
     {error && <p className="mail-error" role="alert">{error}</p>}
@@ -71,7 +71,6 @@ const HELP: Record<PasswordProvider, string> = {
   icloud: 'At account.apple.com, open Sign-In and Security, then App-Specific Passwords. Two-factor authentication must be on.',
   other: 'Use an app password if your provider offers one. Your provider’s help pages list its outgoing (SMTP) server.',
 };
-const HOST = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const PORTS = [{value: '465', label: '465'}, {value: '587', label: '587'}] as const;
 type Problem = {field: 'address' | 'password' | 'host' | 'form'; text: string};
 
@@ -133,7 +132,7 @@ function PasswordStep({owner, provider, initial, onClose, onConnected}: {
         <div className="field"><span className="field-label">Port</span><Segmented label="Port" options={PORTS} value={port} disabled={busy} onChange={setPort}/></div>
       </>}
       <p className="fine-print">{HELP[provider]}</p>
-      <p className="mailbox-warning">This password can usually read your mail as well as send it. Vayad encrypts it, uses it only to send, and deletes it when you disconnect.</p>
+      <p className="mailbox-warning">This password can usually read your mail as well as send it. Vayad encrypts it, uses it only to send unless you turn on follow-ups, and deletes it when you disconnect.</p>
     </form>
   </Dialog>;
 }

@@ -1,0 +1,17 @@
+.pay-date { min-height: 100svh; display: grid; align-content: center; justify-items: center; gap: 16px;
+  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.pay-date-card { width: min(100%, 420px); display: grid; gap: 20px; padding: 28px 20px 20px; }
+.pay-date-head { display: grid; justify-items: center; gap: 4px; text-align: center; color: var(--text-2); font-size: .9375rem; overflow-wrap: anywhere; }
+.pay-date-head p { margin: 0; }
+.pay-date-amount { color: var(--text); font-size: clamp(1.75rem, 9vw, 2.25rem); line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.pay-date-form { display: grid; gap: 14px; }
+.pay-date-form h1 { font-size: 1.0625rem; letter-spacing: -.015em; text-align: center; }
+.pay-date-options { display: grid; border-radius: var(--radius-lg); background: var(--surface-2); padding: 4px; }
+.pay-date-options button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 14px; border: 0;
+  border-radius: calc(var(--radius-lg) - 4px); background: none; color: var(--text); font-weight: 600; text-align: start; cursor: pointer; }
+.pay-date-options small { color: var(--text-2); font-size: .875rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.pay-date-options [aria-checked=true] { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--text); }
+.pay-date-loading { display: grid; gap: 14px; min-height: 260px; align-content: start; }
+.pay-date-loading .skeleton { height: 44px; border-radius: var(--radius-md); }
+.pay-date-brand { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: .8125rem; }
+@media (forced-colors: active) { .pay-date-options [aria-checked=true] { outline: 2px solid Highlight; } }

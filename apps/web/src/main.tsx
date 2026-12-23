@@ -31,6 +31,7 @@ import {captureMailReturn} from './features/mail/mailReturn';
 
 const PublicTemplates = lazy(() => import('./features/templates/DesignGallery').then(m => ({default:m.PublicTemplates})));
 const PreviousLocalData = lazy(() => import('./features/landing/PreviousLocalData'));
+const ChoosePayDate = lazy(() => import('./features/followUps/ChoosePayDate').then(m => ({default: m.ChoosePayDate})));
 const DeletionPage = lazy(() => import('./features/settings/PrivacyRequests').then(m => ({default: m.DeletionPage})));
 
 function AccountWorkspace({owner, user, identityResolved}: {owner: string; user: User | null; identityResolved: boolean}) {
@@ -157,9 +158,14 @@ function Root() {
 // Remove a provider's one-time code from the address bar before anything renders.
 captureMailReturn();
 
+// A client with a reminder has no account. Their page is outside every gate, and its secret never reaches a route or a log.
+const payDate = /^#pay-date\/([A-Za-z0-9_-]{43})$/;
+const link = payDate.exec(window.location.hash)?.[1];
+window.addEventListener('hashchange', () => { if (!!link !== payDate.test(window.location.hash)) window.location.reload(); });
+
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
-createRoot(root).render(<StrictMode><Root/></StrictMode>);
+createRoot(root).render(<StrictMode>{link ? <Suspense fallback={null}><ChoosePayDate token={link}/></Suspense> : <Root/>}</StrictMode>);
 
 // Safari can apply :focus-visible to the first dialog button after a tap.
 document.addEventListener('pointerdown', () => document.documentElement.setAttribute('data-pointer', ''), true);

@@ -34,6 +34,7 @@ export function MailboxDialog({owner, mailbox, onClose, onAgain, onRemoved}: {
     <dl className="facts mail-facts">
       <div><dt>Mailbox</dt><dd>{MAILBOX_NAME[mailbox.provider]}</dd></div>
       <div><dt>Status</dt><dd>{mailbox.ready ? 'Ready to send' : 'Your mail provider refused Vayad’s access'}</dd></div>
+      <div><dt>Follow-ups</dt><dd>{mailbox.reads_version ? 'On. Reads clients’ emails before a reminder' : 'Off. Vayad only sends'}</dd></div>
       <div><dt>Connected</dt><dd>{formatDate(mailbox.connected_at.slice(0, 10))}</dd></div>
     </dl>
     <div className="button-row stretch">

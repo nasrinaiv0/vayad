@@ -8,6 +8,7 @@ import type {SnapshotFields} from '../../lib/snapshotFields';
 import {isAddress} from '../../lib/emailAddress';
 import {useWorkspaceData} from '../../lib/workspace';
 import {useMailboxes} from '../mailboxes/mailboxApi';
+import {StartFollowUp} from '../followUps/StartFollowUp';
 import {useDraftEmail, usePictures, type SendNumber} from './useDraftEmail';
 
 const MAX_MESSAGE = 1000;
@@ -52,6 +53,8 @@ export function EmailDialog({draft, fields, number, assertDocument, onClose, onS
   const [to, setTo] = useState(fields.customer?.email ?? '');
   const [message, setMessage] = useState('');
   const [wrongAddress, setWrongAddress] = useState(false);
+  const [following, setFollowing] = useState(false);
+  const {owner, capabilities} = useWorkspaceData();
   const sending = delivery.status === 'sending';
 
   function submit(event: FormEvent) {
@@ -61,8 +64,13 @@ export function EmailDialog({draft, fields, number, assertDocument, onClose, onS
     if (isAddress(address)) void send(address, message.trim());
   }
 
+  if (delivery.status === 'accepted' && following && owner) return <StartFollowUp owner={owner} email={delivery.request} clientName={fields.customer?.name ?? draft.clientName} onClose={onSent}/>;
+  const canFollow = !!from?.id && capabilities?.follow_ups_configured === true;
   if (delivery.status === 'accepted') return <Dialog open onClose={onSent} title="Email sent" size="sm"
-    footer={<button type="button" className="button primary block" data-autofocus onClick={onSent}>Done</button>}>
+    footer={canFollow ? <div className="button-row stretch">
+      <button type="button" className="button secondary" onClick={onSent}>Done</button>
+      <button type="button" className="button primary" data-autofocus onClick={() => setFollowing(true)}>Follow up</button></div>
+      : <button type="button" className="button primary block" data-autofocus onClick={onSent}>Done</button>}>
     <p role="status" className="draft-save-state email-sent"><DispatchMark mode="flight"/>
       <span>Your email to <strong>{delivery.to}</strong> is on its way{from?.id ? ` from ${from.label}` : ''}, with the PDF attached.</span></p>
     <p className="fine-print">Vayad can’t see whether it was delivered or opened. If your client doesn’t get it, check the address and their spam folder.</p>

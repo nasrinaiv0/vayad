@@ -16,19 +16,21 @@ export const MAILBOX_NAME: Record<MailboxProvider, string> = {
 };
 export const usesSignIn = (provider: MailboxProvider): provider is OAuthProvider => provider === 'gmail' || provider === 'outlook';
 
+/** A mail server's name. */
+export const HOST = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const PATH = '/api/v1/mailboxes';
 const isProvider = (v: unknown): v is MailboxProvider => typeof v === 'string' && Object.hasOwn(MAILBOX_NAME, v);
 const isBool = (v: unknown) => typeof v === 'boolean';
-const isMailbox: Guard<Mailbox> = (v): v is Mailbox => isObject(v) && isUuid(v.id) && isProvider(v.provider) &&
-  isString(v.address) && v.address.length <= 254 && isBool(v.ready) && isString(v.connected_at) && Number.isFinite(Date.parse(v.connected_at));
+export const isMailbox: Guard<Mailbox> = (v): v is Mailbox => isObject(v) && isUuid(v.id) && isProvider(v.provider) &&
+  isString(v.address) && v.address.length <= 254 && isBool(v.ready) && isString(v.connected_at) && Number.isFinite(Date.parse(v.connected_at)) && (v.reads_version == null || isString(v.reads_version));
 const isList: Guard<MailboxList> = (v): v is MailboxList => isObject(v) && isArrayOf(v.items, isMailbox) &&
   isArrayOf(v.providers, (p): p is MailboxList['providers'][number] => hasFields(p, {id: isProvider, available: isBool}));
 const isAuthorization: Guard<Schema['MailAuthorization']> = (v): v is Schema['MailAuthorization'] => isObject(v) &&
   isString(v.authorization_url) && /^https:\/\/(accounts\.google\.com|login\.microsoftonline\.com)\//.test(v.authorization_url);
 
 export const listMailboxes = (owner: string, signal: AbortSignal) => personalRequest(owner, PATH, 'GET', isList, signal);
-export const authorizeMailbox = (owner: string, provider: OAuthProvider, signal: AbortSignal) =>
-  personalRequest(owner, `${PATH}/${provider}/authorize`, 'POST', isAuthorization, signal, {});
+export const authorizeMailbox = (owner: string, provider: OAuthProvider, signal: AbortSignal, followUps?: string) =>
+  personalRequest(owner, `${PATH}/${provider}/authorize`, 'POST', isAuthorization, signal, followUps ? {follow_ups: followUps} : {});
 // Never cancelled: the service uses up the one-time sign-in, or stores the mailbox, even if the page moves on.
 export const completeMailbox = (owner: string, provider: OAuthProvider, code: string, state: string) =>
   personalRequest(owner, `${PATH}/${provider}/complete`, 'POST', isMailbox, new AbortController().signal, {code, state});

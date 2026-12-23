@@ -25,6 +25,7 @@ const TIMEOUT_MS = 8000;
 const SLOW_MS: ReadonlyMap<string, number> = new Map([
   ['/api/v1/assistant/propose', 16_000], ['/api/v1/designs/generate', 20_000], ['/api/v1/designs/background', 30_000],
   ['/api/v1/draft/email', 25_000], ['/api/v1/mailboxes/password', 25_000],
+  ['/api/v1/follow-ups/mailboxes', 30_000], // opens the inbox once
   ['/api/v1/mailboxes/gmail/complete', 20_000], ['/api/v1/mailboxes/outlook/complete', 20_000],
 ]);
 
@@ -32,7 +33,7 @@ interface Init { method: 'GET' | 'POST' | 'DELETE' | 'PUT'; headers?: Record<str
 
 async function request<T>(url: string, guard: Guard<T>, init: Init, signal?: AbortSignal, token?: string): Promise<T> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), SLOW_MS.get(url) ?? TIMEOUT_MS);
+  const timer = window.setTimeout(() => controller.abort(), SLOW_MS.get(url.replace(/\/mailboxes\/[0-9a-f-]{36}$/, '/mailboxes')) ?? TIMEOUT_MS);
   const forward = () => controller.abort();
   if (signal?.aborted) controller.abort();
   signal?.addEventListener('abort', forward, {once: true});
