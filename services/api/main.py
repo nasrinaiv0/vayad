@@ -21,6 +21,8 @@ from .apple_deletion import router as apple_deletion_router
 from .assistant import configured as assistant_configured
 from .assistant import router as assistant_router
 from .automation import RuleDefinition, example_rule, group_collection_rule
+from .client_profiles import CLIENTS_PATH, MAX_CLIENT_REQUEST_BYTES
+from .client_profiles import router as client_profiles_router
 from .collection_api import router as collection_router
 from .collection_decisions import (
     ScenarioFacts,
@@ -146,6 +148,7 @@ class BoundedRequests:
             return
         path = scope["path"]
         limit = (MAX_EMAIL_REQUEST_BYTES if path in EMAIL_PATHS else
+                 MAX_CLIENT_REQUEST_BYTES if path.startswith(f"{CLIENTS_PATH}/") else
                  MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
                  or DRAFT_PDF_PATH.fullmatch(path) else 16_384)
         # A full 100-line calculation can carry 200 Unicode characters per
@@ -183,6 +186,7 @@ app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
               redoc_url=None, openapi_url=None, redirect_slashes=False)
 app.include_router(recurring_runtime_router)
 app.include_router(records_router)
+app.include_router(client_profiles_router)
 app.include_router(collection_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(group_workflow_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(summary_router, dependencies=[Depends(auth.require_subscription)])
