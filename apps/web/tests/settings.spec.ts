@@ -7,7 +7,7 @@ test('Philippines and policy panels distinguish review from approved availabilit
   await expect(page.getByText('Under review', {exact: true})).toBeVisible();
   await expect(page.getByText('Unavailable', {exact: true})).toHaveCount(2);
   for (const {id, heading} of [
-    {id: 'terms-of-service', heading: 'Business details and governing law'},
+    {id: 'terms-of-service', heading: 'Governing law and limits'},
     {id: 'privacy-policy', heading: 'Download and privacy requests'},
     {id: 'retention', heading: 'Retention and deletion decisions'},
   ]) {
