@@ -117,7 +117,7 @@ hosting require separate acceptance.
 
 ### Complete personal drafts ★
 
-After the migration and backup gates, verify that `vayad_draft_login` has no application table access and can assume only `vayad_draft_api`. Avoid granting the API role to browser or provider roles. Confirm the database endpoint supports certificate and hostname verification with the API runtime's trust store.
+After the migration and backup gates, verify that `vayad_draft_login` has no application table access and can assume only `vayad_draft_api`. Avoid granting the API role to browser or provider roles. Every server connection checks the hostname and trusts only Supabase's published authority, `services/api/supabase-ca.crt`, which expires on 26 April 2031. A test fails 180 days before that.
 
 Apply the tracked currency migration before the complete-draft storage
 migration. The old partial save remains limited to PHP, USD and EUR. Enable
@@ -205,31 +205,25 @@ when the provider or revised quota interface is unavailable. Use
 `VAYAD_OPENROUTER_MODELS` for the approved ordered model subset. Production
 and Preview have this name in Vercel metadata. Review model IDs and provider
 retention privately before enabling generation.
-Approve the shared attempt limit against worst-case provider cost before
-enabling paid generation. Confirm zero-retention routing uses the approved
+Vayad sets no request limit of its own (owner decision, 23 December 2026), so set
+a credit limit on the OpenRouter key before enabling paid generation. Confirm zero-retention routing uses the approved
 model order. The operator can query aggregate counts of `succeeded`, `failed`,
 `timed_out`, and pending receipts in `vayad_private.design_provider_outcomes`,
 along with the recovery timestamp in `vayad_private.design_provider_circuit`.
 These records retain the past 24 hours on active systems and contain no user or
-prompt data. Use the approved provider billing console to set a key spend limit
-and budget notifications before setting the database attempt budget. Route an
-operator alert when the rolling 24-hour attempt count reaches 80% of the approved
-limit, the circuit remains open, or outcome writes fail. Derive the attempt count
+prompt data. Set budget notifications in the provider's console. Route an
+operator alert when the circuit remains open or outcome writes fail. Derive the attempt count
 from the admission ledger so legacy reservations are included.
 
 ```sql
-select budget.daily_attempt_limit,
-       (select count(*) from vayad_private.design_generation_attempts
+select (select count(*) from vayad_private.design_generation_attempts
         where reserved_at > statement_timestamp() - interval '24 hours') as attempts_last_24h,
        circuit.opens_until
-from vayad_private.design_generation_budget budget
-join vayad_private.design_provider_circuit circuit using (singleton);
+from vayad_private.design_provider_circuit circuit;
 ```
 
-To suspend paid design generation, clear its enable flag or close the database
-attempt budget. For a candidate with the reviewed Aries handler, the same budget
-also bounds external help. Keep the budget closed until the older production
-application has been replaced. Confirm built-in designs remain available.
+To suspend paid AI, turn it off in the owner console or clear its enable flag.
+Confirm built-in designs remain available.
 
 ### Aries prompt privacy mitigation ★
 

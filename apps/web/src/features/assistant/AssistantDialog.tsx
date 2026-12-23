@@ -31,7 +31,7 @@ type Answer =
 
 const FALLBACK_NOTE: Record<LiveFailure, string> = {
   session: 'Sign in again to use Aries AI. Here is the on-device suggestion.',
-  limit: 'You’ve reached the hourly help limit. Here is the on-device suggestion.',
+  limit: 'The AI service has reached its limit. Here is the on-device suggestion.',
   unavailable: 'Aries AI is unavailable right now. Here is the on-device suggestion.',
 };
 

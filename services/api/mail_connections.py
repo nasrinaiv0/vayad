@@ -34,7 +34,7 @@ from pydantic import AwareDatetime, Field, StringConstraints, TypeAdapter
 
 from .auth import Identity, VerifiedPrincipal, require_subscription
 from .collection_api import require_workspace
-from .database import is_idle_autocommit, validate_database_url
+from .database import DATABASE_CA, is_idle_autocommit, validate_database_url
 from .domain import StrictModel
 from .mail import MailCredentialUnavailable, OAuthProviderConfig, Provider, Transport
 from .mail_identity import connected_mailbox
@@ -259,7 +259,7 @@ def require_setup(provider: Provider | None = None) -> MailSetup:
 @contextmanager
 def mail_database(setup: MailSetup) -> Iterator[Connection[tuple[object, ...]]]:
     try:
-        with psycopg.connect(setup.database_url, sslmode="verify-full", sslrootcert="system", gssencmode="disable",
+        with psycopg.connect(setup.database_url, sslmode="verify-full", sslrootcert=DATABASE_CA, gssencmode="disable",
                              connect_timeout=3, prepare_threshold=None, autocommit=True,
                              application_name="vayad-mail-connections") as db:
             scoped = db.execute(

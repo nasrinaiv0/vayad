@@ -11,7 +11,7 @@ from psycopg import Connection, DatabaseError
 from pydantic import AwareDatetime, Field, StringConstraints, TypeAdapter, model_validator
 
 from .auth import VerifiedPrincipal
-from .database import validate_database_url
+from .database import DATABASE_CA, validate_database_url
 from .domain import MarketCurrency, StrictModel
 from .draft_snapshots import DraftContent, DraftSnapshot, create_snapshot, encode_snapshot
 from .market_data import MINOR_UNITS
@@ -80,7 +80,7 @@ def validate_draft_database_url(database_url: str) -> None:
 @contextmanager
 def draft_database(database_url: str) -> Iterator[Connection[tuple[object, ...]]]:
     validate_draft_database_url(database_url)
-    with psycopg.connect(database_url, sslmode="verify-full", sslrootcert="system",
+    with psycopg.connect(database_url, sslmode="verify-full", sslrootcert=DATABASE_CA,
                          gssencmode="disable", connect_timeout=5, prepare_threshold=None,
                          application_name="vayad-draft-api") as db:
         db.execute("set transaction isolation level read committed")

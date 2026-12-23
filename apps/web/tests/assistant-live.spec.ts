@@ -70,7 +70,7 @@ test('only preset questions with consent can reach the model, never a draft', as
   expect(sent).toHaveLength(1);
 });
 
-for (const [status,label] of [[401,'Sign in again'],[429,'hourly help limit'],[503,'unavailable right now'],[200,'unavailable right now']] as const) {
+for (const [status,label] of [[401,'Sign in again'],[429,'has reached its limit'],[503,'unavailable right now'],[200,'unavailable right now']] as const) {
   test('on-device help survives invalid responses and status '+status,async({page})=>{
     await liveWorkspace(page);
     await page.route('**/api/v1/assistant/propose',route=>route.fulfill({status,json:{source:'model',proposal:{kind:'navigate',target:'clients'}}}));

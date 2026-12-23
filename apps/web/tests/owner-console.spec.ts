@@ -14,7 +14,7 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
   const calls: Call[] = [];
   const store = {
     accounts: {total: 2, rows: [{...customer}, {...customer, id: identity(1), email: 'person1@example.test', owner: true, until: '2099-12-23T00:00:00Z', last_seen: '2026-12-23T00:00:00Z'}]},
-    requests: [{...request}], ai: {designs: true, help: true, backgrounds: false, daily_limit: 100, used: 4}, history: [] as object[],
+    requests: [{...request}], ai: {designs: true, help: true, backgrounds: false, daily_limit: null, used: 4}, history: [] as object[],
   };
   const fail = {code: ''};
   const session = await prepare(page);
@@ -93,7 +93,7 @@ test('the owner gives access, and a stale change is explained without database d
   await expect(page.getByText('This changed since the page loaded.', {exact: false})).toHaveCount(0);
 });
 
-test('paid backgrounds need a confirmation, and the daily limit stays in range', async ({page}) => {
+test('paid backgrounds need a confirmation, and Vayad adds no limit of its own', async ({page}) => {
   const {calls} = await signIn(page, 'open');
   await open(page);
   await page.getByRole('radio', {name: 'AI', exact: true}).click();
@@ -102,14 +102,10 @@ test('paid backgrounds need a confirmation, and the daily limit stays in range',
   await page.getByRole('dialog').getByRole('button', {name: 'Turn on'}).click();
   await expect(page.getByRole('switch', {name: 'AI page backgrounds'})).toBeChecked();
   await expect(page.getByText('On, but not set up on the server yet').first()).toBeVisible();
-  const limit = page.getByLabel('AI requests allowed in 24 hours');
-  await limit.fill('2000');
-  await expect(page.getByRole('button', {name: 'Save limit'})).toBeDisabled();
-  await limit.fill('50');
-  await page.getByRole('button', {name: 'Save limit'}).click();
-  await expect(page.getByText('Daily limit set to 50.')).toBeVisible();
+  await expect(page.getByText('4 AI requests in the last 24 hours. Your OpenRouter credit and key limits apply. Vayad adds none.')).toBeVisible();
+  await expect(page.getByLabel('AI requests allowed in 24 hours')).toHaveCount(0);
   expect(calls.filter(call => call.name.startsWith('console_set')).map(call => call.body)).toEqual([
-    {p_feature: 'backgrounds', p_on: true}, {p_limit: 50}]);
+    {p_feature: 'backgrounds', p_on: true}]);
 });
 
 test('a privacy request moves one step at a time', async ({page}) => {

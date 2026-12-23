@@ -1,6 +1,6 @@
 # Legal readiness
 
-Updated 23 December 2026 by Claude Code. The owner decided on 23 December 2026 to remove the "Draft for review" label and publish the policies as version `2026-12-23.1`. No lawyer or accountant has reviewed them. The `published` status is not evidence of a legal review. The working papers are held by the owner, outside this public repository.
+Updated 23 December 2026 by Claude Code. The owner decided on 23 December 2026 to remove the "Draft for review" label and publish the policies as version `2026-12-23.2`. No lawyer or accountant has reviewed them. The `published` status is not evidence of a legal review. The working papers are held by the owner, outside this public repository.
 
 ## Confirmed
 
@@ -16,7 +16,7 @@ The owner confirmed on 23 December 2026 that NasrinAI made the Vayad logo, the m
 | --- | --- | --- |
 | Agent | Sign in with Apple revocation on account deletion | App Store submission |
 | Agent | Alerts and due dates for privacy requests, then propose switching intake on | App Store submission |
-| Agent | Apply `20261222211000_personal_contact_deletion.sql` with the approved database release. Add the same delete action to the Apple app | Public launch |
+| Agent | Add contact deletion to the Apple app. The database update and the web action have been live since 23 December 2026 | Public launch |
 | Agent | Record acceptance of the terms, with version and time | Final terms |
 | Agent | Deletion for workspace creators and rule approvers, keeping shared contacts | Shared workspaces |
 | Agent | Cancel Google mail access on disconnect | Live mail |

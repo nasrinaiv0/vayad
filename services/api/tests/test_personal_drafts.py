@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from starlette.datastructures import State
 
 from services.api import auth, draft_persistence, personal_drafts
+from services.api.database import DATABASE_CA
 from services.api.draft_persistence import LegacyDraft
 from services.api.draft_snapshots import MAX_SNAPSHOT_BYTES, create_snapshot
 from services.api.main import app
@@ -116,7 +117,7 @@ def test_draft_database_requires_verified_tls_and_uses_scoped_role(
     with draft_persistence.draft_database(url) as database:
         assert database is connection
     assert connect.call_args.kwargs["sslmode"] == "verify-full"
-    assert connect.call_args.kwargs["sslrootcert"] == "system"
+    assert connect.call_args.kwargs["sslrootcert"] == DATABASE_CA
     connection.execute.assert_any_call("set local role vayad_draft_api")
 
 

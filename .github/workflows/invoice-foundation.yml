@@ -171,12 +171,12 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/group-sandbox-settlement-result.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/payment-portal.sql
           sudo -u postgres bash supabase/tests/recurring-drafts-race.sh --complete -d vayad_snapshot_rehearsal
-          sudo -u postgres bash supabase/tests/design-generation-quota-race.sh --provider-receipts -d vayad_snapshot_rehearsal
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/provider-ai-limits.sql
       - name: Two workers race for the same job queue (SKIP LOCKED)
         run: sudo -u postgres bash supabase/tests/automation-race.sh -d vayad_isolation
       - name: Verify concurrent recurring draft workers cannot duplicate an occurrence
         run: sudo -u postgres bash supabase/tests/recurring-drafts-race.sh -d vayad_isolation
       - name: Verify concurrent issuance reuses the committed invoice
         run: sudo -u postgres bash supabase/tests/invoice-issuance-race.sh -d vayad_isolation
-      - name: Verify concurrent design requests share one budget
+      - name: Verify concurrent design requests share one budget, before the provider's limits replace it
         run: sudo -u postgres bash supabase/tests/design-generation-quota-race.sh --provider-receipts -d vayad_isolation

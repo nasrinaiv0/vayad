@@ -1,6 +1,6 @@
 # Controlled draft release · NO-GO
 
-Updated 21 December 2026. Codex implementation. Review is specific to each candidate. For the native builds, follow the [mobile acceptance checklist](native-acceptance.md). These checks do not promote a deployment. Keep vercel.json Git deployments disabled. The verified production alias was dpl_3cgJJwqfzssP4ne9GKQM8rGtax9G (727c0d0131331de49aba4d213efa556622267bfc). Re-resolve it immediately before any release. No activation is authorized by a READY build or a successful smoke test.
+Updated 23 December 2026. Codex implementation. Review is specific to each candidate. For the native builds, follow the [mobile acceptance checklist](native-acceptance.md). These checks do not promote a deployment. Keep vercel.json Git deployments disabled. The verified production alias is dpl_BrosWeETfhfVnrrvGevZZ24AY89U (5b6e2de50e5d84ac02351dccd786f0e034e3ec79), released on 23 December 2026 with the owner's approval. The one before it was dpl_3cgJJwqfzssP4ne9GKQM8rGtax9G (727c0d0131331de49aba4d213efa556622267bfc). Re-resolve it immediately before any release. No activation is authorized by a READY build or a successful smoke test.
 
 ## Source and environment
 

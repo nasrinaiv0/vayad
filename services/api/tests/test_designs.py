@@ -157,7 +157,7 @@ def test_no_key_or_guest_uses_the_built_in_collection(quota_db: MagicMock) -> No
     quota_db.__enter__.assert_not_called()
 
 
-@pytest.mark.parametrize("row", [("account_limit", None), ("service_limit", None), ("disabled", None),
+@pytest.mark.parametrize("row", [("account_limit", None), ("disabled", None),
                                  ("circuit_open", None), ("allowed", None), (None, None), (True, None), None])
 def test_quota_must_explicitly_allow_generation(quota_db: MagicMock, row: object) -> None:
     quota_db.__enter__.return_value.execute.return_value.fetchone.return_value = row
@@ -167,7 +167,25 @@ def test_quota_must_explicitly_allow_generation(quota_db: MagicMock, row: object
 
     result = generate(BRIEF, requester=REQUESTER, post=post, env=QUOTA_ENV)
     assert result.source == "built_in" and result.designs == built_in(BRIEF)
-    assert ("limit reached for this hour" in result.note) is (row == ("account_limit", None))
+    assert "unavailable" in result.note
+
+
+@pytest.mark.parametrize(("status", "body", "limited"), [
+    (402, b"", True), (429, b"", True),
+    (403, b'{"error":{"metadata":{"limit_source":"openrouter_key_limit"}}}', True),
+    (403, b'{"error":{"message":"blocked prompt"}}', False), (403, b"not json", False), (500, b"", False),
+])
+def test_provider_limits_are_told_apart_from_other_failures(
+    quota_db: MagicMock, monkeypatch: pytest.MonkeyPatch, status: int, body: bytes, limited: bool,
+) -> None:
+    quota_db.__enter__.return_value.execute.return_value.fetchone.return_value = ("allowed", UUID(int=1))
+    connection = MagicMock()
+    reply = connection.getresponse.return_value.__enter__.return_value
+    reply.status, reply.read.return_value = status, body
+    monkeypatch.setattr(designs, "HTTPSConnection", lambda *_, **__: connection)
+    result = generate(BRIEF, requester=REQUESTER, env=QUOTA_ENV)
+    assert result.source == "built_in" and result.designs == built_in(BRIEF)
+    assert ("has reached its limit" in result.note) is limited
 
 
 def test_quota_commit_failure_does_not_call_provider(quota_db: MagicMock, caplog: pytest.LogCaptureFixture) -> None:

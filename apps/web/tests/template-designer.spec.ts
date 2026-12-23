@@ -23,7 +23,7 @@ async function studio(page: Page, {premium = true, backgrounds = true, source = 
   await page.route('**/api/v1/designs/generate', async route => {
     sent.briefs.push(route.request().postDataJSON() as Record<string, unknown>);
     await hold;
-    await route.fulfill({json: {source, designs, note: source === 'built_in' ? 'Generation limit reached for this hour; showing the Vayad premium collection' : 'Made from your description'}});
+    await route.fulfill({json: {source, designs, note: source === 'built_in' ? 'The AI service has reached its limit; showing the Vayad premium collection' : 'Made from your description'}});
   });
   await page.route('**/api/v1/designs/background', route => {
     sent.backgrounds.push(route.request().postDataJSON() as Record<string, unknown>);
@@ -109,13 +109,13 @@ test('private details are stopped before anything is sent', async ({page}) => {
   expect(sent.briefs).toEqual([]);
 });
 
-test('a failed background leaves the template usable, and the hourly limit is explained', async ({page}) => {
+test('a failed background leaves the template usable, and the provider limit is explained', async ({page}) => {
   await studio(page, {source: 'built_in'});
   await create(page, 'Soft blue watercolor');
-  await expect(designer(page).getByText(/Generation limit reached for this hour/)).toBeVisible();
-  await page.route('**/api/v1/designs/background', route => route.fulfill({status: 429, json: {detail: 'You’ve reached this hour’s design limit. Try again later.'}}));
+  await expect(designer(page).getByText(/The AI service has reached its limit/)).toBeVisible();
+  await page.route('**/api/v1/designs/background', route => route.fulfill({status: 429, json: {detail: 'The AI service has reached its limit. Try again later.'}}));
   await designer(page).getByRole('button', {name: 'Add a background'}).click();
-  await expect(designer(page).getByRole('alert')).toContainText('hour’s design limit');
+  await expect(designer(page).getByRole('alert')).toContainText('has reached its limit');
   await expect(designer(page).getByRole('button', {name: 'Use for my invoices'})).toBeEnabled();
 });
 

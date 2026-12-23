@@ -8,7 +8,7 @@ import time
 import psycopg
 from fastapi import APIRouter, HTTPException, Request
 
-from .database import set_worker_role, validate_database_url, verify_worker_login
+from .database import DATABASE_CA, set_worker_role, validate_database_url, verify_worker_login
 from .domain import StrictModel
 
 router = APIRouter(prefix="/api/v1/automation/internal")
@@ -28,7 +28,7 @@ class RecurringRunResult(StrictModel):
 def run_due_drafts(database_url: str) -> int:
     validate_database_url(database_url)
     # Require TLS with hostname verification even if the configured URL asks for less.
-    with psycopg.connect(database_url, sslmode="verify-full", sslrootcert="system",
+    with psycopg.connect(database_url, sslmode="verify-full", sslrootcert=DATABASE_CA,
                          gssencmode="disable", connect_timeout=5, prepare_threshold=None,
                          application_name="vayad-recurring-scheduler") as db:
         db.execute("set local statement_timeout = '8s'")

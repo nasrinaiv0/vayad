@@ -1,5 +1,6 @@
 """Validate scoped database configuration and select a worker's database role."""
 import re
+from pathlib import Path
 from typing import Literal
 
 import psycopg
@@ -9,7 +10,24 @@ from psycopg.pq import TransactionStatus
 
 WorkerRole = Literal["vayad_collection_runner", "vayad_collection_monitor", "vayad_recurring_runner"]
 URI_PARAMETERS = frozenset({"host", "port", "user", "password", "dbname", "sslmode"})
+# Supabase signs its database certificates with its own authority, which system trust stores do not include.
+# From supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt; it expires on 26 April 2031.
+DATABASE_CA = str(Path(__file__).with_name("supabase-ca.crt"))
 HOSTNAME = re.compile(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*")
+
+
+def connection_fault(error: Exception) -> str:
+    """Name why a connection failed without logging the host, login or driver message."""
+    text = str(error).lower()
+    for fault, signs in (
+        ("certificate", ("certificate", "ssl error", "root.crt")),
+        ("login", ("authentication", "password", "tenant or user", "no pg_hba")),
+        ("timeout", ("timeout", "timed out")),
+        ("address", ("resolve", "name or service", "unreachable", "refused")),
+    ):
+        if any(sign in text for sign in signs):
+            return fault
+    return "other"
 
 
 def is_idle_autocommit(db: Connection[tuple[object, ...]]) -> bool:

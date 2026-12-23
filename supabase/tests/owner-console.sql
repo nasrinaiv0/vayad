@@ -26,7 +26,7 @@ do $$ declare attempt text; begin
   if public.console_access() <> 'none' then raise exception 'Customer can open the console'; end if;
   foreach attempt in array array['select public.console_read()',
     $q$select public.console_set_access('ca000000-0000-4000-8000-000000000002','year',null)$q$,
-    $q$select public.console_set_ai('backgrounds',true)$q$, 'select public.console_set_ai_limit(1000)',
+    $q$select public.console_set_ai('backgrounds',true)$q$,
     $q$select public.console_move_request('cc000000-0000-4000-8000-000000000001','received','in_review')$q$] loop
     begin execute attempt; raise exception 'Customer ran: %', attempt; exception when insufficient_privilege then null; end;
   end loop;
@@ -80,12 +80,10 @@ begin
   perform public.console_move_request(request,'in_review','completed');
 
   perform public.console_set_ai('designs',false);
-  perform public.console_set_ai_limit(25);
-  begin perform public.console_set_ai_limit(1001); raise exception 'Limit too high'; exception when invalid_parameter_value then null; end;
   begin perform public.console_set_ai('payments',true); raise exception 'Unknown switch'; exception when invalid_parameter_value then null; end;
   view := public.console_read();
-  if view #>> '{ai,designs}' <> 'false' or view #>> '{ai,daily_limit}' <> '25' or jsonb_array_length(view -> 'history') <> 9
-    or view #>> '{history,0,action}' <> 'ai_limit' or view #>> '{history,2,detail}' <> 'access completed' then
+  if view #>> '{ai,designs}' <> 'false' or view #>> '{ai,daily_limit}' is not null or jsonb_array_length(view -> 'history') <> 8
+    or view #>> '{history,0,action}' <> 'ai_off' or view #>> '{history,1,detail}' <> 'access completed' then
     raise exception 'Unexpected history: %', view -> 'history'; end if;
 end $$;
 reset role;
@@ -107,7 +105,7 @@ reset role;
 -- Deleting an account unlinks it from the history. The history stays.
 delete from auth.users where id = 'ca000000-0000-4000-8000-000000000002';
 do $$ begin
-  if (select count(*) from vayad_private.console_history) <> 9
+  if (select count(*) from vayad_private.console_history) <> 8
     or exists (select from vayad_private.console_history where subject_id is not null) then
     raise exception 'History kept a link to a deleted account'; end if;
 end $$;

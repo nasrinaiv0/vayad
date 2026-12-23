@@ -20,7 +20,7 @@ from psycopg.errors import InsufficientPrivilege, UniqueViolation
 from pydantic import AwareDatetime, Field, Strict, StringConstraints
 
 from .auth import Identity
-from .database import validate_database_url
+from .database import DATABASE_CA, validate_database_url
 from .domain import ApiErrorDetail, MarketCurrency, StrictModel
 from .payments import MAX_QR_URL_LENGTH, portal_url, qr_matrix, token_hash
 
@@ -83,7 +83,7 @@ Settings = Annotated[PortalConfig, Depends(require_config)]
 
 @contextmanager
 def portal_database(url: str) -> Iterator[Connection[tuple[object, ...]]]:
-    with psycopg.connect(url, sslmode="verify-full", sslrootcert="system", gssencmode="disable",
+    with psycopg.connect(url, sslmode="verify-full", sslrootcert=DATABASE_CA, gssencmode="disable",
                          connect_timeout=3, prepare_threshold=None,
                          application_name="vayad-portal-api") as db:
         db.execute("set transaction isolation level read committed")

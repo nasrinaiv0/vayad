@@ -31,6 +31,7 @@ from .designs import (
     Description,
     Palette,
     Post,
+    ProviderLimitError,
     _default_post,
     _luminance,
     record_design_attempt,
@@ -196,7 +197,7 @@ router = APIRouter()
              dependencies=[Depends(require_preview)], responses={
     401: {"description": "A verified signed-in session is required"},
     403: {"description": "A plan with premium designs is required"},
-    429: {"description": "Hourly limit reached; try again later"},
+    429: {"description": "The AI service has reached its limit; try again later"},
     503: {"description": "Backgrounds are unavailable; the template still works without one"},
 })
 def generate_background(brief: BackgroundBrief, request: Request) -> BackgroundImage:
@@ -215,14 +216,15 @@ def generate_background(brief: BackgroundBrief, request: Request) -> BackgroundI
     succeeded = False
     try:
         model = configured_image_model(os.environ.get("VAYAD_OPENROUTER_IMAGE_MODEL", ""))
-        reservation, attempt = reserve_design_attempt(database_url, user.subject, "backgrounds")
-        if reservation == "account_limit":
-            raise HTTPException(429, "You’ve reached this hour’s design limit. Try again later.")
+        _, attempt = reserve_design_attempt(database_url, user.subject, "backgrounds")
         if attempt is None:
             raise HTTPException(503, unavailable)
         image = openrouter_background(brief, key=key, model=model, post=transport)
         succeeded = True
         return BackgroundImage(image=image)
+    except ProviderLimitError:
+        log.warning("background provider limit reached")
+        raise HTTPException(429, "The AI service has reached its limit. Try again later.") from None
     except (psycopg.Error, OSError, HTTPTransportError, ValueError, TypeError, KeyError, IndexError,
             RecursionError, Image.DecompressionBombError, Image.DecompressionBombWarning, SyntaxError) as exc:
         log.warning("background generation unavailable", extra={"error_type": type(exc).__name__})

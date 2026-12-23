@@ -25,7 +25,7 @@ from .collection_decisions import (
     payment_complete,
     response_reason,
 )
-from .database import set_worker_role, validate_database_url, verify_worker_login
+from .database import DATABASE_CA, set_worker_role, validate_database_url, verify_worker_login
 from .domain import IsoDate, StrictModel
 from .group_discovery import discover_due_invoices
 from .invoicing import is_overdue, payment_status
@@ -158,7 +158,7 @@ def check_heartbeat() -> int:
     url = os.getenv("VAYAD_COLLECTION_MONITOR_DATABASE_URL", "")
     try:
         validate_database_url(url)
-        with psycopg.connect(url, sslmode="verify-full", sslrootcert="system",
+        with psycopg.connect(url, sslmode="verify-full", sslrootcert=DATABASE_CA,
                              gssencmode="disable", connect_timeout=5, prepare_threshold=None,
                              application_name="vayad-collection-monitor") as db:
             db.execute("set local statement_timeout = '3s'")
@@ -187,7 +187,7 @@ def main(*, health_check: bool = False) -> int:
         return 1
     try:
         validate_database_url(url)
-        with psycopg.connect(url, autocommit=True, sslmode="verify-full", sslrootcert="system",
+        with psycopg.connect(url, autocommit=True, sslmode="verify-full", sslrootcert=DATABASE_CA,
                              gssencmode="disable", connect_timeout=5, prepare_threshold=None,
                              application_name="vayad-collection-worker") as db:
             with db.transaction():

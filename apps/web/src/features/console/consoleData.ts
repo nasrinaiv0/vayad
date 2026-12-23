@@ -13,7 +13,7 @@ export interface Account {id: string; email: string | null; joined: string | nul
 export interface PrivacyRequest {
   id: string; kind: keyof typeof REQUEST_KINDS; status: keyof typeof REQUEST_STATUS; received: string; changed: string; email: string | null; open: boolean;
 }
-export interface AiState {designs: boolean; help: boolean; backgrounds: boolean; daily_limit: number | null; used: number}
+export interface AiState {designs: boolean; help: boolean; backgrounds: boolean; used: number}
 export interface HistoryEntry {id: number; at: string; action: string; detail: string; email: string | null}
 export interface ConsoleData {
   accounts: {total: number; rows: Account[]}; requests: PrivacyRequest[]; ai: AiState; history: HistoryEntry[];
@@ -32,7 +32,7 @@ const isAccount = (v: unknown): v is Account => hasFields(v, {
 const isRequest = (v: unknown): v is PrivacyRequest => hasFields(v, {
   id: isUuid, kind: keyOf(REQUEST_KINDS), status: keyOf(REQUEST_STATUS), received: isWhen, changed: isWhen, email: nullable(isString), open: isBool});
 const isAi = (v: unknown): v is AiState => hasFields(v, {
-  designs: isBool, help: isBool, backgrounds: isBool, daily_limit: nullable(isInt), used: isInt});
+  designs: isBool, help: isBool, backgrounds: isBool, used: isInt});
 const isEntry = (v: unknown): v is HistoryEntry => hasFields(v, {
   id: isInt, at: isWhen, action: isString, detail: isString, email: nullable(isString)});
 const isConsoleData = (v: unknown): v is ConsoleData => isObject(v) && isObject(v.accounts) && isInt(v.accounts.total) &&
@@ -75,7 +75,6 @@ export async function readConsole(owner: string, search: string, signal: AbortSi
 export type Change =
   | {type: 'access'; account: Account; term: Term}
   | {type: 'ai'; feature: AiFeature; on: boolean}
-  | {type: 'limit'; limit: number}
   | {type: 'request'; request: PrivacyRequest; to: Step};
 
 export async function applyChange(owner: string, change: Change): Promise<void> {
@@ -83,7 +82,6 @@ export async function applyChange(owner: string, change: Change): Promise<void> 
   switch (change.type) {
     case 'access': await call(owner, 'console_set_access', {p_account: change.account.id, p_term: change.term, p_seen: change.account.until}, signal); return;
     case 'ai': await call(owner, 'console_set_ai', {p_feature: change.feature, p_on: change.on}, signal); return;
-    case 'limit': await call(owner, 'console_set_ai_limit', {p_limit: change.limit}, signal); return;
     case 'request': await call(owner, 'console_move_request', {p_request: change.request.id, p_from: change.request.status, p_to: change.to}, signal); return;
   }
 }
