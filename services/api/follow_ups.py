@@ -60,6 +60,7 @@ class FollowUpSetup:
     mailboxes: MailboxSetup
     database_url: str = field(repr=False)
     providers: tuple[MailboxProvider, ...]
+    origin: str  # where the client's page is
 
 
 def follow_up_setup() -> FollowUpSetup | None:
@@ -73,7 +74,8 @@ def follow_up_setup() -> FollowUpSetup | None:
         return None
     google: tuple[MailboxProvider, ...] = ("gmail",) if "gmail" in mailboxes.clients and os.getenv("VAYAD_GMAIL_READING_ENABLED") == "1" else ()
     microsoft: tuple[MailboxProvider, ...] = ("outlook",) if "outlook" in mailboxes.clients else ()
-    return FollowUpSetup(mailboxes, url, (*google, *microsoft, "yahoo", "icloud", "other"))
+    return FollowUpSetup(mailboxes, url, (*google, *microsoft, "yahoo", "icloud", "other"),
+                         os.getenv("VAYAD_PUBLIC_ORIGIN", "").rstrip("/"))
 
 
 def require_follow_ups(provider: MailboxProvider | None = None) -> FollowUpSetup:

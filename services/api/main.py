@@ -39,6 +39,8 @@ from .designs import AiSwitches, ai_designs_configured, ai_switches
 from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
 from .draft_snapshots import MAX_SNAPSHOT_BYTES
+from .follow_up_choice import router as follow_up_choice_router
+from .follow_up_runner import router as follow_up_runner_router
 from .follow_ups import PATH as FOLLOW_UPS_PATH
 from .follow_ups import follow_up_setup
 from .follow_ups import router as follow_ups_router
@@ -443,3 +445,5 @@ app.include_router(payment_portal_router)
 app.include_router(mail_connections_router)
 app.include_router(mailboxes_router)
 app.include_router(follow_ups_router)
+app.include_router(follow_up_runner_router)
+app.include_router(follow_up_choice_router)

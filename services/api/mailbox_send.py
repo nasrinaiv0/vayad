@@ -22,10 +22,17 @@ from uuid import UUID
 from fastapi import HTTPException
 
 from .mail import MailCredentialUnavailable, OutlookAdapter, Transport
-from .mail_tokens import AuthorizationEnded, MailTokens, TokenExchangeError, refresh_mail_tokens
+from .mail_tokens import (
+    AuthorizationEnded,
+    MailTokens,
+    TokenExchangeError,
+    can_read,
+    refresh_mail_tokens,
+    with_reading,
+)
 from .mailbox_smtp import SignInRefused, Unreachable, deliver
 from .mailbox_store import MailboxSetup, Person, StoredMailbox, log, mailbox_database
-from .mailbox_vault import Access, OAuthAccess, PasswordAccess
+from .mailbox_vault import Access, MailboxBinding, MailboxProvider, OAuthAccess, PasswordAccess
 from .provider_http import ProviderHttpTransport
 
 GMAIL_HOST, GMAIL_PATH = "gmail.googleapis.com", "/upload/gmail/v1/users/me/messages/send?uploadType=media"
@@ -50,6 +57,7 @@ class OutgoingMail:
     html: str
     text: str
     attachments: list[dict[str, str]]  # filename, content (base64), content_type and, for a page, content_id
+    answers: str | None = None  # for a reminder: the message ID of the email it follows
 
     def mime(self, digest: bytes) -> bytes:
         # Plain ASCII with CRLF lines, so no server on the way has to rewrite it.
@@ -59,6 +67,9 @@ class OutgoingMail:
         message["Subject"] = self.subject
         message["Date"] = format_datetime(datetime.now(UTC))
         message["Message-ID"] = message_id(digest, self.address)
+        if self.answers is not None:
+            message["In-Reply-To"] = message["References"] = self.answers
+            message["Auto-Submitted"] = "auto-generated"
         message.set_content(self.text)
         message.add_alternative(self.html, subtype="html")
         html = message.get_body(("html",))
@@ -149,37 +160,52 @@ def _smtp_result(access: PasswordAccess, mail: OutgoingMail, digest: bytes) -> R
     return {"accepted": Result.ACCEPTED, "refused": Result.REFUSED, "unknown": Result.UNKNOWN}[outcome]
 
 
-def _renew(setup: MailboxSetup, who: Person, stored: StoredMailbox, access: OAuthAccess, now: datetime) -> OAuthAccess:
-    provider = stored.box.provider
+def _renew(setup: MailboxSetup, box: MailboxBinding, access: OAuthAccess, now: datetime) -> OAuthAccess:
+    provider = box.provider
     if provider not in ("gmail", "outlook") or provider not in setup.clients:
         raise TokenExchangeError("Mail provider configuration is unavailable")
     cfg, secret = setup.clients[provider]
     previous = MailTokens(provider, access.access, access.refresh, access.expires_at, frozenset(access.scopes))
+    cfg = with_reading(cfg) if can_read(access.scopes) else cfg
     tokens = refresh_mail_tokens(cfg, token_transport, client_secret=secret, previous=previous, now=now)
-    renewed = OAuthAccess(access=tokens.access, refresh=tokens.refresh, expires_at=tokens.expires_at, scopes=sorted(tokens.scopes))
-    with mailbox_database(setup, who) as store:
-        store.renew(stored, renewed)
-    return renewed
+    return OAuthAccess(access=tokens.access, refresh=tokens.refresh, expires_at=tokens.expires_at, scopes=sorted(tokens.scopes))
 
 
-def _deliver(setup: MailboxSetup, who: Person, stored: StoredMailbox, access: Access, mail: OutgoingMail, digest: bytes) -> Result:
+def usable(setup: MailboxSetup, box: MailboxBinding, access: Access, keep: Callable[[Access], object]) -> Access | Result:
+    """Access that lasts long enough, renewed and stored first when needed. Otherwise the reason why not."""
+    now = datetime.now(UTC)
+    if isinstance(access, PasswordAccess) or access.expires_at > now + EARLY:
+        return access
+    try:
+        access = _renew(setup, box, access, now)
+    except AuthorizationEnded:
+        return Result.RECONNECT
+    except TokenExchangeError as error:
+        log.warning("mailbox access was not renewed (%s)", error)
+        return Result.UNAVAILABLE
+    keep(access)
+    return access
+
+
+def dispatch(provider: MailboxProvider, access: Access, mail: OutgoingMail, digest: bytes) -> Result:
+    """Hand the message over once. Call it only after the message was claimed."""
     if isinstance(access, PasswordAccess):
         return _smtp_result(access, mail, digest)
-    outlook = mail.graph() if stored.box.provider == "outlook" else None
+    outlook = mail.graph() if provider == "outlook" else None
     if outlook is not None and len(outlook) > GRAPH_LIMIT:
         return Result.TOO_LARGE
-    now = datetime.now(UTC)
-    if access.expires_at <= now + EARLY:
-        try:
-            access = _renew(setup, who, stored, access, now)
-        except AuthorizationEnded:
-            return Result.RECONNECT
-        except TokenExchangeError as error:
-            log.warning("mailbox access was not renewed (%s)", error)
-            return Result.UNAVAILABLE
     if outlook is not None:
         return _http_result(GRAPH_URL, access.access, outlook, "application/json", 202)
     return _http_result(GMAIL_URL, access.access, mail.mime(digest), "message/rfc822", 200)
+
+
+def _deliver(setup: MailboxSetup, who: Person, stored: StoredMailbox, access: Access, mail: OutgoingMail, digest: bytes) -> Result:
+    def keep(renewed: Access) -> None:
+        with mailbox_database(setup, who) as store:
+            store.renew(stored, renewed)
+
+    ready = usable(setup, stored.box, access, keep)
+    return ready if isinstance(ready, Result) else dispatch(stored.box.provider, ready, mail, digest)
 
 
 def open_mailbox(setup: MailboxSetup, who: Person, mailbox: UUID) -> StoredMailbox:

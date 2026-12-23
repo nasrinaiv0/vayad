@@ -499,6 +499,11 @@
             "title": "Email Live",
             "type": "boolean"
           },
+          "follow_ups_configured": {
+            "default": false,
+            "title": "Follow Ups Configured",
+            "type": "boolean"
+          },
           "group_collection_sandbox_configured": {
             "default": false,
             "title": "Group Collection Sandbox Configured",
@@ -2897,6 +2902,260 @@
         "title": "EmailRequest",
         "type": "object"
       },
+      "FollowUp": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "client": {
+            "title": "Client",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_sent_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sent On"
+          },
+          "mailbox": {
+            "title": "Mailbox",
+            "type": "string"
+          },
+          "more_time_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "More Time At"
+          },
+          "next_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next On"
+          },
+          "pay_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay On"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "check_failed",
+                  "send_failed",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "person",
+                  "paid",
+                  "question",
+                  "stop",
+                  "unclear",
+                  "refused",
+                  "finished"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "paused",
+              "ended"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mailbox",
+          "client",
+          "label",
+          "amount",
+          "due_date",
+          "status",
+          "reason",
+          "problem",
+          "checked_at",
+          "more_time_at",
+          "pay_on",
+          "created_at",
+          "next_on",
+          "last_sent_on"
+        ],
+        "title": "FollowUp",
+        "type": "object"
+      },
+      "FollowUpPlan": {
+        "additionalProperties": false,
+        "description": "Exactly what the person saw: the days, and every text that can go out.",
+        "properties": {
+          "chosen": {
+            "description": "On the day the client chose to pay.",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$",
+            "title": "Chosen",
+            "type": "string"
+          },
+          "reminders": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedReminder"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Reminders",
+            "type": "array"
+          },
+          "time_zone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "weekly": {
+            "description": "After the client asks for more time, at most four times.",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$",
+            "title": "Weekly",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone",
+          "reminders",
+          "weekly",
+          "chosen"
+        ],
+        "title": "FollowUpPlan",
+        "type": "object"
+      },
+      "FollowUps": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUp"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "providers": {
+            "description": "The mailboxes that can be read when the person agrees.",
+            "items": {
+              "enum": [
+                "gmail",
+                "outlook",
+                "yahoo",
+                "icloud",
+                "other"
+              ],
+              "type": "string"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "version": {
+            "default": "2026-12-23",
+            "description": "The page a person accepts before Vayad reads a client's emails.",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available",
+          "paused",
+          "providers",
+          "items"
+        ],
+        "title": "FollowUps",
+        "type": "object"
+      },
       "GroupApproval": {
         "additionalProperties": false,
         "description": "The latest saved state, with the separately approved, immutable definition.",
@@ -3988,6 +4247,26 @@
         "title": "MailboxOption",
         "type": "object"
       },
+      "MailboxSignIn": {
+        "additionalProperties": false,
+        "properties": {
+          "follow_ups": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the follow-up page the person agreed to, to ask for reading as well.",
+            "title": "Follow Ups"
+          }
+        },
+        "title": "MailboxSignIn",
+        "type": "object"
+      },
       "MailboxView": {
         "additionalProperties": false,
         "properties": {
@@ -4277,6 +4556,24 @@
         "title": "NavigateIdea",
         "type": "object"
       },
+      "NewFollowUp": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/EmailRequest",
+            "description": "The email that was just sent, unchanged. It is recognized, not stored."
+          },
+          "plan": {
+            "$ref": "#/components/schemas/FollowUpPlan"
+          }
+        },
+        "required": [
+          "email",
+          "plan"
+        ],
+        "title": "NewFollowUp",
+        "type": "object"
+      },
       "NewPayment": {
         "additionalProperties": false,
         "properties": {
@@ -4498,6 +4795,116 @@
         "title": "PasswordMailbox",
         "type": "object"
       },
+      "PauseAll": {
+        "additionalProperties": false,
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ],
+        "title": "PauseAll",
+        "type": "object"
+      },
+      "PayDate": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "business": {
+            "title": "Business",
+            "type": "string"
+          },
+          "choices_left": {
+            "title": "Choices Left",
+            "type": "integer"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "earliest": {
+            "format": "date",
+            "title": "Earliest",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "latest": {
+            "format": "date",
+            "title": "Latest",
+            "type": "string"
+          },
+          "pay_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay On"
+          }
+        },
+        "required": [
+          "business",
+          "label",
+          "amount",
+          "due_date",
+          "pay_on",
+          "choices_left",
+          "earliest",
+          "latest"
+        ],
+        "title": "PayDate",
+        "type": "object"
+      },
+      "PayDateChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "token": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "date"
+        ],
+        "title": "PayDateChoice",
+        "type": "object"
+      },
+      "PayDateLink": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "PayDateLink",
+        "type": "object"
+      },
       "PersonalCurrencySummary": {
         "additionalProperties": false,
         "properties": {
@@ -4655,6 +5062,39 @@
           "currencies"
         ],
         "title": "PersonalSummary",
+        "type": "object"
+      },
+      "PlannedReminder": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "before",
+              "due",
+              "after"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "on",
+          "text"
+        ],
+        "title": "PlannedReminder",
         "type": "object"
       },
       "Policy": {
@@ -4978,6 +5418,35 @@
           "kind"
         ],
         "title": "QuoteResult",
+        "type": "object"
+      },
+      "ReadingAcceptance": {
+        "additionalProperties": false,
+        "properties": {
+          "incoming": {
+            "anyOf": [
+              {
+                "maxLength": 253,
+                "pattern": "^[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The incoming (IMAP) server. Needed only for another mailbox.",
+            "title": "Incoming"
+          },
+          "version": {
+            "maxLength": 32,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ReadingAcceptance",
         "type": "object"
       },
       "RecurringDraftExportRecord": {
@@ -7206,6 +7675,285 @@
         "summary": "Quote"
       }
     },
+    "/api/v1/follow-ups": {
+      "get": {
+        "operationId": "listFollowUps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to start or continue"
+          },
+          "404": {
+            "description": "The follow-up or mailbox no longer exists"
+          },
+          "409": {
+            "description": "The email was not sent, the page or the dates changed, or reading was not accepted"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "List Follow Ups"
+      },
+      "post": {
+        "description": "Follow up an email that this person's mailbox accepted. Asking twice returns the first one.",
+        "operationId": "startFollowUp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFollowUp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to start or continue"
+          },
+          "404": {
+            "description": "The follow-up or mailbox no longer exists"
+          },
+          "409": {
+            "description": "The email was not sent, the page or the dates changed, or reading was not accepted"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "Start Follow Up"
+      }
+    },
+    "/api/v1/follow-ups/mailboxes/{mailbox_id}": {
+      "post": {
+        "description": "For a mailbox with an app password. The inbox is opened once to prove that it works; no email is looked at.",
+        "operationId": "acceptMailboxReading",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mailbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mailbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingAcceptance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to start or continue"
+          },
+          "404": {
+            "description": "The follow-up or mailbox no longer exists"
+          },
+          "409": {
+            "description": "The email was not sent, the page or the dates changed, or reading was not accepted"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "Accept Reading"
+      }
+    },
+    "/api/v1/follow-ups/pause-all": {
+      "post": {
+        "operationId": "pauseFollowUps",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseAll"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to start or continue"
+          },
+          "404": {
+            "description": "The follow-up or mailbox no longer exists"
+          },
+          "409": {
+            "description": "The email was not sent, the page or the dates changed, or reading was not accepted"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "Pause All"
+      }
+    },
+    "/api/v1/follow-ups/{follow_up_id}/{action}": {
+      "post": {
+        "description": "Pausing and removing never need a plan.",
+        "operationId": "changeFollowUp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "follow_up_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Follow Up Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "pause",
+                "continue",
+                "remove"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to start or continue"
+          },
+          "404": {
+            "description": "The follow-up or mailbox no longer exists"
+          },
+          "409": {
+            "description": "The email was not sent, the page or the dates changed, or reading was not accepted"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "Change Follow Up"
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "getHealth",
@@ -7593,6 +8341,7 @@
     },
     "/api/v1/mailboxes/{provider}/authorize": {
       "post": {
+        "description": "Asks only to send. It also asks to read when the person agreed to the current follow-up page.",
         "operationId": "authorizeMailbox",
         "parameters": [
           {
@@ -7609,6 +8358,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/MailboxSignIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -7707,6 +8473,87 @@
           }
         },
         "summary": "Complete"
+      }
+    },
+    "/api/v1/pay-date/choose": {
+      "post": {
+        "operationId": "choosePayDate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayDateChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayDate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The link is not open"
+          },
+          "409": {
+            "description": "No choices left"
+          },
+          "422": {
+            "description": "Invalid link or date"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "Choose Pay Date"
+      }
+    },
+    "/api/v1/pay-date/lookup": {
+      "post": {
+        "description": "Only reads, so a mail scanner that opens the link changes nothing.",
+        "operationId": "readPayDate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayDateLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayDate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The link is not open"
+          },
+          "409": {
+            "description": "No choices left"
+          },
+          "422": {
+            "description": "Invalid link or date"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "Read Pay Date"
       }
     },
     "/api/v1/payment-portal/invoices/{invoice_id}/link": {

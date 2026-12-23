@@ -417,6 +417,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Follow Ups */
+        get: operations["listFollowUps"];
+        put?: never;
+        /**
+         * Start Follow Up
+         * @description Follow up an email that this person's mailbox accepted. Asking twice returns the first one.
+         */
+        post: operations["startFollowUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/follow-ups/mailboxes/{mailbox_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Reading
+         * @description For a mailbox with an app password. The inbox is opened once to prove that it works; no email is looked at.
+         */
+        post: operations["acceptMailboxReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/follow-ups/pause-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause All */
+        post: operations["pauseFollowUps"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/follow-ups/{follow_up_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Follow Up
+         * @description Pausing and removing never need a plan.
+         */
+        post: operations["changeFollowUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -568,7 +646,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Authorize */
+        /**
+         * Authorize
+         * @description Asks only to send. It also asks to read when the person agreed to the current follow-up page.
+         */
         post: operations["authorizeMailbox"];
         delete?: never;
         options?: never;
@@ -587,6 +668,43 @@ export interface paths {
         put?: never;
         /** Complete */
         post: operations["completeMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pay-date/choose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose Pay Date */
+        post: operations["choosePayDate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pay-date/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Pay Date
+         * @description Only reads, so a mail scanner that opens the link changes nothing.
+         */
+        post: operations["readPayDate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1162,6 +1280,11 @@ export interface components {
              * @constant
              */
             email_live: false;
+            /**
+             * Follow Ups Configured
+             * @default false
+             */
+            follow_ups_configured: boolean;
             /**
              * Group Collection Sandbox Configured
              * @default false
@@ -2067,6 +2190,91 @@ export interface components {
             /** To */
             to: string;
         };
+        /** FollowUp */
+        FollowUp: {
+            /** Amount */
+            amount: string;
+            /** Checked At */
+            checked_at: string | null;
+            /** Client */
+            client: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Last Sent On */
+            last_sent_on: string | null;
+            /** Mailbox */
+            mailbox: string;
+            /** More Time At */
+            more_time_at: string | null;
+            /** Next On */
+            next_on: string | null;
+            /** Pay On */
+            pay_on: string | null;
+            /** Problem */
+            problem: ("check_failed" | "send_failed" | "unknown") | null;
+            /** Reason */
+            reason: ("person" | "paid" | "question" | "stop" | "unclear" | "refused" | "finished") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "ended";
+        };
+        /**
+         * FollowUpPlan
+         * @description Exactly what the person saw: the days, and every text that can go out.
+         */
+        FollowUpPlan: {
+            /**
+             * Chosen
+             * @description On the day the client chose to pay.
+             */
+            chosen: string;
+            /** Reminders */
+            reminders: components["schemas"]["PlannedReminder"][];
+            /** Time Zone */
+            time_zone: string;
+            /**
+             * Weekly
+             * @description After the client asks for more time, at most four times.
+             */
+            weekly: string;
+        };
+        /** FollowUps */
+        FollowUps: {
+            /** Available */
+            available: boolean;
+            /** Items */
+            items: components["schemas"]["FollowUp"][];
+            /** Paused */
+            paused: boolean;
+            /**
+             * Providers
+             * @description The mailboxes that can be read when the person agrees.
+             */
+            providers: ("gmail" | "outlook" | "yahoo" | "icloud" | "other")[];
+            /**
+             * Version
+             * @description The page a person accepts before Vayad reads a client's emails.
+             * @default 2026-12-23
+             */
+            version: string;
+        };
         /**
          * GroupApproval
          * @description The latest saved state, with the separately approved, immutable definition.
@@ -2498,6 +2706,14 @@ export interface components {
              */
             id: "gmail" | "outlook" | "yahoo" | "icloud" | "other";
         };
+        /** MailboxSignIn */
+        MailboxSignIn: {
+            /**
+             * Follow Ups
+             * @description The version of the follow-up page the person agreed to, to ask for reading as well.
+             */
+            follow_ups?: string | null;
+        };
         /** MailboxView */
         MailboxView: {
             /** Address */
@@ -2634,6 +2850,12 @@ export interface components {
              */
             target: "invoices" | "clients" | "templates" | "automation";
         };
+        /** NewFollowUp */
+        NewFollowUp: {
+            /** @description The email that was just sent, unchanged. It is recognized, not stored. */
+            email: components["schemas"]["EmailRequest"];
+            plan: components["schemas"]["FollowUpPlan"];
+        };
         /** NewPayment */
         NewPayment: {
             /** Amount */
@@ -2709,6 +2931,54 @@ export interface components {
             /** @description Only for another mailbox. Yahoo and iCloud have fixed servers. */
             server?: components["schemas"]["MailServer"] | null;
         };
+        /** PauseAll */
+        PauseAll: {
+            /** Paused */
+            paused: boolean;
+        };
+        /** PayDate */
+        PayDate: {
+            /** Amount */
+            amount: string;
+            /** Business */
+            business: string;
+            /** Choices Left */
+            choices_left: number;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Earliest
+             * Format: date
+             */
+            earliest: string;
+            /** Label */
+            label: string;
+            /**
+             * Latest
+             * Format: date
+             */
+            latest: string;
+            /** Pay On */
+            pay_on: string | null;
+        };
+        /** PayDateChoice */
+        PayDateChoice: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Token */
+            token: string;
+        };
+        /** PayDateLink */
+        PayDateLink: {
+            /** Token */
+            token: string;
+        };
         /** PersonalCurrencySummary */
         PersonalCurrencySummary: {
             /** Complete Count */
@@ -2754,6 +3024,21 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+        };
+        /** PlannedReminder */
+        PlannedReminder: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "before" | "due" | "after";
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /** Text */
+            text: string;
         };
         /** Policy */
         Policy: {
@@ -2917,6 +3202,16 @@ export interface components {
             line_totals: string[];
             /** Subtotal */
             subtotal: string;
+        };
+        /** ReadingAcceptance */
+        ReadingAcceptance: {
+            /**
+             * Incoming
+             * @description The incoming (IMAP) server. Needed only for another mailbox.
+             */
+            incoming?: string | null;
+            /** Version */
+            version: string;
         };
         /** RecurringDraftExportRecord */
         RecurringDraftExportRecord: {
@@ -4582,6 +4877,403 @@ export interface operations {
             };
         };
     };
+    listFollowUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUps"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A personal workspace is required, and Premium to start or continue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The follow-up or mailbox no longer exists */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The email was not sent, the page or the dates changed, or reading was not accepted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid details, or the mailbox did not accept them */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ten tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The mail provider could not be reached */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Follow-ups are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFollowUp"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUp"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A personal workspace is required, and Premium to start or continue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The follow-up or mailbox no longer exists */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The email was not sent, the page or the dates changed, or reading was not accepted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid details, or the mailbox did not accept them */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ten tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The mail provider could not be reached */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Follow-ups are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    acceptMailboxReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingAcceptance"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxView"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A personal workspace is required, and Premium to start or continue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The follow-up or mailbox no longer exists */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The email was not sent, the page or the dates changed, or reading was not accepted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid details, or the mailbox did not accept them */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ten tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The mail provider could not be reached */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Follow-ups are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pauseFollowUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PauseAll"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUps"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A personal workspace is required, and Premium to start or continue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The follow-up or mailbox no longer exists */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The email was not sent, the page or the dates changed, or reading was not accepted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid details, or the mailbox did not accept them */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ten tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The mail provider could not be reached */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Follow-ups are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    changeFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                follow_up_id: string;
+                action: "pause" | "continue" | "remove";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUps"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A personal workspace is required, and Premium to start or continue */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The follow-up or mailbox no longer exists */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The email was not sent, the page or the dates changed, or reading was not accepted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid details, or the mailbox did not accept them */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ten tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The mail provider could not be reached */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Follow-ups are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getHealth: {
         parameters: {
             query?: never;
@@ -5109,7 +5801,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MailboxSignIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -5238,6 +5934,110 @@ export interface operations {
                 content?: never;
             };
             /** @description Mailboxes are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    choosePayDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayDateChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayDate"];
+                };
+            };
+            /** @description The link is not open */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No choices left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid link or date */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Follow-ups are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readPayDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayDateLink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayDate"];
+                };
+            };
+            /** @description The link is not open */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No choices left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid link or date */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Follow-ups are not available */
             503: {
                 headers: {
                     [name: string]: unknown;
