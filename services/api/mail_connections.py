@@ -76,20 +76,33 @@ def redirect_uri(origin: str, provider: Provider) -> str:
     return f"{origin}/api/v1/mail/oauth/{provider}/callback"
 
 
-def _decode_key(value: str) -> bytes:
+def decode_key(value: str) -> bytes:
     try:
         return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
     except (binascii.Error, ValueError):
         return b""
 
 
-def _credential_keys() -> MailCredentialKeys | None:
+def oauth_clients(origin: str) -> dict[Provider, tuple[OAuthProviderConfig, str]]:
+    """The mail providers this deployment has registered with."""
+    clients: dict[Provider, tuple[OAuthProviderConfig, str]] = {}
+    for provider, prefix in PROVIDER_ENV.items():
+        client_id = os.getenv(f"VAYAD_{prefix}_CLIENT_ID", "")
+        secret = os.getenv(f"VAYAD_{prefix}_CLIENT_SECRET", "")
+        if 1 <= len(client_id) <= 256 and 1 <= len(secret) <= 1024:
+            authorize, token, scopes = PROVIDERS[provider]
+            clients[provider] = (OAuthProviderConfig(provider, authorize, token, scopes, client_id,
+                                                     redirect_uri(origin, provider)), secret)
+    return clients
+
+
+def credential_keys() -> MailCredentialKeys | None:
     keys: dict[int, bytes] = {}
     for item in os.getenv("VAYAD_MAIL_CREDENTIAL_KEYS", "").split(","):
         key_id, _, encoded = item.strip().partition(":")
         if not key_id.isdigit():
             return None
-        keys[int(key_id)] = _decode_key(encoded)
+        keys[int(key_id)] = decode_key(encoded)
     active = os.getenv("VAYAD_MAIL_CREDENTIAL_ACTIVE_KEY", "")
     if not active.isdigit():
         return None
@@ -105,23 +118,15 @@ def mail_setup() -> MailSetup | None:
     """Read the deployment's mail configuration; None when any shared part is missing."""
     url = os.getenv("VAYAD_MAIL_DATABASE_URL", "")
     origin = os.getenv("VAYAD_PUBLIC_ORIGIN", "").rstrip("/")
-    state_key = _decode_key(os.getenv("VAYAD_MAIL_STATE_KEY", ""))
-    keys = _credential_keys()
+    state_key = decode_key(os.getenv("VAYAD_MAIL_STATE_KEY", ""))
+    keys = credential_keys()
     try:
         validate_database_url(url, expected_user=LOGIN)
     except ValueError:
         return None
     if not ORIGIN.fullmatch(origin) or not 32 <= len(state_key) <= 128 or keys is None:
         return None
-    clients: dict[Provider, tuple[OAuthProviderConfig, str]] = {}
-    for provider, prefix in PROVIDER_ENV.items():
-        client_id = os.getenv(f"VAYAD_{prefix}_CLIENT_ID", "")
-        secret = os.getenv(f"VAYAD_{prefix}_CLIENT_SECRET", "")
-        if 1 <= len(client_id) <= 256 and 1 <= len(secret) <= 1024:
-            authorize, token, scopes = PROVIDERS[provider]
-            clients[provider] = (OAuthProviderConfig(provider, authorize, token, scopes, client_id,
-                                                     redirect_uri(origin, provider)), secret)
-    return MailSetup(url, state_key, keys, origin, clients)
+    return MailSetup(url, state_key, keys, origin, oauth_clients(origin))
 
 
 def configured_providers() -> frozenset[Provider]:

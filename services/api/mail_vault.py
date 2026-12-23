@@ -84,7 +84,7 @@ class MailCredentialKeys:
                                             expires_at=tokens.expires_at, scopes=sorted(scopes))
             header = FORMAT + self.active.to_bytes(2)
             nonce = os.urandom(NONCE_BYTES)
-            encrypted = self._cipher(self.active).encrypt(
+            encrypted = self.cipher(self.active).encrypt(
                 nonce, encoded.model_dump_json().encode(), connection.aad(header),
             )
         except (OverflowError, ValidationError, TokenExchangeError):
@@ -100,7 +100,7 @@ class MailCredentialKeys:
         header = envelope[:3]
         key_id = int.from_bytes(header[1:])
         try:
-            payload = self._cipher(key_id).decrypt(
+            payload = self.cipher(key_id).decrypt(
                 envelope[3:3 + NONCE_BYTES], envelope[3 + NONCE_BYTES:], connection.aad(header),
             )
             values = MailCredentialPayload.model_validate_json(payload)
@@ -110,9 +110,9 @@ class MailCredentialKeys:
         return MailTokens(connection.provider, values.access, values.refresh, values.expires_at, scopes)
 
     def require_active(self) -> None:
-        self._cipher(self.active)
+        self.cipher(self.active)
 
-    def _cipher(self, key_id: int) -> AESGCM:
+    def cipher(self, key_id: int) -> AESGCM:
         key = self.keys.get(key_id)
         if not 1 <= key_id <= 65_535 or not isinstance(key, bytes) or len(key) != 32:
             raise MailCredentialUnavailable("Mail credential key unavailable")
