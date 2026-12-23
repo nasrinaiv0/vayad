@@ -1,7 +1,7 @@
 import {useEffect,useState,type ReactNode} from 'react';
 import {CalendarClock,CircleAlert,CircleCheck,CirclePause,CircleStop,RefreshCw} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
-import {Badge,Icon,Segmented,Toggle} from '../../components/ui/primitives';
+import {Badge,EmptyState,Icon,Segmented,Toggle} from '../../components/ui/primitives';
 import {groupRequest,memberships,workflows,type Membership} from './collection';
 import {historyPage,holdText,needsReview,statusLabel,stepLabel,stepNeedsReview,type Entry,type Step} from './historyModel';
 import {useOperation} from './useOperation';
@@ -82,7 +82,7 @@ function HistoryRows({member}:{member:Membership}) {
       </button>;
     })}
     {busy && <p role="status">Checking history…</p>}
-    {rows?.length===0 && <p role="status">{review?'No collections need review.':'No collections recorded yet.'}</p>}
+    {rows?.length===0 && <EmptyState small live art={review?'happy':'curious'} title={review?'No collections need review':'No collections recorded yet'}/>}
     {cursor && <button type="button" className="button secondary" disabled={busy} onClick={()=>void read(review,cursor)}>Older collections</button>}
     {selected && <HistorySheet entry={selected} close={()=>select(undefined)}/>}
   </section>;

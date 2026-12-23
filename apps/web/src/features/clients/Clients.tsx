@@ -36,7 +36,7 @@ export function Clients({demoActive, user, onSignIn, onOpen, onInvoiceClient}: {
       ? <EmptyState art="happy" title="All your clients in one place" tips={CLIENT_TIPS}
           action={<button type="button" className="button primary" onClick={onSignIn}>Sign in to view clients</button>}>
           Sign in to keep client details, history and balances private and synced across your devices.</EmptyState>
-      : <EmptyState icon={Users} title="Client storage isn't connected">Client storage requires a connected workspace.</EmptyState>)
+      : <EmptyState title="Client storage isn't connected">Client storage requires a connected workspace.</EmptyState>)
       : state.status === 'loading' ? <><KpisSkeleton/><ListSkeleton label="Loading clients" rows={6}/></>
       : state.status === 'error' ? <ErrorState message={state.message} onRetry={retry}/>
       : <DemoClients clients={state.data.clients} currency={state.data.totals[0]?.currency ?? 'PHP'} activeCount={state.data.active_clients} onOpen={onOpen} onInvoiceClient={onInvoiceClient}/>}
@@ -143,7 +143,7 @@ function PrivateDirectory({owner, onInvoiceClient}: {owner: string; onInvoiceCli
     <section className="card list-card" aria-label="Client directory" aria-busy={state === 'loading'}>
       {state === 'loading' ? <LoadingRegion label="Loading clients…"><RowsSkeleton rows={4} end={false}/></LoadingRegion>
         : state === 'error' ? <ErrorState message="Your client directory could not be loaded." onRetry={() => setRefresh(n => n + 1)}/>
-        : contacts.length === 0 ? <EmptyState icon={Users} title={search ? 'No clients match your search' : 'No clients yet'}
+        : contacts.length === 0 ? <EmptyState art={search ? 'curious' : 'happy'} title={search ? 'No clients match your search' : 'No clients yet'}
             action={search ? <button className="button secondary" type="button" onClick={() => { setSearch(''); setPage(0); }}>Clear search</button> : undefined}>
             {search ? 'Try a different name.' : 'Add a client to reuse their name on future invoices.'}</EmptyState>
         : <ul className="rows">{contacts.map(contact => <li key={contact.id} className="row-item private-contact">

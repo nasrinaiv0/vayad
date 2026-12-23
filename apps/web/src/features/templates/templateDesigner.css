@@ -19,7 +19,7 @@
 .designer-background > .button { flex: 1; min-height: 44px; }
 .designer-brief { display: grid; gap: 10px; }
 .designer-ideas { display: flex; flex-wrap: wrap; gap: 6px; }
-.designer-controls .fine-print, .designer-controls .field-error, .designer-controls .field-hint { margin: 0; }
+.designer-controls .fine-print, .designer-controls .field-error, .designer-controls .field-hint { margin-block: 0; }
 @media (min-width: 680px) {
   .designer:not([data-stage=idle], [data-stage=error]) { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 24px; }
 }

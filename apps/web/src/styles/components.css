@@ -53,7 +53,14 @@
 .section-header p { color: var(--muted); font-size: var(--label-size); }
 .block-title { font-size: 0.9375rem; font-weight: 600; margin: 4px 0 8px; letter-spacing: -0.01em; }
 .muted-note { color: var(--muted); font-size: var(--label-size); }
-.fine-print { color: var(--muted); font-size: var(--caption-size); line-height: 1.45; margin-top: 8px; }
+/* Notices and disclaimers sit on the centre line in short, even lines (owner direction, 23 December).
+   Inside a list they belong to their row, so there they keep the row's edge. */
+.fine-print { color: var(--muted); font-size: var(--caption-size); line-height: 1.45; max-width: 54ch; margin: 8px auto 0; text-align: center; text-wrap: balance; }
+.fine-print + .fine-print { margin-top: 4px; }
+.field > .fine-print { display: block; }
+:is(li, .timeline) .fine-print { margin-inline: 0; text-align: start; text-wrap: pretty; }
+/* A form's result line. Hints that belong to one field stay beside it. */
+.field-hint[role=status] { text-align: center; text-wrap: balance; }
 .inline-error, .field-error { color: var(--danger); font-size: var(--label-size); font-weight: 500; }
 .fictional {
   display: inline-flex; width: fit-content; align-items: center; gap: 6px; margin-top: 2px; padding: 2px 8px;
@@ -301,26 +308,25 @@
 .skeleton { display: block; height: 12px; border-radius: var(--radius-pill); background: var(--surface-2); animation: pulse 1.4s ease-in-out infinite; }
 .skeleton:nth-child(3n + 1) { width: 72%; } .skeleton:nth-child(3n + 2) { width: 90%; } .skeleton:nth-child(3n) { width: 54%; }
 @keyframes pulse { 50% { opacity: .55; } }
-.empty { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 32px 16px; }
-.empty h3 { font-size: 1rem; }
-.empty p { color: var(--muted); max-width: 46ch; font-size: 0.875rem; }
-.empty-icon { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); }
-/* Hero empty state: Aries on a soft accent disc, a clear title, one action, short tips. Centred in
-   the free space below the header so a quiet screen never reads as broken. */
-.empty-hero { gap: 10px; padding: clamp(28px, 7dvh, 64px) 16px 24px; animation: rise-in 420ms var(--ease-out) both; }
-.empty-hero h3 { font-size: 1.25rem; letter-spacing: -0.02em; }
-.empty-hero p { font-size: 0.9375rem; line-height: 1.55; }
+/* Nothing to show: the fox on a soft disc, a clear title, one line and one action on the centre line. */
+.empty { display: grid; justify-items: center; gap: 8px; text-align: center; padding: clamp(28px, 6dvh, 56px) 16px 24px; animation: rise-in 420ms var(--ease-out) both; }
+.empty h3 { font-size: 1.2rem; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.empty p { color: var(--muted); max-width: 40ch; font-size: 0.9375rem; line-height: 1.5; text-wrap: balance; }
 .empty-art { position: relative; width: 120px; height: 120px; display: grid; place-items: center; margin-bottom: 4px; }
 .empty-art::before { content: ''; position: absolute; inset: 10%; border-radius: 50%; background: color-mix(in srgb, var(--accent) 26%, transparent); }
 .empty-art img { position: relative; width: 100%; height: 100%; object-fit: contain; animation: empty-float 3.4s ease-in-out infinite alternate; }
 @keyframes empty-float { to { transform: translateY(-5px); } }
-.empty-hero .button { margin-top: 6px; }
+.empty .button { margin-top: 6px; }
+.empty-small { gap: 4px; padding: 14px 12px 16px; }
+.empty-small .empty-art { width: 84px; height: 84px; margin-bottom: 2px; }
+.empty-small h3 { font-size: 1rem; }
+.empty-small p { font-size: 0.875rem; }
 .empty-tips { display: grid; gap: 8px; margin: 14px 0 0; padding: 14px 16px; list-style: none; text-align: start; width: min(100%, 420px);
   border-radius: var(--radius-lg); background: var(--surface); }
 .empty-tips li { position: relative; padding-inline-start: 26px; color: var(--text-2); font-size: 0.875rem; line-height: 1.45; }
 .empty-tips li::before { content: ''; position: absolute; left: 0; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: color-mix(in srgb, var(--positive) 18%, transparent); }
 .empty-tips li::after { content: ''; position: absolute; left: 3px; top: 6px; width: 10px; height: 8px; background: var(--positive); clip-path: polygon(0 49%, 13% 34%, 37% 61%, 85% 0, 100% 14%, 37% 95%); }
-@media (prefers-reduced-motion: reduce) { .empty-hero, .empty-art img { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .empty, .empty-art img { animation: none; } }
 
 /* ---- Dialog (centered, native <dialog>) ----------------------------------------------------------- */
 .sheet {

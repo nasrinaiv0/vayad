@@ -8,7 +8,7 @@ import {Dialog} from '../../components/ui/Dialog';
 import {lazy, Suspense, useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ChevronLeft, CircleHelp, Smartphone, KeyRound, UserX, Sparkles, Building, Gauge} from 'lucide-react';
-import {Icon, SearchField, Toggle} from '../../components/ui/primitives';
+import {EmptyState, Icon, SearchField, Toggle} from '../../components/ui/primitives';
 import {usePreferences} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
 import {formatInstant, activityText} from '../../lib/format';
@@ -108,7 +108,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
       <div className="settings-header">
         <SearchField label="Search settings" value={query} onChange={setQuery} placeholder="Search settings"/>
       </div>
-      {sections.length === 0 && !showConsole && <p className="muted-note" role="status">No settings match “{query}”.</p>}
+      {sections.length === 0 && !showConsole && <EmptyState live title={`No settings match “${query}”`} action={<button type="button" className="button secondary" onClick={() => setQuery('')}>Clear search</button>}>Try a shorter word.</EmptyState>}
       <div className={'settings-columns' + (!paid && !term ? ' personal-settings' : '')}>
         {sections.map(s => <section key={s.title} className="settings-group" aria-labelledby={groupId(s.title)}>
           <h2 tabIndex={-1} id={groupId(s.title)}>{s.title}</h2>

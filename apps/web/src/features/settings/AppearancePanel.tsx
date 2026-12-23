@@ -52,7 +52,7 @@ export function AppearancePanel() {
           <span className="range-head"><label htmlFor="glass-clarity">Clarity</label><output htmlFor="glass-clarity" aria-hidden="true">{prefs.glassClarity}%</output></span>
           <input id="glass-clarity" type="range" min={0} max={100} step={5} value={prefs.glassClarity} disabled={!prefs.glass}
             aria-valuetext={`${prefs.glassClarity}%`} aria-describedby="glass-clarity-hint" onChange={e => setPref('glassClarity', Number(e.target.value))}/>
-          <span className="field-hint" id="glass-clarity-hint">Lower is frostier. Higher shows more of what is behind.</span>
+          <span className="fine-print" id="glass-clarity-hint">Lower is frostier. Higher shows more of what is behind.</span>
         </div>
         <p className="fine-print">Devices that can’t draw the glass show a soft frost. Reduced transparency turns glass off.</p></div>
     </Block>

@@ -88,7 +88,7 @@ function ClientTab({tab, client, data, currency, onOpen}: {tab: Tab; client: Dem
   const activity = tab === 'payments' ? client.activity.filter(a => a.kind.startsWith('payment')) : client.activity;
   if (tab === 'invoices') {
     return invoices.length ? <ul className="rows">{invoices.map(i => <InvoiceRow key={i.id} invoice={i} onOpen={() => onOpen({view: 'invoice', id: i.id})}/>)}</ul>
-      : <EmptyState icon={FileText} title="No invoices yet"/>;
+      : <EmptyState small title="No invoices yet"/>;
   }
   if (tab === 'overview') {
     const open = invoices.filter(i => i.outstanding_minor > 0);
@@ -102,7 +102,7 @@ function ClientTab({tab, client, data, currency, onOpen}: {tab: Tab; client: Dem
       <Timeline items={activity.slice(0, 4)} timezone={data.timezone}/>
     </>;
   }
-  return activity.length ? <Timeline items={activity} timezone={data.timezone}/> : <EmptyState title={tab === 'payments' ? 'No payments recorded' : 'No activity yet'}/>;
+  return activity.length ? <Timeline items={activity} timezone={data.timezone}/> : <EmptyState small title={tab === 'payments' ? 'No payments recorded' : 'No activity yet'}/>;
 }
 
 function Timeline({items, timezone}: {items: DemoClient['activity']; timezone: string}) {

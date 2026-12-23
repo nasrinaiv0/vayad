@@ -240,7 +240,7 @@
 .test-cases { display:grid; gap:8px; grid-template-columns:minmax(0,1fr); }
 .test-cases .segmented button { padding-inline:7px; }
 .test-cases .field select { background-color:var(--surface-2); }
-.test-cases .fine-print { margin:0; }
+.test-cases .fine-print { margin-block:0; }
 .flow-canvas:focus { outline:none; }
 .match-trace {
   display:flex; align-items:center; justify-content:center; gap:6px; margin:6px auto 0;
@@ -259,7 +259,7 @@
 .matched-invoice small, .match-timeline small { display:block; color:var(--text-2); font-size:.82rem; line-height:1.5; }
 .matched-invoice:hover { background:var(--surface-3); }
 .invoice-forecast { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; }
-.invoice-forecast .fine-print { margin:4px 0 0; }
+.invoice-forecast .fine-print { margin-block:4px 0; }
 .match-balance { font-size:1.52rem; font-weight:680; margin-inline-end:10px; font-variant-numeric:tabular-nums; }
 .match-hold { font-size:.9rem; line-height:1.45; padding:10px 12px; border-radius:14px; background:var(--warning-bg); }
 .match-timeline { display:grid; gap:12px; list-style:none; padding:0; margin:0; }

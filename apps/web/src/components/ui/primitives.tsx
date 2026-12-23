@@ -41,12 +41,16 @@ export function Skeleton({lines = 3, block = false}: {lines?: number; block?: bo
 /** Approved Aries expressions used as empty-state art (static, decorative). */
 export type AriesMood = 'happy' | 'curious' | 'cheerful' | 'calm' | 'proud' | 'relieved';
 
-export function EmptyState({icon, art, title, children, action, tips}: {
-  icon?: IconType; art?: AriesMood; title: string; children?: ReactNode; action?: ReactNode; tips?: readonly string[];
+/**
+ * A screen or list with nothing to show (owner direction, 23 December): the fox in a mood that fits, a title, one
+ * line and at most one action, centred. `curious` looks for something, `happy` welcomes. `small` fits inside a card.
+ */
+export function EmptyState({art = 'curious', title, children, action, tips, small = false, live = false}: {
+  art?: 'happy' | 'curious'; title: string; children?: ReactNode; action?: ReactNode; tips?: readonly string[]; small?: boolean; live?: boolean;
 }) {
-  return <div className={'empty' + (art ? ' empty-hero' : '')}>
-    {art ? <span className="empty-art" aria-hidden="true"><img src={art === 'curious' ? '/fox/working.webp' : '/fox/welcome.webp'} alt="" width={120} height={120} decoding="async"/></span>
-      : icon && <span className="empty-icon"><Icon as={icon} size={22}/></span>}
+  const size = small ? 84 : 120;
+  return <div className={'empty' + (small ? ' empty-small' : '')} role={live ? 'status' : undefined}>
+    <span className="empty-art" aria-hidden="true"><img src={art === 'curious' ? '/fox/working.webp' : '/fox/welcome.webp'} alt="" width={size} height={size} decoding="async"/></span>
     <h3>{title}</h3>
     {children && <p>{children}</p>}
     {action}

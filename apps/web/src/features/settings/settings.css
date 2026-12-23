@@ -7,7 +7,7 @@
 :root[data-glass='on'] .full-screen .settings .back-header { grid-row: 1; grid-column: 1; align-self: start; background: transparent; isolation: isolate; }
 :root[data-glass='on'] .full-screen .settings .settings-scroll {
   grid-row: 1 / 3; grid-column: 1;
-  padding-block-start: calc(var(--top-h, 0px) + var(--space-3)); scroll-padding-block-start: calc(var(--top-h, 0px) + var(--space-3));
+  padding-block-start: calc(var(--top-h, 0px) + 16px); scroll-padding-block-start: calc(var(--top-h, 0px) + 16px);
 }
 .settings-scroll {
   display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-4);

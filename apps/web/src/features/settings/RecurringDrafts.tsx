@@ -1,7 +1,7 @@
 import {useEffect, useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../../components/ui/Dialog';
-import {ErrorState} from '../../components/ui/primitives';
+import {EmptyState, ErrorState} from '../../components/ui/primitives';
 import {isObject} from '../../lib/api';
 import {useWorkspaceData} from '../../lib/workspace';
 import {workspace} from '../../utils/supabase/client';
@@ -72,7 +72,7 @@ export function RecurringDraftHistory({user, onSignIn}: {user: User | null; onSi
     {runs.length ? <><p className="fine-print">Your 30 most recent recurring drafts are listed here. Review them in Invoices.</p>
       <ol className="timeline">{runs.map(run => <li key={run.draft_id}><span className="timeline-dot" aria-hidden="true"/>
         <span className="timeline-body"><strong>Recurring draft created</strong><small>{formatRunDate(run.generated_at, run.timezone)} · {run.timezone}</small>
-          <small>Scheduled for {formatRunDate(run.scheduled_at, run.timezone)}</small></span></li>)}</ol></> : <p>No recurring drafts have been created yet.</p>}
+          <small>Scheduled for {formatRunDate(run.scheduled_at, run.timezone)}</small></span></li>)}</ol></> : <EmptyState small title="No recurring drafts yet">Drafts your schedules create are listed here.</EmptyState>}
   </section>;
 }
 
@@ -203,7 +203,7 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
         {rule.last_generated_at && <p className="fine-print">Last draft created {formatRunDate(rule.last_generated_at, rule.timezone)}.</p>}
         <div className="button-row"><button type="button" className="button secondary" disabled={busy || (!rule.enabled && !completeEnabled)} onClick={() => void mutate(rule)}>{rule.enabled ? 'Pause' : 'Resume'}</button>
           <button type="button" className="button secondary" disabled={busy} onClick={() => setCancelRule(rule)}>Cancel schedule</button></div>
-      </li>)}</ul> : <p className="fine-print">No saved schedules yet.</p>}
+      </li>)}</ul> : <EmptyState small title="No saved schedules yet"/>}
       <p role="status" className="field-hint">{message}</p>
     </section>
     <Dialog open={cancelRule !== null} onClose={() => setCancelRule(null)} busy={busy} title="Cancel this schedule?" size="sm"

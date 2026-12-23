@@ -238,12 +238,12 @@
   :root[data-glass='on'] #root > .app-header { grid-column: 1; z-index: 3; }
   :root[data-glass='on'] #root > :is(.offline, .toasts) { position: relative; grid-column: 1; z-index: 4; }
   :root[data-glass='on'] #root:has(> .app-header) > main:not(.full-screen, .boot, [hidden]) {
-    --sticky-top: calc(var(--top-h, 0px) + 8px);
-    grid-row: 1 / 7; grid-column: 1; padding-top: var(--top-h, 0px);
-    scroll-padding-top: calc(var(--top-h, 0px) + 12px);
+    --sticky-top: calc(var(--top-h, 0px) + 16px);
+    grid-row: 1 / 7; grid-column: 1; /* A page at rest starts below the soft edge, so its title is always sharp. */
+    padding-top: calc(var(--top-h, 0px) + 16px); scroll-padding-top: calc(var(--top-h, 0px) + 16px);
   }
   .edge-blur { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
-  :root[data-glass='on'] .edge-blur { --reach: 24px; --towards: top; inset-block-end: calc(-1 * var(--reach)); }
+  :root[data-glass='on'] .edge-blur { --reach: 16px; --towards: top; inset-block-end: calc(-1 * var(--reach)); }
   :root[data-glass='on'] .bottom > .edge-blur { --reach: 40px; --towards: bottom; inset-block: calc(-1 * var(--reach)) 0; }
   /* --from and --to are measured from the side the page comes in on. */
   :root[data-glass='on'] .edge-blur i {
@@ -251,10 +251,10 @@
     position: absolute; inset: 0; -webkit-mask-image: var(--mask); mask-image: var(--mask);
     -webkit-backdrop-filter: blur(var(--blur)) saturate(1.15); backdrop-filter: blur(var(--blur)) saturate(1.15);
   }
-  .edge-blur i:nth-child(1) { --blur: 1.5px; --from: 0px; --to: 12px; }
-  .edge-blur i:nth-child(2) { --blur: 4px; --from: 7px; --to: 24px; }
-  .edge-blur i:nth-child(3) { --blur: 10px; --from: 18px; --to: 42px; }
-  .edge-blur i:nth-child(4) { --blur: 24px; --from: 34px; --to: 76px; }
+  .edge-blur i:nth-child(1) { --blur: 1.5px; --from: 0px; --to: 10px; }
+  .edge-blur i:nth-child(2) { --blur: 4px; --from: 5px; --to: 18px; }
+  .edge-blur i:nth-child(3) { --blur: 10px; --from: 13px; --to: 34px; }
+  .edge-blur i:nth-child(4) { --blur: 24px; --from: 28px; --to: 64px; }
   :root[data-glass='on'] .edge-blur::after {
     content: ''; position: absolute; inset: 0;
     background: linear-gradient(to var(--towards), transparent, var(--glass-veil) 84px);

@@ -65,7 +65,7 @@ test('pages blur gradually beneath the header and the bottom bar', async ({page}
   // Pages really run beneath the header, and still open clear of it.
   const main = await page.locator('main').evaluate(el => ({top: el.getBoundingClientRect().top, first: el.querySelector('h1')!.getBoundingClientRect().top}));
   expect(main.top).toBeLessThan(top.bar.top + 1);
-  expect(main.first).toBeGreaterThanOrEqual(top.bar.bottom - 1);
+  expect(main.first).toBeGreaterThanOrEqual(top.edge.bottom - 1);
 
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
   await expect.poll(async () => (await edges(page, '.bottom')).layers.map(layer => layer.blur)).toEqual([0, 0, 0, 0]);
