@@ -502,6 +502,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mailboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Mailboxes */
+        get: operations["listMailboxes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mailboxes/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect Password
+         * @description Sign in once to prove the app password works, then store it sealed. Sends nothing.
+         */
+        post: operations["connectPasswordMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mailboxes/{mailbox_id}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disconnect
+         * @description Delete the stored access. Doing it twice is fine.
+         */
+        post: operations["disconnectMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mailboxes/{provider}/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Authorize */
+        post: operations["authorizeMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mailboxes/{provider}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete */
+        post: operations["completeMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payment-portal/invoices/{invoice_id}/link": {
         parameters: {
             query?: never;
@@ -1000,6 +1091,11 @@ export interface components {
              * @default false
              */
             mail_connections_configured: boolean;
+            /**
+             * Mailboxes Configured
+             * @default false
+             */
+            mailboxes_configured: boolean;
             /**
              * Mode
              * @constant
@@ -1728,9 +1824,16 @@ export interface components {
         /** EmailDraft */
         EmailDraft: {
             draft: components["schemas"]["DraftContent"];
+            /**
+             * Mailbox Id
+             * @description The person's own connected mailbox to send from. Without one, Vayad sends it.
+             */
+            mailbox_id?: string | null;
         };
         /** EmailPreview */
         EmailPreview: {
+            /** Address */
+            address: string;
             /** Attachment */
             attachment: string;
             /**
@@ -1759,6 +1862,11 @@ export interface components {
         /** EmailRequest */
         EmailRequest: {
             draft: components["schemas"]["DraftContent"];
+            /**
+             * Mailbox Id
+             * @description The person's own connected mailbox to send from. Without one, Vayad sends it.
+             */
+            mailbox_id?: string | null;
             /**
              * Message
              * @default
@@ -2187,6 +2295,55 @@ export interface components {
              */
             id: "gmail" | "outlook";
         };
+        /** MailServer */
+        MailServer: {
+            /** Host */
+            host: string;
+            /** Port */
+            port: number;
+        };
+        /** MailboxOption */
+        MailboxOption: {
+            /** Available */
+            available: boolean;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "gmail" | "outlook" | "yahoo" | "icloud" | "other";
+        };
+        /** MailboxView */
+        MailboxView: {
+            /** Address */
+            address: string;
+            /**
+             * Connected At
+             * Format: date-time
+             */
+            connected_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "gmail" | "outlook" | "yahoo" | "icloud" | "other";
+            /**
+             * Ready
+             * @description False when the provider refused this access. The person has to connect it again.
+             */
+            ready: boolean;
+        };
+        /** Mailboxes */
+        Mailboxes: {
+            /** Items */
+            items: components["schemas"]["MailboxView"][];
+            /** Providers */
+            providers: components["schemas"]["MailboxOption"][];
+        };
         /** MarketReview */
         MarketReview: {
             /**
@@ -2300,6 +2457,23 @@ export interface components {
             primary: string;
             /** Secondary */
             secondary: string;
+        };
+        /** PasswordMailbox */
+        PasswordMailbox: {
+            /** Address */
+            address: string;
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "yahoo" | "icloud" | "other";
+            /** @description Only for another mailbox. Yahoo and iCloud have fixed servers. */
+            server?: components["schemas"]["MailServer"] | null;
         };
         /** PersonalCurrencySummary */
         PersonalCurrencySummary: {
@@ -3957,14 +4131,21 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description This message is being sent, or may already have been sent */
+            /** @description The chosen mailbox is no longer connected */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This message may already have been sent, or the mailbox has to be connected again */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Draft exceeds the upload limit */
+            /** @description Draft exceeds the upload limit, or the message is too large for the mailbox */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -3985,7 +4166,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The result is unknown; retrying the same message cannot send it twice */
+            /** @description The result is unknown; the same message is never sent twice */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -4032,6 +4213,20 @@ export interface operations {
             };
             /** @description Active premium subscription required */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The chosen mailbox is no longer connected */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The chosen mailbox has to be connected again */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4450,6 +4645,365 @@ export interface operations {
                 content?: never;
             };
             /** @description Mail connections are not set up on this deployment */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMailboxes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mailboxes"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A personal workspace is required, and Premium to connect */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The sign-in expired or was already used, or ten mailboxes are connected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid details, or the mailbox did not accept them */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ten tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The mail provider could not be reached or did not confirm */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mailboxes are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    connectPasswordMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordMailbox"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxView"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A personal workspace is required, and Premium to connect */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The sign-in expired or was already used, or ten mailboxes are connected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid details, or the mailbox did not accept them */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ten tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The mail provider could not be reached or did not confirm */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mailboxes are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    disconnectMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mailboxes"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A personal workspace is required, and Premium to connect */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The sign-in expired or was already used, or ten mailboxes are connected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid details, or the mailbox did not accept them */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ten tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The mail provider could not be reached or did not confirm */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mailboxes are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    authorizeMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "gmail" | "outlook";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAuthorization"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A personal workspace is required, and Premium to connect */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The sign-in expired or was already used, or ten mailboxes are connected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid details, or the mailbox did not accept them */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ten tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The mail provider could not be reached or did not confirm */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mailboxes are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    completeMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "gmail" | "outlook";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailCompletion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxView"];
+                };
+            };
+            /** @description Verified session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A personal workspace is required, and Premium to connect */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The sign-in expired or was already used, or ten mailboxes are connected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid details, or the mailbox did not accept them */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ten tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The mail provider could not be reached or did not confirm */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mailboxes are not available */
             503: {
                 headers: {
                     [name: string]: unknown;

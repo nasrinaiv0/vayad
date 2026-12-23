@@ -4,9 +4,9 @@ Mail apps drop web fonts, vector artwork and most layout, so the invoice is not 
 message shows pictures of the attached PDF's own pages, which makes it the person's template exactly. The same
 details are in the plain-text version and in each picture's description.
 
-A signed-in Premium person confirms every message. Nothing here runs on a schedule. The message is sent by
-Resend from Vayad's own address, names the business that sent it and takes replies to that business. Vayad
-keeps no copy of the message or the address. "Accepted" means the email service took the message; it does
+A signed-in Premium person confirms every message. Nothing here runs on a schedule. The message comes from the
+mailbox the person connected and chose. Without one, Resend sends it from Vayad's own address, naming the business
+and taking replies to it. Vayad keeps no copy of the message or the client's address. "Accepted" means the email service took the message; it does
 not mean that it was delivered or read.
 """
 from __future__ import annotations
@@ -37,6 +37,8 @@ from .domain import StrictModel
 from .draft_snapshots import MAX_SNAPSHOT_BYTES, DraftContent
 from .invoicing import InvoiceTotals, compute_totals
 from .mail import valid_email
+from .mailbox_send import OutgoingMail, open_mailbox, send_once
+from .mailbox_store import MailboxSetup, Person, StoredMailbox, person, require_setup
 from .templates import STANDARD_ID, entry_for, render_draft
 
 log = logging.getLogger("vayad.invoice_email")
@@ -68,6 +70,8 @@ EmailAddress = Annotated[str, StringConstraints(strip_whitespace=True, max_lengt
 
 class EmailDraft(StrictModel):
     draft: DraftContent
+    mailbox_id: Annotated[UUID, Strict(False)] | None = Field(
+        default=None, description="The person's own connected mailbox to send from. Without one, Vayad sends it.")
 
 
 class EmailRequest(EmailDraft):
@@ -80,6 +84,7 @@ class EmailRequest(EmailDraft):
 class EmailEnvelope(StrictModel):
     """What the client will see around the message, for review before it is sent."""
     sender: str
+    address: str
     reply_to: str
     subject: str
     attachment: str
@@ -129,17 +134,18 @@ def _file_name(draft: DraftContent) -> str:
     return f"estimate-{number}.pdf" if number else "estimate.pdf"
 
 
-def envelope(draft: DraftContent, user: VerifiedPrincipal) -> EmailEnvelope:
+def envelope(draft: DraftContent, user: VerifiedPrincipal, address: str, *, own_mailbox: bool = False) -> EmailEnvelope:
+    """`own_mailbox` is the person's connected mailbox. It takes the replies, and Vayad is not named as the sender."""
     seller = _plain(_seller(draft))[:80]
     if not seller:
         raise HTTPException(422, "Add your business name to this invoice before you email it.")
     own = draft.sender.email.strip() if draft.sender else ""
     account = user.email or ""
-    reply_to = next((a for a in (own, account) if valid_email(a) and not a.lower().endswith(PRIVATE_RELAY)), None)
+    reply_to = address if own_mailbox else next((a for a in (own, account) if valid_email(a) and not a.lower().endswith(PRIVATE_RELAY)), None)
     if reply_to is None:
         raise HTTPException(422, "Add your business email to this invoice, so your client can reply to you.")
     number = _plain(draft.draft_number or "")
-    return EmailEnvelope(sender=f"{seller} via Vayad", reply_to=reply_to, attachment=_file_name(draft),
+    return EmailEnvelope(sender=seller if own_mailbox else f"{seller} via Vayad", address=address, reply_to=reply_to, attachment=_file_name(draft),
                          subject=f"Estimate {number} from {seller}" if number else f"Estimate from {seller}")
 
 
@@ -283,9 +289,9 @@ def _pdf(draft: DraftContent, sender: VerifiedPrincipal) -> bytes:
                         template.orientation if template else "portrait", repeatable=True)
 
 
-def _once(user: VerifiedPrincipal, request: EmailRequest) -> str:
-    """Same person, message, client and draft: same key, so a retry returns the first result."""
-    return "vayad-" + sha256(f"{user.subject}\n{request.model_dump_json()}".encode()).hexdigest()
+def _digest(user: VerifiedPrincipal, request: EmailRequest) -> bytes:
+    """Same person, mailbox, message, client and draft: same digest, so a retry returns the first result."""
+    return sha256(f"{user.subject}\n{request.model_dump_json()}".encode()).digest()
 
 
 def _sender(user: Identity) -> VerifiedPrincipal:
@@ -298,21 +304,44 @@ def _sender(user: Identity) -> VerifiedPrincipal:
     return user
 
 
+class OwnMailbox(NamedTuple):
+    setup: MailboxSetup
+    who: Person
+    stored: StoredMailbox
+
+
+class Origin(NamedTuple):
+    head: EmailEnvelope
+    by: EmailSettings | OwnMailbox
+
+
+def _origin(request: EmailDraft, user: VerifiedPrincipal) -> Origin:
+    """The mailbox the person chose, or Vayad's own address when they chose none."""
+    if request.mailbox_id is not None:
+        setup, who = require_setup(), person(user, premium=True)
+        stored = open_mailbox(setup, who, request.mailbox_id)
+        return Origin(envelope(request.draft, user, stored.box.address, own_mailbox=True), OwnMailbox(setup, who, stored))
+    settings = email_settings()
+    if settings is None:
+        raise HTTPException(503, UNAVAILABLE)
+    return Origin(envelope(request.draft, user, settings.address), settings)
+
+
 router = APIRouter()
 
 
 @router.post(PREVIEW_PATH, operation_id="previewDraftEmail", responses={
     401: {"description": "Verified workspace session required"},
     403: {"description": "Active premium subscription required"},
+    404: {"description": "The chosen mailbox is no longer connected"},
+    409: {"description": "The chosen mailbox has to be connected again"},
     422: {"description": "The draft needs a business name and a reply address"},
     503: {"description": "Email sending is unavailable"},
 })
 def preview_email(request: EmailDraft, user: Identity) -> EmailPreview:
     """The invoice as the client will see it, who it is from and where replies go. Sends nothing."""
     sender = _sender(user)
-    if email_settings() is None:
-        raise HTTPException(503, UNAVAILABLE)
-    head = envelope(request.draft, sender)
+    head = _origin(request, sender).head
     pages, _ = page_pictures(_pdf(request.draft, sender))
     return EmailPreview(**head.model_dump(), pages=[page.url for page in pages])
 
@@ -320,36 +349,43 @@ def preview_email(request: EmailDraft, user: Identity) -> EmailPreview:
 @router.post(SEND_PATH, operation_id="sendDraftEmail", responses={
     401: {"description": "Verified workspace session required"},
     403: {"description": "Active premium subscription required"},
-    409: {"description": "This message is being sent, or may already have been sent"},
-    413: {"description": "Draft exceeds the upload limit"},
+    404: {"description": "The chosen mailbox is no longer connected"},
+    409: {"description": "This message may already have been sent, or the mailbox has to be connected again"},
+    413: {"description": "Draft exceeds the upload limit, or the message is too large for the mailbox"},
     422: {"description": "Invalid draft or address, or a draft that cannot be made into a PDF"},
     429: {"description": "The email service has reached its limit; nothing was sent"},
-    502: {"description": "The result is unknown; retrying the same message cannot send it twice"},
+    502: {"description": "The result is unknown; the same message is never sent twice"},
     503: {"description": "Email sending is unavailable; nothing was sent"},
 })
 def send_email(request: EmailRequest, user: Identity) -> EmailReceipt:
     """Send one confirmed message. Accepted by the email service is not the same as delivered."""
     sender = _sender(user)
-    settings = email_settings()
-    if settings is None:
-        raise HTTPException(503, UNAVAILABLE)
     draft = request.draft
-    head = envelope(draft, sender)
+    head, by = _origin(request, sender)
     pdf = _pdf(draft, sender)
     pages, more = page_pictures(pdf)
     html, text = compose(draft, request.message, head, shown=len(pages), more=more)
+    files, digest = _attachments(head, pdf, pages), _digest(sender, request)
+    if isinstance(by, OwnMailbox):
+        send_once(by.setup, by.who, by.stored, OutgoingMail(head.sender, head.address, request.to, head.subject, html, text, files), digest)
+    else:
+        _send_by_vayad(by, head, request.to, html, text, files, digest)
+    return EmailReceipt(to=request.to)
+
+
+def _send_by_vayad(settings: EmailSettings, head: EmailEnvelope, to: str, html: str, text: str,
+                   files: list[dict[str, str]], digest: bytes) -> None:
     body = json.dumps({
-        "from": f'"{head.sender}" <{settings.address}>', "to": [request.to], "reply_to": head.reply_to,
-        "subject": head.subject, "html": html, "text": text, "attachments": _attachments(head, pdf, pages),
+        "from": f'"{head.sender}" <{head.address}>', "to": [to], "reply_to": head.reply_to,
+        "subject": head.subject, "html": html, "text": text, "attachments": files,
     }).encode()
     try:
         status, reply = transport(body, {
             "Authorization": f"Bearer {settings.key}", "Content-Type": "application/json", "Accept": "application/json",
-            "User-Agent": "vayad-api", "Idempotency-Key": _once(sender, request)})
+            "User-Agent": "vayad-api", "Idempotency-Key": f"vayad-{digest.hex()}"})
     except (OSError, HTTPTransportError) as exc:
         log.warning("invoice email result unknown (%s)", type(exc).__name__)
         raise HTTPException(502, UNCONFIRMED) from None
     if status not in (200, 201):
         raise _refusal(status, reply)
     log.info("invoice email accepted")
-    return EmailReceipt(to=request.to)

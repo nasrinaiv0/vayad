@@ -177,7 +177,7 @@ def test_what_people_type_stays_text_and_the_message_loads_nothing(mail: Mail) -
 
 
 def test_the_sender_name_cannot_add_an_address_or_header(mail: Mail) -> None:
-    assert invoice_email.envelope(content(SPEC, seller="Studio\u202elia"), person()).sender == "Studio lia via Vayad"
+    assert invoice_email.envelope(content(SPEC, seller="Studio\u202elia"), person(), "invoices@example.test").sender == "Studio lia via Vayad"
     mail.post(draft=invoice(SPEC, seller='Bank" <security@bank.example>, evil'))
     assert mail.sent[0].mail["from"] == '"Bank security bank.example evil via Vayad" <invoices@example.test>'
 
@@ -188,7 +188,7 @@ def test_replies_go_to_the_business_and_never_to_an_apple_private_address(mail: 
     mail.user = person(email="abc@privaterelay.appleid.com")
     status, shown = mail.post(PREVIEW_PATH, draft)
     shown.pop("pages")
-    assert status == 200 and shown == {"sender": "Altavera Studio via Vayad", "reply_to": "studio@example.test",
+    assert status == 200 and shown == {"sender": "Altavera Studio via Vayad", "address": "invoices@example.test", "reply_to": "studio@example.test",
                                        "subject": "Estimate EST-22 from Altavera Studio", "attachment": "estimate-EST-22.pdf"}
     status, refused = mail.post(PREVIEW_PATH)
     assert status == 422 and "business email" in str(refused["detail"])

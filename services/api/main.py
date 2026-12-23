@@ -44,6 +44,8 @@ from .invoice_email import router as invoice_email_router
 from .invoicing import InvoiceDraftInput, InvoiceTotals, TotalsError, compute_totals
 from .mail_connections import configured_providers
 from .mail_connections import router as mail_connections_router
+from .mailboxes import mailboxes_configured
+from .mailboxes import router as mailboxes_router
 from .payment_portal import configured as portal_configured
 from .payment_portal import router as payment_portal_router
 from .personal_drafts import (
@@ -293,6 +295,8 @@ class Capabilities(StrictModel):
     ai_backgrounds_configured: bool = False
     # A signed-in Premium account can email a draft to a client. Never automatic: each send is confirmed.
     invoice_email_configured: bool = False
+    # A person can connect their own mailbox and email a draft from it, with or without the setting above.
+    mailboxes_configured: bool = False
 
 
 class SettingsProvider(StrictModel):
@@ -354,6 +358,7 @@ def _deployment_capabilities(request: Request) -> Capabilities:
                         ai_designs_configured=setup.designs and switches.designs,
                         ai_backgrounds_configured=setup.backgrounds and switches.backgrounds,
                         invoice_email_configured=verified_identity and invoice_email_configured(),
+                        mailboxes_configured=verified_identity and mailboxes_configured(),
                         premium_designs=_premium(request))
 
 
@@ -426,3 +431,4 @@ app.include_router(personal_drafts_router)
 app.include_router(apple_deletion_router)
 app.include_router(payment_portal_router)
 app.include_router(mail_connections_router)
+app.include_router(mailboxes_router)

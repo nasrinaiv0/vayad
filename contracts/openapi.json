@@ -519,6 +519,11 @@
             "title": "Mail Connections Configured",
             "type": "boolean"
           },
+          "mailboxes_configured": {
+            "default": false,
+            "title": "Mailboxes Configured",
+            "type": "boolean"
+          },
           "mode": {
             "const": "draft-only",
             "title": "Mode",
@@ -2489,6 +2494,19 @@
         "properties": {
           "draft": {
             "$ref": "#/components/schemas/DraftContent"
+          },
+          "mailbox_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's own connected mailbox to send from. Without one, Vayad sends it.",
+            "title": "Mailbox Id"
           }
         },
         "required": [
@@ -2500,6 +2518,10 @@
       "EmailPreview": {
         "additionalProperties": false,
         "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
           "attachment": {
             "title": "Attachment",
             "type": "string"
@@ -2527,6 +2549,7 @@
         },
         "required": [
           "sender",
+          "address",
           "reply_to",
           "subject",
           "attachment",
@@ -2560,6 +2583,19 @@
         "properties": {
           "draft": {
             "$ref": "#/components/schemas/DraftContent"
+          },
+          "mailbox_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's own connected mailbox to send from. Without one, Vayad sends it.",
+            "title": "Mailbox Id"
           },
           "message": {
             "default": "",
@@ -3634,6 +3670,121 @@
         "title": "MailProviderStatus",
         "type": "object"
       },
+      "MailServer": {
+        "additionalProperties": false,
+        "properties": {
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "host",
+          "port"
+        ],
+        "title": "MailServer",
+        "type": "object"
+      },
+      "MailboxOption": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "gmail",
+              "outlook",
+              "yahoo",
+              "icloud",
+              "other"
+            ],
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "available"
+        ],
+        "title": "MailboxOption",
+        "type": "object"
+      },
+      "MailboxView": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "maxLength": 254,
+            "title": "Address",
+            "type": "string"
+          },
+          "connected_at": {
+            "format": "date-time",
+            "title": "Connected At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "gmail",
+              "outlook",
+              "yahoo",
+              "icloud",
+              "other"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "ready": {
+            "description": "False when the provider refused this access. The person has to connect it again.",
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "address",
+          "ready",
+          "connected_at"
+        ],
+        "title": "MailboxView",
+        "type": "object"
+      },
+      "Mailboxes": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MailboxView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/MailboxOption"
+            },
+            "title": "Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers",
+          "items"
+        ],
+        "title": "Mailboxes",
+        "type": "object"
+      },
       "MarketReview": {
         "additionalProperties": false,
         "properties": {
@@ -3931,6 +4082,49 @@
           "metal_light"
         ],
         "title": "Palette",
+        "type": "object"
+      },
+      "PasswordMailbox": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "maxLength": 254,
+            "title": "Address",
+            "type": "string"
+          },
+          "password": {
+            "format": "password",
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "provider": {
+            "enum": [
+              "yahoo",
+              "icloud",
+              "other"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "server": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailServer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for another mailbox. Yahoo and iCloud have fixed servers."
+          }
+        },
+        "required": [
+          "provider",
+          "address",
+          "password"
+        ],
+        "title": "PasswordMailbox",
         "type": "object"
       },
       "PersonalCurrencySummary": {
@@ -6449,11 +6643,14 @@
           "403": {
             "description": "Active premium subscription required"
           },
+          "404": {
+            "description": "The chosen mailbox is no longer connected"
+          },
           "409": {
-            "description": "This message is being sent, or may already have been sent"
+            "description": "This message may already have been sent, or the mailbox has to be connected again"
           },
           "413": {
-            "description": "Draft exceeds the upload limit"
+            "description": "Draft exceeds the upload limit, or the message is too large for the mailbox"
           },
           "422": {
             "description": "Invalid draft or address, or a draft that cannot be made into a PDF"
@@ -6462,7 +6659,7 @@
             "description": "The email service has reached its limit; nothing was sent"
           },
           "502": {
-            "description": "The result is unknown; retrying the same message cannot send it twice"
+            "description": "The result is unknown; the same message is never sent twice"
           },
           "503": {
             "description": "Email sending is unavailable; nothing was sent"
@@ -6501,6 +6698,12 @@
           },
           "403": {
             "description": "Active premium subscription required"
+          },
+          "404": {
+            "description": "The chosen mailbox is no longer connected"
+          },
+          "409": {
+            "description": "The chosen mailbox has to be connected again"
           },
           "422": {
             "description": "The draft needs a business name and a reply address"
@@ -6874,6 +7077,265 @@
           }
         },
         "summary": "Complete Mail Connection"
+      }
+    },
+    "/api/v1/mailboxes": {
+      "get": {
+        "operationId": "listMailboxes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mailboxes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to connect"
+          },
+          "409": {
+            "description": "The sign-in expired or was already used, or ten mailboxes are connected"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached or did not confirm"
+          },
+          "503": {
+            "description": "Mailboxes are not available"
+          }
+        },
+        "summary": "List Mailboxes"
+      }
+    },
+    "/api/v1/mailboxes/password": {
+      "post": {
+        "description": "Sign in once to prove the app password works, then store it sealed. Sends nothing.",
+        "operationId": "connectPasswordMailbox",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordMailbox"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to connect"
+          },
+          "409": {
+            "description": "The sign-in expired or was already used, or ten mailboxes are connected"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached or did not confirm"
+          },
+          "503": {
+            "description": "Mailboxes are not available"
+          }
+        },
+        "summary": "Connect Password"
+      }
+    },
+    "/api/v1/mailboxes/{mailbox_id}/disconnect": {
+      "post": {
+        "description": "Delete the stored access. Doing it twice is fine.",
+        "operationId": "disconnectMailbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mailbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mailbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mailboxes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to connect"
+          },
+          "409": {
+            "description": "The sign-in expired or was already used, or ten mailboxes are connected"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached or did not confirm"
+          },
+          "503": {
+            "description": "Mailboxes are not available"
+          }
+        },
+        "summary": "Disconnect"
+      }
+    },
+    "/api/v1/mailboxes/{provider}/authorize": {
+      "post": {
+        "operationId": "authorizeMailbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gmail",
+                "outlook"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailAuthorization"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to connect"
+          },
+          "409": {
+            "description": "The sign-in expired or was already used, or ten mailboxes are connected"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached or did not confirm"
+          },
+          "503": {
+            "description": "Mailboxes are not available"
+          }
+        },
+        "summary": "Authorize"
+      }
+    },
+    "/api/v1/mailboxes/{provider}/complete": {
+      "post": {
+        "operationId": "completeMailbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gmail",
+                "outlook"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailCompletion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to connect"
+          },
+          "409": {
+            "description": "The sign-in expired or was already used, or ten mailboxes are connected"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached or did not confirm"
+          },
+          "503": {
+            "description": "Mailboxes are not available"
+          }
+        },
+        "summary": "Complete"
       }
     },
     "/api/v1/payment-portal/invoices/{invoice_id}/link": {

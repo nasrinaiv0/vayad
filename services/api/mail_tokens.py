@@ -26,6 +26,10 @@ class TokenExchangeError(RuntimeError):
     """A safe diagnostic which never contains a provider response or OAuth credential."""
 
 
+class AuthorizationEnded(TokenExchangeError):
+    """The provider answered that this access is over. The person has to connect again."""
+
+
 class ProviderTokens(BaseModel):
     model_config = ConfigDict(strict=True, extra="ignore")
 
@@ -90,6 +94,8 @@ def _exchange(
         )
     except OSError:
         raise TokenExchangeError("Mail authorization response was unavailable") from None
+    if status == 400:  # OAuth's "invalid_grant"; a wrong client secret answers 401
+        raise AuthorizationEnded("Mail provider did not confirm authorization")
     if status != 200 or len(payload) > MAX_TOKEN_RESPONSE_BYTES:
         raise TokenExchangeError("Mail provider did not confirm authorization")
     try:

@@ -1,0 +1,221 @@
+"""Send one confirmed email from a person's own mailbox, at most once.
+
+Mail providers cannot recognize a repeated message, so each email is claimed in the database first. A result that
+is not certain keeps its claim, and the person is asked to look before sending again.
+"""
+import base64
+import json
+from collections.abc import Callable
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from email.headerregistry import Address
+from email.message import EmailMessage
+from email.policy import SMTP
+from email.utils import format_datetime
+from enum import Enum
+from http.client import HTTPException as HTTPTransportError
+from http.client import HTTPSConnection
+from ssl import create_default_context
+from uuid import UUID
+
+from fastapi import HTTPException
+
+from .mail import MailCredentialUnavailable, OutlookAdapter, Transport
+from .mail_tokens import AuthorizationEnded, MailTokens, TokenExchangeError, refresh_mail_tokens
+from .mailbox_smtp import SignInRefused, Unreachable, deliver
+from .mailbox_store import MailboxSetup, Person, StoredMailbox, log, mailbox_database
+from .mailbox_vault import Access, OAuthAccess, PasswordAccess
+from .provider_http import ProviderHttpTransport
+
+GMAIL_HOST, GMAIL_PATH = "gmail.googleapis.com", "/upload/gmail/v1/users/me/messages/send?uploadType=media"
+GRAPH_HOST, GRAPH_PATH = "graph.microsoft.com", "/v1.0/me/sendMail"
+GMAIL_URL, GRAPH_URL = f"https://{GMAIL_HOST}{GMAIL_PATH}", OutlookAdapter.endpoint
+ENDPOINTS = {GMAIL_URL: (GMAIL_HOST, GMAIL_PATH), GRAPH_URL: (GRAPH_HOST, GRAPH_PATH)}
+GRAPH_LIMIT = 3_900_000  # Microsoft refuses requests over about 4 MB
+TIMEOUT_S = 15.0
+EARLY = timedelta(minutes=2)  # renew before the access can run out during a send
+
+
+@dataclass(frozen=True)
+class OutgoingMail:
+    sender: str
+    address: str
+    to: str
+    subject: str
+    html: str
+    text: str
+    attachments: list[dict[str, str]]  # filename, content (base64), content_type and, for a page, content_id
+
+    def mime(self, digest: bytes) -> bytes:
+        # Plain ASCII with CRLF lines, so no server on the way has to rewrite it.
+        message = EmailMessage(policy=SMTP.clone(cte_type="7bit"))
+        message["From"] = Address(self.sender, addr_spec=self.address)
+        message["To"] = Address(addr_spec=self.to)
+        message["Subject"] = self.subject
+        message["Date"] = format_datetime(datetime.now(UTC))
+        message["Message-ID"] = f"<{digest.hex()[:40]}@{self.address.rpartition('@')[2]}>"
+        message.set_content(self.text)
+        message.add_alternative(self.html, subtype="html")
+        html = message.get_body(("html",))
+        assert isinstance(html, EmailMessage)
+        for file in self.attachments:
+            main, _, sub = file["content_type"].partition("/")
+            data = base64.b64decode(file["content"])
+            if "content_id" in file:
+                html.add_related(data, main, sub, cid=f"<{file['content_id']}>", disposition="inline", filename=file["filename"])
+        for file in self.attachments:
+            if "content_id" not in file:
+                main, _, sub = file["content_type"].partition("/")
+                message.add_attachment(base64.b64decode(file["content"]), main, sub, filename=file["filename"])
+        return message.as_bytes()
+
+    def graph(self) -> bytes:
+        return json.dumps({"message": {
+            "subject": self.subject, "body": {"contentType": "HTML", "content": self.html},
+            "toRecipients": [{"emailAddress": {"address": self.to}}],
+            "attachments": [{
+                "@odata.type": "#microsoft.graph.fileAttachment", "name": file["filename"], "contentType": file["content_type"],
+                "contentBytes": file["content"], "isInline": "content_id" in file,
+                **({"contentId": file["content_id"]} if "content_id" in file else {}),
+            } for file in self.attachments],
+        }, "saveToSentItems": True}).encode()
+
+
+def _post(url: str, body: bytes, headers: dict[str, str]) -> int:
+    """One HTTPS request to a fixed address. It never follows a redirect, and only the status is kept."""
+    if url not in ENDPOINTS:
+        raise ValueError("Not a mail provider address")
+    host, path = ENDPOINTS[url]
+    with closing(HTTPSConnection(host, timeout=TIMEOUT_S, context=create_default_context())) as connection:
+        try:
+            connection.connect()
+        except OSError:
+            raise Unreachable("connection") from None
+        connection.request("POST", path, body=body, headers=headers)
+        with connection.getresponse() as response:
+            return response.status
+
+
+post: Callable[[str, bytes, dict[str, str]], int] = _post
+token_transport: Transport = ProviderHttpTransport()
+
+
+class Result(Enum):
+    ACCEPTED = 200, ""
+    UNKNOWN = 502, ("We couldn't confirm that the email was sent. Check your Sent folder, or ask your client, "
+                    "before you send it again.")
+    REPEATED = 409, ("This email may already have been sent. Check your Sent folder, or ask your client, "
+                     "before you send it again.")
+    RECONNECT = 409, "Connect {address} again in Settings. Nothing was sent."
+    REFUSED = 422, "Your mailbox didn't accept this message. Check the client's address. Nothing was sent."
+    TOO_LARGE = 413, ("This invoice is too large to send from Outlook. Nothing was sent. Use a lighter background "
+                      "or another mailbox.")
+    UNAVAILABLE = 503, "Your mailbox can't send right now. Nothing was sent. Try again later."
+
+    def error(self, address: str) -> HTTPException:
+        status, words = self.value
+        return HTTPException(status, words.format(address=address))
+
+
+def _http_result(url: str, token: str, body: bytes, kind: str, success: int) -> Result:
+    try:
+        status = post(url, body, {"Authorization": f"Bearer {token}", "Content-Type": kind, "Accept": "application/json",
+                                  "User-Agent": "vayad-api"})
+    except Unreachable:
+        return Result.UNAVAILABLE
+    except (OSError, HTTPTransportError) as error:
+        log.warning("mailbox result unknown (%s)", type(error).__name__)
+        return Result.UNKNOWN
+    if status == success:
+        return Result.ACCEPTED
+    log.warning("mailbox answered HTTP %d", status)
+    if status < 400 or status == 408 or status >= 500:
+        return Result.UNKNOWN
+    return {400: Result.REFUSED, 401: Result.RECONNECT, 413: Result.TOO_LARGE, 422: Result.REFUSED}.get(status, Result.UNAVAILABLE)
+
+
+def _smtp_result(access: PasswordAccess, mail: OutgoingMail, digest: bytes) -> Result:
+    try:
+        outcome = deliver(access, mail.address, mail.to, mail.mime(digest))
+    except SignInRefused:
+        return Result.RECONNECT
+    except Unreachable:
+        return Result.UNAVAILABLE
+    return {"accepted": Result.ACCEPTED, "refused": Result.REFUSED, "unknown": Result.UNKNOWN}[outcome]
+
+
+def _renew(setup: MailboxSetup, who: Person, stored: StoredMailbox, access: OAuthAccess, now: datetime) -> OAuthAccess:
+    provider = stored.box.provider
+    if provider not in ("gmail", "outlook") or provider not in setup.clients:
+        raise TokenExchangeError("Mail provider configuration is unavailable")
+    cfg, secret = setup.clients[provider]
+    previous = MailTokens(provider, access.access, access.refresh, access.expires_at, frozenset(access.scopes))
+    tokens = refresh_mail_tokens(cfg, token_transport, client_secret=secret, previous=previous, now=now)
+    renewed = OAuthAccess(access=tokens.access, refresh=tokens.refresh, expires_at=tokens.expires_at, scopes=sorted(tokens.scopes))
+    with mailbox_database(setup, who) as store:
+        store.renew(stored, renewed)
+    return renewed
+
+
+def _deliver(setup: MailboxSetup, who: Person, stored: StoredMailbox, access: Access, mail: OutgoingMail, digest: bytes) -> Result:
+    if isinstance(access, PasswordAccess):
+        return _smtp_result(access, mail, digest)
+    outlook = mail.graph() if stored.box.provider == "outlook" else None
+    if outlook is not None and len(outlook) > GRAPH_LIMIT:
+        return Result.TOO_LARGE
+    now = datetime.now(UTC)
+    if access.expires_at <= now + EARLY:
+        try:
+            access = _renew(setup, who, stored, access, now)
+        except AuthorizationEnded:
+            return Result.RECONNECT
+        except TokenExchangeError as error:
+            log.warning("mailbox access was not renewed (%s)", error)
+            return Result.UNAVAILABLE
+    if outlook is not None:
+        return _http_result(GRAPH_URL, access.access, outlook, "application/json", 202)
+    return _http_result(GMAIL_URL, access.access, mail.mime(digest), "message/rfc822", 200)
+
+
+def open_mailbox(setup: MailboxSetup, who: Person, mailbox: UUID) -> StoredMailbox:
+    with mailbox_database(setup, who) as store:
+        stored = store.read(mailbox)
+    if stored is None:
+        raise HTTPException(404, "That mailbox is no longer connected. Choose another one.")
+    if stored.refused:
+        raise Result.RECONNECT.error(stored.box.address)
+    return stored
+
+
+def send_once(setup: MailboxSetup, who: Person, stored: StoredMailbox, mail: OutgoingMail, digest: bytes) -> None:
+    """Return only when the mailbox took the message, now or on an earlier try of the same email."""
+    address = stored.box.address
+    access: Access | None = None
+    with mailbox_database(setup, who) as store:
+        earlier = store.claim(digest)
+        if earlier == "new":
+            try:
+                access = store.open(stored)
+            except MailCredentialUnavailable:
+                log.warning("mailbox access could not be opened")
+    if earlier == "accepted":
+        return
+    if earlier != "new":
+        raise Result.REPEATED.error(address)
+    # A failure to renew in the database is not a send, so its claim is released like any other.
+    try:
+        result = Result.RECONNECT if access is None else _deliver(setup, who, stored, access, mail, digest)
+    except HTTPException:
+        result = Result.UNAVAILABLE
+    if result is not Result.UNKNOWN:
+        try:
+            with mailbox_database(setup, who) as store:
+                store.settle(digest, accepted=result is Result.ACCEPTED)
+                if result is Result.RECONNECT:
+                    store.flag(stored.box.mailbox)
+        except HTTPException:
+            log.warning("mailbox result was not stored (%s)", result.name)
+    if result is not Result.ACCEPTED:
+        raise result.error(address)
+    log.info("mailbox accepted an invoice email")
