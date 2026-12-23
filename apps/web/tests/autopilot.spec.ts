@@ -58,7 +58,7 @@ test('automation studio previews the 3-days-before schedule and dry-runs safely'
   await preview.getByLabel('Issue date').fill('2027-01-06');
   await preview.getByLabel('Due date').fill('2027-01-20');
   await expect(preview.getByText('Send invoice')).toBeVisible();
-  await expect(preview).toContainText('Sun 17 Jan, 09:00 local');
+  await expect(preview).toContainText(/17 JanSend invoice3 days before dueSun 09:00/);
   await expect(preview).toContainText('2027-01-17 01:00 UTC');
   const dryRun = page.locator('section[aria-labelledby="sim-title"]');
   await dryRun.getByRole('radio', {name: 'Paid', exact: true}).click();

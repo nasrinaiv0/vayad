@@ -37,6 +37,10 @@ TIMEOUT_S = 15.0
 EARLY = timedelta(minutes=2)  # renew before the access can run out during a send
 
 
+def message_id(digest: bytes, address: str) -> str:
+    return f"<{digest.hex()[:40]}@{address.rpartition('@')[2]}>"
+
+
 @dataclass(frozen=True)
 class OutgoingMail:
     sender: str
@@ -54,7 +58,7 @@ class OutgoingMail:
         message["To"] = Address(addr_spec=self.to)
         message["Subject"] = self.subject
         message["Date"] = format_datetime(datetime.now(UTC))
-        message["Message-ID"] = f"<{digest.hex()[:40]}@{self.address.rpartition('@')[2]}>"
+        message["Message-ID"] = message_id(digest, self.address)
         message.set_content(self.text)
         message.add_alternative(self.html, subtype="html")
         html = message.get_body(("html",))

@@ -39,6 +39,9 @@ from .designs import AiSwitches, ai_designs_configured, ai_switches
 from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
 from .draft_snapshots import MAX_SNAPSHOT_BYTES
+from .follow_ups import PATH as FOLLOW_UPS_PATH
+from .follow_ups import follow_up_setup
+from .follow_ups import router as follow_ups_router
 from .group_workflow import group_configured_database_url
 from .group_workflow import router as group_workflow_router
 from .invoice_email import EMAIL_PATHS, MAX_EMAIL_REQUEST_BYTES, invoice_email_configured
@@ -147,7 +150,7 @@ class BoundedRequests:
             await JSONResponse({"detail": "JSON required"}, 415)(scope, receive, send)
             return
         path = scope["path"]
-        limit = (MAX_EMAIL_REQUEST_BYTES if path in EMAIL_PATHS else
+        limit = (MAX_EMAIL_REQUEST_BYTES if path in EMAIL_PATHS or path == FOLLOW_UPS_PATH else
                  MAX_CLIENT_REQUEST_BYTES if path.startswith(f"{CLIENTS_PATH}/") else
                  MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
                  or DRAFT_PDF_PATH.fullmatch(path) else 16_384)
@@ -301,6 +304,8 @@ class Capabilities(StrictModel):
     invoice_email_configured: bool = False
     # A person can connect their own mailbox and email a draft from it, with or without the setting above.
     mailboxes_configured: bool = False
+    # A person can accept reading for a connected mailbox and have Vayad send approved reminders from it.
+    follow_ups_configured: bool = False
 
 
 class SettingsProvider(StrictModel):
@@ -363,6 +368,7 @@ def _deployment_capabilities(request: Request) -> Capabilities:
                         ai_backgrounds_configured=setup.backgrounds and switches.backgrounds,
                         invoice_email_configured=verified_identity and invoice_email_configured(),
                         mailboxes_configured=verified_identity and mailboxes_configured(),
+                        follow_ups_configured=verified_identity and follow_up_setup() is not None,
                         premium_designs=_premium(request))
 
 
@@ -436,3 +442,4 @@ app.include_router(apple_deletion_router)
 app.include_router(payment_portal_router)
 app.include_router(mail_connections_router)
 app.include_router(mailboxes_router)
+app.include_router(follow_ups_router)

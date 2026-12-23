@@ -17,10 +17,11 @@ from pydantic import AfterValidator, Field, SecretStr, StringConstraints, model_
 
 from .auth import Identity
 from .domain import StrictModel
+from .follow_ups import require_current, require_follow_ups
 from .mail import OAuthProviderConfig, Provider, Transport, oauth_authorization_url, valid_email
 from .mail_connections import MailAuthorization, MailCompletion, ProviderId
 from .mail_identity import connected_mailbox
-from .mail_tokens import TokenExchangeError, exchange_mail_code
+from .mail_tokens import TokenExchangeError, can_read, exchange_mail_code, with_reading
 from .mailbox_smtp import MailServer, SignInRefused, Unreachable, check
 from .mailbox_store import (
     OFF,
@@ -90,6 +91,11 @@ class PasswordMailbox(StrictModel):
         return PasswordAccess(host=server.host, port=server.port, username=self.address, password=password)
 
 
+class MailboxSignIn(StrictModel):
+    follow_ups: Annotated[str, StringConstraints(max_length=32)] | None = Field(
+        default=None, description="The version of the follow-up page the person agreed to, to ask for reading as well.")
+
+
 class MailboxOption(StrictModel):
     id: MailboxProvider
     available: bool
@@ -152,14 +158,21 @@ def connect_password(request: PasswordMailbox, user: Identity) -> MailboxView:
 
 
 @router.post("/{provider}/authorize", operation_id="authorizeMailbox", responses=ERRORS)
-def authorize(provider: ProviderId, user: Identity) -> MailAuthorization:
+def authorize(provider: ProviderId, user: Identity, request: MailboxSignIn | None = None) -> MailAuthorization:
+    """Asks only to send. It also asks to read when the person agreed to the current follow-up page."""
     who, setup = person(user, premium=True), require_setup()
     cfg, _ = _client(setup, provider)
+    reading = request.follow_ups if request else None
+    if reading is not None:
+        require_follow_ups(provider)
+        require_current(reading)
     state = secrets.token_urlsafe(32)
     digest, verifier = _bound(setup, cfg, who, state)
     with mailbox_database(setup, who) as store:
         store.begin_oauth(provider, digest)
-    return MailAuthorization(authorization_url=oauth_authorization_url(cfg, state=state, verifier=verifier))
+        if reading is not None:
+            store.ask_reading(digest, reading)
+    return MailAuthorization(authorization_url=oauth_authorization_url(cfg if reading is None else with_reading(cfg), state=state, verifier=verifier))
 
 
 @router.post("/{provider}/complete", operation_id="completeMailbox", responses=ERRORS)
@@ -168,19 +181,23 @@ def complete(provider: ProviderId, completion: MailCompletion, user: Identity) -
     cfg, secret = _client(setup, provider)
     digest, verifier = _bound(setup, cfg, who, completion.state)
     with mailbox_database(setup, who) as store:
+        reading = store.asked_reading(digest)
         started = store.finish_oauth(provider, digest)  # used up before the code is exchanged
     if not started:
         raise HTTPException(409, "This sign-in expired. Start again.")
     now = datetime.now(UTC)
     try:
-        tokens = exchange_mail_code(cfg, transport, client_secret=secret, code=completion.code, verifier=verifier, now=now)
+        tokens = exchange_mail_code(cfg if reading is None else with_reading(cfg), transport, client_secret=secret, code=completion.code, verifier=verifier, now=now)
         address = connected_mailbox(cfg, tokens.identity_token, now=now)
     except TokenExchangeError as error:
         log.warning("mailbox sign-in was not confirmed (%s)", error)
         raise HTTPException(502, f"{NAMES[provider]} didn't confirm the connection. Start again.") from None
     access = OAuthAccess(access=tokens.access, refresh=tokens.refresh, expires_at=tokens.expires_at, scopes=sorted(tokens.scopes))
     with mailbox_database(setup, who) as store:
-        return store.save(uuid4(), provider, address, access)
+        saved = store.save(uuid4(), provider, address, access)
+        # A person can untick reading on the provider's page. The mailbox then only sends.
+        agreed = store.accept_reading(saved.id, reading) if reading is not None and can_read(tokens.scopes) else None
+        return agreed or saved
 
 
 @router.post("/{mailbox_id}/disconnect", operation_id="disconnectMailbox", responses=ERRORS)

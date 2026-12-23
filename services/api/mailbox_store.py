@@ -99,28 +99,28 @@ class MailboxStore:
     def __init__(self, db: psycopg.Connection[tuple[object, ...]], who: Person, setup: MailboxSetup) -> None:
         self._db, self._who, self._setup = db, who, setup
 
-    def _call(self, sql: str, *args: object) -> Any:
+    def call(self, sql: str, *args: object) -> Any:
         row = self._db.execute(sql, (*self._who, *args)).fetchone()
         if row is None:
             raise psycopg.DatabaseError("Missing mailbox answer")
         return row[0]
 
     def begin_oauth(self, provider: Provider, digest: bytes) -> None:
-        self._call("select vayad_private.begin_mailbox_oauth(%s,%s,%s,%s,%s)", provider, digest)
+        self.call("select vayad_private.begin_mailbox_oauth(%s,%s,%s,%s,%s)", provider, digest)
 
     def finish_oauth(self, provider: Provider, digest: bytes) -> bool:
-        return self._call("select vayad_private.complete_mailbox_oauth(%s,%s,%s,%s,%s)", provider, digest) is True
+        return self.call("select vayad_private.complete_mailbox_oauth(%s,%s,%s,%s,%s)", provider, digest) is True
 
     def may_try(self) -> bool:
-        return self._call("select vayad_private.begin_mailbox_check(%s,%s,%s)") is True
+        return self.call("select vayad_private.begin_mailbox_check(%s,%s,%s)") is True
 
     def save(self, mailbox: UUID, provider: MailboxProvider, address: str, access: Access) -> MailboxView:
         envelope = seal(self._setup.keys, MailboxBinding(self._who.owner, mailbox, provider, address), access)
         return MailboxView.model_validate(
-            self._call("select vayad_private.save_mailbox(%s,%s,%s,%s,%s,%s,%s)", mailbox, provider, address, envelope))
+            self.call("select vayad_private.save_mailbox(%s,%s,%s,%s,%s,%s,%s)", mailbox, provider, address, envelope))
 
     def all(self) -> list[MailboxView]:
-        return _VIEWS.validate_python(self._call("select vayad_private.list_mailboxes(%s,%s,%s)"))
+        return _VIEWS.validate_python(self.call("select vayad_private.list_mailboxes(%s,%s,%s)"))
 
     def read(self, mailbox: UUID) -> StoredMailbox | None:
         row = self._db.execute("select provider, address, credential, refused from vayad_private.read_mailbox(%s,%s,%s,%s)",
@@ -134,22 +134,33 @@ class MailboxStore:
             raise psycopg.DatabaseError("Missing mailbox access")
         return StoredMailbox(MailboxBinding(self._who.owner, mailbox, view.provider, view.address), envelope, not view.ready)
 
-    def renew(self, stored: StoredMailbox, access: Access) -> None:
+    def renew(self, stored: StoredMailbox, access: Access) -> bool:
         """Another request may have renewed it first. Then this copy is only used once."""
-        self._call("select vayad_private.refresh_mailbox(%s,%s,%s,%s,%s,%s)", stored.box.mailbox, stored.envelope,
-                   seal(self._setup.keys, stored.box, access))
+        return self.call("select vayad_private.refresh_mailbox(%s,%s,%s,%s,%s,%s)", stored.box.mailbox, stored.envelope,
+                         seal(self._setup.keys, stored.box, access)) is True
 
     def open(self, stored: StoredMailbox) -> Access:
         return unseal(self._setup.keys, stored.box, stored.envelope)
+
+    def ask_reading(self, digest: bytes, version: str) -> None:
+        self.call("select vayad_private.ask_mailbox_reading(%s,%s,%s,%s,%s)", digest, version)
+
+    def asked_reading(self, digest: bytes) -> str | None:
+        asked = self.call("select vayad_private.asked_mailbox_reading(%s,%s,%s,%s)", digest)
+        return asked if isinstance(asked, str) else None
+
+    def accept_reading(self, mailbox: UUID, version: str) -> MailboxView | None:
+        saved = self.call("select vayad_private.accept_mailbox_reading(%s,%s,%s,%s,%s)", mailbox, version)
+        return None if saved is None else MailboxView.model_validate(saved)
 
     def flag(self, mailbox: UUID) -> None:
         self._db.execute("select vayad_private.flag_mailbox(%s,%s,%s,%s)", (*self._who, mailbox))
 
     def remove(self, mailbox: UUID) -> bool:
-        return self._call("select vayad_private.remove_mailbox(%s,%s,%s,%s)", mailbox) is True
+        return self.call("select vayad_private.remove_mailbox(%s,%s,%s,%s)", mailbox) is True
 
     def claim(self, digest: bytes) -> str:
-        return str(self._call("select vayad_private.claim_mailbox_send(%s,%s,%s,%s)", digest))
+        return str(self.call("select vayad_private.claim_mailbox_send(%s,%s,%s,%s)", digest))
 
     def settle(self, digest: bytes, *, accepted: bool) -> None:
         self._db.execute("select vayad_private.finish_mailbox_send(%s,%s,%s,%s,%s)", (*self._who, digest, accepted))
