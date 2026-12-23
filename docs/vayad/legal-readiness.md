@@ -4,7 +4,7 @@ Updated 23 December 2026 by Claude Code. The owner decided on 23 December 2026 t
 
 ## Confirmed
 
-The owner supplied the DTI certificate on 23 December 2026. NasrinAI Software Development Service holds Business Name No. 8602834, with national scope, valid from 5 November 2026 to 5 November 2031. The certificate is held by the owner and stays out of this repository. It states that it is not a license to engage in business.
+The owner supplied the DTI certificate on 23 December 2026. NasrinAI Software Development Service holds Business Name No. 8602834, with national scope, valid from 5 November 2026 to 5 November 2031. The certificate is held by the owner and stays out of this repository. It states that it is not a license to engage in business. With the owner's approval, the terms and privacy policy name the owner in full.
 
 Plans will be sold monthly and yearly by in-app purchase. The app will show the price each store returns for the person's country, never a price written in our code. Vayad is for people aged 18 and over. The database is in Sydney, Australia (Supabase region `ap-southeast-2`, read from the live project on 22 December 2026), and API functions run in Washington, D.C. Resend and Google Workspace handle email.
 
@@ -22,6 +22,6 @@ The owner confirmed on 23 December 2026 that NasrinAI made the Vayad logo, the m
 | Agent | Cancel Google mail access on disconnect | Live mail |
 | Agent | Legal hold and lawful expiry for issued invoices | Official invoices |
 | Agent | Country and language codes from Unicode CLDR. Official Apple and Google sign-in marks | Store submission |
-| Owner | Whether the terms name the sole proprietor in full, BIR registration and local business permit, prices and any trial entered in both stores, backup period | Final policies |
+| Owner | BIR registration and local business permit, prices and any trial entered in both stores, backup period | Final policies |
 | Lawyer | Contracting party, liability limit, governing law and venue, legal bases, tax ID handling, registration with the privacy regulator | Final policies |
 | Accountant | VAT on plan sales, invoices for store sales, record-keeping period, invoice fields and software registration | Setting prices |
