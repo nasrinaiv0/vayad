@@ -18,6 +18,10 @@
 
 **23 December 2026 — no Vayad AI limit.** The owner decided that Vayad sets no request limit of its own and that OpenRouter's credit, key and rate limits apply. The empty daily budget on the live database refused every request. `20261223090000_provider_ai_limits.sql` removes the daily budget check and the limit of six an hour per account, and drops `console_set_ai_limit`. The owner's switches and the 90-second pause after three provider failures stay, and requests are still counted for 24 hours. A provider reply of 402, 429 or a spent-budget 403 is shown as the AI service reaching its limit. Without a Vayad limit, one account can use up the whole OpenRouter allowance, so set a limit on the key there.
 
+**23 December 2026 — #50 released, AI still off.** With the owner's approval, Claude Code merged #50 as `079e650`, applied `20261223090000_provider_ai_limits.sql` to the live database and deployed `main` as `dpl_7FQvQKYugeeea52ox2vXdX2Jyewi`. The live structure matched a rehearsed build (709 of 709 items) and the counts of drafts, clients, users and access records did not change. The home page, policies, health, capabilities and settings status returned 200 at that revision, and the terms, privacy and retention pages show no postal address. `dpl_BrosWeETfhfVnrrvGevZZ24AY89U` is the previous deployment, but it still shows the address. No signed-in journey was tested.
+
+The certificate fix works: the server now reaches the database. The database pooler then refuses it with `password authentication failed for user "vayad_design_api"`, and the server logs `AI switches unavailable (OperationalError, login)`. The password in `VAYAD_DESIGN_QUOTA_DATABASE_URL` does not match the login. Next step, with the owner's approval: set one new password in both places and redeploy the same commit. The two other database URLs saved around the same time, for repeating drafts and collection, have not been tested and may need the same.
+
 **23 December 2026 — #46 merged** as `f658b6b` after both Apple jobs passed. Its one failing check was the Pillow audit (CVE-2026-137940). No deployment started.
 
 ## 23 December 2026 — Owner console
