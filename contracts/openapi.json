@@ -2497,13 +2497,20 @@
         "title": "EmailDraft",
         "type": "object"
       },
-      "EmailEnvelope": {
+      "EmailPreview": {
         "additionalProperties": false,
-        "description": "What the client will see around the message, for review before it is sent.",
         "properties": {
           "attachment": {
             "title": "Attachment",
             "type": "string"
+          },
+          "pages": {
+            "description": "The pages shown in the message, as PNG or JPEG data URLs.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Pages",
+            "type": "array"
           },
           "reply_to": {
             "title": "Reply To",
@@ -2522,9 +2529,10 @@
           "sender",
           "reply_to",
           "subject",
-          "attachment"
+          "attachment",
+          "pages"
         ],
-        "title": "EmailEnvelope",
+        "title": "EmailPreview",
         "type": "object"
       },
       "EmailReceipt": {
@@ -4168,8 +4176,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-23.2",
-            "default": "2026-12-23.2",
+            "const": "2026-12-23.3",
+            "default": "2026-12-23.3",
             "title": "Version",
             "type": "string"
           }
@@ -6465,7 +6473,7 @@
     },
     "/api/v1/draft/email/preview": {
       "post": {
-        "description": "Who the email is from, where replies go and what is attached. Sends nothing.",
+        "description": "The invoice as the client will see it, who it is from and where replies go. Sends nothing.",
         "operationId": "previewDraftEmail",
         "requestBody": {
           "content": {
@@ -6482,7 +6490,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EmailEnvelope"
+                  "$ref": "#/components/schemas/EmailPreview"
                 }
               }
             },

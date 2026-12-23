@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {expect, test, type Page, type Route} from '@playwright/test';
 import {identity, prepare} from './sessionFixture';
 
@@ -9,10 +10,12 @@ const draft = (clientName: string) => JSON.stringify({currency: 'PHP', clientNam
   lines: [{description: 'Design review', quantity: '3', unit_price: '9.25'}],
   snapshot: {sender: {name: 'River Lane Studio', address: '', email: 'studio@example.test', phone: '', tax_id: '', website: ''},
     customer: {name: clientName, address: '', email: 'accounts@example.test', phone: '', tax_id: '', website: ''}, draft_number: 'EST-7'}});
+const PAGE = readFileSync('apps/web/tests/fixtures/email-page.png');
+const picture = 'data:image/png;base64,' + PAGE.toString('base64');
 const envelope = {sender: 'River Lane Studio via Vayad', reply_to: 'studio@example.test', subject: 'Estimate EST-7 from River Lane Studio', attachment: 'estimate-EST-7.pdf'};
 interface Sent { to: string; message: string; send_id: string; draft: {client_name: string; draft_number: string} }
 
-async function open(page: Page, {configured = true, ready = envelope as object, status = 200} = {}) {
+async function open(page: Page, {configured = true, ready = {...envelope, pages: [picture]} as object, status = 200} = {}) {
   const sent: Sent[] = [];
   const reply: {with: (route: Route) => Promise<void>} = {with: route => route.fulfill({json: {status: 'accepted', to: sent.at(-1)?.to}})};
   const fixture = await prepare(page, true);
@@ -64,6 +67,25 @@ test('a reviewed draft is emailed once, after the person confirms it', async ({p
   await send(page).click();
   await expect(done).toBeVisible();
   expect(sent[1]?.send_id).not.toBe(sent[0]?.send_id);
+});
+
+test('the sheet shows the picture the client gets, page by page', async ({page}) => {
+  const {sheet} = await open(page, {ready: {...envelope, pages: [picture, picture]}});
+  await start(page);
+  const shown = sheet.getByRole('img', {name: /^Page \d of 2 as your client sees it$/});
+  await expect(shown).toHaveCount(2);
+  const loaded = await shown.first().evaluate(async (node: HTMLImageElement) => {
+    await node.decode();
+    return [node.src.startsWith('blob:'), node.naturalWidth];  // the site’s security policy allows blob pictures only
+  });
+  expect(loaded).toEqual([true, PAGE.readUInt32BE(16)]);
+});
+
+test('a picture the service did not make is never shown, and nothing can be sent', async ({page}) => {
+  const {sheet} = await open(page, {ready: {...envelope, pages: ['https://evil.example.test/x.png']}});
+  await start(page);
+  await expect(sheet.getByRole('alert')).toContainText('Email is unavailable right now');
+  await expect(send(page)).toHaveCount(0);
 });
 
 test('an unknown result can be retried safely, even after the sheet is closed', async ({page}) => {
@@ -142,5 +164,6 @@ for (const [width, height, scheme] of [[320, 640, 'light'], [390, 844, 'dark'], 
     const box = await send(page).boundingBox();
     expect(box && box.height >= 44 && box.y + box.height <= height).toBe(true);
     if (process.env.SHOTS) await page.screenshot({path: `${process.env.SHOTS}/email-sheet-${width}-${scheme}.png`});
+    if (process.env.SHOTS) { await sheet.getByRole('img').scrollIntoViewIfNeeded(); await sheet.evaluate(node => node.scrollTo(0, node.scrollHeight)); await page.waitForTimeout(400); await page.screenshot({path: `${process.env.SHOTS}/email-sheet-${width}-${scheme}-end.png`}); }
   });
 }

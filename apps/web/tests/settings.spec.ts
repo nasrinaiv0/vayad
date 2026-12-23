@@ -13,7 +13,7 @@ test('Philippines and policy panels distinguish review from approved availabilit
   ]) {
     await page.goto('/#settings/' + id);
     await expect(page.getByText('Updated 23 December 2026', {exact: true})).toBeVisible();
-    await expect(page.getByText('Version 2026-12-23.2')).toBeVisible();
+    await expect(page.getByText('Version 2026-12-23.3')).toBeVisible();
     await expect(page.getByRole('heading', {name: heading, exact: true})).toBeVisible();
   }
 });

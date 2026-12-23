@@ -7,13 +7,16 @@ import {DraftReplacedError, type Draft} from '../../lib/draft';
 import {usePlanRequest} from '../../lib/planRequest';
 import type {SnapshotFields} from '../../lib/snapshotFields';
 
-type Envelope = components['schemas']['EmailEnvelope'];
+type Envelope = components['schemas']['EmailPreview'];
 type Receipt = components['schemas']['EmailReceipt'];
 
 export type Preview = {status: 'loading'} | {status: 'error'; message: string} | {status: 'ready'; envelope: Envelope};
 export type Delivery = {status: 'editing'} | {status: 'sending'} | {status: 'error'; message: string} | {status: 'accepted'; to: string};
 
-const isEnvelope: Guard<Envelope> = (v): v is Envelope => hasFields(v, {sender: isString, reply_to: isString, subject: isString, attachment: isString});
+const PICTURE = /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/]+={0,2})$/;
+const arePictures = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every(page => isString(page) && PICTURE.test(page));
+const isEnvelope: Guard<Envelope> = (v): v is Envelope =>
+  hasFields(v, {sender: isString, reply_to: isString, subject: isString, attachment: isString, pages: arePictures});
 const isReceipt: Guard<Receipt> = (v): v is Receipt => hasFields(v, {status: s => s === 'accepted', to: isString});
 
 const ADDRESS = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
@@ -30,6 +33,20 @@ function failure(error: unknown): string {
   if (error.status === 413) return 'This invoice is too large to email. Nothing was sent.';
   // Status 0 is a lost connection: the service may already have the message.
   return error.status === 0 ? UNCONFIRMED : error.message;
+}
+
+/** The site's security policy shows blob: pictures only, so each page gets an object URL while the sheet is open. */
+export function usePictures(pages: readonly string[]): readonly string[] {
+  const [urls, setUrls] = useState<readonly string[]>([]);
+  useEffect(() => {
+    const made = pages.flatMap(page => {
+      const [, type, data] = PICTURE.exec(page) ?? [];
+      return type && data ? [URL.createObjectURL(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], {type}))] : [];
+    });
+    setUrls(made);
+    return () => made.forEach(url => URL.revokeObjectURL(url));
+  }, [pages]);
+  return urls;
 }
 
 /**

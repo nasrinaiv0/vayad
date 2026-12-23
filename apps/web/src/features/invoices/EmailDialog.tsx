@@ -5,9 +5,19 @@ import {DispatchMark} from '../../components/ui/DispatchMark';
 import {Icon} from '../../components/ui/primitives';
 import type {Draft} from '../../lib/draft';
 import type {SnapshotFields} from '../../lib/snapshotFields';
-import {isAddress, useDraftEmail} from './useDraftEmail';
+import {isAddress, useDraftEmail, usePictures} from './useDraftEmail';
 
 const MAX_MESSAGE = 1000;
+const NO_PAGES: readonly string[] = [];
+
+/** The pages exactly as they appear in the email, on a page-shaped placeholder until they are ready. */
+function ClientView({pages}: {pages: readonly string[]}) {
+  const urls = usePictures(pages);
+  return <section className="email-pages" aria-label="What your client sees">
+    {urls.length === 0 ? <span className="skeleton email-page" aria-hidden="true"/>
+      : urls.map((url, i) => <img key={url} className="email-page" src={url} alt={`Page ${i + 1} of ${urls.length} as your client sees it`}/>)}
+  </section>;
+}
 
 /** One confirmed email to one client, with the PDF attached. Vayad reports acceptance, never delivery. */
 export function EmailDialog({draft, fields, sendId, assertDocument, onClose, onSent}: {
@@ -35,8 +45,10 @@ export function EmailDialog({draft, fields, sendId, assertDocument, onClose, onS
   </Dialog>;
 
   return <Dialog open onClose={onClose} title="Email to client" size="sm" busy={sending}
-    footer={preview.status === 'ready' && <button type="submit" form={form} className="button primary block" disabled={sending}>
-      {sending ? <DispatchMark mode="plane"/> : <Icon as={Mail} size={18}/>}{sending ? 'Sending…' : 'Send email'}</button>}>
+    footer={preview.status === 'ready' && <>
+      {delivery.status === 'error' && <p role="alert" className="inline-error">{delivery.message}</p>}
+      <button type="submit" form={form} className="button primary block" disabled={sending}>
+        {sending ? <DispatchMark mode="plane"/> : <Icon as={Mail} size={18}/>}{sending ? 'Sending…' : 'Send email'}</button></>}>
     <form id={form} className="form-stack" onSubmit={submit} noValidate>
       <label className="field"><span className="field-label">To</span>
         <input type="email" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="off" maxLength={254} placeholder="client@example.com"
@@ -52,7 +64,7 @@ export function EmailDialog({draft, fields, sendId, assertDocument, onClose, onS
         {([['From', 'sender'], ['Replies go to', 'reply_to'], ['Subject', 'subject'], ['Attached', 'attachment']] as const).map(([label, key]) =>
           <div key={key}><dt>{label}</dt><dd>{preview.status === 'ready' ? preview.envelope[key] : <span className="skeleton email-pending" aria-hidden="true"/>}</dd></div>)}
       </dl>}
-    {delivery.status === 'error' && <p role="alert" className="inline-error">{delivery.message}</p>}
-    <p className="fine-print">Your client gets a summary and the PDF. It says this is a draft estimate, not a tax invoice.</p>
+    {preview.status !== 'error' && <ClientView pages={preview.status === 'ready' ? preview.envelope.pages : NO_PAGES}/>}
+    <p className="fine-print">Your client sees this in the email and gets the same pages as a PDF. It says this is a draft estimate, not a tax invoice.</p>
   </Dialog>;
 }

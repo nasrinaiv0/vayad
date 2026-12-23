@@ -374,7 +374,7 @@ export interface paths {
         put?: never;
         /**
          * Preview Email
-         * @description Who the email is from, where replies go and what is attached. Sends nothing.
+         * @description The invoice as the client will see it, who it is from and where replies go. Sends nothing.
          */
         post: operations["previewDraftEmail"];
         delete?: never;
@@ -1729,13 +1729,15 @@ export interface components {
         EmailDraft: {
             draft: components["schemas"]["DraftContent"];
         };
-        /**
-         * EmailEnvelope
-         * @description What the client will see around the message, for review before it is sent.
-         */
-        EmailEnvelope: {
+        /** EmailPreview */
+        EmailPreview: {
             /** Attachment */
             attachment: string;
+            /**
+             * Pages
+             * @description The pages shown in the message, as PNG or JPEG data URLs.
+             */
+            pages: string[];
             /** Reply To */
             reply_to: string;
             /** Sender */
@@ -2403,10 +2405,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-23.2
+             * @default 2026-12-23.3
              * @constant
              */
-            version: "2026-12-23.2";
+            version: "2026-12-23.3";
         };
         /** PolicySection */
         PolicySection: {
@@ -4018,7 +4020,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EmailEnvelope"];
+                    "application/json": components["schemas"]["EmailPreview"];
                 };
             };
             /** @description Verified workspace session required */

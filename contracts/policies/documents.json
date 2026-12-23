@@ -1,7 +1,7 @@
 {
     "terms-of-service": {
         "title": "Terms of Service",
-        "version": "2026-12-23.2",
+        "version": "2026-12-23.3",
         "status": "published",
         "sections": [
             {
@@ -22,7 +22,7 @@
             },
             {
                 "heading": "Drafts and calculations",
-                "body": "Review the customer, currency, amounts, rates and due date before sharing a draft. Drafts and sample PDFs are for review. They are not tax invoices, official receipts or proof that a payment was made.\n\nVayad does not issue official invoices, send email for you or collect payments from your clients. If one of these features opens later, we will say so in the app and update these terms first. Your country and currency settings do not show that you may issue tax invoices or accept payments."
+                "body": "Review the customer, currency, amounts, rates and due date before sharing a draft. Drafts and sample PDFs are for review. They are not tax invoices, official receipts or proof that a payment was made.\n\nWhere Email to client is available, Vayad sends a draft only after you check it, choose the recipient and confirm. Email only people who expect to hear from your business. We can tell you that our email service accepted a message, not that it was delivered or read.\n\nVayad does not issue official invoices or collect payments from your clients. If one of these features opens later, we will say so in the app and update these terms first. Your country and currency settings do not show that you may issue tax invoices or accept payments."
             },
             {
                 "heading": "Suggestions and AI",
@@ -88,7 +88,7 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-23.2",
+        "version": "2026-12-23.3",
         "status": "published",
         "sections": [
             {
@@ -109,7 +109,7 @@
             },
             {
                 "heading": "Hosting and identity providers",
-                "body": "Vayad uses Vercel to host the app and API and Supabase for authentication and cloud data services. Our API runs in the United States. Our database is hosted in Sydney, Australia. This means your information can be processed outside your country.\n\nYou can sign in with an email code. Some apps also offer Apple or Google. If you choose one, it returns your email address, an account identifier and, if you allow it, your name. Vayad uses request identifiers, operation names, status and duration to investigate reliability and security problems.\n\nResend delivers our account emails, such as sign-in codes, so it receives your email address and the message. Google Workspace hosts our support and privacy mailboxes."
+                "body": "Vayad uses Vercel to host the app and API and Supabase for authentication and cloud data services. Our API runs in the United States. Our database is hosted in Sydney, Australia. This means your information can be processed outside your country.\n\nYou can sign in with an email code. Some apps also offer Apple or Google. If you choose one, it returns your email address, an account identifier and, if you allow it, your name. Vayad uses request identifiers, operation names, status and duration to investigate reliability and security problems.\n\nResend delivers our account emails, such as sign-in codes, so it receives your email address and the message. If you use Email to client, Resend also receives your business name, your reply address, your client's email address, your message and the invoice, as a picture and a PDF. Vayad does not keep a copy of that email. Google Workspace hosts our support and privacy mailboxes."
             },
             {
                 "heading": "Storage and sign-in protection",
@@ -121,7 +121,7 @@
             },
             {
                 "heading": "Scheduled work and providers",
-                "body": "If you save a recurring schedule, the service uses the selected draft, timing, owner and run history to prepare copies. Business workspaces may link clients, groups, sender addresses, invoice status and payment or reply events. A mail connection can require provider identifiers and protected authorization tokens. A simulation does not deliver a message.\n\nMail connections are off today. If they open, Vayad will ask only for permission to send. It will not read your inbox."
+                "body": "If you save a recurring schedule, the service uses the selected draft, timing, owner and run history to prepare copies. Business workspaces may link clients, groups, sender addresses, invoice status and payment or reply events. A mail connection can require provider identifiers and protected authorization tokens. A simulation does not deliver a message.\n\nConnecting your own mailbox is off today. If it opens, Vayad will ask only for permission to send. It will not read your inbox."
             },
             {
                 "heading": "Drafts, client records and profiles",
@@ -141,7 +141,7 @@
             },
             {
                 "heading": "Optional design generation",
-                "body": "Aries can design an invoice template and a page background for you. This runs only when you choose Create with AI, Create designs or Add a background. Vayad then sends the look you describe, the use type, business category, style and design colors to OpenRouter, which passes them to an AI model provider. Colors can come from your logo. We request routing that keeps no copy.\n\nDescribe the look only. Vayad blocks email addresses, links and long numbers in the description, but it cannot recognize every private detail. It does not add uploaded logos, your saved name, customer records, invoice contents, bank details or sign-in credentials. If you use a background, Vayad stores it with your business profile and with drafts that use it."
+                "body": "Aries can design an invoice template and a page background for you. This runs only when you choose Create with AI, Create designs or Add a background. Vayad then sends the look you describe, the use type, business category, style and design colors to OpenRouter, which passes them to an AI model provider. Colors can come from your logo. We request routing that keeps no copy.\n\nDescribe the look only. Vayad blocks email addresses, links and long numbers in the description, but it cannot recognize every private detail. It does not add uploaded logos, your saved name, customer records, invoice contents, bank details or sign-in credentials. An AI model checks that the description is about an invoice before a background is made. Each account can make 10 AI backgrounds in a calendar month. To count them, we keep a scrambled form of your account identifier and the time of each one, and remove it after the month ends. If you use a background, Vayad stores it with your business profile and with drafts that use it."
             },
             {
                 "heading": "Download and privacy requests",
@@ -179,7 +179,7 @@
     },
     "retention": {
         "title": "Data retention policy",
-        "version": "2026-12-23.2",
+        "version": "2026-12-23.3",
         "status": "published",
         "sections": [
             {

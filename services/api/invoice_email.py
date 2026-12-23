@@ -1,4 +1,8 @@
-"""Email a reviewed draft to a client: an HTML message with the same draft attached as a PDF.
+"""Email a reviewed draft to a client: an HTML message showing the invoice, with the PDF attached.
+
+Mail apps drop web fonts, vector artwork and most layout, so the invoice is not laid out again for email. The
+message shows pictures of the attached PDF's own pages, which makes it the person's template exactly. The same
+details are in the plain-text version and in each picture's description.
 
 A signed-in Premium person confirms every message. Nothing here runs on a schedule. The message is sent by
 Resend from Vayad's own address, names the business that sent it and takes replies to that business. Vayad
@@ -18,20 +22,22 @@ from hashlib import sha256
 from html import escape
 from http.client import HTTPException as HTTPTransportError
 from http.client import HTTPSConnection
+from io import BytesIO
+from threading import Lock
 from typing import Annotated, Literal, NamedTuple
 from uuid import UUID
 
+import pypdfium2 as pdfium  # type: ignore[import-untyped]
 from fastapi import APIRouter, HTTPException
 from pydantic import AfterValidator, Field, Strict, StringConstraints
 
 from .auth import Identity, VerifiedPrincipal
-from .design_pdf import NOTICE, _amount, _day, on_colour
-from .designs import Palette
+from .design_pdf import NOTICE, _amount, _day
 from .domain import StrictModel
-from .draft_snapshots import MAX_SNAPSHOT_BYTES, PNG_PREFIX, DraftContent
-from .invoicing import InvoiceTotals, TotalsError, compute_totals
+from .draft_snapshots import MAX_SNAPSHOT_BYTES, DraftContent
+from .invoicing import InvoiceTotals, compute_totals
 from .mail import valid_email
-from .templates import STANDARD_ID, entry_for, registry, render_draft
+from .templates import STANDARD_ID, entry_for, render_draft
 
 log = logging.getLogger("vayad.invoice_email")
 
@@ -44,7 +50,9 @@ RESEND_HOST = "api.resend.com"
 SEND_TIMEOUT_S = 15.0
 MAX_REPLY_BYTES = 16_384
 API_KEY = re.compile(r"re_[A-Za-z0-9_-]{8,200}")
-LISTED_ITEMS = 6  # the PDF lists them all
+SHOWN_PAGES = 4  # keeps the message small enough for every mail provider; the PDF has every page
+PAGE_PIXELS = 1280  # sharp at the 640-pixel width it is shown at
+PNG_LIMIT = 350_000  # a page with a painted background is smaller, and still clear, as a JPEG
 # Apple's private addresses only accept mail from the app they were made for, so a client's reply would be lost.
 PRIVATE_RELAY = "@privaterelay.appleid.com"
 
@@ -75,6 +83,10 @@ class EmailEnvelope(StrictModel):
     reply_to: str
     subject: str
     attachment: str
+
+
+class EmailPreview(EmailEnvelope):
+    pages: list[str] = Field(description="The pages shown in the message, as PNG or JPEG data URLs.")
 
 
 class EmailReceipt(StrictModel):
@@ -131,97 +143,89 @@ def envelope(draft: DraftContent, user: VerifiedPrincipal) -> EmailEnvelope:
                          subject=f"Estimate {number} from {seller}" if number else f"Estimate from {seller}")
 
 
-def _colours(draft: DraftContent) -> tuple[str, str]:
-    """The header band from the invoice's own design, and a readable text colour on it."""
-    presentation = draft.presentation
-    if presentation and presentation.design:
-        palette = presentation.design.palette
-    else:
-        template = presentation.catalog_template if presentation else None
-        accent = registry.designs[template.id if template else STANDARD_ID].accent
-        palette = Palette(ink="#111418", paper="#FFFFFF", primary=accent, secondary=accent, metal=accent, metal_light=accent)
-    return palette.primary, on_colour(palette.primary, palette)
+class Page(NamedTuple):
+    kind: Literal["png", "jpeg"]
+    data: str  # base64
+
+    @property
+    def url(self) -> str:
+        return f"data:image/{self.kind};base64,{self.data}"
 
 
-def _summary(draft: DraftContent, totals: InvoiceTotals) -> list[tuple[str, str]]:
-    digits = len(totals.total.partition(".")[2])
-    inclusive = any(line.tax_inclusive for line in draft.invoice.items)
-    rows = [("Subtotal", totals.subtotal)]
-    if totals.discount_total.strip("0."):
-        rows.append(("Discount", "-" + totals.discount_total))
-    if totals.tax_total.strip("0."):
-        rows.append(("Tax (included where marked)" if inclusive else "Tax", totals.tax_total))
-    # With nothing to add or take away, the subtotal only repeats the total above it.
-    return [(label, _amount(value, digits)) for label, value in rows] if len(rows) > 1 else []
+_pdfium = Lock()  # PDFium must not be used by two threads at once
 
 
-FONT = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
-INK, MUTED, LINE = "#16191D", "#5B636D", "#E3E6EA"
+def page_pictures(pdf: bytes) -> tuple[list[Page], int]:
+    """Pictures of the first pages, and how many pages are left in the PDF."""
+    pages: list[Page] = []
+    with _pdfium:
+        document = pdfium.PdfDocument(pdf)
+        try:
+            count = len(document)
+            for number in range(min(count, SHOWN_PAGES)):
+                page = document[number]
+                picture = page.render(scale=PAGE_PIXELS / page.get_width()).to_pil().convert("RGB")
+                output = BytesIO()
+                picture.save(output, "PNG", optimize=True)
+                kind: Literal["png", "jpeg"] = "png"
+                if output.tell() > PNG_LIMIT:
+                    output, kind = BytesIO(), "jpeg"
+                    picture.save(output, "JPEG", quality=88, optimize=True, subsampling=0)
+                pages.append(Page(kind, base64.b64encode(output.getvalue()).decode()))
+        finally:
+            document.close()
+    return pages, count - len(pages)
 
 
-def _row(label: str, value: str, *, strong: bool = False) -> str:
-    colour = INK if strong else MUTED
-    return (f'<tr><td dir="auto" style="padding:10px 16px 10px 0;border-top:1px solid {LINE};color:{colour};'
-            f'font-size:14px;line-height:20px;word-break:break-word">{escape(label)}</td>'
-            f'<td align="right" valign="top" style="padding:10px 0;border-top:1px solid {LINE};color:{INK};font-size:14px;'
-            f'line-height:20px;white-space:nowrap;font-variant-numeric:tabular-nums">{escape(value)}</td></tr>')
+INK, MUTED = "#16191D", "#5B636D"
 
 
-def compose(draft: DraftContent, message: str, head: EmailEnvelope, *, logo: str | None) -> tuple[str, str]:
-    """The HTML and plain-text versions. Everything a person typed is escaped; nothing is loaded from the web."""
+def _text(draft: DraftContent, message: str, head: EmailEnvelope, closing: str) -> str:
+    """The same invoice in words, for mail apps that show text only."""
     invoice = draft.invoice
     totals = compute_totals(invoice)
     digits = len(totals.total.partition(".")[2])
-    total = f"{invoice.currency} {_amount(totals.total, digits)}"
-    seller = _seller(draft)
-    title = f"Estimate {draft.draft_number}" if draft.draft_number else "Estimate"
-    due = _day(invoice.due_date)
-    dates = f"Issued {_day(invoice.issue_date)}. Due {due}."
-    if draft.reference:
-        dates += f" Reference {_plain(draft.reference)}."
-    items = [(line.description, _amount(amount.total, digits)) for line, amount in zip(invoice.items, totals.lines, strict=True)]
-    listed, more = items[:LISTED_ITEMS], len(items) - LISTED_ITEMS
-    rest = f"{more} more {'item' if more == 1 else 'items'} in the attached PDF"
-    summary = _summary(draft, totals)
-    attached = f"The full estimate is attached: {head.attachment}"
-    closing = f"Sent by {seller} with Vayad. Reply to this email to reach them at {head.reply_to}."
+    rows = [(line.description, amount.total) for line, amount in zip(invoice.items, totals.lines, strict=True)]
+    rows.append(("Subtotal", totals.subtotal))
+    if totals.discount_total.strip("0."):
+        rows.append(("Discount", "-" + totals.discount_total))
+    if totals.tax_total.strip("0."):
+        inclusive = any(line.tax_inclusive for line in invoice.items)
+        rows.append(("Tax (included where marked)" if inclusive else "Tax", totals.tax_total))
+    lines = [message, "", _headline(draft, totals), "", *(f"{label}: {_amount(value, digits)}" for label, value in rows),
+             "", f"The PDF is attached: {head.attachment}", "", NOTICE + ".", closing]
+    return "\n".join(lines).strip() + "\n"
 
-    band, on_band = _colours(draft)
-    picture = (f'<td width="60" valign="middle"><img src="{escape(logo)}" width="44" height="44" alt="" '
-               'style="display:block;width:44px;height:44px;object-fit:contain;background:#FFFFFF;border-radius:8px"></td>' if logo else "")
-    note = (f'<p dir="auto" style="margin:0 0 24px;color:{INK};font-size:16px;line-height:25px;word-break:break-word">'
-            f'{escape(message.strip()).replace(chr(10), "<br>")}</p>' if message.strip() else "")
-    rows = "".join(_row(*item, strong=True) for item in listed)
-    if more > 0:
-        rows += f'<tr><td colspan="2" style="padding:10px 0;border-top:1px solid {LINE};color:{MUTED};font-size:14px;line-height:20px">{rest}</td></tr>'
+
+def _headline(draft: DraftContent, totals: InvoiceTotals) -> str:
+    digits = len(totals.total.partition(".")[2])
+    title = f"Estimate {draft.draft_number}" if draft.draft_number else "Estimate"
+    return (f"{title} from {_seller(draft)}: {draft.invoice.currency} {_amount(totals.total, digits)}, "
+            f"due {_day(draft.invoice.due_date)}")
+
+
+def compose(draft: DraftContent, message: str, head: EmailEnvelope, *, shown: int, more: int) -> tuple[str, str]:
+    """The HTML and plain-text versions. Everything a person typed is escaped; nothing is loaded from the web."""
+    message = message.strip()
+    headline = _headline(draft, compute_totals(draft.invoice))
+    closing = f"Sent by {_seller(draft)} with Vayad. Reply to this email to reach them at {head.reply_to}."
+    note = (f'<p dir="auto" style="margin:0;padding:0 4px 24px;color:{INK};font-size:16px;line-height:25px;word-break:break-word">'
+            f'{escape(message).replace(chr(10), "<br>")}</p>' if message else "")
+    pages = "".join(
+        f'<img src="cid:page-{number}" width="640" alt="{escape(headline if number == 1 else f"Page {number} of the invoice")}" '
+        f'style="display:block;width:100%;max-width:640px;height:auto;margin:0 0 12px;border:0;color:{INK};font-size:16px;line-height:24px">'
+        for number in range(1, shown + 1))
+    rest = f"{more} more {'page' if more == 1 else 'pages'} in the attached PDF.<br>" if more else ""
     html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <meta name="color-scheme" content="light"><title>{escape(head.subject)}</title></head>
-<body style="margin:0;padding:0;background:#EEF0F3;{FONT}">
-<div style="display:none;max-height:0;overflow:hidden">{escape(total)}, due {escape(due)}</div>
+<body style="margin:0;padding:0;background:#EEF0F3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<div style="display:none;max-height:0;overflow:hidden">{escape(headline)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF0F3"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border-radius:12px;overflow:hidden">
-<tr><td style="background:{band};padding:20px 28px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>{picture}
-<td valign="middle" dir="auto" style="color:{on_band};font-size:18px;line-height:24px;font-weight:600;word-break:break-word">{escape(seller)}</td></tr></table></td></tr>
-<tr><td style="padding:28px 28px 8px">{note}
-<h1 style="margin:0;color:{MUTED};font-size:15px;line-height:22px;font-weight:500">{escape(title)}</h1>
-<p style="margin:2px 0 4px;color:{INK};font-size:32px;line-height:40px;font-weight:700;letter-spacing:-0.02em;font-variant-numeric:tabular-nums">{escape(total)}</p>
-<p style="margin:0 0 24px;color:{MUTED};font-size:14px;line-height:20px">{escape(dates)}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{rows}</table>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px">{"".join(_row(*row) for row in summary)}</table>
-<p style="margin:20px 0;padding:14px 16px;background:#F5F6F8;border-radius:8px;color:{INK};font-size:14px;line-height:20px;word-break:break-word">{escape(attached)}</p>
-</td></tr>
-<tr><td style="padding:18px 28px 26px;border-top:1px solid {LINE};color:{MUTED};font-size:13px;line-height:19px;word-break:break-word">
-{escape(NOTICE)}.<br>{escape(closing)}</td></tr>
-</table></td></tr></table></body></html>"""
-
-    lines = [message.strip(), "", f"{title}: {total}", dates, "", *(f"{label}: {value}" for label, value in listed)]
-    if more > 0:
-        lines.append(rest)
-    if summary:
-        lines += ["", *(f"{label}: {value}" for label, value in summary)]
-    lines += ["", attached, "", NOTICE + ".", closing]
-    return html, "\n".join(lines).strip() + "\n"
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px"><tr><td>{note}{pages}
+<p style="margin:0;padding:8px 4px;color:{MUTED};font-size:13px;line-height:19px;word-break:break-word">{rest}{escape(NOTICE)}.<br>{escape(closing)}</p>
+</td></tr></table></td></tr></table></body></html>"""
+    return html, _text(draft, message, head, closing)
 
 
 # ---- Provider --------------------------------------------------------------------------------------
@@ -266,12 +270,17 @@ def _refusal(status: int, body: bytes) -> HTTPException:
     return HTTPException(502, UNCONFIRMED)
 
 
-def _attachments(draft: DraftContent, head: EmailEnvelope, pdf: bytes) -> list[dict[str, str]]:
-    files = [{"filename": head.attachment, "content": base64.b64encode(pdf).decode(), "content_type": "application/pdf"}]
-    if logo := draft.presentation.logo_png if draft.presentation else None:
-        # Mail apps block data: images, so the logo travels inside the message and is shown by its ID.
-        files.append({"filename": "logo.png", "content": logo.removeprefix(PNG_PREFIX), "content_type": "image/png", "content_id": "logo"})
-    return files
+def _attachments(head: EmailEnvelope, pdf: bytes, pages: list[Page]) -> list[dict[str, str]]:
+    # Mail apps block data: images, so each page travels inside the message and is shown by its ID.
+    return [{"filename": head.attachment, "content": base64.b64encode(pdf).decode(), "content_type": "application/pdf"}, *(
+        {"filename": f"page-{number}.{page.kind}", "content": page.data, "content_type": f"image/{page.kind}", "content_id": f"page-{number}"}
+        for number, page in enumerate(pages, 1))]
+
+
+def _pdf(draft: DraftContent, sender: VerifiedPrincipal) -> bytes:
+    template = draft.presentation.catalog_template if draft.presentation else None
+    return render_draft(draft, sender, entry_for(template.id if template else STANDARD_ID),
+                        template.orientation if template else "portrait", repeatable=True)
 
 
 def _once(user: VerifiedPrincipal, request: EmailRequest) -> str:
@@ -298,12 +307,14 @@ router = APIRouter()
     422: {"description": "The draft needs a business name and a reply address"},
     503: {"description": "Email sending is unavailable"},
 })
-def preview_email(request: EmailDraft, user: Identity) -> EmailEnvelope:
-    """Who the email is from, where replies go and what is attached. Sends nothing."""
+def preview_email(request: EmailDraft, user: Identity) -> EmailPreview:
+    """The invoice as the client will see it, who it is from and where replies go. Sends nothing."""
     sender = _sender(user)
     if email_settings() is None:
         raise HTTPException(503, UNAVAILABLE)
-    return envelope(request.draft, sender)
+    head = envelope(request.draft, sender)
+    pages, _ = page_pictures(_pdf(request.draft, sender))
+    return EmailPreview(**head.model_dump(), pages=[page.url for page in pages])
 
 
 @router.post(SEND_PATH, operation_id="sendDraftEmail", responses={
@@ -324,17 +335,12 @@ def send_email(request: EmailRequest, user: Identity) -> EmailReceipt:
         raise HTTPException(503, UNAVAILABLE)
     draft = request.draft
     head = envelope(draft, sender)
-    template = draft.presentation.catalog_template if draft.presentation else None
-    pdf = render_draft(draft, sender, entry_for(template.id if template else STANDARD_ID),
-                       template.orientation if template else "portrait", repeatable=True)
-    files = _attachments(draft, head, pdf)
-    try:
-        html, text = compose(draft, request.message, head, logo="cid:logo" if len(files) > 1 else None)
-    except TotalsError:
-        raise HTTPException(422, "Invalid complete draft totals") from None
+    pdf = _pdf(draft, sender)
+    pages, more = page_pictures(pdf)
+    html, text = compose(draft, request.message, head, shown=len(pages), more=more)
     body = json.dumps({
         "from": f'"{head.sender}" <{settings.address}>', "to": [request.to], "reply_to": head.reply_to,
-        "subject": head.subject, "html": html, "text": text, "attachments": files,
+        "subject": head.subject, "html": html, "text": text, "attachments": _attachments(head, pdf, pages),
     }).encode()
     try:
         status, reply = transport(body, {

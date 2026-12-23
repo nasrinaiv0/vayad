@@ -5,15 +5,16 @@ import logging
 from html.parser import HTMLParser
 from io import BytesIO
 from types import SimpleNamespace
+from typing import Any
 
+import pypdfium2 as pdfium  # type: ignore[import-untyped]
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 from services.api import invoice_email, main
 from services.api.auth import VerifiedPrincipal, checked_identity, require_subscription
 from services.api.designs import BUILT_IN
-from services.api.draft_snapshots import PNG_PREFIX
 from services.api.invoice_email import (
     PREVIEW_PATH,
     SEND_PATH,
@@ -22,6 +23,7 @@ from services.api.invoice_email import (
     email_settings,
 )
 from services.api.tests.test_design_pdf import body as invoice
+from services.api.tests.test_design_pdf import content
 
 ENV = {"VAYAD_INVOICE_EMAIL_ENABLED": "1", "VAYAD_RESEND_API_KEY": "re_test_key_0000",
        "VAYAD_INVOICE_EMAIL_FROM": "invoices@example.test"}
@@ -74,7 +76,7 @@ def test_the_client_gets_an_html_message_with_the_draft_attached_as_a_pdf(mail: 
     assert message["from"] == '"Altavera Studio via Vayad" <invoices@example.test>'
     assert message["to"] == ["client@example.test"] and message["reply_to"] == "owner@example.test"
     assert message["subject"] == "Estimate EST-22 from Altavera Studio"
-    [pdf] = message["attachments"]
+    pdf = message["attachments"][0]
     assert pdf["filename"] == "estimate-EST-22.pdf" and pdf["content_type"] == "application/pdf"
     data = base64.b64decode(pdf["content"], validate=True)
     assert data.startswith(b"%PDF-") and data.rstrip().endswith(b"%%EOF")
@@ -82,6 +84,48 @@ def test_the_client_gets_an_html_message_with_the_draft_attached_as_a_pdf(mail: 
     for version in (message["html"], message["text"]):
         assert "PHP 224.00" in version and "not a tax invoice" in version and "Here is the estimate." in version
     assert sent.headers["Authorization"] == "Bearer re_test_key_0000"
+
+
+def pages(message: dict[str, Any]) -> list[bytes]:
+    """The invoice pages shown inside the message, in order."""
+    return [base64.b64decode(file["content"]) for file in message["attachments"] if file.get("content_id", "").startswith("page-")]
+
+
+@pytest.mark.parametrize("name", ["emerald", "imperial"])
+def test_the_email_shows_the_invoice_exactly_as_the_attached_pdf(mail: Mail, name: str) -> None:
+    mail.post(draft=invoice(BUILT_IN[name], items=30))
+    message = mail.sent[0].mail
+    shown = pages(message)
+    document = pdfium.PdfDocument(base64.b64decode(message["attachments"][0]["content"]))
+    assert len(shown) == len(document) > 1
+    for number, data in enumerate(shown):
+        picture = Image.open(BytesIO(data)).convert("RGB")
+        page = document[number].render(scale=picture.width / document[number].get_width()).to_pil().convert("RGB").resize(picture.size)
+        assert max(ImageStat.Stat(ImageChops.difference(picture, page)).mean) < 1.5
+        assert f'src="cid:page-{number + 1}"' in message["html"]
+
+
+def test_the_message_adds_no_second_layout_of_the_invoice(mail: Mail) -> None:
+    mail.post()
+    words = Tags()
+    words.feed(mail.sent[0].mail["html"])
+    assert "Service 1" not in " ".join(words.text) and "Subtotal" not in " ".join(words.text)
+    [alt] = [attributes["alt"] for tag, attributes in words.seen if tag == "img"]
+    assert alt and "PHP 224.00" in alt and "Altavera Studio" in alt  # read aloud, or shown when pictures are off
+    assert "Service 1" in mail.sent[0].mail["text"]
+
+
+def test_the_preview_is_the_same_picture_the_client_gets(mail: Mail) -> None:
+    shown = mail.post(PREVIEW_PATH)[1]["pages"]
+    mail.post()
+    assert [base64.b64decode(page.partition(",")[2]) for page in shown] == pages(mail.sent[0].mail)  # type: ignore[attr-defined]
+
+
+def test_a_very_long_invoice_shows_its_first_pages_and_says_where_the_rest_is(mail: Mail, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(invoice_email, "SHOWN_PAGES", 1)
+    mail.post(draft=invoice(SPEC, items=50))
+    message = mail.sent[0].mail
+    assert len(pages(message)) == 1 and "more pages in the attached PDF" in message["html"]
 
 
 def test_a_retry_is_byte_for_byte_the_same_and_any_change_is_a_new_message(mail: Mail) -> None:
@@ -108,6 +152,10 @@ class Tags(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.seen: list[tuple[str, dict[str, str | None]]] = []
+        self.text: list[str] = []
+
+    def handle_data(self, data: str) -> None:
+        self.text.append(data)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.seen.append((tag, dict(attrs)))
@@ -121,35 +169,17 @@ def test_what_people_type_stays_text_and_the_message_loads_nothing(mail: Mail) -
     html = mail.sent[0].mail["html"]
     tags = Tags()
     tags.feed(html)
-    assert not {tag for tag, _ in tags.seen} & {"img", "script", "a", "i", "link", "iframe", "form"}
-    assert not any(name.startswith("on") or name in ("src", "href") for _, attributes in tags.seen for name in attributes)
-    assert "url(" not in html and "A &amp; B &lt;i&gt;Studio&lt;/i&gt;" in html
+    assert [attributes["src"] for tag, attributes in tags.seen if tag == "img"] == ["cid:page-1"]
+    assert not {tag for tag, _ in tags.seen} & {"script", "a", "i", "link", "iframe", "form"}
+    assert not any(name.startswith("on") or name == "href" for _, attributes in tags.seen for name in attributes)
+    assert "url(" not in html and "A &amp; B &lt;i&gt;Studio&lt;/i&gt;" in html and "evil.example.test/x.png&quot;" in html
     assert mail.sent[0].mail["attachments"][0]["filename"] == "estimate-a-href-x-1.pdf"
 
 
 def test_the_sender_name_cannot_add_an_address_or_header(mail: Mail) -> None:
-    assert mail.post(PREVIEW_PATH, invoice(SPEC, seller="Studio\u202elia"))[1]["sender"] == "Studio lia via Vayad"
+    assert invoice_email.envelope(content(SPEC, seller="Studio\u202elia"), person()).sender == "Studio lia via Vayad"
     mail.post(draft=invoice(SPEC, seller='Bank" <security@bank.example>, evil'))
     assert mail.sent[0].mail["from"] == '"Bank security bank.example evil via Vayad" <invoices@example.test>'
-
-
-def test_the_logo_travels_inside_the_message(mail: Mail) -> None:
-    output = BytesIO()
-    Image.new("RGB", (64, 64), "#123524").save(output, "PNG")
-    logo = PNG_PREFIX + base64.b64encode(output.getvalue()).decode()
-    draft = invoice(SPEC)
-    draft["presentation"]["logo_png"] = logo  # type: ignore[index]
-    assert mail.post(draft=draft)[0] == 200
-    message = mail.sent[0].mail
-    assert message["attachments"][1] == {"filename": "logo.png", "content": logo.removeprefix(PNG_PREFIX),
-                                         "content_type": "image/png", "content_id": "logo"}
-    assert 'src="cid:logo"' in message["html"]
-
-
-def test_long_drafts_are_summarized(mail: Mail) -> None:
-    mail.post(draft=invoice(SPEC, items=9))
-    html = mail.sent[0].mail["html"]
-    assert "Service 6" in html and "Service 7" not in html and "3 more items in the attached PDF" in html
 
 
 def test_replies_go_to_the_business_and_never_to_an_apple_private_address(mail: Mail) -> None:
@@ -157,6 +187,7 @@ def test_replies_go_to_the_business_and_never_to_an_apple_private_address(mail: 
     draft["sender"]["email"] = "studio@example.test"  # type: ignore[index]
     mail.user = person(email="abc@privaterelay.appleid.com")
     status, shown = mail.post(PREVIEW_PATH, draft)
+    shown.pop("pages")
     assert status == 200 and shown == {"sender": "Altavera Studio via Vayad", "reply_to": "studio@example.test",
                                        "subject": "Estimate EST-22 from Altavera Studio", "attachment": "estimate-EST-22.pdf"}
     status, refused = mail.post(PREVIEW_PATH)

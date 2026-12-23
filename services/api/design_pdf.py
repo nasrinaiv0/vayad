@@ -71,6 +71,9 @@ DISPLAY = {"cinzel": "VayadCapitals-SemiBold", "playfair": "VayadDisplay-Bold", 
 CLOSING = {"business": "Thank you for your business", "trust": "Thank you for your trust",
            "partnership": "Thank you for your partnership", "choosing": "Thank you for choosing us"}
 HEADER_BAND = {"full": "M0 0H210V50H0Z", "angled": "M0 0H210V38L0 54Z", "arched": "M0 0H210V44Q105 62 0 44Z"}
+# A centred brand reaches further right than the slope does, so its band stays under the whole line.
+CENTRED_ANGLE = "M0 0H210V46L0 54Z"
+RIBBON_ANGLE = "M0 0H210V34C124 67 60 44 0 55Z"  # ends beneath the gold ribbon
 FOOTER_BAND = {"full": "M0 40H210V60H0Z", "angled": "M0 48L210 34V60H0Z",
                "wave": "M0 44C50 32 90 56 140 44S200 36 210 42V60H0Z"}
 NOTICE = "Draft estimate, not a tax invoice, no payment obligation"
@@ -215,7 +218,8 @@ def _bottom(point: Point) -> Point:
 def draw_header(art: Art, spec: TemplateSpec) -> None:
     centred, banded = spec.layout in ("crest", "frame"), spec.header != "none"
     if banded:
-        art.path(HEADER_BAND[spec.header], _top, fill="primary")
+        slope = RIBBON_ANGLE if spec.ornament == "ribbon" else CENTRED_ANGLE
+        art.path(slope if centred and spec.header == "angled" else HEADER_BAND[spec.header], _top, fill="primary")
     if spec.layout == "frame":
         art.path("M5 64V5H205V64", _top, stroke="metal", width=.8 * MM)
     match spec.ornament:
