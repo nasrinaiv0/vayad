@@ -44,7 +44,7 @@ test('the public notice matches the API version and all five pages support keybo
     if(id) {
       const document=await (await request.get('/api/v1/settings/policies/'+id)).json();
       await expect(page.locator('main')).toContainText(document.version);
-      await expect(page.locator('main')).toContainText('Draft for review');
+      await expect(page.locator('main')).toContainText('Updated 23 December 2026');
       for(const part of document.sections)await expect(page.locator('main')).toContainText(part.body);
     }
     await page.addStyleTag({content:'html {font-size:150%!important}'});

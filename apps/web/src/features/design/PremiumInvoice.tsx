@@ -123,7 +123,8 @@ function Field({label, children}: {label: string; children: ReactNode}) {
 const termsNote = (terms: string) => !terms ? 'Thank you.'
   : /^net /i.test(terms) ? `Payment is due ${terms.toLowerCase()} from the invoice date.` : `Payment is ${terms.toLowerCase()}.`;
 
-export function PremiumInvoice({design, content, label}: {design: TemplateSpec; content: PremiumContent; label?: string}) {
+/** `background` is an object URL for a picture the Vayad service prepared; an <img> prints on every browser. */
+export function PremiumInvoice({design, content, label, background = null}: {design: TemplateSpec; content: PremiumContent; label?: string; background?: string | null}) {
   const ids = useId().replace(/:/g, '');
   const p = design.palette;
   const metal = `url(#m${ids})`;
@@ -142,6 +143,7 @@ export function PremiumInvoice({design, content, label}: {design: TemplateSpec; 
   const classes = ['pi', `pi-${design.layout}`, `pi-table-${design.table}`, `pi-totals-${design.totals}`, `pi-footer-${design.footer}`, banded ? 'pi-banded' : 'pi-plain'];
 
   return <article className={classes.join(' ')} style={style} aria-label={label ?? `${content.draft ? 'Estimate' : 'Invoice'} ${content.number} from ${s.name || 'your business'}`}>
+    {background && <img className="pi-background" src={background} alt=""/>}
     <svg className="pi-art pi-art-top" viewBox="0 0 210 64" preserveAspectRatio="none" aria-hidden="true">
       <defs><MetalGradient id={`m${ids}`} palette={p}/></defs>
       {banded && <path d={HEADER_BAND[design.header]} fill={p.primary}/>}

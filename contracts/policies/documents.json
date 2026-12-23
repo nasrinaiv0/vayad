@@ -1,8 +1,8 @@
 {
     "terms-of-service": {
         "title": "Terms of Service",
-        "version": "2026-12-22-review.10",
-        "status": "review-draft",
+        "version": "2026-12-23.1",
+        "status": "published",
         "sections": [
             {
                 "heading": "Who provides Vayad",
@@ -81,15 +81,15 @@
                 "body": "Email support@nasrinai.com with the word Complaint in the subject and say what happened. Leave out passwords, codes and client details. You do not have to wait for us to use your rights. Consumers in the Philippines can complain to the Department of Trade and Industry. For personal data, you can complain to the National Privacy Commission."
             },
             {
-                "heading": "Before these terms take effect",
-                "body": "This is a draft. Before launch we will add our business registration number, the governing law, where disputes are heard, any limit on liability and notice periods. A lawyer must review them first. We will then ask you to accept the final terms. Local consumer protections and other mandatory rights continue to apply."
+                "heading": "Business details and governing law",
+                "body": "We have not yet set out our business registration number, the governing law, where disputes are heard, any limit on liability or notice periods. We will add them here and tell you before they apply to you. Local consumer protections and other mandatory rights continue to apply."
             }
         ]
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-22-review.10",
-        "status": "review-draft",
+        "version": "2026-12-23.1",
+        "status": "published",
         "sections": [
             {
                 "heading": "Who is responsible for your data",
@@ -105,7 +105,7 @@
             },
             {
                 "heading": "Why we use this information",
-                "body": "We use it to create and secure your account, prepare and save your work, protect the service, answer support requests and meet legal duties.\n\nIn most cases we need it to provide the service you asked for. We protect the service and fix faults because we have a legitimate interest in keeping it safe. Location and AI features run only when you choose to use them. You can stop without losing basic drafting. The exact legal basis can depend on your location and is part of our legal review."
+                "body": "We use it to create and secure your account, prepare and save your work, protect the service, answer support requests and meet legal duties.\n\nIn most cases we need it to provide the service you asked for. We protect the service and fix faults because we have a legitimate interest in keeping it safe. Location and AI features run only when you choose to use them. You can stop without losing basic drafting. The exact legal basis can depend on your location."
             },
             {
                 "heading": "Hosting and identity providers",
@@ -141,7 +141,7 @@
             },
             {
                 "heading": "Optional design generation",
-                "body": "Setup shows built-in designs unless you choose Create with AI. If you choose it and the generator is available, Vayad sends the use type, business category, style and selected brand colors to OpenRouter, which passes them to an AI model provider. Brand colors can come from your logo. It does not send uploaded logos, names, customer records, invoice contents, bank details or sign-in credentials."
+                "body": "Aries can design an invoice template and a page background for you. This runs only when you choose Create with AI, Create designs or Add a background. Vayad then sends the look you describe, the use type, business category, style and design colors to OpenRouter, which passes them to an AI model provider. Colors can come from your logo. We request routing that keeps no copy.\n\nDescribe the look only. Vayad blocks email addresses, links and long numbers in the description, but it cannot recognize every private detail. It does not add uploaded logos, your saved name, customer records, invoice contents, bank details or sign-in credentials. If you use a background, Vayad stores it with your business profile and with drafts that use it."
             },
             {
                 "heading": "Download and privacy requests",
@@ -179,8 +179,8 @@
     },
     "retention": {
         "title": "Data retention policy",
-        "version": "2026-12-22-review.10",
-        "status": "review-draft",
+        "version": "2026-12-23.1",
+        "status": "published",
         "sections": [
             {
                 "heading": "Who to contact",

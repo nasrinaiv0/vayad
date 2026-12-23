@@ -1,4 +1,5 @@
 import type {components} from '../schema';
+import {isBackground} from '../features/design/background';
 import {isTemplateSpec} from '../features/design/spec';
 import {isObject} from './api';
 import {catalogTemplateFromReference} from './catalogTemplate';
@@ -20,6 +21,7 @@ function isPresentation(value: unknown): value is NonNullable<Content['presentat
   return isObject(value) && stringWithin(120)(value.sender_label) && stringWithin(80)(value.tagline) &&
     optional(value.logo_png, (logo): logo is string => typeof logo === 'string' && isDraftLogo(logo)) &&
     optional(value.design, isTemplateSpec) &&
+    (value.background == null || (value.design != null && isBackground(value.background))) &&
     (value.catalog_template == null || (value.design == null && isObject(value.catalog_template) &&
       Object.keys(value.catalog_template).length === 2 &&
       catalogTemplateFromReference(value.catalog_template) !== undefined));

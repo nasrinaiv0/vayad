@@ -195,7 +195,8 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
       <p className="fine-print">{paid ? 'Private records are limited to your authorized workspace.' : 'Signing out clears drafts and contacts from this device.'} Use your device passcode to protect local data.</p>
     </div>;
     case 'ai': return <section className="card panel-card">
-      <h2>Aries help</h2>
+      <h2>Aries</h2>
+      <p>Aries designs invoice templates and page backgrounds. It sends the look you describe, your business category and design colors, and only when you choose Create designs or Add a background.</p>
       <p>Draft requests stay out of the AI model. Vayad calculates totals on the server.</p>
       <ul className="toggle-list"><li><span>Allow generic AI help</span><Toggle label="Allow generic AI help" checked={allowHelp}
         disabled={!user || demoActive || capabilities?.ai_assistant !== true} onChange={setAllowHelp}/></li></ul>

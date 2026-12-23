@@ -10,6 +10,23 @@
 
 **Still to apply.** The 11 later migrations on `main` wait for an owner decision, because `20261215033100_subscription_access.sql` blocks reading and saving for anyone without a subscription record and creates none.
 
+**23 December 2026 — #46 merged** as `f658b6b` after both Apple jobs passed. Its one failing check was the Pillow audit (CVE-2026-137940). No deployment started.
+
+## 23 December 2026 — Aries designs templates and backgrounds
+
+Executed by Claude Code. The owner decided that Vayad's AI is mainly for building custom invoice templates and backgrounds through OpenRouter.
+
+- **Designer.** Templates has a **Design your own** entry when `ai_designs_configured` is true. A person describes a look, gets three templates and can add a background to each. Premium applies the result. Aries and the composer menu open the same designer.
+- **Templates.** `DesignBrief.description` is up to 240 characters and refuses email addresses, links and long numbers. The model returns the strict `TemplateSpec`.
+- **Backgrounds.** `POST /api/v1/designs/background` uses OpenRouter's Image API with zero retention required. The service re-encodes the picture, crops it to A4 and lightens it until the text contrast passes, then returns a WebP. Each picture waits for its own button.
+- **Storage.** `BusinessProfile.background` and `DraftPresentation.background` hold the picture. A logo and a background together stay under 400,000 characters. No migration is needed.
+- **PDF.** OpenRouter accepts PDFs as input and does not make them. The web app prints custom designs through the browser. `pdf_document.py` still returns 422 for them, so Android cannot export one yet.
+- **Policies.** Version `2026-12-23.1` removes the "Draft for review" label by owner decision and describes the new AI use. See [legal readiness](legal-readiness.md).
+
+Not live: `VAYAD_BACKGROUND_GENERATION_ENABLED` is unset and nothing is deployed. No request has been made to OpenRouter's image service. Tests use stand-ins, so real output quality is unknown until the owner approves a paid trial.
+
+**Next:** add server PDF output for custom designs, so Android and downloads include them.
+
 ## 22 December 2026 — Separate Macs for iPhone and iPad checks
 
 Executed by Claude Code, following Movo's `ios-build.yml`. The `apple` job now runs once per device family on a fresh `xcode-27` Mac, so the check names are `apple (iPhone)` and `apple (iPad)`. The iPhone job also compiles the Mac app. `boot_simulator.py` limits the simulator start to 450 seconds and restarts it once after a stall. Tests never retry. A newer commit cancels the older run. Codemagic still tests both families in one build. Movo's manual and push triggers and ad hoc signing were not copied: Vayad's safety test forbids those triggers, and Vayad keeps its sign-in in memory. The first hosted run is still outstanding.

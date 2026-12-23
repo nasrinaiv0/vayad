@@ -11,7 +11,7 @@ test('a guest can read policies during sign-in without losing their progress', a
   await page.getByRole('button', {name:'Sign in',exact:true}).click();
   await page.getByLabel('Email address').fill('studio@example.test');
   await page.getByRole('button', {name: 'Privacy Policy'}).click();
-  await expect(page.getByRole('dialog')).toContainText('Draft for review');
+  await expect(page.getByRole('dialog')).toContainText('Updated 23 December 2026');
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('Email address')).toHaveValue('studio@example.test');
   await expect(page.getByText(/guest workspace/i)).toHaveCount(0);

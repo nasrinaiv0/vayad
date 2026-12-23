@@ -227,7 +227,7 @@ class NativeReleaseTests(unittest.TestCase):
         self.assertIn("sign in", str(documents["privacy-policy"]).lower())
         self.assertIn("Privacy & security", help_topics["How can I export or remove data?"])
         for name in ["terms-of-service", "privacy-policy", "retention"]:
-            self.assertEqual(documents[name]["status"], "review-draft")
+            self.assertEqual(documents[name]["status"], "published")
         self.assertIn("Android", help_topics["How do I sign in?"])
 
     def test_native_public_readers_and_lock_are_covered(self):

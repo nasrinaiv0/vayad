@@ -3,6 +3,7 @@ import {createContext, useCallback, useContext, useEffect, useMemo, useState, ty
 import type {User} from '@supabase/supabase-js';
 import {workspace} from '../utils/supabase/client';
 import {isDraftLogo} from './draftLogo';
+import {isBackground} from '../features/design/background';
 import {isTemplateSpec, type DesignCategory, type TemplateSpec} from '../features/design/spec';
 
 export type UseType = 'business' | 'personal';
@@ -42,11 +43,13 @@ export interface BusinessProfile {
   logo: string;
   brandColours: string[];
   design: TemplateSpec | null;
+  /** Page background made for `design`, or empty. */
+  background: string;
 }
 
 export const emptyProfile = (use: UseType): BusinessProfile => ({
   use, name: '', tagline: '', businessType: '', category: use === 'personal' ? 'personal' : 'consulting', email: '', phone: '',
-  address: '', website: '', taxId: '', bankName: '', accountName: '', accountNumber: '', logo: '', brandColours: [], design: null,
+  address: '', website: '', taxId: '', bankName: '', accountName: '', accountNumber: '', logo: '', brandColours: [], design: null, background: '',
 });
 
 const LIMITS: Partial<Record<keyof BusinessProfile, number>> = {
@@ -70,6 +73,7 @@ export function parseProfile(value: unknown): BusinessProfile | null {
     logo: typeof v.logo === 'string' && isDraftLogo(v.logo) ? v.logo : '',
     brandColours: Array.isArray(v.brandColours) ? v.brandColours.filter((c): c is string => typeof c === 'string' && /^#[0-9A-F]{6}$/i.test(c)).slice(0, 3) : [],
     design: isTemplateSpec(v.design) ? v.design : null,
+    background: isTemplateSpec(v.design) && isBackground(v.background) ? v.background : '',
   };
 }
 

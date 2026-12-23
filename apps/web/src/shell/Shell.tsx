@@ -1,7 +1,7 @@
 import {BrandMark} from '../components/ui/BrandMark';
 import {DispatchMark} from '../components/ui/DispatchMark';
 import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode} from 'react';
-import {FileText, LayoutGrid, Search, Settings, UserPlus, Users} from 'lucide-react';
+import {FileText, LayoutGrid, Palette, Search, Settings, UserPlus, Users} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
 import {useLiquidGlass} from '../components/ui/LiquidGlass';
 import {useDockScrub} from './useDockScrub';
@@ -43,9 +43,9 @@ export function Header({identity, onAccount, onSearch, onSettings}: {
   </header>;
 }
 
-export type QuickAction = 'invoice' | 'client' | 'templates';
+export type QuickAction = 'invoice' | 'client' | 'templates' | 'design';
 
-export function Composer({demoActive, onSubmit, onQuick}: {demoActive: boolean; onSubmit: (prompt: string) => void; onQuick: (action: QuickAction) => void}) {
+export function Composer({demoActive, canDesign, onSubmit, onQuick}: {demoActive: boolean; canDesign: boolean; onSubmit: (prompt: string) => void; onQuick: (action: QuickAction) => void}) {
   const [value, setValue] = useState('');
   const [focused, setFocused] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -100,6 +100,7 @@ export function Composer({demoActive, onSubmit, onQuick}: {demoActive: boolean; 
     {fieldLens}{sheetLens}
     {menu && <div className="quick-menu" role="menu" aria-label="Create" ref={sheet}>
       {item('New invoice', FileText, 'invoice')}
+      {canDesign && item('Design a template', Palette, 'design')}
       {demoActive ? item('Find a client', Users, 'client') : item('Add client', UserPlus, 'client')}
       {item('Browse templates', LayoutGrid, 'templates')}
     </div>}

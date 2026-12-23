@@ -152,6 +152,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const [searchOpen, setSearchOpen] = useState(false);
   const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
   const [prompt, setPrompt] = useState<string | null>(null);
+  const [designRequest, setDesignRequest] = useState<string | null>(null);
   const [pending, setPending] = useState<Draft | 'blank' | null>(null);
   useKeyboardInset();
   const starting = !hash && !user && (state.status === 'loading' || !identityResolved);
@@ -234,9 +235,17 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     : user ? {title: profileName || user.email || 'Personal', subtitle: paid ? 'Personal workspace' : 'Free · This device', brand: false, synced: paid}
     : {title: 'Vayad', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
 
+  const canDesign = capabilities?.ai_designs_configured === true;
+  function openDesigner(description: string) {
+    setPrompt(null);
+    setDesignRequest(description);
+    open({view: 'templates'});
+  }
+
   function quick(action: QuickAction) {
     if (action === 'invoice') startDraft('blank');
     else if (action === 'templates') open({view: 'templates'});
+    else if (action === 'design') openDesigner('');
     else if (demoActive || user) open({view: 'clients'});
     else setAccount('signin');
   }
@@ -264,7 +273,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     // Owner direction (14 December): the 30-template catalog is retired from the app. Templates shows the
     // free standard invoice and every premium design; only a plan that includes them can apply one.
     case 'templates': view = <DesignGallery onSetup={() => open({view: 'welcome'})} onNewInvoice={() => startDraft('blank')}
-      onUnlock={() => open({view: 'premium'})}/>; break;
+      onUnlock={() => open({view: 'premium'})} request={designRequest} setRequest={setDesignRequest}/>; break;
     case 'clients': view = <Clients onInvoiceClient={invoiceClient} demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
     case 'client': view = !paid ? <Clients onInvoiceClient={invoiceClient} demoActive={false} user={user} onSignIn={()=>setAccount('signin')} onOpen={open}/> : <ClientDetail demoActive={demoActive} onInvoiceClient={invoiceClient} id={route.id} onOpen={open}/>; break;
     case 'settings': view = <Settings recurringSourceId={recurringSourceId} allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}
@@ -291,7 +300,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     </main>
     {/* Kept mounted while hidden so text typed in the composer survives a visit to Settings. */}
     <div className="bottom" ref={setBottomBar} hidden={fullScreen} inert={fullScreen}>
-      {paid && <Composer demoActive={demoActive} onSubmit={setPrompt} onQuick={quick}/>}
+      {paid && <Composer demoActive={demoActive} canDesign={canDesign} onSubmit={setPrompt} onQuick={quick}/>}
       <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
     </div>
 
@@ -301,7 +310,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     {account !== 'closed' && <AccountDialog onOpen={open} key={account === 'signin' ? 'signin' : 'switch'} open startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
       user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={switchWorkspace}/>}
     {paid && prompt !== null && <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}
-      allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} liveOwner={helpAvailable ? user.id : null}
+      allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} liveOwner={helpAvailable ? user.id : null} onDesign={canDesign ? openDesigner : null}
       onNavigate={target => { setPrompt(null); open(target === 'automation' ? {view: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates']); }}/> }
     </Suspense>
     </LoadBoundary>
