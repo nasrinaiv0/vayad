@@ -120,7 +120,7 @@ struct InvoicesView: View {
             let data = try await account.service.request(path, grant:grant)
             let rows = try JSONDecoder().decode([SavedDraft].self, from:data)
             guard !Task.isCancelled, request == lookup, source == folder, offset == pageOffset, account.premium,
-                  grant.access_token == account.grant?.access_token else { return }
+                  account.isOpen(for: grant) else { return }
             if rows.isEmpty && pageOffset > 0 {
                 offset = max(0, pageOffset - 50)
                 return
@@ -140,11 +140,11 @@ struct InvoicesView: View {
         do {
             try await account.service.moveDraft(id:id, to:destination, grant:grant)
             moving = nil
-            guard !Task.isCancelled, account.premium, grant.access_token == account.grant?.access_token else { return }
+            guard !Task.isCancelled, account.premium, account.isOpen(for: grant) else { return }
             await load()
         } catch {
             moving = nil
-            guard account.premium, grant.access_token == account.grant?.access_token else { return }
+            guard account.premium, account.isOpen(for: grant) else { return }
             moveFailed = true
         }
     }

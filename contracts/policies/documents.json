@@ -1,7 +1,7 @@
 {
     "terms-of-service": {
         "title": "Terms of Service",
-        "version": "2026-12-23.5",
+        "version": "2026-12-24.1",
         "status": "published",
         "sections": [
             {
@@ -88,7 +88,7 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-23.5",
+        "version": "2026-12-24.1",
         "status": "published",
         "sections": [
             {
@@ -97,7 +97,7 @@
             },
             {
                 "heading": "Before and after you sign in",
-                "body": "You can browse public templates and documents without an account. Loading them can reveal your IP address to the host. To work on drafts or contacts, sign in.\n\nOn the web and Android, your working records can be saved on this device until you sign out. The Apple app keeps the open draft, local contacts and your sign-in in memory only, so they are lost when you sign out or the app closes. Save a copy first.\n\nOlder versions on the web and Android could store records without sign-in. We keep those records separate from accounts. Signing in will not import them. Use Clear local data on the account deletion page in the same browser or app to remove them."
+                "body": "You can browse public templates and documents without an account. Loading them can reveal your IP address to the host. To work on drafts or contacts, sign in.\n\nOn the web and Android, your working records can be saved on this device until you sign out. The Apple app keeps the open draft and local contacts in memory only, so they are lost when you sign out or the app closes. Save a copy first.\n\nOlder versions on the web and Android could store records without sign-in. We keep those records separate from accounts. Signing in will not import them. Use Clear local data on the account deletion page in the same browser or app to remove them."
             },
             {
                 "heading": "Account and workspace information",
@@ -113,7 +113,7 @@
             },
             {
                 "heading": "Storage and sign-in protection",
-                "body": "On the web, a cookie keeps you signed in. It can last up to 400 days, or until you sign out. Android stores your sign-in encrypted in the app. The Apple app keeps it in memory. Browser storage also holds preferences and working drafts. We do not use advertising or analytics cookies.\n\nVayad can store a salted account identifier to enforce device limits, including after sign-out. Authentication and hosting services may process IP addresses, timestamps, browser details and security events to prevent abuse. Never give a one-time sign-in code to support."
+                "body": "On the web, a cookie keeps you signed in. It can last up to 400 days, or until you sign out. Android stores your sign-in encrypted in the app. On iPhone and iPad, the system keeps it encrypted on that device, and it opens only with Face ID, Touch ID or your passcode. Vayad never receives your face or fingerprint data. Without a device passcode, and on a Mac, Vayad keeps the sign-in in memory only. Signing out removes it. Browser storage also holds preferences and working drafts. We do not use advertising or analytics cookies.\n\nOn iPhone and iPad, Vayad’s widgets and Siri read a small protected file on that device. It holds how many estimates are due and overdue and when that was checked. It holds amounts only if you turn on Show amounts, and never client names or your sign-in. Signing out removes it. If you ask Siri about Vayad, Apple handles your request under its own privacy policy.\n\nVayad can store a salted account identifier to enforce device limits, including after sign-out. Authentication and hosting services may process IP addresses, timestamps, browser details and security events to prevent abuse. Never give a one-time sign-in code to support."
             },
             {
                 "heading": "Optional weather background",
@@ -145,7 +145,7 @@
             },
             {
                 "heading": "Assistant and AI providers",
-                "body": "Aries can provide on-device suggestions. If optional provider help is enabled and you use a supported help action, Vayad sends a fixed, generic help topic to OpenRouter, which passes it to an AI model provider. We request routing that keeps no copy. This route does not send your typed message, customer records, dates, financial inputs, bank details or credentials to the model. Aries cannot issue an invoice, send an email or collect payment from a help response.\n\nTo count use and spot misuse, we keep a scrambled form of your account identifier and the time of each request."
+                "body": "Aries can provide on-device suggestions. If optional provider help is enabled and you use a supported help action, Vayad sends a fixed, generic help topic to OpenRouter, which passes it to an AI model provider. We request routing that keeps no copy. This route does not send your typed message, customer records, dates, financial inputs, bank details or credentials to the model. Aries cannot issue an invoice, send an email or collect payment from a help response.\n\nOn iPhones and iPads with Apple Intelligence, Apple’s model on your device can read what you type to Aries and suggest invoice details for you to check. That reading happens on the device, and Vayad does not send your message to an AI provider for it. When you open the invoice, its lines go to the Vayad service to work out the totals, as with any draft.\n\nTo count use and spot misuse, we keep a scrambled form of your account identifier and the time of each request."
             },
             {
                 "heading": "Optional design generation",
@@ -187,7 +187,7 @@
     },
     "retention": {
         "title": "Data retention policy",
-        "version": "2026-12-23.5",
+        "version": "2026-12-24.1",
         "status": "published",
         "sections": [
             {
@@ -196,7 +196,7 @@
             },
             {
                 "heading": "Drafts on this device",
-                "body": "Save what you need before signing out. Web and Android versions remove the current account’s working draft from this device on sign-out. A cloud copy, if you saved one, has its own retention period.\n\nOlder drafts and contacts created without an account can remain in that browser or Android app until storage is cleared. The account deletion page offers a separate option to clear those records. The Apple app keeps an open draft in memory only and discards it when you sign out or close the app."
+                "body": "Save what you need before signing out. Web and Android versions remove the current account’s working draft from this device on sign-out. A cloud copy, if you saved one, has its own retention period.\n\nOlder drafts and contacts created without an account can remain in that browser or Android app until storage is cleared. The account deletion page offers a separate option to clear those records. The Apple app keeps an open draft in memory only and discards it when you sign out or close the app. On iPhone and iPad, your saved sign-in and the figures for widgets are removed when you sign out."
             },
             {
                 "heading": "Browser and downloaded records",
@@ -310,15 +310,19 @@
             },
             {
                 "heading": "How do I sign in?",
-                "body": "Enter your email and use the latest code. Check your spam folder if it has not arrived. The Android app uses email codes. Other devices may also offer Apple or Google. If you enabled two-factor authentication, enter your authenticator code when prompted. Never share a code with support."
+                "body": "Enter your email and use the latest code. Check your spam folder if it has not arrived. The Android app uses email codes. Other devices may also offer Apple or Google. If you enabled two-factor authentication, enter your authenticator code when prompted. Never share a code with support.\n\nOn iPhone and iPad with a passcode, Vayad keeps you signed in and opens with Face ID, Touch ID or your passcode. Sign out to remove it."
             },
             {
                 "heading": "What can Aries see?",
-                "body": "Built-in suggestions can work on your device. With your permission, supported AI help sends a preset question and leaves out your typed message, client names, invoices and amounts. Review AI preferences in Settings where available."
+                "body": "Built-in suggestions can work on your device. On iPhones and iPads with Apple Intelligence, Aries can fill in an invoice from one sentence, and what you type is read on your device. Check it before you use it. With your permission, supported AI help sends a preset question and leaves out your typed message, client names, invoices and amounts. Review AI preferences in Settings where available."
             },
             {
                 "heading": "How can I export or remove data?",
                 "body": "On the web and Android, open Settings, then Data & storage. In the native Apple app, use Data on this device to clear the open draft. Delete saved files separately.\n\nTo request a copy, correction or deletion, open Privacy & security. If you cannot sign in, email dpo@nasrinai.com."
+            },
+            {
+                "heading": "How do widgets and Siri work on iPhone?",
+                "body": "Touch and hold the Home Screen, add a widget and choose Vayad. Owed to you shows how many estimates are due and overdue. Amounts stay hidden until you open Settings, then Widgets & Siri, and turn on Show amounts. The figures update when you open Vayad.\n\nYou can also say “New invoice in Vayad”, “Who owes me in Vayad?” or “Open a client in Vayad”. The owed figures need Premium."
             },
             {
                 "heading": "How do I contact support?",

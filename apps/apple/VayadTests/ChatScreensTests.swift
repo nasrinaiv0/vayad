@@ -11,32 +11,12 @@ import XCTest
         }
     }
 
-    private func save(_ window: UIWindow, _ name: String) {
-        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-        }
-        guard let png = image.pngData() else { return XCTFail("No picture of \(name)") }
-        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
-        attachment.name = "vayad-chat-\(name)"
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
     private func messageField(in view: UIView) -> UITextView? {
         if let field = view as? UITextView, field.isEditable { return field }
         for child in view.subviews {
             if let field = messageField(in: child) { return field }
         }
         return nil
-    }
-
-    private func show(_ view: some View) throws -> UIWindow {
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: view.fontDesign(.rounded))
-        window.overrideUserInterfaceStyle = .light
-        window.makeKeyAndVisible()
-        return window
     }
 
     func testChatSheetScreens() async throws {
@@ -48,13 +28,13 @@ import XCTest
             AssistantComposer(onSend: { _ in }, onNewInvoice: {}, onTemplates: {})
         })
         try await Task.sleep(for: .seconds(1))
-        save(home, "bar")
+        save(home, "chat-bar")
         home.isHidden = true
 
         let window = try show(Host().environment(draft))
         defer { window.isHidden = true }
         try await Task.sleep(for: .seconds(2))
-        save(window, "empty")
+        save(window, "chat-empty")
 
         // Return adds a line and sends nothing.
         let field = try XCTUnwrap(messageField(in: window))
@@ -66,7 +46,7 @@ import XCTest
         try await Task.sleep(for: .seconds(1))
         XCTAssertEqual(field.text, "Create an invoice\nfor River Lane")
         XCTAssertTrue(draft.chats.history.isEmpty, "Only the Send button sends")
-        save(window, "typing")
+        save(window, "chat-typing")
         // SwiftUI may replace the field while it takes focus, so measure the one on screen now.
         let grown = try XCTUnwrap(messageField(in: window))
         XCTAssertGreaterThan(grown.bounds.height, oneLine, """
@@ -80,10 +60,10 @@ import XCTest
         draft.chats.send("Create an invoice\nfor River Lane")
         draft.chats.send("Show me the templates")
         try await Task.sleep(for: .seconds(1))
-        save(window, "talk")
+        save(window, "chat-talk")
         window.overrideUserInterfaceStyle = .dark
         try await Task.sleep(for: .seconds(1))
-        save(window, "dark")
+        save(window, "chat-dark")
     }
 }
 #endif

@@ -18,6 +18,7 @@ struct SettingsView: View {
         case automation = "Reminder preview"
         case service = "Connections & service"
         case display = "Appearance"
+        case widgets = "Widgets & Siri"
         case security = "Privacy & security"
         case clear = "Data on this device"
         case help = "Help & support"
@@ -32,6 +33,7 @@ struct SettingsView: View {
             case .automation: "calendar.badge.clock"
             case .service: "link"
             case .display: "circle.lefthalf.filled"
+            case .widgets: "square.grid.2x2"
             case .security: "lock.shield"
             case .clear: "internaldrive"
             case .help: "questionmark.circle"
@@ -45,6 +47,7 @@ struct SettingsView: View {
             case .defaults: "business name currency payment terms discount tax"
             case .automation: "automation scheduled email"
             case .service: "connected accounts service status payments email provider"
+            case .widgets: "home screen lock screen shortcuts show amounts owed"
             case .display: "theme light dark system reduce motion animations text size"
             case .security: "privacy requests app lock biometric Face ID Touch ID fingerprint access correction erase"
             case .clear: "storage clear local records draft"
@@ -59,12 +62,15 @@ struct SettingsView: View {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         let pages: [(String, [Page])] = [
             ("Workspace", [.profile, .defaults, .automation, .service]),
-            ("Preferences", [.display, .security, .clear]),
+            ("Preferences", [.display, .widgets, .security, .clear]),
             ("Privacy & help", [.help, .legal, .delete])
         ]
         return pages.compactMap { title, group in
             let matches = group.filter {
                 if $0 == .automation && !account.premium { return false }
+                #if os(macOS)
+                if $0 == .widgets { return false }
+                #endif
                 return query.isEmpty || "\(title) \($0.rawValue) \($0.keywords)".localizedCaseInsensitiveContains(query)
             }
             return matches.isEmpty ? nil : (title, matches)
@@ -142,6 +148,8 @@ struct SettingsView: View {
                             "Use your device settings for text size and transparency.")
                 }
             }.formStyle(.grouped).navigationTitle(page.rawValue)
+        case .widgets:
+            WidgetSettingsView(owed:account.owed, premium:account.premium)
         case .security:
             Form {
                 Section {
@@ -303,7 +311,8 @@ private struct AccountDetails: View {
                 Button("Sign out", role: .destructive) { logout = true }
                 Button("Remove from this device") { remove = true }
             } footer: {
-                Text("Signing out clears the open draft and local contacts. Removing this account also frees its slot on this device.")
+                Text((account.staysSignedIn ? "This device keeps you signed in behind Face ID, Touch ID or your passcode. " : "") +
+                     "Signing out clears the saved sign-in, the open draft and local contacts. Removing this account also frees its slot on this device.")
             }
         }
         .formStyle(.grouped)

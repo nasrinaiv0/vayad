@@ -15,7 +15,7 @@ struct PrivacyCenter: View {
 
     private var validSession: Bool {
         guard let current = account.deletionGrant ?? account.grant else { return false }
-        return current.user.id == grant.user.id && current.access_token == grant.access_token &&
+        return current.user.id == grant.user.id &&
             (account.deletionGrant == nil || deletionOnly)
     }
 

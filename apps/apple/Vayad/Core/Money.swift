@@ -140,6 +140,14 @@ enum Dates {
         return f
     }()
 
+    /// The person's own calendar day. Overdue starts the day after the due date where they are.
+    static func today(_ now: Date = Date(), in zone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let parts = calendar.dateComponents([.year, .month, .day], from: now)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
     static func day(_ iso: String) -> Date? { isoDay.date(from: String(iso.prefix(10))) }
 
     /// Calendar days are parsed at UTC midnight, so they must be formatted in UTC too;

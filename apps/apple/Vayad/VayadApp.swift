@@ -21,6 +21,7 @@ struct VayadApp: App {
                 .environment(appLock)
                 .environment(account)
                 .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
+                .onOpenURL { if let route = AppRoute(url:$0) { AppRouter.shared.open(route) } }
         }
         #if os(macOS)
         .defaultSize(width: 1180, height: 820)
@@ -53,8 +54,9 @@ private struct AppleCredentialMonitor: ViewModifier {
                 .receive(on:DispatchQueue.main)) { _ in
                     account.appleAuthorizationRevoked()
                 }
-            .onChange(of:phase, initial:true) {
-                guard phase == .active, let expected = account.appleCredential else { return }
+            // Runs when Vayad comes forward, and when a saved Apple sign-in opens.
+            .onChange(of:phase == .active ? account.appleCredential : nil, initial:true) { _, current in
+                guard let expected = current else { return }
                 // Notifications can be missed while suspended. Connectivity
                 // failures are not evidence of a revoked Apple credential.
                 ASAuthorizationAppleIDProvider().getCredentialState(forUserID:expected.identifier) { state, error in
@@ -74,6 +76,7 @@ private struct AccountGate<Content: View>: View {
     var body: some View {
         gatedContent
             .onChange(of:phase, initial:true) {
+                account.foreground = phase == .active
                 if phase == .active { account.expireIfNeeded() }
             }
     }
@@ -85,9 +88,12 @@ private struct AccountGate<Content: View>: View {
                     guard phase == .active else { return }
                     while !Task.isCancelled {
                         await account.recheckPlan()
+                        await account.refreshOwed()
                         do { try await Task.sleep(for:.seconds(300)) } catch { return }
                     }
                 }
+        } else if account.awaitsUnlock {
+            UnlockView()
         } else {
             WelcomeView()
         }

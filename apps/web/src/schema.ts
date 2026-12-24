@@ -3144,10 +3144,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-23.5
+             * @default 2026-12-24.1
              * @constant
              */
-            version: "2026-12-23.5";
+            version: "2026-12-24.1";
         };
         /** PolicySection */
         PolicySection: {

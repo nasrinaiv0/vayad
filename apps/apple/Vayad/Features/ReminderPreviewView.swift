@@ -39,7 +39,7 @@ struct ReminderPreviewView: View {
         template = .loading
         do {
             let data = try await AccountService.workspace("/api/v1/automation/group-collection/template", grant: grant)
-            guard !Task.isCancelled, account.premium, account.grant?.access_token == grant.access_token else { return }
+            guard !Task.isCancelled, account.premium, account.isOpen(for: grant) else { return }
             template = .ready(try ReminderPlan(template: data))
         } catch {
             if !Task.isCancelled { template = .failed(error.localizedDescription) }
@@ -150,10 +150,10 @@ private struct ReminderWorkspace: View {
                                              deviceZone: query.zone, trial: edit.trial)
             let data = try await AccountService.workspace("/api/v1/automation/preview", grant: grant, body: body)
             let result = try edit.plan.read(data, trial: edit.trial)
-            guard !Task.isCancelled, account.premium, account.grant?.access_token == grant.access_token else { return }
+            guard !Task.isCancelled, account.premium, account.isOpen(for: grant) else { return }
             response = Response(query: query, checkedAt: checkedAt, forecast: result, error: nil)
         } catch {
-            guard !Task.isCancelled, account.grant?.access_token == grant.access_token else { return }
+            guard !Task.isCancelled, account.isOpen(for: grant) else { return }
             let message: String
             switch error {
             case APIError.server(422): message = "These times overlap. Check the dates, reminder times and business days."

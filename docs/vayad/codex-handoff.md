@@ -6,6 +6,18 @@
 
 **24 December 2026 — released.** #51 merged as `db3c58f`. Vercel deployed it to production by itself as `dpl_CW8fdFZFCitf3KtXyNQEDXRmqPmc`; the fallback is `dpl_G6NTLa26P4VebVdSgzoHfMHn4RPX`. On the merged commit's branch head, `7ffe0ae`, only the Pillow audit failed, and the iPhone, iPad and preview jobs passed. On the live site the status part of `tools/release_check.py` passed, `complete_drafts_configured` is true, and email, mailboxes and follow-ups are off. The tool could not finish by itself: its anonymous GitHub read met a rate limit on a shared address, so `main` was confirmed with a signed-in read. Nobody has yet saved a draft from a signed-in account on the live site.
 
+**24 December 2026 — iPhone: Apple Intelligence, widgets, Siri and staying signed in (not live).** Approved by the owner. Design: [iPhone, Siri and widgets](../superpowers/specs/2026-12-24-iphone-siri-widgets-design.md). It builds on #52, so #52 goes first.
+
+- *Database.* `20261224120000_open_estimates.sql` adds one function that only reads. Apply it to the live database, with the owner's approval, before merging.
+- *Server.* `GET /api/v1/personal/receivables` in `services/api/receivables.py` adds up what clients owe. The app never adds money itself.
+- *Sign-in.* `Core/SessionVault.swift` keeps the renewal token in a Keychain item that needs a passcode, stays on the device and opens after Face ID, Touch ID or the passcode. An open session renews while Vayad is in front. When it ends, the draft waits for the same person. Signing out erases the sign-in and the widget file.
+- *One sentence.* `Core/AppleInvoiceReader.swift` uses Apple's on-device model. `Core/InvoiceIdea.swift` keeps only values found in the typed text and asks about the rest. The person taps **Review invoice**, and an open draft is replaced only after a yes.
+- *Owed.* Home shows **Owed to you**, and a client opens to a read-only page. Payments and designs stay on the web.
+- *Widgets and Siri.* `VayadWidgets/`, `Shared/`, `Features/VayadIntents.swift`. The widget file has counts, and amounts only when allowed. It never has a name or a sign-in.
+- *Policies.* Version `2026-12-24.1` describes all of this. A lawyer still has to check it.
+- *Owner.* Create the App Group and the widget App ID, and make new profiles: see `apps/apple/README.md`. Then try Face ID, the widgets, Siri and Apple's model on a real iPhone. None of those can run in the unsigned simulator checks.
+- Checks: `test_receivables.py`, `open-estimates.sql`, `SessionTests.swift`, `InvoiceIdeaTests.swift`, `OwedTests.swift`, `PhoneScreensTests.swift`, `test_native_release.py`.
+
 **24 December 2026 — chats, message bar and the invoice's mark (not live).** The owner asked for these. No database update is needed.
 
 - *Message bar.* No strokes. Enter adds a line and only **Send** sends: `components/ui/useMessageField.ts`.
@@ -47,7 +59,7 @@
   - Client's page: `/#pay-date/<token>`, chosen in `main.tsx` before any account gate. It calls only `/api/v1/pay-date/lookup` and `/choose`. The token stays after the `#`, so it is not in server logs.
   - `client_mail.py` is the only file that reads mail. It needs one client address and a date. `client_reply.py` decides with fixed English and Filipino rules, and no AI.
   - `20261223210000_automatic_follow_ups.sql` adds the tables and the role `vayad_follow_up_runner`. `vercel.json` runs the job every 15 minutes and raises the function limit from 30 to 60 seconds.
-  - Policies are version `2026-12-23.5`. A lawyer still has to check them, the page to accept and the client's page.
+  - Policies described this from version `2026-12-23.5`. A lawyer still has to check them, the page to accept and the client's page.
   - Not done: Google's approval and yearly security assessment for `gmail.readonly`, a real mailbox test, outbound mail ports from Vercel, and follow-ups in the self-service export (a privacy request covers them).
   - Checks: `test_follow_ups.py`, `test_follow_up_runner.py`, `test_follow_up_choice.py`, `test_client_*.py`, `automatic-follow-ups.sql`, `tools/verify_personal_mailboxes.py`, `follow-ups.spec.ts`.
 - *Client pages.* A client opens to what they paid and owe, their estimates, activity and settings. Saving a draft makes its design that client's default. `20261223230000_client_profiles.sql` must be applied first, and complete draft storage must be on for the history and the default design.

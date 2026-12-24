@@ -5,6 +5,7 @@ import SwiftUI
 struct ChatSheet: View {
     var onNewInvoice: () -> Void
     var onTemplates: () -> Void
+    var onReview: (InvoiceIdea) -> Void = { _ in }
     @Environment(DraftStore.self) private var draft
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
@@ -58,7 +59,8 @@ struct ChatSheet: View {
                 Label { Text("What are you billing for?") } icon: {
                     Image("VayadFox").resizable().scaledToFit().frame(width: 96, height: 96)
                 }
-            } description: { Text("Aries works offline here. It can start a draft or open your templates.") }
+            } description: { Text(chats.readsSentences ? "Try “Invoice Maria 3 hours of design at 1,500, due in 14 days”. Your words stay on this device." :
+                        "Aries works offline here. It can start a draft or open your templates.") }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
@@ -68,8 +70,14 @@ struct ChatSheet: View {
                             switch action {
                             case .newInvoice: onNewInvoice()
                             case .browseTemplates: onTemplates()
+                            case .reviewInvoice(let idea): onReview(idea)
                             }
                         }
+                    }
+                    if chats.reading {
+                        HStack(spacing: 10) { ProgressView(); Text("Reading on this device…").foregroundStyle(.secondary) }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .accessibilityElement(children: .combine)
                     }
                 }
                 .padding(16)
@@ -98,7 +106,7 @@ private struct MessageBubble: View {
             Text(message.text).textSelection(.enabled)
                 .accessibilityLabel((mine ? "You: " : "Aries: ") + message.text)
             if let action = message.action {
-                Button(action == .newInvoice ? "New invoice" : "Browse templates") { onAction(action) }
+                Button(action.label) { onAction(action) }
                     .buttonStyle(VayadActionStyle(primary: true))
             }
         }
@@ -109,6 +117,16 @@ private struct MessageBubble: View {
         .frame(maxWidth: 560, alignment: mine ? .trailing : .leading)
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
         .padding(mine ? .leading : .trailing, 36)
+    }
+}
+
+private extension ChatMessage.Action {
+    var label: String {
+        switch self {
+        case .newInvoice: "New invoice"
+        case .browseTemplates: "Browse templates"
+        case .reviewInvoice: "Review invoice"
+        }
     }
 }
 

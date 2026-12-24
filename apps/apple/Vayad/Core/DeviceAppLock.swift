@@ -9,6 +9,8 @@ final class DeviceAppLock {
     private static let key = "vayad.deviceAppLock"
     private let defaults: UserDefaults
     private var context: LAContext?
+    /// The check that just opened Vayad. A saved sign-in uses it once, so nobody is asked twice.
+    @ObservationIgnored private var verified: LAContext?
     private(set) var enabled: Bool
     private(set) var locked: Bool
     private(set) var message: String?
@@ -22,7 +24,13 @@ final class DeviceAppLock {
 
     var authenticating: Bool { context != nil }
 
+    func takeVerified() -> LAContext? {
+        defer { verified = nil }
+        return verified
+    }
+
     func protectInBackground() {
+        takeVerified()?.invalidate()
         guard enabled || authenticating else { return }
         context?.invalidate()
         context = nil
@@ -32,7 +40,10 @@ final class DeviceAppLock {
 
     func unlock() async {
         guard locked else { return }
-        await authenticate(reason: "Unlock Vayad") { self.locked = false }
+        await authenticate(reason: "Unlock Vayad") {
+            self.verified = self.context
+            self.locked = false
+        }
     }
 
     func changeEnabled(to value: Bool) async {
@@ -55,7 +66,7 @@ final class DeviceAppLock {
         context = attempt
         defer {
             if context === attempt { context = nil }
-            attempt.invalidate()
+            if verified !== attempt { attempt.invalidate() }
         }
         do {
             let verified = try await attempt.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)

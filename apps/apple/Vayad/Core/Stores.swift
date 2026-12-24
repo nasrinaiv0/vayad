@@ -40,11 +40,19 @@ enum DraftDefaults {
 final class DraftExportPermit: @unchecked Sendable {
     private let lock = NSLock()
     private var active = true
-    private let expiresAt: Date
+    private var expiresAt: Date
 
     init(expiresAt: Date) { self.expiresAt = expiresAt }
     private var current: Bool { active && Date() < expiresAt }
     var isValid: Bool { lock.withLock { current } }
+    /// Follows a renewed sign-in. False for a permit that has already ended: that one never works again.
+    fileprivate func extend(to date: Date) -> Bool {
+        lock.withLock {
+            guard current else { return false }
+            expiresAt = date
+            return true
+        }
+    }
     fileprivate func revoke() { lock.withLock { active = false } }
 
     func whileValid<T>(_ copy: () -> T) throws -> T {
@@ -73,7 +81,7 @@ final class DraftStore {
     var senderName = "" { didSet { invalidateExport() } }
     var logo: InvoiceLogo? { didSet { invalidateExport() } }
     /// Chats live and end with this account's draft.
-    let chats = ChatStore()
+    let chats: ChatStore
     /// Every invoice carries a logo, or the business's or person's name when there is none.
     var hasMark: Bool { logo != nil || !senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private(set) var exportPermit: DraftExportPermit
@@ -84,9 +92,11 @@ final class DraftStore {
     var lines: [DraftLine] { didSet { changed() } }
     private(set) var totals: LoadState<InvoiceTotals> = .loading
     private var task: Task<Void, Never>?
-    private let grant: AccountService.Grant
+    private var grant: AccountService.Grant
+    var owner: UUID { grant.user.id }
 
-    init(grant: AccountService.Grant) {
+    init(grant: AccountService.Grant, chats: ChatStore? = nil) {
+        self.chats = chats ?? ChatStore()
         let defaults = DraftDefaults.read()
         currency = defaults.currency
         termsDays = defaults.termsDays
@@ -112,6 +122,18 @@ final class DraftStore {
         return clientName.isEmpty && first.description.isEmpty && first.unit.isEmpty &&
             first.quantity == "1" && Money.decimal(string:first.unitPrice, digits:4) == 0 && first.discountPercent == "0" &&
             first.taxPercent == "0" && Calendar.current.isDateInToday(issueDate)
+    }
+
+    /// The session locked. Nothing leaves this draft until the same person opens it again.
+    func suspend() {
+        exportPermit.revoke()
+        task?.cancel()
+    }
+
+    func renew(_ renewed: AccountService.Grant) {
+        guard !ended, renewed.user.id == owner else { return }
+        grant = renewed
+        if !exportPermit.extend(to:renewed.expiresAt) { changed() }
     }
 
     func cancel() {

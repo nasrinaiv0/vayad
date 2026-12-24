@@ -17,7 +17,11 @@ targets:
   Vayad:
     type: application
     supportedDestinations: [iOS, macOS]
+    dependencies:
+      - target: VayadWidgets
+        destinationFilters: [iOS]
     sources:
+      - path: Shared
       - path: Vayad
         excludes: [PrivacyInfo.xcprivacy]
       - path: Vayad/PrivacyInfo.xcprivacy
@@ -32,6 +36,8 @@ targets:
       path: Vayad/Info.plist
       properties:
         CFBundleDisplayName: Vayad
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         VayadAuthKey: $(VAYAD_AUTH_KEY)
         VayadAPIBaseURL: $(VAYAD_API_BASE_URL)
         UILaunchScreen: {}
@@ -41,7 +47,7 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true   # loopback API during development only
-        NSFaceIDUsageDescription: Use Face ID to unlock Vayad when App Lock is on.
+        NSFaceIDUsageDescription: Use Face ID to open your saved sign-in and to unlock Vayad when App Lock is on.
         ITSAppUsesNonExemptEncryption: false
         # Keep Apple's system glass (Liquid Glass, iOS 26 and later): the native TabView tab bar and its
         # selected-tab refraction come from iOS itself, never a custom imitation. YES would opt out.
@@ -66,6 +72,29 @@ targets:
           VAYAD_API_BASE_URL: http://127.0.0.1:8765
         Release:
           VAYAD_API_BASE_URL: https://vayad.nasrinai.com
+  # Reads one small file from the App Group. It has no sign-in and makes no requests.
+  VayadWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: VayadWidgets
+      - path: Shared
+      - path: Vayad/Shared/VayadMark.swift
+    info:
+      path: VayadWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Vayad
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nasrinai.vayad.widgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_ENTITLEMENTS: VayadWidgets/VayadWidgets.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
   VayadTests:
     type: bundle.unit-test
     supportedDestinations: [iOS, macOS]

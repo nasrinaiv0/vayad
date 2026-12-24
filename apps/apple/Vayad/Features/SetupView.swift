@@ -64,7 +64,6 @@ struct SetupView: View {
             Button(step == 3 ? "Start invoicing" : step == 2 ? "Finish setup" : "Continue") {
                 if step == 3 {
                     start()
-                    dismiss()
                 } else {
                     if step == 2 {
                         draft.logo = logo

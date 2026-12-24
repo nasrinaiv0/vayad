@@ -30,6 +30,7 @@ struct HomeView: View {
             }
             Button("Quick setup", systemImage:"wand.and.stars", action:onSetup)
             if account.premium {
+                OwedSection(state:account.owed.state, retry:account.refreshOwed)
                 Section("Last 30 days") {
                     StateView(state:state, loadingLabel:"Loading draft totals…", retry:load) { summary in
                         LabeledContent("Personal clients", value:String(summary.personal_client_count))
@@ -53,7 +54,10 @@ struct HomeView: View {
         }
         .navigationTitle("Home")
         .task(id:account.premium) { await load() }
-        .refreshable { await load() }
+        .refreshable {
+            await account.refreshOwed()
+            await load()
+        }
     }
 
     private func load() async {
