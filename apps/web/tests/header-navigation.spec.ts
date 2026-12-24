@@ -26,6 +26,22 @@ test('header search and settings remain reachable at 320px and remember the sele
   expect(await header.evaluate(el => el.getBoundingClientRect().right <= innerWidth)).toBe(true);
 });
 
+test('the magnifying glass has a wide lens, and both header icons are drawn whole', async ({page}) => {
+  await page.goto('/');
+  // The painted shape, line width included, as a share of the 24px drawing.
+  const icon = (button: string) => page.getByRole('banner').getByRole('button', {name: button}).locator('svg').evaluate(svg => {
+    const painted = [...svg.querySelectorAll<SVGGeometryElement>('circle, path')].map(shape => {
+      const box = shape.getBBox(), line = parseFloat(getComputedStyle(shape).strokeWidth) / 2 * Number(getComputedStyle(shape).stroke !== 'none');
+      return {left: box.x - line, top: box.y - line, right: box.x + box.width + line, bottom: box.y + box.height + line};
+    });
+    return {first: painted[0]!.right - painted[0]!.left, inside: painted.every(box => Math.min(box.left, box.top) >= 0 && Math.max(box.right, box.bottom) <= 24)};
+  });
+  const search = await icon('Search'), settings = await icon('Settings');
+  expect(search.first).toBeGreaterThanOrEqual(18);
+  expect(settings.first).toBeGreaterThanOrEqual(18);
+  expect([search.inside, settings.inside]).toEqual([true, true]);
+});
+
 test('direct links, Back and Forward retain the draft and current dock selection', async ({page}) => {
   await page.goto('/#invoices/new');
   await editLine(page, 1, {quantity: '3'});

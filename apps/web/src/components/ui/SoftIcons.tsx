@@ -82,17 +82,17 @@ export function FlowSoft({size = 24}: SoftIconProps) {
   </svg>;
 }
 
-/** Search: a tinted lens with one heavy, rounded handle, drawn to the weight of the dock icons. */
+/** Search: a wide, tinted lens with a short, heavy handle, drawn to the weight of the dock icons. */
 export function SearchSoft({size = 24}: SoftIconProps) {
   return <svg {...svg(size)} className="soft-icon">
-    <circle className="search-lens" cx="10.4" cy="10.4" r="6.5" fill="currentColor" fillOpacity=".16" stroke="currentColor" strokeWidth="2.5"/>
-    <path d="m15.9 15.9 4.3 4.3" stroke="currentColor" strokeWidth="3.1" strokeLinecap="round" fill="none"/>
+    <circle className="search-lens" cx="10.6" cy="10.6" r="8" fill="currentColor" fillOpacity=".16" stroke="currentColor" strokeWidth="2.5"/>
+    <path d="m17 17 3.7 3.7" stroke="currentColor" strokeWidth="3.1" strokeLinecap="round" fill="none"/>
   </svg>;
 }
 
-/** Settings: a filled cog with eight soft teeth. */
+/** Settings: a filled gear with six wide, tapered teeth and a round hub, after the owner's reference. */
 export function SettingsSoft({size = 24}: SoftIconProps) {
   return <svg {...svg(size)} className="soft-icon">
-    <path className="settings-cog" fill="currentColor" fillRule="evenodd" d="M12.00 2.30C13.27 2.30 14.04 4.40 14.98 4.79C15.93 5.18 17.96 4.24 18.86 5.14C19.76 6.04 18.82 8.07 19.21 9.02C19.60 9.96 21.70 10.73 21.70 12.00C21.70 13.27 19.60 14.04 19.21 14.98C18.82 15.93 19.76 17.96 18.86 18.86C17.96 19.76 15.93 18.82 14.98 19.21C14.04 19.60 13.27 21.70 12.00 21.70C10.73 21.70 9.96 19.60 9.02 19.21C8.07 18.82 6.04 19.76 5.14 18.86C4.24 17.96 5.18 15.93 4.79 14.98C4.40 14.04 2.30 13.27 2.30 12.00C2.30 10.73 4.40 9.96 4.79 9.02C5.18 8.07 4.24 6.04 5.14 5.14C6.04 4.24 8.07 5.18 9.02 4.79C9.96 4.40 10.73 2.30 12.00 2.30ZM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z"/>
+    <path className="settings-cog" fill="currentColor" fillRule="evenodd" d="M9.38 5.2L9.67 3.06Q9.83 1.9 11 1.9L13 1.9Q14.17 1.9 14.33 3.06L14.62 5.2A7.28 7.28 0 0 1 16.57 6.33L18.58 5.52Q19.66 5.07 20.25 6.08L21.25 7.82Q21.83 8.83 20.91 9.54L19.2 10.87A7.28 7.28 0 0 1 19.2 13.13L20.91 14.46Q21.83 15.17 21.25 16.18L20.25 17.92Q19.66 18.93 18.58 18.48L16.57 17.67A7.28 7.28 0 0 1 14.62 18.8L14.33 20.94Q14.17 22.1 13 22.1L11 22.1Q9.83 22.1 9.67 20.94L9.38 18.8A7.28 7.28 0 0 1 7.43 17.67L5.42 18.48Q4.34 18.93 3.75 17.92L2.75 16.18Q2.17 15.17 3.09 14.46L4.8 13.13A7.28 7.28 0 0 1 4.8 10.87L3.09 9.54Q2.17 8.83 2.75 7.82L3.75 6.08Q4.34 5.07 5.42 5.52L7.43 6.33A7.28 7.28 0 0 1 9.38 5.2ZM12 8.07a3.93 3.93 0 1 0 0 7.86a3.93 3.93 0 0 0 0-7.86Z"/>
   </svg>;
 }
