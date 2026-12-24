@@ -108,7 +108,7 @@ hosting require separate acceptance.
 |---|---|---|
 | `VAYAD_JWKS_JSON`, `VAYAD_JWT_ISSUER`, `VAYAD_JWT_AUDIENCE`, `VAYAD_SUPABASE_PUBLISHABLE_KEY` | API (Vercel env) | Public JWKS and publishable key for the same Supabase project |
 | `VAYAD_COLLECTION_DATABASE_URL`, `VAYAD_DESIGN_QUOTA_DATABASE_URL` | Worker or API server | Separate scoped logins and verified TLS |
-| `VAYAD_COMPLETE_DRAFTS_ENABLED`, `VAYAD_DRAFT_DATABASE_URL` | API server | Default off. Enable after schema and staged identity checks. The dedicated `vayad_draft_login` assumes only the `vayad_draft_api` role over verified TLS. |
+| `VAYAD_COMPLETE_DRAFTS_ENABLED`, `VAYAD_DRAFT_DATABASE_URL` | API server | Default off. Enable after schema and staged identity checks. The dedicated `vayad_draft_login` assumes only the `vayad_draft_api` role over verified TLS. From Vercel use Supabase's transaction pooler, with the user name `vayad_draft_login.<project reference>`. |
 | `VAYAD_MAILBOXES_ENABLED=1`, `VAYAD_MAILBOX_DATABASE_URL` | API server | A person's own mailboxes. Default off. The dedicated `vayad_mailbox_login` assumes only the `vayad_mailbox_api` role over verified TLS. |
 | `VAYAD_MAIL_CREDENTIAL_KEYS`, `VAYAD_MAIL_CREDENTIAL_ACTIVE_KEY`, `VAYAD_MAIL_STATE_KEY` | API server | Encrypt mailbox access and sign the OAuth state. Losing a credential key means that everyone connects again. Keep old keys in the list while rotating. |
 | `VAYAD_GMAIL_CLIENT_ID`, `VAYAD_GMAIL_CLIENT_SECRET`, `VAYAD_OUTLOOK_CLIENT_ID`, `VAYAD_OUTLOOK_CLIENT_SECRET` | API server | Optional. Without them Gmail and Outlook show “Not available yet”. Redirect: `VAYAD_PUBLIC_ORIGIN` + `/api/v1/mail/oauth/{gmail or outlook}/callback` |
