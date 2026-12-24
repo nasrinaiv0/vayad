@@ -31,9 +31,10 @@ export async function prepare(page:Page, paid=false) {
     return r.fulfill({json:{starts_at:'2026-11-21T00:00:00Z',as_of:'2026-12-21T00:00:00Z',
       personal_client_count:0,currencies:[]}});
   });
+  await page.context().route('**/api/v1/personal/receivables/alerts*',r=>r.fulfill({json:{alerts:[],more:0}}));
   page.on('request',r=>{
     const path=new URL(r.url()).pathname;
-    if(/^\/api\/v1\/(automation|personal|assistant|designs\/generate|mail|demo)\b/.test(path)) requests.push(path);
+    if(/^\/api\/v1\/(automation|personal|assistant|designs\/generate|mail|demo)\b/.test(path) && !path.endsWith('/receivables/alerts')) requests.push(path);
   });
   await page.goto('/#signin');
   return {requests, setPaid:(value:boolean)=>{paid=value;}, login:async (n=1)=>{

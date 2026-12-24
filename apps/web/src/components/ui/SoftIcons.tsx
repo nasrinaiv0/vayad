@@ -82,11 +82,22 @@ export function FlowSoft({size = 24}: SoftIconProps) {
   </svg>;
 }
 
-/** Search: a wide, tinted lens with a short, heavy handle, drawn to the weight of the dock icons. */
+/* Search and Notifications are open line drawings beside the solid gear, after the owner's reference. */
+const LINE = {fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round'} as const;
+
+/** Search: an open lens with a short handle. */
 export function SearchSoft({size = 24}: SoftIconProps) {
   return <svg {...svg(size)} className="soft-icon">
-    <circle className="search-lens" cx="10.6" cy="10.6" r="8" fill="currentColor" fillOpacity=".16" stroke="currentColor" strokeWidth="2.5"/>
-    <path d="m17 17 3.7 3.7" stroke="currentColor" strokeWidth="3.1" strokeLinecap="round" fill="none"/>
+    <circle className="search-lens" cx="10.7" cy="10.7" r="7.1" {...LINE}/>
+    <path d="m15.9 15.9 4.3 4.3" {...LINE}/>
+  </svg>;
+}
+
+/** Notifications: a rounded bell with a flared rim and a separate clapper. */
+export function BellSoft({size = 24}: SoftIconProps) {
+  return <svg {...svg(size)} className="soft-icon">
+    <path className="bell-body" d="M12 3.9C8.55 3.9 6.3 6.45 6.3 9.75c0 2.35-.6 3.45-1.5 4.75-.78 1.12-.3 2.05 1 2.18 4.1.42 8.3.42 12.4 0 1.3-.13 1.78-1.06 1-2.18-.9-1.3-1.5-2.4-1.5-4.75C17.7 6.45 15.45 3.9 12 3.9Z" {...LINE}/>
+    <path className="bell-clapper" d="M10.15 19.4c.45.75 1.05 1.1 1.85 1.1s1.4-.35 1.85-1.1" {...LINE}/>
   </svg>;
 }
 

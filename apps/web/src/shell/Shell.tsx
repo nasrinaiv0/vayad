@@ -9,7 +9,7 @@ import {useMessageField} from '../components/ui/useMessageField';
 import {useDockScrub} from './useDockScrub';
 import {useDockLens} from './useDockLens';
 import {AriesGlyph} from '../components/ui/AriesBotIcon';
-import {FlowSoft, CardsSoft, HomeSoft, PeopleSoft, PlusSoft, SearchSoft, SettingsSoft, StackSoft} from '../components/ui/SoftIcons';
+import {BellSoft, FlowSoft, CardsSoft, HomeSoft, PeopleSoft, PlusSoft, SearchSoft, SettingsSoft, StackSoft} from '../components/ui/SoftIcons';
 import {avatarHue, initials} from '../lib/format';
 import {TABS, type Tab} from '../lib/router';
 
@@ -20,11 +20,13 @@ export interface Identity {
   synced: boolean;
 }
 
-export function Header({identity, onAccount, onSearch, onSettings, measure}: {
+export function Header({identity, news, onAccount, onSearch, onNotifications, onSettings, measure}: {
   identity: Identity; onAccount: () => void;
   /** Pages scroll beneath the header, so the app reserves its live height. */
   measure: Ref<HTMLElement>;
-  onSearch: () => void; onSettings: () => void;
+  /** Notifications that this account hasn't seen on this device. */
+  news: number;
+  onSearch: () => void; onNotifications: () => void; onSettings: () => void;
 }) {
   const label = identity.title.includes('@') || identity.title.length > 20 ? 'Vayad' : identity.title;
   return <header className="app-header" ref={measure}>
@@ -38,13 +40,11 @@ export function Header({identity, onAccount, onSearch, onSettings, measure}: {
       <span className="profile-label"><strong>{label}</strong><small>{identity.subtitle}</small></span>
     </button>
     <div className="header-actions">
-      <button type="button" className="icon-button soft header-search" aria-label="Search" aria-keyshortcuts="Control+k Meta+k"
-        aria-haspopup="dialog" onClick={onSearch}><SearchSoft size={22}/><span>Search</span>
-        <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
-      </button>
-      <button type="button" className="icon-button soft header-settings" aria-label="Settings" onClick={onSettings}>
-        <SettingsSoft size={23}/><span>Settings</span>
-      </button>
+      <button type="button" className="icon-button header-search" aria-label="Search" aria-keyshortcuts="Control+k Meta+k"
+        aria-haspopup="dialog" onClick={onSearch}><SearchSoft/></button>
+      <button type="button" className="icon-button header-bell" aria-label={news > 0 ? `Notifications, ${news} new` : 'Notifications'}
+        data-news={news > 0} aria-haspopup="dialog" onClick={onNotifications}><BellSoft/></button>
+      <button type="button" className="icon-button header-settings" aria-label="Settings" onClick={onSettings}><SettingsSoft size={23}/></button>
     </div>
   </header>;
 }

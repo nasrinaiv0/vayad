@@ -46,7 +46,7 @@ test('on and off choices inside forms use the same switch', async ({page}) => {
   await expect(line.getByRole('checkbox')).toHaveCount(0);
 });
 
-test('header search and settings share one capsule beside a matching profile button', async ({page}) => {
+test('the header capsule is as tall as the profile button beside it', async ({page}) => {
   await page.goto('/#home');
   const header = page.getByRole('banner');
   const search = header.getByRole('button', {name: 'Search'});
@@ -57,7 +57,6 @@ test('header search and settings share one capsule beside a matching profile but
   expect(a!.height).toBeGreaterThanOrEqual(44);
   expect(a!.width).toBeGreaterThanOrEqual(44);
   expect(b!.width).toBeGreaterThanOrEqual(44);
-  expect(Math.abs(a!.x + a!.width - b!.x)).toBeLessThan(2);
   expect(c!.x).toBeLessThanOrEqual(a!.x);
   expect(c!.height).toBe(profile!.height);
   expect(Math.abs(c!.y - profile!.y)).toBeLessThan(2);

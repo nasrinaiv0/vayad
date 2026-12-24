@@ -32,6 +32,7 @@ import {newId, type ChatRequest} from '../features/chat/model';
 import type {DraftProposal} from '../features/chat/proposal';
 import {RouteSkeleton} from '../components/ui/Skeletons';
 
+import {useNotices} from '../features/notifications/useNotices';
 const Home = lazy(() => import('../features/home/Home').then(m => ({default:m.Home})));
 
 // Less-visited, heavier views load on demand to keep the first paint small.
@@ -41,6 +42,7 @@ const Clients = lazy(() => import('../features/clients/Clients').then(m => ({def
 const InvoiceDetail = lazy(() => import('../features/invoices/InvoiceDetail').then(m => ({default: m.InvoiceDetail})));
 const InvoiceEditor = lazy(() => import('../features/invoices/InvoiceEditor').then(m => ({default: m.InvoiceEditor})));
 const InvoiceList = lazy(() => import('../features/invoices/InvoiceList').then(m => ({default: m.InvoiceList})));
+const NotificationsSheet = lazy(() => import('../features/notifications/NotificationsSheet').then(m => ({default: m.NotificationsSheet})));
 const SearchDialog = lazy(() => import('../features/search/SearchDialog').then(m => ({default: m.SearchDialog})));
 
 const ChatSheet = lazy(() => import('../features/chat/ChatSheet').then(m => ({default: m.ChatSheet})));
@@ -153,6 +155,9 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const [allowHelp,setAllowHelp] = useState(false);
   const helpAvailable = paid && !!user && !demoActive && capabilities?.ai_assistant === true;
   const [searchOpen, setSearchOpen] = useState(false);
+  const [noticesOpen, setNoticesOpen] = useState(false);
+  const notices = useNotices({device: draftOwner, sample: data, followUps: capabilities?.follow_ups_configured === true,
+    owner: paid && user && !demoActive && capabilities?.complete_drafts_configured === true ? user.id : null});
   /** Setup opened by itself for a new account, so someone who skipped the public page still gets the introduction. */
   const [newcomer, setNewcomer] = useState(false);
   const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
@@ -298,8 +303,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   return <>
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
-    {!fullScreen && <Header measure={setTopBar} identity={identity}
-      onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
+    {!fullScreen && <Header measure={setTopBar} identity={identity} news={notices.news}
+      onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onNotifications={() => setNoticesOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
     {!online && <div className="offline" role="status" ref={setOfflineBar}><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
     <main id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       {paid && (route.view === 'automation' || (route.view === 'settings' && previousView() === 'automation')) &&
@@ -317,9 +322,10 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
     </div>
 
-    <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setAccount('closed'); setChatOpen(false); }}>
+    <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setNoticesOpen(false); setAccount('closed'); setChatOpen(false); }}>
     <Suspense fallback={<div role="status" className="dialog-wait">Opening…</div>}>
     {searchOpen && <SearchDialog open dirty={dirty} onNewInvoice={() => startDraft('blank')} onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>}
+    {noticesOpen && <NotificationsSheet notices={notices} paid={paid} onOpen={open} onClose={() => setNoticesOpen(false)}/>}
     {account !== 'closed' && <AccountDialog onOpen={open} key={account === 'signin' ? 'signin' : 'switch'} open startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
       user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={switchWorkspace}/>}
     {chatRequest && (paid || canDesign) && <ChatSheet key={draftOwner} owner={draftOwner} open={chatOpen} request={chatRequest} onClose={() => setChatOpen(false)}

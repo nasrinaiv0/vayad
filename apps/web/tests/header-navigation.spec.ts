@@ -26,7 +26,7 @@ test('header search and settings remain reachable at 320px and remember the sele
   expect(await header.evaluate(el => el.getBoundingClientRect().right <= innerWidth)).toBe(true);
 });
 
-test('the magnifying glass has a wide lens, and both header icons are drawn whole', async ({page}) => {
+test('the header shows an open magnifying glass, an outline bell and a solid gear, each drawn whole', async ({page}) => {
   await page.goto('/');
   // The painted shape, line width included, as a share of the 24px drawing.
   const icon = (button: string) => page.getByRole('banner').getByRole('button', {name: button}).locator('svg').evaluate(svg => {
@@ -34,12 +34,14 @@ test('the magnifying glass has a wide lens, and both header icons are drawn whol
       const box = shape.getBBox(), line = parseFloat(getComputedStyle(shape).strokeWidth) / 2 * Number(getComputedStyle(shape).stroke !== 'none');
       return {left: box.x - line, top: box.y - line, right: box.x + box.width + line, bottom: box.y + box.height + line};
     });
-    return {first: painted[0]!.right - painted[0]!.left, inside: painted.every(box => Math.min(box.left, box.top) >= 0 && Math.max(box.right, box.bottom) <= 24)};
+    return {width: painted[0]!.right - painted[0]!.left, solid: getComputedStyle(svg.querySelector('circle, path')!).fill !== 'none', inside: painted.every(box => Math.min(box.left, box.top) >= 0 && Math.max(box.right, box.bottom) <= 24)};
   });
-  const search = await icon('Search'), settings = await icon('Settings');
-  expect(search.first).toBeGreaterThanOrEqual(18);
-  expect(settings.first).toBeGreaterThanOrEqual(18);
-  expect([search.inside, settings.inside]).toEqual([true, true]);
+  const icons = [await icon('Search'), await icon('Notifications'), await icon('Settings')];
+  expect(icons.map(({solid}) => solid)).toEqual([false, false, true]);
+  for (const {width, inside} of icons) {
+    expect(width).toBeGreaterThanOrEqual(15);
+    expect(inside).toBe(true);
+  }
 });
 
 test('direct links, Back and Forward retain the draft and current dock selection', async ({page}) => {
