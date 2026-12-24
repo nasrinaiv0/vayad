@@ -894,6 +894,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/personal/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["readReceivables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/receivables/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Alerts */
+        get: operations["readOwedAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/personal/records/{section}": {
         parameters: {
             query?: never;
@@ -2899,6 +2933,73 @@ export interface components {
             /** Utc */
             utc: string;
         };
+        /**
+         * OwedAlert
+         * @description One estimate that needs a look. Revising it keeps its id.
+         */
+        OwedAlert: {
+            /** Balance */
+            balance: string;
+            /** Client Id */
+            client_id: string | null;
+            /** Client Name */
+            client_name: string | null;
+            /** Currency */
+            currency: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Estimate Id
+             * Format: uuid
+             */
+            estimate_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "overdue" | "due_today" | "due_soon";
+            /** Number */
+            number: string | null;
+        };
+        /** OwedAlerts */
+        OwedAlerts: {
+            /** Alerts */
+            alerts: components["schemas"]["OwedAlert"][];
+            /** More */
+            more: number;
+        };
+        /** OwedMoney */
+        OwedMoney: {
+            /** Currency */
+            currency: string;
+            /** Due */
+            due: string;
+            /** Due Count */
+            due_count: number;
+            /** Overdue */
+            overdue: string;
+            /** Overdue Count */
+            overdue_count: number;
+        };
+        /**
+         * OwingClient
+         * @description A client can appear once for each currency. Without a name, they are not in the directory.
+         */
+        OwingClient: {
+            /** Currency */
+            currency: string;
+            /** Due */
+            due: string;
+            /** Id */
+            id: string | null;
+            /** Name */
+            name: string | null;
+            /** Overdue */
+            overdue: string;
+        };
         /** Palette */
         Palette: {
             /** Ink */
@@ -3212,6 +3313,13 @@ export interface components {
             incoming?: string | null;
             /** Version */
             version: string;
+        };
+        /** Receivables */
+        Receivables: {
+            /** Clients */
+            clients: components["schemas"]["OwingClient"][];
+            /** Money */
+            money: components["schemas"]["OwedMoney"][];
         };
         /** RecurringDraftExportRecord */
         RecurringDraftExportRecord: {
@@ -6772,6 +6880,124 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    readReceivables: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receivables"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    readOwedAlerts: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwedAlerts"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
             };
         };
     };
