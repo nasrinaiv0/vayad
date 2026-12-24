@@ -47,7 +47,9 @@ jobs:
       # test results, and a test failure cannot hide an advisory.
       - run: npm audit --audit-level=low
         if: ${{ !cancelled() }}
-      - run: uv run --locked pip-audit --strict --format cyclonedx-json --output artifacts/python-sbom.json
+      # Owner-approved on 24 December 2026, for this one alert only: no Pillow release has the fix, and
+      # services/api/__init__.py stops the affected part from loading. Remove when Pillow 13.1.0 is pinned.
+      - run: uv run --locked pip-audit --strict --ignore-vuln CVE-2026-137940 --format cyclonedx-json --output artifacts/python-sbom.json
         if: ${{ !cancelled() }}
       - run: npm --prefix apps/android audit --audit-level=low
         if: ${{ !cancelled() }}
