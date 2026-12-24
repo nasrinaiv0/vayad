@@ -46,14 +46,18 @@ test('a quick tap still selects normally, and sliding off the end clamps to the 
 });
 
 test('a tap presses the icon in, but not while sliding', async ({page}) => {
+  await page.clock.install();
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/#invoices');
   const home = page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Home'});
   const scale = () => home.locator('.dock-icon').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a);
   const box = (await home.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // A hold becomes a slide after 160ms. Stopping the clock keeps that from passing between two looks.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.mouse.down();
   await expect.poll(scale).toBeLessThan(.95);                       // pressed in
+  await page.clock.resume();
   await expect(page.locator('.dock')).toHaveAttribute('data-scrub', 'on');
   await expect.poll(scale).toBeGreaterThanOrEqual(1);               // released into the slide
   await page.mouse.up();
