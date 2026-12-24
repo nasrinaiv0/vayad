@@ -1,9 +1,10 @@
 import XCTest
 @testable import Vayad
 
+/// The fixed replies. Some Macs have Apple's model and some do not, so these tests never ask it.
 @MainActor final class ChatStoreTests: XCTestCase {
     func testOnlyTextStartsAChatAndLinesAreKept() {
-        let chats = ChatStore()
+        let chats = ChatStore(reader: nil)
         chats.send(" \n ")
         XCTAssertTrue(chats.history.isEmpty)
         chats.send("Create an invoice\nfor River Lane")
@@ -14,7 +15,7 @@ import XCTest
     }
 
     func testNewChatHistoryAndDelete() {
-        let chats = ChatStore()
+        let chats = ChatStore(reader: nil)
         chats.send("First")
         let first = chats.current.id
         chats.startNew()
@@ -31,7 +32,7 @@ import XCTest
     }
 
     func testChatsStayWithinTheirLimits() {
-        let chats = ChatStore()
+        let chats = ChatStore(reader: nil)
         for index in 0..<(ChatStore.chatLimit + 3) { chats.startNew(); chats.send("Chat \(index)") }
         XCTAssertEqual(chats.history.count, ChatStore.chatLimit)
         for _ in 0..<ChatStore.messageLimit { chats.send("More") }

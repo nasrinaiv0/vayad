@@ -21,7 +21,7 @@ import XCTest
 
     func testChatSheetScreens() async throws {
         let draft = DraftStore(grant: .init(access_token: "test", expiresAt: Date().addingTimeInterval(300),
-                                            user: .init(id: UUID(), email: nil, factors: nil)))
+                                            user: .init(id: UUID(), email: nil, factors: nil)), chats: ChatStore(reader: nil))
         defer { draft.cancel() }
         // The bar that sits above the tabs.
         let home = try show(Color(.systemGroupedBackground).ignoresSafeArea().safeAreaInset(edge: .bottom) {
