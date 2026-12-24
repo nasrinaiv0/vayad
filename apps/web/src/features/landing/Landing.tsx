@@ -8,11 +8,12 @@ import {privateStorageConfigured, signInRedirect} from '../account/privateWorksp
 import {dismissSignInNotice, pendingSignInNotice} from '../account/signInReturn';
 import {navigate} from '../../lib/router';
 import {useKeyboardInset} from '../../lib/useKeyboardInset';
+import {FilmGate} from '../film/FilmGate';
 import {Welcome} from './Welcome';
 import './landing.css';
 
 export function Landing({signIn = false, rejected = false}: {signIn?: boolean; rejected?: boolean}) {
-  return signIn ? <SignInPage rejected={rejected}/> : <Welcome/>;
+  return signIn ? <SignInPage rejected={rejected}/> : <FilmGate><Welcome/></FilmGate>;
 }
 
 function SignInPage({rejected}: {rejected: boolean}) {

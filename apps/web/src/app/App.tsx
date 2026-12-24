@@ -20,6 +20,7 @@ import {useBarInset} from '../lib/useBarInset';
 import {useKeyboardInset} from '../lib/useKeyboardInset';
 import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
 import {Landing} from '../features/landing/Landing';
+import {FilmGate} from '../features/film/FilmGate';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
 import {dismissSignInNotice, pendingSignInNotice} from '../features/account/signInReturn';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
@@ -152,6 +153,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const [allowHelp,setAllowHelp] = useState(false);
   const helpAvailable = paid && !!user && !demoActive && capabilities?.ai_assistant === true;
   const [searchOpen, setSearchOpen] = useState(false);
+  /** Setup opened by itself for a new account, so someone who skipped the public page still gets the introduction. */
+  const [newcomer, setNewcomer] = useState(false);
   const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
   const [chatOpen, setChatOpen] = useState(false);
   /** Kept after the sheet closes: once used, the sheet stays mounted so its answers can finish. */
@@ -259,7 +262,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   // Settings and onboarding are full-screen pages (owner direction): no app header, composer or
   // dock; their own pinned title row carries the way back.
-  useFirstRunOnboarding(user, route, () => open({view: 'welcome'}));
+  useFirstRunOnboarding(user, route, () => { setNewcomer(true); open({view: 'welcome'}); });
   useSignInRedirectNotice();
   if (starting) return <Boot/>;
   if (playing) return <Intro onDone={done}/>;
@@ -288,8 +291,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     case 'settings': view = <Settings recurringSourceId={recurringSourceId} allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}
       onExit={() => goBack(TAB_ROUTE[tab])} onSignIn={() => setAccount('signin')}/>; break;
     case 'help': view = !paid ? locked('Support') : <Help onOpen={open}/>; break;
-    case 'welcome': view = !paid ? <DeviceSetup onClose={()=>goBack(beforeWelcome.current)}
-      onStart={()=>navigate({view:'invoice-editor'},{replace:true})}/> : <Onboarding user={user} onDone={() => goBack(beforeWelcome.current)}/>; break;
+    case 'welcome': view = <FilmGate active={newcomer}>{!paid ? <DeviceSetup onClose={()=>goBack(beforeWelcome.current)}
+      onStart={()=>navigate({view:'invoice-editor'},{replace:true})}/> : <Onboarding user={user} onDone={() => goBack(beforeWelcome.current)}/>}</FilmGate>; break;
     case 'premium': view = <Premium onClose={() => goBack(beforePremium.current)} onOpen={open}/>; break;
   }
 

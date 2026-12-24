@@ -7,6 +7,7 @@ type Content = components['schemas']['DraftContent'];
 type Totals = components['schemas']['InvoiceTotals'];
 
 test('a complete draft survives a lost response, reload, conflicting revision and confirmed deletion', async ({page}) => {
+  test.slow(); // One long journey: it needs over 20 seconds even on a quiet machine.
   const uid = '11111111-1111-4111-8111-111111111111';
   const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: uid, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
   const snapshots = new Map<string, Complete>();

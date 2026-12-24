@@ -4,6 +4,7 @@ import {Icon, moveRadio, Toggle, type IconType} from '../../components/ui/primit
 import {formatDate, formatMinor} from '../../lib/format';
 import {PREFERENCE_DEFAULTS, usePreferences, type Corners, type Density, type DisplayFont, type TextSize, type Theme, type Preferences} from '../../lib/preferences';
 import {Block, Choice} from './SettingsParts';
+import {FilmReplay} from '../film/FilmReplay';
 
 const THEMES: ReadonlyArray<{value: Theme; label: string; icon: IconType}> = [
   {value: 'system', label: 'System', icon: Monitor}, {value: 'light', label: 'Light', icon: Sun}, {value: 'dark', label: 'Dark', icon: Moon},
@@ -75,7 +76,8 @@ export function AppearancePanel() {
         <li><span>Reduce motion</span><Toggle label="Reduce motion" checked={prefs.reduceMotion} onChange={v => setPref('reduceMotion', v)}/></li>
         <li><span>Startup animation</span><Toggle label="Startup animation" disabled={prefs.reduceMotion} checked={prefs.intro && !prefs.reduceMotion} onChange={v => setPref('intro', v)}/></li>
         <li><span>Sound effects</span><Toggle label="Sound effects" checked={prefs.sounds} onChange={v => setPref('sounds', v)}/></li></ul>
-        <p className="fine-print">Your device’s reduced motion setting also applies. Sounds start only after you interact.</p></div>
+        <p className="fine-print">Your device’s reduced motion setting also applies. Sounds start only after you interact.</p>
+        <FilmReplay/></div>
     </Block>
     <div><button type="button" className="button secondary" disabled={!changed} onClick={resetAppearance}><Icon as={RotateCcw} size={16}/> Reset appearance</button></div>
   </div>;

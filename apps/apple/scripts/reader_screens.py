@@ -10,6 +10,7 @@ from pathlib import Path
 SCREENS = {
     "ReaderTests/testPublicDocumentsAndReturnToApp": ("privacy", "help"),
     "ChatScreensTests/testChatSheetScreens": ("chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark"),
+    "IntroScreensTests/testIntroductionScenes": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }
 
 
