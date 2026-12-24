@@ -3,6 +3,8 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'apps/apple/Shared/**'
+      - 'apps/apple/VayadWidgets/**'
       - 'apps/apple/Vayad/Core/Money.swift'
       - 'apps/apple/Vayad/Core/Models.swift'
       - 'apps/apple/Vayad/Core/APIClient.swift'
@@ -36,10 +38,13 @@ jobs:
           for platform in iphonesimulator:arm64-apple-ios17.0-simulator macosx:arm64-apple-macosx14.0; do
             sdk=${platform%%:*}
             echo "Checking $sdk"
-            find apps/apple/Vayad -name '*.swift' -type f -print0 |
+            find apps/apple/Vayad apps/apple/Shared -name '*.swift' -type f -print0 |
               xargs -0 xcrun --sdk "$sdk" swiftc -typecheck -parse-as-library -module-name Vayad \
                 -swift-version 5 -sdk "$(xcrun --sdk "$sdk" --show-sdk-path)" -target "${platform#*:}"
           done
+          find apps/apple/VayadWidgets apps/apple/Shared apps/apple/Vayad/Shared/VayadMark.swift -name '*.swift' -type f -print0 |
+            xargs -0 xcrun --sdk iphonesimulator swiftc -typecheck -parse-as-library -module-name VayadWidgets -application-extension \
+              -swift-version 5 -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -target arm64-apple-ios17.0-simulator
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
         with:
           version: '0.13.12'
