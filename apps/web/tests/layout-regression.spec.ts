@@ -151,7 +151,8 @@ test('the active dock pill is flat frost without a graphics chip and solid witho
   await expect.poll(async () => (await pill()).colour).toMatch(/0\.8\)$/);
   expect(await pill()).toMatchObject({rim: 'none', image: 'none'});
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
-  expect(await pill()).toEqual({colour: expect.not.stringMatching(/0\.8\)$/), rim: 'none', image: 'none'});
+  // The page answers the media change event, one frame after the browser reports the new setting.
+  await expect.poll(pill).toEqual({colour: expect.not.stringMatching(/0\.8\)$/), rim: 'none', image: 'none'});
 });
 
 test('the composer and quick actions reserve space without covering invoices', async ({page}) => {
