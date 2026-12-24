@@ -89,6 +89,7 @@ private struct AccountGate<Content: View>: View {
                     while !Task.isCancelled {
                         await account.recheckPlan()
                         await account.refreshOwed()
+                        await account.refreshNotices()
                         do { try await Task.sleep(for:.seconds(300)) } catch { return }
                     }
                 }

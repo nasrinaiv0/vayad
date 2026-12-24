@@ -24,7 +24,7 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// One sheet at a time. Changing it closes the open one and shows the next.
     private enum Sheet: String, Identifiable {
-        case setup, chat, settings, account, editor
+        case setup, chat, settings, account, editor, notices
         var id: Self { self }
     }
     @State private var sheet: Sheet?
@@ -108,6 +108,7 @@ struct RootView: View {
         case .settings: NavigationStack { SettingsView() }
         case .account: AccountSheet()
         case .editor: NavigationStack { EditorView() }
+        case .notices: NavigationStack { NoticesView(notices: account.notices, retry: account.refreshNotices) }
         }
     }
 
@@ -163,10 +164,11 @@ struct RootView: View {
         ToolbarItem(placement: .navigation) {
             Button { sheet = .account } label: { Label("Your account", systemImage: "person.crop.circle.fill").symbolRenderingMode(.hierarchical) }
         }
-        #if os(iOS)
-        ToolbarItem(placement: .primaryAction) {
+        ToolbarItemGroup(placement: .primaryAction) {
+            NoticesButton(news: account.notices.news) { sheet = .notices }
+            #if os(iOS)
             Button { sheet = .settings } label: { Label("Settings", systemImage: "gearshape.fill").symbolRenderingMode(.hierarchical) }
+            #endif
         }
-        #endif
     }
 }

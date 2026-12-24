@@ -357,13 +357,15 @@ final class NativeAccount {
     private let slots: AccountSlots
     private let vault: any SessionVault
     let owed: OwedStore
+    let notices: NoticeStore
     private let checks: SessionChecks
     /// True while the device holds this sign-in behind Face ID or the passcode.
     private(set) var staysSignedIn: Bool
     /// Set by the scene. A sign-in renews by itself only while the person has Vayad open.
     var foreground = true
 
-    init(vault: (any SessionVault)? = nil, slots: AccountSlots? = nil, checks: SessionChecks = .live, owed: OwedStore? = nil) {
+    init(vault: (any SessionVault)? = nil, slots: AccountSlots? = nil, checks: SessionChecks = .live,
+         owed: OwedStore? = nil, notices: NoticeStore? = nil) {
         #if os(iOS)
         let kept = vault ?? KeychainVault()
         #else
@@ -373,6 +375,7 @@ final class NativeAccount {
         self.slots = slots ?? AccountSlots()
         self.checks = checks
         self.owed = owed ?? OwedStore()
+        self.notices = notices ?? NoticeStore()
         staysSignedIn = kept.holdsSession
     }
 
@@ -626,6 +629,7 @@ final class NativeAccount {
         vault.erase()
         staysSignedIn = false
         owed.forget()
+        notices.forget()
         let token = (activeGrant ?? awaitingPlan ?? pending)?.access_token
         generation = UUID()
         appleLogin = AppleSignInAttempt()
@@ -748,6 +752,11 @@ extension NativeAccount {
         await owed.load(grant, premium:premium)
     }
 
+    func refreshNotices() async {
+        guard let grant else { return }
+        await notices.load(grant, premium:premium)
+    }
+
     /// Ends the open session. With a saved sign-in the draft waits behind Face ID. Without one everything is cleared.
     private func close(_ reason: String) {
         guard staysSignedIn, !deletionOnly else {
@@ -757,6 +766,7 @@ extension NativeAccount {
         }
         generation = UUID()
         owed.close()
+        notices.close()
         draft?.suspend()
         activeGrant = nil
         pending = nil

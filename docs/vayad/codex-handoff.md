@@ -23,8 +23,9 @@
 - *Server.* `GET /api/v1/personal/receivables/alerts` decides what is overdue, for subscribers only. It reads `vayad_private.read_open_estimates`, added by **`20261224120000_open_estimates.sql`: apply it to the live database before merging.** It is one read-only function and changes no rows. `GET /api/v1/personal/receivables` comes with it for the iPhone app. Both started in #53, and this branch has the newer version: when #53 takes `main`, keep the files from `main`.
 - *Seen marks.* Opening the list marks everything as seen under `vayad.seen-notices.<owner>` on this device. They leave with the account's other device records. Revising an estimate does not announce it again; a new due date does.
 - *Settings › Notifications* now shows for every subscriber and controls the bell. Home's sample card follows the same switches.
-- *Not done.* Alerts while Vayad is closed need Apple's and Google's push services, which are not set up. The iPhone app's bell belongs to #53.
-- Checks: `notifications.spec.ts`, `test_receivables.py`, `supabase/tests/open-estimates.sql`.
+- *Not done.* Alerts while Vayad is closed need Apple's and Google's push services, which are not set up. The iPhone app has no search across the whole app, so its header shows the bell and the gear only.
+- *iPhone and iPad.* `Core/Notices.swift` and `Features/NoticesView.swift`: Apple's own bell next to the gear, with a red badge while something is new, and a list that opens the client. It asks the same service every five minutes while Vayad is open. Seen marks leave with the sign-in.
+- Checks: `notifications.spec.ts`, `test_receivables.py`, `supabase/tests/open-estimates.sql`, `NoticeTests.swift`, `PhoneScreensTests.swift`.
 
 **24 December 2026 — lighter blur at the bottom.** The owner asked for less opacity from the top of the message bar to the end of the screen. In `shell.css`, `.bottom > .edge-blur` now starts 2px above the message bar instead of 34px, blurs up to 6px instead of 24px, and has a 10% veil. The header and the chat sheet are unchanged. `layout-regression.spec.ts` holds these values.
 
@@ -32,7 +33,7 @@
 
 **24 December 2026 — released.** #51 merged as `db3c58f`. Vercel deployed it to production by itself as `dpl_CW8fdFZFCitf3KtXyNQEDXRmqPmc`; the fallback is `dpl_G6NTLa26P4VebVdSgzoHfMHn4RPX`. On the merged commit's branch head, `7ffe0ae`, only the Pillow audit failed, and the iPhone, iPad and preview jobs passed. On the live site the status part of `tools/release_check.py` passed, `complete_drafts_configured` is true, and email, mailboxes and follow-ups are off. The tool could not finish by itself: its anonymous GitHub read met a rate limit on a shared address, so `main` was confirmed with a signed-in read. Nobody has yet saved a draft from a signed-in account on the live site.
 
-**24 December 2026 — iPhone: Apple Intelligence, widgets, Siri and staying signed in (not live).** Approved by the owner. Design: [iPhone, Siri and widgets](../superpowers/specs/2026-12-24-iphone-siri-widgets-design.md). It builds on #52, so #52 goes first.
+**24 December 2026 — iPhone: Apple Intelligence, widgets, Siri and staying signed in (not live).** Approved by the owner. Design: [iPhone, Siri and widgets](../superpowers/specs/2026-12-24-iphone-siri-widgets-design.md). It builds on #54, so #54 goes first.
 
 - *Database.* `20261224120000_open_estimates.sql` adds one function that only reads. Apply it to the live database, with the owner's approval, before merging.
 - *Server.* `GET /api/v1/personal/receivables` in `services/api/receivables.py` adds up what clients owe. The app never adds money itself.

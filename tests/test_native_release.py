@@ -284,7 +284,8 @@ class NativeReleaseTests(unittest.TestCase):
             folder = root / "attachments"
             folder.mkdir()
             captures = []
-            phone = ["phone-" + n for n in ("owed", "client", "settings", "widgets", "widgets-dark", "unlock", "review", "filled")]
+            phone = ["phone-" + n for n in ("owed", "client", "settings", "widgets", "widgets-dark", "unlock", "review", "filled",
+                                             "bell", "notices", "bell-seen-dark", "notices-clear")]
             intro = ["intro-" + n for n in ("open", "write", "style", "plan", "share")]
             for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, *intro, "debug"):
                 source = folder / (name + ".png")
@@ -296,7 +297,8 @@ class NativeReleaseTests(unittest.TestCase):
                         {"testIdentifier": "ChatScreensTests/testChatSheetScreens()", "attachments": captures[2:7] + captures[-1:]},
                         {"testIdentifier": "PhoneScreensTests/testPhoneScreens()", "attachments": captures[7:13]},
                         {"testIdentifier": "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview()", "attachments": captures[13:15]},
-                        {"testIdentifier": "IntroScreensTests/testIntroductionScenes()", "attachments": captures[15:]},
+                        {"testIdentifier": "PhoneScreensTests/testNotificationScreens()", "attachments": captures[15:19]},
+                        {"testIdentifier": "IntroScreensTests/testIntroductionScenes()", "attachments": captures[19:]},
                         {"testIdentifier": "AnotherTest", "attachments": captures}]
             (folder / "manifest.json").write_text(json.dumps(manifest))
             reader.collect(folder, "iphone")
