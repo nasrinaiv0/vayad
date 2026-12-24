@@ -46,9 +46,9 @@ struct ChatSheet: View {
             } label: { Label("Menu", systemImage: "line.3.horizontal") }
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            Button { showHistory = true } label: { Label("Chat history", systemImage: "clock.arrow.circlepath") }
             Button { text = ""; chats.startNew() } label: { Label("New chat", systemImage: "square.and.pencil") }
                 .disabled(chats.current.messages.isEmpty && text.isEmpty)
+            Button { showHistory = true } label: { Label("Chat history", systemImage: "clock.arrow.circlepath") }
         }
     }
 

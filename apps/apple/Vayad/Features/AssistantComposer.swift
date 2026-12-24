@@ -7,7 +7,7 @@ private struct ComposerSurface: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         content
-            .background(.fill.tertiary, in: shape)
+            .background(.fill.quaternary, in: shape)
             .background(reduceTransparency ? AnyShapeStyle(.background) : AnyShapeStyle(.regularMaterial), in: shape)
     }
 }
@@ -25,8 +25,10 @@ struct MessageBar<Accessory: View>: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 4) {
             accessory()
-            TextField(prompt, text: $text, axis: .vertical)
+            // The system's hint colour is too faint on a grey bar.
+            TextField(text: $text, prompt: Text(prompt).foregroundStyle(Color.primary.opacity(0.65)), axis: .vertical) { Text("Message") }
                 .textFieldStyle(.plain)
+                .tint(Color.primary)
                 .lineLimit(1...6)
                 .padding(.vertical, 12).padding(.leading, 12)
                 .accessibilityLabel("Message")
@@ -75,8 +77,10 @@ struct AssistantComposer: View {
                 Button("Browse templates", systemImage: "square.stack", action: onTemplates)
             } label: {
                 Image(systemName: "plus").font(.title3.weight(.medium))
+                    .foregroundStyle(Color.primary)
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
+            .menuStyle(.button).buttonStyle(.plain)
             .accessibilityLabel("Create")
         }
     }
