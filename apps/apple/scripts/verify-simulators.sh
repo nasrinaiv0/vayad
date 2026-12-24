@@ -24,7 +24,7 @@ for family in "${families[@]}"; do
   cmp "$bundle/catalog.json" ../../contracts/markets/catalog.json
   ditto -c -k --keepParent "$bundle" "build/Vayad-${target}simulator.zip"
   if [[ "${VAYAD_CAPTURE_WELCOME:-}" == "1" ]]; then
-    # Only the two named, account-free screenshots can leave the runner.
+    # Only the named, account-free screenshots can leave the runner.
     # Never export an entire test report or upload troubleshooting attachments.
     attachments="build/$target-reader-attachments"
     xcrun xcresulttool export attachments --path "build/$target.xcresult" --output-path "$attachments"

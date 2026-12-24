@@ -13,8 +13,8 @@
 - *Design.* **Design** opens a design chat in the same sheet. It replaces the separate designer and calls the same endpoints, with the same plan checks and picture allowance.
 - *Logo or name.* Setup asks for a logo or **Use name**, and the first review of an invoice asks for a name when there is neither. Without a logo the name prints larger and the boxed letter is gone. `PremiumInvoice.tsx`, `InvoicePaper.tsx`, `design_pdf.py` and `pdf_document.py` follow the same rule. The server still accepts a draft without a name, so older saved drafts open and print; emailing already refused one.
 - *iPhone and iPad.* `ChatSheet.swift`, `ChatStore.swift` and `LogoPicker.swift` use Apple's own sheet, menu, photo picker and glass. The logo is redrawn at 256 pixels and stays in memory with the draft. Aries is still offline there and cannot make new designs.
-- *Not done.* The Swift code has only been read, not compiled: it needs the Mac jobs. Nothing was tried on a real phone.
-- Checks: `message-bar.spec.ts`, `chat-sheet.spec.ts`, `template-designer.spec.ts`, `invoice-mark.spec.ts`, `test_design_pdf.py`, `ChatStoreTests.swift`, `InvoiceMarkTests.swift`.
+- *Not done.* The Swift code compiled and its tests passed on the iPhone and iPad simulators at `4da095b`. `ChatScreensTests` takes pictures of the native sheet on each Mac run. Nothing was tried on a real phone.
+- Checks: `message-bar.spec.ts`, `chat-sheet.spec.ts`, `template-designer.spec.ts`, `invoice-mark.spec.ts`, `test_design_pdf.py`, `ChatStoreTests.swift`, `ChatScreensTests.swift`, `InvoiceMarkTests.swift`.
 
 **22 December 2026 — owner decision.** A second reviewer is no longer required. Entries below that wait for independent review do not block a merge or release. See [AGENTS.md](../../AGENTS.md).
 

@@ -254,17 +254,23 @@ class NativeReleaseTests(unittest.TestCase):
             folder = root / "attachments"
             folder.mkdir()
             captures = []
-            for name in ("privacy", "help", "debug"):
+            for name in ("privacy", "help", "chat-empty", "chat-typing", "chat-talk", "chat-dark", "debug"):
                 source = folder / (name + ".png")
                 source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
                 captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
                                  "exportedFileName": source.name})
             manifest = [{"testIdentifier": "ReaderTests/testPublicDocumentsAndReturnToApp()",
-                         "attachments": captures},
+                         "attachments": captures[:2] + captures[-1:]},
+                        {"testIdentifier": "ChatScreensTests/testChatSheetScreens()", "attachments": captures[2:]},
                         {"testIdentifier": "AnotherTest", "attachments": captures}]
             (folder / "manifest.json").write_text(json.dumps(manifest))
             reader.collect(folder, "iphone")
-            self.assertEqual({f.name for f in root.glob("*.png")}, {"iphone-privacy.png", "iphone-help.png"})
+            self.assertEqual({f.name for f in root.glob("*.png")}, {
+                "iphone-privacy.png", "iphone-help.png", "iphone-chat-empty.png", "iphone-chat-typing.png",
+                "iphone-chat-talk.png", "iphone-chat-dark.png"})
+            (folder / "manifest.json").write_text(json.dumps(manifest[:1]))
+            with self.assertRaises(ValueError):
+                reader.collect(folder, "ipad")
             captures[0]["exportedFileName"] = "../iphone-privacy.png"
             (folder / "manifest.json").write_text(json.dumps(manifest))
             with self.assertRaises(ValueError):
