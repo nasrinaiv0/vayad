@@ -106,6 +106,15 @@ test('a sign-in link, a switched-off startup animation or a failed download neve
   await expect(film(off)).toHaveCount(0);
 });
 
+test('the pause and play icons are solid, not outlines', async ({page}) => {
+  await page.goto(PUBLIC);
+  const solid = (name: string) => page.getByRole('button', {name}).locator('svg').evaluate(svg =>
+    [...svg.querySelectorAll('rect, path')].map(shape => getComputedStyle(shape)).every(look => look.fill !== 'none' && look.stroke === 'none'));
+  expect(await solid('Pause')).toBe(true);
+  await hold(page);
+  expect(await solid('Play')).toBe(true);
+});
+
 for (const [plan, premium] of [['free', false], ['paid', true]] as const) {
   test(`a new ${plan} account that signs in from a link, without having seen the film, gets it before setup`, async ({page}) => {
     const user = {id: '11111111-1111-4111-8111-111111111111', email: 'owner@example.test', aud: 'authenticated', role: 'authenticated', user_metadata: {}, app_metadata: {}};

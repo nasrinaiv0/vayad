@@ -96,3 +96,18 @@ export function SettingsSoft({size = 24}: SoftIconProps) {
     <path className="settings-cog" fill="currentColor" fillRule="evenodd" d="M9.38 5.2L9.67 3.06Q9.83 1.9 11 1.9L13 1.9Q14.17 1.9 14.33 3.06L14.62 5.2A7.28 7.28 0 0 1 16.57 6.33L18.58 5.52Q19.66 5.07 20.25 6.08L21.25 7.82Q21.83 8.83 20.91 9.54L19.2 10.87A7.28 7.28 0 0 1 19.2 13.13L20.91 14.46Q21.83 15.17 21.25 16.18L20.25 17.92Q19.66 18.93 18.58 18.48L16.57 17.67A7.28 7.28 0 0 1 14.62 18.8L14.33 20.94Q14.17 22.1 13 22.1L11 22.1Q9.83 22.1 9.67 20.94L9.38 18.8A7.28 7.28 0 0 1 7.43 17.67L5.42 18.48Q4.34 18.93 3.75 17.92L2.75 16.18Q2.17 15.17 3.09 14.46L4.8 13.13A7.28 7.28 0 0 1 4.8 10.87L3.09 9.54Q2.17 8.83 2.75 7.82L3.75 6.08Q4.34 5.07 5.42 5.52L7.43 6.33A7.28 7.28 0 0 1 9.38 5.2ZM12 8.07a3.93 3.93 0 1 0 0 7.86a3.93 3.93 0 0 0 0-7.86Z"/>
   </svg>;
 }
+
+/** Pause: two solid, rounded bars. */
+export function PauseSoft({size = 24}: SoftIconProps) {
+  return <svg {...svg(size)} className="soft-icon">
+    <rect x="5.2" y="4" width="5" height="16" rx="1.9" fill="currentColor"/>
+    <rect x="13.8" y="4" width="5" height="16" rx="1.9" fill="currentColor"/>
+  </svg>;
+}
+
+/** Play: a solid triangle with rounded corners, set a little to the right so it looks centred in a round button. */
+export function PlaySoft({size = 24}: SoftIconProps) {
+  return <svg {...svg(size)} className="soft-icon">
+    <path fill="currentColor" d="M6.9 5.75c0-1.55 1.68-2.52 3.02-1.74l10.7 6.25a2.02 2.02 0 0 1 0 3.48l-10.7 6.25a2.01 2.01 0 0 1-3.02-1.74V5.75Z"/>
+  </svg>;
+}

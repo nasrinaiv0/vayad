@@ -1,6 +1,7 @@
-import {ChevronLeft, Pause, Play} from 'lucide-react';
+import {ChevronLeft} from 'lucide-react';
 import {useEffect, type CSSProperties} from 'react';
 import {Icon} from '../../components/ui/primitives';
+import {PauseSoft, PlaySoft} from '../../components/ui/SoftIcons';
 import {FilmStage} from './FilmStage';
 import {SCENES} from './scenes';
 import {rememberFilm} from './seen';
@@ -32,7 +33,7 @@ export default function Film({leaving, onEnd}: {leaving: boolean; onEnd: () => v
       </div>
     </div>
     <div className="film-controls">
-      <button type="button" className="film-round film-pause" aria-label={held ? 'Play' : 'Pause'} onClick={toggle}><Icon as={held ? Play : Pause} size={20}/></button>
+      <button type="button" className="film-round film-pause" aria-label={held ? 'Play' : 'Pause'} onClick={toggle}>{held ? <PlaySoft size={22}/> : <PauseSoft size={22}/>}</button>
       <button type="button" className="film-round film-back" aria-label="Previous scene" disabled={index === 0} onClick={back}><Icon as={ChevronLeft} size={22}/></button>
       <button type="button" className="film-next" onClick={next}>{last ? 'Get started' : 'Next'}</button>
     </div>
