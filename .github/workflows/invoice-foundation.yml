@@ -172,6 +172,21 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/payment-portal.sql
           sudo -u postgres bash supabase/tests/recurring-drafts-race.sh --complete -d vayad_snapshot_rehearsal
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/provider-ai-limits.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/monthly-background-allowance.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/personal-mailboxes.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/automatic-follow-ups.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/client-profiles.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/personal-mailboxes-fixture.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -c "grant vayad_mailbox_api to \"$(id -un)\""
+          # The scheduled job signs in as itself, with nothing but its own role.
+          password=$(openssl rand -hex 16)
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal \
+            -c "create role follow_up_job login noinherit password '$password'" \
+            -c "grant vayad_follow_up_runner to follow_up_job with inherit false, set true" \
+            -c "create role follow_up_clock login superuser password '$password'"
+          uv run --locked python -m tools.verify_personal_mailboxes "dbname=vayad_snapshot_rehearsal" \
+            "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_job password=$password" \
+            "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_clock password=$password"
       - name: Two workers race for the same job queue (SKIP LOCKED)
         run: sudo -u postgres bash supabase/tests/automation-race.sh -d vayad_isolation
       - name: Verify concurrent recurring draft workers cannot duplicate an occurrence

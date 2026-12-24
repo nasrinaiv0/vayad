@@ -81,3 +81,18 @@ export function FlowSoft({size = 24}: SoftIconProps) {
     <rect className="flow-relay" x="8" y="12" width="8" height="9" rx="2.7" fill="currentColor"/>
   </svg>;
 }
+
+/** Search: a tinted lens with one heavy, rounded handle, drawn to the weight of the dock icons. */
+export function SearchSoft({size = 24}: SoftIconProps) {
+  return <svg {...svg(size)} className="soft-icon">
+    <circle className="search-lens" cx="10.4" cy="10.4" r="6.5" fill="currentColor" fillOpacity=".16" stroke="currentColor" strokeWidth="2.5"/>
+    <path d="m15.9 15.9 4.3 4.3" stroke="currentColor" strokeWidth="3.1" strokeLinecap="round" fill="none"/>
+  </svg>;
+}
+
+/** Settings: a filled cog with eight soft teeth. */
+export function SettingsSoft({size = 24}: SoftIconProps) {
+  return <svg {...svg(size)} className="soft-icon">
+    <path className="settings-cog" fill="currentColor" fillRule="evenodd" d="M12.00 2.30C13.27 2.30 14.04 4.40 14.98 4.79C15.93 5.18 17.96 4.24 18.86 5.14C19.76 6.04 18.82 8.07 19.21 9.02C19.60 9.96 21.70 10.73 21.70 12.00C21.70 13.27 19.60 14.04 19.21 14.98C18.82 15.93 19.76 17.96 18.86 18.86C17.96 19.76 15.93 18.82 14.98 19.21C14.04 19.60 13.27 21.70 12.00 21.70C10.73 21.70 9.96 19.60 9.02 19.21C8.07 18.82 6.04 19.76 5.14 18.86C4.24 17.96 5.18 15.93 4.79 14.98C4.40 14.04 2.30 13.27 2.30 12.00C2.30 10.73 4.40 9.96 4.79 9.02C5.18 8.07 4.24 6.04 5.14 5.14C6.04 4.24 8.07 5.18 9.02 4.79C9.96 4.40 10.73 2.30 12.00 2.30ZM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z"/>
+  </svg>;
+}

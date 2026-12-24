@@ -30,6 +30,7 @@ from services.api.design_backgrounds import (
 from services.api.designs import (
     BUILT_IN,
     OPENROUTER_IMAGES_URL,
+    OPENROUTER_URL,
     DesignBrief,
     Palette,
     ProviderLimitError,
@@ -178,7 +179,9 @@ class Setup:
         self.quota = self.session.execute.return_value.fetchone
         self.quota.return_value = ("allowed", UUID("93000000-0000-4000-8000-000000000010"))
         self.quota.side_effect = lambda: (True,) if "session_user" in self.session.execute.call_args.args[0] else DEFAULT
-        self.post = MagicMock(return_value=answer(picture()))
+        self.topic: object = {"invoice": True}
+        self.image: bytes | Exception = answer(picture())
+        self.post = MagicMock(side_effect=self.reply)
         self.user: SimpleNamespace | None = SimpleNamespace(subject=USER, premium=True)
         monkeypatch.setattr(psycopg, "connect", MagicMock(return_value=connection))
         monkeypatch.setattr(design_backgrounds, "transport", self.post)
@@ -187,12 +190,28 @@ class Setup:
             monkeypatch.setenv(name, value)
         main.app.dependency_overrides[require_preview] = lambda: None
 
-    def ask(self) -> tuple[int, dict[str, object]]:
-        response = TestClient(main.app, base_url="https://localhost").post("/api/v1/designs/background", json=BODY)
+    def reply(self, url: str, *_: object) -> bytes:
+        if url == OPENROUTER_URL:
+            if isinstance(self.topic, Exception):
+                raise self.topic
+            return json.dumps({"choices": [{"message": {"content": json.dumps(self.topic)}}]}).encode()
+        if isinstance(self.image, Exception):
+            raise self.image
+        return self.image
+
+    def pictures(self) -> int:
+        """Paid image requests, not the text check before them."""
+        return sum(call.args[0] == OPENROUTER_IMAGES_URL for call in self.post.call_args_list)
+
+    def ask(self, **changes: object) -> tuple[int, dict[str, object]]:
+        response = TestClient(main.app, base_url="https://localhost").post("/api/v1/designs/background", json=BODY | changes)
         return response.status_code, response.json()
 
     def outcomes(self) -> list[bool]:
         return [call.args[1][1] for call in self.session.execute.call_args_list if "record_design" in call.args[0]]
+
+    def settled(self) -> list[bool]:
+        return [call.args[1][1] for call in self.session.execute.call_args_list if "settle_background" in call.args[0]]
 
 
 @pytest.fixture
@@ -205,15 +224,58 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> object:
 def test_a_premium_account_gets_one_prepared_background(setup: Setup) -> None:
     status, body = setup.ask()
     assert status == 200 and valid_background(str(body["image"]))
+    assert setup.pictures() == 1
+    assert setup.outcomes() == [True] and setup.settled() == [True]
+
+
+def test_a_request_that_is_not_about_an_invoice_is_declined_before_a_picture_is_paid_for(setup: Setup) -> None:
+    setup.topic = {"invoice": False}
+    status, body = setup.ask(description="A cat riding a skateboard")
+    assert status == 422 and body["detail"] == designs.OFF_TOPIC
+    assert setup.pictures() == 0 and setup.settled() == [False]
+    assert setup.outcomes() == [True]  # a refusal must not pause the feature for everyone
+
+
+@pytest.mark.parametrize("topic", [{}, {"invoice": "yes"}, {"invoice": True, "note": "x"}, [], TimeoutError()])
+def test_without_a_clear_yes_no_picture_is_made(setup: Setup, topic: object) -> None:
+    setup.topic = topic
+    assert setup.ask()[0] == 503
+    assert setup.pictures() == 0 and setup.settled() == [False]
+
+
+def test_the_topic_check_sends_only_the_description_and_is_skipped_without_one(setup: Setup) -> None:
+    setup.ask()
+    url, sent, _, timeout = setup.post.call_args_list[0].args
+    message = json.loads(sent)
+    assert url == OPENROUTER_URL and message["provider"] == {"data_collection": "deny", "zdr": True}
+    assert json.loads(message["messages"][1]["content"]) == {"description": BODY["description"]}
+    assert timeout + design_backgrounds.IMAGE_TIMEOUT_S <= 25
+    setup.post.reset_mock()
+    assert setup.ask(description="")[0] == 200
     setup.post.assert_called_once()
-    assert setup.outcomes() == [True]
+
+
+def test_the_monthly_allowance_stops_the_request_before_any_paid_call(setup: Setup) -> None:
+    setup.quota.return_value = ("monthly_limit", None)
+    status, body = setup.ask()
+    assert status == 429 and body["detail"] == "You have used all 10 AI backgrounds for this month. You get more on the 1st."
+    setup.post.assert_not_called()
+    assert design_backgrounds.MONTHLY_BACKGROUNDS == 10
+
+
+def test_the_reply_says_how_many_pictures_are_left(setup: Setup) -> None:
+    def row() -> object:
+        sql = setup.session.execute.call_args.args[0]
+        return (7,) if "settle" in sql else (True,) if "session_user" in sql else DEFAULT
+    setup.quota.side_effect = row
+    assert setup.ask()[1]["remaining"] == 7
 
 
 def test_provider_limit_is_reported_as_the_providers(setup: Setup) -> None:
-    setup.post.side_effect = ProviderLimitError("private provider detail")
+    setup.image = ProviderLimitError("private provider detail")
     status, body = setup.ask()
     assert status == 429 and body["detail"] == "The AI service has reached its limit. Try again later."
-    assert setup.outcomes() == [False]
+    assert setup.outcomes() == [False] and setup.settled() == [False]
 
 
 def test_no_paid_request_without_a_session_plan_quota_or_switch(setup: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -231,7 +293,7 @@ def test_no_paid_request_without_a_session_plan_quota_or_switch(setup: Setup, mo
 
 @pytest.mark.parametrize("failure", [TimeoutError(), ValueError("status"), psycopg.OperationalError()])
 def test_provider_failures_are_recorded_without_leaking_details(setup: Setup, failure: Exception) -> None:
-    setup.post.side_effect = failure
+    setup.image = failure
     status, body = setup.ask()
     assert status == 503 and body["detail"] == "Backgrounds are unavailable right now. Your template works without one."
     assert setup.outcomes() == [False]

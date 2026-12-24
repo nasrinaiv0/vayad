@@ -8,12 +8,15 @@ from psycopg import Connection, sql
 from psycopg.conninfo import conninfo_to_dict
 from psycopg.pq import TransactionStatus
 
-WorkerRole = Literal["vayad_collection_runner", "vayad_collection_monitor", "vayad_recurring_runner"]
+WorkerRole = Literal["vayad_collection_runner", "vayad_collection_monitor", "vayad_recurring_runner",
+                     "vayad_follow_up_runner"]
 URI_PARAMETERS = frozenset({"host", "port", "user", "password", "dbname", "sslmode"})
 # Supabase signs its database certificates with its own authority, which system trust stores do not include.
 # From supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt; it expires on 26 April 2031.
 DATABASE_CA = str(Path(__file__).with_name("supabase-ca.crt"))
 HOSTNAME = re.compile(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*")
+# Supabase's pooler reads the project from the login name and still connects as the login before the dot.
+POOLER_PROJECT = re.compile(r"\.[a-z]{20}")
 
 
 def connection_fault(error: Exception) -> str:
@@ -49,7 +52,9 @@ def validate_database_url(database_url: str, *, expected_user: str | None = None
         or not HOSTNAME.fullmatch(host)
         or not user
         or not params.get("dbname")
-        or (expected_user is not None and user != expected_user)
+        or (expected_user is not None and user != expected_user
+            and not (isinstance(user, str) and user.startswith(expected_user)
+                     and POOLER_PROJECT.fullmatch(user.removeprefix(expected_user))))
         or params.keys() - URI_PARAMETERS
     ):
         raise ValueError("A scoped PostgreSQL URI is required")

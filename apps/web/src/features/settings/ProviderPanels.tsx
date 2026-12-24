@@ -9,6 +9,7 @@ import type {components} from '../../schema';
 import {Block, Info} from './SettingsParts';
 
 const MailProviderList = lazy(() => import('../mail/MailProviderList').then(m => ({default: m.MailProviderList})));
+const MyMailboxes = lazy(() => import('../mailboxes/MyMailboxes').then(m => ({default: m.MyMailboxes})));
 const MailProviderPage = lazy(() => import('../mail/MailProviderPage').then(m => ({default: m.MailProviderPage})));
 
 export type SettingsStatus = components['schemas']['SettingsStatus'];
@@ -47,18 +48,25 @@ export function useSettingsStatus() {
   return {state, retry: () => setAttempt(n => n + 1)};
 }
 
-export function Connected({user, onOpen}: {user: User | null; onOpen: (route: Route) => void}) {
+export function Connected({user, onOpen, onSignIn}: {user: User | null; onOpen: (route: Route) => void; onSignIn: () => void}) {
   const {state, retry} = useSettingsStatus();
   if (state.failed) return <StatusUnavailable retry={retry}/>;
   const providers = state.data?.providers ?? [];
   const available = {gmail: false, outlook: false};
   for (const p of providers) if (p.id === 'gmail' || p.id === 'outlook') available[p.id] = p.connection_available;
+  const own = state.data?.capabilities.mailboxes_configured === true;
+  // Business workspaces connect their own sender for reminders, separately from a person's mailboxes.
+  const business = !own || available.gmail || available.outlook;
   return <div className="panel-stack">
     <section className="settings-group" aria-labelledby="connected-email">
       <h2 id="connected-email">Email</h2>
       {!state.data ? <PanelSkeleton label="Checking provider availability"/> : <Suspense fallback={<PanelSkeleton label="Loading email accounts" rows={2}/>}>
-        <MailProviderList owner={user?.id ?? null} available={available} onOpen={onOpen}/></Suspense>}
+        {own ? <MyMailboxes owner={user?.id ?? null} onSignIn={onSignIn}/> : <MailProviderList owner={user?.id ?? null} available={available} onOpen={onOpen}/>}</Suspense>}
     </section>
+    {own && business && <section className="settings-group" aria-labelledby="connected-business">
+      <h2 id="connected-business">Business reminders</h2>
+      <Suspense fallback={<PanelSkeleton label="Loading business email" rows={2}/>}><MailProviderList owner={user?.id ?? null} available={available} onOpen={onOpen}/></Suspense>
+    </section>}
     <Block anchor="methods" title="Payment methods">
       {state.data ? <>
         <ul className="card grouped">{providers.filter(provider => provider.kind === 'payment').map(provider => <li key={provider.id} className="grouped-row">
@@ -89,7 +97,7 @@ export function ServiceStatus() {
   return <div className="panel-stack"><Info rows={[
     ['Vayad service', capabilities.mode === 'draft-only' ? 'Operational · draft-only' : 'Operational'],
     ['Invoice issuance', capabilities.issuance ? 'Enabled' : 'Off'],
-    ['Email sending', capabilities.email_live ? 'Enabled' : 'Off'],
+    ['Email sending', capabilities.email_live || capabilities.invoice_email_configured || capabilities.mailboxes_configured ? 'Enabled' : 'Off'],
     ['Payments', capabilities.payments_live ? 'Enabled' : 'Off'],
     ['Automation', automation === 'preview-only' ? 'Preview and dry run' : automation],
   ]}/><button type="button" className="button secondary" onClick={retry}>Check again</button></div>;

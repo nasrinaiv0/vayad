@@ -117,7 +117,7 @@ export function CollectionMap({rule,scope,options,busy,matchedClient,held,folder
     <div role="group" aria-label="Collection outcomes" className="map-outcomes">
       {outcomes.map(item=><button key={item.path} type="button" aria-haspopup="dialog" data-outcome={item.path}
         aria-current={path===item.path?'step':undefined} onClick={()=>testPath(item.path)}>
-        <Icon as={item.icon} size={19}/><strong>{item.label}</strong>
+        <span className="outcome-icon"><Icon as={item.icon} size={19}/></span><strong>{item.label}</strong>
         <small>{item.path==='outstanding' && path===item.path && lastHint ? lastHint : item.hint}</small>
       </button>)}
     </div>

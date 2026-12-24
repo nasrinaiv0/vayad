@@ -37,6 +37,7 @@ class VerifiedPrincipal:
     role: Role | None = None
     session_id: str | None = None
     assurance: Literal["aal1", "aal2"] | None = None
+    email: str | None = field(default=None, repr=False)
 
 
 def principal(request: Request) -> VerifiedPrincipal | None:
@@ -260,6 +261,7 @@ def verify(token: str, workspace: str, config: VerifierConfig | None,
     scope = f"personal:{subject}" if workspace == "personal" else workspace
     # Role-only resolvers cannot authorize paid access. No token metadata can grant a plan.
     membership = access if isinstance(access, Membership) else Membership(access, False)
+    email = claims.get("email")
     return VerifiedPrincipal(subject=subject, workspace=scope, premium=membership.premium, role=membership.role,
-                             session_id=session.lower(),
+                             session_id=session.lower(), email=email if isinstance(email, str) and email else None,
                              assurance="aal2" if claims["aal"] == "aal2" else "aal1")

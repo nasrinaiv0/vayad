@@ -75,7 +75,7 @@
   align-items: center; align-content: center; min-height: 88px; padding: clamp(12px, 3.6vw, 20px);
   border-radius: 20px; text-align: start; cursor: pointer; color: #fff;
 }
-.plan-glass { display: block; pointer-events: none; position: absolute; inset: 0; z-index: -1; background: var(--panel); }
+.plan-glass { display: block; border-radius: 20px; pointer-events: none; position: absolute; inset: 0; z-index: -1; background: var(--panel); }
 .premium-plan:has(:checked) .plan-glass { background: var(--beam); transition: background-color .8s ease; }
 .premium-plan:has(:checked) { color: #14141c; }
 .premium-plan-name { font-size: 1.075rem; font-weight: var(--weight-heading); }
@@ -86,20 +86,19 @@
 .premium-check svg { animation: select-plan 300ms var(--ease-out) backwards; }
 @keyframes select-plan { from { opacity: .45; transform: scale(.7) rotate(-16deg); } }
 .premium-plan:has(:checked) .premium-check { background: #171721; color: #fff; }
-@media (prefers-reduced-transparency: no-preference) {
-  @supports (backdrop-filter: blur(3px)) {
-    :root[data-glass='on'] .plan-glass {
-      /* No rim (owner direction): depth comes from the lens and a soft shadow, never an inset line. */
-      background: linear-gradient(138deg, #ffffff30, #ffffff10); backdrop-filter: blur(12px) saturate(1.25);
-      box-shadow: 0 10px 28px #09051820;
-    }
-    :root[data-glass='on'] .premium-plan:has(:checked) .plan-glass {
-      background: linear-gradient(130deg, color-mix(in srgb, var(--beam), white 32%), color-mix(in srgb, var(--beam) 88%, transparent));
-    }
-    :root[data-glass='on'] .premium-plan:hover .plan-glass { box-shadow: 0 9px 26px #08081050; }
+@supports ((backdrop-filter: blur(3px)) or (-webkit-backdrop-filter: blur(3px))) {
+  :root[data-glass='on'] .plan-glass {
+    /* Plain frost until the drawn glass (components/ui/glass) has its first frame. */
+    background: linear-gradient(138deg, #ffffff30, #ffffff10); -webkit-backdrop-filter: blur(12px) saturate(1.25); backdrop-filter: blur(12px) saturate(1.25);
+    box-shadow: 0 10px 28px #09051820;
   }
-  :root[data-glass='on'][data-lens='on'] .plan-glass { backdrop-filter: var(--lens,) saturate(1.25); }
+  :root[data-glass='on'] .premium-plan:has(:checked) .plan-glass {
+    background: linear-gradient(130deg, color-mix(in srgb, var(--beam), white 32%), color-mix(in srgb, var(--beam) 88%, transparent));
+  }
+  :root[data-glass='on'] .premium-plan:hover .plan-glass { box-shadow: 0 9px 26px #08081050; }
 }
+:root[data-glass='on'] .premium-plan:not(:has(:checked)) .plan-glass[data-lg-shown] { background: none; }
+:root[data-glass='on'] .premium-plan .plan-glass[data-lg-shown] { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 .premium-safe { display: flex; gap: 6px; justify-content: center; font-size: var(--label-size); font-weight: var(--weight-action); align-items: center; }
 .premium-safe svg { color: var(--beam); flex: none; }
 .premium-fine { margin-top: 4px; font-size: var(--label-size); color: var(--hint); }

@@ -64,7 +64,7 @@ export function ClientDetail({id, demoActive, onOpen, onInvoiceClient}: ClientAc
   if (demoActive && state.status === 'error') return <ErrorState message={state.message} onRetry={retry}/>;
   const client = demoActive && state.status === 'ready' ? state.data.clients.find(c => c.id === id) : undefined;
   if (state.status !== 'ready' || !client) {
-    return <EmptyState title="Client not found" action={<button type="button" className="button secondary" onClick={() => onOpen({view: 'clients'})}>Back to clients</button>}>
+    return <EmptyState level={1} title="Client not found" action={<button type="button" className="button secondary" onClick={() => onOpen({view: 'clients'})}>Back to clients</button>}>
       This client may belong to another workspace.
     </EmptyState>;
   }
@@ -88,7 +88,7 @@ function ClientTab({tab, client, data, currency, onOpen}: {tab: Tab; client: Dem
   const activity = tab === 'payments' ? client.activity.filter(a => a.kind.startsWith('payment')) : client.activity;
   if (tab === 'invoices') {
     return invoices.length ? <ul className="rows">{invoices.map(i => <InvoiceRow key={i.id} invoice={i} onOpen={() => onOpen({view: 'invoice', id: i.id})}/>)}</ul>
-      : <EmptyState icon={FileText} title="No invoices yet"/>;
+      : <EmptyState small title="No invoices yet"/>;
   }
   if (tab === 'overview') {
     const open = invoices.filter(i => i.outstanding_minor > 0);
@@ -102,7 +102,7 @@ function ClientTab({tab, client, data, currency, onOpen}: {tab: Tab; client: Dem
       <Timeline items={activity.slice(0, 4)} timezone={data.timezone}/>
     </>;
   }
-  return activity.length ? <Timeline items={activity} timezone={data.timezone}/> : <EmptyState title={tab === 'payments' ? 'No payments recorded' : 'No activity yet'}/>;
+  return activity.length ? <Timeline items={activity} timezone={data.timezone}/> : <EmptyState small title={tab === 'payments' ? 'No payments recorded' : 'No activity yet'}/>;
 }
 
 function Timeline({items, timezone}: {items: DemoClient['activity']; timezone: string}) {

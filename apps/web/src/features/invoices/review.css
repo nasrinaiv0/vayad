@@ -1,0 +1,18 @@
+/* The review fits one screen. --room is the sheet's height without its heading, buttons and note. */
+.review { --room: calc(min(88dvh, 100dvh - 24px) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 208px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.review-paper { max-height: max(260px, var(--room)); overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-sm); scrollbar-width: thin; }
+.review-paper:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* A designed page keeps its A4 shape, so it narrows until the whole page is visible. */
+.review-paper > .pi { width: min(100%, calc(max(260px, var(--room)) * 210 / 297)); margin-inline: auto; box-shadow: none; border-radius: inherit; }
+.review-paper > .paper { box-shadow: none; }
+.review-actions { display: flex; gap: 8px; }
+.review-actions > * { flex: 1 1 0; min-width: 0; }
+.review-actions .button { padding-inline: 10px; white-space: nowrap; }
+.review-actions .review-print { flex: 0 0 52px; padding-inline: 0; }
+.review-status { color: var(--text-2); font-size: .875rem; line-height: 1.4; text-align: center; text-wrap: balance; }
+.review-status:empty { display: none; }
+.review-status[data-saved] { color: var(--positive); }
+.review .fine-print { margin-block: 0; }
+.review-confirm { display: grid; gap: 12px; text-align: center; }
+.review-confirm p { text-wrap: balance; font-size: .925rem; }
+.review-delete { justify-self: center; min-height: 44px; }

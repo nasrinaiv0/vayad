@@ -1,3 +1,4 @@
+import {BackHeader} from '../settings/BackHeader';
 import {useState} from 'react';
 import {ChevronLeft} from 'lucide-react';
 import {goBack, previousView} from '../../lib/router';
@@ -16,11 +17,11 @@ export function Help({onOpen}: {onOpen: (route: Route) => void}) {
     normalize(heading + ' ' + body).includes(term));
   const source = previousView();
   return <section className="settings help" aria-labelledby="help-title">
-    <div className="back-header">
+    <BackHeader>
       <button type="button" className="icon-button settings-back" aria-label={source ? 'Back to ' + source : 'Back to settings'}
         onClick={() => goBack({view:'settings',section:'help-about'})}><Icon as={ChevronLeft} size={23}/></button>
       <h1 id="help-title">Help Center</h1>
-    </div>
+    </BackHeader>
     <div className="settings-scroll" tabIndex={0}>
       <div className="reader">
         <ReadingTitle title="Help Center" help/>

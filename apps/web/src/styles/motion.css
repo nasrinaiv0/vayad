@@ -69,18 +69,6 @@
   animation: shimmer 1.3s ease-in-out infinite;
 }
 @keyframes shimmer { to { transform: translateX(100%); } }
-/* ---- Header picks up a hairline once content scrolls beneath it ----------------------------------- */
-@supports (animation-timeline: scroll()) {
-  #root { timeline-scope: --content; }
-  .content { scroll-timeline: --content block; }
-  .app-header { position: relative; }
-  .app-header::after {
-    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--line); background: var(--hairline-strong); opacity: 0;
-    animation: hairline-in linear both; animation-timeline: --content; animation-range: 0 48px;
-  }
-  @keyframes hairline-in { to { opacity: 1; } }
-}
-
 /* ---- Toasts and offline banner ------------------------------------------------------------------- */
 .toasts {
   display: grid; gap: 4px; justify-self: center; justify-items: center; width: min(92vw, 540px);
@@ -92,7 +80,7 @@
   animation: toast-in 260ms var(--ease-spring) both;
 }
 .toast svg { flex: none; }
-.toast-success svg { color: var(--toggle-on); }
+.toast-success svg { color: var(--live); }
 .toast-error svg { color: #f38b7f; }
 .toast.leaving { animation: toast-out 220ms var(--ease-out) both; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-6px) scale(.985); } }

@@ -409,6 +409,20 @@
             "maxLength": 96000,
             "title": "Image",
             "type": "string"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pictures this account can still make this calendar month (UTC), when known.",
+            "title": "Remaining"
           }
         },
         "required": [
@@ -485,9 +499,19 @@
             "title": "Email Live",
             "type": "boolean"
           },
+          "follow_ups_configured": {
+            "default": false,
+            "title": "Follow Ups Configured",
+            "type": "boolean"
+          },
           "group_collection_sandbox_configured": {
             "default": false,
             "title": "Group Collection Sandbox Configured",
+            "type": "boolean"
+          },
+          "invoice_email_configured": {
+            "default": false,
+            "title": "Invoice Email Configured",
             "type": "boolean"
           },
           "issuance": {
@@ -498,6 +522,11 @@
           "mail_connections_configured": {
             "default": false,
             "title": "Mail Connections Configured",
+            "type": "boolean"
+          },
+          "mailboxes_configured": {
+            "default": false,
+            "title": "Mailboxes Configured",
             "type": "boolean"
           },
           "mode": {
@@ -676,6 +705,183 @@
         "title": "Clause",
         "type": "object"
       },
+      "ClientDesign": {
+        "additionalProperties": false,
+        "description": "No design means Vayad's standard paper.",
+        "properties": {
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 96000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background"
+          },
+          "design": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "design"
+        ],
+        "title": "ClientDesign",
+        "type": "object"
+      },
+      "ClientEstimate": {
+        "additionalProperties": false,
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "issue_date": {
+            "format": "date",
+            "title": "Issue Date",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "state": {
+            "enum": [
+              "due",
+              "partly_paid",
+              "overdue",
+              "paid",
+              "archived",
+              "nothing_to_pay"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "issue_date",
+          "due_date",
+          "currency",
+          "total",
+          "balance",
+          "state"
+        ],
+        "title": "ClientEstimate",
+        "type": "object"
+      },
+      "ClientEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "kind": {
+            "enum": [
+              "saved",
+              "updated",
+              "payment",
+              "reminder"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "label"
+        ],
+        "title": "ClientEvent",
+        "type": "object"
+      },
       "ClientExportRecord": {
         "additionalProperties": false,
         "properties": {
@@ -712,6 +918,102 @@
           "email"
         ],
         "title": "ClientExportRecord",
+        "type": "object"
+      },
+      "ClientMoney": {
+        "additionalProperties": false,
+        "properties": {
+          "collected": {
+            "title": "Collected",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "due": {
+            "title": "Due",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "collected",
+          "due",
+          "overdue"
+        ],
+        "title": "ClientMoney",
+        "type": "object"
+      },
+      "ClientProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/ClientEvent"
+            },
+            "maxItems": 50,
+            "title": "Activity",
+            "type": "array"
+          },
+          "design": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientDesign"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "estimate_count": {
+            "title": "Estimate Count",
+            "type": "integer"
+          },
+          "estimates": {
+            "items": {
+              "$ref": "#/components/schemas/ClientEstimate"
+            },
+            "maxItems": 50,
+            "title": "Estimates",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "money": {
+            "items": {
+              "$ref": "#/components/schemas/ClientMoney"
+            },
+            "title": "Money",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "design",
+          "money",
+          "estimate_count",
+          "estimates",
+          "activity"
+        ],
+        "title": "ClientProfile",
         "type": "object"
       },
       "CollectionActivity": {
@@ -2465,6 +2767,395 @@
         "title": "EligibleInvoice",
         "type": "object"
       },
+      "EmailDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/DraftContent"
+          },
+          "mailbox_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's own connected mailbox to send from. Without one, Vayad sends it.",
+            "title": "Mailbox Id"
+          }
+        },
+        "required": [
+          "draft"
+        ],
+        "title": "EmailDraft",
+        "type": "object"
+      },
+      "EmailPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "attachment": {
+            "title": "Attachment",
+            "type": "string"
+          },
+          "pages": {
+            "description": "The pages shown in the message, as PNG or JPEG data URLs.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "reply_to": {
+            "title": "Reply To",
+            "type": "string"
+          },
+          "sender": {
+            "title": "Sender",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sender",
+          "address",
+          "reply_to",
+          "subject",
+          "attachment",
+          "pages"
+        ],
+        "title": "EmailPreview",
+        "type": "object"
+      },
+      "EmailReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "const": "accepted",
+            "default": "accepted",
+            "title": "Status",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "title": "EmailReceipt",
+        "type": "object"
+      },
+      "EmailRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/DraftContent"
+          },
+          "mailbox_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's own connected mailbox to send from. Without one, Vayad sends it.",
+            "title": "Mailbox Id"
+          },
+          "message": {
+            "default": "",
+            "maxLength": 1000,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$",
+            "title": "Message",
+            "type": "string"
+          },
+          "send_id": {
+            "description": "Chosen when the person starts a message and kept for retries, so one message is sent once.",
+            "format": "uuid",
+            "title": "Send Id",
+            "type": "string"
+          },
+          "to": {
+            "maxLength": 254,
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft",
+          "to",
+          "send_id"
+        ],
+        "title": "EmailRequest",
+        "type": "object"
+      },
+      "FollowUp": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "client": {
+            "title": "Client",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_sent_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sent On"
+          },
+          "mailbox": {
+            "title": "Mailbox",
+            "type": "string"
+          },
+          "more_time_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "More Time At"
+          },
+          "next_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next On"
+          },
+          "pay_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay On"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "check_failed",
+                  "send_failed",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "person",
+                  "paid",
+                  "question",
+                  "stop",
+                  "unclear",
+                  "refused",
+                  "finished"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "paused",
+              "ended"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mailbox",
+          "client",
+          "label",
+          "amount",
+          "due_date",
+          "status",
+          "reason",
+          "problem",
+          "checked_at",
+          "more_time_at",
+          "pay_on",
+          "created_at",
+          "next_on",
+          "last_sent_on"
+        ],
+        "title": "FollowUp",
+        "type": "object"
+      },
+      "FollowUpPlan": {
+        "additionalProperties": false,
+        "description": "Exactly what the person saw: the days, and every text that can go out.",
+        "properties": {
+          "chosen": {
+            "description": "On the day the client chose to pay.",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$",
+            "title": "Chosen",
+            "type": "string"
+          },
+          "reminders": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedReminder"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Reminders",
+            "type": "array"
+          },
+          "time_zone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "weekly": {
+            "description": "After the client asks for more time, at most four times.",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$",
+            "title": "Weekly",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone",
+          "reminders",
+          "weekly",
+          "chosen"
+        ],
+        "title": "FollowUpPlan",
+        "type": "object"
+      },
+      "FollowUps": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUp"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "providers": {
+            "description": "The mailboxes that can be read when the person agrees.",
+            "items": {
+              "enum": [
+                "gmail",
+                "outlook",
+                "yahoo",
+                "icloud",
+                "other"
+              ],
+              "type": "string"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "version": {
+            "default": "2026-12-23",
+            "description": "The page a person accepts before Vayad reads a client's emails.",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available",
+          "paused",
+          "providers",
+          "items"
+        ],
+        "title": "FollowUps",
+        "type": "object"
+      },
       "GroupApproval": {
         "additionalProperties": false,
         "description": "The latest saved state, with the separately approved, immutable definition.",
@@ -3511,6 +4202,153 @@
         "title": "MailProviderStatus",
         "type": "object"
       },
+      "MailServer": {
+        "additionalProperties": false,
+        "properties": {
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "host",
+          "port"
+        ],
+        "title": "MailServer",
+        "type": "object"
+      },
+      "MailboxOption": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "gmail",
+              "outlook",
+              "yahoo",
+              "icloud",
+              "other"
+            ],
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "available"
+        ],
+        "title": "MailboxOption",
+        "type": "object"
+      },
+      "MailboxSignIn": {
+        "additionalProperties": false,
+        "properties": {
+          "follow_ups": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the follow-up page the person agreed to, to ask for reading as well.",
+            "title": "Follow Ups"
+          }
+        },
+        "title": "MailboxSignIn",
+        "type": "object"
+      },
+      "MailboxView": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "maxLength": 254,
+            "title": "Address",
+            "type": "string"
+          },
+          "connected_at": {
+            "format": "date-time",
+            "title": "Connected At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "gmail",
+              "outlook",
+              "yahoo",
+              "icloud",
+              "other"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "reads_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The follow-up page the person accepted for this mailbox, if any.",
+            "title": "Reads Version"
+          },
+          "ready": {
+            "description": "False when the provider refused this access. The person has to connect it again.",
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "address",
+          "ready",
+          "connected_at"
+        ],
+        "title": "MailboxView",
+        "type": "object"
+      },
+      "Mailboxes": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MailboxView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/MailboxOption"
+            },
+            "title": "Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers",
+          "items"
+        ],
+        "title": "Mailboxes",
+        "type": "object"
+      },
       "MarketReview": {
         "additionalProperties": false,
         "properties": {
@@ -3639,6 +4477,59 @@
         "title": "MonthPoint",
         "type": "object"
       },
+      "NamedClient": {
+        "additionalProperties": false,
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created"
+        ],
+        "title": "NamedClient",
+        "type": "object"
+      },
+      "NamedClientDesign": {
+        "additionalProperties": false,
+        "properties": {
+          "client_email": {
+            "default": "",
+            "maxLength": 254,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Client Email",
+            "type": "string"
+          },
+          "client_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Client Name",
+            "type": "string"
+          },
+          "design": {
+            "$ref": "#/components/schemas/ClientDesign"
+          }
+        },
+        "required": [
+          "client_name",
+          "design"
+        ],
+        "title": "NamedClientDesign",
+        "type": "object"
+      },
       "NavigateIdea": {
         "additionalProperties": false,
         "properties": {
@@ -3663,6 +4554,57 @@
           "target"
         ],
         "title": "NavigateIdea",
+        "type": "object"
+      },
+      "NewFollowUp": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/EmailRequest",
+            "description": "The email that was just sent, unchanged. It is recognized, not stored."
+          },
+          "plan": {
+            "$ref": "#/components/schemas/FollowUpPlan"
+          }
+        },
+        "required": [
+          "email",
+          "plan"
+        ],
+        "title": "NewFollowUp",
+        "type": "object"
+      },
+      "NewPayment": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "pattern": "^(0|[1-9][0-9]{0,15})([.][0-9]{1,4})?$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "estimate_id": {
+            "format": "uuid",
+            "title": "Estimate Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "estimate_id",
+          "amount",
+          "paid_on"
+        ],
+        "title": "NewPayment",
         "type": "object"
       },
       "Not-Input": {
@@ -3808,6 +4750,159 @@
           "metal_light"
         ],
         "title": "Palette",
+        "type": "object"
+      },
+      "PasswordMailbox": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "maxLength": 254,
+            "title": "Address",
+            "type": "string"
+          },
+          "password": {
+            "format": "password",
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "provider": {
+            "enum": [
+              "yahoo",
+              "icloud",
+              "other"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "server": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailServer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for another mailbox. Yahoo and iCloud have fixed servers."
+          }
+        },
+        "required": [
+          "provider",
+          "address",
+          "password"
+        ],
+        "title": "PasswordMailbox",
+        "type": "object"
+      },
+      "PauseAll": {
+        "additionalProperties": false,
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ],
+        "title": "PauseAll",
+        "type": "object"
+      },
+      "PayDate": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "business": {
+            "title": "Business",
+            "type": "string"
+          },
+          "choices_left": {
+            "title": "Choices Left",
+            "type": "integer"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "earliest": {
+            "format": "date",
+            "title": "Earliest",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "latest": {
+            "format": "date",
+            "title": "Latest",
+            "type": "string"
+          },
+          "pay_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay On"
+          }
+        },
+        "required": [
+          "business",
+          "label",
+          "amount",
+          "due_date",
+          "pay_on",
+          "choices_left",
+          "earliest",
+          "latest"
+        ],
+        "title": "PayDate",
+        "type": "object"
+      },
+      "PayDateChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "token": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "date"
+        ],
+        "title": "PayDateChoice",
+        "type": "object"
+      },
+      "PayDateLink": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "PayDateLink",
         "type": "object"
       },
       "PersonalCurrencySummary": {
@@ -3969,6 +5064,39 @@
         "title": "PersonalSummary",
         "type": "object"
       },
+      "PlannedReminder": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "before",
+              "due",
+              "after"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "on",
+          "text"
+        ],
+        "title": "PlannedReminder",
+        "type": "object"
+      },
       "Policy": {
         "additionalProperties": false,
         "properties": {
@@ -4053,8 +5181,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-23.2",
-            "default": "2026-12-23.2",
+            "const": "2026-12-23.5",
+            "default": "2026-12-23.5",
             "title": "Version",
             "type": "string"
           }
@@ -4290,6 +5418,35 @@
           "kind"
         ],
         "title": "QuoteResult",
+        "type": "object"
+      },
+      "ReadingAcceptance": {
+        "additionalProperties": false,
+        "properties": {
+          "incoming": {
+            "anyOf": [
+              {
+                "maxLength": 253,
+                "pattern": "^[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The incoming (IMAP) server. Needed only for another mailbox.",
+            "title": "Incoming"
+          },
+          "version": {
+            "maxLength": 32,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ReadingAcceptance",
         "type": "object"
       },
       "RecurringDraftExportRecord": {
@@ -6233,17 +7390,10 @@
             "description": "A plan with premium designs is required"
           },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Invalid brief, or a description that is not about an invoice"
           },
           "429": {
-            "description": "The AI service has reached its limit; try again later"
+            "description": "The month's pictures are used up, or the AI service has reached its limit"
           },
           "503": {
             "description": "Backgrounds are unavailable; the template still works without one"
@@ -6296,17 +7446,113 @@
             "description": "Successful Response"
           },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Invalid brief, or a description that is not about an invoice"
           }
         },
         "summary": "Generate Designs"
+      }
+    },
+    "/api/v1/draft/email": {
+      "post": {
+        "description": "Send one confirmed message. Accepted by the email service is not the same as delivered.",
+        "operationId": "sendDraftEmail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified workspace session required"
+          },
+          "403": {
+            "description": "Active premium subscription required"
+          },
+          "404": {
+            "description": "The chosen mailbox is no longer connected"
+          },
+          "409": {
+            "description": "Vayad is already sending this message, or the mailbox has to be connected again"
+          },
+          "413": {
+            "description": "Draft exceeds the upload limit, or the message is too large for the mailbox"
+          },
+          "422": {
+            "description": "Invalid draft or address, or a draft that cannot be made into a PDF"
+          },
+          "429": {
+            "description": "The email service has reached its limit; nothing was sent"
+          },
+          "502": {
+            "description": "The message may have been sent; the same message is never sent twice"
+          },
+          "503": {
+            "description": "Email sending is unavailable; nothing was sent"
+          }
+        },
+        "summary": "Send Email"
+      }
+    },
+    "/api/v1/draft/email/preview": {
+      "post": {
+        "description": "The invoice as the client will see it, who it is from and where replies go. Sends nothing.",
+        "operationId": "previewDraftEmail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified workspace session required"
+          },
+          "403": {
+            "description": "Active premium subscription required"
+          },
+          "404": {
+            "description": "The chosen mailbox is no longer connected"
+          },
+          "409": {
+            "description": "The chosen mailbox has to be connected again"
+          },
+          "422": {
+            "description": "The draft needs a business name and a reply address"
+          },
+          "503": {
+            "description": "Email sending is unavailable"
+          }
+        },
+        "summary": "Preview Email"
       }
     },
     "/api/v1/draft/invoice-totals": {
@@ -6427,6 +7673,285 @@
           }
         ],
         "summary": "Quote"
+      }
+    },
+    "/api/v1/follow-ups": {
+      "get": {
+        "operationId": "listFollowUps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to start or continue"
+          },
+          "404": {
+            "description": "The follow-up or mailbox no longer exists"
+          },
+          "409": {
+            "description": "The email was not sent, the page or the dates changed, or reading was not accepted"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "List Follow Ups"
+      },
+      "post": {
+        "description": "Follow up an email that this person's mailbox accepted. Asking twice returns the first one.",
+        "operationId": "startFollowUp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFollowUp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to start or continue"
+          },
+          "404": {
+            "description": "The follow-up or mailbox no longer exists"
+          },
+          "409": {
+            "description": "The email was not sent, the page or the dates changed, or reading was not accepted"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "Start Follow Up"
+      }
+    },
+    "/api/v1/follow-ups/mailboxes/{mailbox_id}": {
+      "post": {
+        "description": "For a mailbox with an app password. The inbox is opened once to prove that it works; no email is looked at.",
+        "operationId": "acceptMailboxReading",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mailbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mailbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingAcceptance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to start or continue"
+          },
+          "404": {
+            "description": "The follow-up or mailbox no longer exists"
+          },
+          "409": {
+            "description": "The email was not sent, the page or the dates changed, or reading was not accepted"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "Accept Reading"
+      }
+    },
+    "/api/v1/follow-ups/pause-all": {
+      "post": {
+        "operationId": "pauseFollowUps",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseAll"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to start or continue"
+          },
+          "404": {
+            "description": "The follow-up or mailbox no longer exists"
+          },
+          "409": {
+            "description": "The email was not sent, the page or the dates changed, or reading was not accepted"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "Pause All"
+      }
+    },
+    "/api/v1/follow-ups/{follow_up_id}/{action}": {
+      "post": {
+        "description": "Pausing and removing never need a plan.",
+        "operationId": "changeFollowUp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "follow_up_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Follow Up Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "pause",
+                "continue",
+                "remove"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to start or continue"
+          },
+          "404": {
+            "description": "The follow-up or mailbox no longer exists"
+          },
+          "409": {
+            "description": "The email was not sent, the page or the dates changed, or reading was not accepted"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "Change Follow Up"
       }
     },
     "/api/v1/health": {
@@ -6671,6 +8196,364 @@
           }
         },
         "summary": "Complete Mail Connection"
+      }
+    },
+    "/api/v1/mailboxes": {
+      "get": {
+        "operationId": "listMailboxes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mailboxes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to connect"
+          },
+          "409": {
+            "description": "The sign-in expired or was already used, or ten mailboxes are connected"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached or did not confirm"
+          },
+          "503": {
+            "description": "Mailboxes are not available"
+          }
+        },
+        "summary": "List Mailboxes"
+      }
+    },
+    "/api/v1/mailboxes/password": {
+      "post": {
+        "description": "Sign in once to prove the app password works, then store it sealed. Sends nothing.",
+        "operationId": "connectPasswordMailbox",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordMailbox"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to connect"
+          },
+          "409": {
+            "description": "The sign-in expired or was already used, or ten mailboxes are connected"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached or did not confirm"
+          },
+          "503": {
+            "description": "Mailboxes are not available"
+          }
+        },
+        "summary": "Connect Password"
+      }
+    },
+    "/api/v1/mailboxes/{mailbox_id}/disconnect": {
+      "post": {
+        "description": "Delete the stored access. Doing it twice is fine.",
+        "operationId": "disconnectMailbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mailbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mailbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mailboxes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to connect"
+          },
+          "409": {
+            "description": "The sign-in expired or was already used, or ten mailboxes are connected"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached or did not confirm"
+          },
+          "503": {
+            "description": "Mailboxes are not available"
+          }
+        },
+        "summary": "Disconnect"
+      }
+    },
+    "/api/v1/mailboxes/{provider}/authorize": {
+      "post": {
+        "description": "Asks only to send. It also asks to read when the person agreed to the current follow-up page.",
+        "operationId": "authorizeMailbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gmail",
+                "outlook"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/MailboxSignIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailAuthorization"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to connect"
+          },
+          "409": {
+            "description": "The sign-in expired or was already used, or ten mailboxes are connected"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached or did not confirm"
+          },
+          "503": {
+            "description": "Mailboxes are not available"
+          }
+        },
+        "summary": "Authorize"
+      }
+    },
+    "/api/v1/mailboxes/{provider}/complete": {
+      "post": {
+        "operationId": "completeMailbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gmail",
+                "outlook"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailCompletion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Verified session required"
+          },
+          "403": {
+            "description": "A personal workspace is required, and Premium to connect"
+          },
+          "409": {
+            "description": "The sign-in expired or was already used, or ten mailboxes are connected"
+          },
+          "422": {
+            "description": "Invalid details, or the mailbox did not accept them"
+          },
+          "429": {
+            "description": "Ten tries in an hour"
+          },
+          "502": {
+            "description": "The mail provider could not be reached or did not confirm"
+          },
+          "503": {
+            "description": "Mailboxes are not available"
+          }
+        },
+        "summary": "Complete"
+      }
+    },
+    "/api/v1/pay-date/choose": {
+      "post": {
+        "operationId": "choosePayDate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayDateChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayDate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The link is not open"
+          },
+          "409": {
+            "description": "No choices left"
+          },
+          "422": {
+            "description": "Invalid link or date"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "Choose Pay Date"
+      }
+    },
+    "/api/v1/pay-date/lookup": {
+      "post": {
+        "description": "Only reads, so a mail scanner that opens the link changes nothing.",
+        "operationId": "readPayDate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayDateLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayDate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The link is not open"
+          },
+          "409": {
+            "description": "No choices left"
+          },
+          "422": {
+            "description": "Invalid link or date"
+          },
+          "503": {
+            "description": "Follow-ups are not available"
+          }
+        },
+        "summary": "Read Pay Date"
       }
     },
     "/api/v1/payment-portal/invoices/{invoice_id}/link": {
@@ -6951,6 +8834,328 @@
         "tags": [
           "sandbox payment portal"
         ]
+      }
+    },
+    "/api/v1/personal/clients/design": {
+      "post": {
+        "description": "After an estimate is saved, its design becomes that client's. A new name joins the directory.",
+        "operationId": "saveNamedClientDesign",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NamedClientDesign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedClient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "description": "The client or estimate is not in the active account"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Keep Design"
+      }
+    },
+    "/api/v1/personal/clients/{client_id}": {
+      "get": {
+        "operationId": "getClientProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "description": "The client or estimate is not in the active account"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Read"
+      }
+    },
+    "/api/v1/personal/clients/{client_id}/design": {
+      "post": {
+        "operationId": "saveClientDesign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientDesign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "description": "The client or estimate is not in the active account"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Change Design"
+      }
+    },
+    "/api/v1/personal/clients/{client_id}/payments": {
+      "post": {
+        "description": "Record money the person says they received. Vayad does not collect or confirm it.",
+        "operationId": "recordClientPayment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPayment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "description": "The client or estimate is not in the active account"
+          },
+          "409": {
+            "description": "The estimate or balance changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Record"
+      }
+    },
+    "/api/v1/personal/clients/{client_id}/payments/{payment_id}": {
+      "delete": {
+        "operationId": "removeClientPayment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Payment Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "description": "The client or estimate is not in the active account"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Remove"
       }
     },
     "/api/v1/personal/drafts/{draft_id}": {

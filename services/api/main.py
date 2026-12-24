@@ -21,6 +21,8 @@ from .apple_deletion import router as apple_deletion_router
 from .assistant import configured as assistant_configured
 from .assistant import router as assistant_router
 from .automation import RuleDefinition, example_rule, group_collection_rule
+from .client_profiles import CLIENTS_PATH, MAX_CLIENT_REQUEST_BYTES
+from .client_profiles import router as client_profiles_router
 from .collection_api import router as collection_router
 from .collection_decisions import (
     ScenarioFacts,
@@ -37,11 +39,20 @@ from .designs import AiSwitches, ai_designs_configured, ai_switches
 from .designs import router as designs_router
 from .domain import DraftQuote, IsoDate, IsoDateTime, QuoteResult, StrictModel, calculate
 from .draft_snapshots import MAX_SNAPSHOT_BYTES
+from .follow_up_choice import router as follow_up_choice_router
+from .follow_up_runner import router as follow_up_runner_router
+from .follow_ups import PATH as FOLLOW_UPS_PATH
+from .follow_ups import follow_up_setup
+from .follow_ups import router as follow_ups_router
 from .group_workflow import group_configured_database_url
 from .group_workflow import router as group_workflow_router
+from .invoice_email import EMAIL_PATHS, MAX_EMAIL_REQUEST_BYTES, invoice_email_configured
+from .invoice_email import router as invoice_email_router
 from .invoicing import InvoiceDraftInput, InvoiceTotals, TotalsError, compute_totals
 from .mail_connections import configured_providers
 from .mail_connections import router as mail_connections_router
+from .mailboxes import mailboxes_configured
+from .mailboxes import router as mailboxes_router
 from .payment_portal import configured as portal_configured
 from .payment_portal import router as payment_portal_router
 from .personal_drafts import (
@@ -141,7 +152,9 @@ class BoundedRequests:
             await JSONResponse({"detail": "JSON required"}, 415)(scope, receive, send)
             return
         path = scope["path"]
-        limit = (MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
+        limit = (MAX_EMAIL_REQUEST_BYTES if path in EMAIL_PATHS or path == FOLLOW_UPS_PATH else
+                 MAX_CLIENT_REQUEST_BYTES if path.startswith(f"{CLIENTS_PATH}/") else
+                 MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
                  or DRAFT_PDF_PATH.fullmatch(path) else 16_384)
         # A full 100-line calculation can carry 200 Unicode characters per
         # description, in addition to unit labels, rates and canonical prices.
@@ -178,6 +191,7 @@ app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
               redoc_url=None, openapi_url=None, redirect_slashes=False)
 app.include_router(recurring_runtime_router)
 app.include_router(records_router)
+app.include_router(client_profiles_router)
 app.include_router(collection_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(group_workflow_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(summary_router, dependencies=[Depends(auth.require_subscription)])
@@ -288,6 +302,12 @@ class Capabilities(StrictModel):
     ai_designs_configured: bool = False
     # Page backgrounds can be requested (POST /api/v1/designs/background, premium plans only).
     ai_backgrounds_configured: bool = False
+    # A signed-in Premium account can email a draft to a client. Never automatic: each send is confirmed.
+    invoice_email_configured: bool = False
+    # A person can connect their own mailbox and email a draft from it, with or without the setting above.
+    mailboxes_configured: bool = False
+    # A person can accept reading for a connected mailbox and have Vayad send approved reminders from it.
+    follow_ups_configured: bool = False
 
 
 class SettingsProvider(StrictModel):
@@ -348,6 +368,9 @@ def _deployment_capabilities(request: Request) -> Capabilities:
                         mail_connections_configured=verified_identity and bool(configured_providers()),
                         ai_designs_configured=setup.designs and switches.designs,
                         ai_backgrounds_configured=setup.backgrounds and switches.backgrounds,
+                        invoice_email_configured=verified_identity and invoice_email_configured(),
+                        mailboxes_configured=verified_identity and mailboxes_configured(),
+                        follow_ups_configured=verified_identity and follow_up_setup() is not None,
                         premium_designs=_premium(request))
 
 
@@ -414,8 +437,13 @@ app.include_router(router)
 app.include_router(designs_router)
 app.include_router(design_backgrounds_router)
 app.include_router(assistant_router, dependencies=[Depends(auth.require_subscription)])
+app.include_router(invoice_email_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(settings_policy_router)
 app.include_router(personal_drafts_router)
 app.include_router(apple_deletion_router)
 app.include_router(payment_portal_router)
 app.include_router(mail_connections_router)
+app.include_router(mailboxes_router)
+app.include_router(follow_ups_router)
+app.include_router(follow_up_runner_router)
+app.include_router(follow_up_choice_router)

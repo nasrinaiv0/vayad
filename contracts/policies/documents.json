@@ -1,7 +1,7 @@
 {
     "terms-of-service": {
         "title": "Terms of Service",
-        "version": "2026-12-23.2",
+        "version": "2026-12-23.5",
         "status": "published",
         "sections": [
             {
@@ -22,7 +22,7 @@
             },
             {
                 "heading": "Drafts and calculations",
-                "body": "Review the customer, currency, amounts, rates and due date before sharing a draft. Drafts and sample PDFs are for review. They are not tax invoices, official receipts or proof that a payment was made.\n\nVayad does not issue official invoices, send email for you or collect payments from your clients. If one of these features opens later, we will say so in the app and update these terms first. Your country and currency settings do not show that you may issue tax invoices or accept payments."
+                "body": "Review the customer, currency, amounts, rates and due date before sharing a draft. Drafts and sample PDFs are for review. They are not tax invoices, official receipts or proof that a payment was made.\n\nWhere Email to client is available, Vayad sends a draft only after you check it, choose the recipient and confirm. Follow-ups, described below, are the one exception. Email only people who expect to hear from your business. We can tell you that an email service accepted a message, not that it was delivered or read.\n\nYou can connect your own mailbox and send from it. Connect only an address you may use for your business. Your mail provider’s terms and sending limits apply to those emails, and your provider may keep a copy in your Sent folder.\n\nVayad does not issue official invoices or collect payments from your clients. If one of these features opens later, we will say so in the app and update these terms first. Your country and currency settings do not show that you may issue tax invoices or accept payments."
             },
             {
                 "heading": "Suggestions and AI",
@@ -38,7 +38,7 @@
             },
             {
                 "heading": "Recurring drafts and connections",
-                "body": "When available, a schedule prepares a copy for your review. Pausing or cancelling a schedule stops future copies. Existing drafts and run history remain available. Creating a draft does not send it, issue it, or collect payment. A reminder preview does not send a message. Any connected service requires its own authorization and may have separate terms."
+                "body": "When available, a schedule prepares a copy for your review. Pausing or cancelling a schedule stops future copies. Existing drafts and run history remain available. Creating a draft does not send it, issue it, or collect payment. A reminder preview does not send a message. Any connected service requires its own authorization and may have separate terms.\n\nWhere automatic follow-ups are available, you can turn them on for an email you sent. You approve the dates and the wording once. Vayad then sends those reminders from your mailbox without asking again, until you pause or remove the follow-up or it ends. Before each reminder, Vayad looks for new emails from that client and may pause, or change the dates, because of what they say.\n\nYou are responsible for the reminders sent in your name. Turn on follow-ups only for people who owe you a reply, keep the wording fair and follow the rules on contacting people about payment where they live. Vayad can misread an email, does not know whether you were paid and cannot promise that a reminder arrives. Check your follow-ups, and turn one off as soon as you are paid or the client disagrees.\n\nA reminder has a link where your client can choose a date to pay. That choice only changes when Vayad reminds them. It does not change the due date, your agreement or any right you have."
             },
             {
                 "heading": "Responsible use",
@@ -88,7 +88,7 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-23.2",
+        "version": "2026-12-23.5",
         "status": "published",
         "sections": [
             {
@@ -109,7 +109,7 @@
             },
             {
                 "heading": "Hosting and identity providers",
-                "body": "Vayad uses Vercel to host the app and API and Supabase for authentication and cloud data services. Our API runs in the United States. Our database is hosted in Sydney, Australia. This means your information can be processed outside your country.\n\nYou can sign in with an email code. Some apps also offer Apple or Google. If you choose one, it returns your email address, an account identifier and, if you allow it, your name. Vayad uses request identifiers, operation names, status and duration to investigate reliability and security problems.\n\nResend delivers our account emails, such as sign-in codes, so it receives your email address and the message. Google Workspace hosts our support and privacy mailboxes."
+                "body": "Vayad uses Vercel to host the app and API and Supabase for authentication and cloud data services. Our API runs in the United States. Our database is hosted in Sydney, Australia. This means your information can be processed outside your country.\n\nYou can sign in with an email code. Some apps also offer Apple or Google. If you choose one, it returns your email address, an account identifier and, if you allow it, your name. Vayad uses request identifiers, operation names, status and duration to investigate reliability and security problems.\n\nResend delivers our account emails, such as sign-in codes, so it receives your email address and the message. If you use Email to client, Resend also receives your business name, your reply address, your client's email address, your message and the invoice, as a picture and a PDF. Vayad does not keep a copy of that email. Google Workspace hosts our support and privacy mailboxes."
             },
             {
                 "heading": "Storage and sign-in protection",
@@ -121,7 +121,15 @@
             },
             {
                 "heading": "Scheduled work and providers",
-                "body": "If you save a recurring schedule, the service uses the selected draft, timing, owner and run history to prepare copies. Business workspaces may link clients, groups, sender addresses, invoice status and payment or reply events. A mail connection can require provider identifiers and protected authorization tokens. A simulation does not deliver a message.\n\nMail connections are off today. If they open, Vayad will ask only for permission to send. It will not read your inbox."
+                "body": "If you save a recurring schedule, the service uses the selected draft, timing, owner and run history to prepare copies. Business workspaces may link clients, groups, sender addresses, invoice status and payment or reply events. A mail connection can require provider identifiers and protected authorization tokens. A simulation does not deliver a message.\n\nThe next section covers a mailbox you connect yourself."
+            },
+            {
+                "heading": "Your own mailbox",
+                "body": "You can connect a mailbox so that invoices go out from your own address. This is optional and off until you connect one. We store the address, the provider and what Vayad needs to send. We encrypt that access. Unless you turn on automatic follow-ups, we use it only when you press Send.\n\nGmail and Outlook: you sign in with Google or Microsoft. Vayad asks to see your email address and to send email for you. Unless you turn on automatic follow-ups, it cannot read or search your mail. It can never change or delete it. Vayad’s use and transfer of information received from Google APIs follows the Google API Services User Data Policy, including the Limited Use requirements.\n\nYahoo, iCloud and other mailboxes: you give Vayad an app password. An app password can usually read mail as well as send it. Vayad uses it only to sign in to your provider’s sending server and does not open your inbox unless you turn on automatic follow-ups. You can cancel it in your mail account at any time.\n\nYour mail provider then receives your client’s address, your message and the invoice, as a picture and a PDF. Vayad does not keep a copy of the email. The next section says what a follow-up keeps. To stop the same email going out twice, we keep a scrambled code for it for about a day."
+            },
+            {
+                "heading": "Automatic follow-ups",
+                "body": "Follow-ups are optional and off until you accept a page that explains them. We record which version you accepted and when.\n\nJust before a reminder is due, Vayad searches your mailbox for new emails from that one client’s address and reads them. Mail providers do not offer a permission for one sender only, so the access you give covers the mailbox, and Vayad sets this limit itself. Fixed rules on our server decide whether to send, wait or pause. No AI model reads the emails, no person at Vayad reads them, and they are not used for advertising.\n\nWe do not store the subject or text of your client’s emails. We keep the result, such as “asked for more time”, and the time of the check. For each follow-up we also store your address, your client’s address, your business name, the estimate’s label, amount and due date, the subject of the email you sent, the reminder dates and the wording you approved.\n\nEach reminder has a private link. Whoever has it can see your business name, the label, the amount and the due date, and can choose a date to pay. The page needs no account and takes no payment. We keep the chosen date and show it to you.\n\nIf you received a reminder, the business that sent it decides how your details are used. Reply to ask it to stop, which pauses the reminders, or email dpo@nasrinai.com. Emails you send to that business from the same address may be read as described here."
             },
             {
                 "heading": "Drafts, client records and profiles",
@@ -141,7 +149,7 @@
             },
             {
                 "heading": "Optional design generation",
-                "body": "Aries can design an invoice template and a page background for you. This runs only when you choose Create with AI, Create designs or Add a background. Vayad then sends the look you describe, the use type, business category, style and design colors to OpenRouter, which passes them to an AI model provider. Colors can come from your logo. We request routing that keeps no copy.\n\nDescribe the look only. Vayad blocks email addresses, links and long numbers in the description, but it cannot recognize every private detail. It does not add uploaded logos, your saved name, customer records, invoice contents, bank details or sign-in credentials. If you use a background, Vayad stores it with your business profile and with drafts that use it."
+                "body": "Aries can design an invoice template and a page background for you. This runs only when you choose Create with AI, Create designs or Add a background. Vayad then sends the look you describe, the use type, business category, style and design colors to OpenRouter, which passes them to an AI model provider. Colors can come from your logo. We request routing that keeps no copy.\n\nDescribe the look only. Vayad blocks email addresses, links and long numbers in the description, but it cannot recognize every private detail. It does not add uploaded logos, your saved name, customer records, invoice contents, bank details or sign-in credentials. An AI model checks that the description is about an invoice before a background is made. Each account can make 10 AI backgrounds in a calendar month. To count them, we keep a scrambled form of your account identifier and the time of each one, and remove it after the month ends. If you use a background, Vayad stores it with your business profile and with drafts that use it."
             },
             {
                 "heading": "Download and privacy requests",
@@ -179,7 +187,7 @@
     },
     "retention": {
         "title": "Data retention policy",
-        "version": "2026-12-23.2",
+        "version": "2026-12-23.5",
         "status": "published",
         "sections": [
             {
@@ -213,6 +221,10 @@
             {
                 "heading": "Account, profile and contacts",
                 "body": "We keep your account, business profile, saved drafts and contacts while your account is open. Archiving a draft hides it. It does not delete it. If your plan ends, we do not delete saved records for that reason. You can still download them or ask us to erase them."
+            },
+            {
+                "heading": "Connected mailboxes",
+                "body": "We keep access to a mailbox you connect until you disconnect it or your account is deleted. Disconnecting deletes the stored sign-in access or app password from the active database at once. Backups follow their own schedule. Also cancel the app password, or remove Vayad, in your mail account.\n\nDisconnecting also stops follow-ups from that mailbox, unless you connect it and accept follow-ups again.\n\nWe keep a follow-up while it is active or paused, and for 90 days after it ends. Removing it deletes it from the active database at once and closes your client’s link. A link also closes 30 days after the follow-up ends.\n\nIf your plan ends, no reminders are sent. Open Privacy & security to disconnect a mailbox."
             },
             {
                 "heading": "Shared business records",
@@ -279,6 +291,10 @@
             {
                 "heading": "How do I schedule a reminder?",
                 "body": "On the web and Android, open Automation with Premium to preview the schedule, template and client. In the native Apple app, open Settings and choose Reminder preview. A preview never sends an email. A recurring draft, where available, creates a copy for review. Pause the schedule to stop future copies."
+            },
+            {
+                "heading": "How do automatic follow-ups work?",
+                "body": "Where they are available, open Automation with Premium and choose Turn on follow-ups. Then email an invoice from that mailbox and choose Follow up. You can turn off any date and change every message before you start.\n\nBefore each reminder, Vayad checks for new emails from that client. It pauses if they say they paid, ask a question, disagree or ask you to stop. If they ask for more time, it reminds them every 7 days, up to four times. It understands English and Filipino, and pauses for other languages.\n\nIf a follow-up is paused, read the client’s email first, then choose Continue or Remove. Vayad cannot see payments, so remove a follow-up when you are paid."
             },
             {
                 "heading": "Can I issue an invoice or collect a payment?",

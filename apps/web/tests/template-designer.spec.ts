@@ -119,6 +119,27 @@ test('a failed background leaves the template usable, and the provider limit is 
   await expect(designer(page).getByRole('button', {name: 'Use for my invoices'})).toBeEnabled();
 });
 
+test('a request that is not about an invoice is declined, and the monthly count is shown', async ({page}) => {
+  await studio(page);
+  const refused = {status: 422, json: {detail: 'Vayad only designs invoices. Describe the look you want for your invoice, such as its colors, pattern or style.'}};
+  await page.route('**/api/v1/designs/generate', route => route.fulfill(refused), {times: 1});
+  await page.getByRole('button', {name: 'Design', exact: true}).click();
+  await designer(page).getByLabel('Describe the look').fill('A cat riding a skateboard');
+  await designer(page).getByRole('button', {name: 'Create designs'}).click();
+  await expect(designer(page).getByRole('alert')).toContainText('Vayad only designs invoices.');
+  await designer(page).getByLabel('Describe the look').fill('Sage leaves with gold lines');
+  await designer(page).getByRole('button', {name: 'Create designs'}).click();
+  await expect(designer(page).getByText('You can make 10 AI backgrounds a month.')).toBeVisible();
+  await page.route('**/api/v1/designs/background', route => route.fulfill({json: {image, remaining: 9}}), {times: 1});
+  await designer(page).getByRole('button', {name: 'Add a background'}).click();
+  await expect(designer(page).getByText('9 of 10 AI backgrounds left this month.')).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/designer-left.png'});
+  const used = 'You have used all 10 AI backgrounds for this month. You get more on the 1st.';
+  await page.route('**/api/v1/designs/background', route => route.fulfill({status: 429, json: {detail: used}}));
+  await designer(page).getByRole('button', {name: 'Try another background'}).click();
+  await expect(designer(page).getByRole('alert')).toHaveText(used);
+});
+
 test('a free account can preview designs, and Premium applies them', async ({page}) => {
   const sent = await studio(page, {premium: false});
   await create(page, 'Clean geometric grid');

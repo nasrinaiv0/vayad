@@ -105,7 +105,12 @@ def test_draft_database_requires_verified_tls_and_uses_scoped_role(
     connection = Mock()
     connect = Mock(return_value=nullcontext(connection))
     monkeypatch.setattr(psycopg, "connect", connect)
-    for url in (DSN.replace("vayad_draft_login", "postgres"), DSN + "?hostaddr=127.0.0.1"):
+    # Supabase's pooler reads the project from the user name: <login>.<20 letter project reference>.
+    pooled = DSN.replace("vayad_draft_login", "vayad_draft_login." + "a" * 20)
+    draft_persistence.validate_draft_database_url(pooled)
+    for url in (DSN.replace("vayad_draft_login", "postgres"), DSN + "?hostaddr=127.0.0.1",
+                pooled.replace("vayad_draft_login", "postgres"), pooled.replace("a@", "a.b@"),
+                pooled.replace("aa@", "@"), DSN.replace("vayad_draft_login", "vayad_draft_login.")):
         with (
             pytest.raises(ValueError, match="Dedicated draft database URI required"),
             draft_persistence.draft_database(url),

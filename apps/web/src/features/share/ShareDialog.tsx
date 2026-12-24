@@ -18,6 +18,8 @@ interface ShareDialogProps {
   /** When the document is not on this page (e.g. a list row), the PDF action opens it instead of printing. */
   onOpenDocument?: () => void;
   draftDownload?: ReactNode;
+  /** Opens the email sheet when Vayad can send this document. Without it, Email opens the person's own mail app. */
+  onEmail?: () => void;
   documentVersion?: object;
   /** Throws when the stored document is no longer the one on screen. */
   assertDocument?: () => void;
@@ -108,7 +110,7 @@ async function copyWhenApproved(text: string, approved: Promise<void>) {
  * Messaging apps receive only that summary. Opening another app is never
  * recorded as "sent" or "delivered".
  */
-export function ShareDialog({open, onClose, fileName, subtitle, subject, text, onOpenDocument, draftDownload, documentVersion, assertDocument}: ShareDialogProps) {
+export function ShareDialog({open, onClose, fileName, subtitle, subject, text, onOpenDocument, draftDownload, onEmail, documentVersion, assertDocument}: ShareDialogProps) {
   const printDocument = useDocumentPrint(documentVersion ?? fileName);
   const {share, printWith, checking, message, clearMessage} = useShareAccess({open, version: documentVersion, assertDocument, onStale: onClose});
   const canShare = typeof navigator.share === 'function';
@@ -127,7 +129,7 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
 
   // Buttons, not links: an href would leave the draft text open to "Copy link" with no check.
   const destinations: Array<{label: string; icon: IconType; tone: string; send: () => Promise<void>}> = [
-    {label: 'Email', icon: Mail, tone: 'blue', send: () => openLink(`mailto:?subject=${encodeURIComponent(subject)}&body=${encoded}`)},
+    ...(onEmail ? [] : [{label: 'Email', icon: Mail, tone: 'blue', send: () => openLink(`mailto:?subject=${encodeURIComponent(subject)}&body=${encoded}`)}]),
     {label: 'WhatsApp', icon: MessageCircle, tone: 'green', send: () => openLink(`https://wa.me/?text=${encoded}`)},
     {label: 'Telegram', icon: Send, tone: 'sky', send: () => openLink(`https://t.me/share/url?url=${encodeURIComponent(PUBLIC_URL)}&text=${encoded}`)},
     {label: 'Copy summary', icon: Copy, tone: 'gray', send: copy},
@@ -144,7 +146,8 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
       ? <><button type="button" className="button primary block share-pdf" onClick={() => { onClose(); onOpenDocument(); }}>
           <Icon as={Printer} size={18}/>Open to save as PDF</button>
         <p className="fine-print">Opens this invoice, where “Save as PDF or print” prints exactly this document.</p></>
-      : <><button type="button" className="button primary block share-pdf" aria-disabled={checking}
+      : <>{onEmail && <button type="button" className="button primary block share-pdf" onClick={onEmail}><Icon as={Mail} size={18}/>Email to client</button>}
+        <button type="button" className={'button block share-pdf ' + (onEmail ? 'secondary' : 'primary')} aria-disabled={checking}
           onClick={() => void printWith(() => printDocument(fileName, onClose))}>
           <Icon as={Printer} size={18}/>Save as PDF or print
         </button>

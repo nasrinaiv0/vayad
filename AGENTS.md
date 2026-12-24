@@ -1,5 +1,15 @@
 # AGENTS.md — Vayad coding-agent responsibility charter
 
+> **Owner decision, 24 December 2026. A merge to `main` goes live.** Vercel deploys
+> every push to `main` to production by itself. No other branch deploys. The owner's
+> yes to a merge is therefore also the yes to put that commit on the live site.
+> Before asking, say what will change for customers. Before merging, apply the
+> pull request's database updates to the live database, with the owner's approval,
+> and check them. Then confirm the new deployment and the live site. Live email,
+> payments, mailboxes, follow-ups and store releases still need their own approval.
+> See [how a merge goes live](docs/vayad/controlled-release.md#how-a-merge-goes-live).
+> This replaces the 7 December rule that kept `main` deployments off.
+
 > **Owner decision, 22 December 2026.** Vayad has one developer, the owner. Review
 > by a second person or a separate session is no longer required to merge or release.
 > This replaces every independent review, second reviewer and no-self-approval rule
@@ -68,7 +78,7 @@ Record the actual executor and evidence for each change. Keep earlier authorship
 
 - Preserve the approved modular TypeScript/Python architecture, exact calculations, authoritative server state, least privilege, private workspace isolation, immutable issued records, authenticated and idempotent payment events, and fail-closed capability gating.
 - Preserve original Vayad branding and the approved five-destination dock (Home, Invoices, Templates, Automation, Clients), composer, centered dialogs and responsive visual system. Codex must recover exact original references, distinguish concept art from runtime captures, test reduced motion/transparency, contrast, safe areas, keyboard, localization and accessibility. Codex verifies that the resulting UX does not misrepresent financial or security state.
-- No merge, automatic/manual deployment, production migration, live email or payment execution, real signing, store publication, destructive action, or new costs without separate explicit owner authorization. Check push/PR triggers and deployment settings first. Do not weaken gates, expose credentials or customer data, upload private reference artwork to this public repository, or treat a draft or passing CI as production approval.
+- No merge, manual deployment, production migration, live email or payment execution, real signing, store publication, destructive action, or new costs without separate explicit owner authorization. A push to `main` deploys to production, so nothing reaches `main` without the owner's yes. Check push/PR triggers and deployment settings first. Do not weaken gates, expose credentials or customer data, upload private reference artwork to this public repository, or treat a draft or passing CI as production approval.
 - Legal/tax/accounting and platform compliance are evidence-based and region-specific; Codex maintains the requirements matrix and legal drafts, identifies blockers and obtains qualified review where required. No agent can guarantee compliance across all jurisdictions simply by implementing this charter.
 
 ## 5. Progress and provenance
@@ -87,4 +97,6 @@ Keep context compact. When handing off, retain the objective, selected PR and ex
 Before commit: verified draft PR #12 head `3a76fe048da77c15110cab52dafe93b4d010fcc7` and retained its exact-branch Vercel exclusion. Owner additionally assigns all migrations and Apple/Android app building to GPT/Codex. Updated this authoritative charter and aligned CLAUDE.md, README.md and frontend-quality.md. No code, migration, build, signing, deployment, production or store action is requested by this documentation update. Preserve active branches and existing instructions; verify exact changed paths, CI and deployment status after publication.
 
 ### Documentation merge authorization and release protection — 2026-12-07
+Historical. The owner turned production deployments from `main` back on, on 24 December 2026.
+
 Owner authorized merging this responsibility charter so implementation can proceed. Exact prior head `40c0b12fc56a8188be38dd697e07208b4ac5b409` passed Branding review run 47711341269 (source and original-assets). Vercel history shows previous documentation merges to main created production deployments; current production deployment dpl_4H32Ui6SSJ96zRLv6uYAVLrkSXHH serves the separately integrated candidate. To avoid unintentionally replacing it, explicitly disable Git-triggered deployments for main in vercel.json, retaining the existing documentation-branch exclusion and all other settings. This is a source-controlled release safeguard, not authorization to deploy, migrate, sign, publish, or incur charges. Codex may propose a reviewed release process or re-enable main deployment only with separate owner authorization. Verify the new exact-head CI and post-merge deployment records; do not merge implementation PRs under this documentation approval. No runtime application code changes.

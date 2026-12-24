@@ -94,24 +94,25 @@ def text_markup(text: str, glyphs: frozenset[int] | None) -> str:
     return escape(text).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br/>")
 
 
-def render_document(document: PdfDocument) -> bytes:
+def render_document(document: PdfDocument, *, repeatable: bool = False) -> bytes:
+    """`repeatable` leaves out the creation time, so the same document always gives the same bytes."""
     if not document.embedded_typeface:
-        return _render_document(document, None)
+        return _render_document(document, None, repeatable)
     # ReportLab documents the use of a registered TrueType font as non-concurrent.
     if not FONT_LOCK.acquire(timeout=2):
         raise PdfUnavailable("PDF renderer is busy")
     try:
-        return _render_document(document, load_glyphs())
+        return _render_document(document, load_glyphs(), repeatable)
     finally:
         FONT_LOCK.release()
 
 
-def _render_document(document: PdfDocument, glyphs: frozenset[int] | None) -> bytes:
+def _render_document(document: PdfDocument, glyphs: frozenset[int] | None, repeatable: bool) -> bytes:
     output = BytesIO()
     doc = SimpleDocTemplate(
         output, pagesize=A4 if document.orientation == "portrait" else landscape(A4),
         leftMargin=42, rightMargin=42, topMargin=42, bottomMargin=42,
-        title="Vayad draft invoice", author="Vayad",
+        title="Vayad draft invoice", author="Vayad", invariant=int(repeatable),
     )
     accent = colors.HexColor(document.accent)
     pale = colors.HexColor("#F0F3F7")

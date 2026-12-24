@@ -26,6 +26,8 @@ PERFORMANCE OF THIS SOFTWARE.
   - Copyright (c) 2017-present Drifty Co.
 - **@capacitor/core 9.2.0 (Android app)**
   - Copyright (c) 2017-present Drifty Co.
+- **@moerat/liquid-glass 0.1.0**
+  - Copyright (c) 2026 Glass HQ
 - **@supabase/auth-js 2.120.0**
   - Copyright (c) 2020 Supabase
 - **@supabase/functions-js 2.120.0**

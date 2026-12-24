@@ -150,7 +150,7 @@ function SavedDraftRows({user, onOpenSaved, folder, moving, setMoving}: SavedPro
       aria-pressed={showEarlier} onClick={() => setShowEarlier(value => !value)}>
       {showEarlier ? 'Hide earlier revisions' : 'Show earlier revisions'}
     </button>}
-    {saved.status === 'ready' && (visible.length === 0 ? <p className="muted-note">{saved.hasMore || hasEarlier ? 'No current drafts on this page.' : archived ? 'No archived drafts.' : 'No saved drafts yet.'}</p> :
+    {saved.status === 'ready' && (visible.length === 0 ? <EmptyState small art={archived ? 'curious' : 'happy'} title={saved.hasMore || hasEarlier ? 'No current drafts on this page' : archived ? 'No archived drafts' : 'No saved drafts yet'}/> :
       <ul className="rows">{visible.map(row => <li key={row.id} className="row-item"><button type="button" className="row" disabled={opening || moving} onClick={() => void open(row)}>
         <span className="row-icon"><Icon as={FileText} size={18}/></span>
         <span className="row-main"><strong>{row.currency} draft · {row.items.length} {row.items.length === 1 ? 'item' : 'items'}</strong><small>{new Date(row.created_at).toLocaleString(displayLocale())}{row.earlier ? ' · Earlier revision · Opens as a copy' : row.complete ? '' : ' · Incomplete legacy record'}</small></span>

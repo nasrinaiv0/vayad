@@ -26,7 +26,7 @@ export const SETTINGS: readonly SettingSection[] = [
     {id: 'business', nested: true, label: 'Business profiles', icon: Building, kind: {type: 'panel', panel: 'business'}},
     {id: 'design', label: 'Business details & invoice design', icon: Palette, kind: {type: 'link', to: 'welcome'}, keywords: 'logo brand onboarding premium template'},
     {id: 'plan', nested: true, label: 'Plan & Usage', icon: Gauge, kind: {type: 'panel', panel: 'plan'}, keywords: 'subscription billing premium'},
-    {id: 'connected', label: 'Connected Accounts', icon: Grid2X2, kind: {type: 'panel', panel: 'connected'}, keywords: 'email gmail outlook payment methods paymongo maya integrations permissions'},
+    {id: 'connected', label: 'Connected Accounts', icon: Grid2X2, kind: {type: 'panel', panel: 'connected'}, keywords: 'email mailbox gmail outlook yahoo icloud smtp payment methods paymongo maya integrations permissions'},
   ]},
   {title: 'Preferences', rows: [
     {id: 'appearance', label: 'Appearance', icon: Palette, kind: {type: 'panel', panel: 'appearance'},

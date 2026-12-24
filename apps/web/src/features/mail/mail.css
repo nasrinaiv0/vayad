@@ -32,6 +32,8 @@
 
 /* ---- Provider list and provider page (list → detail, like the app's plugin screens) ---------- */
 .mail-tile { width: 32px; height: 32px; padding: 5px; border-radius: 9px; background: var(--surface-2); box-sizing: border-box; }
+/* Company logos keep their own colours, so they sit on white in both themes. */
+.mail-mark:has(.channel-mark):is(.mail-tile, .mail-hero-mark, .mail-connect *) { background: #fff; }
 .mail-list .grouped-row, .mail-accounts .grouped-row { grid-template-columns: 32px minmax(0, 1fr) auto; min-height: 60px; }
 .mail-page { display: grid; gap: var(--space-5, 20px); }
 .mail-hero { display: grid; justify-items: start; gap: 4px; padding: 20px; }
@@ -55,3 +57,7 @@
 .mail-more { position: relative; }
 .mail-menu { left: auto; right: 0; bottom: auto; top: calc(100% + 6px); transform-origin: top right; }
 .mail-menu .danger { color: var(--danger); }
+
+/* A person's own mailboxes. */
+.grouped-label small.mailbox-refused { color: var(--danger); }
+.mailbox-warning { margin: 0; padding-inline-start: 12px; border-inline-start: 2px solid var(--hairline-strong); color: var(--text-2); font-size: .875rem; line-height: 1.5; max-width: 60ch; }

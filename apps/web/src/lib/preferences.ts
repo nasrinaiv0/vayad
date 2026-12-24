@@ -20,8 +20,8 @@ export interface Preferences {
   textSize: TextSize;
   font: DisplayFont;
   glass: boolean;
-  /** Liquid glass refraction strength, 0–100 (owner default: 100%). */
-  refraction: number;
+  /** How much shows through liquid glass, 0 (frosted) to 100 (clear). */
+  glassClarity: number;
   homeCurrency: HomeCurrency;
   country: string;
   language: string;
@@ -42,7 +42,7 @@ export interface Preferences {
   sounds: boolean;
 }
 
-const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', font: 'nunito', glass: true, refraction: 100, homeCurrency: 'PHP', country: 'PH', language: 'en', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, overdueAlerts: true, density: 'comfortable', dateFormat: 'auto', corners: 'default', intro: true, reduceMotion:false, sounds: true};
+const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', font: 'nunito', glass: true, glassClarity: 50, homeCurrency: 'PHP', country: 'PH', language: 'en', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, overdueAlerts: true, density: 'comfortable', dateFormat: 'auto', corners: 'default', intro: true, reduceMotion:false, sounds: true};
 export const PREFERENCE_DEFAULTS: Readonly<Preferences> = DEFAULTS;
 const THEME_KEY = 'vayad.appearance'; // kept from the previous release so saved themes survive
 const KEY = 'vayad.preferences';
@@ -63,7 +63,7 @@ function read(): Preferences {
         if (s.font === 'nunito' || s.font === 'geist') result.font = 'nunito';
         else if (s.font === 'system') result.font = 'system';
         if (typeof s.glass === 'boolean') result.glass = s.glass;
-        if (typeof s.refraction === 'number' && Number.isFinite(s.refraction)) result.refraction = Math.min(100, Math.max(0, Math.round(s.refraction)));
+        if (typeof s.glassClarity === 'number' && Number.isFinite(s.glassClarity)) result.glassClarity = Math.min(100, Math.max(0, Math.round(s.glassClarity)));
         if (isDraftCurrency(s.homeCurrency)) result.homeCurrency = s.homeCurrency;
         if (isCountry(s.country)) result.country = s.country;
         if (isLanguage(s.language)) result.language = s.language;
@@ -128,17 +128,34 @@ export function usePreferences(): [Preferences, typeof setPreference] {
   return [value, useCallback(setPreference, [])];
 }
 
+/* Safari has no prefers-reduced-transparency, and skips any style wrapped in it: iPhones then lost the glass
+   entirely. So the question is asked here, where an unknown answer means "not reduced", and the stylesheets
+   only read data-glass. On iPhone, Settings > Liquid Glass is the way to turn it off. */
+const LESS_TRANSPARENCY = '(prefers-reduced-transparency: reduce), (forced-colors: active)';
+function watchTransparency(changed: () => void) {
+  const query = matchMedia(LESS_TRANSPARENCY);
+  query.addEventListener('change', changed);
+  return () => query.removeEventListener('change', changed);
+}
+/** Whether this person wants see-through surfaces: their Vayad setting, unless the device asks for less. */
+export function useGlassAllowed(): boolean {
+  const [{glass}] = usePreferences();
+  const less = useSyncExternalStore(watchTransparency, () => matchMedia(LESS_TRANSPARENCY).matches, () => false);
+  return glass && !less;
+}
+
 /** Applies theme, text size and glass preferences to the document root. */
 export function useApplyPreferences(): void {
   const [prefs] = usePreferences();
+  const glass = useGlassAllowed();
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = prefs.theme;
     root.dataset.textSize = prefs.textSize;
     root.dataset.font = prefs.font;
-    root.dataset.glass = prefs.glass ? 'on' : 'off';
+    root.dataset.glass = glass ? 'on' : 'off';
     root.dataset.motion = prefs.reduceMotion ? 'reduce' : 'system';
     root.dataset.corners = prefs.corners;
     root.dataset.density = prefs.density;
-  }, [prefs.theme, prefs.textSize, prefs.font, prefs.glass, prefs.corners, prefs.reduceMotion, prefs.density]);
+  }, [prefs.theme, prefs.textSize, prefs.font, glass, prefs.corners, prefs.reduceMotion, prefs.density]);
 }

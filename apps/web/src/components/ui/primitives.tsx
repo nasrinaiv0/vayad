@@ -41,13 +41,19 @@ export function Skeleton({lines = 3, block = false}: {lines?: number; block?: bo
 /** Approved Aries expressions used as empty-state art (static, decorative). */
 export type AriesMood = 'happy' | 'curious' | 'cheerful' | 'calm' | 'proud' | 'relieved';
 
-export function EmptyState({icon, art, title, children, action, tips}: {
-  icon?: IconType; art?: AriesMood; title: string; children?: ReactNode; action?: ReactNode; tips?: readonly string[];
+/**
+ * A screen or list with nothing to show (owner direction, 23 December): the fox in a mood that fits, a title, one
+ * line and at most one action, centred. `curious` looks for something, `happy` welcomes. `small` fits inside a card.
+ * `level` keeps the headings in order: 1 when this is the whole page, 2 directly under the page's title.
+ */
+export function EmptyState({art = 'curious', title, children, action, tips, small = false, live = false, level = 3}: {
+  art?: 'happy' | 'curious'; title: string; children?: ReactNode; action?: ReactNode; tips?: readonly string[]; small?: boolean; live?: boolean; level?: 1 | 2 | 3;
 }) {
-  return <div className={'empty' + (art ? ' empty-hero' : '')}>
-    {art ? <span className="empty-art" aria-hidden="true"><img src={art === 'curious' ? '/fox/working.webp' : '/fox/welcome.webp'} alt="" width={120} height={120} decoding="async"/></span>
-      : icon && <span className="empty-icon"><Icon as={icon} size={22}/></span>}
-    <h3>{title}</h3>
+  const size = small ? 84 : 120;
+  const Title = `h${level}` as const;
+  return <div className={'empty' + (small ? ' empty-small' : '')} role={live ? 'status' : undefined}>
+    <span className="empty-art" aria-hidden="true"><img src={art === 'curious' ? '/fox/working.webp' : '/fox/welcome.webp'} alt="" width={size} height={size} decoding="async"/></span>
+    <Title>{title}</Title>
     {children && <p>{children}</p>}
     {action}
     {tips && tips.length > 0 && <ul className="empty-tips">{tips.map(t => <li key={t}>{t}</li>)}</ul>}
@@ -119,15 +125,7 @@ export function Segmented<T extends string>({label, options, value, onChange, di
   </div>;
 }
 
-export function Toggle({label, checked, onChange, disabled = false, description}: {label: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean; description?: string}) {
-  const id = useId();
-  return <span className="toggle-wrap">
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} aria-describedby={description ? id : undefined} className="toggle" disabled={disabled} onClick={() => onChange(!checked)}>
-      <span className="toggle-thumb" aria-hidden="true"/>
-    </button>
-    {description && <span id={id} className="visually-hidden">{description}</span>}
-  </span>;
-}
+export {Toggle, SwitchRow} from './Toggle';
 
 export function FictionalLabel() {
   return <span className="fictional" title="Values come from the demo engine with fictional clients">Fictional sample data</span>;

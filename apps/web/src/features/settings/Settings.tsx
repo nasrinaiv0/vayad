@@ -1,3 +1,4 @@
+import {BackHeader} from './BackHeader';
 import {requiresSubscription,useSubscription} from '../../lib/entitlement';
 import {PlanRequired} from '../device/DeviceWorkspace';
 import {deviceSlot} from '../account/deviceAccounts';
@@ -7,7 +8,7 @@ import {Dialog} from '../../components/ui/Dialog';
 import {lazy, Suspense, useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {ChevronLeft, CircleHelp, Smartphone, KeyRound, UserX, Sparkles, Building, Gauge} from 'lucide-react';
-import {Icon, SearchField, Toggle} from '../../components/ui/primitives';
+import {EmptyState, Icon, SearchField, Toggle} from '../../components/ui/primitives';
 import {usePreferences} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
 import {formatInstant, activityText} from '../../lib/format';
@@ -35,6 +36,7 @@ import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {consoleEntry} from '../console/consoleData';
 
 const AutomationStudio = lazy(() => import('../automation/AutomationStudio').then(m => ({default:m.AutomationStudio})));
+const LeftoverMailboxes = lazy(() => import('../mailboxes/MyMailboxes').then(m => ({default: m.LeftoverMailboxes})));
 const OwnerConsole = lazy(() => import('../console/OwnerConsole'));
 const CollectionHistory = lazy(() => import('../automation/CollectionHistory'));
 
@@ -68,11 +70,11 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
     : parent ? 'Back to ' + PANEL_TITLE[parent] : 'Back to settings';
   if (panel) {
     return <section className={'settings' + (panel === 'automation' ? ' settings-wide' : '')} aria-labelledby="panel-title">
-      <div className="back-header">
+      <BackHeader>
         <BackButton label={backLabel} onClick={() => goBack({view: 'settings', section: parent ?? null})}/>
         {/* Provider pages carry their name in a hero card, like the app's other detail pages. */}
         <h1 id="panel-title" className={parent ? 'visually-hidden' : undefined}>{PANEL_TITLE[panel]}</h1>
-      </div>
+      </BackHeader>
       <div className="settings-scroll" tabIndex={0}>
         <div className="panel-body">{!paid && (requiresSubscription(requested) || requiresSubscription(panel))
           ? <PlanRequired title={requested ? PANEL_TITLE[requested] : 'Premium'} onCompare={()=>onOpen({view:'premium'})}/>
@@ -92,7 +94,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
   })})).filter(group => group.rows.length);
   const showConsole = ownsVayad && 'owner console accounts access ai requests'.includes(term);
   return <section className="settings settings-index" aria-labelledby="settings-title">
-    <div className="back-header"><BackButton label="Close settings" onClick={onExit}/><h1 id="settings-title">Settings</h1>
+    <BackHeader><BackButton label="Close settings" onClick={onExit}/><h1 id="settings-title">Settings</h1>
       <span className="workspace-mode">{demoActive ? 'Demo' : paid ? 'Premium' : 'Free'}</span>
       <button type="button" className="icon-button" aria-label="Help" onClick={() => {
         setQuery('');
@@ -101,12 +103,12 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
           target?.focus({preventScroll:true});
           target?.scrollIntoView({block:'center'});
         });
-      }}><Icon as={CircleHelp} size={20}/></button></div>
+      }}><Icon as={CircleHelp} size={20}/></button></BackHeader>
     <div className="settings-scroll" tabIndex={0}>
       <div className="settings-header">
         <SearchField label="Search settings" value={query} onChange={setQuery} placeholder="Search settings"/>
       </div>
-      {sections.length === 0 && !showConsole && <p className="muted-note" role="status">No settings match “{query}”.</p>}
+      {sections.length === 0 && !showConsole && <EmptyState level={2} live title={`No settings match “${query}”`} action={<button type="button" className="button secondary" onClick={() => setQuery('')}>Clear search</button>}>Try a shorter word.</EmptyState>}
       <div className={'settings-columns' + (!paid && !term ? ' personal-settings' : '')}>
         {sections.map(s => <section key={s.title} className="settings-group" aria-labelledby={groupId(s.title)}>
           <h2 tabIndex={-1} id={groupId(s.title)}>{s.title}</h2>
@@ -184,7 +186,7 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
           </Suspense>
         : drafts;
     }
-    case 'connected': return <Connected user={demoActive ? null : user} onOpen={onOpen}/>;
+    case 'connected': return <Connected user={demoActive ? null : user} onOpen={onOpen} onSignIn={onSignIn}/>;
     case 'email-gmail': case 'email-outlook': return <EmailProvider provider={id === 'email-gmail' ? 'gmail' : 'outlook'}
       user={demoActive ? null : user} onSignIn={onSignIn} onOpen={onOpen}/>;
     case 'profile': return <div className="panel-stack">
@@ -213,6 +215,7 @@ function Panel({allowHelp, setAllowHelp, id, user, demoActive, draftOwner, recur
           {paid && <LinkRow icon={Sparkles} title="AI data sharing" sub={allowHelp ? 'Preset help questions only' : 'Off'} onClick={() => onOpen({view: 'settings', section: 'ai'})}/>}
           <LinkRow icon={UserX} title="Delete account" sub="Request deletion and track its progress." onClick={() => onOpen({view: 'settings', section: 'delete'})}/>
         </ul></section>
+      {!paid && !demoActive && user && capabilities?.mailboxes_configured && <Suspense fallback={null}><LeftoverMailboxes key={user.id} owner={user.id}/></Suspense>}
       <PrivacyRequests user={user} onSignIn={onSignIn}/>
       {user && <PersonalExport key={user.id} user={user} onSignIn={onSignIn} onOpen={onOpen} inPrivacy/>}
       <p className="fine-print">{paid ? 'Private records are limited to your authorized workspace.' : 'Signing out clears drafts and contacts from this device.'} Use your device passcode to protect local data.</p>

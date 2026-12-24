@@ -18,7 +18,7 @@ class PolicySection(StrictModel):
 
 class PolicyDraft(StrictModel):
     title: str
-    version: Literal["2026-12-23.2"] = "2026-12-23.2"
+    version: Literal["2026-12-23.5"] = "2026-12-23.5"
     status: Literal["published"] = "published"
     sections: list[PolicySection]
 

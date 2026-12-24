@@ -1,5 +1,9 @@
 # Vayad implementation queue
 
+**24 December 2026 — owner decision.** A merge to `main` now goes live by itself: `vercel.json` deploys `main` to production and no other branch. Apply a pull request's database updates to the live database before merging it. Steps: [how a merge goes live](controlled-release.md#how-a-merge-goes-live).
+
+**24 December 2026 — release of #51, approved by the owner.** Includes `20261223150000`, `20261223180000`, `20261223210000` and `20261223230000` on the live database, and online draft saving through `vayad_draft_login`. Invoice email, mailboxes, follow-ups, draft deletion online and the Home summary stay off. The owner accepted the Pillow audit failure (CVE-2026-137940, no fix published) and, for the web only, the two Mac jobs that found no free runner. The iPhone job must pass before any App Store build.
+
 **22 December 2026 — owner decision.** A second reviewer is no longer required. Entries below that wait for independent review do not block a merge or release. See [AGENTS.md](../../AGENTS.md).
 
 **22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off. #45 merged as `ead2519` with #44 inside it, after WebKit and the full Apple job passed. Its one failing check was the Pillow audit (CVE-2026-137940). No deployment started.
@@ -14,11 +18,64 @@
 
 **23 December 2026 — released.** With the owner's approval, Claude Code deployed `main` at `5b6e2de` as `dpl_BrosWeETfhfVnrrvGevZZ24AY89U`. The home page, privacy policy, terms, health, capabilities, settings status and template list returned 200 from `vayad.nasrinai.com`, and the API reported that revision. The previous deployment, `dpl_3cgJJwqfzssP4ne9GKQM8rGtax9G`, is the fallback. No signed-in journey was tested on the live site.
 
+**23 December 2026 — invoice-only pictures and Email to client (not live).** The owner asked for three things:
+
+- *AI pictures.* Only for invoices, and ten a calendar month (UTC) for each account. `require_invoice_look()` checks the description before any paid picture. `20261223150000_monthly_background_allowance.sql` counts each picture made and gives back a request that made none. Apply it before deploying this code: the new server reads the count from it. Template designs still have no Vayad limit.
+- *Email to client.* `services/api/invoice_email.py` sends one confirmed draft through Resend. The message shows pictures of the attached PDF's own pages, so it is the person's template exactly, and `email/preview` returns the same pictures for the sheet. It is off until `VAYAD_INVOICE_EMAIL_ENABLED=1`, `VAYAD_RESEND_API_KEY` and `VAYAD_INVOICE_EMAIL_FROM` are set. It shares the Resend quota with sign-in codes. Nothing has been sent to a real mailbox yet.
+- *Own mailbox.* A person connects Gmail, Outlook, Yahoo, iCloud Mail or another mailbox in Settings › Connected Accounts and picks it under **From** in Email to client. Design: [personal mailboxes](../superpowers/specs/2026-12-23-personal-mailboxes-design.md).
+  - Gmail and Outlook use OAuth with permission to send only. The others use an app password over TLS, on port 465 or 587 and to public addresses only. Access is encrypted with the mail credential keys and bound to the owner and mailbox.
+  - `20261223180000_personal_mailboxes.sql` adds the tables, the `vayad_mailbox_api` role and its functions. Apply it, create the login `vayad_mailbox_login` with only that role, then set the variables in the [runbook](production-runbook.md). Without them the mailbox screens do not appear.
+  - An unknown result is never sent again by itself. The person sees **Send again** after a warning to check their Sent folder.
+  - The older Gmail and Outlook code for business workspaces is separate and unchanged. When both are set up, its list appears under **Business reminders**.
+  - Not done: Google and Microsoft app registration and Google's verification (owner), a real provider test, outbound SMTP from Vercel, and withdrawing Google's grant at Google on disconnect. Vayad deletes its copy only.
+  - Checks: `test_mailbox_*.py`, `personal-mailboxes.sql`, `tools/verify_personal_mailboxes.py`, `mailboxes.spec.ts`, `email-invoice.spec.ts`.
+
+- *Automatic follow-ups.* After emailing an invoice from their own mailbox, a person can choose **Follow up**. Vayad sends up to three reminders, reads that client's new emails just before each one, and pauses, waits 7 days or goes on. Design: [automatic follow-ups](../superpowers/specs/2026-12-23-automatic-follow-ups-design.md).
+  - Screens: `apps/web/src/features/followUps/`. The section at the top of Automation shows only when `/api/v1/capabilities` returns `follow_ups_configured`. The page to accept is `AcceptReading.tsx`. Changing its words needs a new `VERSION` in `services/api/follow_ups.py`, and everyone accepts again.
+  - Client's page: `/#pay-date/<token>`, chosen in `main.tsx` before any account gate. It calls only `/api/v1/pay-date/lookup` and `/choose`. The token stays after the `#`, so it is not in server logs.
+  - `client_mail.py` is the only file that reads mail. It needs one client address and a date. `client_reply.py` decides with fixed English and Filipino rules, and no AI.
+  - `20261223210000_automatic_follow_ups.sql` adds the tables and the role `vayad_follow_up_runner`. `vercel.json` runs the job every 15 minutes and raises the function limit from 30 to 60 seconds.
+  - Policies are version `2026-12-23.5`. A lawyer still has to check them, the page to accept and the client's page.
+  - Not done: Google's approval and yearly security assessment for `gmail.readonly`, a real mailbox test, outbound mail ports from Vercel, and follow-ups in the self-service export (a privacy request covers them).
+  - Checks: `test_follow_ups.py`, `test_follow_up_runner.py`, `test_follow_up_choice.py`, `test_client_*.py`, `automatic-follow-ups.sql`, `tools/verify_personal_mailboxes.py`, `follow-ups.spec.ts`.
+- *Client pages.* A client opens to what they paid and owe, their estimates, activity and settings. Saving a draft makes its design that client's default. `20261223230000_client_profiles.sql` must be applied first, and complete draft storage must be on for the history and the default design.
+- *Look.* Content blurs under the header and dock instead of meeting a solid band, switches follow iOS, and empty screens show the mascot.
+
+**23 December 2026 — Apple sign-in on the web does not work: the owner has to fix it at Apple.** Vayad's request and the Supabase settings are correct. Apple's page answers `Invalid client` (`invalid_client`) for `com.nasrinai.vayad.web`, the same answer as for an ID that does not exist. It recognises the App ID `com.nasrinai.vayad`. In Apple Developer, register the Services ID `com.nasrinai.vayad.web`, turn on Sign in with Apple, and set primary App ID `com.nasrinai.vayad`, domain `zeuvupohuhhmlwhcomnb.supabase.co` and return URL `https://zeuvupohuhhmlwhcomnb.supabase.co/auth/v1/callback`. The secret in Supabase must be made for that Services ID and expires after six months at most. Then repeat the request: Apple's page should name the app and show no error.
+
+The same change keeps a centred tagline inside angled headers, on screen and in the PDF. It was printed white on white.
+
 **Found after that release: AI is off on the live site.** The server logs `AI switches unavailable (OperationalError)`, and the database shows no login attempt from it. Every server connection trusted only the system certificate list, but Supabase signs its database certificates with its own authority. A local server signed by a private authority gives the same refusal. The live design quota tables have never recorded a call, so AI had not worked on the earlier release either. The fix trusts Supabase's published certificate (`services/api/supabase-ca.crt`), allows 5 seconds to reach Sydney and logs the kind of failure without the host or login. It needs a deployment and the database update below. Afterwards, `ai_assistant` and `ai_designs_configured` should be true in `/api/v1/capabilities`. If they are not, the log names the next cause. The same fix is needed before online drafts, repeating drafts, mail or payment storage are turned on.
 
 **23 December 2026 — no Vayad AI limit.** The owner decided that Vayad sets no request limit of its own and that OpenRouter's credit, key and rate limits apply. The empty daily budget on the live database refused every request. `20261223090000_provider_ai_limits.sql` removes the daily budget check and the limit of six an hour per account, and drops `console_set_ai_limit`. The owner's switches and the 90-second pause after three provider failures stay, and requests are still counted for 24 hours. A provider reply of 402, 429 or a spent-budget 403 is shown as the AI service reaching its limit. Without a Vayad limit, one account can use up the whole OpenRouter allowance, so set a limit on the key there.
 
+**23 December 2026 — #50 released, AI design and help on.** With the owner's approval, Claude Code merged #50 as `079e650`, applied `20261223090000_provider_ai_limits.sql` to the live database and deployed `main` as `dpl_7FQvQKYugeeea52ox2vXdX2Jyewi`. The live structure matched a rehearsed build (709 of 709 items) and the counts of drafts, clients, users and access records did not change. The home page, policies, health, capabilities and settings status returned 200 at that revision, and the terms, privacy and retention pages show no postal address. `dpl_BrosWeETfhfVnrrvGevZZ24AY89U` is the previous deployment, but it still shows the address. No signed-in journey was tested.
+
+The certificate fix works: the server now reaches the database. The database pooler then refused it with `password authentication failed for user "vayad_design_api"`, because the password in `VAYAD_DESIGN_QUOTA_DATABASE_URL` did not match the login. With the owner's approval, Claude Code replaced that password in the database and in Vercel and redeployed the same commit as `dpl_CR2R6V9Wbc73tQNo6pmoSBrfZpr3`. `/api/v1/capabilities` then returned `ai_assistant` and `ai_designs_configured` as true. No paid AI request has been made, so the OpenRouter key and models are untested.
+
+The owner then asked for an image model. Production now has `VAYAD_OPENROUTER_IMAGE_MODEL=google/gemini-3.1-flash-lite-image` and `VAYAD_BACKGROUND_GENERATION_ENABLED=1`, and the `backgrounds` switch is on in the live database (set directly, so the console history has no line for it). OpenRouter listed no model with PDF output on this date, so the PDF exporter stays Vayad's own and needs no setting. The two other database URLs saved around the same time, for repeating drafts and collection, have not been tested and may need the same.
+
 **23 December 2026 — #46 merged** as `f658b6b` after both Apple jobs passed. Its one failing check was the Pillow audit (CVE-2026-137940). No deployment started.
+
+## 23 December 2026: drawn glass, magnifying dock and provider logos
+
+- **Glass.** `@moerat/liquid-glass` 0.1.0 (MIT, exact version, no dependencies, first published 19 December) draws the
+  dock's lens, composer, create menu and plan cards. `components/ui/glass.ts` holds the one scene. It loads after the first
+  screen, only with a real graphics chip, and stops for reduced transparency or Liquid Glass off. Everything else sees the
+  plain frost. The Android app shows the same web build.
+- **Security policy.** Unchanged. `tools/policyPlugin.ts` swaps the parts of the package that the policy refuses (blob
+  worker, style element, style attributes, `data:` icons) and stops the build if a new version moved them. It also fixes
+  three's SVG renderer, which left the paper plane black on the live site. `security-policy.spec.ts` opens the production
+  build under the real policy.
+- **Dock.** Owner direction (23 December): the icons, highlight and bar stay as they were; only a press or slide changes.
+  `shell/useDockLens.ts` lifts a glass lens over the highlight, enlarges the icon, follows the finger and settles. The lens
+  is a separate layer (`.dock-lens`) with its own copies of the icons, so the bar at rest is untouched. A test compares the
+  bar with and without drawn glass, pixel by pixel.
+- **Readable.** Text on glass keeps 4.5:1 over a fully white or black page at the default clarity (tested). The Settings
+  slider is now Clarity; the old refraction value is ignored.
+- **Logos.** Gmail and Yahoo show their logo, Outlook shows the Microsoft logo. Microsoft's trademark page requires a
+  licence for product icons such as Outlook's. iCloud Mail keeps a plain mail icon.
+- **To check.** Frame rate and battery on real phones: tests here draw in software.
 
 ## 23 December 2026 — Owner console
 
@@ -44,9 +101,9 @@ Executed by Claude Code. The owner decided that Vayad's AI is mainly for buildin
 - **Storage.** `BusinessProfile.background` and `DraftPresentation.background` hold the picture. A logo and a background together stay under 400,000 characters. No migration is needed.
 - **Readable first.** `clear_content` fades artwork to 14% behind the text column, and drawn watermark shapes are 12%. The picture keeps its colour in the margins only.
 - **PDF.** OpenRouter accepts PDFs as input and does not make them, so Vayad draws the PDF itself. `design_pdf.py` prints the same artwork, palette, background and totals as the page on screen, on as many pages as the draft needs. **Download draft PDF** now covers custom designs on the web and Android.
-- **Policies.** Version `2026-12-23.2` has no postal address: the owner does not publish a physical address, so do not add one. Contact is by email. Version `2026-12-23.1` removed the "Draft for review" label by owner decision and describes the new AI use. See [legal readiness](legal-readiness.md).
+- **Policies.** Version `2026-12-23.4` describes connected mailboxes and app passwords. Since version `2026-12-23.3` the policies have no postal address: the owner does not publish a physical address, so do not add one. Contact is by email. Version `2026-12-23.1` removed the "Draft for review" label by owner decision and describes the new AI use. See [legal readiness](legal-readiness.md).
 
-Not live: `VAYAD_BACKGROUND_GENERATION_ENABLED` is unset and nothing is deployed. No request has been made to OpenRouter's image service. Tests use stand-ins, so real output quality is unknown until the owner approves a paid trial.
+Turned on for the live site on 23 December 2026 at the owner's request. No request has been made to OpenRouter's image service yet. Tests use stand-ins, so real output quality is unknown until the first paid image.
 
 ## 22 December 2026 — Separate Macs for iPhone and iPad checks
 
@@ -72,7 +129,7 @@ Executed by Claude Code. The public policies are rewritten as version `2026-12-2
 
 - **AI designs need a choice.** Setup sent the design brief without asking, and the generator is on in production. `DesignBrief.use_ai` now defaults to false, and the service never contacts the provider without it. Setup offers **Create with AI** with a short notice when `ai_designs_configured` is true.
 - **Licences.** `tools/make_notices.py` builds `public/third-party-notices.txt`, linked from Help & About. Regenerate it whenever a shipped dependency changes.
-- **Logos.** Eight unused brand logos and the Outlook icon are removed. Outlook uses a plain mail icon.
+- **Logos.** Eight unused brand logos and the Outlook icon are removed. Outlook uses a plain mail icon (replaced on 23 December).
 - **Weather.** The credit names CC BY 4.0, and redirects are followed as MET Norway asks. The content policy still limits the host.
 - **Apple privacy manifest.** It now lists user content and diagnostic data, and no longer claims product interaction or performance data.
 - **Prices.** The owner decided to use store pricing. Purchase screens must show the localized price from StoreKit and Play Billing, with no price in our code.

@@ -20,5 +20,8 @@ check "create or replace function public.export_personal_records() returns jsonb
 check 'revoke usage on schema vayad_private from authenticated;' 'f|t|t|t'
 check 'alter function public.export_personal_records() reset all;' 'f|t|t|t'
 check 'grant execute on function vayad_private.export_verified_personal_records() to vayad_collection_runner;' 'f|t|t|t'
+check "create or replace function vayad_private.export_client_records() returns jsonb language plpgsql stable security definer set search_path = '' as \$\$ begin return '{}'::jsonb; end \$\$;" 'f|t|t|t'
+check 'grant execute on function vayad_private.export_client_records() to anon;' 'f|t|t|t'
+check 'alter function vayad_private.export_client_records() reset all;' 'f|t|t|t'
 check '' 't|t|t|t'
 echo "$db contract rejects stale bodies, missing usage, configuration drift and unexpected grants."

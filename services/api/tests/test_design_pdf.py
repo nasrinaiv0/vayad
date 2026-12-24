@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from io import BytesIO
 from math import hypot
 
+import pypdfium2 as pdfium  # type: ignore[import-untyped]
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -150,3 +151,17 @@ def test_bundled_fonts_keep_their_licence() -> None:
     assert "SIL Open Font License, Version 1.1" in notice
     for name in design_pdf.FACES:
         assert (folder / f"{name}.ttf").is_file() and name.split("-")[0] in notice
+
+
+@pytest.mark.parametrize("ornament", ["ribbon", "geometric", "none"])
+def test_a_centred_tagline_never_runs_off_an_angled_header(ornament: str) -> None:
+    spec = BUILT_IN["imperial"].model_copy(update={"ornament": ornament})
+    draft = body(spec)
+    draft["presentation"]["tagline"] = "Quiet interiors for large homes"  # type: ignore[index]
+    page = pdfium.PdfDocument(design_pdf.render_design(DraftContent.model_validate_json(json.dumps(draft)), spec))[0]
+    text = page.get_textpage()
+    start = text.get_text_range().index("QUIET INTERIORS FOR LARGE HOMES")
+    _, bottom, right, _ = text.get_charbox(start + 30)
+    picture = page.render(scale=2).to_pil().convert("RGB")
+    ground = picture.getpixel((round(right * 2) + 3, round((page.get_height() - bottom) * 2)))
+    assert sum(ground) < 380, f"the last letter ends on {ground}"

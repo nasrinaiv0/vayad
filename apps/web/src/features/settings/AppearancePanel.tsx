@@ -9,7 +9,7 @@ const THEMES: ReadonlyArray<{value: Theme; label: string; icon: IconType}> = [
   {value: 'system', label: 'System', icon: Monitor}, {value: 'light', label: 'Light', icon: Sun}, {value: 'dark', label: 'Dark', icon: Moon},
 ];
 /** Keys this page owns; "Reset appearance" restores exactly these and nothing else. */
-const APPEARANCE_KEYS = ['theme', 'glass', 'refraction', 'corners', 'font', 'textSize', 'density', 'reduceMotion', 'intro', 'sounds'] as const satisfies ReadonlyArray<keyof Preferences>;
+const APPEARANCE_KEYS = ['theme', 'glass', 'glassClarity', 'corners', 'font', 'textSize', 'density', 'reduceMotion', 'intro', 'sounds'] as const satisfies ReadonlyArray<keyof Preferences>;
 
 /** Sample row drawn with the live tokens, so every control below is visible as it changes. */
 function LivePreview() {
@@ -49,12 +49,12 @@ export function AppearancePanel() {
     <Block anchor="glass" title="Liquid Glass" scope="device">
       <div className="card panel-card"><ul className="toggle-list"><li><span>Translucent dock and composer</span><Toggle label="Liquid Glass" checked={prefs.glass} onChange={v => setPref('glass', v)}/></li></ul>
         <div className="range-field">
-          <span className="range-head"><label htmlFor="glass-refraction">Refraction</label><output htmlFor="glass-refraction" aria-hidden="true">{prefs.refraction}%</output></span>
-          <input id="glass-refraction" type="range" min={0} max={100} step={5} value={prefs.refraction} disabled={!prefs.glass}
-            aria-valuetext={`${prefs.refraction}%`} aria-describedby="glass-refraction-hint" onChange={e => setPref('refraction', Number(e.target.value))}/>
-          <span className="field-hint" id="glass-refraction-hint">Higher values bend more light along the edges.</span>
+          <span className="range-head"><label htmlFor="glass-clarity">Clarity</label><output htmlFor="glass-clarity" aria-hidden="true">{prefs.glassClarity}%</output></span>
+          <input id="glass-clarity" type="range" min={0} max={100} step={5} value={prefs.glassClarity} disabled={!prefs.glass}
+            aria-valuetext={`${prefs.glassClarity}%`} aria-describedby="glass-clarity-hint" onChange={e => setPref('glassClarity', Number(e.target.value))}/>
+          <span className="fine-print" id="glass-clarity-hint">Lower is frostier. Higher shows more of what is behind.</span>
         </div>
-        <p className="fine-print">Other browsers use a soft frost if refraction is unavailable. Reduced transparency turns glass off.</p></div>
+        <p className="fine-print">Devices that can’t draw the glass show a soft frost. Reduced transparency turns glass off.</p></div>
     </Block>
     <Block anchor="corners" title="Shape">
       <Choice<Corners> label="Corner style" value={prefs.corners} onChange={v => setPref('corners', v)} options={[{value: 'default', label: 'Default'}, {value: 'squircle', label: 'Squircle'}]}

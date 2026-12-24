@@ -71,6 +71,9 @@ DISPLAY = {"cinzel": "VayadCapitals-SemiBold", "playfair": "VayadDisplay-Bold", 
 CLOSING = {"business": "Thank you for your business", "trust": "Thank you for your trust",
            "partnership": "Thank you for your partnership", "choosing": "Thank you for choosing us"}
 HEADER_BAND = {"full": "M0 0H210V50H0Z", "angled": "M0 0H210V38L0 54Z", "arched": "M0 0H210V44Q105 62 0 44Z"}
+# A centred brand reaches further right than the slope does, so its band stays under the whole line.
+CENTRED_ANGLE = "M0 0H210V46L0 54Z"
+RIBBON_ANGLE = "M0 0H210V34C124 67 60 44 0 55Z"  # ends beneath the gold ribbon
 FOOTER_BAND = {"full": "M0 40H210V60H0Z", "angled": "M0 48L210 34V60H0Z",
                "wave": "M0 44C50 32 90 56 140 44S200 36 210 42V60H0Z"}
 NOTICE = "Draft estimate, not a tax invoice, no payment obligation"
@@ -215,7 +218,8 @@ def _bottom(point: Point) -> Point:
 def draw_header(art: Art, spec: TemplateSpec) -> None:
     centred, banded = spec.layout in ("crest", "frame"), spec.header != "none"
     if banded:
-        art.path(HEADER_BAND[spec.header], _top, fill="primary")
+        slope = RIBBON_ANGLE if spec.ornament == "ribbon" else CENTRED_ANGLE
+        art.path(slope if centred and spec.header == "angled" else HEADER_BAND[spec.header], _top, fill="primary")
     if spec.layout == "frame":
         art.path("M5 64V5H205V64", _top, stroke="metal", width=.8 * MM)
     match spec.ornament:
@@ -519,7 +523,9 @@ class DesignPage:
 
     def brand(self, canvas: Canvas) -> None:
         p = self.palette
-        side = (8.6 if self.centred else 11) * U
+        # A ribbon sweeps under the name, so its crest starts at the top and a tagline stays clear of it.
+        ribbon = self.centred and self.spec.header != "none" and self.spec.ornament == "ribbon"
+        side = (7.4 if ribbon else 8.6 if self.centred else 11) * U
         gap = (1 if self.centred else 2.4) * U
         names = self.name_lines(self.inner if self.centred else self.inner - side - gap - 12 * U)
         tagline = self.type.run(self.presentation.tagline.upper(), TEXT, 1.3 * U, .32) if self.presentation.tagline else None
@@ -527,7 +533,7 @@ class DesignPage:
             tagline = tagline._replace(space=0, size=max(5.5, tagline.size * .85))
         text_height = sum(run.size * 1.08 for run in names) + (2.2 * U if tagline else 0)
         block = side + gap + text_height if self.centred else max(side, text_height)
-        top = HEIGHT - self.pad - max(0, self.head - block) / 2
+        top = HEIGHT - self.pad - (0 if ribbon else max(0, self.head - block) / 2)
         x = (WIDTH - side) / 2 if self.centred else SIDE
         self.logo(canvas, x, top - (side if self.centred else (block + side) / 2), side)
         canvas.setFillColor(HexColor(on_colour(p.primary, p) if self.spec.header != "none" else p.ink))
@@ -562,7 +568,7 @@ class DesignPage:
                    ("Proposed due date", _day(invoice.due_date))]
         if invoice.terms and len(invoice.terms) <= 40:
             entries.append(("Terms", invoice.terms))
-        title = Title([(self.type.run("ESTIMATE", self.display, 8.2 * U, .06), HexColor(p.primary)),
+        title = Title([(self.type.run("ESTIMATE", self.display, 7.4 * U, .04), HexColor(p.primary)),
                        (self.type.run("Draft, not a tax invoice", STRONG, 1.35 * U, .06), HexColor(p.ink))], self.centred)
         top_rule = ("LINEABOVE", (0, 0), (-1, 0), .22 * U, HexColor(p.metal))
         if not self.centred:
@@ -571,7 +577,8 @@ class DesignPage:
             return [self.table([[title, meta]], [self.inner - 38 * U, 38 * U], [])]
         cells: list[Flowable | list[Flowable] | str] = [
             [self.text(self.label(name), 1.18, STRONG, align=1, colour=p.primary), self.text(value, 1.42, align=1)] for name, value in entries]
-        return [title, Spacer(1, 1.4 * U), self.table([cells], [self.inner / len(cells)] * len(cells),
+        above = [Spacer(1, 1 * U)] if self.spec.header != "none" and self.spec.ornament == "ribbon" else []
+        return [*above, title, Spacer(1, 1.4 * U), self.table([cells], [self.inner / len(cells)] * len(cells),
                 [top_rule, ("LINEBELOW", (0, 0), (-1, -1), .12 * U, _mix(p.metal, .55))], pad=.6)]
 
     def parties(self) -> Table:
@@ -664,14 +671,14 @@ class DesignPage:
                 self.items([line.total for line in totals.lines], digits), gap, KeepTogether([summary]), gap, self.panels()]
 
 
-def _render(draft: DraftContent, spec: TemplateSpec) -> bytes:
+def _render(draft: DraftContent, spec: TemplateSpec, repeatable: bool) -> bytes:
     glyphs = {name: load_face(name, FONT_FILE.with_name(name + ".ttf"), digest) for name, digest in FACES.items()}
     page = DesignPage(draft, spec, Type(glyphs, load_glyphs()))
     output = BytesIO()
     top = page.pad + page.head + 2.6 * U
     def frame(above: float) -> Frame:
         return Frame(SIDE, FOOT, page.inner, HEIGHT - FOOT - above, leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
-    doc = BaseDocTemplate(output, pagesize=A4, title="Vayad draft estimate", author="Vayad", pageTemplates=[
+    doc = BaseDocTemplate(output, pagesize=A4, title="Vayad draft estimate", author="Vayad", invariant=int(repeatable), pageTemplates=[
         PageTemplate("first", [frame(top)], onPage=page.first), PageTemplate("later", [frame(17 * MM)], onPage=page.later)])
     try:
         doc.build(page.story())
@@ -682,12 +689,13 @@ def _render(draft: DraftContent, spec: TemplateSpec) -> bytes:
     return output.getvalue()
 
 
-def render_design(draft: DraftContent, spec: TemplateSpec) -> bytes:
+def render_design(draft: DraftContent, spec: TemplateSpec, *, repeatable: bool = False) -> bytes:
+    """`repeatable` leaves out the creation time, so the same draft always gives the same bytes."""
     # Registered fonts and their per-document subsets are not safe to use from two requests at once.
     if not FONT_LOCK.acquire(timeout=2):
         raise PdfUnavailable("PDF renderer is busy")
     try:
-        return _render(draft, spec)
+        return _render(draft, spec, repeatable)
     finally:
         FONT_LOCK.release()
 

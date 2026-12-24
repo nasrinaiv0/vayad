@@ -1,12 +1,14 @@
 import {BrandMark} from '../components/ui/BrandMark';
 import {DispatchMark} from '../components/ui/DispatchMark';
-import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode} from 'react';
-import {FileText, LayoutGrid, Palette, Search, Settings, UserPlus, Users} from 'lucide-react';
+import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode, type Ref} from 'react';
+import {FileText, LayoutGrid, Palette, UserPlus, Users} from 'lucide-react';
+import {EdgeBlur} from '../components/ui/EdgeBlur';
 import {Icon} from '../components/ui/primitives';
-import {useLiquidGlass} from '../components/ui/LiquidGlass';
+import {READABLE, useGlass} from '../components/ui/glass';
 import {useDockScrub} from './useDockScrub';
+import {useDockLens} from './useDockLens';
 import {AriesGlyph} from '../components/ui/AriesBotIcon';
-import {FlowSoft, CardsSoft, HomeSoft, PeopleSoft, PlusSoft, StackSoft} from '../components/ui/SoftIcons';
+import {FlowSoft, CardsSoft, HomeSoft, PeopleSoft, PlusSoft, SearchSoft, SettingsSoft, StackSoft} from '../components/ui/SoftIcons';
 import {avatarHue, initials} from '../lib/format';
 import {TABS, type Tab} from '../lib/router';
 
@@ -17,12 +19,15 @@ export interface Identity {
   synced: boolean;
 }
 
-export function Header({identity, onAccount, onSearch, onSettings}: {
+export function Header({identity, onAccount, onSearch, onSettings, measure}: {
   identity: Identity; onAccount: () => void;
+  /** Pages scroll beneath the header, so the app reserves its live height. */
+  measure: Ref<HTMLElement>;
   onSearch: () => void; onSettings: () => void;
 }) {
   const label = identity.title.includes('@') || identity.title.length > 20 ? 'Vayad' : identity.title;
-  return <header className="app-header">
+  return <header className="app-header" ref={measure}>
+    <EdgeBlur/>
     <button type="button" className="profile" onClick={onAccount} aria-haspopup="dialog"
       aria-label={`${identity.title}, ${identity.subtitle}. Switch account`}>
       <span className={identity.brand ? 'profile-avatar brand' : 'profile-avatar'} aria-hidden="true" style={{'--hue': avatarHue(identity.title)} as CSSProperties}>
@@ -33,11 +38,11 @@ export function Header({identity, onAccount, onSearch, onSettings}: {
     </button>
     <div className="header-actions">
       <button type="button" className="icon-button soft header-search" aria-label="Search" aria-keyshortcuts="Control+k Meta+k"
-        aria-haspopup="dialog" onClick={onSearch}><Icon as={Search} size={20}/><span>Search</span>
+        aria-haspopup="dialog" onClick={onSearch}><SearchSoft size={22}/><span>Search</span>
         <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
       </button>
       <button type="button" className="icon-button soft header-settings" aria-label="Settings" onClick={onSettings}>
-        <Icon as={Settings} size={21}/><span>Settings</span>
+        <SettingsSoft size={23}/><span>Settings</span>
       </button>
     </div>
   </header>;
@@ -52,9 +57,9 @@ export function Composer({demoActive, canDesign, onSubmit, onQuick}: {demoActive
   const [menu, setMenu] = useState(false);
   const plus = useRef<HTMLButtonElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
-  // The composer and its menu float over the page, so they are lenses too (owner direction: no rim).
-  const [field, fieldLens] = useLiquidGlass(24);
-  const [sheet, sheetLens] = useLiquidGlass(22);
+  // The composer and its menu float over the page, so they are glass too.
+  const field = useGlass({tint: READABLE});
+  const sheet = useGlass({floating: true, tint: READABLE});
   const empty = value.trim().length === 0;
   const expanded = focused || value.length > 0;
 
@@ -97,7 +102,6 @@ export function Composer({demoActive, canDesign, onSubmit, onQuick}: {demoActive
       if (event.relatedTarget instanceof Node && wrap.current?.contains(event.relatedTarget)) return;
       setFocused(false);
     }}>
-    {fieldLens}{sheetLens}
     {menu && <div className="quick-menu" role="menu" aria-label="Create" ref={sheet}>
       {item('New invoice', FileText, 'invoice')}
       {canDesign && item('Design a template', Palette, 'design')}
@@ -124,25 +128,25 @@ const ICONS: Record<Tab, () => ReactNode> = {
 export function Dock({active, onSelect}: {active: Tab; onSelect: (tab: Tab) => void}) {
   // Tapping the current destination again replays only its glyph, keeping the button focused.
   const [replay, setReplay] = useState(0);
-  // The active pill is a real lens over whatever scrolls beneath the dock (owner direction: no rim).
-  const [pill, lens] = useLiquidGlass(999);
+  // At rest the dock is ordinary elements. A press lifts a glass lens that magnifies the icon under the finger.
+  const lens = useDockLens(TABS.indexOf(active));
   // Press and slide: the pill grows, follows the finger and selects the tab it is released over.
   const {preview, onPointerDown, onClickCapture} = useDockScrub(TABS.length, index => {
     const tab = TABS[index];
     if (!tab) return;
     if (tab === active) setReplay(value => value + 1);
     onSelect(tab);
-  });
+  }, lens);
   return <nav className="dock" aria-label="Primary" onPointerDown={onPointerDown} onClickCapture={onClickCapture}
     style={{'--index': TABS.indexOf(active), '--tabs': TABS.length} as CSSProperties}>
-    {lens}
-    <span className="dock-thumb" aria-hidden="true"><span className="dock-pill" ref={pill}/></span>
+    <span className="dock-thumb" aria-hidden="true"><span className="dock-pill"/></span>
     {TABS.map((tab, index) => <button type="button" key={tab} aria-label={tab} title={tab} aria-current={active === tab ? 'page' : undefined}
       className={preview === index ? 'is-preview' : undefined} onClick={() => {
         if (active === tab) setReplay(value => value + 1);
         onSelect(tab);
       }}>
-      <span className="dock-icon" key={active === tab ? replay : 0}>{ICONS[tab]()}</span>
+      <span className="dock-icon" data-lg-ignore="" key={active === tab ? replay : 0}>{ICONS[tab]()}</span>
     </button>)}
+    <span className="dock-lens" aria-hidden="true" ref={lens.ref}>{TABS.map(tab => <span key={tab}>{ICONS[tab]()}</span>)}</span>
   </nav>;
 }

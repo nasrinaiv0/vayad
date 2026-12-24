@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../../components/ui/Dialog';
-import {ErrorState} from '../../components/ui/primitives';
+import {EmptyState, ErrorState} from '../../components/ui/primitives';
 import {assertPersonalSession} from '../../lib/personalRecords';
 import {isObject} from '../../lib/api';
 import {formatDate} from '../../lib/format';
@@ -129,7 +129,7 @@ export function PrivacyRequests({user, deletionOnly = false, onSignIn}: {
     {data.rows.length ? <ul className="panel-stack">{data.rows.map(row => <li key={row.id} className="panel-card">
       <p><strong>{KINDS[row.kind]}</strong> · {STATUSES[row.status]}<br/><small>{formatDate(row.created_at.slice(0, 10))}</small></p>
       {row.status === 'received' && <div><button type="button" className="button secondary" disabled={busy} onClick={() => void update(row.id)}>Cancel request</button></div>}
-    </li>)}</ul> : <p className="fine-print">No requests yet.</p>}
+    </li>)}</ul> : <EmptyState small title="No requests yet"/>}
     <p role="status" className="field-hint">{message}</p>
     <Dialog open={confirm} onClose={() => setConfirm(false)} busy={busy} title="Submit this request?" size="sm" description={KINDS[kind]}>
       <div className="button-row stretch"><button type="button" className="button secondary" disabled={busy} onClick={() => setConfirm(false)}>Go back</button>

@@ -695,7 +695,7 @@ test('History separates actual collection records from recurring drafts, with fi
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(first).toHaveCount(0);
   await page.getByRole('radio',{name:'Recurring drafts'}).click();
-  await expect(page.getByText('No recurring drafts have been created yet.')).toBeVisible();
+  await expect(page.getByText('No recurring drafts yet')).toBeVisible();
   await page.getByRole('button',{name:/Back to automation/i}).click();
   await expect(page.getByRole('heading',{name:'Automation',exact:true})).toBeVisible();
   await expect(page.getByLabel('Business workspace',{exact:true})).toHaveValue(workspace);
@@ -709,7 +709,7 @@ test('viewers can open draft history without reading the manager queue', async (
   await expect(page.getByText(/business owners and admins/)).toBeVisible();
   await expect(page.getByLabel('History workspace')).toHaveCount(0);
   await page.getByRole('radio',{name:'Recurring drafts'}).click();
-  await expect(page.getByText('No recurring drafts have been created yet.')).toBeVisible();
+  await expect(page.getByText('No recurring drafts yet')).toBeVisible();
   expect(reads).toBe(0);
 });
 
@@ -769,7 +769,7 @@ test('the map edits real selections and forgets them on workspace change',async(
   expect(await map.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await map.getByRole('button',{name:/Haven Coffee/}).click();
   await expect(dialog).toHaveAccessibleName('Haven Coffee');
-  await expect(dialog.getByRole('checkbox')).toHaveCount(1);
+  await expect(dialog.getByRole('switch')).toHaveCount(1);
   await dialog.getByLabel('Haven Coffee').uncheck();
   await save.click();
   await expect(map).toContainText('Wholesale');

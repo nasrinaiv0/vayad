@@ -41,14 +41,11 @@ def run_due_drafts(database_url: str) -> int:
         return result[0]
 
 
-@router.get("/recurring-drafts", include_in_schema=False)
-def recurring_drafts(request: Request) -> RecurringRunResult:
-    if os.getenv("VAYAD_RECURRING_DRAFTS_ENABLED") != "1":
-        raise HTTPException(503, "Recurring draft runner is unavailable")
-
+def require_scheduler(request: Request, unavailable: str) -> None:
+    """Only a caller with the scheduler's secret. Without a proper secret, nobody."""
     secret = os.getenv("CRON_SECRET", "")
     if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", secret):
-        raise HTTPException(503, "Recurring draft runner is unavailable")
+        raise HTTPException(503, unavailable)
 
     authorization = request.headers.getlist("authorization")
     if len(authorization) != 1 or len(authorization[0]) > 135 or not hmac.compare_digest(
@@ -56,6 +53,13 @@ def recurring_drafts(request: Request) -> RecurringRunResult:
     ):
         raise HTTPException(401, "Scheduler authentication required",
                             headers={"WWW-Authenticate": "Bearer"})
+
+
+@router.get("/recurring-drafts", include_in_schema=False)
+def recurring_drafts(request: Request) -> RecurringRunResult:
+    if os.getenv("VAYAD_RECURRING_DRAFTS_ENABLED") != "1":
+        raise HTTPException(503, "Recurring draft runner is unavailable")
+    require_scheduler(request, "Recurring draft runner is unavailable")
 
     database_url = os.getenv("VAYAD_RECURRING_DRAFTS_DATABASE_URL", "").strip()
     if not database_url.startswith(("postgresql://", "postgres://")):

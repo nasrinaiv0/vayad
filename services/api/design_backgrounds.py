@@ -1,7 +1,8 @@
 """Invoice page backgrounds from OpenRouter's Image API, made safe to print text on.
 
 The provider receives the described look, the business category and the template's colours. It never
-receives names, contacts, the logo, clients or amounts. The image that comes back is untrusted: it is
+receives names, contacts, the logo, clients or amounts. A description that is not about an invoice is
+declined before a picture is paid for, and each account can make a fixed number a month. The image that comes back is untrusted: it is
 decoded within fixed limits, cropped to A4, lightened until the template's text stays readable, faded
 almost to plain paper behind the content, and saved again as a small WebP without the original file's metadata.
 """
@@ -18,6 +19,7 @@ from http.client import HTTPException as HTTPTransportError
 from io import BytesIO
 from itertools import product
 from typing import Annotated
+from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -29,12 +31,16 @@ from .designs import (
     OPENROUTER_IMAGES_URL,
     Category,
     Description,
+    OffTopicError,
     Palette,
     Post,
     ProviderLimitError,
     _default_post,
     _luminance,
+    configured_models,
+    design_quota_database,
     record_design_attempt,
+    require_invoice_look,
     reserve_design_attempt,
 )
 from .domain import StrictModel
@@ -43,7 +49,8 @@ log = logging.getLogger("vayad.designs")
 
 # Each model is listed by OpenRouter with a zero-data-retention endpoint.
 IMAGE_MODELS = ("google/gemini-3.1-flash-lite-image", "google/gemini-3.1-flash-image")
-IMAGE_TIMEOUT_S = 22.0
+IMAGE_TIMEOUT_S = 20.0  # with the topic check, this stays inside the function limit
+MONTHLY_BACKGROUNDS = 10  # for wording; backgrounds_left() in the database enforces it
 
 WEBP_PREFIX = "data:image/webp;base64,"
 MAX_BACKGROUND_CHARS = 96_000  # keeps saved drafts and the business profile within their stored limits
@@ -87,6 +94,8 @@ PreparedBackground = Annotated[
 
 class BackgroundImage(StrictModel):
     image: PreparedBackground = Field(description="Prepared A4 WebP data URL, light enough to print text on.")
+    remaining: Annotated[int, Field(ge=0, le=MONTHLY_BACKGROUNDS)] | None = Field(
+        default=None, description="Pictures this account can still make this calendar month (UTC), when known.")
 
 
 def _darkest(image: Image.Image) -> float:
@@ -189,6 +198,18 @@ def openrouter_background(brief: BackgroundBrief, *, key: str, model: str, post:
     return prepare(base64.b64decode(encoded, validate=True), brief.palette)
 
 
+def settle_background(database_url: str, attempt: UUID, *, made: bool) -> int | None:
+    """Keep or give back one of the month's pictures. If this fails, the picture stays counted."""
+    try:
+        with design_quota_database(database_url) as db:
+            row = db.execute("select vayad_private.settle_background(%s, %s)", (attempt, made)).fetchone()
+    except (psycopg.Error, OSError, ValueError) as exc:
+        log.warning("background count not settled (%s)", type(exc).__name__)
+        return None
+    left = row[0] if row else None
+    return left if isinstance(left, int) else None
+
+
 transport: Post = _default_post
 router = APIRouter()
 
@@ -197,7 +218,8 @@ router = APIRouter()
              dependencies=[Depends(require_preview)], responses={
     401: {"description": "A verified signed-in session is required"},
     403: {"description": "A plan with premium designs is required"},
-    429: {"description": "The AI service has reached its limit; try again later"},
+    422: {"description": "Invalid brief, or a description that is not about an invoice"},
+    429: {"description": "The month's pictures are used up, or the AI service has reached its limit"},
     503: {"description": "Backgrounds are unavailable; the template still works without one"},
 })
 def generate_background(brief: BackgroundBrief, request: Request) -> BackgroundImage:
@@ -213,15 +235,23 @@ def generate_background(brief: BackgroundBrief, request: Request) -> BackgroundI
     key = os.environ["VAYAD_OPENROUTER_API_KEY"].strip()
     database_url = os.environ["VAYAD_DESIGN_QUOTA_DATABASE_URL"].strip()
     attempt = None
-    succeeded = False
+    succeeded = made = False
     try:
         model = configured_image_model(os.environ.get("VAYAD_OPENROUTER_IMAGE_MODEL", ""))
-        _, attempt = reserve_design_attempt(database_url, user.subject, "backgrounds")
+        text_models = configured_models(os.environ.get("VAYAD_OPENROUTER_MODELS", ""))
+        status, attempt = reserve_design_attempt(database_url, user.subject, "backgrounds")
+        if status == "monthly_limit":
+            raise HTTPException(429, f"You have used all {MONTHLY_BACKGROUNDS} AI backgrounds for this month. "
+                                     "You get more on the 1st.")
         if attempt is None:
             raise HTTPException(503, unavailable)
+        require_invoice_look(brief.description, key=key, models=text_models, post=transport)
         image = openrouter_background(brief, key=key, model=model, post=transport)
-        succeeded = True
-        return BackgroundImage(image=image)
+        succeeded = made = True
+        return BackgroundImage(image=image, remaining=settle_background(database_url, attempt, made=True))
+    except OffTopicError as exc:
+        succeeded = True  # the provider answered; declining is not a failure
+        raise HTTPException(422, str(exc)) from None
     except ProviderLimitError:
         log.warning("background provider limit reached")
         raise HTTPException(429, "The AI service has reached its limit. Try again later.") from None
@@ -232,3 +262,5 @@ def generate_background(brief: BackgroundBrief, request: Request) -> BackgroundI
     finally:
         if attempt is not None:
             record_design_attempt(database_url, attempt, succeeded=succeeded)
+            if not made:
+                settle_background(database_url, attempt, made=False)

@@ -11,17 +11,24 @@
   ],
   "functions": {
     "api/index.py": {
-      "maxDuration": 30,
+      "maxDuration": 60,
       "excludeFiles": "{.env*,.venv/**,node_modules/**,public/**,dist/**,apps/**,artifacts/**,test-results/**,Vayad-*.zip*,supabase/**,docs/**,tests/**,services/api/tests/**}"
     }
   },
   "git": {
-    "deploymentEnabled": false
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
   },
   "crons": [
     {
       "path": "/api/v1/automation/internal/recurring-drafts",
       "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/v1/automation/internal/follow-ups",
+      "schedule": "*/15 * * * *"
     }
   ],
   "headers": [

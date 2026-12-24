@@ -133,6 +133,17 @@ export function formatInstant(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-GB', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone}).format(value);
 }
 
+/** The same instant in pieces, for layouts that place the day and the time apart. */
+export function instantParts(iso: string, timeZone: string): {date: string; day: string; month: string; weekday: string; time: string} {
+  const value = new Date(iso);
+  if (Number.isNaN(value.getTime())) return {date: iso.slice(0, 10), day: iso.slice(8, 10), month: '', weekday: '', time: iso.slice(11, 16)};
+  const parts = new Map(new Intl.DateTimeFormat('en-GB', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+    hour12: false, timeZone}).formatToParts(value).map(part => [part.type, part.value]));
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.get(type) ?? '';
+  return {date: new Intl.DateTimeFormat('en-CA', {timeZone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(value),
+    day: get('day'), month: get('month'), weekday: get('weekday'), time: get('hour') + ':' + get('minute')};
+}
+
 export function formatToday(iso: string, timeZone: string): string {
   const value = new Date(iso);
   if (Number.isNaN(value.getTime())) return '';

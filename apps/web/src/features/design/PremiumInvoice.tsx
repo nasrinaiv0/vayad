@@ -33,6 +33,14 @@ const DISPLAY: Record<TemplateSpec['typography']['display'], string> = {
 const HEADER_BAND: Record<TemplateSpec['header'], string> = {
   full: 'M0 0H210V50H0Z', angled: 'M0 0H210V38L0 54Z', arched: 'M0 0H210V44Q105 62 0 44Z', none: '',
 };
+/** A centred brand reaches further right than the slope does, so its band stays under the whole line. */
+const CENTRED_ANGLE = 'M0 0H210V46L0 54Z';
+const RIBBON_ANGLE = 'M0 0H210V34C124 67 60 44 0 55Z'; // ends beneath the gold ribbon
+function headerBand({header, layout, ornament}: TemplateSpec): string {
+  const centred = layout === 'crest' || layout === 'frame';
+  if (header !== 'angled' || !centred) return HEADER_BAND[header];
+  return ornament === 'ribbon' ? RIBBON_ANGLE : CENTRED_ANGLE;
+}
 const FOOTER_BAND: Record<TemplateSpec['footer'], string> = {
   full: 'M0 40H210V60H0Z', angled: 'M0 48L210 34V60H0Z', wave: 'M0 44C50 32 90 56 140 44S200 36 210 42V60H0Z', line: '',
 };
@@ -116,6 +124,9 @@ function MetalGradient({id, palette}: {id: string; palette: Palette}) {
   </linearGradient>;
 }
 
+/** Long business names print smaller, as they do in the server PDF. */
+const nameSize = (name: string) => name.length > 48 ? '2.8cqi' : name.length > 24 ? '3.4cqi' : '4cqi';
+
 /* ---- Page ----------------------------------------------------------------------------------------- */
 
 function Field({label, children}: {label: string; children: ReactNode}) {
@@ -141,15 +152,16 @@ export function PremiumInvoice({design, content, label, background = null}: {des
     '--pi-on-secondary': onColour(p.secondary, p), '--pi-display': DISPLAY[design.typography.display],
     '--pi-label-case': design.typography.labels === 'upper' ? 'uppercase' : 'none',
     '--pi-tracking': design.typography.tracking === 'wide' ? '0.16em' : '0.04em',
-    '--pi-head-ink': banded ? onBand : p.ink,
+    '--pi-head-ink': banded ? onBand : p.ink, '--pi-name': nameSize(s.name),
   } as CSSProperties;
-  const classes = ['pi', `pi-${design.layout}`, `pi-table-${design.table}`, `pi-totals-${design.totals}`, `pi-footer-${design.footer}`, banded ? 'pi-banded' : 'pi-plain'];
+  const classes = ['pi', `pi-${design.layout}`, `pi-table-${design.table}`, `pi-totals-${design.totals}`, `pi-footer-${design.footer}`, banded ? 'pi-banded' : 'pi-plain',
+    ...(banded && design.ornament === 'ribbon' ? ['pi-under-ribbon'] : [])];
 
   return <article className={classes.join(' ')} style={style} aria-label={label ?? `${content.draft ? 'Estimate' : 'Invoice'} ${content.number} from ${s.name || 'your business'}`}>
     {background && <img className="pi-background" src={background} alt=""/>}
     <svg className="pi-art pi-art-top" viewBox="0 0 210 64" preserveAspectRatio="none" aria-hidden="true">
       <defs><MetalGradient id={`m${ids}`} palette={p}/></defs>
-      {banded && <path d={HEADER_BAND[design.header]} fill={p.primary}/>}
+      {banded && <path d={headerBand(design)} fill={p.primary}/>}
       {design.layout === 'frame' && <rect x="5" y="5" width="200" height="200" fill="none" stroke={metal} strokeWidth=".8"/>}
       <TopOrnament spec={design} metal={metal}/>
       <Shapes shapes={shapes} zone="header" palette={p} metal={metal} box={[0, 0, 210, 64]}/>

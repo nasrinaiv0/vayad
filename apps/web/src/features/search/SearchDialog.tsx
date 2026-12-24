@@ -3,7 +3,7 @@ import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {useRef, useState, type KeyboardEvent} from 'react';
 import {Clock, FilePen, FileText, Layers, LayoutGrid, Plus, Settings, Users} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
-import {Icon, StatusChip, type IconType} from '../../components/ui/primitives';
+import {EmptyState, Icon, StatusChip, type IconType} from '../../components/ui/primitives';
 import {formatMinor} from '../../lib/format';
 import type {Route} from '../../lib/router';
 import type {DemoWorkspace} from '../../lib/workspace';
@@ -76,7 +76,7 @@ export function SearchDialog({open, onClose, data, onOpen, dirty, onNewInvoice}:
       <input ref={input} type="search" data-autofocus value={query} onChange={e => setQuery(e.target.value)} onKeyDown={onKey} placeholder="Search invoices, clients, settings…" autoComplete="off"/>
     </label>
     <div ref={list} onKeyDown={onKey} className="search-results" aria-live="polite">
-      {results.length === 0 && <p className="muted-note" role="status">No results for “{query}”.</p>}
+      {results.length === 0 && <EmptyState small live title={`No results for “${query}”`}>Try a client name, an invoice number or a setting.</EmptyState>}
       {groups.map(group => <section key={group} aria-label={group}>
         <h3 className="result-group">{group}</h3>
         <ul className="rows">{results.filter(r => r.group === group).map(r => <li key={r.key} className="row-item">

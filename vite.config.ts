@@ -1,4 +1,5 @@
 import {publicPages} from "./tools/publicPages.ts";
+import {underSecurityPolicy} from './tools/policyPlugin.ts';
 import {defineConfig,loadEnv} from 'vite';
 
 export default defineConfig(({mode})=>{
@@ -8,7 +9,7 @@ export default defineConfig(({mode})=>{
   const publicKey = /^sb_publishable_[A-Za-z0-9_-]+$/.test(publishable) ? publishable : '';
   return {
     // Native builds can discover only the same publishable value delivered to browsers.
-    plugins:[publicPages(),{
+    plugins:[publicPages(),underSecurityPolicy(),{
       name:'vayad-public-auth',
       generateBundle() {
         if (publicKey && url === 'https://zeuvupohuhhmlwhcomnb.supabase.co') {

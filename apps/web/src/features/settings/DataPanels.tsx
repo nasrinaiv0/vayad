@@ -200,6 +200,9 @@ export function PersonalExport({user, onSignIn, onOpen, inPrivacy}: {inPrivacy?:
         setMessage(await downloadJson('vayad-personal-records.json', {
           version: data.version, exported_at: data.exported_at, drafts: data.drafts, clients: data.clients,
           recurring_drafts: data.recurring_drafts, recurring_runs: data.recurring_runs, privacy_requests: data.privacy_requests,
+          // Older databases do not list these two yet.
+          ...(Array.isArray(data.recorded_payments) ? {recorded_payments: data.recorded_payments} : {}),
+          ...(Array.isArray(data.client_designs) ? {client_designs: data.client_designs} : {}),
           ...(Object.hasOwn(data, 'business_profile') ? {business_profile: data.business_profile} : {}),
         }, verify));
       }
@@ -215,7 +218,7 @@ export function PersonalExport({user, onSignIn, onOpen, inPrivacy}: {inPrivacy?:
 
   return <section className="card panel-card" aria-labelledby="personal-export-title">
     <h2 id="personal-export-title">Personal records</h2>
-    <p>Includes saved drafts, clients, business details, schedules, history and privacy requests. Keep this file private.</p>
+    <p>Includes saved drafts, clients, recorded payments, business details, schedules, history and privacy requests. Keep this file private.</p>
     <div className="button-row">{user ? <button type="button" className="button secondary" disabled={!workspace || busy} onClick={() => void download()}>
       {busy ? 'Preparing download…' : 'Download personal records'}</button> : workspace &&
       <button type="button" className="button secondary" onClick={onSignIn}>Sign in to download</button>}

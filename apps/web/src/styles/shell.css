@@ -1,8 +1,10 @@
 /* Header, content frame, composer and dock: one shared shell on every device. */
 .app-header {
-  width: 100%; max-width: calc(var(--content-max) + 2 * var(--gutter)); margin: 0 auto;
+  /* Full width, so its blur reaches both edges; the padding keeps the controls on the page's column. */
+  --side: max(var(--gutter), calc((100% - var(--content-max)) / 2));
+  position: relative; width: 100%;
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
-  padding: max(10px, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) 2px max(var(--gutter), env(safe-area-inset-left));
+  padding: max(10px, env(safe-area-inset-top)) max(var(--side), env(safe-area-inset-right)) 6px max(var(--side), env(safe-area-inset-left));
 }
 .profile {
   position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px;
@@ -11,24 +13,29 @@
 }
 .profile:active { transform: scale(.97); }
 .profile-avatar {
-  position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
-  font-weight: 680; font-size: 1rem; color: #fff; background: hsl(var(--hue) 38% 38%);
+  position: relative; flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 680; font-size: 1rem; letter-spacing: -.01em; color: #fff; background: hsl(var(--hue) 38% 38%) content-box;
+  padding: 3px; box-shadow: inset 0 0 0 3px var(--surface);
 }
-.profile-avatar.brand { width: 32px; background: transparent; color: var(--text); }
+.profile-avatar.brand { width: 32px; padding: 0; box-shadow: none; background: transparent; color: var(--text); }
 .profile-avatar svg { transition: transform .32s var(--ease-spring); }
 .profile:hover svg { transform: translate(2px,-2px) rotate(5deg); }
-.profile-dot { position: absolute; right: 1px; bottom: 1px; width: 10px; height: 10px; border-radius: 50%; background: var(--toggle-on); box-shadow: 0 0 0 2px var(--canvas); }
+.profile-dot { position: absolute; inset-inline-end: 1px; bottom: 1px; width: 11px; height: 11px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 2.5px var(--surface); }
 .profile-label { display: grid; line-height: 1.24; overflow-wrap: anywhere; }
 .profile-label strong { font-size: 1.08rem; font-weight: 725; letter-spacing: -.026em; }
 .profile-label small { color: var(--muted); font-size: .81rem; }
 .header-actions { display: flex; align-items: center; gap: 6px; flex: none; }
-.header-actions .icon-button.soft { background: var(--surface); color: var(--text-2); }
+.header-actions .icon-button.soft { background: var(--surface); color: var(--text); }
 .header-actions .icon-button.soft:hover { background: var(--surface-2); color: var(--text); }
 .header-actions :is(span,kbd) { display: none; }
 @media (max-width: 639px) {
   .app-header .profile-label { display: none; }
   .profile { gap: 6px; }
-  .header-actions { gap: 4px; }
+  /* Search and Settings share one capsule, like grouped toolbar buttons on iOS. */
+  .header-actions { gap: 0; border-radius: var(--radius-pill); background: var(--surface); }
+  .header-actions .icon-button.soft { width: 48px; height: 44px; background: transparent; }
+  .header-actions .icon-button.soft:hover { background: transparent; }
+  .header-actions .icon-button.soft:active { background: var(--surface-2); }
 }
 @media (min-width: 640px) {
   .app-header { padding-block: max(16px,env(safe-area-inset-top)) 8px; }
@@ -174,7 +181,6 @@
   display: block; width: min(88%, var(--dock-pill-w, 76px)); height: var(--dock-pill-h, 40px);
   border-radius: var(--radius-pill); background: var(--dock-thumb);
 }
-.lens-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 /* Press and slide (owner direction): held, the pill grows and tracks the finger; released, it springs to the
    chosen tab and settles back to size. Only transform moves, so sliding stays on the compositor. */
 .dock { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -182,7 +188,7 @@
 .dock[data-scrub='on'] .dock-thumb { transform: translateX(var(--drag-x, 0px)); transition: transform 110ms var(--ease-out); }
 .dock[data-scrub='on'] .dock-pill { transform: scale(1.22, 1.28); transition-duration: var(--dur-fast); }
 .dock[data-scrub='on'] button[aria-current='page']:not(.is-preview) { color: var(--muted); }
-.dock button.is-preview { color: var(--dock-active); }
+.dock:not([data-lens='on']) button.is-preview { color: var(--dock-active); }
 .dock button {
   min-width: 44px; min-height: 56px; display: grid; place-items: center; font-size: max(12px, .75rem);
   border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted);
@@ -199,7 +205,7 @@
   }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :root:not([data-motion=reduce]) .dock[data-scrub='on'] .is-preview .dock-icon {
+  :root:not([data-motion=reduce]) .dock[data-scrub='on']:not([data-lens='on']) .is-preview .dock-icon {
     transform: translateY(-2px) scale(1.23);
     transition: transform 220ms var(--ease-spring);
   }
@@ -212,56 +218,77 @@
   100% { transform: scale(1) translateY(0); }
 }
 .dock button:focus-visible { outline-offset: -2px; }
+/* Where glass can be drawn, a layer over the bar holds the lens and its own copies of the icons. */
+.dock-lens { position: absolute; inset: 0; display: none; grid-template-columns: repeat(var(--tabs), minmax(0, 1fr)); place-items: center;
+  color: var(--dock-active); pointer-events: none; }
+.dock[data-lens='on'] .dock-lens { display: grid; }
 .soft-icon { display: block; }
 
-@media (prefers-reduced-transparency: no-preference) {
-  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    /* Liquid glass (owner direction, 15 December). Glass only means something with content behind it, so
-       pages scroll beneath the floating composer and dock; every page reserves the bar's live height
-       (--bottom-h) so its last row can always scroll clear of the bar. */
-    /* Both pinned to the single column: they overlap instead of the grid adding a column. */
-    :root[data-glass='on'] #root:has(> .bottom:not([hidden])) > main { grid-row: 5 / 7; grid-column: 1; }
-    :root[data-glass='on'] #root > .bottom:not([hidden]) { grid-column: 1; z-index: 3; align-self: end; background: transparent; }
-    :root[data-glass='on'] #root > main:not(.full-screen, .boot) {
-      padding-bottom: var(--bottom-h, 0px); scroll-padding-bottom: calc(var(--bottom-h, 0px) + 12px);
-    }
-    /* Progressive frost (owner reference, 15 December): the whole bar sits on frosted glass that fades in
-       above the composer, so there is no edge or line where it starts. Two masked layers ramp the blur
-       from light (behind the composer) to heavy (behind the dock), the way a real frosted pane deepens. */
-    :root[data-glass='on'] .bottom::before, :root[data-glass='on'] .bottom::after {
-      content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; pointer-events: none;
-    }
-    :root[data-glass='on'] .bottom::before {
-      top: -40px;
-      --frost-mask: linear-gradient(to bottom, transparent, black 72px);
-      background: linear-gradient(to bottom, transparent, var(--glass-veil) 96px);
-      -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
-      -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
-    }
-    :root[data-glass='on'] .bottom::after {
-      top: 30%;
-      --frost-mask: linear-gradient(to bottom, transparent, black 56px);
-      -webkit-mask-image: var(--frost-mask); mask-image: var(--frost-mask);
-      -webkit-backdrop-filter: blur(36px) saturate(1.4); backdrop-filter: blur(36px) saturate(1.4);
-    }
-    /* Lenses: no rim and no blur; the dock pill is a flat fill with no gradient (Chromium bends the backdrop through --lens;
-       other engines get a light frost instead, below). */
-    :root[data-glass='on'] .dock-pill {
-      background: color-mix(in srgb, var(--dock-thumb) 80%, transparent); /* flat: no gradient (owner) */
-      -webkit-backdrop-filter: var(--lens,) saturate(1.3); backdrop-filter: var(--lens,) saturate(1.3);
-    }
-    /* These carry text: the same lens bends what passes under their curved edges, then a light blur
-       keeps anything behind from competing with what is typed (legibility over the pure clear lens). */
-    :root[data-glass='on'] .composer, :root[data-glass='on'] .quick-menu {
-      background:
-        linear-gradient(to bottom, var(--pill-lens), transparent 60%),
-        color-mix(in srgb, var(--surface) 76%, transparent);
-      -webkit-backdrop-filter: var(--lens,) blur(18px) saturate(1.4); backdrop-filter: var(--lens,) blur(18px) saturate(1.4);
-    }
-    :root[data-glass='on']:not([data-lens='on']) :is(.dock-pill, .composer, .quick-menu) {
-      -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+/* Without glass the bars stay solid, and the page fades out beside them instead of meeting a hard edge. */
+:root[data-glass='off'] .app-header { z-index: 1; }
+:root[data-glass='off'] .app-header::after, :root[data-glass='off'] .bottom::before {
+  content: ''; position: absolute; inset-inline: 0; height: 16px; pointer-events: none;
+  top: 100%; background: linear-gradient(var(--canvas), transparent);
+}
+:root[data-glass='off'] .bottom::before { top: auto; bottom: 100%; background: linear-gradient(transparent, var(--canvas)); }
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  /* Edges (owner direction, 23 December): pages scroll beneath both bars, as on iOS. Behind each bar the page
+     blurs and fades towards the edge of the screen, in two feathered layers, so there is no band and no line. */
+  :root[data-glass='on'] #root > .app-header { grid-column: 1; z-index: 3; }
+  :root[data-glass='on'] #root > :is(.offline, .toasts) { position: relative; grid-column: 1; z-index: 4; }
+  :root[data-glass='on'] #root:has(> .app-header) > main:not(.full-screen, .boot, [hidden]) {
+    --sticky-top: calc(var(--top-h, 0px) + 16px);
+    grid-row: 1 / 7; grid-column: 1; /* A page at rest starts below the soft edge, so its title is always sharp. */
+    padding-top: calc(var(--top-h, 0px) + 16px); scroll-padding-top: calc(var(--top-h, 0px) + 16px);
+  }
+  .edge-blur { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+  :root[data-glass='on'] .edge-blur { --reach: 16px; --towards: top; inset-block-end: calc(-1 * var(--reach)); }
+  :root[data-glass='on'] .bottom > .edge-blur { --reach: 40px; --towards: bottom; inset-block: calc(-1 * var(--reach)) 0; }
+  /* --from and --to are measured from the side the page comes in on. */
+  :root[data-glass='on'] .edge-blur i {
+    --mask: linear-gradient(to var(--towards), transparent var(--from), black var(--to));
+    position: absolute; inset: 0; -webkit-mask-image: var(--mask); mask-image: var(--mask);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(1.15); backdrop-filter: blur(var(--blur)) saturate(1.15);
+  }
+  .edge-blur i:nth-child(1) { --blur: 1.5px; --from: 0px; --to: 10px; }
+  .edge-blur i:nth-child(2) { --blur: 4px; --from: 5px; --to: 18px; }
+  .edge-blur i:nth-child(3) { --blur: 10px; --from: 13px; --to: 34px; }
+  .edge-blur i:nth-child(4) { --blur: 24px; --from: 28px; --to: 64px; }
+  :root[data-glass='on'] .edge-blur::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(to var(--towards), transparent, var(--glass-veil) 84px);
+  }
+  :root[data-glass='on'] .app-header { isolation: isolate; }
+  @media (max-width: 639px) {
+    :root[data-glass='on'] .header-actions {
+      background: color-mix(in srgb, var(--surface) 76%, transparent);
+      -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
     }
   }
+  /* Liquid glass (owner direction, 15 December). Glass only means something with content behind it, so
+     pages scroll beneath the floating composer and dock; every page reserves the bar's live height
+     (--bottom-h) so its last row can always scroll clear of the bar. */
+  :root[data-glass='on'] #root > .bottom:not([hidden]) { grid-column: 1; z-index: 3; align-self: end; background: transparent; }
+  :root[data-glass='on'] #root > main:not(.full-screen, .boot) {
+    padding-bottom: var(--bottom-h, 0px); scroll-padding-bottom: calc(var(--bottom-h, 0px) + 12px);
+  }
+  :root[data-glass='on'] .dock-pill {
+    background: color-mix(in srgb, var(--dock-thumb) var(--pill-fill, 80%), transparent); /* flat: no gradient (owner) */
+    -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+  }
+  /* Plain frost until the drawn glass has its first frame, or where the GPU can't draw it. */
+  :root[data-glass='on'] :is(.composer, .quick-menu):not([data-lg-shown]) {
+    background: color-mix(in srgb, var(--surface) 76%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  }
+  :root[data-glass='on'] :is(.composer, .quick-menu)[data-lg-shown] { background: none; box-shadow: none; }
+  /* With drawn glass, a press lifts a lens over the highlight (useDockLens.ts). It sets the highlight's place
+     and size, so the stylesheet's own growing and following stand aside. */
+  .dock[data-lens='on'] .dock-thumb { transform: translateX(var(--pill-x, 0px)); transition: none; }
+  .dock[data-lens='on'] .dock-pill { transform: scale(var(--pill-size, 1)); transition: none;
+    box-shadow: 0 0 8px 13px color-mix(in srgb, var(--canvas) var(--pill-halo, 0%), transparent); } /* hides page text under the lens's rim */
+  .dock[data-lens='on'] .dock-icon { animation: none; transform: none; transition: none; }
 }
 
 @media (min-width: 600px) {

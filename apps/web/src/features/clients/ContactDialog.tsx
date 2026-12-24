@@ -7,10 +7,10 @@ import {localContacts, type Contact} from './contacts';
 
 const TIMEOUT_MS = 15_000;
 type Busy = 'save' | 'delete' | null;
-type Props = {owner: string; paid: boolean; contact: Contact; onClose: () => void; onSaved: () => void};
+type Props = {owner: string; paid: boolean; contact: Contact; onClose: () => void; onSaved: () => void; onDeleted?: () => void};
 
 /** Adds, edits or deletes one contact. Free contacts stay on this device; Premium contacts are in the cloud. */
-export function ContactDialog({owner, paid, contact, onClose, onSaved}: Props) {
+export function ContactDialog({owner, paid, contact, onClose, onSaved, onDeleted = onSaved}: Props) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<Busy>(null);
   const [confirming, setConfirming] = useState(false);
@@ -18,14 +18,14 @@ export function ContactDialog({owner, paid, contact, onClose, onSaved}: Props) {
   const {assertDeviceSession} = useDraft();
   const existing = contact.name !== '';
 
-  async function run(kind: Exclude<Busy, null>, failure: string, action: () => Promise<void>) {
+  async function run(kind: Exclude<Busy, null>, failure: string, action: () => Promise<void>, done = onSaved) {
     if (lock.current) return;
     lock.current = true;
     setBusy(kind);
     setError('');
     try {
       await action();
-      onSaved();
+      done();
     } catch {
       setError(failure);
     } finally {
@@ -71,10 +71,10 @@ export function ContactDialog({owner, paid, contact, onClose, onSaved}: Props) {
       const {error: refused} = await table.delete().eq('id', contact.id).is('workspace_id', null)
         .select('id').setHeader('Authorization', authorization).abortSignal(signal).single();
       if (refused) throw refused;
-    });
+    }, onDeleted);
   }
 
-  return <Dialog open onClose={onClose} title={existing ? 'Client details' : 'Add client'} busy={busy !== null} size="sm">
+  return <Dialog open onClose={onClose} title={existing ? 'Client settings' : 'Add client'} busy={busy !== null} size="sm">
     <form onSubmit={save} className="form-stack">
       <label className="field"><span className="field-label">Client name</span><input name="name" defaultValue={contact.name} required maxLength={120} autoComplete="organization" readOnly={confirming}/></label>
       <label className="field"><span className="field-label">Email address (optional)</span><input name="email" type="email" defaultValue={contact.email} maxLength={254} autoComplete="email" readOnly={confirming}/></label>

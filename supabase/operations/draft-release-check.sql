@@ -22,21 +22,25 @@ select
         and p.provolatile='s' and p.proconfig=array['search_path=""']
         and p.proowner=(select proowner from pg_proc where oid=to_regprocedure('vayad_private.export_verified_personal_records()'))
         and encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') =
-          '6b90ffb90ee5460c4cd7ff4ec38a8e642f0869aba452f193ee940e343638252f')
+          'f55b35f8f244775037c6b1e9c4e0b27885aa9a0d907a809a93f87c63fd301a11')
     and not exists (
       select from pg_proc p cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
       where p.oid in (to_regprocedure('public.export_personal_records()'),
-                      to_regprocedure('vayad_private.export_verified_personal_records()'))
+                      to_regprocedure('vayad_private.export_verified_personal_records()'),
+                      to_regprocedure('vayad_private.export_client_records()'))
         and a.grantee <> p.proowner and (a.grantee <> 'authenticated'::regrole or a.is_grantable)
     )
-    and exists (select from pg_proc p
-      where p.oid=to_regprocedure('vayad_private.export_verified_personal_records()')
-        and p.prolang=(select oid from pg_language where lanname='plpgsql')
+    -- The two parts it joins: drafts and clients, then recorded payments and default designs.
+    and 2 = (select count(*) from pg_proc p join (values
+        ('vayad_private.export_verified_personal_records()','c178aed66a8f44232cd0441324c5f7ab4092bb8a920ba9dcf95b7030b3003543'),
+        ('vayad_private.export_client_records()','49614cdc6f805360ecaabb41fb524e4b0215115992113af7af00b610e3b34de7')
+      ) part(signature,body) on p.oid=to_regprocedure(part.signature)
+      where p.prolang=(select oid from pg_language where lanname='plpgsql')
         and p.provolatile='s' and p.proconfig=array['search_path=""']
+        and p.proowner=(select proowner from pg_proc where oid=to_regprocedure('public.export_personal_records()'))
         and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
         and not has_function_privilege('anon',p.oid,'execute')
-        and encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') =
-          'c178aed66a8f44232cd0441324c5f7ab4092bb8a920ba9dcf95b7030b3003543')
+        and encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') = part.body)
     as identity_and_export,
   (select bool_and(coalesce(c.relkind='r' and c.relrowsecurity,false))
      from protected p left join pg_class c on c.oid=to_regclass(p.name)) as protected_storage,

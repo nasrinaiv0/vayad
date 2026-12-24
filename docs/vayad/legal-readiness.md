@@ -1,6 +1,6 @@
 # Legal readiness
 
-Updated 23 December 2026 by Claude Code. The owner decided on 23 December 2026 to remove the "Draft for review" label and publish the policies as version `2026-12-23.2`. No lawyer or accountant has reviewed them. The `published` status is not evidence of a legal review. The working papers are held by the owner, outside this public repository.
+Updated 23 December 2026 by Claude Code. The owner decided on 23 December 2026 to remove the "Draft for review" label and publish the policies as version `2026-12-23.2`. Version `.3` adds Email to client, the monthly count of AI backgrounds and what Resend receives. No lawyer or accountant has reviewed them. The `published` status is not evidence of a legal review. The working papers are held by the owner, outside this public repository.
 
 ## Confirmed
 

@@ -50,7 +50,7 @@
 /* ---- Lists with optional preview ---------------------------------------------------------------- */
 .toolbar { display: grid; gap: 10px; margin-bottom: 12px; }
 .split { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
-.preview-card, .side-panel { display: grid; gap: 12px; position: sticky; top: 0; }
+.preview-card, .side-panel { display: grid; gap: 12px; position: sticky; top: var(--sticky-top, 0px); }
 .preview-meta { display: grid; gap: 2px; }
 .preview-meta small { color: var(--muted); }
 .resume { width: 100%; display: flex; align-items: center; gap: 12px; text-align: start; margin-bottom: 12px; border: 0;
@@ -68,7 +68,7 @@
 /* ---- Editor ------------------------------------------------------------------------------------- */
 .editor-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .editor-form { display: grid; gap: 12px; min-width: 0; }
-.editor-preview { position: sticky; top: 0; }
+.editor-preview { position: sticky; top: var(--sticky-top, 0px); }
 .lines { display: grid; gap: 8px; margin-bottom: 8px; }
 .line { padding: 12px; display: grid; gap: 10px; }
 .line-head { display: flex; align-items: center; gap: 10px; }
@@ -86,7 +86,7 @@
 .detail-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .detail-side { display: grid; gap: 12px; min-width: 0; }
 .detail-paper { min-width: 0; }
-@media (min-width: 1024px) { .detail-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); } .detail-paper { position: sticky; top: 0; } }
+@media (min-width: 1024px) { .detail-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); } .detail-paper { position: sticky; top: var(--sticky-top, 0px); } }
 
 .client-detail { display: grid; gap: 12px; }
 .client-summary { display: grid; gap: 14px; }
@@ -137,36 +137,16 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 }
 
 /* ---- Full-screen Settings ------------------------------------------------------------------------ */
-/* The app header, composer and dock are hidden (App) and the title row with its back button stays
-   pinned while the page scrolls. The row is opaque and bleeds to the edges of the Settings surface,
-   so content never shows through it; a hairline fades in once the page has scrolled. */
+/* The app header, composer and dock are hidden (App). The title row keeps its place at the top while the
+   page scrolls beneath it; settings.css holds its layout and shell.css its blur. */
 .bottom[hidden] { display: none; }
 .content.full-screen { padding-block-end: env(safe-area-inset-bottom); }
 .full-screen .settings-header { display: contents; }
 .full-screen .settings .back-header {
-  --bar-bleed: var(--space-4);
-  position: sticky; top: 0; z-index: 4;
-  margin: calc(-1 * var(--bar-bleed)) calc(-1 * var(--bar-bleed)) 0;
+  --bar-bleed: var(--gutter);
+  position: relative; z-index: 4; margin-inline: calc(-1 * var(--bar-bleed));
   padding: max(var(--space-3), env(safe-area-inset-top)) var(--bar-bleed) var(--space-3) calc(var(--bar-bleed) - 10px);
-  background: var(--surface-2);
-  border-start-start-radius: var(--radius-lg); border-start-end-radius: var(--radius-lg);
-}
-.full-screen .settings .back-header::after {
-  content: ''; position: absolute; inset: auto 0 0; height: var(--line); background: var(--hairline-strong); opacity: 0;
-}
-@supports (animation-timeline: scroll()) {
-  .full-screen .settings .back-header::after { animation: hairline-in linear both; animation-timeline: --content; animation-range: 0 24px; }
-}
-@supports not (animation-timeline: scroll()) {
-  .full-screen .settings .back-header::after { opacity: 1; }
-}
-/* Phones: a full-bleed page rather than a card inside a page. */
-@media (max-width: 599px) {
-  .full-screen .settings { padding: 0; border: 0; border-radius: 0; background: transparent; }
-  .full-screen .settings .back-header {
-    --bar-bleed: max(var(--gutter), env(safe-area-inset-left));
-    margin-block-start: -2px; background: var(--canvas); border-radius: 0;
-  }
+  background: var(--canvas);
 }
 .panel-body { max-width: 720px; display: grid; gap: 12px; }
 .settings-wide .panel-body { max-width: none; }
@@ -198,6 +178,19 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 /* ---- Share ------------------------------------------------------------------------------------------ */
 .share-file { display: flex; align-items: center; gap: 12px; padding-bottom: 4px; }
 .share-pdf { gap: 8px; margin-top: 4px; }
+.email-facts { margin-top: 4px; }
+.email-facts dt { flex: none; overflow-wrap: normal; white-space: nowrap; }
+.email-facts dd { min-width: 0; overflow-wrap: anywhere; }
+.email-address { display: block; color: var(--muted); font-size: .8125rem; }
+.email-pending { width: 9rem; height: 1rem; margin-block: .15rem; }
+.email-pages { display: grid; gap: 10px; }
+.email-page { display: block; width: 100%; height: auto; min-height: 0; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); }
+/* The invoice is taller than the sheet, so sending stays in reach while it scrolls. */
+.sheet:has(.email-pages) .sheet-foot { position: sticky; bottom: 0; margin: 0 -18px -20px; padding: 12px 18px max(16px, env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--hairline); }
+@media (min-width: 600px) { .sheet:has(.email-pages) .sheet-foot { margin: 0 -24px -24px; padding-inline: 24px; } }
+.email-page.skeleton { aspect-ratio: 210 / 297; }
+.email-unready { display: grid; gap: 10px; justify-items: start; margin-top: 8px; }
+.email-sent { align-items: center; font-size: 1rem; overflow-wrap: anywhere; }
 .share-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr)); gap: 12px 4px; }
 .share-target { width: 100%; display: grid; justify-items: center; gap: 6px; padding: 4px 0; border: 0; background: transparent; text-decoration: none; font-size: var(--label-size); color: var(--text); border-radius: var(--radius-md); }
 .share-icon { width: 52px; height: 52px; border-radius: var(--radius-lg); display: grid; place-items: center; color: #fff; transition: transform var(--dur-fast) var(--ease-spring), opacity var(--dur-fast); }

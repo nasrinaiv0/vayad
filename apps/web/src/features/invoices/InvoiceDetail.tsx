@@ -48,7 +48,7 @@ export function InvoiceDetail({id, demoActive, onOpen}: {id: string; demoActive:
   if (state.status === 'error') return <ErrorState message={state.message} onRetry={retry}/>;
   const invoice = demoActive && state.status === 'ready' ? state.data.invoices.find(i => i.id === id) : undefined;
   if (state.status !== 'ready' || !invoice) {
-    return <EmptyState title="Invoice not found" action={<button type="button" className="button secondary" onClick={() => onOpen({view: 'invoices'})}>Back to invoices</button>}>
+    return <EmptyState level={1} title="Invoice not found" action={<button type="button" className="button secondary" onClick={() => onOpen({view: 'invoices'})}>Back to invoices</button>}>
       It may belong to another workspace or no longer exist.
     </EmptyState>;
   }

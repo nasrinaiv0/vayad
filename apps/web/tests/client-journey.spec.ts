@@ -54,7 +54,10 @@ test('private contacts are available for invoicing only in the personal workspac
   const clients = page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Clients'});
   await clients.click();
   const contact = page.getByRole('listitem').filter({hasText: 'North Studio'});
-  await contact.getByRole('button', {name: 'New invoice'}).click();
+  await contact.getByRole('button').click();
+  await expect(page.getByRole('heading', {level: 1, name: 'North Studio'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'History isn’t available yet'})).toBeVisible();
+  await page.getByRole('button', {name: 'New invoice', exact: true}).click();
   await expect(page.getByRole('button', {name: /^Invoice details: bill to North Studio/})).toBeVisible();
   await page.goto('/#clients/atlas');
   await expect(page.getByText('Client not found')).toBeVisible();
