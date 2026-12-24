@@ -103,6 +103,7 @@ test('a narrated personal walkthrough advances only on the real actions',async (
   await next.click();
   await expect(page.locator('html')).toHaveAttribute('data-spoken',/name/i);
   await page.getByLabel('Your name').fill('Workspace owner');
+  await page.getByRole('button',{name:'Use name'}).click();
   for(const step of ['contact','payment','clients']){
     await next.click();
     await expect(page.locator('.onboarding')).toHaveAttribute('data-step',step);
@@ -174,6 +175,7 @@ test('setup validates clients, retries without duplicating them, and can continu
   const next=page.getByRole('button',{name:'Continue',exact:true});
   await next.click();
   await page.getByLabel('Your name').fill('Workspace owner');
+  await page.getByRole('button',{name:'Use name'}).click();
   for(let n=0;n<3;n++) await next.click();
   let writes=0;
   const ids:string[]=[];

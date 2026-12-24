@@ -25,7 +25,7 @@ export function failureOf(error: unknown): LiveFailure {
 }
 
 
-export async function askAries(owner:string, question:string, currency:string, signal:AbortSignal):Promise<Proposal> {
+export async function askAries(owner:string, question:string, currency:string, signal:AbortSignal):Promise<Extract<Proposal,{kind:'answer'}>> {
   const topic=helpTopic(question);
   if (!topic) throw new Error('Not a generic help question');
   const now=new Date();

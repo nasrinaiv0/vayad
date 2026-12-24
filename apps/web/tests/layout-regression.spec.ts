@@ -38,6 +38,7 @@ const edges = (page: import('@playwright/test').Page, bar: string) => page.locat
       const style = getComputedStyle(layer);
       return {blur: parseFloat(style.backdropFilter.replace('blur(', '')) || 0, feathered: style.maskImage.startsWith('linear-gradient(') && style.maskImage.includes('rgba(0, 0, 0, 0)')};
     }),
+    veil: Number(getComputedStyle(edge, '::after').backgroundImage.match(/[\d.]+(?=\) 84px)/)?.[0]),
     bar: el.getBoundingClientRect().toJSON() as DOMRect, edge: edge.getBoundingClientRect().toJSON() as DOMRect,
   };
 });
@@ -61,7 +62,14 @@ test('pages blur gradually beneath the header and the bottom bar', async ({page}
   }
   const top = await edges(page, '.app-header'), bottom = await edges(page, '.bottom');
   expect(top.edge.bottom).toBeGreaterThan(top.bar.bottom + 12);   // it starts before the bar, softly
-  expect(bottom.edge.top).toBeLessThan(bottom.bar.top - 24);
+  // Owner direction (24 December): a light blur below, from the top of the message bar to the end of the screen.
+  const composer = (await page.locator('.composer').boundingBox())!;
+  expect(composer.y - bottom.edge.top).toBeGreaterThan(0);
+  expect(composer.y - bottom.edge.top).toBeLessThanOrEqual(16);
+  expect(bottom.edge.bottom).toBe(844);
+  expect(bottom.layers.at(-1)!.blur).toBeLessThanOrEqual(6);
+  expect(bottom.veil).toBeLessThanOrEqual(.1);
+  expect(top.layers.at(-1)!.blur).toBeGreaterThan(12);
   // Pages really run beneath the header, and still open clear of it.
   const main = await page.locator('main').evaluate(el => ({top: el.getBoundingClientRect().top, first: el.querySelector('h1')!.getBoundingClientRect().top}));
   expect(main.top).toBeLessThan(top.bar.top + 1);
@@ -91,7 +99,7 @@ test('iPhones get the glass although Safari cannot answer the reduced transparen
   await page.locator('.row-item').first().waitFor();
   expect(await wrapped()).toEqual([]);
   await expect(page.locator('html')).toHaveAttribute('data-glass', 'on');
-  expect((await edges(page, '.bottom')).layers.at(-1)!.blur).toBeGreaterThan(12);
+  expect((await edges(page, '.bottom')).layers.at(-1)!.blur).toBe(6);
   await page.goto('/#premium');
   await page.locator('.plan-glass').first().waitFor();
   expect(await wrapped()).toEqual([]);

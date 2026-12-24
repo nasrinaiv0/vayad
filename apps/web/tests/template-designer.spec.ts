@@ -51,23 +51,28 @@ async function studio(page: Page, {premium = true, backgrounds = true, source = 
   return sent;
 }
 
-const designer = (page: Page) => page.getByRole('dialog', {name: 'Design your own'});
+const aries = (page: Page) => page.getByRole('dialog', {name: 'Chat with Aries'});
+const field = (page: Page) => aries(page).getByRole('textbox', {name: 'Message'});
+const options = (page: Page) => aries(page).getByRole('group', {name: 'Designs', exact: true}).last().getByRole('button');
+async function say(page: Page, text: string) {
+  await field(page).fill(text);
+  await aries(page).getByRole('button', {name: 'Send'}).click();
+}
 async function create(page: Page, look: string) {
   await page.getByRole('button', {name: 'Design', exact: true}).click();
-  await designer(page).getByLabel('Describe the look').fill(look);
-  await designer(page).getByRole('button', {name: 'Create designs'}).click();
-  await expect(designer(page).getByRole('group', {name: 'Designs', exact: true}).getByRole('button')).toHaveCount(3);
+  await say(page, look);
+  await expect(options(page)).toHaveCount(3);
 }
 
-test('a described template and its background become the invoice design', async ({page}) => {
+test('Design opens a chat where a described template and its background become the invoice design', async ({page}) => {
   const sent = await studio(page);
   await create(page, 'Sage green leaves with fine gold lines');
   expect(sent.briefs).toEqual([{use: 'business', category: 'wellness', style: 'classic', palette_hint: ['#123524'], count: 3,
     description: 'Sage green leaves with fine gold lines', use_ai: true}]);
   expect(sent.backgrounds).toEqual([]); // each picture is a paid request, so it waits for its own button
 
-  await designer(page).getByRole('button', {name: 'Add a background'}).click();
-  const picture = designer(page).locator('.pi-background');
+  await aries(page).getByRole('button', {name: 'Add a background'}).click();
+  const picture = aries(page).locator('.pi-background');
   await expect(picture).toBeVisible();
   expect(await picture.evaluate((img: HTMLImageElement) => [img.src.startsWith('blob:'), img.naturalWidth, img.naturalHeight])).toEqual([true, 1000, 1414]);
   expect(Object.keys(sent.backgrounds[0] ?? {}).sort()).toEqual(['category', 'description', 'palette']);
@@ -75,16 +80,17 @@ test('a described template and its background become the invoice design', async 
   expect(JSON.stringify([sent.briefs, sent.backgrounds])).not.toMatch(/Altavera|altavera|555|Private Bank/);
 
   // A background belongs to one template.
-  const options = designer(page).getByRole('group', {name: 'Designs', exact: true}).getByRole('button');
-  await options.nth(1).click();
+  await options(page).nth(1).click();
   await expect(picture).toHaveCount(0);
-  await options.nth(0).click();
+  await options(page).nth(0).click();
   await expect(picture).toBeVisible();
 
-  await designer(page).getByRole('button', {name: 'Use for my invoices'}).click();
-  await expect(designer(page)).toHaveCount(0);
+  await aries(page).getByRole('button', {name: 'Use for my invoices'}).click();
+  await expect(aries(page).getByText(/is now your invoice design/)).toBeVisible();
   expect(sent.profile?.profile.background).toBe(image);
   expect(sent.profile?.profile.name).toBe('Altavera Studio');
+  await page.keyboard.press('Escape');
+  await expect(aries(page)).toBeHidden();
   await page.setViewportSize({width: 1440, height: 1000});
   await page.goto('/#invoices/new');
   await expect(page.getByRole('complementary', {name: 'Live preview'}).locator('.pi-background')).toBeVisible();
@@ -96,99 +102,127 @@ test('a described template and its background become the invoice design', async 
   await expect.poll(() => sent.profile?.profile.background).toBe('');
 });
 
+test('a follow-up changes the look, and a finished design is kept in history', async ({page}) => {
+  const sent = await studio(page);
+  await create(page, 'Sage green leaves');
+  await say(page, 'Make it darker');
+  await expect(aries(page).getByRole('group', {name: 'Designs', exact: true})).toHaveCount(2);
+  expect(sent.briefs.map(brief => brief.description)).toEqual(['Sage green leaves', 'Sage green leaves. Make it darker']);
+  await page.reload();
+  await page.getByRole('button', {name: 'Design', exact: true}).click();
+  await expect(aries(page).getByRole('heading', {name: 'Describe your invoice'})).toBeVisible();
+  await aries(page).getByRole('button', {name: 'Chat history'}).click();
+  await aries(page).getByRole('button', {name: /^Sage green leaves/}).click();
+  await expect(options(page)).toHaveCount(3);
+});
+
 test('private details are stopped before anything is sent', async ({page}) => {
   const sent = await studio(page);
   await page.getByRole('button', {name: 'Design', exact: true}).click();
-  for (const text of ['Invoice for ana@example.test', 'Like https://example.test', 'Call 0917 123 4567']) {
-    await designer(page).getByLabel('Describe the look').fill(text);
-    await expect(designer(page).getByRole('alert')).toContainText('Describe the look only.');
-    await expect(designer(page).getByRole('button', {name: 'Create designs'})).toBeDisabled();
+  for (const [i, text] of ['Invoice for ana@example.test', 'Like https://example.test', 'Call 0917 123 4567'].entries()) {
+    await say(page, text);
+    await expect(aries(page).getByRole('alert')).toHaveCount(i + 1);
+    await expect(aries(page).getByRole('alert').last()).toContainText('Describe the look only.');
   }
-  await designer(page).getByRole('button', {name: 'Art deco'}).click();
-  await expect(designer(page).getByRole('button', {name: 'Create designs'})).toBeEnabled();
   expect(sent.briefs).toEqual([]);
+  // A real invoice typed in a design chat is drafted on this device.
+  await say(page, 'Create an invoice for Rivermere 3 hours x 500');
+  await expect(aries(page).locator('.proposal')).toContainText('Rivermere');
+  expect(sent.briefs).toEqual([]);
+  await aries(page).getByRole('button', {name: 'New chat'}).click();
+  await aries(page).getByRole('button', {name: 'Art deco'}).click();
+  await expect(options(page)).toHaveCount(3);
+  expect(sent.briefs).toHaveLength(1);
+});
+
+test('the message bar never continues a design chat', async ({page}) => {
+  const sent = await studio(page);
+  await create(page, 'Sage green leaves');
+  await page.keyboard.press('Escape');
+  await expect(aries(page)).toBeHidden();
+  await page.locator('#composer-input').fill('Ana Reyes owes me money');
+  await page.getByRole('button', {name: 'Send'}).click();
+  await expect(aries(page).getByText(/can’t answer that offline/)).toBeVisible();
+  expect(sent.briefs).toHaveLength(1);
 });
 
 test('a failed background leaves the template usable, and the provider limit is explained', async ({page}) => {
   await studio(page, {source: 'built_in'});
   await create(page, 'Soft blue watercolor');
-  await expect(designer(page).getByText(/The AI service has reached its limit/)).toBeVisible();
+  await expect(aries(page).getByText(/The AI service has reached its limit/)).toBeVisible();
   await page.route('**/api/v1/designs/background', route => route.fulfill({status: 429, json: {detail: 'The AI service has reached its limit. Try again later.'}}));
-  await designer(page).getByRole('button', {name: 'Add a background'}).click();
-  await expect(designer(page).getByRole('alert')).toContainText('has reached its limit');
-  await expect(designer(page).getByRole('button', {name: 'Use for my invoices'})).toBeEnabled();
+  await aries(page).getByRole('button', {name: 'Add a background'}).click();
+  await expect(aries(page).getByRole('alert')).toContainText('has reached its limit');
+  await expect(aries(page).getByRole('button', {name: 'Use for my invoices'})).toBeEnabled();
 });
 
 test('a request that is not about an invoice is declined, and the monthly count is shown', async ({page}) => {
-  await studio(page);
+  const sent = await studio(page);
   const refused = {status: 422, json: {detail: 'Vayad only designs invoices. Describe the look you want for your invoice, such as its colors, pattern or style.'}};
   await page.route('**/api/v1/designs/generate', route => route.fulfill(refused), {times: 1});
   await page.getByRole('button', {name: 'Design', exact: true}).click();
-  await designer(page).getByLabel('Describe the look').fill('A cat riding a skateboard');
-  await designer(page).getByRole('button', {name: 'Create designs'}).click();
-  await expect(designer(page).getByRole('alert')).toContainText('Vayad only designs invoices.');
-  await designer(page).getByLabel('Describe the look').fill('Sage leaves with gold lines');
-  await designer(page).getByRole('button', {name: 'Create designs'}).click();
-  await expect(designer(page).getByText('You can make 10 AI backgrounds a month.')).toBeVisible();
+  await say(page, 'A cat riding a skateboard');
+  await expect(aries(page).getByRole('alert')).toContainText('Vayad only designs invoices.');
+  await say(page, 'Sage leaves with gold lines');
+  await expect(aries(page).getByText('You can make 10 AI backgrounds a month.')).toBeVisible();
+  // The declined description is not carried into the next one.
+  expect(sent.briefs.map(brief => brief.description)).toEqual(['Sage leaves with gold lines']);
   await page.route('**/api/v1/designs/background', route => route.fulfill({json: {image, remaining: 9}}), {times: 1});
-  await designer(page).getByRole('button', {name: 'Add a background'}).click();
-  await expect(designer(page).getByText('9 of 10 AI backgrounds left this month.')).toBeVisible();
-  if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/designer-left.png'});
+  await aries(page).getByRole('button', {name: 'Add a background'}).click();
+  await expect(aries(page).getByText('9 of 10 AI backgrounds left this month.')).toBeVisible();
   const used = 'You have used all 10 AI backgrounds for this month. You get more on the 1st.';
   await page.route('**/api/v1/designs/background', route => route.fulfill({status: 429, json: {detail: used}}));
-  await designer(page).getByRole('button', {name: 'Try another background'}).click();
-  await expect(designer(page).getByRole('alert')).toHaveText(used);
+  await aries(page).getByRole('button', {name: 'Try another background'}).click();
+  await expect(aries(page).getByText(used)).toBeVisible();
 });
 
 test('a free account can preview designs, and Premium applies them', async ({page}) => {
   const sent = await studio(page, {premium: false});
   await create(page, 'Clean geometric grid');
-  await expect(designer(page).getByRole('button', {name: 'Add a background'})).toHaveCount(0);
-  await designer(page).getByRole('button', {name: 'Unlock with Premium'}).click();
+  await expect(aries(page).getByRole('button', {name: 'Add a background'})).toHaveCount(0);
+  await aries(page).getByRole('button', {name: 'Unlock with Premium'}).click();
   await expect(page).toHaveURL(/#premium$/);
   expect(sent.backgrounds).toEqual([]);
 });
 
-test('Aries opens the designer with the description, and still drafts invoices', async ({page}) => {
+test('a design request in a normal chat waits for a yes, and Aries still drafts invoices', async ({page}) => {
   const sent = await studio(page);
   const ask = async (text: string) => {
-    const composer = page.locator('#composer-input');
-    await composer.click();
-    await composer.fill(text);
-    await composer.press('Enter');
+    await page.locator('#composer-input').fill(text);
+    await page.getByRole('button', {name: 'Send'}).click();
   };
-  const aries = page.getByRole('dialog', {name: 'Aries assistant'});
   await ask('Create a logo design invoice for Rivermere 3 hours x 500');
-  await expect(aries).toContainText('I prepared a draft for your review.');
-  await aries.getByRole('button', {name: 'Close'}).click();
+  await expect(aries(page)).toContainText('I prepared a draft for your review.');
+  await page.keyboard.press('Escape');
+  await expect(aries(page)).toBeHidden();
   await ask('Design a botanical template in sage green');
-  await aries.getByRole('button', {name: 'Open the designer'}).click();
-  await expect(designer(page).getByLabel('Describe the look')).toHaveValue('botanical template in sage green');
+  await expect(aries(page).getByRole('button', {name: 'Create designs'})).toBeVisible();
   expect(sent.briefs).toEqual([]);
+  await aries(page).getByRole('button', {name: 'Create designs'}).click();
+  await expect(options(page)).toHaveCount(3);
+  expect(sent.briefs.map(brief => brief.description)).toEqual(['botanical template in sage green']);
 });
 
 for (const [width, height] of [[320, 568], [390, 844], [834, 1112], [1440, 900]] as const) {
   for (const colorScheme of ['light', 'dark'] as const) {
-    test(`the designer fits and is accessible at ${width} ${colorScheme}`, async ({page}, info) => {
+    test(`the design chat fits and is accessible at ${width} ${colorScheme}`, async ({page}, info) => {
       await page.emulateMedia({colorScheme, reducedMotion: 'reduce'});
       await page.setViewportSize({width, height});
       let release = () => {};
       await studio(page, {hold: new Promise(resolve => { release = resolve; })});
-      const start = page.getByRole('button', {name: 'Design', exact: true});
-      await expect(start).toBeVisible();
-      await page.screenshot({path: info.outputPath('entry.png')});
-      await start.click();
-      await designer(page).getByLabel('Describe the look').fill('Sage green leaves with fine gold lines');
+      await page.getByRole('button', {name: 'Design', exact: true}).click();
+      await expect(field(page)).toBeVisible();
       await page.screenshot({path: info.outputPath('describe.png')});
-      await designer(page).getByRole('button', {name: 'Create designs'}).click();
-      await expect(designer(page).getByRole('button', {name: 'Creating designs…'})).toBeDisabled();
+      await say(page, 'Sage green leaves with fine gold lines');
+      await expect(aries(page).getByText('Creating designs…')).toBeVisible();
+      await expect(aries(page).getByRole('button', {name: 'Send'})).toBeDisabled();
       release();
-      await designer(page).getByRole('button', {name: 'Add a background'}).click();
-      await expect(designer(page).locator('.pi-background')).toBeVisible();
+      await aries(page).getByRole('button', {name: 'Add a background'}).click();
+      await expect(aries(page).locator('.pi-background')).toBeVisible();
       expect(await noHorizontalOverflow(page)).toBe(true);
-      expect(await designer(page).evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
-      for (const button of await designer(page).getByRole('button').all()) expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
-      expect((await new AxeBuilder({page}).include('dialog').exclude('.pi').analyze()).violations).toEqual([]);
+      expect(await aries(page).locator('.chat-log').evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
+      for (const button of await aries(page).getByRole('button').all()) expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+      expect((await new AxeBuilder({page}).include('.chat-sheet').exclude('.pi').analyze()).violations).toEqual([]);
       await page.screenshot({path: info.outputPath('result.png')});
     });
   }

@@ -10,7 +10,8 @@ export function keyboardInset(layoutHeight: number, viewport: {height: number; o
 }
 
 /**
- * Publishes the keyboard height as --keyboard-inset and data-keyboard on <html> as soon as the
+ * Publishes the keyboard height as --keyboard-inset, how far the browser scrolled the visible area down as
+ * --viewport-top (Safari does this to reveal a field) and data-keyboard on <html> as soon as the
  * keyboard opens (on tap, not on the first keystroke), so the composer can ride on top of it. Mobile
  * browsers shrink only the visual viewport for the keyboard, leaving fixed-bottom UI underneath it.
  */
@@ -25,6 +26,7 @@ export function useKeyboardInset(): void {
       frame = requestAnimationFrame(() => {
         const inset = keyboardInset(window.innerHeight, viewport);
         root.style.setProperty('--keyboard-inset', `${inset}px`);
+        root.style.setProperty('--viewport-top', `${inset > 0 ? Math.max(0, Math.round(viewport.offsetTop)) : 0}px`);
         if (inset > 0) root.dataset.keyboard = 'open';
         else delete root.dataset.keyboard;
       });
@@ -37,6 +39,7 @@ export function useKeyboardInset(): void {
       viewport.removeEventListener('resize', update);
       viewport.removeEventListener('scroll', update);
       root.style.removeProperty('--keyboard-inset');
+      root.style.removeProperty('--viewport-top');
       delete root.dataset.keyboard;
     };
   }, []);

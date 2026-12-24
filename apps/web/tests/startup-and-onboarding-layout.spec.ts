@@ -188,6 +188,7 @@ for (const [width, height] of [[320, 568], [390, 844], [834, 1194], [1440, 900]]
     await page.getByRole('radio', {name: /For a business/}).click();
     await continueSteps(page);
     await page.getByLabel('Business name').fill('Altavera Consulting Group');
+    await page.getByRole('button', {name: 'Use name'}).click();
     await check('identity');
     for (const label of ['contact', 'details', 'payment']) { await continueSteps(page); await check(label); }
     await continueSteps(page); await check('clients');

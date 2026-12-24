@@ -27,6 +27,8 @@ struct RootView: View {
     @State private var showSettings = false
     @State private var showAccount = false
     @State private var showEditor = false
+    @State private var showChat = false
+    @State private var afterChat: ChatMessage.Action?
     @Environment(DraftStore.self) private var draft
     @Environment(NativeAccount.self) private var account
 
@@ -38,7 +40,8 @@ struct RootView: View {
                         .toolbar { toolbar }
                         .safeAreaInset(edge: .bottom) {
                             if account.premium {
-                                AssistantComposer(onNewInvoice: { showEditor = true }, onTemplates: { tab = .templates })
+                                AssistantComposer(onSend: { draft.chats.send($0); showChat = true },
+                                                  onNewInvoice: { showEditor = true }, onTemplates: { tab = .templates })
                             }
                         }
                 }
@@ -54,6 +57,19 @@ struct RootView: View {
         }) {
             SetupView { openAfterSetup = true }
                 .scrollIndicators(.hidden, axes:.vertical)
+                .modifier(AppLockPrivacyCover())
+        }
+        .sheet(isPresented: $showChat, onDismiss: {
+            // One sheet at a time: the next screen opens once the chat has closed.
+            switch afterChat {
+            case .newInvoice: showEditor = true
+            case .browseTemplates: tab = .templates
+            case nil: break
+            }
+            afterChat = nil
+        }) {
+            ChatSheet(onNewInvoice: { afterChat = .newInvoice; showChat = false },
+                      onTemplates: { afterChat = .browseTemplates; showChat = false })
                 .modifier(AppLockPrivacyCover())
         }
         .sheet(isPresented: $showSettings) { NavigationStack { SettingsView() }.modifier(AppLockPrivacyCover()) }

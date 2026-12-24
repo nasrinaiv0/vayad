@@ -60,6 +60,7 @@ test('the design gallery is one tab stop with arrow-key selection', async ({page
   await page.getByRole('radio', {name: /For personal use/}).click();
   await continueSteps(page);
   await page.getByLabel('Your name').fill('Mara Santos');
+  await page.getByRole('button', {name: 'Use name'}).click();
   await continueSteps(page, 3);
   await page.getByRole('button', {name: 'Choose later'}).click();
   const radios = page.getByRole('radiogroup', {name: 'Invoice designs'}).getByRole('radio');
@@ -102,6 +103,7 @@ test('signing out removes the account’s business profile from this device', as
   await page.getByRole('radio', {name: /For personal use/}).click();
   await continueSteps(page);
   await page.getByLabel('Your name').fill('Mara Santos');
+  await page.getByRole('button', {name: 'Use name'}).click();
   await continueSteps(page);
   await page.getByLabel('Contact number').fill('+63 917 555 0000');
   await continueSteps(page, 2);
@@ -296,6 +298,7 @@ test('AI designs run only after the person asks for them', async ({page}) => {
   await page.getByRole('radio', {name: /For personal use/}).click();
   await continueSteps(page);
   await page.getByLabel('Your name').fill('Mara Santos');
+  await page.getByRole('button', {name: 'Use name'}).click();
   await continueSteps(page, 3);
   await page.getByRole('button', {name: 'Choose later'}).click();
   const create = page.getByRole('button', {name: 'Create with AI'});

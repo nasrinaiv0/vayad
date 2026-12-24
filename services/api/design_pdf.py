@@ -215,7 +215,8 @@ def _bottom(point: Point) -> Point:
     return point[0] * MM, (60 - point[1]) * MM
 
 
-def draw_header(art: Art, spec: TemplateSpec) -> None:
+def draw_header(art: Art, spec: TemplateSpec, *, wordmark: bool = False) -> None:
+    """A `wordmark` stands where the logo tile covered the ornament, so the centre piece shrinks to a crown above it."""
     centred, banded = spec.layout in ("crest", "frame"), spec.header != "none"
     if banded:
         slope = RIBBON_ANGLE if spec.ornament == "ribbon" else CENTRED_ANGLE
@@ -230,9 +231,11 @@ def draw_header(art: Art, spec: TemplateSpec) -> None:
             art.path("M150 0H210V10C190 6 168 3 150 0Z", _top, fill="secondary", opacity=.7)
         case "deco":
             if centred:
+                share = .4 if wordmark else 1
                 for i in range(7):
-                    art.path(f"M105 0L{78 + i * 9} 22", _top, stroke="metal", width=.6 * MM)
-                art.path("M86 22Q105 34 124 22", _top, stroke="metal", width=.9 * MM)
+                    art.path(f"M105 0L{105 + (i * 9 - 27) * share} {22 * share}", _top, stroke="metal", width=(.4 if wordmark else .6) * MM)
+                art.path(f"M{105 - 19 * share} {22 * share}Q105 {34 * share} {105 + 19 * share} {22 * share}", _top,
+                         stroke="metal", width=(.5 if wordmark else .9) * MM)
                 art.path("M8 8H40M8 8V32M12 12H36M12 12V28", _top, stroke="metal", width=.6 * MM)
             else:
                 art.path("M178 0L202 24M188 0L202 14", _top, stroke="metal", width=.4 * MM)
@@ -488,7 +491,7 @@ class DesignPage:
     def first(self, canvas: Canvas, _: BaseDocTemplate) -> None:
         canvas.saveState()
         self.paper(canvas)
-        draw_header(Art(canvas, self.palette), self.spec)
+        draw_header(Art(canvas, self.palette), self.spec, wordmark=not self.presentation.logo_png)
         self.brand(canvas)
         canvas.restoreState()
 
@@ -506,9 +509,10 @@ class DesignPage:
         canvas.restoreState()
 
     def name_lines(self, room: float) -> list[Run]:
-        """The whole business name, smaller when it is long, on at most three lines."""
+        """The whole business name, smaller when it is long. Without a logo it is the mark, so it starts larger."""
         words = self.seller.upper().split()
-        for size in (4.0, 3.4, 2.8, 2.3, 1.9):
+        sizes, tallest = ((4.0, 3.4, 2.8, 2.3, 1.9), 8.4) if self.presentation.logo_png else ((5.6, 4.4, 3.4, 2.8, 2.3, 1.9), 11.4)
+        for size in sizes:
             lines: list[str] = []
             for word in words:
                 joined = f"{lines[-1]} {word}" if lines else word
@@ -517,7 +521,7 @@ class DesignPage:
                 else:
                     lines.append(word)
             runs = [self.type.run(line, self.display, size * U, self.tracking) for line in lines]
-            if len(runs) * size <= 8.4 and all(run.width <= room for run in runs):
+            if len(runs) * size <= tallest and all(run.width <= room for run in runs):
                 return runs
         raise UnsupportedPdf("Use browser print for this business name")
 
@@ -525,8 +529,9 @@ class DesignPage:
         p = self.palette
         # A ribbon sweeps under the name, so its crest starts at the top and a tagline stays clear of it.
         ribbon = self.centred and self.spec.header != "none" and self.spec.ornament == "ribbon"
-        side = (7.4 if ribbon else 8.6 if self.centred else 11) * U
-        gap = (1 if self.centred else 2.4) * U
+        picture = self.presentation.logo_png
+        side = (7.4 if ribbon else 8.6 if self.centred else 11) * U if picture else 0
+        gap = (1 if self.centred else 2.4) * U if picture else 0
         names = self.name_lines(self.inner if self.centred else self.inner - side - gap - 12 * U)
         tagline = self.type.run(self.presentation.tagline.upper(), TEXT, 1.3 * U, .32) if self.presentation.tagline else None
         if tagline and tagline.width > self.inner - (0 if self.centred else side + gap):
@@ -535,7 +540,8 @@ class DesignPage:
         block = side + gap + text_height if self.centred else max(side, text_height)
         top = HEIGHT - self.pad - (0 if ribbon else max(0, self.head - block) / 2)
         x = (WIDTH - side) / 2 if self.centred else SIDE
-        self.logo(canvas, x, top - (side if self.centred else (block + side) / 2), side)
+        if picture:
+            self.logo(canvas, picture, x, top - (side if self.centred else (block + side) / 2), side)
         canvas.setFillColor(HexColor(on_colour(p.primary, p) if self.spec.header != "none" else p.ink))
         y = top - side - gap if self.centred else top - (block - text_height) / 2
         for run in [*names, *([tagline] if tagline else [])]:
@@ -543,7 +549,7 @@ class DesignPage:
             run.draw(canvas, (WIDTH - run.width) / 2 if self.centred else SIDE + side + gap, y)
             y -= run.size * .18
 
-    def logo(self, canvas: Canvas, x: float, y: float, side: float) -> None:
+    def logo(self, canvas: Canvas, logo_png: str, x: float, y: float, side: float) -> None:
         p = self.palette
         canvas.saveState()
         canvas.setFillColor(HexColor(p.paper))
@@ -551,14 +557,9 @@ class DesignPage:
         canvas.setLineWidth(.28 * U)
         canvas.roundRect(x, y, side, side, 1.4 * U, stroke=1, fill=1)
         canvas.restoreState()
-        if self.presentation.logo_png:
-            inset = .8 * U
-            picture = ImageReader(BytesIO(b64decode(self.presentation.logo_png[len(PNG_PREFIX):], validate=True)))
-            canvas.drawImage(picture, x + inset, y + inset, side - 2 * inset, side - 2 * inset, mask="auto", preserveAspectRatio=True)
-            return
-        letter = self.type.run(self.seller[0].upper(), self.display, 5.4 * U)
-        canvas.setFillColor(HexColor(p.primary))
-        letter.draw(canvas, x + (side - letter.width) / 2, y + (side - letter.size * .7) / 2)
+        inset = .8 * U
+        picture = ImageReader(BytesIO(b64decode(logo_png[len(PNG_PREFIX):], validate=True)))
+        canvas.drawImage(picture, x + inset, y + inset, side - 2 * inset, side - 2 * inset, mask="auto", preserveAspectRatio=True)
 
     # -- content
 

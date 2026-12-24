@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {prepare} from './sessionFixture';
-import {setDetails} from './helpers';
+import {answerSender, setDetails} from './helpers';
 import {referenceTotals} from './referenceTotals';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
@@ -59,6 +59,7 @@ test('a four-place price and fixed discount reach the API intact and excess prec
   await expect(line.locator('.line-total-row')).toContainText('23,456,789.1233');
   await line.getByRole('button',{name:'Done'}).click();
   await page.getByRole('button',{name:'Review & finalize'}).click();
+  await answerSender(page);
   await expect(page.getByText(/require unit prices below/)).toBeVisible();
   await expect(page.getByRole('button',{name:'Download draft PDF'})).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -151,14 +152,14 @@ test('the assistant refuses an inconsistent subtotal for a follow-up',async({pag
   const prompt='Create a consulting invoice for Horizon Studio. 3 hours × ₱1,500';
   await page.getByLabel('Ask AI or create an invoice').fill(prompt);
   await page.getByRole('button',{name:'Send'}).click();
-  const dialog=page.getByRole('dialog',{name:'Aries assistant'});
+  const dialog=page.getByRole('dialog',{name:'Chat with Aries'});
   await expect(dialog).toContainText('₱4,500.00');
   await page.route('**/api/v1/draft/invoice-totals',async route=>{
     const response=await route.fetch();
     await route.fulfill({response,json:{...await response.json(),subtotal:'98765.43'}});
   });
-  await dialog.getByLabel('Ask a follow-up').fill(prompt.replace('3 hours','4 hours'));
-  await dialog.getByLabel('Ask a follow-up').press('Enter');
-  await expect(dialog.locator('.proposal-line .amount')).toHaveText('—',{timeout:4000});
-  await expect(dialog).not.toContainText('₱4,500.00');
+  await dialog.getByRole('textbox',{name:'Message'}).fill(prompt.replace('3 hours','4 hours'));
+  await dialog.getByRole('button',{name:'Send'}).click();
+  await expect(dialog.locator('.proposal-line .amount')).toHaveText(['₱4,500.00','—'],{timeout:4000});
+  await expect(dialog).not.toContainText('98,765.43');
 });

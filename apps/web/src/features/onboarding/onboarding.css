@@ -116,7 +116,6 @@
 @keyframes logo-pop { from { transform: scale(.5); opacity: 0; } }
 .logo-empty { display: grid; place-items: center; color: var(--muted); }
 .logo-field label { cursor: pointer; }
-.logo-hint { color: var(--muted); font-size: 0.8125rem; }
 .field-label small { color: var(--muted); font-weight: 400; margin-inline-start: 4px; }
 .field-error { color: var(--danger); font-size: 0.875rem; }
 
@@ -311,9 +310,9 @@
   }
   .onboarding[data-step=identity] .logo-field { gap:8px; }
   .onboarding[data-step=identity] .logo-field .button {
-    padding-inline:10px; min-width:max-content;
+    flex:1 1 auto; padding-inline:4px; min-width:0;
   }
+  .onboarding[data-step=identity] .logo-field .button svg { display:none; }
   .onboarding[data-step=identity] .logo-field :is(img,.logo-empty) { flex:none; }
-  .onboarding[data-step=identity] .logo-hint { line-height:1.25; }
   .onboarding[data-step=identity] .ob-pair { gap:8px; }
 }

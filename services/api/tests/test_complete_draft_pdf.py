@@ -56,6 +56,7 @@ def test_complete_projection_uses_shared_exact_totals_and_issued_state_is_absent
     ]
     assert ("Payment instructions", "Use the reference above.") in result.sections
     assert ("Project", "<b>Проект</b>") in result.sections
+    assert result.mark == "Ñandú Studio"  # no logo: the name is the mark
     branded = DraftContent.model_validate_json(json.dumps({
         **draft(), "presentation": {"sender_label": "Ñandú Studio", "tagline": "Synthetic"},
     }))

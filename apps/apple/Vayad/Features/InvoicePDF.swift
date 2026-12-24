@@ -35,7 +35,9 @@ struct DownloadContent: Encodable {
         let items: [DraftLineInput]
     }
     struct Sender: Encodable { let name: String }
+    struct Presentation: Encodable { let logo_png: String }
     let sender: Sender?
+    let presentation: Presentation?
     let client_name: String
     let payment_terms_days: Int
     let invoice: Invoice
@@ -47,6 +49,7 @@ struct DownloadContent: Encodable {
         date.dateFormat = "yyyy-MM-dd"
         let input = draft.input
         sender = draft.senderName.isEmpty ? nil : Sender(name:draft.senderName)
+        presentation = draft.logo.map { Presentation(logo_png:$0.dataURL) }
         client_name = draft.clientName
         payment_terms_days = draft.termsDays
         invoice = Invoice(currency:input.currency, issue_date:date.string(from:draft.issueDate),

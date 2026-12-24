@@ -110,7 +110,8 @@ struct SettingsView: View {
         case .defaults:
             Form {
                 Section {
-                    TextField("Business name", text: Binding(get: { draft.senderName }, set: {
+                    LogoPicker(logo:Binding(get:{ draft.logo }, set:{ draft.logo = $0 }))
+                    TextField("Business name or your name", text: Binding(get: { draft.senderName }, set: {
                         draft.senderName = String($0.prefix(80))
                     }))
                 } header: { Text("Current session") }
@@ -257,6 +258,7 @@ private struct LocalRecordsView: View {
             Button("Cancel", role: .cancel) {}
             Button("Clear draft", role: .destructive) {
                 draft.senderName = ""
+                draft.logo = nil
                 draft.reset()
                 cleared = true
             }

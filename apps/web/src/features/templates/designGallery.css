@@ -81,3 +81,13 @@
 .public-designs-actions > button { min-height: 44px; }
 .public-designs-back { display: inline-flex; align-items: center; gap: 3px; background: none; border: 0; padding: 0; color: var(--text); font-weight: 680; }
 .public-designs-back svg { color: var(--accent-text); }
+
+/* The way in, at the top of Templates. */
+.designs-create {
+  display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-lg); background: var(--surface);
+}
+.designs-create-mark { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); color: var(--text); }
+.designs-create p { flex: 1; min-width: 0; display: grid; gap: 2px; margin: 0; font-size: .83rem; line-height: 1.35; color: var(--text-2); }
+.designs-create strong { color: var(--text); font-size: .95rem; font-weight: 700; }
+.designs-create .button { flex: none; min-height: 44px; }

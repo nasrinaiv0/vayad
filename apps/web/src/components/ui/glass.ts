@@ -93,6 +93,12 @@ export function useGlassScene() {
 
 /** Glass that carries text: enough of the page's own surface colour that words stay readable over anything. */
 export const READABLE = 'var(--glass-tint)';
+/**
+ * Glass without strokes (owner direction). The engine always draws a lit rim and a hairline and has no setting for
+ * them, so the stylesheet clips that edge off the picture (`canvas[data-lg-canvas]` in shell.css). It relies on
+ * these two values: plain round corners that match `border-radius`, and a known margin around the element.
+ */
+export const PLAIN_GLASS = {tint: READABLE, smoothing: 0, bleed: 8} as const satisfies SurfaceOptions;
 
 /** Makes the element this ref is given to a piece of glass. Neither argument may change between renders. */
 export function useGlass(options: SurfaceOptions, attach?: GlassAttachment): (element: HTMLElement | null) => void {

@@ -47,3 +47,11 @@ export const graphicsChip = (page: Page) => page.addInitScript(() => {
 });
 export const drawn = (page: Page, selector: string) =>
   expect(page.locator(selector)).toHaveAttribute('data-lg-shown', /.*/, {timeout: 25_000});
+
+/** These accounts have no logo or name yet, so the first review asks who the invoice is from. */
+export async function answerSender(page: Page, name = 'River Lane') {
+  const ask = page.getByRole('dialog', {name: 'Who is this invoice from?'});
+  await ask.getByLabel('Business name or your name').fill(name);
+  await ask.getByRole('button', {name: 'Continue'}).click();
+  await expect(ask).toBeHidden();
+}

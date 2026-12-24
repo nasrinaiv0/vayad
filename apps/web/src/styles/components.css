@@ -387,6 +387,8 @@
 .paper .paper-parties div { display: grid; gap: 2px; min-width: 0; }
 .paper .paper-parties small { color: #5b6473; font-size: 0.62rem; letter-spacing: .06em; }
 .paper .paper-parties strong { font-weight: 600; overflow-wrap: anywhere; }
+/* Without a logo the sender's name is the mark. */
+.paper .paper-parties .paper-wordmark { font-size: 1.35em; font-weight: 750; line-height: 1.15; letter-spacing: -.02em; }
 .paper .paper-dates { display: flex; gap: 14px; flex-wrap: wrap; color: #5b6473; font-size: 0.7rem; }
 /* Amounts size the last column and never break; descriptions take the rest and wrap. */
 .paper table { width: 100%; border-collapse: collapse; }

@@ -1,5 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
-import {setDetails} from './helpers';
+import {answerSender, setDetails} from './helpers';
 import {identity,prepare} from './sessionFixture';
 
 test.use({baseURL:'http://127.0.0.1:4174', viewport:{width:390,height:844}});
@@ -203,7 +203,10 @@ for (const kind of ['invoice PDF','personal records'] as const) {
           recurring_runs:[],privacy_requests:[],business_profile:null}});
       });
       await signIn(page,isPdf?'invoices/new':'settings/data');
-      if(isPdf)await action(page,'Review & finalize').click();
+      if(isPdf) {
+        await action(page,'Review & finalize').click();
+        await answerSender(page);
+      }
       await action(page,isPdf?'Download draft PDF':'Download personal records').click();
       await expect.poll(()=>fetched).toBe(true);
       const result=isPdf?/PDF unavailable|device data changed/i:/Could not finish saving|Download incomplete|device data changed/i;
@@ -258,6 +261,7 @@ for (const [sheet, change] of [['review','reset'], ['share','logout'], ['review'
     await page.getByText('Skip for now').click();
     await page.goto('/#invoices/new');
     await action(page,'Review & finalize').click();
+    await answerSender(page);
     if (sheet==='share') await action(page,'Share estimate').click();
     const print=action(page,sheet==='share'?'Save as PDF or print':'Print estimate');
     await expect(print).toBeEnabled();

@@ -27,7 +27,8 @@ import {clientFields, startingFields} from '../features/invoices/startingFields'
 import {snapshotFields} from '../lib/snapshotFields';
 import type {InvoicedClient} from '../features/clients/profile/ClientPage';
 import type {InvoiceListPosition} from '../features/invoices/InvoiceList';
-import type {DraftProposal} from '../features/assistant/proposal';
+import {newId, type ChatRequest} from '../features/chat/model';
+import type {DraftProposal} from '../features/chat/proposal';
 import {RouteSkeleton} from '../components/ui/Skeletons';
 
 const Home = lazy(() => import('../features/home/Home').then(m => ({default:m.Home})));
@@ -41,7 +42,7 @@ const InvoiceEditor = lazy(() => import('../features/invoices/InvoiceEditor').th
 const InvoiceList = lazy(() => import('../features/invoices/InvoiceList').then(m => ({default: m.InvoiceList})));
 const SearchDialog = lazy(() => import('../features/search/SearchDialog').then(m => ({default: m.SearchDialog})));
 
-const AssistantDialog = lazy(() => import('../features/assistant/AssistantDialog').then(m => ({default: m.AssistantDialog})));
+const ChatSheet = lazy(() => import('../features/chat/ChatSheet').then(m => ({default: m.ChatSheet})));
 
 const Automation = lazy(() => import('../features/automation/Automation').then(m => ({default: m.Automation})));
 const Premium = lazy(() => import('../features/premium/Premium').then(m => ({default: m.Premium})));
@@ -152,8 +153,9 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const helpAvailable = paid && !!user && !demoActive && capabilities?.ai_assistant === true;
   const [searchOpen, setSearchOpen] = useState(false);
   const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
-  const [prompt, setPrompt] = useState<string | null>(null);
-  const [designRequest, setDesignRequest] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  /** Kept after the sheet closes: once used, the sheet stays mounted so its answers can finish. */
+  const [chatRequest, setChatRequest] = useState<ChatRequest | null>(null);
   const [pending, setPending] = useState<Draft | 'blank' | null>(null);
   useKeyboardInset();
   const starting = !hash && !user && (state.status === 'loading' || !identityResolved);
@@ -196,7 +198,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [publicPage, playing, starting]);
-  const sellerName = data?.workspace_name ?? (draftSender || 'Your business');
+  const sellerName = data?.workspace_name ?? draftSender;
   const clientNames = data?.clients.map(c => c.name) ?? [];
 
   function switchWorkspace(next: WorkspaceChoice) {
@@ -225,7 +227,6 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     startDraft({...base, snapshot: snapshotFields(clientFields(fields, client))});
   }
   function fromProposal(p: DraftProposal) {
-    setPrompt(null);
     const base = blankDraft(prefs.homeCurrency, prefs.paymentTermsDays);
     startDraft({...base, clientName: p.client, lines: [{id: 0, description: p.description, quantity: p.quantity, unit: p.unit, unit_price: p.unitPrice, discount_percent: '0', tax_percent: '0'}]});
   }
@@ -242,16 +243,16 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     : {title: 'Vayad', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
 
   const canDesign = capabilities?.ai_designs_configured === true;
-  function openDesigner(description: string) {
-    setPrompt(null);
-    setDesignRequest(description);
-    open({view: 'templates'});
+  function openChat(request: ChatRequest) {
+    setChatRequest(request);
+    setChatOpen(true);
   }
+  const designInChat = () => openChat({id: newId(), kind: 'design'});
 
   function quick(action: QuickAction) {
     if (action === 'invoice') startDraft('blank');
     else if (action === 'templates') open({view: 'templates'});
-    else if (action === 'design') openDesigner('');
+    else if (action === 'design') designInChat();
     else if (demoActive || user) open({view: 'clients'});
     else setAccount('signin');
   }
@@ -279,7 +280,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     // Owner direction (14 December): the 30-template catalog is retired from the app. Templates shows the
     // free standard invoice and every premium design; only a plan that includes them can apply one.
     case 'templates': view = <DesignGallery onSetup={() => open({view: 'welcome'})} onNewInvoice={() => startDraft('blank')}
-      onUnlock={() => open({view: 'premium'})} request={designRequest} setRequest={setDesignRequest}/>; break;
+      onUnlock={() => open({view: 'premium'})} onDesign={canDesign ? designInChat : null}/>; break;
     case 'clients': view = <Clients onInvoiceClient={name => invoiceClient({name})} demoActive={demoActive} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
     case 'client': view = demoActive ? <ClientDetail demoActive onInvoiceClient={name => invoiceClient({name})} id={route.id} onOpen={open}/>
       : user && privateStorageConfigured ? <ClientPage key={user.id + route.id} owner={user.id} id={route.id} onInvoiceClient={invoiceClient} onOpen={open}/>
@@ -309,18 +310,20 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     {/* Kept mounted while hidden so text typed in the composer survives a visit to Settings. */}
     <div className="bottom" ref={setBottomBar} hidden={fullScreen} inert={fullScreen}>
       <EdgeBlur/>
-      {paid && <Composer demoActive={demoActive} canDesign={canDesign} onSubmit={setPrompt} onQuick={quick}/>}
+      {paid && <Composer demoActive={demoActive} canDesign={canDesign} onSubmit={text => openChat({id: newId(), kind: 'message', text})} onQuick={quick}/>}
       <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
     </div>
 
-    <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setAccount('closed'); setPrompt(null); }}>
+    <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setAccount('closed'); setChatOpen(false); }}>
     <Suspense fallback={<div role="status" className="dialog-wait">Opening…</div>}>
     {searchOpen && <SearchDialog open dirty={dirty} onNewInvoice={() => startDraft('blank')} onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>}
     {account !== 'closed' && <AccountDialog onOpen={open} key={account === 'signin' ? 'signin' : 'switch'} open startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
       user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={switchWorkspace}/>}
-    {paid && prompt !== null && <AssistantDialog prompt={prompt} onClose={() => setPrompt(null)} currency={prefs.homeCurrency} knownClients={clientNames} onApprove={fromProposal}
-      allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} liveOwner={helpAvailable ? user.id : null} onDesign={canDesign ? openDesigner : null}
-      onNavigate={target => { setPrompt(null); open(target === 'automation' ? {view: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates']); }}/> }
+    {chatRequest && (paid || canDesign) && <ChatSheet key={draftOwner} owner={draftOwner} open={chatOpen} request={chatRequest} onClose={() => setChatOpen(false)}
+      currency={prefs.homeCurrency} knownClients={clientNames} canDesign={canDesign} backgrounds={capabilities?.ai_backgrounds_configured === true}
+      liveOwner={helpAvailable ? user.id : null} allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} onInvoice={() => startDraft('blank')}
+      actions={{onDraft: fromProposal, onSetup: () => open({view: 'welcome'}), onUnlock: () => open({view: 'premium'}),
+        onNavigate: target => open(target === 'automation' ? {view: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates'])}}/>}
     </Suspense>
     </LoadBoundary>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"

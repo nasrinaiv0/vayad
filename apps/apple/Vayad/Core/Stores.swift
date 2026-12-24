@@ -71,6 +71,11 @@ final class DraftStore {
         }
     }
     var senderName = "" { didSet { invalidateExport() } }
+    var logo: InvoiceLogo? { didSet { invalidateExport() } }
+    /// Chats live and end with this account's draft.
+    let chats = ChatStore()
+    /// Every invoice carries a logo, or the business's or person's name when there is none.
+    var hasMark: Bool { logo != nil || !senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private(set) var exportPermit: DraftExportPermit
     private var ended = false
     var clientName = "" { didSet { changed() } }

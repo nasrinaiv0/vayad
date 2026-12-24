@@ -1,5 +1,5 @@
-import type {FormEvent, ReactNode} from 'react';
-import {ArrowDown, Building, Check, ImagePlus, Plus, Trash, UserRound} from 'lucide-react';
+import {useState, type FormEvent, type ReactNode} from 'react';
+import {ArrowDown, Building, Check, ImagePlus, Plus, Trash, Type, UserRound} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
 import {BUSINESS_TYPES, CATEGORIES, type BusinessProfile, type UseType} from '../../lib/profile';
 
@@ -31,19 +31,23 @@ export function UseStep({use, onChoose}: {use: UseType | null; onChoose: (use: U
   </>;
 }
 
+/** Every invoice carries a mark (owner direction): the person's logo, or their name when they have none. */
 export function IdentityStep({profile, set, logoUrl, message, onLogo, onRemoveLogo, onNext}: {
   profile: BusinessProfile; set: Set; logoUrl: string | null; message: string; onLogo: (file: File | undefined) => void; onRemoveLogo: () => void; onNext: () => void;
 }) {
   const business = profile.use === 'business';
+  const [named, setNamed] = useState(!profile.logo && profile.name.trim() !== '');
+  const [missing, setMissing] = useState(false);
+  const marked = profile.logo !== '' || named;
   return <>
-    <StepHeading title={business ? 'Your business' : 'Your details'} lead="This is how your name will appear on invoices."/>
-    <Form onNext={onNext}>
-      {business && <div className="logo-field">
-        {logoUrl ? <img src={logoUrl} alt="Business logo"/> : <span className="logo-empty" aria-hidden="true"><Icon as={ImagePlus} size={24}/></span>}
+    <StepHeading title={business ? 'Your business' : 'Your details'} lead="Your logo or name tops every invoice."/>
+    <Form onNext={() => { if (marked) onNext(); else setMissing(true); }}>
+      <div className="logo-field">
+        {logoUrl ? <img src={logoUrl} alt={business ? 'Business logo' : 'Your logo'}/> : <span className="logo-empty" aria-hidden="true"><Icon as={named ? Type : ImagePlus} size={24}/></span>}
         <label className="button secondary">{profile.logo ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/png" className="visually-hidden" onChange={e => onLogo(e.target.files?.[0])}/></label>
         {profile.logo ? <button type="button" className="icon-button" aria-label="Remove logo" onClick={onRemoveLogo}><Icon as={Trash} size={18}/></button>
-          : <small className="logo-hint">PNG, up to 2 MB</small>}
-      </div>}
+          : <button type="button" className="button secondary" aria-pressed={named} onClick={() => { setNamed(!named); setMissing(false); }}>{named && <Icon as={Check} size={17}/>}Use name</button>}
+      </div>
       <label className="field"><span className="field-label">{business ? 'Business name' : 'Your name'}
         {!profile.name.trim() && <ArrowDown size={16} className="name-pointer" aria-hidden="true"/>}</span>
         <input required pattern=".*\S.*" maxLength={80} autoComplete={business ? 'organization' : 'name'} value={profile.name} onChange={e => set('name', e.target.value)}/></label>
@@ -51,7 +55,7 @@ export function IdentityStep({profile, set, logoUrl, message, onLogo, onRemoveLo
         <label className="field"><span className="field-label">Business type</span><select value={profile.businessType} onChange={e => set('businessType', e.target.value)}><option value="">Choose…</option>{BUSINESS_TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
         <label className="field"><span className="field-label">Category</span><select value={profile.category} onChange={e => set('category', e.target.value as BusinessProfile['category'])}>{CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
       </div>}
-      {message && <p role="alert" className="field-error">{message}</p>}
+      {(message || (missing && !marked)) && <p role="alert" className="field-error">{message || 'Upload your logo, or choose Use name.'}</p>}
     </Form>
   </>;
 }
