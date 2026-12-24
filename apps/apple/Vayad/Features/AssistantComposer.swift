@@ -41,7 +41,7 @@ struct MessageBar<Accessory: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             TextField(prompt, text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
-                .lineLimit(expanded ? 1...6 : 1...1)
+                .lineLimit(1...6)
                 .focused($focused)
                 .accessibilityLabel("Message")
             if expanded {

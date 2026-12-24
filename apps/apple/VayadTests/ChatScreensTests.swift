@@ -53,8 +53,13 @@ import XCTest
         try await Task.sleep(for: .seconds(1))
         XCTAssertEqual(field.text, "Create an invoice\nfor River Lane")
         XCTAssertTrue(draft.chats.history.isEmpty, "Only the Send button sends")
-        XCTAssertGreaterThan(field.bounds.height, oneLine, "The field grows with its text")
         save(window, "typing")
+        // SwiftUI may replace the field while it takes focus, so measure the one on screen now.
+        let grown = try XCTUnwrap(messageField(in: window))
+        XCTAssertGreaterThan(grown.bounds.height, oneLine, """
+            The field grows with its text (same field: \(grown === field), content: \(grown.contentSize.height), \
+            line limit: \(grown.textContainer.maximumNumberOfLines), scrolls: \(grown.isScrollEnabled))
+            """)
 
         field.resignFirstResponder()
         draft.chats.send("Create an invoice\nfor River Lane")

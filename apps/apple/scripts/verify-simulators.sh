@@ -15,10 +15,19 @@ for family in "${families[@]}"; do
   bundle="build/$target/Build/Products/Debug-iphonesimulator/Vayad.app"
   echo "$family simulator $udid" | tee -a build/toolchain.txt
   python3 scripts/boot_simulator.py "$udid"
+  tested=0
   xcodebuild test -project Vayad.xcodeproj -scheme VayadSimulator \
     -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
     -derivedDataPath "build/$target" -resultBundlePath "build/$target.xcresult" \
-    CODE_SIGNING_ALLOWED=NO
+    CODE_SIGNING_ALLOWED=NO || tested=$?
+  if [[ $tested -ne 0 ]]; then
+    # Keep the named pictures of a failed run, then stop with its result.
+    if [[ "${VAYAD_CAPTURE_WELCOME:-}" == "1" ]]; then
+      xcrun xcresulttool export attachments --path "build/$target.xcresult" --output-path "build/$target-reader-attachments" \
+        && python3 scripts/reader_screens.py "build/$target-reader-attachments" "$target" || true
+    fi
+    exit "$tested"
+  fi
   plutil -lint "$bundle/PrivacyInfo.xcprivacy"
   cmp "$bundle/documents.json" ../../contracts/policies/documents.json
   cmp "$bundle/catalog.json" ../../contracts/markets/catalog.json
