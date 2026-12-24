@@ -9,7 +9,7 @@ from pathlib import Path
 # The test that takes each picture. Anything else stays on the runner.
 SCREENS = {
     "ReaderTests/testPublicDocumentsAndReturnToApp": ("privacy", "help"),
-    "ChatScreensTests/testChatSheetScreens": ("chat-empty", "chat-typing", "chat-talk", "chat-dark"),
+    "ChatScreensTests/testChatSheetScreens": ("chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark"),
 }
 
 

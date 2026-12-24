@@ -30,15 +30,28 @@ import XCTest
         return nil
     }
 
+    private func show(_ view: some View) throws -> UIWindow {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: view.fontDesign(.rounded))
+        window.overrideUserInterfaceStyle = .light
+        window.makeKeyAndVisible()
+        return window
+    }
+
     func testChatSheetScreens() async throws {
         let draft = DraftStore(grant: .init(access_token: "test", expiresAt: Date().addingTimeInterval(300),
                                             user: .init(id: UUID(), email: nil, factors: nil)))
         defer { draft.cancel() }
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: Host().environment(draft).fontDesign(.rounded))
-        window.overrideUserInterfaceStyle = .light
-        window.makeKeyAndVisible()
+        // The bar that sits above the tabs.
+        let home = try show(Color(.systemGroupedBackground).ignoresSafeArea().safeAreaInset(edge: .bottom) {
+            AssistantComposer(onSend: { _ in }, onNewInvoice: {}, onTemplates: {})
+        })
+        try await Task.sleep(for: .seconds(1))
+        save(home, "bar")
+        home.isHidden = true
+
+        let window = try show(Host().environment(draft))
         defer { window.isHidden = true }
         try await Task.sleep(for: .seconds(2))
         save(window, "empty")
@@ -61,7 +74,9 @@ import XCTest
             line limit: \(grown.textContainer.maximumNumberOfLines), scrolls: \(grown.isScrollEnabled))
             """)
 
-        field.resignFirstResponder()
+        for _ in 0..<60 where grown.hasText { grown.deleteBackward() }
+        XCTAssertFalse(grown.hasText)
+        grown.resignFirstResponder()
         draft.chats.send("Create an invoice\nfor River Lane")
         draft.chats.send("Show me the templates")
         try await Task.sleep(for: .seconds(1))

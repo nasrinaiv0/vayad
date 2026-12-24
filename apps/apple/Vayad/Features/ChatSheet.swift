@@ -29,6 +29,7 @@ struct ChatSheet: View {
             Button("Delete chat", role: .destructive) { chats.delete(chats.current.id) }
         }
         .presentationDetents([.large])
+        .modifier(LargeSheet())
         .presentationDragIndicator(.visible)
     }
 
@@ -57,7 +58,7 @@ struct ChatSheet: View {
                 Label { Text("What are you billing for?") } icon: {
                     Image("VayadFox").resizable().scaledToFit().frame(width: 96, height: 96)
                 }
-            } description: { Text("Aries can start a draft or open your templates.") }
+            } description: { Text("Aries works offline here. It can start a draft or open your templates.") }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
@@ -80,6 +81,13 @@ struct ChatSheet: View {
     }
 }
 
+/// iPad and Mac open sheets as a small form. A page gives the conversation room.
+private struct LargeSheet: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) { content.presentationSizing(.page) } else { content }
+    }
+}
+
 private struct MessageBubble: View {
     let message: ChatMessage
     let onAction: (ChatMessage.Action) -> Void
@@ -96,7 +104,7 @@ private struct MessageBubble: View {
         }
         .foregroundStyle(mine ? Color.black : Color.primary)
         .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(mine ? AnyShapeStyle(Color("AccentColor")) : AnyShapeStyle(.background.secondary),
+        .background(mine ? AnyShapeStyle(Color("AccentColor")) : AnyShapeStyle(.fill.tertiary),
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .frame(maxWidth: 560, alignment: mine ? .trailing : .leading)
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)

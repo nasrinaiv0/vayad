@@ -1,66 +1,40 @@
 import SwiftUI
 
-/// The tab bar and toolbar already use the system appearance. Apply only
-/// one surface to the composer so its field and controls share the same glass.
+/// One quiet surface without a stroke. System glass always draws a bright rim, so the bar uses system material instead.
 private struct ComposerSurface: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    let expanded: Bool
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: expanded ? 26 : 30, style: .continuous)
-        let fallback = content.background(
-            reduceTransparency ? AnyShapeStyle(.background.secondary) : AnyShapeStyle(.regularMaterial),
-            in: shape
-        )
-        #if os(iOS) && compiler(>=6.2)
-        if #available(iOS 26.0, *), !reduceTransparency {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            fallback
-        }
-        #else
-        fallback
-        #endif
+        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        content
+            .background(.fill.tertiary, in: shape)
+            .background(reduceTransparency ? AnyShapeStyle(.background) : AnyShapeStyle(.regularMaterial), in: shape)
     }
 }
 
 /// A message field that grows with its text. Return adds a line: a vertical TextField without onSubmit
-/// never sends, so only the Send button does. On a Mac keyboard, Option-Return adds the line.
+/// never sends, so only the Send button does, and it is always in view. On a Mac keyboard, Option-Return adds the line.
 struct MessageBar<Accessory: View>: View {
     @Binding var text: String
     let prompt: LocalizedStringKey
     let onSend: (String) -> Void
     @ViewBuilder let accessory: () -> Accessory
     @State private var sent = 0
-    @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var expanded: Bool { focused || !text.isEmpty }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        HStack(alignment: .bottom, spacing: 4) {
+            accessory()
             TextField(prompt, text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
                 .lineLimit(1...6)
-                .focused($focused)
+                .padding(.vertical, 12).padding(.leading, 12)
                 .accessibilityLabel("Message")
-            if expanded {
-                HStack(spacing: 8) {
-                    accessory()
-                    Label { Text("Assistant offline").fontWeight(.medium) } icon: {
-                        Image("VayadFox").resizable().scaledToFit().frame(width: 28, height: 28)
-                    }
-                    .font(.subheadline)
-                    Spacer(minLength: 0)
-                    sendButton
-                }
-                .transition(reduceMotion ? AnyTransition.identity : .offset(y: 4).combined(with: .opacity))
-            }
+            sendButton
         }
-        .padding(.horizontal, 16).padding(.vertical, expanded ? 14 : 12)
-        .modifier(ComposerSurface(expanded: expanded))
+        .padding(4)
+        .modifier(ComposerSurface())
         .padding(.horizontal, 12).padding(.bottom, 6)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: expanded)
     }
 
     private var sendButton: some View {

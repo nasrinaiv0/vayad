@@ -254,7 +254,7 @@ class NativeReleaseTests(unittest.TestCase):
             folder = root / "attachments"
             folder.mkdir()
             captures = []
-            for name in ("privacy", "help", "chat-empty", "chat-typing", "chat-talk", "chat-dark", "debug"):
+            for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", "debug"):
                 source = folder / (name + ".png")
                 source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
                 captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
@@ -266,7 +266,7 @@ class NativeReleaseTests(unittest.TestCase):
             (folder / "manifest.json").write_text(json.dumps(manifest))
             reader.collect(folder, "iphone")
             self.assertEqual({f.name for f in root.glob("*.png")}, {
-                "iphone-privacy.png", "iphone-help.png", "iphone-chat-empty.png", "iphone-chat-typing.png",
+                "iphone-privacy.png", "iphone-help.png", "iphone-chat-bar.png", "iphone-chat-empty.png", "iphone-chat-typing.png",
                 "iphone-chat-talk.png", "iphone-chat-dark.png"})
             (folder / "manifest.json").write_text(json.dumps(manifest[:1]))
             with self.assertRaises(ValueError):
