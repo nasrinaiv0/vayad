@@ -19,7 +19,8 @@ struct EditorView: View {
         @Bindable var draft = draft
         Form {
             Section("From") {
-                TextField("Your name", text:$draft.senderName)
+                LogoPicker(logo:$draft.logo)
+                TextField("Business name or your name", text:$draft.senderName)
             }
             Section("Bill to") {
                 if !account.premium && !account.contacts.isEmpty {
@@ -76,7 +77,11 @@ struct EditorView: View {
                 } else if case .ready = draft.totals {
                     Button(preparing ? "Preparing PDF…" : "Download draft PDF", systemImage:"arrow.down.doc.fill") {
                         pending = draft.exportPermit
-                    }.buttonStyle(VayadActionStyle(primary:true))
+                    }.buttonStyle(VayadActionStyle(primary:true)).disabled(!draft.hasMark)
+                    if !draft.hasMark {
+                        Text("Add your logo, or your business or personal name, to finish this invoice.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                     if !account.shareNotice.isEmpty { Text(account.shareNotice).foregroundStyle(.red) }
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
                     if saved {
@@ -141,7 +146,7 @@ struct EditorView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
-                if account.premium, case .ready(let totals) = draft.totals {
+                if account.premium, draft.hasMark, case .ready(let totals) = draft.totals {
                     ShareLink(item:EstimateShare(text:estimate(totals), permit:draft.exportPermit,
                                                  confirm: { [account] in try await account.confirmShare() }),
                               preview:SharePreview("Vayad draft estimate")) { Label("Share estimate", systemImage: "square.and.arrow.up") }
@@ -152,6 +157,7 @@ struct EditorView: View {
 
     private func estimate(_ totals: InvoiceTotals) -> String {
         var lines = ["Vayad draft estimate"]
+        if !draft.senderName.isEmpty { lines.append("From: \(draft.senderName)") }
         if !draft.clientName.isEmpty { lines.append("Bill to: \(draft.clientName)") }
         for (index, pair) in zip(draft.lines, totals.lines).enumerated() {
             let (line, amounts) = pair

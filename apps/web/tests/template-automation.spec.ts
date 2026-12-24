@@ -1,6 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import type {components} from '../src/schema';
-import {completeEmailSignIn, editLine, setDetails} from './helpers';
+import {answerSender, completeEmailSignIn, editLine, setDetails} from './helpers';
 
 type Content = components['schemas']['DraftContent'];
 const owner = '11111111-1111-4111-8111-111111111111';
@@ -96,6 +96,7 @@ test('any draft reaches the timing preview and the exact saved recurring source'
   expect(writes).toEqual([]);
 
   await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await answerSender(page);
   const review = page.getByRole('dialog', {name: 'Review draft'});
   await review.getByRole('button', {name: 'Save private draft'}).click();
   await expect(page.getByRole('status').filter({hasText: 'Draft saved to your workspace'})).toBeVisible();

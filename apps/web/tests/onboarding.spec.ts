@@ -156,6 +156,7 @@ test('guests can set up a personal profile and design from Settings', async ({pa
   await page.getByRole('radio', {name: /For personal use/}).click();
   await continueSteps(page);
   await page.getByLabel('Your name').fill('Mara Santos');
+  await page.getByRole('button', {name: 'Use name'}).click();
   await continueSteps(page, 3); // your details, contact, payment (personal skips finishing touches)
   await expect(page.getByText('Sign in to keep clients across devices.')).toBeVisible();
   await page.getByRole('button', {name: 'Choose later'}).click();
@@ -174,6 +175,7 @@ test('every design keeps the invoice title clear of its header band', async ({pa
   await page.getByRole('radio', {name: /For a business/}).click();
   await continueSteps(page);
   await page.getByLabel('Business name').fill('Altavera Consulting Group');
+  await page.getByRole('button', {name: 'Use name'}).click();
   await continueSteps(page, 4); // identity, contact, finishing touches, payment
   await page.getByRole('button', {name: 'Choose later'}).click();
   const seen = new Set<string>();

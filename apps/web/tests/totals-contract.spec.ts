@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {prepare} from './sessionFixture';
-import {setDetails} from './helpers';
+import {answerSender, setDetails} from './helpers';
 import {referenceTotals} from './referenceTotals';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
@@ -59,6 +59,7 @@ test('a four-place price and fixed discount reach the API intact and excess prec
   await expect(line.locator('.line-total-row')).toContainText('23,456,789.1233');
   await line.getByRole('button',{name:'Done'}).click();
   await page.getByRole('button',{name:'Review & finalize'}).click();
+  await answerSender(page);
   await expect(page.getByText(/require unit prices below/)).toBeVisible();
   await expect(page.getByRole('button',{name:'Download draft PDF'})).toHaveCount(0);
   await page.keyboard.press('Escape');

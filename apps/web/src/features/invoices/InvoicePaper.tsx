@@ -62,7 +62,7 @@ export function InvoicePaper(props: PaperProps) {
     </div>
     <div className="paper-parties">
       <div>{props.draft && props.logo && <img className="draft-brand-logo" src={props.logo} alt=""/>}
-        <small>FROM</small><strong>{props.seller}</strong><PaperContact party={props.fields?.sender}/></div>
+        <small>FROM</small><strong className={props.logo ? undefined : 'paper-wordmark'}>{props.seller || 'Your business'}</strong><PaperContact party={props.fields?.sender}/></div>
       <div><small>BILL TO</small><strong>{props.client || 'Client not set'}</strong><PaperContact party={props.fields?.customer}/></div>
     </div>
     {(props.issueDate || props.dueDate) && <div className="paper-dates">

@@ -47,10 +47,12 @@ const FOOTER_BAND: Record<TemplateSpec['footer'], string> = {
 
 /** Centred layouts (crest, frame) frame the brand from both sides; side-logo layouts keep the left
  * and centre clear so ornaments never cross the business name. */
-function TopOrnament({spec, metal}: {spec: TemplateSpec; metal: string}) {
+function TopOrnament({spec, metal, wordmark}: {spec: TemplateSpec; metal: string; wordmark: boolean}) {
   const p = spec.palette;
   const centred = spec.layout === 'crest' || spec.layout === 'frame';
   const banded = spec.header !== 'none';
+  // The logo tile covers the fan's foot. A name alone would run through it, so the fan shrinks to a crown above.
+  const share = wordmark ? 0.4 : 1;
   switch (spec.ornament) {
     case 'ribbon': return <>
       <path d="M0 0H96C70 18 38 30 0 36Z" fill={p.secondary} opacity=".55"/>
@@ -59,8 +61,8 @@ function TopOrnament({spec, metal}: {spec: TemplateSpec; metal: string}) {
       <path d="M150 0H210V10C190 6 168 3 150 0Z" fill={p.secondary} opacity=".7"/>
     </>;
     case 'deco': return <g fill="none" stroke={metal} strokeWidth=".6">
-      {centred && [0, 1, 2, 3, 4, 5, 6].map(i => <path key={i} d={`M105 0L${78 + i * 9} 22`}/>)}
-      {centred && <path d="M86 22Q105 34 124 22" strokeWidth=".9"/>}
+      {centred && [0, 1, 2, 3, 4, 5, 6].map(i => <path key={i} d={`M105 0L${105 + (i * 9 - 27) * share} ${22 * share}`} strokeWidth={wordmark ? 0.4 : 0.6}/>)}
+      {centred && <path d={`M${105 - 19 * share} ${22 * share}Q105 ${34 * share} ${105 + 19 * share} ${22 * share}`} strokeWidth={wordmark ? 0.5 : 0.9}/>}
       <path d={centred ? 'M8 8H40M8 8V32M12 12H36M12 12V28M170 8H202M202 8V32M174 12H198M198 12V28' : 'M170 8H202M202 8V32M174 12H198M198 12V28'}/>
       {!centred && <path d="M178 0L202 24M188 0L202 14" strokeWidth=".4"/>}
     </g>;
@@ -125,7 +127,9 @@ function MetalGradient({id, palette}: {id: string; palette: Palette}) {
 }
 
 /** Long business names print smaller, as they do in the server PDF. */
-const nameSize = (name: string) => name.length > 48 ? '2.8cqi' : name.length > 24 ? '3.4cqi' : '4cqi';
+const nameSize = (name: string, wordmark: boolean) => wordmark
+  ? name.length > 48 ? '3.4cqi' : name.length > 24 ? '4.4cqi' : '5.6cqi'
+  : name.length > 48 ? '2.8cqi' : name.length > 24 ? '3.4cqi' : '4cqi';
 
 /* ---- Page ----------------------------------------------------------------------------------------- */
 
@@ -152,7 +156,7 @@ export function PremiumInvoice({design, content, label, background = null}: {des
     '--pi-on-secondary': onColour(p.secondary, p), '--pi-display': DISPLAY[design.typography.display],
     '--pi-label-case': design.typography.labels === 'upper' ? 'uppercase' : 'none',
     '--pi-tracking': design.typography.tracking === 'wide' ? '0.16em' : '0.04em',
-    '--pi-head-ink': banded ? onBand : p.ink, '--pi-name': nameSize(s.name),
+    '--pi-head-ink': banded ? onBand : p.ink, '--pi-name': nameSize(s.name, !s.logo),
   } as CSSProperties;
   const classes = ['pi', `pi-${design.layout}`, `pi-table-${design.table}`, `pi-totals-${design.totals}`, `pi-footer-${design.footer}`, banded ? 'pi-banded' : 'pi-plain',
     ...(banded && design.ornament === 'ribbon' ? ['pi-under-ribbon'] : [])];
@@ -163,7 +167,7 @@ export function PremiumInvoice({design, content, label, background = null}: {des
       <defs><MetalGradient id={`m${ids}`} palette={p}/></defs>
       {banded && <path d={headerBand(design)} fill={p.primary}/>}
       {design.layout === 'frame' && <rect x="5" y="5" width="200" height="200" fill="none" stroke={metal} strokeWidth=".8"/>}
-      <TopOrnament spec={design} metal={metal}/>
+      <TopOrnament spec={design} metal={metal} wordmark={!s.logo}/>
       <Shapes shapes={shapes} zone="header" palette={p} metal={metal} box={[0, 0, 210, 64]}/>
       <Shapes shapes={shapes} zone="corner_tl" palette={p} metal={metal} box={[0, 0, 60, 60]}/>
     </svg>
@@ -182,8 +186,9 @@ export function PremiumInvoice({design, content, label, background = null}: {des
 
     <div className="pi-body">
       <header className="pi-head">
-        {s.logo ? <img className="pi-logo" src={s.logo} alt=""/> : <span className="pi-logo pi-monogram" aria-hidden="true">{(s.name.trim()[0] ?? 'V').toUpperCase()}</span>}
-        <div className="pi-brand"><strong>{s.name || 'Your business'}</strong>{s.tagline && <small>{s.tagline}</small>}</div>
+        {s.logo && <img className="pi-logo" src={s.logo} alt=""/>}
+        {/* Without a logo the name is the mark, so it prints larger (owner direction). */}
+        <div className={'pi-brand' + (s.logo ? '' : ' pi-wordmark')}><strong>{s.name || 'Your business'}</strong>{s.tagline && <small>{s.tagline}</small>}</div>
       </header>
 
       <section className="pi-title">

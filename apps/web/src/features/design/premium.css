@@ -26,7 +26,6 @@
   flex: none; width: 11cqi; height: 11cqi; object-fit: contain; padding: .8cqi; border-radius: 1.4cqi;
   background: var(--pi-paper); box-shadow: 0 0 0 .28cqi var(--pi-metal), 0 .6cqi 1.6cqi rgba(0, 0, 0, .18);
 }
-.pi-monogram { display: grid; place-items: center; font-family: var(--pi-display); font-size: 5.4cqi; font-weight: 600; color: var(--pi-primary); }
 .pi-brand strong {
   display: block; font-family: var(--pi-display); font-size: var(--pi-name, 4cqi); font-weight: 600; line-height: 1.08;
   letter-spacing: var(--pi-tracking); text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance;

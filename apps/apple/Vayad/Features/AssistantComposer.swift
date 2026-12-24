@@ -24,14 +24,14 @@ private struct ComposerSurface: ViewModifier {
     }
 }
 
-/// Native composer pinned above the tab bar. It grows as you type (vertical TextField) and
-/// reveals a toolbar row when focused. The assistant is offline and rule-based: it only
-/// proposes drafts for review; nothing is issued or sent automatically.
-struct AssistantComposer: View {
-    var onNewInvoice: () -> Void
-    var onTemplates: () -> Void
-    @State private var text = ""
-    @State private var reply: String?
+/// A message field that grows with its text. Return adds a line: a vertical TextField without onSubmit
+/// never sends, so only the Send button does. On a Mac keyboard, Option-Return adds the line.
+struct MessageBar<Accessory: View>: View {
+    @Binding var text: String
+    let prompt: LocalizedStringKey
+    let onSend: (String) -> Void
+    @ViewBuilder let accessory: () -> Accessory
+    @State private var sent = 0
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -39,15 +39,14 @@ struct AssistantComposer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("Ask AI or create an invoice…", text: $text, axis: .vertical)
-                .lineLimit(expanded ? 1...5 : 1...1)
+            TextField(prompt, text: $text, axis: .vertical)
+                .textFieldStyle(.plain)
+                .lineLimit(expanded ? 1...6 : 1...1)
                 .focused($focused)
-                .submitLabel(.send)
-                .onSubmit(send)
-                .accessibilityLabel("Ask AI or create an invoice")
+                .accessibilityLabel("Message")
             if expanded {
                 HStack(spacing: 8) {
-                    createMenu
+                    accessory()
                     Label { Text("Assistant offline").fontWeight(.medium) } icon: {
                         Image("VayadFox").resizable().scaledToFit().frame(width: 28, height: 28)
                     }
@@ -62,26 +61,16 @@ struct AssistantComposer: View {
         .modifier(ComposerSurface(expanded: expanded))
         .padding(.horizontal, 12).padding(.bottom, 6)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: expanded)
-        .alert("Assistant", isPresented: Binding(get: { reply != nil }, set: { if !$0 { reply = nil } })) {
-            Button("New invoice") { onNewInvoice() }
-            Button("OK", role: .cancel) {}
-        } message: { Text(reply ?? "") }
-    }
-
-    private var createMenu: some View {
-        Menu {
-            Button("New invoice", systemImage: "doc.badge.plus", action: onNewInvoice)
-            Button("Browse templates", systemImage: "square.stack", action: onTemplates)
-        } label: {
-            Image(systemName: "plus").font(.title3.weight(.medium))
-                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-        }
-        .accessibilityLabel("Create")
     }
 
     private var sendButton: some View {
         let inactive = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return Button(action: send) {
+        return Button {
+            let message = text
+            text = ""
+            sent += 1
+            onSend(message)
+        } label: {
             Image(systemName: "paperplane.fill").font(.body.weight(.medium))
                 .padding(7)
                 .frame(minWidth: 34, minHeight: 34)
@@ -94,16 +83,27 @@ struct AssistantComposer: View {
         .buttonStyle(.plain)
         .disabled(inactive)
         .accessibilityLabel("Send")
-        .sensoryFeedback(.impact(weight: .light), trigger: reply)
+        .sensoryFeedback(.impact(weight: .light), trigger: sent)
     }
+}
 
-    private func send() {
-        let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty else { return }
-        text = ""
-        focused = false
-        reply = prompt.localizedCaseInsensitiveContains("invoice")
-            ? "I can start a draft for you to review. Totals are calculated by the Vayad service."
-            : "I can't answer that offline yet. Try \u{201C}Create an invoice\u{201D}."
+/// The message bar above the tab bar. Sending opens the conversation in its own sheet.
+struct AssistantComposer: View {
+    var onSend: (String) -> Void
+    var onNewInvoice: () -> Void
+    var onTemplates: () -> Void
+    @State private var text = ""
+
+    var body: some View {
+        MessageBar(text: $text, prompt: "Ask AI or create an invoice…", onSend: onSend) {
+            Menu {
+                Button("New invoice", systemImage: "doc.badge.plus", action: onNewInvoice)
+                Button("Browse templates", systemImage: "square.stack", action: onTemplates)
+            } label: {
+                Image(systemName: "plus").font(.title3.weight(.medium))
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Create")
+        }
     }
 }

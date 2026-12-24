@@ -14,7 +14,7 @@ export function DraftSender() {
     }}>
       <label className="field"><span className="field-label">Draft sender name</span>
         <input value={value} maxLength={80} onChange={event => {setValue(event.target.value); setMessage('');}} placeholder="Your business"/></label>
-      <p className="fine-print">Leave blank to show “Your business”.</p>
+      <p className="fine-print">Printed at the top of your invoices when there is no logo.</p>
       <div><button type="submit" className="button primary">Save sender name</button></div>
       <p className="field-hint" role="status">{message}</p>
     </form>

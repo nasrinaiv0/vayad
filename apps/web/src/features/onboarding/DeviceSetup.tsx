@@ -41,7 +41,7 @@ export function DeviceSetup({onClose, onStart}:{onClose:()=>void;onStart:()=>voi
     <FoxChase key={step==='ready'?'fox-ready':'fox-setup'} moment="setup"/>
     <form id="quick-setup" key={step} className="ob-stage" onSubmit={event=>{event.preventDefault();advance();}}>
       {step==='sender' && <>
-        <StepHeading title="Who’s invoicing?" lead="This name appears on your standard invoice."/>
+        <StepHeading title="Who’s invoicing?" lead="Your name or business name tops every invoice."/>
         <label className="field"><span className="field-label">Your name</span>
           <input autoComplete="name" value={name} onChange={e=>setName(e.target.value)} required pattern=".*\S.*" maxLength={80}/></label>
       </>}

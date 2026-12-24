@@ -4,6 +4,16 @@
 
 **24 December 2026 — release of #51, approved by the owner.** Includes `20261223150000`, `20261223180000`, `20261223210000` and `20261223230000` on the live database, and online draft saving through `vayad_draft_login`. Invoice email, mailboxes, follow-ups, draft deletion online and the Home summary stay off. The owner accepted the Pillow audit failure (CVE-2026-137940, no fix published) and, for the web only, the two Mac jobs that found no free runner. The iPhone job must pass before any App Store build.
 
+**24 December 2026 — chats, message bar and the invoice's mark (not live).** The owner asked for these. No database update is needed.
+
+- *Message bar.* No strokes. Enter adds a line and only **Send** sends: `components/ui/useMessageField.ts`.
+- *Chat sheet.* `features/chat/`. The menu is at the top left, history and new chat at the top right. The sheet fits above the keyboard. Chats stay on this device under `vayad.chats.<owner>` and are cleared with the other device records.
+- *Design.* **Design** opens a design chat in the same sheet. It replaces the separate designer and calls the same endpoints, with the same plan checks and picture allowance.
+- *Logo or name.* Setup asks for a logo or **Use name**, and the first review of an invoice asks for a name when there is neither. Without a logo the name prints larger and the boxed letter is gone. `PremiumInvoice.tsx`, `InvoicePaper.tsx`, `design_pdf.py` and `pdf_document.py` follow the same rule. The server still accepts a draft without a name, so older saved drafts open and print; emailing already refused one.
+- *iPhone and iPad.* `ChatSheet.swift`, `ChatStore.swift` and `LogoPicker.swift` use Apple's own sheet, menu, photo picker and glass. The logo is redrawn at 256 pixels and stays in memory with the draft. Aries is still offline there and cannot make new designs.
+- *Not done.* The Swift code has only been read, not compiled: it needs the Mac jobs. Nothing was tried on a real phone.
+- Checks: `message-bar.spec.ts`, `chat-sheet.spec.ts`, `template-designer.spec.ts`, `invoice-mark.spec.ts`, `test_design_pdf.py`, `ChatStoreTests.swift`, `InvoiceMarkTests.swift`.
+
 **22 December 2026 — owner decision.** A second reviewer is no longer required. Entries below that wait for independent review do not block a merge or release. See [AGENTS.md](../../AGENTS.md).
 
 **22 December 2026 — merges.** The owner approved merging #43, #45 and #44 in that order. #43 merged as `c5e9fd7`. Merging does not deploy: `vercel.json` keeps Git deployments off. #45 merged as `ead2519` with #44 inside it, after WebKit and the full Apple job passed. Its one failing check was the Pillow audit (CVE-2026-137940). No deployment started.

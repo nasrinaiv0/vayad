@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
+import {answerSender} from './helpers';
 import type {components} from '../src/schema';
 import {prepare} from './sessionFixture';
 
@@ -108,6 +109,7 @@ test('the design is changed from the client and new invoices start with it', asy
   await page.getByRole('button', {name: 'New invoice', exact: true}).click();
   await expect(page.getByRole('button', {name: /^Invoice details: bill to Amihan Studio/})).toBeVisible();
   await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await answerSender(page);
   await expect(page.getByRole('dialog', {name: 'Review draft'}).locator('.pi')).toBeVisible();
   await expect(page.getByRole('dialog', {name: 'Review draft'}).locator('.pi')).toContainText('Amihan Studio');
 });
@@ -145,7 +147,10 @@ test('the whole estimate and its buttons fit one phone screen, and saving sets t
   await page.getByRole('button', {name: 'New invoice', exact: true}).click();
   for (const height of [844, 667]) {
     await page.setViewportSize({width: height === 667 ? 375 : 390, height});
-    if (height === 844) await page.getByRole('button', {name: 'Review & finalize'}).click();
+    if (height === 844) {
+      await page.getByRole('button', {name: 'Review & finalize'}).click();
+      await answerSender(page);
+    }
     const review = page.getByRole('dialog', {name: 'Review draft'});
     await expect(review.locator('.pi')).toBeVisible();
     await expect.poll(() => review.evaluate(el => el.scrollHeight - el.clientHeight), 'nothing to scroll').toBeLessThanOrEqual(1);

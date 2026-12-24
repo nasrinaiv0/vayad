@@ -1,4 +1,4 @@
-import {completeEmailSignIn} from './helpers';
+import {answerSender, completeEmailSignIn} from './helpers';
 import {test, expect} from '@playwright/test';
 
 test('private workspace sign-in and draft save use the signed-in identity',async({page})=>{
@@ -62,6 +62,7 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   await page.goto('/#invoices/new');
   await page.clock.runFor(2000);
   await page.getByRole('button',{name:'Review & finalize'}).click();
+  await answerSender(page);
   await page.getByRole('button',{name:'Save private draft'}).click();
   await expect(page.getByRole('status').filter({hasText:'Saved to your workspace'})).toBeVisible();
   expect(stored).toBe(true);

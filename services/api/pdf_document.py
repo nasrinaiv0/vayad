@@ -63,6 +63,8 @@ class PdfDocument:
     totals: list[tuple[str, str]]
     sections: list[tuple[str, str]]
     logo_png: str | None = None
+    mark: str = ""
+    """The sender's name, printed large when there is no logo."""
     embedded_typeface: bool = False
 
 
@@ -164,6 +166,9 @@ def _render_document(document: PdfDocument, glyphs: frozenset[int] | None, repea
         logo = Image(BytesIO(b64decode(document.logo_png[len(PNG_PREFIX):], validate=True)),
                      width=84, height=44, kind="bound", hAlign="LEFT")
         story.extend([logo, Spacer(1, 12)])
+    elif document.mark:
+        story.extend([paragraph(document.mark, ParagraphStyle("mark", parent=heading, fontName=strong, fontSize=18, leading=22)),
+                      Spacer(1, 12)])
     story.extend([paragraph("INVOICE / DRAFT", heading),
                   paragraph("PROVISIONAL | NOT A TAX INVOICE", small), Spacer(1, 18)])
     parties = [[paragraph("FROM", small), paragraph("BILL TO", small)],

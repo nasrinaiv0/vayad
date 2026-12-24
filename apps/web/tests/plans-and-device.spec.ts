@@ -1,5 +1,6 @@
 import {prepare,identity} from './sessionFixture';
 import {expect, test} from '@playwright/test';
+import {answerSender} from './helpers';
 import AxeBuilder from '@axe-core/playwright';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
@@ -79,6 +80,7 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await expect(page.getByText('Local contact').first()).toBeVisible();
   await expect(page.getByText(/Schedule an email|Schedule a follow-up/)).toHaveCount(0);
   await page.getByRole('button',{name:'Review & finalize'}).click();
+  await answerSender(page);
   const review=page.getByRole('dialog',{name:'Review draft'});
   await expect(review.getByRole('button',{name:'Download draft PDF'})).toBeVisible();
   await expect(review.getByRole('button',{name:/Share|Print|Save private/})).toHaveCount(0);
@@ -342,6 +344,7 @@ test('a Free web download celebrates the handoff without claiming that the file 
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
   await page.getByRole('button',{name:'Review & finalize'}).click();
+  await answerSender(page);
   const review=page.getByRole('dialog',{name:'Review draft'});
   const download=page.waitForEvent('download');
   await review.getByRole('button',{name:'Download draft PDF'}).click();
@@ -372,6 +375,7 @@ test('a Free Android download requires an explicit file selection, including aft
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
   await page.getByRole('button',{name:'Review & finalize'}).click();
+  await answerSender(page);
   const download=page.getByRole('button',{name:'Download draft PDF'});
   await expect(download).toBeVisible();
   await download.click();
@@ -400,6 +404,7 @@ test('logging out while the file picker is open cancels access to the previous d
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
   await page.getByRole('button',{name:'Review & finalize'}).click();
+  await answerSender(page);
   await page.getByRole('button',{name:'Download draft PDF'}).click();
   await page.waitForFunction(()=> 'selectFile' in window);
   const other=await page.context().newPage();

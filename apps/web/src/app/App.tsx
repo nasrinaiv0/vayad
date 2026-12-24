@@ -198,7 +198,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [publicPage, playing, starting]);
-  const sellerName = data?.workspace_name ?? (draftSender || 'Your business');
+  const sellerName = data?.workspace_name ?? draftSender;
   const clientNames = data?.clients.map(c => c.name) ?? [];
 
   function switchWorkspace(next: WorkspaceChoice) {

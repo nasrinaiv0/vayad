@@ -1,5 +1,6 @@
 """Premium designs printed on the server: same draft, exact totals, whole pages."""
 import json
+from base64 import b64encode
 from collections.abc import Iterator
 from io import BytesIO
 from math import hypot
@@ -165,3 +166,25 @@ def test_a_centred_tagline_never_runs_off_an_angled_header(ornament: str) -> Non
     picture = page.render(scale=2).to_pil().convert("RGB")
     ground = picture.getpixel((round(right * 2) + 3, round((page.get_height() - bottom) * 2)))
     assert sum(ground) < 380, f"the last letter ends on {ground}"
+
+
+@pytest.mark.parametrize("key", list(BUILT_IN))
+def test_without_a_logo_the_name_is_the_mark(key: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    drawn: list[tuple[str, float]] = []
+    run = design_pdf.Type.run
+
+    def record(self: design_pdf.Type, text: str, preferred: str, size: float, tracking: float = 0) -> design_pdf.Run:
+        drawn.append((text, size))
+        return run(self, text, preferred, size, tracking)
+    monkeypatch.setattr(design_pdf.Type, "run", record)
+
+    def name_size(logo: str | None) -> float:
+        drawn.clear()
+        presentation = {"sender_label": "River Lane", "tagline": "", "logo_png": logo, "design": BUILT_IN[key].model_dump(mode="json")}
+        assert pages(design_pdf.render_design(content(BUILT_IN[key], seller="River Lane", presentation=presentation), BUILT_IN[key])) == 1
+        assert not any(text == "R" for text, _ in drawn)  # no letter in a box
+        return max(size for text, size in drawn if text == "RIVER LANE")
+    picture = BytesIO()
+    Image.new("RGB", (40, 40), "#334455").save(picture, "PNG")
+    logo = "data:image/png;base64," + b64encode(picture.getvalue()).decode()
+    assert name_size(None) > name_size(logo)

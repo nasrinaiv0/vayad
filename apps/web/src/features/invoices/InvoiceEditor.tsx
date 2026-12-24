@@ -14,7 +14,7 @@ import {currencies, currencyDigits, isDraftCurrency, isLegacyCurrency} from '../
 import {ApiError} from '../../lib/api';
 import {commitCompleteDraft, deleteCompleteDraft, draftFailure, loadLatestDraft, planCompleteDraft} from '../../lib/cloudDrafts';
 import {useProfile} from '../../lib/profile';
-import type {SnapshotFields} from '../../lib/snapshotFields';
+import {emptyParty, type SnapshotFields} from '../../lib/snapshotFields';
 import {keepDesignFor} from '../clients/profile/clientProfile';
 import {startingFields} from './startingFields';
 import './review.css';
@@ -29,6 +29,8 @@ import {type PaperLine} from './InvoicePaper';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
 import {usePremiumDesigns,useSubscription} from '../../lib/entitlement';
 import {DesignedPaper} from '../design/DesignedPaper';
+import {invoiceMark} from './invoiceMark';
+import {SenderDialog} from './SenderDialog';
 
 const TERMS = [0, 7, 14, 30, 60] as const;
 const EmailDialog = lazy(() => import('./EmailDialog').then(m => ({default: m.EmailDialog})));
@@ -73,7 +75,7 @@ export function draftPaperLines(draft: Draft, totals: TotalsState): PaperLine[] 
 export function InvoiceEditor({user, clientNames, sellerName, personalBranding, onRecurring}: {
   user: User | null; clientNames: readonly string[]; sellerName: string; personalBranding: boolean; onRecurring: (id: string) => void;
 }) {
-  const {draft, addLine, importLines, replace, saveState, draftLogo, assertDraftCurrent} = useDraft();
+  const {draft, update, addLine, importLines, replace, saveState, draftLogo, saveDraftSender, assertDraftCurrent} = useDraft();
   const premium = usePremiumDesigns();
   const paid = useSubscription();
   const toast = useToast();
@@ -105,6 +107,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     const number = {current: crypto.randomUUID() as string, next: () => (number.current = crypto.randomUUID())};
     return number;
   });
+  const [naming, setNaming] = useState(false);
   const due = addDays(draft.issueDate, draft.termsDays);
   const ready = totals.status === 'ready' ? totals.totals : null;
   const money = (value: string | undefined) => value === undefined ? '—' : formatDecimal(draft.currency, value);
@@ -113,6 +116,19 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
 
   const canEmail = Boolean(paid && user && ready && !draft.legacy && !exceedsSavedPriceLimit(draft) &&
     (capabilities?.invoice_email_configured || capabilities?.mailboxes_configured));
+
+  function finalize() {
+    if (invoiceMark(fields)) setReview(true); else setNaming(true);
+  }
+  /** Kept for later invoices too. A draft that already has its own sender details gets the name there. */
+  function nameSender(name: string) {
+    saveDraftSender(name);
+    const {snapshot} = draft;
+    if (snapshot) update({snapshot: {...snapshot, sender: {...(snapshot.sender ?? emptyParty), name},
+      ...(snapshot.presentation ? {presentation: {...snapshot.presentation, sender_label: name}} : {})}});
+    setNaming(false);
+    setReview(true);
+  }
 
   function add() {
     setEditing(addLine());
@@ -186,7 +202,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
         {/* Follow-up scheduling works for every draft; the label names the design the invoice uses. */}
         {paid && <InvoiceSchedule draft={draft} due={due} templateName={template?.name ?? fields.presentation?.design?.name ?? 'Standard design'}
           {...(savedSource ? {onRecurring: () => onRecurring(savedSource)} : {})}/>}
-        <button type="button" className="button primary block" disabled={!ready} onClick={() => setReview(true)}>Review &amp; finalize</button>
+        <button type="button" className="button primary block" disabled={!ready} onClick={finalize}>Review &amp; finalize</button>
         {paid && user && draft.cloud && capabilities?.draft_privacy_configured === true && !ready &&
           <button type="button" className="button secondary block" onClick={() => setReview(true)}>Manage saved draft</button>}
         <p className="fine-print">Draft estimate only. Vayad calculates totals online.</p>
@@ -204,6 +220,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
 
     <DetailsDialog open={details} onClose={() => setDetails(false)} clientNames={clientNames} due={due} fields={fields} extended={!!template || capabilities?.complete_drafts_configured === true || Boolean(draft.snapshot)}/>
     {editingIndex >= 0 && <LineDialog index={editingIndex} onClose={() => setEditing(null)} total={ready?.lines[editingIndex]?.total} totals={totals}/>}
+    {naming && <SenderDialog onClose={() => setNaming(false)} onName={nameSender} {...(personalBranding ? {onLogo: () => navigate({view: 'welcome'})} : {})}/>}
     <ReviewDialog open={review} onClose={() => setReview(false)} draft={draft} totals={totals} user={user} sellerName={sellerName} sellerLogo={sellerLogo} branded={personalBranding} due={due}
       fields={fields} completeEnabled={paid && capabilities?.complete_drafts_configured === true}
       legacyEnabled={paid && capabilities !== null && capabilities.complete_drafts_configured !== true}

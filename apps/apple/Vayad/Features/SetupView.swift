@@ -9,12 +9,13 @@ struct SetupView: View {
     @State private var narrate = false
     @State private var step = 0
     @State private var name = ""
+    @State private var logo: InvoiceLogo?
     @AppStorage(DraftDefaults.currencyKey) private var currency = "PHP"
     @AppStorage(DraftDefaults.termsKey) private var terms = 30
     let start: () -> Void
 
     private let directions = [
-        "Enter your name, then tap Continue.",
+        "Add your logo, or enter your business or personal name. Then tap Continue.",
         "Choose your usual invoice currency, then tap Continue.",
         "Select when payment is due, then tap Finish setup.",
         "Tap Start invoicing. Add a client and line items. Choose Download draft PDF to keep a copy."
@@ -39,7 +40,8 @@ struct SetupView: View {
                     Text(titles[step]).font(.title.bold()).accessibilityAddTraits(.isHeader)
                     switch step {
                     case 0:
-                        TextField("Your name", text:$name).textFieldStyle(.roundedBorder)
+                        LogoPicker(logo:$logo)
+                        TextField("Business name or your name", text:$name).textFieldStyle(.roundedBorder)
                     case 1:
                         DraftCurrencyPicker(selection:$currency)
                     case 2:
@@ -65,6 +67,7 @@ struct SetupView: View {
                     dismiss()
                 } else {
                     if step == 2 {
+                        draft.logo = logo
                         draft.senderName = name.trimmingCharacters(in:.whitespacesAndNewlines)
                         if draft.isBlank { draft.reset() }
                     }
@@ -72,10 +75,10 @@ struct SetupView: View {
                 }
             }
             .buttonStyle(VayadActionStyle(primary:true))
-            .disabled(step == 0 && (name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || name.count > 80))
+            .disabled(step == 0 && ((logo == nil && name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty) || name.count > 80))
         }
         .padding(22)
-        .onAppear { name = draft.senderName }
+        .onAppear { name = draft.senderName; logo = draft.logo }
         .onChange(of:narrate) { _,_ in readInstruction() }
         .onChange(of:step) { _,_ in readInstruction() }
         .onDisappear { speech.stopSpeaking(at:.immediate) }

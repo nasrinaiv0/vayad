@@ -244,7 +244,9 @@ def complete_document(entry: Source, draft: DraftContent, orientation: Orientati
         (.32, .10, .145, .145, .125, .165), rows,
         [(label, f"{invoice.currency} {value}") for label, value in amounts],
         [(label, value) for label, value in sections if value],
-        logo_png=presentation.logo_png if presentation else None, embedded_typeface=True,
+        logo_png=presentation.logo_png if presentation else None,
+        mark=(draft.sender.name if draft.sender else "") or (presentation.sender_label if presentation else ""),
+        embedded_typeface=True,
     )
 
 

@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {setDetails} from './helpers';
+import {answerSender, setDetails} from './helpers';
 import {prepare, identity} from './sessionFixture';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
@@ -211,6 +211,7 @@ for (const status of [401,403] as const) {
     await page.route(path,route=>route.fulfill({status,json:{detail:'No access'}}));
     await page.goto('/#invoices/new');
     await page.getByRole('button',{name:'Review & finalize'}).click();
+    await answerSender(page);
     await page.getByRole('button',{name:'Download draft PDF'}).click();
     if (status===401) {
       await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible();

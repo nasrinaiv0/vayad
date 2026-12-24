@@ -1,4 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
+import {answerSender} from './helpers';
 import {identity, prepare} from './sessionFixture';
 
 /* A share sheet can stay open while the account, plan or draft behind it changes.
@@ -37,6 +38,7 @@ async function openShare(page: Page) {
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
   await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await answerSender(page);
   await page.getByRole('button', {name: 'Share estimate'}).click();
   const sheet = page.getByRole('dialog', {name: 'Share invoice'});
   await expect(sheet.locator('.share-target')).toHaveCount(DESTINATIONS.length);
