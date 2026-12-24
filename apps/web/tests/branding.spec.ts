@@ -76,7 +76,7 @@ test('the assistant shows the fox artwork and the account panel uses the standal
   await expect(send.locator('svg')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(send).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await send.click();
-  await expectLoaded(page.getByRole('dialog').getByRole('img', {name: 'Aries, a red fox in a yellow and black hoodie', exact: true}));
+  await expectLoaded(page.getByRole('dialog').locator('.chat-avatar img'));
   await page.keyboard.press('Escape');
   await page.getByRole('button', {name: /Switch account/}).click();
   // The plane mark stands alone: an inline vector with no tile behind it and no outline.

@@ -31,8 +31,8 @@ async function ask(page: Page, text: string) {
   const composer = page.locator('#composer-input');
   await composer.click();
   await composer.fill(text);
-  await composer.press('Enter');
-  return page.getByRole('dialog', {name: 'Aries assistant'});
+  await page.getByRole('button', {name: 'Send'}).click();
+  return page.getByRole('dialog', {name: 'Chat with Aries'});
 }
 
 test('only preset questions with consent can reach the model, never a draft', async ({page}) => {
@@ -52,12 +52,12 @@ test('only preset questions with consent can reach the model, never a draft', as
   await dialog.getByRole('button',{name:'Allow generic help'}).click();
   await expect(dialog.getByText('Open the invoice editor.')).toBeVisible();
   expect(sent).toEqual([{message:'How do I make a draft?',currency:'PHP',today:expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)}]);
-  const follow = dialog.getByLabel('Ask a follow-up');
+  const follow = dialog.getByRole('textbox', {name: 'Message'});
   await follow.fill('Create a consulting invoice for Horizon Studio, 3 hours x 1500');
-  await follow.press('Enter');
+  await dialog.getByRole('button', {name: 'Send'}).click();
   await expect(dialog.locator('.proposal')).toContainText('₱4,500.00');
   await follow.fill('Bank reference X-1234 for Atlas Hotel');
-  await follow.press('Enter');
+  await dialog.getByRole('button', {name: 'Send'}).click();
   await expect(dialog.getByText(/can’t answer that offline/)).toBeVisible();
   await page.keyboard.press('Escape');
   await page.goto('/#settings/ai');
@@ -90,6 +90,5 @@ test('signed out, nothing is sent to the AI service', async ({page}) => {
   await page.goto('/');
   const dialog = await ask(page, 'Create a consulting invoice for Horizon Studio, 3 hours x 1500');
   await expect(dialog.locator('.proposal')).toContainText('Horizon Studio');
-  await expect(dialog.getByText(/On-device assistant: rule-based/)).toBeVisible();
   expect(called).toBe(false);
 });

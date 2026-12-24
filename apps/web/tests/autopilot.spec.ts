@@ -78,13 +78,13 @@ test('assistant proposal needs approval and fills the editor only after Review d
   await page.goto('/');
   await page.getByLabel('Ask AI or create an invoice').fill('Create a consulting invoice for Horizon Studio. 3 hours × ₱1,500');
   await page.getByRole('button', {name: 'Send'}).click();
-  const dialog = page.getByRole('dialog', {name: 'Aries assistant'});
+  const dialog = page.getByRole('dialog', {name: 'Chat with Aries'});
   await expect(dialog.getByText('I prepared a draft for your review.')).toBeVisible();
   await expect(dialog).toContainText('₱4,500.00');
   await dialog.getByRole('button', {name: 'Decline'}).click();
   await expect(dialog).toContainText('Nothing was changed');
-  await dialog.getByLabel('Ask a follow-up').fill('Create a consulting invoice for Horizon Studio. 3 hours × ₱1,500');
-  await dialog.getByLabel('Ask a follow-up').press('Enter');
+  await dialog.getByRole('textbox', {name: 'Message'}).fill('Create a consulting invoice for Horizon Studio. 3 hours × ₱1,500');
+  await dialog.getByRole('button', {name: 'Send'}).click();
   await dialog.getByRole('button', {name: 'Review draft'}).click();
   await expect(page).toHaveURL(/#invoices\/new$/);
   await expect(page.getByRole('button', {name: /^Invoice details: bill to Horizon Studio/})).toBeVisible();

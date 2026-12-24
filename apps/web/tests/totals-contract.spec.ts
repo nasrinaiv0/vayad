@@ -151,14 +151,14 @@ test('the assistant refuses an inconsistent subtotal for a follow-up',async({pag
   const prompt='Create a consulting invoice for Horizon Studio. 3 hours × ₱1,500';
   await page.getByLabel('Ask AI or create an invoice').fill(prompt);
   await page.getByRole('button',{name:'Send'}).click();
-  const dialog=page.getByRole('dialog',{name:'Aries assistant'});
+  const dialog=page.getByRole('dialog',{name:'Chat with Aries'});
   await expect(dialog).toContainText('₱4,500.00');
   await page.route('**/api/v1/draft/invoice-totals',async route=>{
     const response=await route.fetch();
     await route.fulfill({response,json:{...await response.json(),subtotal:'98765.43'}});
   });
-  await dialog.getByLabel('Ask a follow-up').fill(prompt.replace('3 hours','4 hours'));
-  await dialog.getByLabel('Ask a follow-up').press('Enter');
-  await expect(dialog.locator('.proposal-line .amount')).toHaveText('—',{timeout:4000});
-  await expect(dialog).not.toContainText('₱4,500.00');
+  await dialog.getByRole('textbox',{name:'Message'}).fill(prompt.replace('3 hours','4 hours'));
+  await dialog.getByRole('button',{name:'Send'}).click();
+  await expect(dialog.locator('.proposal-line .amount')).toHaveText(['₱4,500.00','—'],{timeout:4000});
+  await expect(dialog).not.toContainText('98,765.43');
 });

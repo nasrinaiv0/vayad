@@ -1,10 +1,11 @@
 import {BrandMark} from '../components/ui/BrandMark';
 import {DispatchMark} from '../components/ui/DispatchMark';
-import {useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode, type Ref} from 'react';
+import {useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref} from 'react';
 import {FileText, LayoutGrid, Palette, UserPlus, Users} from 'lucide-react';
 import {EdgeBlur} from '../components/ui/EdgeBlur';
 import {Icon} from '../components/ui/primitives';
-import {READABLE, useGlass} from '../components/ui/glass';
+import {PLAIN_GLASS, useGlass} from '../components/ui/glass';
+import {useMessageField} from '../components/ui/useMessageField';
 import {useDockScrub} from './useDockScrub';
 import {useDockLens} from './useDockLens';
 import {AriesGlyph} from '../components/ui/AriesBotIcon';
@@ -51,16 +52,15 @@ export function Header({identity, onAccount, onSearch, onSettings, measure}: {
 export type QuickAction = 'invoice' | 'client' | 'templates' | 'design';
 
 export function Composer({demoActive, canDesign, onSubmit, onQuick}: {demoActive: boolean; canDesign: boolean; onSubmit: (prompt: string) => void; onQuick: (action: QuickAction) => void}) {
-  const [value, setValue] = useState('');
+  const {value, empty, submit, field} = useMessageField(onSubmit);
   const [focused, setFocused] = useState(false);
   const [touched, setTouched] = useState(false);
   const [menu, setMenu] = useState(false);
   const plus = useRef<HTMLButtonElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   // The composer and its menu float over the page, so they are glass too.
-  const field = useGlass({tint: READABLE});
-  const sheet = useGlass({floating: true, tint: READABLE});
-  const empty = value.trim().length === 0;
+  const bar = useGlass(PLAIN_GLASS);
+  const sheet = useGlass({...PLAIN_GLASS, floating: true});
   const expanded = focused || value.length > 0;
 
   useEffect(() => {
@@ -76,21 +76,9 @@ export function Composer({demoActive, canDesign, onSubmit, onQuick}: {demoActive
     return () => { document.removeEventListener('keydown', close); document.removeEventListener('pointerdown', close); };
   }, [menu]);
 
-  function submit(event?: FormEvent) {
-    event?.preventDefault();
-    if (empty) return;
-    onSubmit(value.trim().slice(0, 500));
-    setValue('');
-  }
   function quick(action: QuickAction) {
     setMenu(false);
     onQuick(action);
-  }
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      submit();
-    }
   }
   const item = (label: string, icon: typeof FileText, action: QuickAction): ReactNode =>
     <button type="button" role="menuitem" onClick={() => quick(action)}><span className="quick-icon"><Icon as={icon} size={18}/></span>{label}</button>;
@@ -108,14 +96,13 @@ export function Composer({demoActive, canDesign, onSubmit, onQuick}: {demoActive
       {demoActive ? item('Find a client', Users, 'client') : item('Add client', UserPlus, 'client')}
       {item('Browse templates', LayoutGrid, 'templates')}
     </div>}
-    <form ref={field} className={'composer' + (expanded ? ' expanded' : touched ? ' settled' : '')} onSubmit={submit} aria-label="Assistant">
+    <form ref={bar} className={'composer' + (expanded ? ' expanded' : touched ? ' settled' : '')} onSubmit={submit} aria-label="Assistant">
       <label className="visually-hidden" htmlFor="composer-input">Ask AI or create an invoice</label>
-      <textarea id="composer-input" className="composer-field" rows={1} value={value} onChange={event => setValue(event.target.value)} onKeyDown={onKeyDown}
-        placeholder="Ask Aries…" maxLength={500} autoComplete="off" enterKeyHint="send" spellCheck/>
+      <textarea id="composer-input" className="composer-field" {...field} placeholder="Ask Aries…"/>
       <button ref={plus} type="button" className="composer-plus" aria-label="Create" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(open => !open)}>
         <PlusSoft/>
       </button>
-      <span className="composer-mode" aria-hidden={!expanded}><Icon as={AriesGlyph} size={20}/>Assistant <b>Offline</b></span>
+      <span className="composer-mode" aria-hidden={!expanded}><Icon as={AriesGlyph} size={20}/>Assistant <b>{canDesign ? 'Ready' : 'Offline'}</b></span>
       {!empty && <button type="submit" className="composer-round composer-send" aria-label="Send"><DispatchMark mode="plane"/></button>}
     </form>
   </div>;

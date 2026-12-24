@@ -1,6 +1,7 @@
-import {useEffect, useId, useRef, type ReactNode} from 'react';
+import {useId, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {X} from 'lucide-react';
+import {useModalDialog} from './useModalDialog';
 
 interface DialogProps {
   open: boolean;
@@ -15,37 +16,11 @@ interface DialogProps {
   footer?: ReactNode;
 }
 
-/**
- * Centered modal built on the native <dialog>: the browser provides the focus trap, inert
- * background and Escape handling. Focus returns to the opener on close.
- */
+/** Centered modal built on the native <dialog>. */
 export function Dialog({open, onClose, title, description, size = 'md', busy = false, hideTitle = false, children, footer}: DialogProps) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const opener = useRef<Element | null>(null);
+  const {ref, handleClose} = useModalDialog(open, onClose);
   const titleId = useId();
   const descriptionId = useId();
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      opener.current = document.activeElement;
-      dialog.showModal();
-      dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
-
-  useEffect(() => () => {
-    if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus();
-  }, []);
-
-  function handleClose() {
-    const target = opener.current;
-    onClose();
-    if (target instanceof HTMLElement && target.isConnected) requestAnimationFrame(() => target.focus());
-  }
 
   return createPortal(
     <dialog
