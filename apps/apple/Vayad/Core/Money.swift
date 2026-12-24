@@ -45,6 +45,13 @@ enum Money {
         return value.map { $0 == "." ? separator : $0 == "," ? "." : String($0) }.joined()
     }
 
+    /// A stored value for reading, such as 1,500.50. It keeps the digits that were typed after the point.
+    static func grouped(_ value: String, locale: Locale = .current) -> String {
+        guard let number = decimal(string: value, digits: 4) else { return shown(value, locale: locale) }
+        let places = value.split(separator: ".").dropFirst().first?.count ?? 0
+        return number.formatted(.number.precision(.fractionLength(places)).locale(locale))
+    }
+
     static func zero(currency: String) -> String {
         guard let digits = minorDigits[currency], digits > 0 else { return "0" }
         return "0." + String(repeating:"0", count:digits)

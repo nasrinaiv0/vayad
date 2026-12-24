@@ -13,7 +13,7 @@ struct OwedSection: View {
             case .empty: EmptyView()
             case .failed(let message):
                 Text(message).foregroundStyle(.secondary)
-                Button("Try again") { Task { await retry() } }
+                Button("Try again") { Task { await retry() } }.tint(Color.primary)
             case .ready(let report):
                 if report.money.isEmpty {
                     Label("All clear. Nobody owes you right now.", systemImage: "checkmark.circle").foregroundStyle(.secondary)

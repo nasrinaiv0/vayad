@@ -33,7 +33,7 @@ struct TemplatesView: View {
                     filter.pickerStyle(.segmented)
                 }
                 if !account.premium {
-                    NavigationLink("Compare plans") { PlanView() }
+                    NavigationLink("Compare plans") { PlanView() }.tint(Color.primary)
                 }
                 let matches = visible(catalog.templates)
                 if matches.isEmpty {
@@ -120,9 +120,9 @@ struct TemplatesView: View {
                         .buttonStyle(VayadActionStyle(primary: true))
                 } else {
                     if account.premium {
-                        Link("Use Premium designs on the web", destination:URL(string:"https://vayad.nasrinai.com/#templates")!)
+                        Link("Use Premium designs on the web", destination:URL(string:"https://vayad.nasrinai.com/#templates")!).tint(Color.primary)
                     } else {
-                        NavigationLink("Compare plans") { PlanView() }
+                        NavigationLink("Compare plans") { PlanView() }.tint(Color.primary)
                     }
                 }
             }

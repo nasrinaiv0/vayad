@@ -48,7 +48,7 @@ struct InvoicesView: View {
                                     Button("Older") { offset += 50 }
                                 }
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.borderless).tint(Color.primary)
                             .disabled(moving != nil)
                         }
                     }
@@ -59,7 +59,7 @@ struct InvoicesView: View {
                 }
             } else {
                 Section("This device") {
-                    Button("Open current draft", systemImage:"doc.text", action:onNewInvoice)
+                    Button("Open current draft", systemImage:"doc.text", action:onNewInvoice).tint(Color.primary)
                     Text("Download a standard PDF before you log out. Access saved revisions with Premium.")
                         .foregroundStyle(.secondary).font(.footnote)
                     NavigationLink("Compare plans") { PlanView() }
@@ -98,7 +98,7 @@ struct InvoicesView: View {
                         Label("Restore draft", systemImage:"arrow.uturn.backward")
                     }
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.borderless).tint(Color.primary)
                 .disabled(moving != nil)
             }
         } label: {

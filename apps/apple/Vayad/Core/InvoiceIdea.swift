@@ -105,8 +105,8 @@ extension InvoiceIdea {
         if !client.isEmpty { lines.append("Client: \(client)") }
         for item in items {
             var parts = [item.description.isEmpty ? "Item" : item.description]
-            if let quantity = item.quantity { parts.append([Money.shown(quantity), item.unit].filter { !$0.isEmpty }.joined(separator: " ")) }
-            if let price = item.price { parts.append("\(Money.shown(price)) each") }
+            if let quantity = item.quantity { parts.append([Money.grouped(quantity), item.unit].filter { !$0.isEmpty }.joined(separator: " ")) }
+            if let price = item.price { parts.append("\(Money.grouped(price)) each") }
             lines.append("Item: " + parts.joined(separator: ", "))
         }
         if let currency { lines.append("Currency: \(currency)") }

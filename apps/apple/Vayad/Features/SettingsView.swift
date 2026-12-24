@@ -174,8 +174,8 @@ struct SettingsView: View {
             Form {
                 Section {
                     NavigationLink("Help Center") { PolicyDraftView(document: .help) }
-                    Link("support@nasrinai.com", destination: URL(string: "mailto:support@nasrinai.com")!)
-                    Link("dpo@nasrinai.com", destination: URL(string: "mailto:dpo@nasrinai.com")!)
+                    Link("support@nasrinai.com", destination: URL(string: "mailto:support@nasrinai.com")!).tint(Color.primary)
+                    Link("dpo@nasrinai.com", destination: URL(string: "mailto:dpo@nasrinai.com")!).tint(Color.primary)
                 } footer: { Text("Describe the problem without passwords, codes or client information.") }
                 Section("About Vayad") {
                     LabeledContent("Operator", value: "NasrinAI")
@@ -217,7 +217,7 @@ private struct ServiceStatusView: View {
             case .loading: ProgressView("Checking service availability…")
             case .failed(let message):
                 Text(message)
-                Button("Try again") { attempt += 1 }
+                Button("Try again") { attempt += 1 }.tint(Color.primary)
             case .empty: Text("No service information.")
             case .ready(let report):
                 Section("Service availability") {
@@ -309,7 +309,7 @@ private struct AccountDetails: View {
             }
             Section {
                 Button("Sign out", role: .destructive) { logout = true }
-                Button("Remove from this device") { remove = true }
+                Button("Remove from this device") { remove = true }.tint(Color.primary)
             } footer: {
                 Text((account.staysSignedIn ? "This device keeps you signed in behind Face ID, Touch ID or your passcode. " : "") +
                      "Signing out clears the saved sign-in, the open draft and local contacts. Removing this account also frees its slot on this device.")

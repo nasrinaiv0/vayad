@@ -65,13 +65,17 @@ private struct Figure: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.caption).foregroundStyle(late ? Color.red : Color.secondary)
+            HStack(spacing: 4) {
+                Text(title).foregroundStyle(late ? Color.red : Color.secondary)
+                // Beside the title, so a second currency never squeezes the amount.
+                if let amounts, amounts.count > shown {
+                    Text("+\(amounts.count - shown) more").foregroundStyle(.secondary).privacySensitive()
+                }
+            }
+            .font(.caption).lineLimit(1)
             if let amounts, !amounts.isEmpty {
                 ForEach(Array(amounts.prefix(shown).enumerated()), id: \.offset) { _, amount in
                     Text(amount).font(.title3.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).privacySensitive()
-                }
-                if amounts.count > shown {
-                    Text("+\(amounts.count - shown) more").font(.caption2).foregroundStyle(.secondary).privacySensitive()
                 }
             } else {
                 Text(count == 1 ? "1 estimate" : "\(count) estimates").font(.title3.weight(.semibold)).monospacedDigit()

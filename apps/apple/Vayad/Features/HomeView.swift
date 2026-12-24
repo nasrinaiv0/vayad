@@ -28,7 +28,7 @@ struct HomeView: View {
                     }
                 }
             }
-            Button("Quick setup", systemImage:"wand.and.stars", action:onSetup)
+            Button("Quick setup", systemImage:"wand.and.stars", action:onSetup).tint(Color.primary)
             if account.premium {
                 OwedSection(state:account.owed.state, retry:account.refreshOwed)
                 Section("Last 30 days") {

@@ -152,7 +152,7 @@ struct RootView: View {
                 } description: {
                     Text("Premium includes recurring invoices and reminders.")
                 } actions: {
-                    NavigationLink("Compare plans") { PlanView() }
+                    NavigationLink("Compare plans") { PlanView() }.tint(Color.primary)
                 }
             }
         case .clients: ClientsView(query: $clientSearch, opensMatch: $opensClient)

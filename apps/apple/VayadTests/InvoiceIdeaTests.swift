@@ -155,6 +155,7 @@ private struct FakeReader: InvoiceReading {
         guard case .reviewInvoice(let idea) = chats.current.messages[1].action else { return XCTFail("No review button") }
         XCTAssertEqual(idea.client, "Maria")
         XCTAssertTrue(chats.current.messages[1].text.contains("Maria"))
+        XCTAssertTrue(chats.current.messages[1].text.contains(Money.grouped("1500") + " each"))
         XCTAssertFalse(chats.current.messages[1].text.contains("4,500"), "Vayad's server adds up, not the chat")
     }
 

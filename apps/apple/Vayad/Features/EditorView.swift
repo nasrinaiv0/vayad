@@ -28,7 +28,7 @@ struct EditorView: View {
                         ForEach(account.contacts) { contact in
                             Button(contact.name) { draft.clientName = contact.name }
                         }
-                    }
+                    }.tint(Color.primary)
                 }
                 TextField("Client or company name", text: $draft.clientName)
                     .organizationContentType()
@@ -46,7 +46,7 @@ struct EditorView: View {
                     NavigationLink { LineEditor(line: $line) } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(line.description.isEmpty ? "Untitled item" : line.description)
-                            Text("\(Money.shown(line.quantity))\(line.unit.isEmpty ? "" : " " + line.unit) × \(Money.shown(line.unitPrice))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            Text("\(Money.grouped(line.quantity))\(line.unit.isEmpty ? "" : " " + line.unit) × \(Money.grouped(line.unitPrice))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
                     }
                 }
