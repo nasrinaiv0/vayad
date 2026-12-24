@@ -17,6 +17,7 @@ class ReleaseChecks(unittest.TestCase):
                          complete_drafts_configured=False, draft_privacy_configured=False,
                          personal_summary_configured=False, group_collection_sandbox_configured=False,
                          payment_portal_sandbox=False, mail_connections_configured=False,
+                         invoice_email_configured=False, mailboxes_configured=False, follow_ups_configured=False,
                          ai_designs_configured=True, ai_backgrounds_configured=False)
         self.data = {
             "health": dict(status="ok", mode="draft-only"),
@@ -28,8 +29,33 @@ class ReleaseChecks(unittest.TestCase):
                                                for name in ("gmail","outlook","maya","paymongo")]),
         }
 
+    def production(self):
+        data = json.loads(json.dumps(self.data))
+        data["settings/status"]["ai_setup"]["backgrounds"] = True
+        for caps in (data["capabilities"], data["settings/status"]["capabilities"]):
+            caps["complete_drafts_configured"] = caps["ai_backgrounds_configured"] = True
+        return data
+
+    def test_production_saves_drafts_and_keeps_email_mailboxes_and_follow_ups_off(self):
+        check_status("production", self.production())
+        for key in ("invoice_email_configured", "mailboxes_configured", "follow_ups_configured", "draft_privacy_configured"):
+            data = self.production()
+            for caps in (data["capabilities"], data["settings/status"]["capabilities"]):
+                caps[key] = True
+            with self.subTest(key=key), self.assertRaises(Blocked):
+                check_status("production", data)
+        for stage, data in (("production", self.data), ("preview", self.production())):
+            with self.subTest(stage=stage), self.assertRaises(Blocked):
+                check_status(stage, data)
+
+    def test_the_owner_can_switch_backgrounds_off_in_production(self):
+        data = self.production()
+        for caps in (data["capabilities"], data["settings/status"]["capabilities"]):
+            caps["ai_backgrounds_configured"] = False
+        check_status("production", data)
+
     def test_consistent_locked_deployment(self):
-        check_status(self.data)
+        check_status("preview", self.data)
         verify_target("preview", PREVIEW)
         verify_target("production", "vayad.nasrinai.com")
 
@@ -40,16 +66,16 @@ class ReleaseChecks(unittest.TestCase):
                 altered = json.loads(json.dumps(self.data))
                 altered["capabilities"][key] = altered["settings/status"]["capabilities"][key] = value
                 with self.assertRaises(Blocked):
-                    check_status(altered)
+                    check_status("preview", altered)
         self.data["settings/status"]["capabilities"]["ai_assistant"] = False
         with self.assertRaises(Blocked):
-            check_status(self.data)
+            check_status("preview", self.data)
 
     def test_reject_unexpected_ai_setup(self):
         for setup in (None, {}, dict(designs=True, help=True, backgrounds=True), dict(designs=1, help=True, backgrounds=False)):
             self.data["settings/status"]["ai_setup"] = setup
             with self.assertRaises(Blocked):
-                check_status(self.data)
+                check_status("preview", self.data)
 
     def test_no_alias_or_external_preview(self):
         for value in ("vayad.nasrinai.com", PREVIEW+".invalid", "user@"+PREVIEW,
@@ -105,7 +131,7 @@ class ReleaseChecks(unittest.TestCase):
             else:
                 settings["providers"].append(provider)
             with self.subTest(case=case), self.assertRaises(Blocked):
-                check_status(data)
+                check_status("preview", data)
 
     @patch("tools.release_check.http.client.HTTPSConnection")
     def test_reject_duplicate_json_keys_and_nonfinite_values(self, connection):

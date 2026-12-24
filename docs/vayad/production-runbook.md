@@ -243,7 +243,7 @@ design quota migration and recovery-circuit proposal are therefore pending
 on the hosted database.
 
 1. Record approval for the affected `nasrinai-inc/vayad` production project
-   and exact reviewed mitigation commit. Keep Git-triggered deployment disabled.
+   and exact reviewed mitigation commit. A merge to `main` deploys to production.
 2. Confirm `VAYAD_ARIES_HELP_ENABLED` is absent or zero in the deployment's
    server environment. Capture the current alias and tested rollback identifier
    before the separately approved, protected build/promotion. Choose a

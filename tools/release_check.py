@@ -12,10 +12,12 @@ PRODUCTION = "vayad.nasrinai.com"
 PATHS = ("health", "capabilities", "settings/status")
 DISABLED = (
     "issuance", "payments_live", "email_live", "demo_fixtures", "voice_input", "document_scan",
-    "premium_designs", "complete_drafts_configured", "draft_privacy_configured",
+    "premium_designs", "draft_privacy_configured",
     "personal_summary_configured", "group_collection_sandbox_configured", "payment_portal_sandbox",
-    "mail_connections_configured", "ai_backgrounds_configured",
+    "mail_connections_configured", "invoice_email_configured", "mailboxes_configured", "follow_ups_configured",
 )
+# On for customers since 24 December 2026, off in every preview.
+PRODUCTION_ONLY = "complete_drafts_configured"
 AI_FEATURES = {"designs", "help", "backgrounds"}
 
 
@@ -95,23 +97,28 @@ def fetch(host, path, sha):
         connection.close()
 
 
-def check_status(data):
+def check_status(stage, data):
     if set(data) != set(PATHS) or data["health"] != {"status": "ok", "mode": "draft-only"}:
         raise Blocked("Health mismatch")
     caps = data["capabilities"]
     settings = data["settings/status"]
     if not isinstance(settings, dict) or set(settings) != {"capabilities", "ai_setup", "automation_mode", "providers"}:
         raise Blocked("Unexpected settings response")
+    live = stage == "production"
     # Setup is what the server can run. The owner's switches decide what does, so only paid backgrounds are pinned.
     setup = settings["ai_setup"]
-    if (not isinstance(setup, dict) or set(setup) != AI_FEATURES or setup["backgrounds"] is not False
+    if (not isinstance(setup, dict) or set(setup) != AI_FEATURES or setup["backgrounds"] is not live
             or any(not isinstance(value, bool) for value in setup.values())):
         raise Blocked("Unexpected AI setup")
     for current in (caps, settings["capabilities"]):
         if (not isinstance(current, dict) or current.get("mode") != "draft-only" or current.get("verified_identity") is not True
                 or current.get("ai_assistant") is not True
-                or set(current) != {"mode", "verified_identity", "ai_assistant", "ai_designs_configured", *DISABLED}
+                or set(current) != {"mode", "verified_identity", "ai_assistant", "ai_designs_configured",
+                                    "ai_backgrounds_configured", PRODUCTION_ONLY, *DISABLED}
                 or not isinstance(current["ai_designs_configured"], bool)
+                or not isinstance(current["ai_backgrounds_configured"], bool)
+                or (current["ai_backgrounds_configured"] and not live)
+                or current[PRODUCTION_ONLY] is not live
                 or any(current[key] is not False for key in DISABLED)):
             raise Blocked("Unexpected draft release capabilities")
     providers = settings["providers"]
@@ -135,7 +142,7 @@ def main():
     try:
         verify_target(args.stage, args.host)
         check_head(args.sha)
-        check_status({path: fetch(args.host, path, args.sha) for path in PATHS})
+        check_status(args.stage, {path: fetch(args.host, path, args.sha) for path in PATHS})
         check_head(args.sha)
     except Blocked as error:
         sys.exit(f"BLOCKED: {error}")

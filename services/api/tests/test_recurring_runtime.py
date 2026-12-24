@@ -20,9 +20,10 @@ def scheduled_runner(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("VAYAD_RECURRING_DRAFTS_ENABLED", "1")
 
 
-def test_cron_configuration_uses_daily_schedule_with_git_deployment_disabled() -> None:
+def test_cron_configuration_uses_daily_schedule_and_only_main_deploys() -> None:
     config = json.loads((Path(__file__).resolve().parents[3] / "vercel.json").read_text())
-    assert config["git"]["deploymentEnabled"] is False
+    # Owner decision, 24 December 2026: a merge to main goes live by itself. No other branch deploys.
+    assert config["git"]["deploymentEnabled"] == {"**": False, "main": True}
     assert [entry["schedule"] for entry in config["crons"] if entry["path"] == PATH] == ["0 17 * * *"]
 
 
