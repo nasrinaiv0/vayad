@@ -41,7 +41,8 @@ for family in "${families[@]}"; do
     # Use only clean CI simulators. The public landing page needs no credentials.
     xcrun simctl bootstatus "$udid" -b
     xcrun simctl install "$udid" "$bundle"
-    xcrun simctl launch --terminate-running-process "$udid" com.nasrinai.vayad
+    # The introduction has its own pictures. Mark it as seen to reach the page behind it.
+    xcrun simctl launch --terminate-running-process "$udid" com.nasrinai.vayad -vayad.film.seen YES
     # Wait for SwiftUI to present the first frame on a cold simulator.
     sleep 3
     xcrun simctl io "$udid" screenshot "build/$target-welcome.png"

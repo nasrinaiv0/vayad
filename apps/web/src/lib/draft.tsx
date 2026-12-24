@@ -1,12 +1,14 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import type {components} from '../schema';
 import {ApiError, isAbort, isObject} from './api';
+import {localToday} from './format';
 import {useDeviceRecords, versionKey} from './deviceRecords';
 import {usePlanRequest} from './planRequest';
 import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
 import {isDraftLogo} from './draftLogo';
 import {profileKey} from './profile';
 import {chatsKey} from './chatStore';
+import {seenKey} from './seenNotices';
 import {currencyDigits, isDraftCurrency, LEGACY_DRAFT_CURRENCIES} from './markets';
 import {isSnapshotFields, snapshotFields, type SnapshotFields} from './snapshotFields';
 import {isCatalogTemplate, type CatalogTemplate} from './catalogTemplate';
@@ -50,11 +52,6 @@ export interface PendingDraftSave {
 export const CURRENCIES = LEGACY_DRAFT_CURRENCIES;
 const MAX_LINES = 50;
 
-function today(): string {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-}
-
 export function addDays(iso: string, days: number): string {
   const value = new Date(iso + 'T00:00:00Z');
   value.setUTCDate(value.getUTCDate() + days);
@@ -80,13 +77,13 @@ function blankLine(id: number, currency: DraftCurrency): DraftLine {
 }
 
 export function blankDraft(currency: DraftCurrency, termsDays: number): Draft {
-  return {currency, clientName: '', issueDate: today(), termsDays, notes: '', lines: [blankLine(0, currency)]};
+  return {currency, clientName: '', issueDate: localToday(), termsDays, notes: '', lines: [blankLine(0, currency)]};
 }
 
 function isDraftDirty(draft: Draft, currency: DraftCurrency, termsDays: number): boolean {
   const [first] = draft.lines;
   return Boolean(draft.catalogTemplate || draft.snapshot || draft.cloud || draft.pendingSave || draft.legacy) || draft.currency !== currency || draft.clientName !== '' || draft.notes !== '' ||
-    draft.issueDate !== today() || draft.termsDays !== termsDays || draft.lines.length !== 1 ||
+    draft.issueDate !== localToday() || draft.termsDays !== termsDays || draft.lines.length !== 1 ||
     !first || first.description !== '' || first.quantity !== '1' || !/^0(?:\.0+)?$/.test(first.unit_price) || first.unit !== '' || Boolean(first.discount_amount || first.tax_inclusive) ||
     first.discount_percent !== '0' || first.tax_percent !== '0';
 }
@@ -135,7 +132,7 @@ export function parseDraft(value: unknown): Draft | null {
   return {
     currency: value.currency as DraftCurrency,
     clientName: typeof value.clientName === 'string' ? limitCharacters(value.clientName, 120) : '',
-    issueDate: date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value.issueDate ? value.issueDate as string : today(),
+    issueDate: date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value.issueDate ? value.issueDate as string : localToday(),
     termsDays: typeof value.termsDays === 'number' && [0, ...PAYMENT_TERMS].includes(value.termsDays) ? value.termsDays : 30,
     notes: typeof value.notes === 'string' ? limitCharacters(value.notes, 1000) : '',
     lines,
@@ -162,7 +159,7 @@ export const termsLabel = (days: number) => days === 0 ? 'Due on receipt' : 'Net
  */
 export function deviceRecordsFor(owner: string, openDraft?: Draft): Record<string, string> {
   const records: Record<string, string> = {};
-  for (const key of ['vayad.appearance', 'vayad.preferences', storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), profileKey(owner), chatsKey(owner)]) {
+  for (const key of ['vayad.appearance', 'vayad.preferences', storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), profileKey(owner), chatsKey(owner), seenKey(owner)]) {
     const value = localStorage.getItem(key);
     if (value !== null) records[key] = value;
   }
@@ -180,6 +177,7 @@ export function clearDraft(owner: string): void {
       localStorage.removeItem(logoKey(account));
       localStorage.removeItem(contactsKey(account));
       localStorage.removeItem(chatsKey(account));
+      localStorage.removeItem(seenKey(account));
     }
   } catch { /* storage unavailable */ }
 }
@@ -350,6 +348,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       localStorage.removeItem(logoKey(owner));
       localStorage.removeItem(contactsKey(owner));
       localStorage.removeItem(chatsKey(owner));
+      localStorage.removeItem(seenKey(owner));
       // A failed write must leave the open draft and pending edits intact.
       window.clearTimeout(timer.current);
       pending.current = null;

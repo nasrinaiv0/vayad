@@ -1,8 +1,8 @@
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {Dialog} from '../../../components/ui/Dialog';
 import {ApiError} from '../../../lib/api';
-import {formatDecimal} from '../../../lib/format';
-import {localToday, recordPayment, type ClientEstimate, type ClientProfile} from './clientProfile';
+import {formatDecimal, localToday} from '../../../lib/format';
+import {recordPayment, type ClientEstimate, type ClientProfile} from './clientProfile';
 
 function failure(error: unknown): string {
   if (error instanceof ApiError && error.status === 409) return 'The balance changed. Close this, check the estimate and try again.';

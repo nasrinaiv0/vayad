@@ -1,5 +1,6 @@
 import type {components} from '../../../schema';
 import {hasFields, isInt, isObject, isString, nullable} from '../../../lib/api';
+import {localToday} from '../../../lib/format';
 import {isUuid, personalRequest} from '../../../lib/personalRecords';
 import {isBackground} from '../../design/background';
 import {isTemplateSpec} from '../../design/spec';
@@ -29,10 +30,6 @@ function isClientProfile(value: unknown): value is ClientProfile {
 const isNothing = (value: unknown): value is undefined => value === undefined;
 const isNamed = (value: unknown): value is components['schemas']['NamedClient'] => isObject(value) && isUuid(value.id) && isString(value.name);
 
-/** The person's own calendar day: "overdue" follows it. */
-export function localToday(now = new Date()): string {
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-}
 const path = (id: string, rest = '') => `/api/v1/personal/clients/${encodeURIComponent(id)}${rest}`;
 const day = () => '?today=' + localToday();
 

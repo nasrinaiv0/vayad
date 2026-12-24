@@ -4707,6 +4707,108 @@
         "title": "Occurrence",
         "type": "object"
       },
+      "OwedAlert": {
+        "additionalProperties": false,
+        "description": "One estimate that needs a look. Revising it keeps its id.",
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "string"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "estimate_id": {
+            "format": "uuid",
+            "title": "Estimate Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "overdue",
+              "due_today",
+              "due_soon"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          }
+        },
+        "required": [
+          "estimate_id",
+          "kind",
+          "client_id",
+          "client_name",
+          "number",
+          "currency",
+          "balance",
+          "due_date"
+        ],
+        "title": "OwedAlert",
+        "type": "object"
+      },
+      "OwedAlerts": {
+        "additionalProperties": false,
+        "properties": {
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/OwedAlert"
+            },
+            "maxItems": 50,
+            "title": "Alerts",
+            "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "alerts",
+          "more"
+        ],
+        "title": "OwedAlerts",
+        "type": "object"
+      },
       "OwedMoney": {
         "additionalProperties": false,
         "properties": {
@@ -5265,8 +5367,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-24.1",
-            "default": "2026-12-24.1",
+            "const": "2026-12-23.5",
+            "default": "2026-12-23.5",
             "title": "Version",
             "type": "string"
           }
@@ -9517,6 +9619,78 @@
           }
         },
         "summary": "Read"
+      }
+    },
+    "/api/v1/personal/receivables/alerts": {
+      "get": {
+        "operationId": "readOwedAlerts",
+        "parameters": [
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwedAlerts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Read Alerts"
       }
     },
     "/api/v1/personal/records/{section}": {

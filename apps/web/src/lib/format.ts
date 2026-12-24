@@ -168,3 +168,8 @@ export function avatarHue(name: string): number {
 export function activityText(summary: string): string {
   return summary.replace(/\baccepted by fake\b/g, 'accepted by the sample email service');
 }
+
+/** The person's own calendar day: "overdue" follows it. */
+export function localToday(now = new Date()): string {
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}

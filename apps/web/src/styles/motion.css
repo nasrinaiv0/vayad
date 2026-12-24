@@ -57,7 +57,12 @@
   .link-button:hover svg, .quick-menu button:hover .quick-icon,
   .row:hover .row-icon, button.kpi:hover .kpi-icon, .grouped-row:hover .grouped-icon { transform: translateY(-1px) scale(1.05); }
   .header-actions .icon-button:last-child:hover svg { transform: rotate(22deg); }
+  .header-bell:hover svg { animation: bell-swing .6s var(--ease-out); }
 }
+/* The bell swings once when something new arrives. */
+.header-bell svg { transform-origin: 50% 14%; }
+.header-bell[data-news='true'] svg { animation: bell-swing .6s .25s var(--ease-out); }
+@keyframes bell-swing { 20% { transform: rotate(13deg); } 45% { transform: rotate(-9deg); } 70% { transform: rotate(4deg); } }
 .row:active { transform: scale(.993); }
 .segmented button, .chip { transition: color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring); }
 

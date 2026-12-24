@@ -12,7 +12,7 @@ final class ReaderTests: XCTestCase {
     @MainActor func testPublicDocumentsAndReturnToApp() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-vayad.reduceMotion", "YES", "-AppleLanguages", "(en)"]
+        app.launchArguments = ["-vayad.film.seen", "YES", "-vayad.reduceMotion", "YES", "-AppleLanguages", "(en)"]
         app.launch()
         let policy = app.buttons["Privacy Policy"]
         XCTAssertTrue(policy.waitForExistence(timeout: 15))
@@ -37,6 +37,21 @@ final class ReaderTests: XCTestCase {
         save("help")
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(policy.waitForExistence(timeout: 10))
+    }
+
+    @MainActor func testTheIntroductionPlaysFirstAndLeadsToTheWelcomePage() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-vayad.film.seen", "NO", "-vayad.reduceMotion", "YES", "-AppleLanguages", "(en)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["Sign in"].exists)
+        // Without motion a scene waits for the person.
+        for _ in 0..<4 { app.buttons["Next"].tap() }
+        XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 10))
+        app.buttons["Get started"].tap()
+        XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Skip"].exists)
     }
 
     @MainActor func testAppLockHidesWelcomeAndEditorOnColdLaunch() {

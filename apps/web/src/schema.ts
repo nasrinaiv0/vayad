@@ -911,6 +911,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/personal/receivables/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Alerts */
+        get: operations["readOwedAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/personal/records/{section}": {
         parameters: {
             query?: never;
@@ -2916,6 +2933,44 @@ export interface components {
             /** Utc */
             utc: string;
         };
+        /**
+         * OwedAlert
+         * @description One estimate that needs a look. Revising it keeps its id.
+         */
+        OwedAlert: {
+            /** Balance */
+            balance: string;
+            /** Client Id */
+            client_id: string | null;
+            /** Client Name */
+            client_name: string | null;
+            /** Currency */
+            currency: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Estimate Id
+             * Format: uuid
+             */
+            estimate_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "overdue" | "due_today" | "due_soon";
+            /** Number */
+            number: string | null;
+        };
+        /** OwedAlerts */
+        OwedAlerts: {
+            /** Alerts */
+            alerts: components["schemas"]["OwedAlert"][];
+            /** More */
+            more: number;
+        };
         /** OwedMoney */
         OwedMoney: {
             /** Currency */
@@ -3144,10 +3199,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-24.1
+             * @default 2026-12-23.5
              * @constant
              */
-            version: "2026-12-24.1";
+            version: "2026-12-23.5";
         };
         /** PolicySection */
         PolicySection: {
@@ -6847,6 +6902,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Receivables"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    readOwedAlerts: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwedAlerts"];
                 };
             };
             /** @description A verified bearer session is required */

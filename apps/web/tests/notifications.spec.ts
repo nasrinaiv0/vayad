@@ -1,0 +1,163 @@
+import AxeBuilder from '@axe-core/playwright';
+import {expect, test, type Page} from '@playwright/test';
+import type {components} from '../src/schema';
+import {identity, prepare} from './sessionFixture';
+
+type Alert = components['schemas']['OwedAlert'];
+const CLIENT = 'cc000000-0000-4000-8000-000000000001';
+const SEEN = 'vayad.seen-notices.';
+const PAID = 'http://127.0.0.1:4174';
+
+const alert = (n: number, kind: Alert['kind'], values: Partial<Alert> = {}): Alert => ({estimate_id: identity(700 + n), kind, client_id: CLIENT,
+  client_name: 'Amihan Studio', number: 'EST-' + n, currency: 'PHP', balance: '8250.50', due_date: '2026-12-01', ...values});
+const bell = (page: Page) => page.getByRole('banner').getByRole('button', {name: /^Notifications/});
+const sheet = (page: Page) => page.getByRole('dialog', {name: 'Notifications'});
+
+/** A signed-in person whose clients owe what the test says. */
+async function signIn(page: Page, alerts: Alert[], {paid = true, followUps = false} = {}) {
+  const world = {alerts, more: 0, broken: false, asked: 0};
+  const session = await prepare(page, paid);
+  await page.context().route('**/api/v1/personal/receivables/alerts*', route => {
+    expect(route.request().headers().authorization).toMatch(/^Bearer /);
+    expect(new URL(route.request().url()).searchParams.get('today')).toMatch(/^\d{4}-\d\d-\d\d$/);
+    world.asked++;
+    return world.broken ? route.fulfill({status: 503, json: {detail: 'Complete draft storage is unavailable'}}) : route.fulfill({json: {alerts: world.alerts, more: world.more}});
+  });
+  if (followUps) await page.context().route('**/api/v1/capabilities', async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...await response.json(), verified_identity: true, premium_designs: paid, complete_drafts_configured: true, follow_ups_configured: true}});
+  });
+  await session.login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#home');
+  return world;
+}
+
+for (const width of [320, 834, 1440]) test(`search, notifications and settings share one capsule at ${width}px`, async ({page}) => {
+  await page.setViewportSize({width, height: 800});
+  await page.goto('/#home');
+  const capsule = page.getByRole('banner').locator('.header-actions');
+  const buttons = capsule.getByRole('button');
+  await expect(buttons).toHaveCount(3);
+  const names = await buttons.evaluateAll(all => all.map(one => (one.getAttribute('aria-label') ?? '').split(',')[0]));
+  expect(names).toEqual(['Search', 'Notifications', 'Settings']);
+  const boxes = await buttons.evaluateAll(all => all.map(one => one.getBoundingClientRect().toJSON() as DOMRect));
+  const [left, middle, right] = boxes as [DOMRect, DOMRect, DOMRect];
+  for (const box of boxes) { expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44); }
+  expect(left.right).toBeCloseTo(middle.left, 0);
+  expect(middle.right).toBeCloseTo(right.left, 0);
+  // The edge is one hairline, as in the owner's picture.
+  expect(await capsule.evaluate(el => getComputedStyle(el).boxShadow)).toMatch(/inset/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('the sample workspace lists its overdue invoices behind the bell', async ({page}) => {
+  await page.goto('/#home');
+  await expect(bell(page)).toHaveAccessibleName(/^Notifications, \d+ new$/);
+  await bell(page).click();
+  const overdue = sheet(page).getByRole('region', {name: 'Overdue'});
+  await expect(overdue.getByRole('button').first()).toContainText('Was due');
+  await overdue.getByRole('button').first().click();
+  await expect(sheet(page)).toBeHidden();
+  await expect(page).toHaveURL(/#invoices\/[\w-]+$/);
+  await expect(bell(page)).toHaveAccessibleName('Notifications');
+});
+
+test.describe('signed in', () => {
+  test.use({baseURL: PAID, viewport: {width: 390, height: 844}});
+
+  test('the bell says what is new, the list opens the client, and seen alerts stay seen', async ({page}) => {
+    const world = await signIn(page, [alert(7, 'overdue'), alert(8, 'due_today', {client_id: null, client_name: null, currency: 'USD', balance: '70.00'}), alert(9, 'due_soon', {due_date: '2026-12-31'})]);
+    await expect(bell(page)).toHaveAccessibleName('Notifications, 3 new');
+    await bell(page).click();
+    const overdue = sheet(page).getByRole('region', {name: 'Overdue'}), soon = sheet(page).getByRole('region', {name: 'Due soon'});
+    await expect(overdue.getByRole('listitem')).toHaveText(/New.*Amihan Studio.*EST-7.*Was due.*₱8,250\.50/);
+    await expect(soon.getByRole('listitem')).toHaveText([/Estimate EST-8.*Due today.*\$70\.00/, /Amihan Studio.*EST-9.*Due/]);
+    expect((await new AxeBuilder({page}).include('dialog[open]').analyze()).violations).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(bell(page)).toBeFocused();
+    await expect(bell(page)).toHaveAccessibleName('Notifications');
+    // Revising an estimate keeps its alert seen. A new one is new.
+    world.alerts = [alert(7, 'overdue', {number: 'EST-7B', balance: '100.00'}), alert(10, 'overdue')];
+    await page.reload();
+    await expect(bell(page)).toHaveAccessibleName('Notifications, 1 new');
+    await bell(page).click();
+    await expect(sheet(page).getByText('New', {exact: true})).toHaveCount(1);
+    await sheet(page).getByRole('button', {name: /EST-7B/}).click();
+    await expect(page).toHaveURL(new RegExp('#clients/' + CLIENT));
+  });
+
+  test('nothing new shows the mascot, and a failed check can be tried again', async ({page}) => {
+    const world = await signIn(page, []);
+    await bell(page).click();
+    await expect(sheet(page).getByRole('heading', {name: 'You’re all caught up'})).toBeVisible();
+    await expect(sheet(page).locator('.empty-art img')).toBeVisible();
+    await page.keyboard.press('Escape');
+    world.broken = true;
+    await page.reload();
+    await bell(page).click();
+    const problem = sheet(page).getByRole('alert');
+    await expect(problem).toContainText('Vayad couldn’t check what’s overdue');
+    await page.waitForLoadState('networkidle');  // Opening the sheet checks once more by itself.
+    Object.assign(world, {broken: false, alerts: [alert(7, 'overdue')], more: 4});
+    await problem.getByRole('button', {name: 'Try again'}).click();
+    await expect(sheet(page).getByRole('region', {name: 'Overdue'}).getByRole('listitem')).toHaveCount(1);
+    await sheet(page).getByRole('button', {name: '4 more in Invoices'}).click();
+    await expect(page).toHaveURL(/#invoices$/);
+  });
+
+  test('alerts can be turned off, and then nothing is asked for', async ({page}) => {
+    const world = await signIn(page, [alert(7, 'overdue'), alert(9, 'due_soon')]);
+    await expect(bell(page)).toHaveAccessibleName('Notifications, 2 new');
+    await page.goto('/#settings/notifications');
+    await page.getByRole('switch', {name: 'Due soon'}).click();
+    await page.goto('/#home');
+    await expect(bell(page)).toHaveAccessibleName('Notifications, 1 new');
+    await page.goto('/#settings/notifications');
+    await page.getByRole('switch', {name: 'In-app notifications'}).click();
+    await expect(page.getByRole('switch', {name: 'Overdue'})).toBeDisabled();
+    await page.goto('/#home');
+    await expect(bell(page)).toHaveAccessibleName('Notifications');
+    await page.waitForLoadState('networkidle');
+    const asked = world.asked;
+    await bell(page).click();
+    await expect(sheet(page).getByRole('heading', {name: 'Notifications are off'})).toBeVisible();
+    expect(world.asked).toBe(asked);
+    await sheet(page).getByRole('button', {name: 'Turn on'}).click();
+    await expect(sheet(page).getByRole('region', {name: 'Overdue'})).toBeVisible();
+  });
+
+  test('the Free plan asks the server for nothing and says what the bell is for', async ({page}) => {
+    const world = await signIn(page, [alert(7, 'overdue')], {paid: false});
+    await expect(bell(page)).toHaveAccessibleName('Notifications');
+    await bell(page).click();
+    await expect(sheet(page)).toContainText('With Premium, overdue and upcoming payments show here.');
+    expect(world.asked).toBe(0);
+  });
+
+  test('seen marks leave the device when the account signs out', async ({page}) => {
+    await signIn(page, [alert(7, 'overdue')]);
+    await bell(page).click();
+    await expect(sheet(page).getByRole('region', {name: 'Overdue'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    const kept = () => page.evaluate(prefix => Object.keys(localStorage).filter(key => key.startsWith(prefix)), SEEN);
+    await expect.poll(kept).toHaveLength(1);
+    await page.getByRole('button', {name: /Switch account/}).click();
+    await page.getByRole('button', {name: 'Log out'}).click();
+    await expect.poll(kept).toEqual([]);
+  });
+
+  test('a client’s reply shows once follow-ups are on', async ({page}) => {
+    await page.context().route('**/api/v1/follow-ups', route => route.fulfill({json: {available: true, paused: false, version: '2026-12-23.5', providers: ['gmail'], items: [
+      {id: identity(801), mailbox: 'me@gmail.com', client: 'River Lane', label: 'EST-3', amount: '₱900.00', due_date: '2026-12-01', created_at: '2026-12-01T00:00:00Z',
+        status: 'paused', reason: 'question', problem: null, checked_at: null, more_time_at: null, pay_on: null, next_on: null, last_sent_on: null},
+      {id: identity(802), mailbox: 'me@gmail.com', client: 'Quiet Co', label: 'EST-4', amount: '₱10.00', due_date: '2026-12-30', created_at: '2026-12-01T00:00:00Z',
+        status: 'active', reason: null, problem: null, checked_at: null, more_time_at: null, pay_on: null, next_on: '2026-12-27', last_sent_on: null}]}}));
+    await signIn(page, [], {followUps: true});
+    await expect(bell(page)).toHaveAccessibleName('Notifications, 1 new');
+    await bell(page).click();
+    await expect(sheet(page).getByRole('region', {name: 'Replies and follow-ups'}).getByRole('listitem')).toHaveText(/River Lane.*EST-3.*They have a question/);
+    await sheet(page).getByRole('button', {name: /River Lane/}).click();
+    await expect(page).toHaveURL(/#automation$/);
+  });
+});

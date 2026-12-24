@@ -285,22 +285,24 @@ class NativeReleaseTests(unittest.TestCase):
             folder.mkdir()
             captures = []
             phone = ["phone-" + n for n in ("owed", "client", "settings", "widgets", "widgets-dark", "unlock", "review", "filled")]
-            for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, "debug"):
+            intro = ["intro-" + n for n in ("open", "write", "style", "plan", "share")]
+            for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, *intro, "debug"):
                 source = folder / (name + ".png")
                 source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
                 captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
                                  "exportedFileName": source.name})
             manifest = [{"testIdentifier": "ReaderTests/testPublicDocumentsAndReturnToApp()",
                          "attachments": captures[:2] + captures[-1:]},
-                        {"testIdentifier": "ChatScreensTests/testChatSheetScreens()", "attachments": captures[2:7]},
+                        {"testIdentifier": "ChatScreensTests/testChatSheetScreens()", "attachments": captures[2:7] + captures[-1:]},
                         {"testIdentifier": "PhoneScreensTests/testPhoneScreens()", "attachments": captures[7:13]},
-                        {"testIdentifier": "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview()", "attachments": captures[13:]},
+                        {"testIdentifier": "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview()", "attachments": captures[13:15]},
+                        {"testIdentifier": "IntroScreensTests/testIntroductionScenes()", "attachments": captures[15:]},
                         {"testIdentifier": "AnotherTest", "attachments": captures}]
             (folder / "manifest.json").write_text(json.dumps(manifest))
             reader.collect(folder, "iphone")
             self.assertEqual({f.name for f in root.glob("*.png")}, {
                 "iphone-privacy.png", "iphone-help.png", "iphone-chat-bar.png", "iphone-chat-empty.png", "iphone-chat-typing.png",
-                "iphone-chat-talk.png", "iphone-chat-dark.png", *(f"iphone-{n}.png" for n in phone)})
+                "iphone-chat-talk.png", "iphone-chat-dark.png", *(f"iphone-{n}.png" for n in phone + intro)})
             (folder / "manifest.json").write_text(json.dumps(manifest[:1]))
             with self.assertRaises(ValueError):
                 reader.collect(folder, "ipad")

@@ -8,13 +8,14 @@ returns jsonb language plpgsql stable security definer set search_path = '' as $
 begin
   perform vayad_private.require_draft_session(p_actor, p_session, p_aal);
   return (with owed as (
-      select e.client_key, e.client_email, e.due_date, e.currency, e.saved_at, e.draft_id,
+      select e.root_id, e.draft_number, e.client_key, e.client_email, e.due_date, e.currency, e.saved_at, e.draft_id,
         e.total - coalesce((select sum(p.amount) from vayad_private.recorded_payments p where p.draft_id = e.root_id and p.owner_id = p_actor), 0) as balance
       from vayad_private.client_estimates e
       where e.owner_id = p_actor and e.latest
         and not exists (select from public.invoice_draft_archive a where a.draft_id = e.draft_id and a.owner_id = p_actor)
     )
-    select coalesce(jsonb_agg(jsonb_build_object('client_id', c.id, 'client_name', c.name, 'due_date', o.due_date,
+    -- The first save's id stays the same however often the estimate is revised.
+    select coalesce(jsonb_agg(jsonb_build_object('id', o.root_id, 'number', o.draft_number, 'client_id', c.id, 'client_name', c.name, 'due_date', o.due_date,
         'currency', o.currency, 'balance', o.balance::text) order by o.saved_at desc, o.draft_id), '[]'::jsonb)
     from owed o
     -- The client page also finds an estimate by name or email. Here each one counts once, and the name wins.

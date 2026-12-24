@@ -51,6 +51,8 @@ begin
 
   view := vayad_private.read_open_estimates(one, s1, 'aal1');
   perform pg_temp.must(jsonb_array_length(view) = 3, 'Only open estimates belong here: ' || view::text);
+  perform pg_temp.must((select e->>'id' = pg_temp.did(1)::text and e->>'number' = 'EST-2'
+    from jsonb_array_elements(view) e where (e->>'balance')::numeric = 500), 'A revised estimate must keep one id and show its newest number');
   perform pg_temp.must((select e->>'balance' = '500.0000' and e->>'currency' = 'PHP' and e->>'due_date' = '2026-12-31' and e->>'client_name' = 'North  Studio'
     from jsonb_array_elements(view) e where (e->>'balance')::numeric = 500), 'The balance must leave out what was paid');
   perform pg_temp.must((select e->>'client_id' = 'dc000000-0000-4000-8000-000000000001'

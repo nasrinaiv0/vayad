@@ -41,7 +41,7 @@ export function useIntro(enabled: boolean, skip = false) {
 }
 
 /** Match the static index.html status so the wordmark stays put across startup phases. */
-function Brand({flight = false}: {flight?: boolean}) {
+export function BootBrand({flight = false}: {flight?: boolean}) {
   return <div className="boot-brand" role="status">
     <div className="boot-name">
       <BrandMark size={64} className="boot-logo"/>
@@ -52,7 +52,7 @@ function Brand({flight = false}: {flight?: boolean}) {
 }
 
 export function Boot() {
-  return <main className="boot"><Brand/></main>;
+  return <main className="boot"><BootBrand/></main>;
 }
 
 export function Intro({onDone}: {onDone: () => void}) {
@@ -71,7 +71,7 @@ export function Intro({onDone}: {onDone: () => void}) {
   // Skip on click, not pointerdown, so the same tap cannot reach a control on the next page.
   return <main className="boot intro" onClick={onDone}>
     <Suspense fallback={null}><IntroScene/></Suspense>
-    <Brand flight/>
+    <BootBrand flight/>
     <button className="intro-skip" type="button" aria-label="Skip opening animation">Skip</button>
   </main>;
 }

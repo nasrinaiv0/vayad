@@ -13,6 +13,7 @@ SCREENS = {
     "PhoneScreensTests/testPhoneScreens": (
         "phone-owed", "phone-client", "phone-settings", "phone-widgets-dark", "phone-widgets", "phone-unlock"),
     "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview": ("phone-review", "phone-filled"),
+    "IntroScreensTests/testIntroductionScenes": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }
 
 

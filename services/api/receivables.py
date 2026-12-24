@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -16,7 +16,8 @@ from .draft_persistence import _actor
 from .invoicing import money
 from .personal_drafts import PersonalOwner, storage
 
-LISTED = 50  # the clients shown; the totals always cover everyone
+LISTED = 50  # the clients and alerts shown; the totals always cover everyone
+SOON_DAYS = 3  # the same notice as the first reminder, "3 days before"
 
 router = APIRouter(prefix="/api/v1/personal/receivables", dependencies=[Depends(require_subscription)], responses={
     401: {"model": ApiErrorDetail, "description": "A verified bearer session is required"},
@@ -48,9 +49,29 @@ class Receivables(StrictModel):
     clients: Annotated[list[OwingClient], Field(max_length=LISTED)]
 
 
+class OwedAlert(StrictModel):
+    """One estimate that needs a look. Revising it keeps its id."""
+
+    estimate_id: UUID
+    kind: Literal["overdue", "due_today", "due_soon"]
+    client_id: UUID | None
+    client_name: str | None
+    number: str | None
+    currency: str
+    balance: str
+    due_date: date
+
+
+class OwedAlerts(StrictModel):
+    alerts: Annotated[list[OwedAlert], Field(max_length=LISTED)]
+    more: int
+
+
 class _Open(StrictModel):
     model_config = ConfigDict(strict=False)
 
+    id: UUID
+    number: str | None
     client_id: UUID | None
     client_name: str | None
     due_date: date
@@ -87,8 +108,28 @@ def summarise(rows: list[_Open], today: date) -> Receivables:
     return Receivables(money=totals, clients=clients)
 
 
-@router.get("", operation_id="readReceivables")
-def read(today: Today, actor: PersonalOwner) -> Receivables:
+def alerts(rows: list[_Open], today: date) -> OwedAlerts:
+    """What just went overdue comes first, then what is due next."""
+    late = sorted((row for row in rows if today > row.due_date), key=lambda row: row.due_date, reverse=True)
+    soon = sorted((row for row in rows if 0 <= (row.due_date - today).days <= SOON_DAYS), key=lambda row: row.due_date)
+    found = [OwedAlert(
+        estimate_id=row.id, kind="overdue" if today > row.due_date else "due_today" if today == row.due_date else "due_soon",
+        client_id=row.client_id, client_name=row.client_name, number=row.number, currency=row.currency,
+        balance=str(money(row.balance, row.currency)), due_date=row.due_date) for row in late + soon]
+    return OwedAlerts(alerts=found[:LISTED], more=max(0, len(found) - LISTED))
+
+
+def _open_estimates(actor: PersonalOwner) -> list[_Open]:
     with storage() as db:
         row = db.execute("select vayad_private.read_open_estimates(%s, %s, %s)", _actor(actor)).fetchone()
-    return summarise(_ROWS.validate_python(row[0] if row else []), today)
+    return _ROWS.validate_python(row[0] if row else [])
+
+
+@router.get("", operation_id="readReceivables")
+def read(today: Today, actor: PersonalOwner) -> Receivables:
+    return summarise(_open_estimates(actor), today)
+
+
+@router.get("/alerts", operation_id="readOwedAlerts")
+def read_alerts(today: Today, actor: PersonalOwner) -> OwedAlerts:
+    return alerts(_open_estimates(actor), today)

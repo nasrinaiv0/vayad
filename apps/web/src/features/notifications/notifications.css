@@ -1,0 +1,4 @@
+.notice-problem { display: grid; justify-items: center; gap: 4px; text-align: center; text-wrap: balance; color: var(--text-2); }
+.notice-new { display: inline-block; width: 8px; height: 8px; margin-inline-end: 7px; border-radius: 50%; background: var(--danger); vertical-align: .08em; }
+.notice-amount { font-variant-numeric: tabular-nums; }
+.notice-more { justify-self: center; }

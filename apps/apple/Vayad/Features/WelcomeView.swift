@@ -114,6 +114,7 @@ struct WelcomeView: View {
                 .frame(minWidth: 500, minHeight: 580)
                 #endif
             }
+            .modifier(IntroGate())
         }
     }
 

@@ -88,7 +88,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
     .map(([, alias]) => alias.panel));
   const sections = SETTINGS.map(group => ({...group, rows: group.rows.filter(row => {
     if (!paid && requiresSubscription(row.id)) return false;
-    if (!term) return !row.nested && (row.id !== 'notifications' || demoActive);
+    if (!term) return !row.nested && (row.id !== 'notifications' || paid);
     return (row.kind.type === 'panel' && matchingAliases.has(row.kind.panel)) ||
       [group.title, row.label, row.keywords].join(' ').toLocaleLowerCase().includes(term);
   })})).filter(group => group.rows.length);

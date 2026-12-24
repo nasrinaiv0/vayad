@@ -75,6 +75,7 @@ jobs:
             apps/apple/build/*-help.png
             apps/apple/build/*-chat-*.png
             apps/apple/build/*-phone-*.png
+            apps/apple/build/*-intro-*.png
           if-no-files-found: error
           retention-days: 7
   android:

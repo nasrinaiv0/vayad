@@ -48,7 +48,7 @@ struct SettingsView: View {
             case .automation: "automation scheduled email"
             case .service: "connected accounts service status payments email provider"
             case .widgets: "home screen lock screen shortcuts show amounts owed"
-            case .display: "theme light dark system reduce motion animations text size"
+            case .display: "theme light dark system reduce motion animations text size introduction film"
             case .security: "privacy requests app lock biometric Face ID Touch ID fingerprint access correction erase"
             case .clear: "storage clear local records draft"
             case .help: "contact report problem licenses acknowledgments"
@@ -147,6 +147,7 @@ struct SettingsView: View {
                     Text(reduceMotion ? "Your device already reduces motion." :
                             "Use your device settings for text size and transparency.")
                 }
+                Section { IntroReplay() }
             }.formStyle(.grouped).navigationTitle(page.rawValue)
         case .widgets:
             WidgetSettingsView(owed:account.owed, premium:account.premium)
