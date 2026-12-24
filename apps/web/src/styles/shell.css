@@ -234,7 +234,8 @@
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   /* Edges (owner direction, 23 December): pages scroll beneath both bars, as on iOS. Behind each bar the page
-     blurs and fades towards the edge of the screen, in two feathered layers, so there is no band and no line. */
+     blurs and fades towards the edge of the screen, in feathered layers, so there is no band and no line.
+     Below, it starts at the message bar and stays light, so the page shows through (owner direction, 24 December). */
   :root[data-glass='on'] #root > .app-header { grid-column: 1; z-index: 3; }
   :root[data-glass='on'] #root > :is(.offline, .toasts) { position: relative; grid-column: 1; z-index: 4; }
   :root[data-glass='on'] #root:has(> .app-header) > main:not(.full-screen, .boot, [hidden]) {
@@ -255,6 +256,11 @@
   .edge-blur i:nth-child(2) { --blur: 4px; --from: 5px; --to: 18px; }
   .edge-blur i:nth-child(3) { --blur: 10px; --from: 13px; --to: 34px; }
   .edge-blur i:nth-child(4) { --blur: 24px; --from: 28px; --to: 64px; }
+  :root[data-glass='on'] .bottom > .edge-blur { --reach: 8px; --glass-veil: color-mix(in srgb, var(--canvas) 10%, transparent); }
+  .bottom > .edge-blur i:nth-child(1) { --blur: 1px; }
+  .bottom > .edge-blur i:nth-child(2) { --blur: 2px; }
+  .bottom > .edge-blur i:nth-child(3) { --blur: 4px; }
+  .bottom > .edge-blur i:nth-child(4) { --blur: 6px; }
   :root[data-glass='on'] .edge-blur::after {
     content: ''; position: absolute; inset: 0;
     background: linear-gradient(to var(--towards), transparent, var(--glass-veil) 84px);
