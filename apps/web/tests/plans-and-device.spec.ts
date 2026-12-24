@@ -409,7 +409,8 @@ test('logging out while the file picker is open cancels access to the previous d
   await page.waitForFunction(()=> 'selectFile' in window);
   const other=await page.context().newPage();
   await other.goto('http://127.0.0.1:4174/#home');
-  await other.getByText('Skip for now').click();
+  // The name given at the review is saved, so this tab opens without offering setup again.
+  await expect(other.locator('.app-header')).toBeVisible();
   await other.locator('.profile').click();
   await other.getByRole('button',{name:'Log out'}).click();
   await expect(page.getByLabel('Email address')).toBeVisible();
