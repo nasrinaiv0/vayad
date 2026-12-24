@@ -64,6 +64,7 @@ from .personal_drafts import (
     summary_router,
 )
 from .personal_drafts import router as personal_drafts_router
+from .receivables import router as receivables_router
 from .recurring_runtime import router as recurring_runtime_router
 from .settings_policy import router as settings_policy_router
 from .templates import router
@@ -192,6 +193,7 @@ app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
 app.include_router(recurring_runtime_router)
 app.include_router(records_router)
 app.include_router(client_profiles_router)
+app.include_router(receivables_router)
 app.include_router(collection_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(group_workflow_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(summary_router, dependencies=[Depends(auth.require_subscription)])

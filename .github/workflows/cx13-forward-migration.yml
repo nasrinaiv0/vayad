@@ -81,6 +81,7 @@ jobs:
           sql vayad_snapshot_rehearsal supabase/migrations/20261223180000_personal_mailboxes.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261223210000_automatic_follow_ups.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261223230000_client_profiles.sql
+          sql vayad_snapshot_rehearsal supabase/migrations/20261224120000_open_estimates.sql
           sql vayad_snapshot_rehearsal supabase/tests/upgrade-preservation.sql
           for check in subscription-access draft-archive collection-plan-guard collection-overlapping-holds group-collection-runtime group-collection-subscription; do
             sql vayad_snapshot_rehearsal "supabase/tests/$check.sql"
@@ -94,6 +95,7 @@ jobs:
             sql "$db" supabase/tests/personal-mailboxes.sql
             sql "$db" supabase/tests/automatic-follow-ups.sql
             sql "$db" supabase/tests/client-profiles.sql
+            sql "$db" supabase/tests/open-estimates.sql
             sql "$db" supabase/operations/forward-migration-preflight.sql
             sql "$db" supabase/proposals/settings-session-assurance.sql
             sql "$db" supabase/tests/subscription-access.sql

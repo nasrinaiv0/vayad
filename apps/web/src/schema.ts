@@ -894,6 +894,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/personal/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["readReceivables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/personal/records/{section}": {
         parameters: {
             query?: never;
@@ -2899,6 +2916,35 @@ export interface components {
             /** Utc */
             utc: string;
         };
+        /** OwedMoney */
+        OwedMoney: {
+            /** Currency */
+            currency: string;
+            /** Due */
+            due: string;
+            /** Due Count */
+            due_count: number;
+            /** Overdue */
+            overdue: string;
+            /** Overdue Count */
+            overdue_count: number;
+        };
+        /**
+         * OwingClient
+         * @description A client can appear once for each currency. Without a name, they are not in the directory.
+         */
+        OwingClient: {
+            /** Currency */
+            currency: string;
+            /** Due */
+            due: string;
+            /** Id */
+            id: string | null;
+            /** Name */
+            name: string | null;
+            /** Overdue */
+            overdue: string;
+        };
         /** Palette */
         Palette: {
             /** Ink */
@@ -3212,6 +3258,13 @@ export interface components {
             incoming?: string | null;
             /** Version */
             version: string;
+        };
+        /** Receivables */
+        Receivables: {
+            /** Clients */
+            clients: components["schemas"]["OwingClient"][];
+            /** Money */
+            money: components["schemas"]["OwedMoney"][];
         };
         /** RecurringDraftExportRecord */
         RecurringDraftExportRecord: {
@@ -6772,6 +6825,65 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    readReceivables: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receivables"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
             };
         };
     };
