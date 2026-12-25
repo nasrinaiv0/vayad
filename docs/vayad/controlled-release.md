@@ -1,6 +1,6 @@
 # Controlled draft release
 
-Updated 23 December 2026. Codex implementation. Review is specific to each candidate. For the native builds, follow the [mobile acceptance checklist](native-acceptance.md). These checks do not promote a deployment. Since 24 December 2026 a merge to `main` deploys to production by itself. The verified production alias is dpl_BrosWeETfhfVnrrvGevZZ24AY89U (5b6e2de50e5d84ac02351dccd786f0e034e3ec79), released on 23 December 2026 with the owner's approval. The one before it was dpl_3cgJJwqfzssP4ne9GKQM8rGtax9G (727c0d0131331de49aba4d213efa556622267bfc). Re-resolve it immediately before any release. No activation is authorized by a READY build or a successful smoke test.
+Updated 25 December 2026. Codex implementation. Review is specific to each candidate. For the native builds, follow the [mobile acceptance checklist](native-acceptance.md). These checks do not promote a deployment. Since 24 December 2026 a merge to `main` deploys to production by itself. The verified production alias is dpl_BrosWeETfhfVnrrvGevZZ24AY89U (5b6e2de50e5d84ac02351dccd786f0e034e3ec79), released on 23 December 2026 with the owner's approval. The one before it was dpl_3cgJJwqfzssP4ne9GKQM8rGtax9G (727c0d0131331de49aba4d213efa556622267bfc). Re-resolve it immediately before any release. No activation is authorized by a READY build or a successful smoke test.
 
 ## How a merge goes live
 
@@ -13,6 +13,19 @@ Updated 23 December 2026. Codex implementation. Review is specific to each candi
 5. Wait for the deployment of the merge commit to be ready, then run `python tools/release_check.py production vayad.nasrinai.com <commit>` from a clean checkout of `main`, open the site and look at the runtime errors.
 
 If the build fails, the previous version stays live. If the new version is faulty, use Vercel's rollback to the noted deployment. Vercel stops giving new `main` deployments the live domain after a rollback, until someone promotes one.
+
+## Releasing privacy requests and account deletion
+
+Each step changes the live system, so each waits for the owner's yes.
+
+1. Before the merge, apply every new file in `supabase/migrations/`, in the order of their numbers. The version that is live now keeps working with `20261225110000_privacy_cases.sql`. The new version needs that file: without it, people and the console can't read the requests.
+2. Run the [read-only check](../../supabase/operations/draft-release-check.sql). Every column must be true.
+3. Merge, then check the deployment as above.
+4. Remove the old copy `vayad_backup_20261222` from the database. It holds people's records, and a deletion stops while it is there.
+5. Create the login for deletions and [rehearse one with a test account](production-runbook.md#delete-an-account). Do this before the first real request is due. A request is due 30 days after it arrives.
+6. Apply the [proposed updates](../../supabase/proposals/README.md) one at a time. That page says what each needs, how to check it and how to go back.
+
+To go back after step 3, return to the noted deployment and leave the migrations in place. An account that was deleted can't be brought back.
 
 ## Source and environment
 
