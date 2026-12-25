@@ -1,4 +1,5 @@
 import {useEffect, useRef, type RefObject} from 'react';
+import {useBackLayer} from '../../lib/phoneBack';
 
 /**
  * What every small menu owes the keyboard: focus moves in as it opens, the arrow keys, Home and End move along it,
@@ -9,6 +10,7 @@ export function useMenu(close: (refocus: boolean) => void): RefObject<HTMLDivEle
   const menu = useRef<HTMLDivElement>(null);
   const latest = useRef(close);
   useEffect(() => { latest.current = close; });
+  useBackLayer(() => close(true));
 
   useEffect(() => {
     const items = () => [...menu.current?.querySelectorAll<HTMLElement>('[role^=menuitem]:not(:disabled)') ?? []];

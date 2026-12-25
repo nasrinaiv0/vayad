@@ -25,6 +25,7 @@ import type {WorkspaceChoice} from './features/account/AccountDialog';
 import {clearDraft, demoDraftOwner, DraftProvider} from './lib/draft';
 import {clearProfile, ProfileProvider} from './lib/profile';
 import {useApplyPreferences} from './lib/preferences';
+import {phoneBack} from './lib/phoneBack';
 import {isLocalHash, navigate, parseRoute, useHash} from './lib/router';
 import {useWorkspaceData, WorkspaceDataProvider} from './lib/workspace';
 import {captureMailReturn} from './features/mail/mailReturn';
@@ -162,6 +163,8 @@ captureMailReturn();
 const payDate = /^#pay-date\/([A-Za-z0-9_-]{43})$/;
 const link = payDate.exec(window.location.hash)?.[1];
 window.addEventListener('hashchange', () => { if (!!link !== payDate.test(window.location.hash)) window.location.reload(); });
+
+window.vayadBack = phoneBack;
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
