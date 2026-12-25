@@ -38,10 +38,17 @@ FONT_SHA256 = "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d"
 EMBEDDED_FONT = "VayadDraftNotoSans"
 FONT_LOCK = Lock()
 MAX_PDF_BYTES = 1_000_000
+MAX_PDF_PAGES = 60
 
 
 class UnsupportedPdf(ValueError):
     """The available font or layout cannot represent the whole draft."""
+
+
+def check_length(canvas: Canvas) -> None:
+    """Stops a draft of nothing but empty lines, which would keep the service busy for seconds."""
+    if canvas.getPageNumber() > MAX_PDF_PAGES:
+        raise UnsupportedPdf(f"Shorten this draft to {MAX_PDF_PAGES} pages or fewer")
 
 
 class PdfUnavailable(RuntimeError):
@@ -195,6 +202,7 @@ def _render_document(document: PdfDocument, glyphs: frozenset[int] | None, repea
     for title, text in document.sections:
         story.extend([Spacer(1, 15), paragraph(title, section_heading), paragraph(text)])
     def draft_footer(canvas: Canvas, _: SimpleDocTemplate) -> None:
+        check_length(canvas)
         canvas.saveState()
         canvas.setFont("Helvetica", 8)
         canvas.setFillColor(colors.HexColor("#182333"))

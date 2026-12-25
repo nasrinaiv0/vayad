@@ -7,6 +7,7 @@ import {PolicyLinks} from '../settings/Policies';
 import {EmailCode} from './EmailCode';
 import {sendEmailCode, signInWithProvider, verifyEmailCode, type EmailAuthFailure, type EmailAuthResult, type OAuthProvider} from './privateWorkspace';
 import {AppleMark, GoogleMark} from './ProviderMarks';
+import {TermsLine} from '../settings/TermsLine';
 
 /** What each email sign-in failure tells the person (the address is blamed only when it is invalid). */
 const EMAIL_FAILURE: Record<EmailAuthFailure, string> = {
@@ -87,7 +88,7 @@ export function SignInForm({busy, setBusy, onExit, existingOnly=false}: {
           onDifferentEmail={() => { setStepBack(true); setCodeSentTo(null); setMessage(''); }}
           onSignedIn={onExit}/>
       </div>}
-      {!existingOnly && codeSentTo === null && <p className="field-hint signin-fine">New here? Signing in creates your account.</p>}
+      {!existingOnly && codeSentTo === null && <TermsLine/>}
       {existingOnly && <a className="link-button" href="/delete-account">Deletion help</a>}
       <PolicyLinks compact/>
     </div>;

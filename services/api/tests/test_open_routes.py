@@ -1,0 +1,69 @@
+"""Which addresses answer without a session. A new one must be added to the list below, with its reason."""
+from collections.abc import Iterator
+from uuid import uuid4
+
+import pytest
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
+
+from services.api.auth import principal
+from services.api.main import app
+
+OPEN = {
+    # The same for everyone, and nothing about a person.
+    "/api/v1/health", "/api/v1/capabilities", "/api/v1/settings/status", "/api/v1/settings/catalog",
+    "/api/v1/settings/markets", "/api/v1/settings/policies/{document}", "/api/v1/designs/collection",
+    # The secret in a client's link is the key.
+    "/api/v1/pay-date/lookup", "/api/v1/pay-date/choose", "/api/v1/payment-portal/lookup",
+    # A sign-in page sends the browser back here. The answer goes on to the app, which has the session.
+    "/api/v1/mail/oauth/{provider}/callback", "/api/v1/account/deletion/apple/callback",
+    # The scheduler's own secret is the key.
+    "/api/v1/automation/internal/follow-ups", "/api/v1/automation/internal/recurring-drafts",
+    # Asks for the session itself.
+    "/api/v1/assistant/propose",
+    # Invented records, and only on a developer's own computer.
+    "/api/v1/demo/workspace",
+}
+
+
+def _routes(found: object) -> Iterator[APIRoute]:
+    if isinstance(found, APIRoute):
+        yield found
+    for inner in getattr(getattr(found, "original_router", found), "routes", ()):
+        yield from _routes(inner)
+
+
+def _asks_who(needs: Dependant) -> bool:
+    return needs.call is principal or any(_asks_who(inner) for inner in needs.dependencies)
+
+
+ROUTES = list(_routes(app))
+
+
+def test_only_listed_addresses_answer_without_a_session() -> None:
+    assert len(ROUTES) > 60  # the walk reached the routers inside the app
+    assert {route.path for route in ROUTES if not _asks_who(route.dependant)} == OPEN
+
+
+@pytest.mark.parametrize("route", [r for r in ROUTES if r.path not in OPEN and r.path != "/api/v1/templates"],
+                         ids=lambda r: r.operation_id or r.name)
+def test_nobody_gets_an_answer_without_a_session(route: APIRoute) -> None:
+    path = route.path_format.format_map({name: uuid4() for name in route.param_convertors})
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        for method in route.methods or ():
+            answer = client.request(method, path, json={} if method in ("POST", "PUT") else None)
+            assert answer.status_code in (401, 403, 404, 422, 503), (method, path)
+
+
+BODIES = [b"", b"{", b"[" * 16_000, b'{"a":' * 3_000, b"1" * 16_000, b"\xff\xfe", b"null", b'{"a":NaN}', b'{"token":"\\ud800\\u0000"}']
+
+
+@pytest.mark.parametrize("body", BODIES, ids=lambda body: repr(body[:8]))
+def test_a_broken_body_is_refused_without_repeating_it(body: bytes) -> None:
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+        for route in ROUTES:
+            if route.path in OPEN and "POST" in (route.methods or ()):
+                answer = client.post(route.path, content=body, headers={"content-type": "application/json"})
+                assert 400 <= answer.status_code < 500 or answer.status_code == 503, route.path
+                assert answer.json().keys() == {"detail"} and len(answer.content) < 200

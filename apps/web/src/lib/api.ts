@@ -26,6 +26,7 @@ const SLOW_MS: ReadonlyMap<string, number> = new Map([
   ['/api/v1/assistant/propose', 16_000], ['/api/v1/designs/generate', 20_000], ['/api/v1/designs/background', 30_000],
   ['/api/v1/draft/email', 25_000], ['/api/v1/mailboxes/password', 25_000],
   ['/api/v1/follow-ups/mailboxes', 30_000], // opens the inbox once
+  ['/api/v1/account/deletion/apple', 15_000],
   ['/api/v1/mailboxes/gmail/complete', 20_000], ['/api/v1/mailboxes/outlook/complete', 20_000],
 ]);
 

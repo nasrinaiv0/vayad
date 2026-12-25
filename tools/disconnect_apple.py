@@ -1,6 +1,6 @@
 """Disconnect Sign in with Apple for one approved account deletion.
 
-Run after the request is `in_review` and before removing the Auth identity:
+tools.delete_account does this by itself. Run this alone only to disconnect Apple earlier, while the request is `in_review`:
     uv run --locked python -m tools.disconnect_apple REQUEST_ID
 Reads the Apple settings and VAYAD_PRIVACY_DATABASE_URL from the environment. Prints no personal data.
 """
@@ -12,8 +12,9 @@ import psycopg
 
 from services.api.apple_deletion import apple_deletion_setup, disconnect_for_request
 from services.api.apple_revocation import AppleRevocationError
-from services.api.database import DATABASE_CA, validate_database_url
+from services.api.database import validate_database_url
 from services.api.provider_http import ProviderHttpTransport, ProviderTransportError
+from tools.privacy_database import reviewer_database
 
 
 def main(arguments: list[str]) -> int:
@@ -30,10 +31,7 @@ def main(arguments: list[str]) -> int:
         print("The Apple settings are missing or invalid.", file=sys.stderr)
         return 2
     try:
-        with psycopg.connect(url, sslmode="verify-full", sslrootcert=DATABASE_CA, gssencmode="disable",
-                             connect_timeout=5, autocommit=True, application_name="vayad-apple-disconnect") as db:
-            db.execute("set role vayad_privacy_reviewer")
-            db.execute("set statement_timeout = '5s'")
+        with reviewer_database(url) as db:
             done = disconnect_for_request(db, request, setup=setup, apple=ProviderHttpTransport())
     except (psycopg.Error, AppleRevocationError, ProviderTransportError) as error:
         print(f"Apple was not confirmed as disconnected ({type(error).__name__}). Run this again.", file=sys.stderr)

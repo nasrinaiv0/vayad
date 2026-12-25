@@ -103,7 +103,7 @@ function Root() {
     if (old && old !== account) {
       clearDraft(old);
       clearProfile(old);
-      try { sessionStorage.removeItem('vayad.mail.pending'); } catch { /* unavailable */ }
+      try { for (const key of ['vayad.mail.pending', 'vayad.apple.pending']) sessionStorage.removeItem(key); } catch { /* unavailable */ }
     }
     previous.current = account;
   }, [account, resolved, vaultBlocked]);

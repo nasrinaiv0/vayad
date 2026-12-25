@@ -127,6 +127,11 @@ class NativeReleaseTests(unittest.TestCase):
         self.assertIsNotNone(application)
         for key in ("allowBackup", "usesCleartextTraffic"):
             self.assertEqual(application.get("{http://schemas.android.com/apk/res/android}" + key), "false")
+        # Android 12 and later still copies an app to a new phone when backups are off. Drafts and clients must stay.
+        rules = application.get("{http://schemas.android.com/apk/res/android}dataExtractionRules").removeprefix("@")
+        for way in ElementTree.parse(app / f"src/main/res/{rules}.xml").getroot():
+            self.assertEqual({(rule.tag, rule.get("domain"), rule.get("path")) for rule in way},
+                             {("exclude", domain, ".") for domain in ("root", "file", "database", "sharedpref", "external")}, way.tag)
 
     def test_apple_distribution(self):
         root = APPS / "apple"

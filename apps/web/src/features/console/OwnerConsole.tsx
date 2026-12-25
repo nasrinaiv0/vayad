@@ -8,6 +8,7 @@ import {ConsoleAccounts} from './ConsoleAccounts';
 import {ConsoleAi} from './ConsoleAi';
 import {ConsoleHistory} from './ConsoleHistory';
 import {ConsoleRequests} from './ConsoleRequests';
+import {isWaiting} from './consoleData';
 import {useConsole} from './useConsole';
 import './console.css';
 
@@ -33,7 +34,7 @@ function Console({owner, onTwoFactor}: {owner: string; onTwoFactor: () => void})
       <div><button type="button" className="button primary" onClick={onTwoFactor}>Set it up</button></div></section>;
   }
   const {data} = state;
-  const waiting = data.requests.filter(request => request.open).length;
+  const waiting = data.requests.filter(isWaiting).length;
   return <div className="console panel-stack">
     <Segmented label="Console section" value={tab} onChange={next => { clearMessage(); setTab(next); }} options={[
       {value: 'accounts', label: 'Accounts'}, {value: 'ai', label: 'AI'},

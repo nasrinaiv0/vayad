@@ -19,8 +19,9 @@ from services.api.designs import BUILT_IN, TemplateSpec
 from services.api.draft_snapshots import DraftContent
 from services.api.main import app
 from services.api.payment_methods import PaymentMethod, methods_text
-from services.api.pdf_document import FONT_FILE, UnsupportedPdf
+from services.api.pdf_document import FONT_FILE, UnsupportedPdf, render_document
 from services.api.svg_path import parse_path
+from services.api.templates import AVAILABLE, complete_document
 
 URL = "/api/v1/templates/VAY-001/draft.pdf"
 
@@ -97,6 +98,19 @@ def test_long_drafts_continue_and_every_page_says_draft(words: list[str]) -> Non
     noted["invoice"]["notes"] = "Note line. " * 90
     noted["payment_instructions"] = "Pay by transfer.\n" * 40
     assert pages(design_pdf.render_design(DraftContent.model_validate_json(json.dumps(noted)), spec)) == 2
+
+
+def test_a_draft_of_empty_lines_is_refused_soon() -> None:
+    spec = BUILT_IN["imperial"]
+    empty = body(spec)
+    invoice = empty["invoice"]
+    assert isinstance(invoice, dict)
+    invoice["notes"] = invoice["terms"] = empty["policies"] = empty["payment_instructions"] = "a" + "\n" * 998 + "b"
+    draft = DraftContent.model_validate_json(json.dumps(empty))
+    with pytest.raises(UnsupportedPdf, match="60 pages"):
+        design_pdf.render_design(draft, spec)
+    with pytest.raises(UnsupportedPdf, match="60 pages"):
+        render_document(complete_document(AVAILABLE["VAY-001"], draft, "portrait"))
 
 
 def test_names_outside_the_design_fonts_still_print_and_unknown_scripts_are_refused() -> None:

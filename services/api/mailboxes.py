@@ -1,7 +1,8 @@
 """Connect a person's own mailbox, so an emailed invoice comes from their address.
 
 Gmail and Outlook use the provider's own sign-in and ask only to send. Other mailboxes use an app password, tried
-once before it is sealed and stored. Connecting never sends mail, and disconnecting deletes the stored access.
+once before it is sealed and stored. Connecting never sends mail. Disconnecting deletes the stored access, and
+withdraws it at Google.
 """
 import base64
 import hmac
@@ -18,7 +19,15 @@ from pydantic import AfterValidator, Field, SecretStr, StringConstraints, model_
 from .auth import Identity
 from .domain import StrictModel
 from .follow_ups import require_current, require_follow_ups
-from .mail import OAuthProviderConfig, Provider, Transport, oauth_authorization_url, valid_email
+from .google_revocation import withdraw_google
+from .mail import (
+    MailCredentialUnavailable,
+    OAuthProviderConfig,
+    Provider,
+    Transport,
+    oauth_authorization_url,
+    valid_email,
+)
 from .mail_connections import MailAuthorization, MailCompletion, ProviderId
 from .mail_identity import connected_mailbox
 from .mail_tokens import TokenExchangeError, can_read, exchange_mail_code, with_reading
@@ -28,13 +37,14 @@ from .mailbox_store import (
     MailboxSetup,
     MailboxView,
     Person,
+    StoredMailbox,
     log,
     mailbox_database,
     mailbox_setup,
     person,
     require_setup,
 )
-from .mailbox_vault import MailboxProvider, OAuthAccess, PasswordAccess
+from .mailbox_vault import MailboxProvider, OAuthAccess, PasswordAccess, unseal
 from .provider_http import ProviderHttpTransport
 
 router = APIRouter(prefix="/api/v1/mailboxes")
@@ -44,7 +54,7 @@ NAMES: dict[MailboxProvider, str] = {
     "gmail": "Google", "outlook": "Microsoft", "yahoo": "Yahoo", "icloud": "iCloud", "other": "The mail server"}
 PASSWORD = re.compile(r"[\x20-\x7e]{1,256}")
 
-# Tests replace this. It only ever reaches the two providers' token addresses.
+# Tests replace this. It only ever reaches the addresses in provider_http.py.
 transport: Transport = ProviderHttpTransport()
 
 ERRORS: dict[int | str, dict[str, Any]] = {
@@ -104,6 +114,11 @@ class MailboxOption(StrictModel):
 class Mailboxes(StrictModel):
     providers: list[MailboxOption]
     items: list[MailboxView]
+
+
+class Disconnected(Mailboxes):
+    withdrawn: bool = Field(description="True when the provider confirmed that Vayad's access ended. "
+                                        "Otherwise the person removes Vayad, or the app password, there.")
 
 
 def _options(setup: MailboxSetup | None) -> list[MailboxOption]:
@@ -201,9 +216,25 @@ def complete(provider: ProviderId, completion: MailCompletion, user: Identity) -
 
 
 @router.post("/{mailbox_id}/disconnect", operation_id="disconnectMailbox", responses=ERRORS)
-def disconnect(mailbox_id: UUID, user: Identity) -> Mailboxes:
-    """Delete the stored access. Doing it twice is fine."""
+def disconnect(mailbox_id: UUID, user: Identity) -> Disconnected:
+    """Delete the stored access, then withdraw it at the provider if that can be done from here. Doing it twice is fine."""
     who, setup = person(user, premium=False), require_setup()
     with mailbox_database(setup, who) as store:
+        stored = store.read(mailbox_id)
         store.remove(mailbox_id)
-        return Mailboxes(providers=_options(setup), items=store.all())
+        # Google withdraws everything Vayad may do with that mailbox, for every account that uses it.
+        alone = stored is not None and stored.box.provider == "gmail" and not store.held_elsewhere(stored.box.address)
+        left = store.all()
+    withdrawn = alone and stored is not None and _withdraw(setup, stored)
+    return Disconnected(providers=_options(setup), items=left, withdrawn=withdrawn)
+
+
+def _withdraw(setup: MailboxSetup, stored: StoredMailbox) -> bool:
+    try:
+        access = unseal(setup.keys, stored.box, stored.envelope)
+    except MailCredentialUnavailable:
+        access = None
+    done = isinstance(access, OAuthAccess) and withdraw_google(access.refresh, transport)
+    if not done:
+        log.warning("access to a disconnected mailbox was not withdrawn at Google")
+    return done

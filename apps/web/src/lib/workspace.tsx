@@ -1,4 +1,6 @@
+import {forgetAccounts} from './leftRecords';
 import {personalRequest} from './personalRecords';
+import {recordTerms} from './termsAcceptance';
 import {fixtureWorkspace} from '../utils/supabase/client';
 import {createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
 import type {components} from '../schema';
@@ -80,6 +82,13 @@ export function WorkspaceDataProvider({owner,children}: {owner:string|null;child
   const [attempt, setAttempt] = useState(0);
   // Plan reads can overlap. Order them by when they started, so a slow older grant never replaces a newer downgrade.
   const reads = useRef({started: 0, applied: 0});
+
+  // This account is verified by now. On a shared device, someone else's records may still be here.
+  useEffect(() => {
+    if (!owner) return;
+    forgetAccounts(owner);
+    void recordTerms(owner);
+  }, [owner]);
 
   useEffect(() => {
     const controller = new AbortController();

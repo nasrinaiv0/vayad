@@ -44,7 +44,7 @@ export function DeviceExport({owner}: {owner: string}) {
 }
 
 /** Sections a newer database adds. An older one doesn't list them, and nothing is invented for it. */
-const LATER_LISTS = ['recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups', 'terms_accepted'] as const;
+const LATER_LISTS = ['recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups', 'message_plans', 'terms_accepted'] as const;
 
 /** The reply as a file, or null when it isn't a complete export. */
 function exportFile(data: unknown): Record<string, unknown> | null {
@@ -90,7 +90,7 @@ export function PersonalExport({user, onSignIn, onOpen, inPrivacy = false}: {
           controller.signal.throwIfAborted();
           setMessage(await downloadJson('vayad-personal-records.json', records, verify));
         } else {
-          setMessage('Your records exceed the direct download limit. Use the privacy request form to ask for an export.');
+          setMessage('Your records are too large to download here. Email dpo@nasrinai.com and we will send you a copy.');
         }
         return;
       }

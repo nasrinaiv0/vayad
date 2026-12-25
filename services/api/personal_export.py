@@ -8,8 +8,11 @@ from .domain import IsoDate, IsoDateTime, Line, StrictModel
 from .draft_snapshots import DraftSnapshot
 
 EXPORT_PAGE_SIZE = 5
+# The parts the direct download adds. The database builds each record once for both.
+LaterSection = Literal["recorded_payments", "client_designs", "client_details", "archived_drafts", "mailboxes",
+                       "follow_ups", "message_plans", "terms_accepted", "account"]
 ExportSection = Literal["drafts", "clients", "recurring_drafts", "recurring_runs",
-                        "privacy_requests", "business_profile"]
+                        "privacy_requests", "business_profile", LaterSection]
 
 
 class DraftExportRecord(StrictModel):
@@ -63,9 +66,14 @@ class BusinessProfileExportRecord(StrictModel):
     updated_at: IsoDateTime
 
 
+class LaterExportRecord(StrictModel):
+    section: LaterSection
+    record: dict[str, JsonValue]
+
+
 ExportRecord = Annotated[DraftExportRecord | ClientExportRecord | RecurringDraftExportRecord
                          | RecurringRunExportRecord | PrivacyRequestExportRecord
-                         | BusinessProfileExportRecord, Field(discriminator="section")]
+                         | BusinessProfileExportRecord | LaterExportRecord, Field(discriminator="section")]
 
 
 class PersonalRecordsPage(StrictModel):

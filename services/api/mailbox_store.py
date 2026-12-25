@@ -159,6 +159,10 @@ class MailboxStore:
     def remove(self, mailbox: UUID) -> bool:
         return self.call("select vayad_private.remove_mailbox(%s,%s,%s,%s)", mailbox) is True
 
+    def held_elsewhere(self, address: str) -> bool:
+        """Whether another account or a business still uses this Google mailbox. Ask after removing it here."""
+        return self.call("select vayad_private.mailbox_held_elsewhere(%s,%s,%s,%s)", address) is not False
+
     def claim(self, digest: bytes) -> str:
         return str(self.call("select vayad_private.claim_mailbox_send(%s,%s,%s,%s)", digest))
 

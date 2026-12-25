@@ -47,6 +47,7 @@ from .pdf_document import (
     MAX_PDF_BYTES,
     PdfUnavailable,
     UnsupportedPdf,
+    check_length,
     load_face,
     load_glyphs,
     text_markup,
@@ -362,6 +363,7 @@ class DesignPage:
         canvas.restoreState()
 
     def later(self, canvas: Canvas, doc: BaseDocTemplate) -> None:
+        check_length(canvas)
         canvas.saveState()
         self.paper(canvas)
         canvas.setFillColor(HexColor(self.heading_ink))

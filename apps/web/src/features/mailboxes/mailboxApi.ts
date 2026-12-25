@@ -6,6 +6,7 @@ import type {components} from '../../schema';
 type Schema = components['schemas'];
 export type Mailbox = Schema['MailboxView'];
 export type MailboxList = Schema['Mailboxes'];
+export type Disconnected = Schema['Disconnected'];
 export type MailboxProvider = Mailbox['provider'];
 export type OAuthProvider = Schema['MailProviderStatus']['id'];
 export type PasswordProvider = Schema['PasswordMailbox']['provider'];
@@ -25,6 +26,7 @@ export const isMailbox: Guard<Mailbox> = (v): v is Mailbox => isObject(v) && isU
   isString(v.address) && v.address.length <= 254 && isBool(v.ready) && isString(v.connected_at) && Number.isFinite(Date.parse(v.connected_at)) && (v.reads_version == null || isString(v.reads_version));
 const isList: Guard<MailboxList> = (v): v is MailboxList => isObject(v) && isArrayOf(v.items, isMailbox) &&
   isArrayOf(v.providers, (p): p is MailboxList['providers'][number] => hasFields(p, {id: isProvider, available: isBool}));
+const isDisconnected: Guard<Disconnected> = (v): v is Disconnected => isObject(v) && isBool(v.withdrawn) && isList(v);
 const isAuthorization: Guard<Schema['MailAuthorization']> = (v): v is Schema['MailAuthorization'] => isObject(v) &&
   isString(v.authorization_url) && /^https:\/\/(accounts\.google\.com|login\.microsoftonline\.com)\//.test(v.authorization_url);
 
@@ -37,7 +39,7 @@ export const completeMailbox = (owner: string, provider: OAuthProvider, code: st
 export const connectPassword = (owner: string, details: PasswordDetails) =>
   personalRequest(owner, `${PATH}/password`, 'POST', isMailbox, new AbortController().signal, details);
 export const disconnectMailbox = (owner: string, id: string) =>
-  personalRequest(owner, `${PATH}/${id}/disconnect`, 'POST', isList, new AbortController().signal, {});
+  personalRequest(owner, `${PATH}/${id}/disconnect`, 'POST', isDisconnected, new AbortController().signal, {});
 
 /** The service words each refusal for the person. A lost connection leaves the result unknown. */
 export function mailboxError(error: unknown): string {

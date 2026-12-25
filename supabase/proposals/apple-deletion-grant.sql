@@ -1,4 +1,4 @@
--- ISOLATED PROPOSAL. Requires personal-records-privacy.sql and an operator-managed encryption key.
+-- ISOLATED PROPOSAL. Requires 20261225110000_privacy_cases.sql and an operator-managed encryption key.
 -- Keeps one encrypted Apple token per open account deletion request, only until Apple is
 -- disconnected or the request ends. Nothing is collected at ordinary sign-in.
 begin;
@@ -72,6 +72,7 @@ revoke all on function
   from public, anon, authenticated, vayad_draft_api, vayad_privacy_reviewer;
 grant execute on function vayad_private.store_apple_deletion_grant(uuid, uuid, text, uuid, text, bytea)
   to vayad_draft_api;
+grant usage on schema vayad_private to vayad_privacy_reviewer;
 grant execute on function vayad_private.read_apple_deletion_grant(uuid),
   vayad_private.forget_apple_deletion_grant(uuid) to vayad_privacy_reviewer;
 

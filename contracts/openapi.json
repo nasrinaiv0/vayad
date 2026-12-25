@@ -218,6 +218,15 @@
       "AppleConfirmation": {
         "additionalProperties": false,
         "properties": {
+          "client": {
+            "default": "app",
+            "enum": [
+              "app",
+              "web"
+            ],
+            "title": "Client",
+            "type": "string"
+          },
           "code": {
             "maxLength": 2048,
             "minLength": 1,
@@ -249,6 +258,21 @@
           }
         },
         "title": "AppleConfirmed",
+        "type": "object"
+      },
+      "AppleStart": {
+        "additionalProperties": false,
+        "description": "Apple's page for this person. The browser adds its own state before it goes there.",
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "AppleStart",
         "type": "object"
       },
       "ApprovedRevision": {
@@ -2279,6 +2303,37 @@
         "title": "DesignSet",
         "type": "object"
       },
+      "Disconnected": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MailboxView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/MailboxOption"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "withdrawn": {
+            "description": "True when the provider confirmed that Vayad's access ended. Otherwise the person removes Vayad, or the app password, there.",
+            "title": "Withdrawn",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "providers",
+          "items",
+          "withdrawn"
+        ],
+        "title": "Disconnected",
+        "type": "object"
+      },
       "DraftCatalogTemplate": {
         "additionalProperties": false,
         "description": "Only the catalog identity and page orientation belong to a saved draft.",
@@ -3978,6 +4033,39 @@
         "type": "object"
       },
       "JsonValue": {},
+      "LaterExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "record": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Record",
+            "type": "object"
+          },
+          "section": {
+            "enum": [
+              "recorded_payments",
+              "client_designs",
+              "client_details",
+              "archived_drafts",
+              "mailboxes",
+              "follow_ups",
+              "message_plans",
+              "terms_accepted",
+              "account"
+            ],
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "record"
+        ],
+        "title": "LaterExportRecord",
+        "type": "object"
+      },
       "LegacyDraft": {
         "additionalProperties": false,
         "properties": {
@@ -5456,12 +5544,21 @@
             "items": {
               "discriminator": {
                 "mapping": {
+                  "account": "#/components/schemas/LaterExportRecord",
+                  "archived_drafts": "#/components/schemas/LaterExportRecord",
                   "business_profile": "#/components/schemas/BusinessProfileExportRecord",
+                  "client_designs": "#/components/schemas/LaterExportRecord",
+                  "client_details": "#/components/schemas/LaterExportRecord",
                   "clients": "#/components/schemas/ClientExportRecord",
                   "drafts": "#/components/schemas/DraftExportRecord",
+                  "follow_ups": "#/components/schemas/LaterExportRecord",
+                  "mailboxes": "#/components/schemas/LaterExportRecord",
+                  "message_plans": "#/components/schemas/LaterExportRecord",
                   "privacy_requests": "#/components/schemas/PrivacyRequestExportRecord",
+                  "recorded_payments": "#/components/schemas/LaterExportRecord",
                   "recurring_drafts": "#/components/schemas/RecurringDraftExportRecord",
-                  "recurring_runs": "#/components/schemas/RecurringRunExportRecord"
+                  "recurring_runs": "#/components/schemas/RecurringRunExportRecord",
+                  "terms_accepted": "#/components/schemas/LaterExportRecord"
                 },
                 "propertyName": "section"
               },
@@ -5483,6 +5580,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/BusinessProfileExportRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/LaterExportRecord"
                 }
               ]
             },
@@ -5497,7 +5597,16 @@
               "recurring_drafts",
               "recurring_runs",
               "privacy_requests",
-              "business_profile"
+              "business_profile",
+              "recorded_payments",
+              "client_designs",
+              "client_details",
+              "archived_drafts",
+              "mailboxes",
+              "follow_ups",
+              "message_plans",
+              "terms_accepted",
+              "account"
             ],
             "title": "Section",
             "type": "string"
@@ -7365,6 +7474,52 @@
   "openapi": "3.1.0",
   "paths": {
     "/api/v1/account/deletion/apple": {
+      "get": {
+        "operationId": "startAppleDeletion",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppleStart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Disconnecting Apple is not set up on this deployment"
+          }
+        },
+        "summary": "Start Apple Deletion"
+      },
       "post": {
         "operationId": "confirmAppleDeletion",
         "requestBody": {
@@ -9088,7 +9243,7 @@
     },
     "/api/v1/mailboxes/{mailbox_id}/disconnect": {
       "post": {
-        "description": "Delete the stored access. Doing it twice is fine.",
+        "description": "Delete the stored access, then withdraw it at the provider if that can be done from here. Doing it twice is fine.",
         "operationId": "disconnectMailbox",
         "parameters": [
           {
@@ -9107,7 +9262,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Mailboxes"
+                  "$ref": "#/components/schemas/Disconnected"
                 }
               }
             },
@@ -10743,7 +10898,16 @@
                 "recurring_drafts",
                 "recurring_runs",
                 "privacy_requests",
-                "business_profile"
+                "business_profile",
+                "recorded_payments",
+                "client_designs",
+                "client_details",
+                "archived_drafts",
+                "mailboxes",
+                "follow_ups",
+                "message_plans",
+                "terms_accepted",
+                "account"
               ],
               "title": "Section",
               "type": "string"

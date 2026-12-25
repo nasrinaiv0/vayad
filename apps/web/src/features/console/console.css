@@ -7,3 +7,8 @@
 @media (max-width: 420px) {
   .console .grouped-row:has(.console-time) { grid-template-columns: minmax(0, 1fr); }
 }
+.console-done { display: grid; margin-inline: -16px; }
+.console-done > li + li { border-block-start: var(--line) solid var(--hairline); }
+.console-number { overflow-wrap: anywhere; user-select: all; font-size: .875rem; }
+.console details.panel-card { gap: 0; }
+.console details[open] > summary { margin-block-end: 6px; }

@@ -1,0 +1,99 @@
+"""Carry out one deletion from start to end with the real command and a disposable database.
+
+Google and Apple are stand-ins in this process. No network request is made.
+Usage: python -m tools.verify_account_deletion "administrator connection" "postgresql://reviewer login"
+"""
+import base64
+import contextlib
+import io
+import os
+import sys
+from datetime import UTC, datetime
+from unittest.mock import patch
+from uuid import UUID
+
+import psycopg
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
+
+from services.api.apple_deletion import apple_deletion_setup
+from services.api.mail_connections import credential_keys
+from services.api.mailbox_vault import MailboxBinding, OAuthAccess, seal
+from tools import delete_account
+
+ADMIN, REVIEWER = sys.argv[1:]
+OWNER = UUID("f1000000-0000-4000-8000-000000000001")
+REQUEST = UUID("f2000000-0000-4000-8000-000000000001")
+BOX = UUID("f3000000-0000-4000-8000-000000000001")
+EMAIL, STUDIO = "leaving@example.test", "studio@leaving.example.test"
+ENV = {
+    "VAYAD_PRIVACY_DATABASE_URL": REVIEWER, "VAYAD_MAIL_CREDENTIAL_KEYS": "1:" + base64.urlsafe_b64encode(b"m" * 32).decode(),
+    "VAYAD_MAIL_CREDENTIAL_ACTIVE_KEY": "1", "VAYAD_APPLE_TEAM_ID": "DEF123GHIJ", "VAYAD_APPLE_KEY_ID": "ABC123DEFG",
+    "VAYAD_APPLE_GRANT_KEY": base64.urlsafe_b64encode(b"k" * 32).decode(),
+    "VAYAD_APPLE_PRIVATE_KEY": ec.generate_private_key(ec.SECP256R1()).private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()).decode(),
+}
+
+
+class Providers:
+    status = 200
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+
+    def post(self, url: str, *, headers: dict[str, str], body: bytes) -> tuple[int, dict[str, str], bytes]:
+        self.asked.append(url)
+        return self.status, {}, b""
+
+
+def prepare(db: psycopg.Connection[tuple[object, ...]]) -> None:
+    keys, apple = credential_keys(), apple_deletion_setup()
+    assert keys is not None and apple is not None
+    access = OAuthAccess(access="a", refresh="google.key", expires_at=datetime(2026, 1, 1, tzinfo=UTC), scopes=[])
+    db.execute("insert into auth.users(id, email, created_at) values (%s, %s, now())", (OWNER, EMAIL))
+    db.execute("insert into auth.identities(provider_id, user_id, provider) values ('apple-leaving', %s, 'apple')", (OWNER,))
+    db.execute("insert into public.invoice_drafts(owner_id, currency, items) values (%s, 'PHP', '[{\"quantity\":\"1\",\"unit_price\":\"10.00\"}]')", (OWNER,))
+    db.execute("insert into vayad_private.personal_mailboxes(id, owner_id, provider, address, credential) values (%s, %s, 'gmail', %s, %s)",
+               (BOX, OWNER, STUDIO, seal(keys, MailboxBinding(OWNER, BOX, "gmail", STUDIO), access)))
+    db.execute("insert into public.privacy_requests(id, requester_id, kind) values (%s, %s, 'account_deletion')", (REQUEST, OWNER))
+    db.execute("insert into vayad_private.apple_deletion_grants(request_id, envelope) values (%s, %s)", (REQUEST, apple.seal(REQUEST, "web", "apple.key")))
+    db.execute("update public.privacy_requests set status = 'in_review' where id = %s", (REQUEST,))
+
+
+def main() -> None:
+    providers = Providers()
+
+    def run(*options: str) -> tuple[int, str]:
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            code = delete_account.main([str(REQUEST), *options])
+        for private in (EMAIL, STUDIO, str(OWNER), "google.key", "apple.key"):
+            assert private not in said.getvalue(), "The command printed personal data"
+        return code, said.getvalue()
+
+    with (patch.dict(os.environ, ENV), patch.object(delete_account, "transport", providers),
+          patch("builtins.input", lambda *_: f"delete {str(REQUEST)[:8]}"), psycopg.connect(ADMIN, autocommit=True) as admin):
+        prepare(admin)
+
+        def left() -> object:
+            row = admin.execute("""select (select count(*) from auth.users where id = %s), (select count(*) from public.invoice_drafts where owner_id = %s),
+                (select count(*) from vayad_private.apple_deletion_grants where request_id = %s),
+                (select status from public.privacy_requests where id = %s)""", (OWNER, OWNER, REQUEST, REQUEST)).fetchone()
+            return row
+
+        code, text = run()
+        assert code == 0 and "Drafts: 1" in text and providers.asked == [] and left() == (1, 1, 1, "in_review"), text
+        providers.status = 503
+        assert run("--carry-out")[0] == 1 and left() == (1, 1, 1, "in_review"), "Something was deleted although Apple didn't answer"
+        providers.status = 200
+        code, text = run("--carry-out")
+        assert code == 0 and "The account is deleted" in text and left() == (0, 0, 0, "completed"), text
+        assert [url.rpartition("/")[2] for url in providers.asked] == ["revoke"] * 3
+        assert run("--carry-out")[0] == 0 and len(providers.asked) == 3 and left() == (0, 0, 0, "completed")
+        told = admin.execute("select notify_address from vayad_private.privacy_cases where request_id = %s", (REQUEST,)).fetchone()
+        assert told == (EMAIL,), "The address to confirm to is missing"
+        admin.execute("delete from public.privacy_requests where id = %s", (REQUEST,))
+    print("One account was deleted from start to end: it looked first, waited for Apple and Google, and could be run again.")
+
+
+if __name__ == "__main__":
+    main()

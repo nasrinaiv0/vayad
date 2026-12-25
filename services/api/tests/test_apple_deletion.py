@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 from contextlib import nullcontext
 from unittest.mock import Mock, call
+from urllib.parse import parse_qsl, urlsplit
 from uuid import UUID
 
 import pytest
@@ -39,7 +40,7 @@ def configured(monkeypatch: pytest.MonkeyPatch) -> None:
         "VAYAD_APPLE_TEAM_ID": "DEF123GHIJ", "VAYAD_APPLE_KEY_ID": "ABC123DEFG",
         "VAYAD_APPLE_PRIVATE_KEY": PEM.replace("\n", "\\n"),
         "VAYAD_APPLE_GRANT_KEY": base64.urlsafe_b64encode(b"k" * 32).decode(),
-        "VAYAD_COMPLETE_DRAFTS_ENABLED": "1",
+        "VAYAD_COMPLETE_DRAFTS_ENABLED": "1", "VAYAD_PUBLIC_ORIGIN": "https://vayad.example",
         "VAYAD_DRAFT_DATABASE_URL": "postgresql://vayad_draft_login@db.example/vayad",
     }.items():
         monkeypatch.setenv(name, value)
@@ -70,9 +71,9 @@ def test_a_confirmed_code_is_stored_sealed_for_that_request_only(
     request, subject, envelope = db.execute.call_args.args[1][3:]
     assert (request, subject) == (REQUEST, "001.owner") and b"r1.secret" not in envelope
     setup = apple_deletion_setup()
-    assert setup is not None and setup.open(REQUEST, envelope) == "r1.secret"
+    assert setup is not None and setup.open(REQUEST, envelope) == ("app", "r1.secret")
     for bad_request, bad in ((OTHER, envelope), (REQUEST, envelope[:-1] + b"\x00\x00"), (REQUEST, b"\x02" + envelope[1:]),
-                             (REQUEST, b"\x01")):
+                             (REQUEST, b"\x03" + envelope[1:]), (REQUEST, b"\x01"), (REQUEST, b"")):
         with pytest.raises(AppleRevocationError):
             setup.open(bad_request, bad)
 
@@ -83,7 +84,8 @@ def test_identity_and_input_are_checked_before_apple_is_called(
     client, headers, db, exchange = api
     assert client.post(PATH, json=BODY).status_code == 401
     assert client.post(PATH, json=BODY, headers=headers | {"X-Vayad-Workspace": WORKSPACE_ID}).status_code == 403
-    for changes in ({"code": ""}, {"code": "a b"}, {"code": "x" * 2049}, {"request_id": "1"}, {"subject": "001.owner"}):
+    for changes in ({"code": ""}, {"code": "a b"}, {"code": "x" * 2049}, {"request_id": "1"}, {"subject": "001.owner"},
+                    {"client": "com.nasrinai.vayad.web"}):
         assert client.post(PATH, json=BODY | changes, headers=headers).status_code == 422
     exchange.assert_not_called()
     db.execute.assert_not_called()
@@ -124,7 +126,7 @@ def test_the_stored_token_is_erased_only_after_apple_confirms(configured: None) 
     setup = apple_deletion_setup()
     assert setup is not None
     db, apple = Mock(), Mock()
-    db.execute.return_value.fetchone.side_effect = [(setup.seal(REQUEST, "r1.secret"),), (True,)] * 2
+    db.execute.return_value.fetchone.side_effect = [(setup.seal(REQUEST, "app", "r1.secret"),), (True,)] * 2
     apple.post.return_value = (500, {}, b"")
     with pytest.raises(AppleRevocationError):
         disconnect_for_request(db, REQUEST, setup=setup, apple=apple)
@@ -132,7 +134,7 @@ def test_the_stored_token_is_erased_only_after_apple_confirms(configured: None) 
     assert db.execute.call_args_list == [read]
 
     db.reset_mock()
-    db.execute.return_value.fetchone.side_effect = [(setup.seal(REQUEST, "r1.secret"),), (True,)]
+    db.execute.return_value.fetchone.side_effect = [(setup.seal(REQUEST, "app", "r1.secret"),), (True,)]
     apple.post.return_value = (200, {}, b"")
     assert disconnect_for_request(db, REQUEST, setup=setup, apple=apple)
     assert apple.post.call_args.args == (REVOKE_URL,) and b"token=r1.secret" in apple.post.call_args.kwargs["body"]
@@ -145,3 +147,65 @@ def test_nothing_stored_means_apple_is_not_called(configured: None) -> None:
     db.execute.return_value.fetchone.return_value = (None,)
     assert not disconnect_for_request(db, REQUEST, setup=setup, apple=apple)
     apple.post.assert_not_called()
+
+
+def test_a_browser_confirms_with_the_web_sign_in_and_is_revoked_there(api: tuple[TestClient, dict[str, str], Mock, Mock]) -> None:
+    client, headers, db, exchange = api
+    start = client.get(PATH, headers=headers)
+    assert start.status_code == 200
+    address = urlsplit(start.json()["url"])
+    assert f"{address.scheme}://{address.netloc}{address.path}" == "https://appleid.apple.com/auth/authorize"
+    back = "https://vayad.example/api/v1/account/deletion/apple/callback"
+    # Asking for a name or an email would make Apple post the answer. Neither is needed here.
+    assert dict(parse_qsl(address.query)) == {"client_id": "com.nasrinai.vayad.web", "redirect_uri": back,
+                                              "response_type": "code", "response_mode": "query"}
+
+    assert client.post(PATH, json=BODY | {"client": "web"}, headers=headers).status_code == 200
+    assert exchange.call_args.kwargs["key"].client == "com.nasrinai.vayad.web"
+    assert exchange.call_args.kwargs["redirect_uri"] == back
+    envelope = db.execute.call_args.args[1][5]
+    setup, apple = apple_deletion_setup(), Mock()
+    assert setup is not None
+    db.execute.return_value.fetchone.side_effect = [(envelope,), (True,)]
+    apple.post.return_value = (200, {}, b"")
+    assert disconnect_for_request(db, REQUEST, setup=setup, apple=apple)
+    assert b"client_id=com.nasrinai.vayad.web&" in apple.post.call_args.kwargs["body"]
+
+
+def test_the_iphone_app_keeps_its_own_sign_in(api: tuple[TestClient, dict[str, str], Mock, Mock]) -> None:
+    client, headers, _, exchange = api
+    assert client.post(PATH, json=BODY, headers=headers).status_code == 200
+    assert exchange.call_args.kwargs["key"].client == "com.nasrinai.vayad"
+    assert exchange.call_args.kwargs["redirect_uri"] is None
+
+
+@pytest.mark.parametrize("origin", ["", "http://vayad.example", "https://vayad.example/other", "https://vayad.example?x"])
+def test_the_web_is_unavailable_without_its_own_address(
+    api: tuple[TestClient, dict[str, str], Mock, Mock], monkeypatch: pytest.MonkeyPatch, origin: str,
+) -> None:
+    client, headers, _, exchange = api
+    monkeypatch.setenv("VAYAD_PUBLIC_ORIGIN", origin)
+    assert client.get(PATH, headers=headers).status_code == 503
+    assert client.post(PATH, json=BODY | {"client": "web"}, headers=headers).status_code == 503
+    exchange.assert_not_called()
+    assert client.post(PATH, json=BODY, headers=headers).status_code == 200
+
+
+def test_starting_needs_the_owner(api: tuple[TestClient, dict[str, str], Mock, Mock]) -> None:
+    assert api[0].get(PATH).status_code == 401
+
+
+@pytest.mark.parametrize(("query", "result"), [
+    ({"code": "c0de.value", "state": "s" * 43}, {"apple_code": "c0de.value", "apple_state": "s" * 43}),
+    ({"error": "user_cancelled_authorize", "state": "s" * 43}, {"apple_result": "denied"}),
+    ({"error": "<script>"}, {"apple_result": "failed"}),
+    ({"code": "a b", "state": "s" * 43}, {"apple_result": "failed"}),
+    ({"code": "c0de.value", "state": "short"}, {"apple_result": "failed"}),
+    ({}, {"apple_result": "failed"}),
+])
+def test_apples_answer_returns_to_the_deletion_page_only(query: dict[str, str], result: dict[str, str]) -> None:
+    answer = TestClient(app, base_url="https://localhost").get(PATH + "/callback", params=query, follow_redirects=False)
+    assert answer.status_code == 303 and answer.headers["cache-control"] == "no-store"
+    address = urlsplit(answer.headers["location"])
+    assert (address.scheme, address.netloc, address.path, address.fragment) == ("", "", "/", "settings/delete")
+    assert dict(parse_qsl(address.query)) == result

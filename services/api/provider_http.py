@@ -9,6 +9,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from .apple_revocation import REVOKE_URL, TOKEN_URL
+from .google_revocation import GOOGLE_REVOKE_URL
 from .mail import GmailAdapter, OutlookAdapter
 from .mail_oauth import PROVIDERS
 from .mail_tokens import MAX_TOKEN_RESPONSE_BYTES
@@ -26,6 +27,7 @@ APPROVED_POSTS = {
     OutlookAdapter.endpoint: MAX_MAIL_RESPONSE_BYTES,
     TOKEN_URL: MAX_TOKEN_RESPONSE_BYTES,
     REVOKE_URL: MAX_TOKEN_RESPONSE_BYTES,
+    GOOGLE_REVOKE_URL: MAX_TOKEN_RESPONSE_BYTES,
 }
 MAYA_PAYMENT = re.compile(
     re.escape(MAYA_SANDBOX_PAYMENTS)

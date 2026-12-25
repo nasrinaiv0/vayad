@@ -307,7 +307,7 @@
             },
             {
                 "heading": "Apple, Google and Microsoft access",
-                "body": "Deleting your account does not yet remove Vayad from the list of apps in your Apple, Google or Microsoft account. Remove it in that account’s settings after we confirm deletion."
+                "body": "If you connected your own Google mailbox, we ask Google to withdraw Vayad’s access when we delete your account or you disconnect the mailbox. If you sign in with Apple, we ask you to confirm with Apple first, so we can withdraw that access too. Where a confirmation isn’t possible, and for every Microsoft account, remove Vayad in that account’s own settings after we confirm deletion."
             },
             {
                 "heading": "Subscriptions",

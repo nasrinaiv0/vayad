@@ -11,7 +11,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Start Apple Deletion */
+        get: operations["startAppleDeletion"];
         put?: never;
         /** Confirm Apple Deletion */
         post: operations["confirmAppleDeletion"];
@@ -628,7 +629,7 @@ export interface paths {
         put?: never;
         /**
          * Disconnect
-         * @description Delete the stored access. Doing it twice is fine.
+         * @description Delete the stored access, then withdraw it at the provider if that can be done from here. Doing it twice is fine.
          */
         post: operations["disconnectMailbox"];
         delete?: never;
@@ -1241,6 +1242,12 @@ export interface components {
         };
         /** AppleConfirmation */
         AppleConfirmation: {
+            /**
+             * Client
+             * @default app
+             * @enum {string}
+             */
+            client: "app" | "web";
             /** Code */
             code: string;
             /**
@@ -1257,6 +1264,14 @@ export interface components {
              * @constant
              */
             status: "confirmed";
+        };
+        /**
+         * AppleStart
+         * @description Apple's page for this person. The browser adds its own state before it goes there.
+         */
+        AppleStart: {
+            /** Url */
+            url: string;
         };
         /** ApprovedRevision */
         ApprovedRevision: {
@@ -2036,6 +2051,18 @@ export interface components {
              */
             source: "openrouter" | "built_in";
         };
+        /** Disconnected */
+        Disconnected: {
+            /** Items */
+            items: components["schemas"]["MailboxView"][];
+            /** Providers */
+            providers: components["schemas"]["MailboxOption"][];
+            /**
+             * Withdrawn
+             * @description True when the provider confirmed that Vayad's access ended. Otherwise the person removes Vayad, or the app password, there.
+             */
+            withdrawn: boolean;
+        };
         /**
          * DraftCatalogTemplate
          * @description Only the catalog identity and page orientation belong to a saved draft.
@@ -2685,6 +2712,18 @@ export interface components {
             fact: "overdue" | "disputed" | "extension_requested" | "payment_pending" | "proof_pending" | "recipient_valid" | "connection_healthy" | "reply_observed" | "invoice_issued";
         };
         JsonValue: unknown;
+        /** LaterExportRecord */
+        LaterExportRecord: {
+            /** Record */
+            record: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            section: "account" | "archived_drafts" | "client_designs" | "client_details" | "follow_ups" | "mailboxes" | "message_plans" | "recorded_payments" | "terms_accepted";
+        };
         /** LegacyDraft */
         LegacyDraft: {
             /**
@@ -3279,12 +3318,12 @@ export interface components {
             /** Next After */
             next_after: string | null;
             /** Records */
-            records: (components["schemas"]["DraftExportRecord"] | components["schemas"]["ClientExportRecord"] | components["schemas"]["RecurringDraftExportRecord"] | components["schemas"]["RecurringRunExportRecord"] | components["schemas"]["PrivacyRequestExportRecord"] | components["schemas"]["BusinessProfileExportRecord"])[];
+            records: (components["schemas"]["DraftExportRecord"] | components["schemas"]["ClientExportRecord"] | components["schemas"]["RecurringDraftExportRecord"] | components["schemas"]["RecurringRunExportRecord"] | components["schemas"]["PrivacyRequestExportRecord"] | components["schemas"]["BusinessProfileExportRecord"] | components["schemas"]["LaterExportRecord"])[];
             /**
              * Section
              * @enum {string}
              */
-            section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile";
+            section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "terms_accepted" | "account";
             /**
              * Version
              * @default 2
@@ -4090,6 +4129,53 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    startAppleDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppleStart"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal owner session with required MFA is required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Disconnecting Apple is not set up on this deployment */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
     confirmAppleDeletion: {
         parameters: {
             query?: never;
@@ -6130,7 +6216,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Mailboxes"];
+                    "application/json": components["schemas"]["Disconnected"];
                 };
             };
             /** @description Verified session required */
@@ -7614,7 +7700,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile";
+                section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "terms_accepted" | "account";
             };
             cookie?: never;
         };
