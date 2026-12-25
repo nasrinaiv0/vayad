@@ -7,14 +7,23 @@ const BACK_ZONE = .3;
 
 export type Hold = 'none' | 'person' | 'hidden';
 
+/** The scene on the stage and the one before it. `still` shows it finished, for someone who steps through a paused film. */
+interface Shot {index: number; from: number; still: boolean}
+
 /** Which scene is on, and every way of moving through them. The scene's own progress bar keeps the time. */
 export function useFilm(onEnd: () => void) {
-  const [index, setIndex] = useState(0);
+  const [shot, setShot] = useState<Shot>({index: 0, from: 0, still: false});
   const [hold, setHold] = useState<Hold>('none');
-  const last = index === SCENES.length - 1;
+  const {index} = shot;
+  const last = index === SCENES.length - 1, held = hold === 'person';
 
-  const next = useCallback(() => { if (last) onEnd(); else setIndex(index + 1); }, [index, last, onEnd]);
-  const back = useCallback(() => setIndex(at => Math.max(0, at - 1)), []);
+  const show = useCallback((to: number) => { if (to >= 0 && to !== index) setShot({index: to, from: index, still: held}); }, [index, held]);
+  const next = useCallback(() => { if (last) onEnd(); else show(index + 1); }, [index, last, onEnd, show]);
+  const back = useCallback(() => show(index - 1), [index, show]);
+  const toggle = () => {
+    setHold(now => now === 'none' ? 'person' : 'none');
+    setShot(now => now.still ? {...now, still: false} : now);
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -45,5 +54,5 @@ export function useFilm(onEnd: () => void) {
       if (event.clientX - box.left < box.width * BACK_ZONE) back(); else next();
     },
   };
-  return {index, last, hold, next, back, press, toggle: () => setHold(now => now === 'none' ? 'person' : 'none')} as const;
+  return {...shot, last, hold, next, back, press, toggle} as const;
 }
