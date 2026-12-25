@@ -45,7 +45,7 @@ export class ConsoleError extends Error {
   }
 }
 
-export async function callConsole(owner: string, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
+export async function call(owner: string, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
   if (!workspace) throw new ConsoleError('Account services are unavailable in this build.', 'failed');
   const token = await assertPersonalSession(owner, signal);
   const reply: {data: unknown; error: {code?: string} | null} = await workspace.rpc(name, args)
@@ -61,13 +61,13 @@ export async function callConsole(owner: string, name: string, args: Record<stri
 }
 
 export async function readAccess(owner: string, signal: AbortSignal): Promise<Access> {
-  const value = await callConsole(owner, 'console_access', {}, signal);
+  const value = await call(owner, 'console_access', {}, signal);
   if (value === 'none' || value === 'verify' || value === 'open') return value;
   throw new ConsoleError('Unexpected reply', 'failed');
 }
 
 export async function readConsole(owner: string, search: string, signal: AbortSignal): Promise<ConsoleData> {
-  const value = await callConsole(owner, 'console_read', {p_search: search}, signal);
+  const value = await call(owner, 'console_read', {p_search: search}, signal);
   if (isConsoleData(value)) return value;
   throw new ConsoleError('Unexpected reply', 'failed');
 }
@@ -80,9 +80,9 @@ export type Change =
 export async function applyChange(owner: string, change: Change): Promise<void> {
   const {signal} = new AbortController();
   switch (change.type) {
-    case 'access': await callConsole(owner, 'console_set_access', {p_account: change.account.id, p_term: change.term, p_seen: change.account.until}, signal); return;
-    case 'ai': await callConsole(owner, 'console_set_ai', {p_feature: change.feature, p_on: change.on}, signal); return;
-    case 'request': await callConsole(owner, 'console_move_request', {p_request: change.request.id, p_from: change.request.status, p_to: change.to}, signal); return;
+    case 'access': await call(owner, 'console_set_access', {p_account: change.account.id, p_term: change.term, p_seen: change.account.until}, signal); return;
+    case 'ai': await call(owner, 'console_set_ai', {p_feature: change.feature, p_on: change.on}, signal); return;
+    case 'request': await call(owner, 'console_move_request', {p_request: change.request.id, p_from: change.request.status, p_to: change.to}, signal); return;
   }
 }
 
