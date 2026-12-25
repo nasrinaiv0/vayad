@@ -241,6 +241,28 @@ test.describe('without motion',()=>{
     await expect.poll(()=>workflow(page).evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).a)).toBeCloseTo(.6);
   });
 
+  test('right to left, each plus still stands between its steps and a zoomed map stays whole',async({page})=>{
+    await open(page);
+    await page.evaluate(()=>{document.documentElement.dir='rtl';});
+    await add(page,'Add a step between Due today and 7 days overdue','Check a condition');
+    const middle=(found:Locator)=>found.evaluate(el=>{const {left,right}=el.getBoundingClientRect();return (left+right)/2;});
+    const cards=workflow(page).locator('.map-timing .map-step');
+    const [earlier,later]=[await cards.nth(1).evaluate(el=>el.getBoundingClientRect().left),await cards.nth(2).evaluate(el=>el.getBoundingClientRect().right)];
+    expect(Math.abs(await middle(plus(page,'Add a step between Due today and 3 days overdue'))-(earlier+later)/2)).toBeLessThanOrEqual(1);
+    await page.getByRole('button',{name:'Fit'}).click();
+    const outside=await page.locator('.map-view').evaluate(view=>{
+      const frame=view.getBoundingClientRect();
+      return [...view.querySelectorAll('.map-step, .map-outcome')].map(card=>card.getBoundingClientRect()).filter(card=>card.left<frame.left||card.right>frame.right).length;
+    });
+    expect(outside).toBe(0);
+    // Zooming in keeps what is in the middle of the frame there.
+    await page.getByRole('button',{name:'Actual size'}).click();
+    const card=workflow(page).locator('.map-step',{hasText:'3 days overdue'}),view=await middle(page.locator('.map-view'));
+    const before=await middle(card)-view;
+    await page.getByRole('button',{name:'Zoom in'}).click();
+    await expect.poll(async()=>Math.abs(await middle(card)-view-1.2*before)).toBeLessThanOrEqual(3);
+  });
+
   test('nothing spills over at 320 px, with branches and with larger text',async({page})=>{
     await page.setViewportSize({width:320,height:640});
     await open(page);

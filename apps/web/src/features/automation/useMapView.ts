@@ -69,8 +69,9 @@ export function useMapView({links, stubs, shape}: {links: readonly Link[]; stubs
   const zoomTo = useCallback((value: number, at?: number) => {
     const next = clampZoom(value);
     if (view) {
-      const middle = (at ?? view.clientWidth / 2) - paddingOf(view), point = (view.scrollLeft + middle) / zoom;
-      requestAnimationFrame(() => { view.scrollLeft = point * next - middle; });
+      const from = at ?? view.clientWidth / 2, rtl = getComputedStyle(view).direction === 'rtl', way = rtl ? -1 : 1;
+      const middle = (rtl ? view.clientWidth - from : from) - paddingOf(view), point = (way * view.scrollLeft + middle) / zoom;
+      requestAnimationFrame(() => { view.scrollLeft = way * (point * next - middle); });
     }
     setZoom(next);
   }, [view, zoom]);

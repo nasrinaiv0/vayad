@@ -16,6 +16,7 @@
   display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: stretch;
 }
 .map-space[style] > .collection-map { margin-inline: 0; }
+.collection-map:dir(rtl) { transform-origin: 100% 0; }
 .map-lines { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .map-lines path { fill: none; stroke: color-mix(in srgb, var(--text-2) 49%, transparent); stroke-width: 1.4; }
 
@@ -48,7 +49,8 @@
 .map-step[data-tone=after] { --tone: var(--warning); }
 .map-step[data-tone=quiet] { --tone: var(--muted); }
 .map-step > svg { flex: none; color: var(--tone); margin-block-end: 2px; }
-.map-step strong { font-weight: 660; max-width: 100%; }
+/* "3 days overdue" keeps its order inside a right-to-left page. */
+.map-step strong { font-weight: 660; max-width: 100%; unicode-bidi: plaintext; }
 .map-step small { font-size: .8rem; font-variant-numeric: tabular-nums; color: var(--text-2); font-weight: 500; }
 .collection-map small.map-does {
   max-width: 100%; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-2);
@@ -92,7 +94,7 @@
 
 /* ---- The plus ---- */
 .map-plus {
-  position: absolute; z-index: 1; inset-block-start: -21px; inset-inline-start: 0; margin: -22px 0 0 -22px;
+  position: absolute; z-index: 1; inset-block-start: -21px; inset-inline-start: 0; margin-block-start: -22px; margin-inline-start: -22px;
   display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--accent-text);
 }
 .map-plus ~ .map-plus { inset-inline-start: 100%; }
