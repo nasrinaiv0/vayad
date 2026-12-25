@@ -17,7 +17,7 @@ Until the keys below exist, a merge builds nothing and leaves a notice. **Run wo
 
 The repository is public. This setting keeps the keys away from every branch except `main`.
 
-1. Open the repository's **Settings**, then **Environments**, then **New environment**. Name it `app-stores`.
+1. Open the repository's **Settings**, then **Environments**, then **New environment**. Name it `app-stores`. If it is already in the list, open it: GitHub adds it when a workflow first asks for it.
 2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add `main`.
 3. Add the keys from the next steps under **Environment secrets** on that same page.
 

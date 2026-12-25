@@ -27,7 +27,7 @@ struct LogoPicker: View {
                     }
                 }
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.borderless).tint(Color.primary)
             if !problem.isEmpty { Text(problem).font(.footnote).foregroundStyle(.red) }
         }
         .task(id: choice) {

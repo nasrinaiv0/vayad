@@ -15,7 +15,7 @@ struct PrivacyCenter: View {
 
     private var validSession: Bool {
         guard let current = account.deletionGrant ?? account.grant else { return false }
-        return current.user.id == grant.user.id && current.access_token == grant.access_token &&
+        return current.user.id == grant.user.id &&
             (account.deletionGrant == nil || deletionOnly)
     }
 
@@ -41,7 +41,7 @@ struct PrivacyCenter: View {
                         if open { Text("Request already open").font(.footnote).foregroundStyle(.secondary) }
                     }
                 }
-                Button("Refresh status") { Task { await load() } }.disabled(busy)
+                Button("Refresh status") { Task { await load() } }.tint(Color.primary).disabled(busy)
             } header: {
                 Text("Privacy requests")
             } footer: {
@@ -65,7 +65,7 @@ struct PrivacyCenter: View {
                                     proposal = .cancel(record.id)
                                     confirming = true
                                 }
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.borderless).tint(Color.primary)
                                 .frame(minHeight: 44)
                                 .disabled(busy)
                             }
@@ -76,7 +76,7 @@ struct PrivacyCenter: View {
             Section {
                 NavigationLink("How deletion works") { PolicyDraftView(document: .deletion) }
                 NavigationLink("Privacy and retention") { PolicyDraftView(document: .privacy) }
-                Link("dpo@nasrinai.com", destination: URL(string: "mailto:dpo@nasrinai.com")!)
+                Link("dpo@nasrinai.com", destination: URL(string: "mailto:dpo@nasrinai.com")!).tint(Color.primary)
             } footer: {
                 Text("Never send passwords, codes, invoices or bank details by email.")
             }

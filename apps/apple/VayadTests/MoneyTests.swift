@@ -46,6 +46,11 @@ final class MoneyTests: XCTestCase {
                 XCTAssertEqual(Money.entry(Money.shown(value, locale:locale), locale:locale), value, id)
             }
         }
+        let philippines = Locale(identifier:"en_PH")
+        XCTAssertEqual(["1500", "1500.50", "0.25", "3", "1234567.1000"].map { Money.grouped($0, locale:philippines) },
+                       ["1,500", "1,500.50", "0.25", "3", "1,234,567.1000"])
+        XCTAssertEqual(Money.grouped("1500.5", locale:Locale(identifier:"de_DE")), "1.500,5")
+        XCTAssertEqual(Money.grouped("", locale:philippines), "")
         XCTAssertEqual(Money.shown("0.00", locale:Locale(identifier:"fr_FR")), "0,00")
         XCTAssertEqual(Money.shown(Money.entry("1.234", locale:Locale(identifier:"de_DE")), locale:Locale(identifier:"de_DE")), "1.234")
     }

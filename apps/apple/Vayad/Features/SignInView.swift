@@ -109,7 +109,7 @@ struct SignInView: View {
                 if account.busy { ProgressView() }
                 if !account.message.isEmpty { Text(account.message).font(.callout).foregroundStyle(.secondary) }
             }
-            .disabled(account.busy || appleState != nil).multilineTextAlignment(.center).padding(24)
+            .disabled(account.busy || appleState != nil).multilineTextAlignment(.center).tint(Color.primary).padding(24)
             .frame(maxWidth:420).frame(maxWidth:.infinity)
         }
         .task { await account.connect() }

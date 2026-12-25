@@ -48,7 +48,7 @@ struct InvoicesView: View {
                                     Button("Older") { offset += 50 }
                                 }
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.borderless).tint(Color.primary)
                             .disabled(moving != nil)
                         }
                     }
@@ -59,7 +59,7 @@ struct InvoicesView: View {
                 }
             } else {
                 Section("This device") {
-                    Button("Open current draft", systemImage:"doc.text", action:onNewInvoice)
+                    Button("Open current draft", systemImage:"doc.text", action:onNewInvoice).tint(Color.primary)
                     Text("Download a standard PDF before you log out. Access saved revisions with Premium.")
                         .foregroundStyle(.secondary).font(.footnote)
                     NavigationLink("Compare plans") { PlanView() }
@@ -98,7 +98,7 @@ struct InvoicesView: View {
                         Label("Restore draft", systemImage:"arrow.uturn.backward")
                     }
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.borderless).tint(Color.primary)
                 .disabled(moving != nil)
             }
         } label: {
@@ -120,7 +120,7 @@ struct InvoicesView: View {
             let data = try await account.service.request(path, grant:grant)
             let rows = try JSONDecoder().decode([SavedDraft].self, from:data)
             guard !Task.isCancelled, request == lookup, source == folder, offset == pageOffset, account.premium,
-                  grant.access_token == account.grant?.access_token else { return }
+                  account.isOpen(for: grant) else { return }
             if rows.isEmpty && pageOffset > 0 {
                 offset = max(0, pageOffset - 50)
                 return
@@ -140,11 +140,11 @@ struct InvoicesView: View {
         do {
             try await account.service.moveDraft(id:id, to:destination, grant:grant)
             moving = nil
-            guard !Task.isCancelled, account.premium, grant.access_token == account.grant?.access_token else { return }
+            guard !Task.isCancelled, account.premium, account.isOpen(for: grant) else { return }
             await load()
         } catch {
             moving = nil
-            guard account.premium, grant.access_token == account.grant?.access_token else { return }
+            guard account.premium, account.isOpen(for: grant) else { return }
             moveFailed = true
         }
     }

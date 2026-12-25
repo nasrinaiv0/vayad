@@ -13,7 +13,7 @@ struct ReminderPreviewView: View {
             if account.premium, let grant = account.grant {
                 content.task(id: attempt) { await load(grant) }
             } else {
-                NavigationLink("Compare plans") { PlanView() }
+                NavigationLink("Compare plans") { PlanView() }.tint(Color.primary)
             }
         }
         .navigationTitle("Automation")
@@ -27,7 +27,7 @@ struct ReminderPreviewView: View {
                 Label("Schedule unavailable", systemImage: "calendar.badge.exclamationmark")
             } description: {
                 Text("Check your connection and access, then try again.")
-            } actions: { Button("Try again") { attempt += 1 } }
+            } actions: { Button("Try again") { attempt += 1 }.tint(Color.primary) }
         case .ready(let plan):
             let source = ReminderSource(issue: draft.issueDate, due: draft.dueDate, currency: draft.currency)
             ReminderWorkspace(plan: plan, source: source).id(source)
@@ -39,7 +39,7 @@ struct ReminderPreviewView: View {
         template = .loading
         do {
             let data = try await AccountService.workspace("/api/v1/automation/group-collection/template", grant: grant)
-            guard !Task.isCancelled, account.premium, account.grant?.access_token == grant.access_token else { return }
+            guard !Task.isCancelled, account.premium, account.isOpen(for: grant) else { return }
             template = .ready(try ReminderPlan(template: data))
         } catch {
             if !Task.isCancelled { template = .failed(error.localizedDescription) }
@@ -150,10 +150,10 @@ private struct ReminderWorkspace: View {
                                              deviceZone: query.zone, trial: edit.trial)
             let data = try await AccountService.workspace("/api/v1/automation/preview", grant: grant, body: body)
             let result = try edit.plan.read(data, trial: edit.trial)
-            guard !Task.isCancelled, account.premium, account.grant?.access_token == grant.access_token else { return }
+            guard !Task.isCancelled, account.premium, account.isOpen(for: grant) else { return }
             response = Response(query: query, checkedAt: checkedAt, forecast: result, error: nil)
         } catch {
-            guard !Task.isCancelled, account.grant?.access_token == grant.access_token else { return }
+            guard !Task.isCancelled, account.isOpen(for: grant) else { return }
             let message: String
             switch error {
             case APIError.server(422): message = "These times overlap. Check the dates, reminder times and business days."
@@ -260,7 +260,7 @@ private struct ReminderSheetView: View {
                     DatePicker("Issue date", selection: $edit.issue, displayedComponents: .date)
                     DatePicker("Due date", selection: $edit.due, displayedComponents: .date)
                     if !canApply { Text("The due date must be on or after the issue date.") }
-                    Button("Use draft dates") { edit.issue = source.issue; edit.due = source.due }
+                    Button("Use draft dates") { edit.issue = source.issue; edit.due = source.due }.tint(Color.primary)
                 case .time(let index):
                     Text(edit.plan.names[index]).font(.headline)
                     DatePicker("Reminder time", selection: clock(index), displayedComponents: .hourAndMinute)
@@ -289,7 +289,7 @@ private struct ReminderSheetView: View {
                         }
                     }
                     if edit.trial != nil {
-                        Button("Show dates only") { edit.trial = nil; apply(edit); dismiss() }
+                        Button("Show dates only") { edit.trial = nil; apply(edit); dismiss() }.tint(Color.primary)
                     }
                 }
                 Text("Only this preview changes. No invoices or messages will be sent.")

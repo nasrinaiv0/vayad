@@ -22,13 +22,18 @@ struct RootView: View {
     @State private var tab: AppTab = .home
     @State private var selections: [AppTab: Int] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showSetup = false
-    @State private var openAfterSetup = false
-    @State private var showSettings = false
-    @State private var showAccount = false
-    @State private var showEditor = false
-    @State private var showChat = false
-    @State private var afterChat: ChatMessage.Action?
+    /// One sheet at a time. Changing it closes the open one and shows the next.
+    private enum Sheet: String, Identifiable {
+        case setup, chat, settings, account, editor, notices
+        var id: Self { self }
+    }
+    @State private var sheet: Sheet?
+    @State private var clientSearch = ""
+    @State private var opensClient = false
+    /// Waits for the chat to close, because a question can't appear while a sheet is leaving.
+    @State private var waiting: InvoiceIdea?
+    @State private var replacement: InvoiceIdea?
+    private let router = AppRouter.shared
     @Environment(DraftStore.self) private var draft
     @Environment(NativeAccount.self) private var account
 
@@ -40,8 +45,8 @@ struct RootView: View {
                         .toolbar { toolbar }
                         .safeAreaInset(edge: .bottom) {
                             if account.premium {
-                                AssistantComposer(onSend: { draft.chats.send($0); showChat = true },
-                                                  onNewInvoice: { showEditor = true }, onTemplates: { tab = .templates })
+                                AssistantComposer(onSend: { draft.chats.send($0); sheet = .chat },
+                                                  onNewInvoice: { sheet = .editor }, onTemplates: { tab = .templates })
                             }
                         }
                 }
@@ -50,31 +55,21 @@ struct RootView: View {
             }
         }
         .onAppear {
-            if !account.setupOffered { account.setupOffered = true; showSetup = true }
-        }
-        .sheet(isPresented:$showSetup, onDismiss:{
-            if openAfterSetup { openAfterSetup = false; showEditor = true }
-        }) {
-            SetupView { openAfterSetup = true }
-                .scrollIndicators(.hidden, axes:.vertical)
-                .modifier(AppLockPrivacyCover())
-        }
-        .sheet(isPresented: $showChat, onDismiss: {
-            // One sheet at a time: the next screen opens once the chat has closed.
-            switch afterChat {
-            case .newInvoice: showEditor = true
-            case .browseTemplates: tab = .templates
-            case nil: break
+            let routed = go()
+            if !account.setupOffered {
+                account.setupOffered = true
+                if !routed { sheet = .setup }
             }
-            afterChat = nil
-        }) {
-            ChatSheet(onNewInvoice: { afterChat = .newInvoice; showChat = false },
-                      onTemplates: { afterChat = .browseTemplates; showChat = false })
-                .modifier(AppLockPrivacyCover())
         }
-        .sheet(isPresented: $showSettings) { NavigationStack { SettingsView() }.modifier(AppLockPrivacyCover()) }
-        .sheet(isPresented: $showAccount) { AccountSheet().modifier(AppLockPrivacyCover()) }
-        .sheet(isPresented: $showEditor) { NavigationStack { EditorView() }.modifier(AppLockPrivacyCover()) }
+        .onChange(of: router.pending) { go() }
+        .sheet(item: $sheet, onDismiss: { replacement = waiting; waiting = nil }) { sheet in
+            screen(for: sheet).modifier(AppLockPrivacyCover())
+        }
+        .alert("Replace the current draft?", isPresented: Binding(get: { replacement != nil }, set: { if !$0 { replacement = nil } }),
+               presenting: replacement) { idea in
+            Button("Keep my draft", role: .cancel) {}
+            Button("Replace", role: .destructive) { draft.fill(idea); sheet = .editor }
+        } message: { _ in Text("You have an open draft. Replacing it can't be undone.") }
         .sensoryFeedback(.selection, trigger: tab)
         .onChange(of: tab) { _, selected in
             if !reduceMotion { selections[selected, default: 0] += 1 }
@@ -105,11 +100,51 @@ struct RootView: View {
         }
     }
 
+    @ViewBuilder private func screen(for sheet: Sheet) -> some View {
+        switch sheet {
+        case .setup: SetupView { self.sheet = .editor }.scrollIndicators(.hidden, axes:.vertical)
+        case .chat:
+            ChatSheet(onNewInvoice: { self.sheet = .editor }, onTemplates: { self.sheet = nil; tab = .templates }, onReview: review)
+        case .settings: NavigationStack { SettingsView() }
+        case .account: AccountSheet()
+        case .editor: NavigationStack { EditorView() }
+        case .notices: NavigationStack { NoticesView(notices: account.notices, retry: account.refreshNotices) }
+        }
+    }
+
+    /// Aries only fills an empty form. An open draft is replaced after a yes.
+    private func review(_ idea: InvoiceIdea) {
+        if draft.isBlank {
+            draft.fill(idea)
+            sheet = .editor
+        } else {
+            waiting = idea
+            sheet = nil
+        }
+    }
+
+    /// A widget or Siri asked for a place. The account is open by the time this view exists.
+    @discardableResult private func go() -> Bool {
+        guard let route = router.take() else { return false }
+        switch route {
+        case .newInvoice: sheet = .editor
+        case .owed:
+            sheet = nil
+            tab = .home
+        case .client(let name):
+            sheet = nil
+            tab = .clients
+            clientSearch = name
+            opensClient = true
+        }
+        return true
+    }
+
     @ViewBuilder private func screen(for item: AppTab) -> some View {
         switch item {
-        case .home: HomeView(onNewInvoice: { showEditor = true }, onSetup:{ showSetup = true })
-        case .invoices: InvoicesView(onNewInvoice: { showEditor = true })
-        case .templates: TemplatesView(onOpenDraft: { showEditor = true })
+        case .home: HomeView(onNewInvoice: { sheet = .editor }, onSetup:{ sheet = .setup })
+        case .invoices: InvoicesView(onNewInvoice: { sheet = .editor })
+        case .templates: TemplatesView(onOpenDraft: { sheet = .editor })
         case .automation:
             if account.premium { ReminderPreviewView() }
             else {
@@ -118,21 +153,22 @@ struct RootView: View {
                 } description: {
                     Text("Premium includes recurring invoices and reminders.")
                 } actions: {
-                    NavigationLink("Compare plans") { PlanView() }
+                    NavigationLink("Compare plans") { PlanView() }.tint(Color.primary)
                 }
             }
-        case .clients: ClientsView()
+        case .clients: ClientsView(query: $clientSearch, opensMatch: $opensClient)
         }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            Button { showAccount = true } label: { Label("Your account", systemImage: "person.crop.circle.fill").symbolRenderingMode(.hierarchical) }
+            Button { sheet = .account } label: { Label("Your account", systemImage: "person.crop.circle.fill").symbolRenderingMode(.hierarchical) }
         }
-        #if os(iOS)
-        ToolbarItem(placement: .primaryAction) {
-            Button { showSettings = true } label: { Label("Settings", systemImage: "gearshape.fill").symbolRenderingMode(.hierarchical) }
+        ToolbarItemGroup(placement: .primaryAction) {
+            NoticesButton(news: account.notices.news) { sheet = .notices }
+            #if os(iOS)
+            Button { sheet = .settings } label: { Label("Settings", systemImage: "gearshape.fill").symbolRenderingMode(.hierarchical) }
+            #endif
         }
-        #endif
     }
 }

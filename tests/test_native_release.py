@@ -132,13 +132,43 @@ class NativeReleaseTests(unittest.TestCase):
         root = APPS / "apple"
         project = (root / "project.yml").read_text()
         ids = re.findall(r"^\s*PRODUCT_BUNDLE_IDENTIFIER:\s*(\S+)\s*$", project, re.M)
-        self.assertEqual(ids, [ID, ID + ".tests", ID + ".public-tests"])
+        self.assertEqual(ids, [ID, ID + ".widgets", ID + ".tests", ID + ".public-tests"])
         self.assertIn('TARGETED_DEVICE_FAMILY: "1,2"', project)
         self.assertRegex(project, r"Release:\s+VAYAD_API_BASE_URL: https://vayad\.nasrinai\.com\s")
         privacy = plistlib.loads((root / "Vayad/PrivacyInfo.xcprivacy").read_bytes())
         self.assertTrue(privacy["NSPrivacyAccessedAPITypes"])
         entitlements = plistlib.loads((root / "SignIn-iOS.entitlements").read_bytes())
         self.assertIn("Default", entitlements["com.apple.developer.applesignin"])
+
+    def test_widgets_share_one_file_and_never_a_sign_in(self):
+        root = APPS / "apple"
+        project = (root / "project.yml").read_text()
+        app = plistlib.loads((root / "SignIn-iOS.entitlements").read_bytes())
+        widgets = plistlib.loads((root / "VayadWidgets/VayadWidgets.entitlements").read_bytes())
+        group = ["group." + ID]
+        self.assertEqual(app["com.apple.security.application-groups"], group)
+        self.assertEqual(widgets, {"com.apple.security.application-groups": group})
+        self.assertNotIn("keychain-access-groups", app)
+        # Apple rejects a widget whose version differs from the app's.
+        for key in ("CFBundleShortVersionString: $(MARKETING_VERSION)", "CFBundleVersion: $(CURRENT_PROJECT_VERSION)"):
+            self.assertEqual(project.count(key), 2)
+        shown = "".join(f.read_text() for folder in ("VayadWidgets", "Shared") for f in (root / folder).glob("*.swift"))
+        for forbidden in ("URLSession", "URLRequest", "SecItem", "access_token", "refresh_token", "clientName", "https://"):
+            self.assertNotIn(forbidden, shown)
+        self.assertNotIn("vayad-widget", project, "Other apps must not be able to open these addresses")
+
+    def test_siri_actions_need_an_unlocked_phone_and_cannot_save_or_send(self):
+        intents = (APPS / "apple/Vayad/Features/VayadIntents.swift").read_text()
+        self.assertEqual(intents.count(": AppIntent {"), 3)
+        self.assertEqual(intents.count("{ .requiresLocalDeviceAuthentication }"), 3)
+        for forbidden in ("URLSession", "workspace(", "DraftStore", "NativeAccount", "UserDefaults"):
+            self.assertNotIn(forbidden, intents)
+
+    def test_the_saved_sign_in_needs_face_id_on_this_device(self):
+        vault = (APPS / "apple/Vayad/Core/SessionVault.swift").read_text()
+        self.assertIn("kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly", vault)
+        self.assertIn(".userPresence", vault)
+        self.assertNotIn("kSecAttrSynchronizable", vault)
 
     def test_apple_catalog_uses_the_same_opaque_launcher_in_both_appearances(self):
         script = APPS / "apple/scripts/import_app_icon.py"
@@ -255,8 +285,10 @@ class NativeReleaseTests(unittest.TestCase):
             folder = root / "attachments"
             folder.mkdir()
             captures = []
-            for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark",
-                         "intro-open", "intro-write", "intro-style", "intro-plan", "intro-share", "debug"):
+            phone = ["phone-" + n for n in ("owed", "client", "settings", "widgets", "widgets-dark", "unlock", "review", "filled",
+                                             "bell", "notices", "bell-seen-dark", "notices-clear")]
+            intro = ["intro-" + n for n in ("open", "write", "style", "plan", "share")]
+            for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, *intro, "debug"):
                 source = folder / (name + ".png")
                 source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
                 captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
@@ -264,14 +296,16 @@ class NativeReleaseTests(unittest.TestCase):
             manifest = [{"testIdentifier": "ReaderTests/testPublicDocumentsAndReturnToApp()",
                          "attachments": captures[:2] + captures[-1:]},
                         {"testIdentifier": "ChatScreensTests/testChatSheetScreens()", "attachments": captures[2:7] + captures[-1:]},
-                        {"testIdentifier": "IntroScreensTests/testIntroductionScenes()", "attachments": captures[7:]},
+                        {"testIdentifier": "PhoneScreensTests/testPhoneScreens()", "attachments": captures[7:13]},
+                        {"testIdentifier": "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview()", "attachments": captures[13:15]},
+                        {"testIdentifier": "PhoneScreensTests/testNotificationScreens()", "attachments": captures[15:19]},
+                        {"testIdentifier": "IntroScreensTests/testIntroductionScenes()", "attachments": captures[19:]},
                         {"testIdentifier": "AnotherTest", "attachments": captures}]
             (folder / "manifest.json").write_text(json.dumps(manifest))
             reader.collect(folder, "iphone")
             self.assertEqual({f.name for f in root.glob("*.png")}, {
                 "iphone-privacy.png", "iphone-help.png", "iphone-chat-bar.png", "iphone-chat-empty.png", "iphone-chat-typing.png",
-                "iphone-chat-talk.png", "iphone-chat-dark.png", "iphone-intro-open.png", "iphone-intro-write.png",
-                "iphone-intro-style.png", "iphone-intro-plan.png", "iphone-intro-share.png"})
+                "iphone-chat-talk.png", "iphone-chat-dark.png", *(f"iphone-{n}.png" for n in phone + intro)})
             (folder / "manifest.json").write_text(json.dumps(manifest[:1]))
             with self.assertRaises(ValueError):
                 reader.collect(folder, "ipad")

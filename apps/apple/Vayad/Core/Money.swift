@@ -45,6 +45,13 @@ enum Money {
         return value.map { $0 == "." ? separator : $0 == "," ? "." : String($0) }.joined()
     }
 
+    /// A stored value for reading, such as 1,500.50. It keeps the digits that were typed after the point.
+    static func grouped(_ value: String, locale: Locale = .current) -> String {
+        guard let number = decimal(string: value, digits: 4) else { return shown(value, locale: locale) }
+        let places = value.split(separator: ".").dropFirst().first?.count ?? 0
+        return number.formatted(.number.precision(.fractionLength(places)).locale(locale))
+    }
+
     static func zero(currency: String) -> String {
         guard let digits = minorDigits[currency], digits > 0 else { return "0" }
         return "0." + String(repeating:"0", count:digits)
@@ -139,6 +146,14 @@ enum Dates {
         f.dateFormat = "yyyy-MM-dd"
         return f
     }()
+
+    /// The person's own calendar day. Overdue starts the day after the due date where they are.
+    static func today(_ now: Date = Date(), in zone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let parts = calendar.dateComponents([.year, .month, .day], from: now)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
 
     static func day(_ iso: String) -> Date? { isoDay.date(from: String(iso.prefix(10))) }
 

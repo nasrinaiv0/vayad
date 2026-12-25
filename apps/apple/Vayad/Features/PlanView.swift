@@ -42,7 +42,7 @@ struct PlanView: View {
                 Text("Purchases are unavailable here. A reminder preview never sends an email.")
             }
             Section("Help with your account") {
-                Link("support@nasrinai.com", destination: URL(string: "mailto:support@nasrinai.com")!)
+                Link("support@nasrinai.com", destination: URL(string: "mailto:support@nasrinai.com")!).tint(Color.primary)
                     .accessibilityHint("Opens your email app.")
             }
         }

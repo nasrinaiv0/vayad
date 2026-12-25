@@ -28,14 +28,15 @@ struct EditorView: View {
                         ForEach(account.contacts) { contact in
                             Button(contact.name) { draft.clientName = contact.name }
                         }
-                    }
+                    }.tint(Color.primary)
                 }
                 TextField("Client or company name", text: $draft.clientName)
                     .organizationContentType()
                 DraftCurrencyPicker(selection:$draft.currency)
                 Picker("Payment terms", selection: $draft.termsDays) {
                     Text("Due on receipt").tag(0)
-                    ForEach([7, 14, 30, 60], id: \.self) { Text("Net \($0) days").tag($0) }
+                    // Aries can read other terms, such as 10 days, from a message.
+                    ForEach(Set([7, 14, 30, 60, draft.termsDays]).subtracting([0]).sorted(), id: \.self) { Text("Net \($0) days").tag($0) }
                 }
                 DatePicker("Issue date", selection: $draft.issueDate, displayedComponents: .date)
                 LabeledContent("Due", value: draft.dueDate.formatted(date: .abbreviated, time: .omitted))
@@ -45,7 +46,7 @@ struct EditorView: View {
                     NavigationLink { LineEditor(line: $line) } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(line.description.isEmpty ? "Untitled item" : line.description)
-                            Text("\(Money.shown(line.quantity))\(line.unit.isEmpty ? "" : " " + line.unit) × \(Money.shown(line.unitPrice))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            Text("\(Money.grouped(line.quantity))\(line.unit.isEmpty ? "" : " " + line.unit) × \(Money.grouped(line.unitPrice))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -116,7 +117,7 @@ struct EditorView: View {
                 let body = try JSONEncoder().encode(DownloadContent(draft:draft))
                 let data = try await AccountService.workspace("/api/v1/templates/VAY-001/draft.pdf", grant:grant,
                                                                body:body, pdf:true)
-                guard !Task.isCancelled, permit.isValid, account.grant?.access_token == grant.access_token else { return }
+                guard !Task.isCancelled, permit.isValid, account.isOpen(for: grant) else { return }
                 file = InvoicePDF(data, permit:permit)
                 export = true
             } catch {

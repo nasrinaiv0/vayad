@@ -3,6 +3,8 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'apps/apple/Shared/**'
+      - 'apps/apple/VayadWidgets/**'
       - 'apps/apple/Vayad/Core/Money.swift'
       - 'apps/apple/Vayad/Core/Models.swift'
       - 'apps/apple/Vayad/Core/APIClient.swift'
