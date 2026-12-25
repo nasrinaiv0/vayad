@@ -36,7 +36,7 @@ from reportlab.platypus.doctemplate import LayoutError  # type: ignore[import-un
 
 from .design_art import ARTWORK, HEIGHT, MM, WIDTH, Art, U, on_colour, read_logo, tint
 from .design_backgrounds import WEBP_PREFIX
-from .designs import Palette, TemplateSpec, _mix, heading_ink, rule_ink
+from .designs import Palette, TemplateSpec, _mix, backdrop_strength, heading_ink, rule_ink
 from .draft_snapshots import DraftContent, DraftParty
 from .invoicing import InvoiceLineInput, InvoiceTotals, compute_totals
 from .payment_methods import PaymentMethod, ScanTarget, methods_text, scan_target
@@ -290,7 +290,8 @@ class DesignPage:
         self.presentation = presentation
         self.mark = read_logo(presentation.logo_png) if presentation.logo_png else None
         self.seller = (draft.sender.name if draft.sender else "") or presentation.sender_label or "Your business"
-        self.pictured = presentation.background is not None
+        self.backdrop = backdrop_strength(spec)
+        self.pictured = presentation.background is not None and self.backdrop > 0
         self.methods = draft.payment_methods or []
         payment = (draft.payment_instructions or "").strip()
         # The saved instructions repeat the payment methods as text; only different words are printed as well.
@@ -337,9 +338,13 @@ class DesignPage:
         p = self.palette
         canvas.setFillColor(HexColor(p.paper))
         canvas.rect(0, 0, WIDTH, HEIGHT, stroke=0, fill=1)
-        if self.presentation.background:
+        if self.presentation.background and self.pictured:
             picture = ImageReader(BytesIO(b64decode(self.presentation.background[len(WEBP_PREFIX):], validate=True)))
+            canvas.saveState()
+            if self.backdrop < 1:
+                canvas.setFillAlpha(self.backdrop)
             canvas.drawImage(picture, 0, 0, WIDTH, HEIGHT)
+            canvas.restoreState()
         art = Art(canvas, self.spec, self.mark)
         art.page(plain=self.pictured)
         closing = self.type.run(CLOSING[self.spec.closing], self.display, 1.5 * U, .06)

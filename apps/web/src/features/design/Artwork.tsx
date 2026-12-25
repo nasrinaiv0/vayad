@@ -1,4 +1,5 @@
 import {bottomLayers, fieldPath, FRAME, PAGE, REVERSED, topLayers, type Layer} from './artwork';
+import {backdropStrength} from './brand';
 import type {LogoMark} from './logoMark';
 import {onColour, type Palette, type Shape, type TemplateSpec} from './spec';
 
@@ -37,14 +38,14 @@ function Ghost({id, href, box, colour, opacity, clip}: {id: string; href: string
 export function Artwork({design, mark, id, plain}: {design: TemplateSpec; mark: LogoMark | null; id: string; plain: boolean}) {
   const p = design.palette, shapes = design.shapes ?? [];
   const field = fieldPath(design), reversed = mark?.light === true;
-  const clip = 'f' + id;
+  const clip = 'f' + id, strength = backdropStrength(design);
   const {width, height, header, footer} = PAGE;
   const title = field ? onColour(reversed ? p.secondary : p.primary, p) : reversed ? onColour(p.primary, p) : p.primary;
   return <>
     <svg className="pi-art pi-art-page" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-      <Shapes shapes={shapes} zone="watermark" palette={p} box={[46, 107, 118, 118]} strength={WATERMARK}/>
-      {mark?.ghost && !plain && !shapes.some(s => s.zone === 'watermark') &&
-        <Ghost id={'w' + id} href={mark.ghost} box={[59, 128, 92, 92]} colour={p.primary} opacity={GHOST_ON_PAPER}/>}
+      <Shapes shapes={shapes} zone="watermark" palette={p} box={[46, 107, 118, 118]} strength={WATERMARK * strength}/>
+      {mark?.ghost && strength > 0 && !plain && !shapes.some(s => s.zone === 'watermark') &&
+        <Ghost id={'w' + id} href={mark.ghost} box={[59, 128, 92, 92]} colour={p.primary} opacity={GHOST_ON_PAPER * strength}/>}
       {design.layout === 'frame' && <path d={FRAME} fill="none" stroke={p.metal} strokeWidth=".5"/>}
     </svg>
     <svg className="pi-art pi-art-top" viewBox={`0 0 ${width} 64`} aria-hidden="true">

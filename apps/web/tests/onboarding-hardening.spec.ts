@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {test, expect, type Page, type Route} from '@playwright/test';
 import {completeEmailSignIn, continueSteps} from './helpers';
 
@@ -48,8 +49,7 @@ test('logo colours reach the design brief under the production image policy', as
   await page.locator('input[type="file"]').setInputFiles(LOGO);
   await expect(page.getByRole('img', {name: 'Business logo'})).toBeVisible();
   await page.getByLabel('Business name').fill('Altavera Consulting Group');
-  await continueSteps(page, 4);
-  await page.getByRole('button', {name: 'Choose later'}).click();
+  await continueSteps(page, 3);
   await expect(page.getByRole('radiogroup', {name: 'Invoice designs'}).getByRole('radio')).toHaveCount(3);
   expect(brief.palette_hint?.length ?? 0).toBeGreaterThan(0);
   for (const hex of brief.palette_hint ?? []) expect(hex).toMatch(/^#[0-9A-F]{6}$/);
@@ -62,7 +62,6 @@ test('the design gallery is one tab stop with arrow-key selection', async ({page
   await page.getByLabel('Your name').fill('Mara Santos');
   await page.getByRole('button', {name: 'Use name'}).click();
   await continueSteps(page, 3);
-  await page.getByRole('button', {name: 'Choose later'}).click();
   const radios = page.getByRole('radiogroup', {name: 'Invoice designs'}).getByRole('radio');
   await expect(radios).toHaveCount(3);
   await expect(radios.nth(0)).toHaveAttribute('aria-checked', 'true');
@@ -93,6 +92,61 @@ test('a reload on the welcome page waits for the saved profile instead of starti
   await expect(page.getByRole('heading', {name: 'How will you use Vayad?'})).toHaveCount(0);
 });
 
+test('opening setup again keeps the design in use, with the picture behind it', async ({page}) => {
+  const background = 'data:image/webp;base64,' + readFileSync(new URL('./fixtures/invoice-background.webp', import.meta.url)).toString('base64');
+  const design = {...await builtInDesign(page) as object, name: 'My Imperial Navy', closing: 'choosing'};
+  const saved = {use: 'business', name: 'Altavera Consulting Group', category: 'consulting', design, background, taxId: '000-123-456-000'};
+  await mockSupabase(page, () => [{profile: saved}]);
+  let sent: {profile: {design: {name: string; closing: string}; background: string; phone: string}} | null = null;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().includes('/rest/v1/business_profiles')) sent = request.postDataJSON() as typeof sent;
+  });
+  await page.goto('/#home');
+  await page.getByRole('banner').getByRole('button', {name: /Switch account/}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
+  await page.getByLabel('Email address').fill('owner@example.test');
+  await completeEmailSignIn(page, {onboarding: false});
+  await sessionStored(page);
+  await page.goto('/#welcome');
+  await expect(page.getByLabel('Business name')).toHaveValue('Altavera Consulting Group');
+  await continueSteps(page);
+  await expect(page.getByLabel('Tax number (TIN)')).toHaveValue('000-123-456-000'); // filled extras start open
+  await page.getByLabel('Contact number').fill('+63 917 555 0000');
+  await continueSteps(page, 2);
+  const cards = page.getByRole('radiogroup', {name: 'Invoice designs'}).getByRole('radio');
+  await expect(cards).toHaveCount(4);
+  await expect(cards.first()).toHaveAttribute('aria-checked', 'true');
+  await expect(cards.first()).toContainText('My Imperial Navy');
+  await expect(cards.first().locator('.pi-background')).toBeVisible();
+  await page.getByRole('button', {name: 'More styles'}).click();
+  await expect(cards.first()).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('button', {name: 'Use this design'})).toBeEnabled();
+  await page.getByRole('button', {name: 'Use this design'}).click();
+  await expect(page.getByRole('heading', {name: 'You’re all set'})).toBeVisible();
+  await expect.poll(() => sent?.profile.phone).toBe('+63 917 555 0000');
+  expect(sent!.profile.design).toMatchObject({name: 'My Imperial Navy', closing: 'choosing'});
+  expect(sent!.profile.background === background).toBe(true);
+});
+
+test('setup starts with the address used to sign in, unless Apple hides it', async ({page}) => {
+  await mockSupabase(page, () => []);
+  await page.goto('/#home');
+  await page.getByRole('banner').getByRole('button', {name: /Switch account/}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
+  await page.getByLabel('Email address').fill('owner@example.test');
+  await completeEmailSignIn(page, {onboarding: false});
+  await expect(page.getByRole('list', {name: 'Step 1 of 5'})).toBeVisible();
+  await page.getByRole('radio', {name: /For personal use/}).click();
+  await continueSteps(page);
+  await page.getByLabel('Your name').fill('Mara Santos');
+  await page.getByRole('button', {name: 'Use name'}).click();
+  await continueSteps(page);
+  await expect(page.getByRole('textbox', {name: 'Email'})).toHaveValue('owner@example.test');
+  // Back goes one step at a time and keeps what was entered.
+  await page.getByRole('button', {name: 'Back', exact: true}).click();
+  await expect(page.getByLabel('Your name')).toHaveValue('Mara Santos');
+});
+
 test('signing out removes the account’s business profile from this device', async ({page}) => {
   await mockSupabase(page, () => []);
   await page.goto('/#home');
@@ -107,7 +161,6 @@ test('signing out removes the account’s business profile from this device', as
   await continueSteps(page);
   await page.getByLabel('Contact number').fill('+63 917 555 0000');
   await continueSteps(page, 2);
-  await page.getByRole('button', {name: 'Choose later'}).click();
   await page.getByRole('button', {name: 'Use this design'}).click();
   await page.getByRole('button', {name: 'Start invoicing'}).click();
   await expect(page.getByRole('navigation', {name: 'Primary'})).toBeVisible();
@@ -300,14 +353,13 @@ test('AI designs run only after the person asks for them', async ({page}) => {
   await page.getByLabel('Your name').fill('Mara Santos');
   await page.getByRole('button', {name: 'Use name'}).click();
   await continueSteps(page, 3);
-  await page.getByRole('button', {name: 'Choose later'}).click();
   const create = page.getByRole('button', {name: 'Create with AI'});
   await expect(create).toBeVisible();
   // The smallest supported phone still shows each design's name below its preview.
   await page.setViewportSize({width: 320, height: 568});
   await expect.poll(() => page.locator('.design-card').first().evaluate(card =>
     card.querySelector('.design-meta-row')!.getBoundingClientRect().top - card.querySelector('.pi')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
-  await expect(create).toHaveAccessibleDescription('Sends your category, style and logo colors to an AI provider.');
+  await expect(create).toHaveAccessibleDescription('Sends your category, style and logo colours to an AI provider.');
   expect(asked.every(value => value === false)).toBe(true);
   asked.length = 0;
   await create.click();

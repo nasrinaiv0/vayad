@@ -17,7 +17,7 @@ from reportlab.lib.pagesizes import A4  # type: ignore[import-untyped]
 from reportlab.lib.utils import ImageReader  # type: ignore[import-untyped]
 from reportlab.pdfgen.canvas import Canvas  # type: ignore[import-untyped]
 
-from .designs import Ink, Palette, TemplateSpec, contrast, heading_ink
+from .designs import Ink, Palette, TemplateSpec, backdrop_strength, contrast, heading_ink
 from .domain import StrictModel
 from .draft_snapshots import PNG_PREFIX
 from .pdf_document import UnsupportedPdf
@@ -212,9 +212,11 @@ class Art:
 
     def page(self, plain: bool) -> None:
         """Behind the text of every page. `plain` means a picture is already there."""
-        self.shapes("watermark", 46 * MM, HEIGHT - 107 * MM, 118 * MM, 118 * MM, WATERMARK)
-        if not plain and not any(s.zone == "watermark" for s in self.spec.shapes):
-            self.ghost(59, 128, 92, self.palette.primary, GHOST_ON_PAPER)
+        strength = backdrop_strength(self.spec)
+        if strength:
+            self.shapes("watermark", 46 * MM, HEIGHT - 107 * MM, 118 * MM, 118 * MM, WATERMARK * strength)
+        if strength and not plain and not any(s.zone == "watermark" for s in self.spec.shapes):
+            self.ghost(59, 128, 92, self.palette.primary, GHOST_ON_PAPER * strength)
         if self.spec.layout == "frame":
             self.path(ARTWORK.frame, from_top, stroke="metal", width=.5 * MM)
         self.layers(ARTWORK.bottom[self.spec.footer], from_bottom)

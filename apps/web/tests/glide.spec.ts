@@ -152,7 +152,7 @@ test.describe('chosen in setup', () => {
     const {login} = await prepare(page);
     await login();
     await page.getByLabel('Your name').fill('River Lane');
-    await continueSteps(page, 2);
+    await continueSteps(page);
     const terms = page.getByRole('group', {name: 'Payment terms'});
     await slides(page, terms, terms.getByRole('button').first());
   });

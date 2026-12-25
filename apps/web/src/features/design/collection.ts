@@ -4,14 +4,13 @@ import {android} from '../../utils/android';
 import type {PremiumContent} from './PremiumInvoice';
 import {isTemplateSpec, type TemplateSpec} from './spec';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
-import {emptyProfile, useProfile} from '../../lib/profile';
+import {emptyProfile, useSavedProfile} from '../../lib/profile';
 import {previewContent} from '../onboarding/preview';
 import {brandDesign} from './brand';
 
 /** The trading name and logo only. Banking and contact details stay out of the gallery. */
 export function useDesignPreview(): PremiumContent {
-  const {state} = useProfile();
-  const profile = state.status === 'ready' ? state.profile : null;
+  const profile = useSavedProfile();
   const logo = useDraftLogoUrl(profile?.logo ?? '');
   return previewContent({...emptyProfile('personal'), name: profile?.name || 'Your business'}, logo);
 }
@@ -30,15 +29,10 @@ async function loadCollection(signal: AbortSignal) {
   return result;
 }
 
-/** The colours read from the business's own logo. Signed-in pages only. */
-export function useBrandColours(): readonly string[] | undefined {
-  const {state} = useProfile();
-  return state.status === 'ready' ? state.profile?.brandColours : undefined;
-}
-
-/** The built-in Vayad premium collection, in the business's colours when they are given. Works before sign-in, without a profile. */
-export function useDesignCollection(attempt = 0, colours?: readonly string[]): Collection {
+/** The built-in Vayad premium collection in the business's logo colours (public previews, no AI call). */
+export function useDesignCollection(attempt = 0): Collection {
   const [state, setState] = useState<Collection>({status: 'loading'});
+  const colours = useSavedProfile()?.brandColours;
   useEffect(() => {
     const controller = new AbortController();
     setState({status: 'loading'});

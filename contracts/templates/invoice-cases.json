@@ -324,5 +324,23 @@
     "metal_light": "#F3D2AD"
    }
   }
+ ],
+ "backdrops": [
+  {
+   "why": "a design saved before this setting existed",
+   "strength": 1
+  },
+  {
+   "backdrop": "soft",
+   "strength": 0.5
+  },
+  {
+   "backdrop": "none",
+   "strength": 0
+  },
+  {
+   "backdrop": "strong",
+   "why": "not a setting"
+  }
  ]
 }

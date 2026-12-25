@@ -97,9 +97,18 @@ test('Design opens a chat where a described template and its background become t
 
   // Choosing a collection design afterwards drops the picture made for the old one.
   await page.goto('/#templates');
-  await page.getByRole('list', {name: 'Invoice designs'}).getByRole('button', {name: /Premium$/}).last().click();
-  await page.getByRole('dialog').getByRole('button', {name: 'Use for my invoices'}).click();
+  const caption = page.locator('.carousel-caption p');
+  await expect(caption).toContainText('In use');
+  await page.locator('.carousel-track').press('End');
+  await expect(page.getByText(/^Replaces your own design/)).toBeVisible();
+  await page.getByRole('button', {name: 'Use this'}).click();
   await expect.poll(() => sent.profile?.profile.background).toBe('');
+  // The replaced design stays first in the row for this visit, and comes back with its picture.
+  await expect(caption).toContainText('In use');
+  await page.locator('.carousel-track').press('Home');
+  await expect(caption).toContainText('1 of');
+  await page.getByRole('button', {name: 'Use this'}).click();
+  await expect.poll(() => sent.profile?.profile.background === image).toBe(true);
 });
 
 test('a follow-up changes the look, and a finished design is kept in history', async ({page}) => {

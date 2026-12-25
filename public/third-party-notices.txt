@@ -47,6 +47,8 @@ PERFORMANCE OF THIS SOFTWARE.
   - Copyright (c) 2020 Supabase
 - **iceberg-js 0.8.1**
   - Copyright (c) 2025 Supabase
+- **qr 0.7.2**
+  - Copyright (c) 2023 Paul Miller (https://paulmillr.com)
 - **react 19.3.1**
   - Copyright (c) Meta Platforms, Inc. and affiliates.
 - **react-dom 19.3.1**

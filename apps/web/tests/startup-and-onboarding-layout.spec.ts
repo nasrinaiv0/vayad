@@ -190,13 +190,12 @@ for (const [width, height] of [[320, 568], [390, 844], [834, 1194], [1440, 900]]
     await page.getByLabel('Business name').fill('Altavera Consulting Group');
     await page.getByRole('button', {name: 'Use name'}).click();
     await check('identity');
-    for (const label of ['contact', 'details', 'payment']) { await continueSteps(page); await check(label); }
-    await continueSteps(page); await check('clients');
-    await page.getByRole('button', {name: 'Choose later'}).click();
+    for (const label of ['contact', 'payment']) { await continueSteps(page); await check(label); }
+    await continueSteps(page);
     await page.getByRole('radiogroup', {name: 'Invoice designs'}).waitFor();
     await check('design');
     await page.getByRole('button', {name: 'Use this design'}).click();
-    await expect(page.getByRole('heading', {name: "You're all set!"})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'You’re all set'})).toBeVisible();
     await check('done');
     expect(new Set(seen.map(s => `${s.y}:${s.h}`)).size, 'Continue never moves between steps').toBe(1);
   });

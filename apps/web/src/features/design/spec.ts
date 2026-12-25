@@ -20,6 +20,7 @@ const HEADERS = new Set(['full', 'angled', 'arched', 'none']);
 const TABLES = new Set(['solid', 'metal', 'outline', 'minimal']);
 const TOTALS = new Set(['bar', 'ribbon', 'boxed']);
 const FOOTERS = new Set(['full', 'angled', 'wave', 'line']);
+const BACKDROPS = new Set(['none', 'soft']);
 const CLOSINGS = new Set(['business', 'trust', 'partnership', 'choosing']);
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -39,6 +40,7 @@ export function isTemplateSpec(v: unknown): v is TemplateSpec {
     && oneOf(v.totals, TOTALS) && oneOf(v.footer, FOOTERS) && oneOf(v.closing, CLOSINGS)
     && oneOf(typography.display, DISPLAYS) && oneOf(typography.labels, LABELS) && oneOf(typography.tracking, TRACKING)
     && ['ink', 'paper', 'primary', 'secondary', 'metal', 'metal_light'].every(k => typeof palette[k] === 'string' && HEX.test(palette[k] as string))
+    && (v.backdrop === undefined || v.backdrop === null || oneOf(v.backdrop, BACKDROPS))
     && (v.shapes === undefined || (Array.isArray(v.shapes) && v.shapes.length <= 24 && v.shapes.every(isShape)));
 }
 

@@ -1,0 +1,41 @@
+/* Sizes follow the box the carousel is in, so it works on a page and in a sheet. */
+/* --around is what stands above and below a page: the header, the name, the buttons and the dock. */
+.carousel { --around: 32rem; container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; }
+.carousel-track {
+  --page: min(76cqw, 27rem, max(11.5rem, (100dvh - var(--around)) * .707));
+  display: flex; gap: 14px; width: 100%; padding: 4px calc(50cqw - var(--page) / 2); overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: var(--radius-md);
+}
+@media (min-width: 600px) { .carousel { --around: 33rem; } }
+.carousel-track::-webkit-scrollbar { display: none; }
+.carousel-page { flex: none; width: var(--page); scroll-snap-align: center; scroll-snap-stop: always; }
+.carousel-page[aria-hidden='true'] { cursor: pointer; }
+.carousel-frame {
+  aspect-ratio: 210 / 297; overflow: hidden; border-radius: var(--radius-xs); background: #fff;
+  transition: transform var(--dur) var(--ease-out);
+}
+.carousel-page[aria-hidden='true'] > .carousel-frame { transform: scale(.92); }
+.carousel-frame > .pi { box-shadow: none; }
+/* The Standard invoice is ordinary text: a full-size page is scaled into the frame. */
+.carousel-frame.is-standard { container-type: inline-size; }
+.carousel-frame.is-standard > .paper { width: 600px; height: auto; transform: scale(calc(100cqw / 600px)); transform-origin: 0 0; border-radius: 0; box-shadow: none; }
+:dir(rtl) > .carousel-frame.is-standard > .paper { transform-origin: 100% 0; }
+/* Recorded rule: a locked design is shown without its colours. */
+.carousel-page[data-locked='true'] .pi { filter: grayscale(1); }
+
+.carousel-caption { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 4px; width: min(100% - 24px, 24rem); text-align: center; }
+.carousel-caption p { display: grid; justify-items: center; gap: 1px; }
+.carousel-caption strong { font-size: 1.0625rem; font-weight: var(--weight-heading); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.carousel-caption span { display: inline-flex; align-items: center; gap: 4px; min-height: 20px; color: var(--muted); font-size: var(--label-size); font-variant-numeric: tabular-nums; }
+.carousel-arrow { background: var(--surface); }
+.carousel-arrow svg:dir(rtl) { transform: scaleX(-1); }
+.carousel-arrow[aria-disabled='true'] { opacity: .35; }
+.carousel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: var(--control); width: 100%; }
+.carousel-actions .button { min-width: min(100%, 9rem); }
+.carousel-note { margin-top: 0; }
+
+.carousel-loading > .skel-body { display: grid; justify-items: center; gap: 12px; width: 100%; }
+.carousel-loading .carousel-frame { display: grid; align-content: start; gap: 14px; width: min(76cqw, 27rem, max(11.5rem, (100dvh - var(--around)) * .707)); padding: 20px; background: var(--surface); }
+
+@media (prefers-reduced-motion: reduce) { .carousel-frame { transition: none; } }
+@media (forced-colors: active) { .carousel-page[data-locked='true'] .pi { filter: none; } }

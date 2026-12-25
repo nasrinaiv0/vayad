@@ -7,7 +7,7 @@ import {useToast} from '../../../components/ui/Toast';
 import {usePremiumDesigns} from '../../../lib/entitlement';
 import {useProfile} from '../../../lib/profile';
 import {useBackgroundUrl} from '../../design/background';
-import {useBrandColours, useDesignCollection, useDesignPreview} from '../../design/collection';
+import {useDesignCollection, useDesignPreview} from '../../design/collection';
 import {PremiumInvoice, type PremiumContent} from '../../design/PremiumInvoice';
 import {InvoicePaper} from '../../invoices/InvoicePaper';
 import '../../templates/designGallery.css';
@@ -52,7 +52,7 @@ function DesignDialog({owner, client, content, current, usual, onClose, onSaved}
 }) {
   const premium = usePremiumDesigns();
   const [attempt, setAttempt] = useState(0);
-  const collection = useDesignCollection(attempt, useBrandColours());
+  const collection = useDesignCollection(attempt);
   const [saving, setSaving] = useState<string | null>(null);
   const toast = useToast();
   const listed = collection.status === 'ready' ? collection.designs.map((design): ClientDesign => ({design, background: null})) : [];
