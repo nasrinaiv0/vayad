@@ -1,0 +1,182 @@
+#if os(iOS)
+import LocalAuthentication
+import ObjectiveC
+import SwiftUI
+import XCTest
+@testable import Vayad
+
+/// Shows the real app with a made-up business, one screen at a time, while `capture.sh` photographs the simulator.
+/// The script copies this file into the test target. It isn't part of the app or of its usual checks.
+@MainActor final class StoreScreensTests: XCTestCase {
+    private struct Vault: SessionVault {
+        let holdsSession = true
+        func save(_ session: SavedSession) -> Bool { true }
+        func open(_ context: LAContext?) async throws -> SavedSession? {
+            SavedSession(refreshToken: "store", person: StoreScreensTests.person, appleIdentifier: nil)
+        }
+        func erase() {}
+    }
+    /// The simulator has no Apple Intelligence. This returns what it reads from the same sentence.
+    private struct Reader: InvoiceReading {
+        let isReady = true
+        func read(_ text: String) async throws -> RawInvoice {
+            RawInvoice(client: "Maria", items: [.init(description: "design", quantity: "3", unit: "hours", price: "1,500")])
+        }
+    }
+
+    private nonisolated static let person = UUID()
+    private var folder: URL!
+    private var account: NativeAccount!
+    private var draft: DraftStore!
+    private let suite = "vayad-store." + UUID().uuidString
+
+    override func setUp() async throws {
+        let path = try XCTUnwrap(ProcessInfo.processInfo.environment["STORE_FOLDER"], "Run this with store/apple/capture.sh")
+        folder = URL(fileURLWithPath: path)
+        try Replies.answerEverything(from: folder.appending(path: "world.json"))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let grant = AccountService.Grant(access_token: "store", expiresAt: Date().addingTimeInterval(3600),
+                                         user: .init(id: Self.person, email: "hello@luna.example", factors: nil), refresh_token: "store")
+        let owed = OwedStore(file: OwedFile(folder: nil), defaults: defaults)
+        owed.showsAmounts = true
+        account = NativeAccount(vault: Vault(), slots: AccountSlots(defaults: defaults),
+                                checks: .init(renew: { _, _ in grant }, validate: { _, grant in grant }, subscribed: { _, _ in true }),
+                                owed: owed, notices: NoticeStore(defaults: defaults))
+        await account.resume()
+        XCTAssertNotNil(account.grant)
+        account.setupOffered = true
+        await account.refreshOwed()
+        await account.refreshNotices()
+        guard case .ready = account.owed.state, case .ready = account.notices.state else { return XCTFail("The made-up figures did not load") }
+        draft = DraftStore(grant: grant, chats: ChatStore(reader: Reader()))
+        draft.senderName = "Luna & Co."
+    }
+
+    override func tearDown() async throws {
+        draft?.cancel()
+        UserDefaults().removePersistentDomain(forName: suite)
+    }
+
+    func testStoreScreens() async throws {
+        try await photograph("home", app)
+        try await photograph("home-dark", dark: true, app)
+        try await photograph("designs", app) { window in try Self.select(tab: 2, in: window) }
+        try await photograph("notices", app.sheet(isPresented: .constant(true)) {
+            NavigationStack { NoticesView(notices: self.account.notices, retry: {}) }
+        })
+        AppRouter.shared.open(.client("River Lane Studio"))
+        try await photograph("client", app)
+        try await photograph("widget-settings", app.sheet(isPresented: .constant(true)) {
+            NavigationStack { WidgetSettingsView(owed: self.account.owed, premium: true) }
+        })
+        try await photograph("widgets", WidgetBoard(report: account.owed.state))
+
+        draft.chats.send("Invoice Maria 3 hours of design at 1,500, due in 14 days")
+        let chat = ChatSheet(onNewInvoice: {}, onTemplates: {}).environment(draft).environment(account)
+        try await photograph("chat", app.sheet(isPresented: .constant(true)) { chat })
+        guard case .reviewInvoice(let idea) = draft.chats.current.messages.last?.action else { return XCTFail("No invoice to review") }
+        draft.fill(idea)
+        draft.clientName = "Maria Santos"
+        draft.lines[0].description = "Brand design"
+        AppRouter.shared.open(.newInvoice)
+        try await photograph("invoice", app)
+    }
+
+    /// The whole app, signed in: the same view that the app shows after Face ID.
+    private var app: some View { RootView().environment(draft).environment(account).environment(DeviceAppLock()) }
+
+    /// Only the simulator's own screenshot has the status bar and the system's glass, so the script takes the picture.
+    private func photograph(_ name: String, dark: Bool = false, _ view: some View,
+                            arrange: (UIWindow) throws -> Void = { _ in }) async throws {
+        let window = try show(view.environment(account).environment(draft).environment(DeviceAppLock()))
+        window.overrideUserInterfaceStyle = dark ? .dark : .light
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .seconds(1.5))
+        try arrange(window)
+        try await Task.sleep(for: .seconds(2.5))
+        try Data().write(to: folder.appending(path: name + ".ready"))
+        let taken = folder.appending(path: name + ".taken")
+        for _ in 0..<240 where !FileManager.default.fileExists(atPath: taken.path) { try await Task.sleep(for: .milliseconds(250)) }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: taken.path), "Nobody took the picture of \(name)")
+    }
+
+    private static func select(tab: Int, in window: UIWindow) throws {
+        func find(_ controller: UIViewController?) -> UITabBarController? {
+            guard let controller else { return nil }
+            return controller as? UITabBarController ?? controller.children.lazy.compactMap(find).first
+        }
+        let tabs = try XCTUnwrap(find(window.rootViewController), "The tab bar was not found")
+        tabs.selectedIndex = tab
+        if let chosen = tabs.selectedViewController { tabs.delegate?.tabBarController?(tabs, didSelect: chosen) }
+    }
+}
+
+/// The widgets at the sizes an iPhone gives them. The artwork script cuts them out.
+private struct WidgetBoard: View {
+    let report: LoadState<Receivables>
+
+    private var snapshot: OwedSnapshot? {
+        guard case .ready(let report) = report, let money = report.money.first else { return nil }
+        return OwedSnapshot(premium: true, due: money.due_count, overdue: money.overdue_count, amounts: [
+            .init(currency: money.currency, due: Money.format(string: money.due, currency: money.currency),
+                  overdue: Money.format(string: money.overdue, currency: money.currency))], savedAt: Date())
+    }
+
+    var body: some View {
+        VStack(spacing: 40) {
+            card(OwedCard(snapshot: snapshot, size: .medium), 332)
+            HStack(spacing: 16) { card(OwedCard(snapshot: snapshot), 158); card(NewInvoiceCard(), 158) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 1, green: 0, blue: 1))
+        .ignoresSafeArea()
+    }
+
+    private func card(_ content: some View, _ width: CGFloat) -> some View {
+        content.padding(16).frame(width: width, height: 158).background(Color(.systemBackground))
+    }
+}
+
+/// Answers every request inside the test. Nothing reaches a network.
+private final class Replies: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) private static var world: [String: Data] = [:]
+
+    static func answerEverything(from file: URL) throws {
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        world = try object.mapValues { try JSONSerialization.data(withJSONObject: $0) }
+        _ = swapped
+    }
+
+    /// Vayad only makes private sessions. Each new one gets this class as its only way out.
+    private static let swapped: Void = {
+        let type = URLSessionConfiguration.self
+        guard let real = class_getClassMethod(type, #selector(getter: URLSessionConfiguration.ephemeral)),
+              let mine = class_getClassMethod(type, #selector(getter: URLSessionConfiguration.answered)) else { return }
+        method_exchangeImplementations(real, mine)
+    }()
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        guard let url = request.url else { return }
+        let body = Self.world[url.path]
+        if body == nil { print("No made-up reply for \(url.path)") }
+        let response = HTTPURLResponse(url: url, statusCode: body == nil ? 404 : 200, httpVersion: nil,
+                                       headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body ?? Data("{}".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    static let classes: [AnyClass] = [Replies.self]
+}
+
+private extension URLSessionConfiguration {
+    /// After the exchange, this name calls Apple's own version.
+    @objc dynamic class var answered: URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.answered
+        configuration.protocolClasses = Replies.classes
+        return configuration
+    }
+}
+#endif

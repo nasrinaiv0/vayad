@@ -1,0 +1,48 @@
+# Photographs the real iPhone and iPad apps for the App Store artwork. See store/README.md.
+name: Store pictures
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'store/apple/**'
+      - 'store/world.py'
+      - '.github/workflows/store-pictures.yml'
+permissions:
+  contents: read
+concurrency:
+  group: store-pictures-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  photograph:
+    if: github.event.repository.private == false
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Keep the test build away from the live services
+        run: |
+          printf '127.0.0.1 vayad.nasrinai.com\n127.0.0.1 zeuvupohuhhmlwhcomnb.supabase.co\n' | sudo tee -a /etc/hosts
+      - name: Prepare the app's pictures
+        run: |
+          python3 tools/prepare-branding.py
+          python3 apps/apple/scripts/import_app_icon.py
+      - name: Photograph the app on the ${{ matrix.device }} simulator
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: bash store/apple/capture.sh "$DEVICE"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: store-screens-${{ matrix.device }}
+          path: store/build/${{ matrix.device }}/*.png
+          if-no-files-found: error
+          retention-days: 7
