@@ -65,7 +65,7 @@ test('the plane flies by itself on the graphics chip, rests off screen, and neve
   await expect(flight.getByRole('button')).toHaveCount(0);
 
   await page.setViewportSize({width: 320, height: 240});
-  await page.getByLabel('Sign-in code').scrollIntoViewIfNeeded();
+  await page.getByLabel('Sign-in code').evaluate(field => field.scrollIntoView({block: 'start'}));
   await expect(flight).not.toBeInViewport();
   await expect.poll(async () => [...new Set((await motions()).map(motion => motion.state))]).toEqual(['paused']);
   const [resting] = await motions();

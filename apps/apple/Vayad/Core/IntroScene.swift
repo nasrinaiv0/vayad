@@ -36,7 +36,7 @@ enum IntroScene: Int, CaseIterable, Identifiable {
         case .open: 3.8
         case .write: 5.4
         case .style: 6.2
-        case .plan: 6
+        case .plan: 9.2
         case .share: 5.2
         }
     }
@@ -44,13 +44,16 @@ enum IntroScene: Int, CaseIterable, Identifiable {
     /// The moment that tells the scene best without motion. The last scene rests before its sheet folds away.
     var still: TimeInterval { self == .share ? 1.6 : seconds }
 
+    /// How long the film has run when this scene begins.
+    var starts: TimeInterval { Self.allCases.prefix(rawValue).reduce(0) { $0 + $1.seconds } }
+
     /// Where the camera settles, as the sheet's place and turn in front of it.
     var camera: IntroPose {
         switch self {
-        case .open: IntroPose(y: 44, z: -14, tilt: 48, opacity: 0)
+        case .open: IntroPose(y: 26, z: -70, tilt: 68, opacity: 0)
         case .write: IntroPose(y: 0.5, z: 18, tilt: 7, turn: -11, roll: 0.6)
         case .style: IntroPose(y: 0.5, z: 20, tilt: 5, turn: 15, roll: -1.2)
-        case .plan: IntroPose(x: -8.2, z: -8, tilt: 4, turn: 36)
+        case .plan: IntroPose(x: -14.35, y: 0.8, z: -34, tilt: 4, turn: 39)
         case .share: IntroPose()
         }
     }
@@ -70,6 +73,10 @@ struct IntroClock: Equatable {
     private(set) var scene = IntroScene.open
     /// The scene before this one. The camera travels from there.
     private(set) var from = IntroScene.open
+    /// How long this scene lasts: its picture, or its words if they need longer.
+    private(set) var length = IntroScene.open.seconds
+    /// Counts the scenes that were started, so the same scene can begin again.
+    private(set) var take = 0
     private var played: TimeInterval = 0
     private var running: Date?
 
@@ -78,7 +85,12 @@ struct IntroClock: Equatable {
     var held: Bool { running == nil }
 
     func time(at now: Date) -> TimeInterval {
-        min(scene.seconds, max(0, played + (running.map { now.timeIntervalSince($0) } ?? 0)))
+        min(length, max(0, played + (running.map { now.timeIntervalSince($0) } ?? 0)))
+    }
+
+    /// Keeps the scene on for at least this much longer. 0 gives it back its own length.
+    mutating func stay(for seconds: TimeInterval, at now: Date) {
+        length = max(scene.seconds, time(at: now) + seconds)
     }
 
     mutating func hold(at now: Date) {
@@ -93,6 +105,8 @@ struct IntroClock: Equatable {
     mutating func show(_ next: IntroScene, at now: Date) {
         from = scene
         scene = next
+        length = next.seconds
+        take += 1
         played = 0
         if running != nil { running = now }
     }

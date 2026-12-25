@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).parents[1]
 WEB = (ROOT / "apps/web/src/features/film/scenes.ts").read_text()
 APPLE = (ROOT / "apps/apple/Vayad/Core/IntroScene.swift").read_text()
+APPLE_PLAN = (ROOT / "apps/apple/Vayad/Core/IntroPlanClock.swift").read_text()
 
 
 def playtime(sound: bytes) -> float:
@@ -59,6 +60,33 @@ class IntroductionTests(unittest.TestCase):
             day = due + timedelta(days=days)
             self.assertEqual(stops[stop][1], f"{day.day} {day:%B}")
         self.assertEqual([stops["before"][0], stops["after"][0]], ["3 days before", "7 days after"])
+
+    def test_the_plan_runs_on_the_same_clock(self) -> None:
+        block = WEB[WEB.index("export const PLAN = {"):WEB.index("} as const;")]
+        web = {name: float(value) for name, value in re.findall(r"(\w+): ([\d.]+)", block)}
+        lines = "\n".join(line for line in APPLE_PLAN.splitlines() if "static let" in line)
+        apple = {name: float(value) for name, value in re.findall(r"(\w+) = ([\d.]+)", lines)}
+        self.assertEqual(web, apple)
+        stops = re.findall(r"\{id: '(\w+)', y: (\d+), label: '([^']+)', when: '([^']+)', shows: ([\d.]+)"
+                           r"(?:, run: \[([\d.]+), ([\d.]+)\])?\}", WEB)
+        native = re.findall(r"IntroStop\(id: \.(\w+), y: (\d+), label: \"([^\"]+)\", when: \"([^\"]+)\", shows: ([\d.]+)"
+                            r"(?:, run: ([\d.]+)\.\.\.([\d.]+))?\)", APPLE_PLAN)
+
+        def numbers(found: list[tuple[str, ...]]) -> list[tuple[str | float, ...]]:
+            return [(stop, label, when, *(float(n) for n in (y, *rest) if n)) for stop, y, label, when, *rest in found]
+        self.assertEqual(len(stops), 4)
+        self.assertEqual(numbers(stops), numbers(native))
+
+    def test_the_apple_app_has_every_recording(self) -> None:
+        project = (ROOT / "apps/apple/project.yml").read_text()
+        for scene in ("open", "style", "plan", "share"):
+            self.assertIn(f"- path: ../../public/film/{scene}.m4a\n        buildPhase: resources", project)
+        # The second scene says something else there, so it has its own recording.
+        self.assertNotIn("public/film/write.m4a", project)
+        own = (ROOT / "apps/apple/Vayad/Resources/Film/write.m4a").read_bytes()
+        self.assertNotEqual(own, (ROOT / "public/film/write.m4a").read_bytes())
+        self.assertGreater(len(own) / playtime(own), 3000)
+        self.assertGreater(playtime(own), len(swift_cases("text")["write"].split()) / 5)
 
     def test_the_narrator_reads_every_scene(self) -> None:
         lengths = json.loads((ROOT / "public/film/narration.json").read_text())

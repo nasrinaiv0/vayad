@@ -1,6 +1,6 @@
 /* The reminder plan, in the shapes of the Automation page: rounded cards, one line and a plus. Its places and times
    come from scenes.ts. The light runs down the line and stands still at each circle, the circle fills from the point
-   it touches, the icon settles in, and only then the light leaves. */
+   it touches, the bell settles in and rings, and only then the light leaves. */
 .film-plan { position: absolute; inset: 0; --grey: #3d3d3d; --card: #1c1c1c; }
 .film-plan i { display: block; }
 
@@ -21,8 +21,12 @@
 /* Half a pixel more than its ring, so no grey edge shows beside the colour. */
 .plan-fill { inset: -.5px; background: var(--lemon); }
 .plan-icon { position: relative; display: grid; }
-.plan-icon svg { width: 1.9em; height: 1.9em; stroke-width: 2.3; }
-.plan-icon .film-tick { width: 2.3em; height: 2.3em; stroke-width: 2.8; }
+.plan-icon svg { width: 2.3em; height: 2.3em; }
+/* A bell hangs from its top. The clapper is loose, so it swings the other way. */
+.plan-icon .soft-icon { transform-origin: 50% 16%; }
+.plan-icon .soft-icon path { stroke-width: 2.2; }
+.plan-waves { position: absolute; left: calc(50% - 3em); top: calc(50% - 3em); width: 6em; height: 6em; color: var(--lemon); opacity: 0; }
+.plan-icon .film-tick { stroke-width: 2.8; }
 
 /* The line behind the light, and the light. Both end where they touch the circle. */
 .plan-lit { position: absolute; left: -.11em; bottom: calc(var(--r) * 1em); width: .22em; height: calc((var(--gap) - 2 * var(--r)) * 1em); background: var(--lemon); transform-origin: 50% 0; }
@@ -65,11 +69,14 @@
     & .plan-tap { animation: plan-tap 480ms ease-out var(--press-at) both; }
     & .plan-more { opacity: 1; animation: plan-down 700ms var(--glide) var(--grow-at) backwards, plan-withdraw 460ms ease-in var(--cancel-at) forwards; }
 
-    /* The preview: the light runs, stands still at a circle, fills it, and leaves once the icon has settled. */
+    /* The preview: the light runs, stands still at a circle, fills it, and leaves once the bell has rung. */
     & .plan-lit { animation: plan-down var(--run) var(--run-ease) var(--leave-at) backwards; }
     & .plan-light { animation: plan-run var(--run) var(--run-ease) var(--leave-at) both, plan-sink var(--fill) ease-in var(--hit-at) forwards; }
     & .plan-fill { animation: plan-fill var(--fill) cubic-bezier(.4, 0, .3, 1) var(--hit-at) backwards; }
     & .plan-icon { animation: plan-settle 420ms var(--spring) calc(var(--hit-at) + var(--settle)) backwards; }
+    & .plan-icon .soft-icon { animation: plan-ring 1s ease-in-out calc(var(--hit-at) + var(--ring)); }
+    & .bell-clapper { animation: plan-clapper 1s ease-in-out calc(var(--hit-at) + var(--ring)); }
+    & .plan-waves { animation: plan-waves 340ms ease-out calc(var(--hit-at) + var(--ring) + .12s) 2; }
     & .plan-stop:has(.plan-fill) {
       & .plan-node { animation: plan-open 460ms var(--spring) var(--show-at) backwards, plan-land 560ms ease var(--hit-at); }
       & .plan-card > * { animation: plan-bright 360ms ease calc(var(--hit-at) + .12s) backwards; }
@@ -101,6 +108,9 @@
 @keyframes plan-fill { from { clip-path: circle(0% at 50% 0%); } to { clip-path: circle(102% at 50% 0%); } }
 @keyframes plan-land { 22% { transform: scale(.95); } 62% { transform: scale(1.1); } }
 @keyframes plan-settle { from { opacity: 0; transform: scale(.3) rotate(-24deg); } }
+@keyframes plan-ring { 13% { transform: rotate(17deg); } 32% { transform: rotate(-14deg); } 50% { transform: rotate(10deg); } 67% { transform: rotate(-6deg); } 83% { transform: rotate(3deg); } }
+@keyframes plan-clapper { 18% { transform: translateX(-2px); } 37% { transform: translateX(2px); } 55% { transform: translateX(-1.4px); } 72% { transform: translateX(.8px); } }
+@keyframes plan-waves { 0% { opacity: 0; transform: scale(.84); } 35% { opacity: 1; } 100% { opacity: 0; transform: scale(1.08); } }
 @keyframes plan-bright { from { opacity: .5; } }
 @keyframes plan-done { from { opacity: .9; scale: 1; } to { opacity: 0; scale: 2; } }
 @keyframes plan-sweep { from { clip-path: inset(0 100% 0 0 round 1.3em); } to { clip-path: inset(0 round 1.3em); } }

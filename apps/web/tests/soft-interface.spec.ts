@@ -35,9 +35,9 @@ test('email verification loops without controls and respects reduced motion whil
   await page.getByRole('button',{name:'Email me a sign-in code'}).click();
   const flight = page.locator('.automation-flight');
   await expect(flight.getByRole('listitem')).toHaveText(['Schedule','Invoice template','Client','Email preview']);
-  const faces = flight.locator('.flight-paper path');
-  await expect(faces.first()).toBeAttached();
-  const geometry = () => faces.evaluateAll(nodes => nodes.map(node => node.getAttribute('d')).join(''));
+  const paper = flight.locator('.flight-paper');
+  await expect(paper).toBeAttached();
+  const geometry = () => paper.evaluate(node => getComputedStyle(node).transform);
   const start = await geometry();
   await expect.poll(geometry).not.toBe(start);
   await page.getByLabel('Sign-in code').fill('123');

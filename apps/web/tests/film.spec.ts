@@ -134,6 +134,25 @@ test('the light stands still at each circle until the circle has filled', async 
   await expect(after.locator('small > span').first()).toHaveCSS('opacity', '0');
 });
 
+test('each bell rings once its circle is full, and comes to rest before the light is far', async ({page}) => {
+  await page.goto(PUBLIC);
+  await hold(page);
+  for (let at = 0; at < 3; at++) await next(page);
+  await page.getByRole('button', {name: 'Play'}).click();
+  const swings = () => page.locator('.plan-icon .soft-icon').evaluateAll(bells => bells.map(bell => {
+    const {a, b} = new DOMMatrix(getComputedStyle(bell).transform);
+    return Math.round(Math.atan2(b, a) * 180 / Math.PI);
+  }));
+  // The payment has a tick instead. Time only goes forward here: a browser forgets a movement that is over.
+  const bells = PLAN_STOPS.filter(({id, run}) => run && id !== 'paid');
+  expect(bells).toHaveLength(2);
+  for (const [bell, {run}] of bells.entries()) {
+    const turned: number[] = [];
+    for (const later of [0, .13, .32, 1.02]) { await freeze(page, run![1] + PLAN.ring + later); turned.push((await swings())[bell]!); }
+    expect(turned, 'bell ' + bell).toEqual([0, 17, -14, 0]);
+  }
+});
+
 test('the stage is flat and only moves what a phone can move at full speed', async ({page}) => {
   await page.goto(PUBLIC);
   for (const [index, scene] of SCENES.entries()) {

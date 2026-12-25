@@ -1,17 +1,22 @@
-import {Bell} from 'lucide-react';
 import type {CSSProperties} from 'react';
-import {Icon} from '../../components/ui/primitives';
-import {PlaySoft, PlusSoft} from '../../components/ui/SoftIcons';
+import {BellSoft, PlaySoft, PlusSoft} from '../../components/ui/SoftIcons';
 import {Tick} from './Leaf';
 import {PLAN, PLAN_STOPS, type PlanStop} from './scenes';
 import './plan.css';
 
 const seconds = (value: number) => `${value}s`;
 const [, , paid, added] = PLAN_STOPS;
+/** The two strokes beside a ringing bell, above the circle so that they clear the line, the sheet and the card. */
+function Waves() {
+  return <svg className="plan-waves" viewBox="-3 -3 6 6" fill="none" stroke="currentColor" strokeWidth=".24" strokeLinecap="round">
+    <path d="M1.13-2A2.3 2.3 0 0 1 2-1.13"/><path d="M-1.13-2A2.3 2.3 0 0 0-2-1.13"/>
+  </svg>;
+}
+
 /** Every number the stylesheet needs, so the picture and the clock can't disagree. */
 const CLOCK = {
   '--line-at': seconds(PLAN.line), '--plus-at': seconds(PLAN.plus), '--press-at': seconds(PLAN.press), '--grow-at': seconds(PLAN.grows),
-  '--preview-at': seconds(PLAN.preview), '--cancel-at': seconds(PLAN.cancels), '--fill': seconds(PLAN.fill), '--settle': seconds(PLAN.settle),
+  '--preview-at': seconds(PLAN.preview), '--cancel-at': seconds(PLAN.cancels), '--fill': seconds(PLAN.fill), '--settle': seconds(PLAN.settle), '--ring': seconds(PLAN.ring),
   '--x': PLAN.x, '--r': PLAN.radius, '--light': PLAN.light, '--pill': PLAN.pill, '--from': paid.y, '--to': added.y,
 } as CSSProperties;
 
@@ -25,7 +30,8 @@ function Stop({stop, after}: {stop: PlanStop; after: number}) {
     <span className="plan-node">
       {id === 'paid' && <i className="plan-done"/>}
       <i className="plan-ring"/>
-      {run && <><i className="plan-fill"/><span className="plan-icon">{id === 'paid' ? <Tick/> : <Icon as={Bell} size={20}/>}</span></>}
+      {run && <><i className="plan-fill"/><span className="plan-icon">{id === 'paid' ? <Tick/> : <BellSoft/>}</span></>}
+      {run && id !== 'paid' && <Waves/>}
     </span>
     {run ? <p className="plan-card">{words}</p>
       : <p className="plan-card"><b className="plan-dropped">{label}</b><small><span>{when}</span><span className="plan-cancelled">Cancelled</span></small></p>}

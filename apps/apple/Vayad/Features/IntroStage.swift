@@ -17,7 +17,7 @@ struct IntroStage: View {
                 Color.clear
                 if scene == .open { opening(unit) }
                 if scene == .share { ending(unit) } else { sheet(unit) }
-                if scene == .plan { IntroPlan(time: time, unit: unit).offset(x: 20.4 * unit, y: 7 * unit) }
+                if scene == .plan { IntroPlan(time: time, unit: unit) }
             }
             .frame(width: 36 * unit, height: 42 * unit)
             .position(x: bounds.size.width / 2, y: bounds.size.height / 2)
@@ -26,8 +26,14 @@ struct IntroStage: View {
         .environment(\.layoutDirection, .leftToRight)
     }
 
+    /// The camera never stands still: under its moves from scene to scene runs one slow turn from the first to the last.
     private var camera: IntroPose {
-        still ? scene.camera : from.camera.toward(scene.camera, IntroMotion.out(IntroMotion.ramp(time, from: 0, for: 1.3)))
+        guard !still else { return scene.camera }
+        var pose = from.camera.toward(scene.camera, IntroMotion.out(IntroMotion.ramp(time, from: 0, for: 1.3)))
+        let along = min(1, (scene.starts + time) / 36)
+        pose.tilt += 1.2 - 2.2 * along
+        pose.turn += 5.6 * along - 2.6
+        return pose
     }
 
     private func sheet(_ unit: CGFloat) -> some View {
@@ -43,10 +49,26 @@ struct IntroStage: View {
             IntroLeaf(look: .plain, unit: unit, ink: [ink(1), ink(1.8), ink(2.5), ink(3.4)])
             if calm > 0 { IntroLeaf(look: .calm, unit: unit).clipShape(IntroSweep(progress: calm)) }
             if bold > 0 { IntroLeaf(look: .bold, unit: unit).clipShape(IntroSweep(progress: bold)) }
+            if scene == .plan { paid(unit) }
         }
         .modifier(IntroProjection(lens: IntroLens(pose: camera), unit: unit))
         .opacity(camera.opacity)
         .offset(x: 7.5 * unit, y: 6 * unit)
+    }
+
+    /// The money arrives: a stamp on the sheet itself, so it turns with the paper.
+    private func paid(_ unit: CGFloat) -> some View {
+        let stamp = IntroMotion.ramp(time, from: IntroPlanClock.money, for: 0.46), away = 1 - IntroMotion.spring(stamp)
+        return HStack(spacing: 0.5 * unit) {
+            Image(systemName: "checkmark").font(.system(size: 1.3 * unit, weight: .heavy))
+            Text("Paid").font(.system(size: 1.7 * unit, weight: .bold, design: .rounded))
+        }
+        .foregroundStyle(Color("AccentColor"))
+        .padding(.leading, unit).padding(.trailing, 1.3 * unit).padding(.vertical, 0.48 * unit)
+        .background(Color(white: 0.067), in: Capsule())
+        .scaleEffect(1 + 0.9 * away).rotationEffect(.degrees(-10 * away)).opacity(min(1, stamp * 2))
+        .padding(.trailing, 2.4 * unit).padding(.bottom, 3.2 * unit)
+        .frame(width: 21 * unit, height: 28 * unit, alignment: .bottomTrailing)
     }
 
     private func opening(_ unit: CGFloat) -> some View {

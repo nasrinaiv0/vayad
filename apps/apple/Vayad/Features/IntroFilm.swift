@@ -3,6 +3,8 @@ import SwiftUI
 /// Vayad's introduction: five short scenes on a dark stage, played once for someone new.
 struct IntroFilm: View {
     static let seenKey = "vayad.film.seen"
+    /// The quiet after a sentence before the next scene.
+    private static let breath = 0.5
     let onEnd: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -12,11 +14,17 @@ struct IntroFilm: View {
     @AppStorage("vayad.reduceMotion") private var lessMotion = false
     @State private var clock = IntroClock(now: .now)
     @State private var pausedByPerson = false
+    @AppStorage("vayad.film.sound") private var soundKept = false
+    @State private var sound = false
+    @State private var narrator = IntroNarrator()
     @AccessibilityFocusState private var onWords: Bool
 
     /// Without motion, or with a screen reader, a scene waits until the person moves on.
     private var still: Bool { reduced || lessMotion || voiceOver || switchControl }
-    private struct Take: Equatable { let scene: IntroScene; let running: Bool }
+    /// The voice stops with a paused film. Still scenes have no pause, so there only leaving the app stops it.
+    private var reading: Bool { sound && (still ? phase == .active : !clock.held) }
+    private struct Take: Equatable { let number: Int; let running: Bool; let length: TimeInterval }
+    private struct Reading: Equatable { let take: Int; let on: Bool }
 
     var body: some View {
         GeometryReader { bounds in
@@ -46,13 +54,19 @@ struct IntroFilm: View {
         #if os(iOS)
         .statusBarHidden()
         #endif
-        .onAppear { UserDefaults.standard.set(true, forKey: Self.seenKey) }
+        .onAppear {
+            UserDefaults.standard.set(true, forKey: Self.seenKey)
+            if soundKept { narrator.prepare(asked: false); sound = true }
+        }
+        .onDisappear { narrator.leave() }
         .onChange(of: phase, initial: true) { settle() }
         .onChange(of: still) { settle() }
-        .onChange(of: clock.scene) { onWords = true }
-        .task(id: Take(scene: clock.scene, running: !clock.held)) {
+        // A screen reader doesn't speak over the narrator.
+        .onChange(of: clock.scene) { onWords = !reading }
+        .onChange(of: Reading(take: clock.take, on: reading)) { narrate() }
+        .task(id: Take(number: clock.take, running: !clock.held, length: clock.length)) {
             guard !clock.held else { return }
-            do { try await Task.sleep(for: .seconds(clock.scene.seconds - clock.time(at: .now))) } catch { return }
+            do { try await Task.sleep(for: .seconds(clock.length - clock.time(at: .now))) } catch { return }
             next()
         }
     }
@@ -71,7 +85,7 @@ struct IntroFilm: View {
             }
             .accessibilityElement()
             .accessibilityLabel("Scene \(clock.scene.rawValue + 1) of \(IntroScene.allCases.count)")
-            Button("Skip", action: onEnd)
+            Button("Skip", action: end)
                 .buttonStyle(.plain).font(.callout.weight(.semibold)).foregroundStyle(.white.opacity(0.74))
                 .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 .keyboardShortcut(.cancelAction)
@@ -81,7 +95,7 @@ struct IntroFilm: View {
     /// How much of a scene's bar is filled.
     private func filled(_ scene: IntroScene, _ time: TimeInterval) -> CGFloat {
         if scene.rawValue < clock.scene.rawValue || (scene == clock.scene && still) { return 1 }
-        return scene == clock.scene ? CGFloat(time / scene.seconds) : 0
+        return scene == clock.scene ? CGFloat(time / clock.length) : 0
     }
 
     private func words(leading: Bool) -> some View {
@@ -118,6 +132,7 @@ struct IntroFilm: View {
                     settle()
                 }
             }
+            round(sound ? "speaker.wave.2.fill" : "speaker.slash.fill", sound ? "Turn sound off" : "Turn sound on", listen)
             Button(action: next) { Text(clock.scene.next == nil ? "Get started" : "Next").frame(maxWidth: .infinity) }
                 .buttonStyle(VayadActionStyle(primary: true))
                 .keyboardShortcut(.rightArrow, modifiers: [])
@@ -140,12 +155,34 @@ struct IntroFilm: View {
     // MARK: Moving through the scenes
 
     private func next() {
-        guard let scene = clock.scene.next else { onEnd(); return }
+        guard let scene = clock.scene.next else { end(); return }
         clock.show(scene, at: .now)
     }
 
     private func back() {
         clock.show(clock.scene.previous ?? .open, at: .now)
+    }
+
+    private func end() {
+        narrator.stop()
+        onEnd()
+    }
+
+    /// Turns the voice on, from the start of this scene's words, or off. Someone who asks for it wants the film to play.
+    private func listen() {
+        sound.toggle()
+        soundKept = sound
+        guard sound else { narrator.stop(); return }
+        narrator.prepare(asked: true)
+        pausedByPerson = false
+        settle()
+    }
+
+    /// Reads the scene that is on. A scene waits for its words, so nobody is cut off.
+    private func narrate() {
+        guard reading else { narrator.hold(); clock.stay(for: 0, at: .now); return }
+        let left = narrator.read(clock.scene, take: clock.take)
+        clock.stay(for: left > 0 ? left + Self.breath : 0, at: .now)
     }
 
     private func settle() {
@@ -162,79 +199,5 @@ struct IntroFilm: View {
                 if drag.location.x < width * 0.3 { back() } else { next() }
             }
         }
-    }
-}
-
-/// The lights go down on a black stage.
-private struct IntroHouse: View {
-    let still: Bool
-    @State private var dark = false
-
-    var body: some View {
-        ZStack {
-            #if os(iOS)
-            Color(uiColor: .systemBackground)
-            #else
-            Color(nsColor: .windowBackgroundColor)
-            #endif
-            IntroIris(open: dark || still ? 1 : 0).fill(.black)
-        }
-        .ignoresSafeArea()
-        .onAppear { withAnimation(.timingCurve(0.6, 0, 0.2, 1, duration: 0.9)) { dark = true } }
-    }
-}
-
-/// A circle that covers its whole space when open.
-private struct IntroIris: Shape {
-    var open: CGFloat
-    var animatableData: CGFloat { get { open } set { open = newValue } }
-    func path(in rect: CGRect) -> Path {
-        let radius = hypot(rect.width, rect.height) * open
-        return Path(ellipseIn: CGRect(x: rect.midX - radius, y: rect.midY - radius, width: radius * 2, height: radius * 2))
-    }
-}
-
-private struct IntroIrisCut: ViewModifier {
-    let open: CGFloat
-    func body(content: Content) -> some View { content.clipShape(IntroIris(open: open)) }
-}
-
-/// Shows the film before the public page the first time Vayad opens on this device.
-struct IntroGate: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var playing = !UserDefaults.standard.bool(forKey: IntroFilm.seenKey)
-
-    /// The film closes like an iris, or fades when motion is reduced.
-    private var leaving: AnyTransition {
-        if reduced { return .opacity }
-        let iris = AnyTransition.modifier(active: IntroIrisCut(open: 0), identity: IntroIrisCut(open: 1))
-        return .asymmetric(insertion: .identity, removal: iris)
-    }
-
-    func body(content: Content) -> some View {
-        ZStack {
-            if !playing { content.transition(.identity) }
-            if playing {
-                IntroFilm {
-                    withAnimation(reduced ? .easeOut(duration: 0.2) : .timingCurve(0.6, 0, 0.2, 1, duration: 0.62)) { playing = false }
-                }
-                .transition(leaving)
-                .zIndex(1)
-            }
-        }
-    }
-}
-
-/// Plays the introduction again from Settings.
-struct IntroReplay: View {
-    @State private var playing = false
-
-    var body: some View {
-        Button("Watch the introduction") { playing = true }
-        #if os(iOS)
-            .fullScreenCover(isPresented: $playing) { IntroFilm { playing = false }.fontDesign(.rounded) }
-        #else
-            .sheet(isPresented: $playing) { IntroFilm { playing = false }.fontDesign(.rounded).frame(minWidth: 760, minHeight: 520) }
-        #endif
     }
 }

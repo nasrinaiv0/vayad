@@ -6,7 +6,7 @@ import XCTest
 /// Draws one moment of every scene of the introduction. It needs no account, sign-in or request.
 @MainActor final class IntroScreensTests: XCTestCase {
     func testIntroductionScenes() async throws {
-        let moments: [(IntroScene, TimeInterval)] = [(.open, 3.5), (.write, 2.8), (.style, 3.5), (.plan, 5.6), (.share, 2.45)]
+        let moments: [(IntroScene, TimeInterval)] = [(.open, 3.5), (.write, 2.8), (.style, 3.5), (.plan, 4), (.plan, 8.8), (.share, 2.45)]
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         defer { window.isHidden = true }
@@ -20,9 +20,9 @@ import XCTest
                 window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
             }
             let png = try XCTUnwrap(image.pngData())
-            XCTAssertTrue(pictures.insert(png).inserted, "\(moment) looks like another scene")
+            XCTAssertTrue(pictures.insert(png).inserted, "\(moment) at \(time) looks like another scene")
             let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
-            attachment.name = "vayad-intro-\(moment)"
+            attachment.name = "vayad-intro-\(moment)-\(Int(time * 10))"
             attachment.lifetime = .keepAlways
             add(attachment)
         }
