@@ -1,4 +1,4 @@
-"""Print the newest simulator type whose name matches, and a runtime for this SDK. Reads `simctl list runtimes --json`."""
+"""Print the simulator type whose name matches, and a runtime for this SDK. Reads `simctl list runtimes --json`."""
 import json
 import re
 import sys
@@ -9,7 +9,7 @@ def choose(runtimes: list[dict], model: str, sdk: str) -> tuple[str, str]:
         if runtime.get("isAvailable") and runtime["version"].split(".")[:2] == sdk.split(".")[:2]:
             types = [kind for kind in runtime["supportedDeviceTypes"] if re.search(model, kind["name"])]
             if types:
-                return types[-1]["identifier"], runtime["identifier"]
+                return types[0]["identifier"], runtime["identifier"]
     raise SystemExit(f"No simulator matches {model} for iOS {sdk}")
 
 

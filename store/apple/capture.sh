@@ -5,8 +5,8 @@ set -euo pipefail
 family=${1:?Say iPhone or iPad}
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 case "$family" in
-  iPhone) model='^iPhone .*Pro Max$' size='1320 2868' ;;
-  iPad) model='^iPad Pro.* 13-inch' size='2064 2752' ;;
+  iPhone) model='^iPhone 17 Pro Max$' size='1320 2868' ;;
+  iPad) model='^iPad Pro 13-inch \(M4\)$' size='2064 2752' ;;
   *) echo "Say iPhone or iPad" >&2; exit 2 ;;
 esac
 out="$root/store/build/$family"

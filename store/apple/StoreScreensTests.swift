@@ -80,26 +80,33 @@ import XCTest
         draft.lines[0].description = "Brand design"
         // A widget opens a locked app in this order: the request, the lock, then the app.
         AppRouter.shared.open(.newInvoice)
-        try await photograph("invoice-after-unlock", Unlocking { self.app })
-        try await photograph("invoice", app) { _ in AppRouter.shared.open(.newInvoice) }
+        try await photograph("invoice-after-unlock", Unlocking { self.app }, needsSheet: true)
+        try await photograph("invoice", app, needsSheet: true) { _ in AppRouter.shared.open(.newInvoice) }
     }
 
     /// The whole app, signed in: the same view that the app shows after Face ID.
     private var app: some View { RootView().environment(draft).environment(account).environment(DeviceAppLock()) }
 
     /// Only the simulator's own screenshot has the status bar and the system's glass, so the script takes the picture.
-    private func photograph(_ name: String, dark: Bool = false, _ view: some View,
+    private func photograph(_ name: String, dark: Bool = false, _ view: some View, needsSheet: Bool = false,
                             arrange: (UIWindow) throws -> Void = { _ in }) async throws {
         let window = try show(view.environment(account).environment(draft).environment(DeviceAppLock()))
         window.overrideUserInterfaceStyle = dark ? .dark : .light
-        defer { window.isHidden = true }
+        defer {
+            // A window left behind keeps listening, and takes the next request meant for the app.
+            window.rootViewController?.dismiss(animated: false)
+            window.rootViewController = nil
+            window.isHidden = true
+        }
         try await Task.sleep(for: .seconds(1.5))
         try arrange(window)
         try await Task.sleep(for: .seconds(2.5))
+        if needsSheet { XCTAssertNotNil(window.rootViewController?.presentedViewController, "\(name) shows no form") }
         try Data().write(to: folder.appending(path: name + ".ready"))
         let taken = folder.appending(path: name + ".taken")
-        for _ in 0..<240 where !FileManager.default.fileExists(atPath: taken.path) { try await Task.sleep(for: .milliseconds(250)) }
-        XCTAssertTrue(FileManager.default.fileExists(atPath: taken.path), "Nobody took the picture of \(name)")
+        // A busy Mac can need minutes for one picture. Going on without it would photograph the wrong screen.
+        for _ in 0..<1200 where !FileManager.default.fileExists(atPath: taken.path) { try await Task.sleep(for: .milliseconds(250)) }
+        _ = try XCTUnwrap(try? Data(contentsOf: taken), "Nobody took the picture of \(name)")
     }
 
     private static func select(tab: Int, in window: UIWindow) throws {
