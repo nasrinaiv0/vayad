@@ -155,9 +155,9 @@ private struct ReminderWorkspace: View {
         } catch {
             guard !Task.isCancelled, account.isOpen(for: grant) else { return }
             let message: String
-            switch error {
-            case APIError.server(422): message = "These times overlap. Check the dates, reminder times and business days."
-            case APIError.server(401), APIError.server(403): message = "Check your sign-in and subscription."
+            switch (error as? APIError)?.status {
+            case 422: message = "These times overlap. Check the dates, reminder times and business days."
+            case 401, 403: message = "Check your sign-in and subscription."
             default: message = "Couldn’t check this schedule. No reminders were sent."
             }
             response = Response(query: query, checkedAt: checkedAt, forecast: nil, error: message)
