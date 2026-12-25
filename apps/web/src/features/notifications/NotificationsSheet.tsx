@@ -1,15 +1,13 @@
 import {useEffect, useState} from 'react';
-import {CalendarClock, Clock, FilePen, Reply} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
-import {EmptyState, Icon, type IconType} from '../../components/ui/primitives';
+import {EmptyState} from '../../components/ui/primitives';
 import {LoadingRegion, RowsSkeleton} from '../../components/ui/Skeletons';
 import {usePreferences} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
-import {GROUPS, type Notice} from './notices';
+import {NoticeRow} from './NoticeRow';
+import {GROUPS} from './notices';
 import type {Notices} from './useNotices';
 import './notifications.css';
-
-const ICON: Record<Notice['group'], IconType> = {'Overdue': Clock, 'Due soon': CalendarClock, 'Replies and follow-ups': Reply, 'On this device': FilePen};
 
 export function NotificationsSheet({notices, paid, onOpen, onClose}: {notices: Notices; paid: boolean; onOpen: (route: Route) => void; onClose: () => void}) {
   const {status, items, more, seen, markSeen, reload} = notices;
@@ -35,14 +33,7 @@ export function NotificationsSheet({notices, paid, onOpen, onClose}: {notices: N
       <section key={group} aria-label={group}>
         <h3 className="result-group">{group}</h3>
         <ul className="rows">{rows.map(notice => <li key={notice.id} className="row-item">
-          <button type="button" className="row" onClick={() => go(notice.route)}>
-            <span className="row-icon"><Icon as={ICON[group]} size={18}/></span>
-            <span className="row-main">
-              <strong>{!notice.quiet && !before.has(notice.id) && <span className="notice-new"><span className="visually-hidden">New</span></span>}<bdi>{notice.title}</bdi></strong>
-              <small>{notice.detail}</small>
-            </span>
-            {notice.amount && <span className="row-end"><strong className="notice-amount" dir="ltr">{notice.amount}</strong></span>}
-          </button>
+          <NoticeRow notice={notice} fresh={!notice.quiet && !before.has(notice.id)} onOpen={go}/>
         </li>)}</ul>
       </section>)}
     {more > 0 && <button type="button" className="link-button notice-more" onClick={() => go({view: 'invoices'})}>{more} more in Invoices</button>}

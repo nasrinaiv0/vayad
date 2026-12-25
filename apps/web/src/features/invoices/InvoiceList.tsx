@@ -1,12 +1,10 @@
 import {useEffect, useMemo, useRef, useState, type RefObject} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {Archive, ArchiveRestore, ArrowDownUp, ChevronDown, Copy, EllipsisVertical, Eye, FileText, Plus, Share2} from 'lucide-react';
+import {Archive, ArchiveRestore, ArrowDownUp, ChevronDown, Copy, EllipsisVertical, Eye, Plus, Share2} from 'lucide-react';
 import {Glide} from '../../components/ui/Glide';
 import {EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, SearchField, Segmented} from '../../components/ui/primitives';
 import {addDays, type Draft} from '../../lib/draft';
-import {draftFailure, loadListedDraft} from '../../lib/cloudDrafts';
-import {displayLocale} from '../../lib/preferences';
-import {formatDate, formatDecimal, formatMinor, minorToDecimal} from '../../lib/format';
+import {formatDate, formatMinor, minorToDecimal} from '../../lib/format';
 import {useMediaQuery, WIDE} from '../../lib/media';
 import {usePreferences, type InvoiceRange} from '../../lib/preferences';
 import {navigate, type InvoiceFilter, type Route} from '../../lib/router';
@@ -18,6 +16,8 @@ import {invoiceShareText, paperFor} from './InvoiceDetail';
 import {InvoicePaper} from './InvoicePaper';
 import {DraftInProgress} from './DraftInProgress';
 import {InvoiceRow} from './InvoiceRow';
+import {SavedDraftRow, savedAt} from './SavedDraftRow';
+import {useOpenSaved} from './useOpenSaved';
 import {ListSkeleton, RowsSkeleton} from '../../components/ui/Skeletons';
 
 type Filter = 'all' | InvoiceFilter;
@@ -71,17 +71,6 @@ export function InvoiceList({demoActive, user, onNewInvoice, onOpen, onOpenSaved
   </section>;
 }
 
-const savedAt = (row: SavedDraft) => new Date(row.created_at).toLocaleString(displayLocale(), {dateStyle: 'medium', timeStyle: 'short'});
-/** A draft saved before Vayad kept whole documents has no client to name. */
-function draftTitle(row: SavedDraft): string {
-  if (row.summary) return row.summary.client || 'No client yet';
-  return `${row.currency} draft · ${row.items.length} ${row.items.length === 1 ? 'item' : 'items'}`;
-}
-function draftDetail(row: SavedDraft): string {
-  const note = row.earlier ? 'Earlier revision · Opens as a copy' : row.complete ? '' : 'Items only';
-  return [row.summary?.number, savedAt(row), note].filter(Boolean).join(' · ');
-}
-
 interface SavedProps {user: User; onOpenSaved: (draft: SavedDraft, complete: Draft | null) => void}
 
 function SavedDrafts(props: SavedProps) {
@@ -105,7 +94,7 @@ function SavedDraftRows({user, onOpenSaved, folder, moving, setMoving}: SavedPro
   const [refresh, setRefresh] = useState(0);
   const [pages, setPages] = useState(1);
   const saved = useSavedDrafts(capabilities ? user : null, refresh, completeEnabled, pages, folder);
-  const [opening, setOpening] = useState(false);
+  const {opening, message: failure, open} = useOpenSaved(user.id, completeEnabled, onOpenSaved);
   const [showEarlier, setShowEarlier] = useState(archived);
   const [message, setMessage] = useState('');
   const request = useRef<AbortController | null>(null);
@@ -133,23 +122,6 @@ function SavedDraftRows({user, onOpenSaved, folder, moving, setMoving}: SavedPro
       if (!controller.signal.aborted) setMoving(false);
     }
   }
-  async function open(row: SavedDraft) {
-    if (!capabilities || request.current) return;
-    if (!completeEnabled) { onOpenSaved(row, null); return; }
-    const controller = new AbortController();
-    request.current = controller;
-    setOpening(true);
-    setMessage('');
-    try {
-      const complete = await loadListedDraft(user.id, row.id, controller.signal);
-      if (!controller.signal.aborted) onOpenSaved(row, complete);
-    } catch (error) {
-      if (!controller.signal.aborted) setMessage(draftFailure(error));
-    } finally {
-      request.current = null;
-      if (!controller.signal.aborted) setOpening(false);
-    }
-  }
   if (!capabilities) return state.status === 'loading' ? <RowsSkeleton rows={2} shape="tile"/> :
     <ErrorState message="Could not verify private draft storage." onRetry={retry}/>;
   if (saved.status === 'idle') return null;
@@ -164,11 +136,7 @@ function SavedDraftRows({user, onOpenSaved, folder, moving, setMoving}: SavedPro
     </button>}
     {saved.status === 'ready' && (visible.length === 0 ? <EmptyState small art={archived ? 'curious' : 'happy'} title={saved.hasMore || hasEarlier ? 'No current drafts on this page' : archived ? 'No archived drafts' : 'No saved drafts yet'}>
         {archived || saved.hasMore || hasEarlier ? undefined : 'Drafts you save from the invoice review appear here.'}</EmptyState> :
-      <ul className="rows">{visible.map(row => <li key={row.id} className="row-item"><button type="button" className="row" disabled={opening || moving} onClick={() => void open(row)}>
-        <span className="row-icon"><Icon as={FileText} size={18}/></span>
-        <span className="row-main"><strong dir="auto">{draftTitle(row)}</strong><small>{draftDetail(row)}</small></span>
-        {row.summary && <span className="row-end"><strong className="amount">{formatDecimal(row.currency, row.summary.total)}</strong></span>}
-      </button>
+      <ul className="rows">{visible.map(row => <li key={row.id} className="row-item"><SavedDraftRow row={row} disabled={opening || moving} onOpen={open}/>
         <button type="button" className="icon-button" title={archived ? 'Restore draft' : 'Archive draft'}
           aria-label={`${archived ? 'Restore' : 'Archive'} draft ${row.summary?.client ? 'for ' + row.summary.client : 'in ' + row.currency} from ${savedAt(row)}`}
           disabled={opening || moving} onClick={()=>void move(row)}>
@@ -179,7 +147,7 @@ function SavedDraftRows({user, onOpenSaved, folder, moving, setMoving}: SavedPro
       <button type="button" className="button secondary" disabled={opening || moving} onClick={() => setPages(n => n + 1)}>Load older drafts</button>
     </div>}
     {opening && <p role="status" className="field-hint">Opening saved draft…</p>}
-    {message && <p role="alert" className="inline-error">{message}</p>}
+    {(message || failure) && <p role="alert" className="inline-error">{message || failure}</p>}
   </div>;
 }
 

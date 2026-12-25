@@ -313,7 +313,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       view = <Landing signIn={route.view === 'signin'}/>;
       break;
     case 'automation': if(!paid) view=locked('Automation'); break; // Retained below during a trip to history or recurring drafts.
-    case 'home': view = !paid ? <DeviceWorkspace onNew={()=>startDraft('blank')} onOpen={open}/> : <Home owner={demoActive ? null : user?.id ?? null} onSignIn={() => setAccount('signin')} demoActive={demoActive} onNewInvoice={() => startDraft('blank')} onOpen={open}/>; break;
+    case 'home': view = !paid ? <DeviceWorkspace onNew={()=>startDraft('blank')} onOpen={open}/> : <Home user={demoActive ? null : user} notices={notices} demoActive={demoActive} onSignIn={() => setAccount('signin')} onNewInvoice={() => startDraft('blank')}
+      onOpen={open} onOpenSaved={fromSaved} onNotices={showNotices}/>; break;
     case 'invoices': view = !paid ? <DeviceWorkspace invoices onNew={()=>startDraft('blank')} onOpen={open}/> : <InvoiceList key={listVisit} filter={route.filter} position={invoiceList} demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
     case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={paid && !demoActive}
       onRecurring={id => { setRecurringSourceId(id); open({view:'settings', section:'recurring'}); }}/>; break;

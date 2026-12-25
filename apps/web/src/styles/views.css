@@ -1,4 +1,15 @@
 /* ---- Home ------------------------------------------------------------------------------------- */
+/* Read across, then down, so two columns keep the same order as one. */
+.home-cards { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.home-cards > .quick-start { margin-top: 0; align-content: start; gap: 4px; }
+.home-cards > .card:not(.welcome) { align-content: start; padding: 8px 16px 12px; }
+.home-cards :is(.section-header, .total-head) { min-height: 44px; margin: 0; }
+.home-cards > .quick-start > h2 { display: flex; align-items: center; min-height: 44px; margin: 0; }
+.home-cards .row:has(.row-end) { grid-template-columns: auto minmax(0, 1fr) auto; }
+@media (min-width: 900px) {
+  .home-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .home-cards > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 .home-grid { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
 .total { display: grid; align-content: start; gap: 0; padding: 14px 16px 10px; }
 .total .trend { height: 40px; margin-top: 6px; }
@@ -302,7 +313,7 @@ dialog.sheet:has(.search) { height: 680px; }
 .grouped-row { min-height: 50px; padding: 6px 16px; }
 @media (max-width: 599px) { .grouped-note { display: none; } .grouped-row { min-height: 48px; } }
 
-/* Home "Get started": three next steps below the welcome card, entering in sequence. */
+/* Home's shortcuts, entering in sequence. */
 .quick-start { display: grid; gap: 10px; margin-top: 16px; }
 .quick-start-list { margin: 0; padding: 4px; list-style: none; }
 .quick-start-list li { animation: rise-in 420ms var(--ease-out) calc(120ms + var(--i, 0) * 60ms) both; }
@@ -314,6 +325,7 @@ dialog.sheet:has(.search) { height: 680px; }
 .quick-start-row:hover { background: var(--surface-2); }
 .quick-start-row:active { transform: scale(.985); }
 .quick-start-icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent-text); }
+.quick-start-row > svg { flex: none; color: var(--muted); }
 .quick-start-row .row-main { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .quick-start-row .row-main strong { font-size: 0.9375rem; }
 .quick-start-row .row-main small { color: var(--muted); font-size: 0.8125rem; }
