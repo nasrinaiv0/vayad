@@ -14,6 +14,7 @@ on:
       - 'public/logo/**'
       - 'tools/prepare-branding.py'
       - 'tools/app_release.py'
+      - 'tools/apple_signing.py'
       - '.github/workflows/iphone-testflight.yml'
   workflow_dispatch:
 permissions:
@@ -40,6 +41,14 @@ jobs:
         name: Check the App Store Connect key
         run: python3 -m tools.app_release iphone-ready
         env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      - name: Find or make Vayad's store certificate
+        if: steps.keys.outputs.ready == 'true'
+        run: python3 -m tools.apple_signing certificate
+        env:
+          APPLE_CERTIFICATE_KEY: ${{ secrets.APPLE_CERTIFICATE_KEY }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
@@ -75,6 +84,7 @@ jobs:
         run: bash apps/apple/scripts/testflight.sh
         env:
           APPLE_TEAM_ID: ${{ needs.ready.outputs.team }}
+          APPLE_CERTIFICATE_KEY: ${{ secrets.APPLE_CERTIFICATE_KEY }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}

@@ -4,6 +4,9 @@ set -euo pipefail
 scratch=$(mktemp -d "${RUNNER_TEMP:-/tmp}/sign.XXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
 umask 077
+# A pasted password can end with a line break.
+ANDROID_UPLOAD_KEY_PASSWORD=${ANDROID_UPLOAD_KEY_PASSWORD//[$'\r\n']/}
+export ANDROID_UPLOAD_KEY_PASSWORD
 printf '%s' "$ANDROID_UPLOAD_KEY" | tr -d '[:space:]' | base64 --decode > "$scratch/upload.p12"
 jarsigner -keystore "$scratch/upload.p12" -storetype PKCS12 -storepass:env ANDROID_UPLOAD_KEY_PASSWORD \
   -sigalg SHA256withRSA -digestalg SHA-256 -signedjar "$scratch/signed.aab" "$1" upload > "$scratch/log" || {
