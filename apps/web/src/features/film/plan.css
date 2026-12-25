@@ -18,7 +18,8 @@
 .plan-node { position: absolute; z-index: 2; left: calc(var(--r) * -1em); top: calc(var(--r) * -1em); display: grid; place-items: center; width: calc(var(--r) * 2em); height: calc(var(--r) * 2em); color: #1c1a03; }
 .plan-ring, .plan-fill { position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%; }
 .plan-ring { border: .26em solid #7a7a7a; background: var(--stage); }
-.plan-fill { background: var(--lemon); }
+/* Half a pixel more than its ring, so no grey edge shows beside the colour. */
+.plan-fill { inset: -.5px; background: var(--lemon); }
 .plan-icon { position: relative; display: grid; }
 .plan-icon svg { width: 1.9em; height: 1.9em; stroke-width: 2.3; }
 .plan-icon .film-tick { width: 2.3em; height: 2.3em; stroke-width: 2.8; }
