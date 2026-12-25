@@ -36,7 +36,25 @@ The repository is public. This setting keeps the keys away from every branch exc
 
 5. In the app's **TestFlight** tab, add an internal testing group with automatic distribution and add yourself.
 
-No certificate or profile is needed. Apple makes and keeps the store certificate. An Admin key can change most of the account, so keep the file private and revoke the key in App Store Connect if it may have leaked.
+No certificate or profile is needed at first. Apple makes and keeps the store certificate. An Admin key can change most of the account, so keep the file private and revoke the key in App Store Connect if it may have leaked.
+
+#### If Apple doesn't share its certificate
+
+Some builds stop with `Cloud signing permission error`. First check that the saved Key ID is the one in the **Admin** row. The `.p8` file has that ID in its name.
+
+Apple can still refuse an Admin key. Then Vayad signs with a certificate of its own. Make its key once, on a Mac or Linux computer or in the iSH app on an iPhone:
+
+```sh
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out ~/vayad-apple.pem
+```
+
+Add the whole file to the `app-stores` environment as `APPLE_CERTIFICATE_KEY`, and keep a private copy. The next build does the rest:
+
+- It asks Apple for one **Apple Distribution** certificate and reuses it for every later build. It makes a new one only after the old one expires.
+- It makes a fresh store profile for each part of the app, named `Vayad GitHub com.nasrinai.vayad…`, and replaces only those.
+- It never revokes a certificate. Apple can reject builds that wait for review once theirs is revoked.
+
+Apple allows a team only a few of these certificates. If it refuses a new one, the build shows Apple's reason. Every app in the team can share one, so check what uses the old ones before you revoke any.
 
 ### 3. Android
 
@@ -69,4 +87,4 @@ Build numbers are 100 plus the number of the run, so each one is higher than the
 
 ## Not tried yet
 
-On 25 December the first iPhone run accepted the owner's key and built the app. Apple then refused to sign, because the key had no access to the store certificate. A successful signing, the upload to TestFlight and the signed AAB are still to be seen.
+On 25 December the first iPhone run accepted the owner's key and built the app. Apple then refused to sign, because the key had no access to the store certificate. Apple refused although App Store Connect showed Admin access for the owner's key, so a build can now also use Vayad's own certificate. That was only practised with a made-up one. A successful signing, the upload to TestFlight and the signed AAB are still to be seen.

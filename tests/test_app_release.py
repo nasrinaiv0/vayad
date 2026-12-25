@@ -230,6 +230,7 @@ class WorkflowTests(unittest.TestCase):
         script = (ROOT / "apps/apple/scripts/testflight.sh").read_text()
         order = [script.index(step) for step in ("export_app export", "mobile_auth.py apple", "check_entitlements.py --store", "export_app upload")]
         self.assertEqual(order, sorted(order))
+        self.assertLess(script.index("check_entitlements.py --profiles"), script.index("export_app export"))
         self.assertIn("bash apps/apple/scripts/archive.sh", (ROOT / ".github/workflows/mobile-verification.yml").read_text())
         self.assertIn("CODE_SIGNING_ALLOWED=NO", (ROOT / "apps/apple/scripts/archive.sh").read_text())
 
