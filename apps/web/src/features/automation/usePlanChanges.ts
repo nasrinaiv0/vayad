@@ -1,19 +1,22 @@
-import {useCallback, useMemo, useState, type RefObject} from 'react';
+import {useCallback, useEffect, useMemo, useState, type RefObject} from 'react';
 import {copyStep, moveStep, removeStep, type Change, type Plan} from './planModel';
 import {draftOf, sameDraft, workingOf, type Draft, type Working} from './planState';
 import type {StepCommand} from './StepMenu';
 import type {Note} from './UndoNote';
-import {useHistory, useUndoKeys} from './useHistory';
+import {startOf, useHistory, useUndoKeys, type Timeline} from './useHistory';
 
 /** Every change to the plan goes through here, so it can be undone, announced and followed on the map. */
-export function usePlanChanges({initial, canvas, busy, onChange}: {
+export function usePlanChanges({initial, recalled, keep, canvas, busy, onChange}: {
   initial: Draft; canvas: RefObject<HTMLElement | null>; busy: boolean;
+  /** The plan as it was before a visit to another page, and where to leave it for the next one. */
+  recalled: () => Timeline<Working> | undefined; keep: (plan: Timeline<Working>) => void;
   /** Anything shown for the plan as it was no longer holds. */
   onChange: () => void;
 }) {
-  const history = useHistory<Working>(() => workingOf(initial));
+  const history = useHistory<Working>(() => recalled() ?? startOf(workingOf(initial)));
   const [note, setNote] = useState<Note>();
   const working = history.now, {plan} = working;
+  useEffect(() => { keep(history.steps); }, [keep, history.steps]);
   const draft = useMemo(() => draftOf(working), [working]);
   const say = (text: string, undo: boolean) => setNote(old => ({id: (old?.id ?? 0) + 1, text, undo}));
   const closeNote = useCallback(() => setNote(undefined), []);

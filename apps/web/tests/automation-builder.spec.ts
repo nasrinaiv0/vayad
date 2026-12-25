@@ -1,5 +1,6 @@
 import {expect,test,type Locator,type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import {prepare} from './sessionFixture';
 
 test.use({viewport:{width:390,height:844}});
 const workflow=(page:Page)=>page.getByRole('group',{name:'Invoice workflow'});
@@ -62,6 +63,24 @@ test.describe('without motion',()=>{
     await page.getByRole('button',{name:'Redo'}).click();
     await expect(dates(page)).toHaveCount(5);
     await expect(page.getByRole('button',{name:'Redo'})).toBeDisabled();
+  });
+
+  test('the plan and its undo steps survive a visit to another page and reset when Vayad closes',async({page})=>{
+    const go=(name:string)=>page.getByRole('navigation').getByRole('button',{name,exact:true}).click();
+    await open(page);
+    await expect(page.locator('.plan-truth')).toContainText('This preview resets when you close Vayad.');
+    await add(page,'Add a step between Due today and 7 days overdue','Reminder');
+    const changed=await dates(page).allTextContents();
+    expect(changed).toHaveLength(4);
+    await go('Home');
+    await expect(page).toHaveURL(/#home$/);
+    await go('Automation');
+    await expect(dates(page)).toHaveText(changed);
+    await undo(page).click();
+    await expect(dates(page)).toHaveCount(3);
+    await page.getByRole('button',{name:'Redo',exact:true}).click();
+    await page.reload();
+    await expect(dates(page)).toHaveCount(3);
   });
 
   test('undo keys keep their usual meaning inside a field',async({page})=>{
@@ -341,4 +360,24 @@ test('the moving light rests behind a sheet and off the screen',async({page})=>{
   await expect(light).toHaveCSS('animation-play-state','running');
   await page.locator('.plan-truth').scrollIntoViewIfNeeded();
   await expect(light).toHaveCSS('animation-play-state','paused');
+});
+
+test.describe('signed in',()=>{
+  test.use({baseURL:'http://127.0.0.1:4174'});
+
+  test('a plan someone tried out is gone once the device records of the account are',async({page})=>{
+    const go=(name:string)=>page.getByRole('navigation').getByRole('button',{name,exact:true}).click();
+    await (await prepare(page,true)).login();
+    await page.getByText('Skip for now').click();
+    await go('Automation');
+    await add(page,'Add a step between Due today and 7 days overdue','Reminder');
+    await go('Home');
+    await go('Automation');
+    await expect(dates(page)).toHaveCount(4);
+    await go('Home');
+    // Logging out and clearing the records both give the account a new version.
+    await page.evaluate(()=>{for(const key of Object.keys(localStorage))if(key.startsWith('vayad.record-version.'))localStorage.setItem(key,crypto.randomUUID());});
+    await go('Automation');
+    await expect(dates(page)).toHaveCount(3);
+  });
 });

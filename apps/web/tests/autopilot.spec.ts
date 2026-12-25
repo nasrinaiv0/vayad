@@ -74,7 +74,7 @@ test('automation studio previews the 3-days-before schedule and dry-runs safely'
   await expect(preview).toContainText(/15 JanCourtesy reminder5 days before dueFri 09:00/);
   // Nothing can be switched on from a preview, so no button pretends to.
   await expect(page.getByRole('button', {name: /Approve|enable/i})).toHaveCount(0);
-  await expect(page.getByText('Preview only. Vayad doesn’t send reminders yet.')).toBeVisible();
+  await expect(page.getByText('Preview only. This plan doesn’t send reminders yet.')).toBeVisible();
   expect((await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
 });
 

@@ -1,16 +1,17 @@
 import {useCallback, useEffect, useState} from 'react';
 
-interface Steps<T> { past: readonly T[]; now: T; future: readonly T[] }
+export interface Timeline<T> { past: readonly T[]; now: T; future: readonly T[] }
+export const startOf = <T,>(now: T): Timeline<T> => ({past: [], now, future: []});
 const LIMIT = 50;
 
 /** One value with undo and redo. `reset` starts over, for example after opening another saved plan. */
-export function useHistory<T>(initial: () => T) {
-  const [steps, set] = useState<Steps<T>>(() => ({past: [], now: initial(), future: []}));
+export function useHistory<T>(initial: () => Timeline<T>) {
+  const [steps, set] = useState(initial);
   const change = useCallback((next: T) => set(s => ({past: [...s.past.slice(1 - LIMIT), s.now], now: next, future: []})), []);
-  const reset = useCallback((next: T) => set({past: [], now: next, future: []}), []);
+  const reset = useCallback((next: T) => set(startOf(next)), []);
   const undo = useCallback(() => set(s => s.past.length ? {past: s.past.slice(0, -1), now: s.past.at(-1)!, future: [s.now, ...s.future]} : s), []);
   const redo = useCallback(() => set(s => s.future.length ? {past: [...s.past, s.now], now: s.future[0]!, future: s.future.slice(1)} : s), []);
-  return {now: steps.now, change, reset, undo, redo, canUndo: steps.past.length > 0, canRedo: steps.future.length > 0};
+  return {steps, now: steps.now, change, reset, undo, redo, canUndo: steps.past.length > 0, canRedo: steps.future.length > 0};
 }
 
 const TYPING = 'input, textarea, select, [contenteditable]';

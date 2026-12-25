@@ -1,8 +1,9 @@
-import {useMemo, useRef, useState} from 'react';
+import {useCallback, useMemo, useRef, useState} from 'react';
 import {Settings2, ShieldCheck, X} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {ErrorState, Icon} from '../../components/ui/primitives';
 import {useDraft} from '../../lib/draft';
+import {useWorkspaceData} from '../../lib/workspace';
 import {MailPrompt} from '../mail/MailPrompt';
 import {emptyScope, matchLabel, type Membership, type Rule, type Workflow} from './collection';
 import {exampleFor} from './example';
@@ -11,12 +12,14 @@ import {folderLabel, peopleLabel} from './MapPeople';
 import {InvoiceForecast, Matches} from './Matches';
 import {ActivityCard, FlowRow} from './PlanAside';
 import {PlanList} from './PlanList';
+import {forgetPlan, keepPlan, recallPlan} from './planMemory';
 import {CollectionMap, useCollectionMap, type MapActions} from './CollectionMap';
 import {PlanSheets, type Sheet} from './PlanSheets';
-import {sameDraft, type Draft} from './planState';
+import {sameDraft, type Draft, type Working} from './planState';
 import {PlanTitle} from './PlanTitle';
 import {startersFor, starterOf} from './starters';
 import {UndoNote} from './UndoNote';
+import type {Timeline} from './useHistory';
 import {usePlanChanges} from './usePlanChanges';
 import {useTrace} from './useTrace';
 import {useWorkspaceOptions} from './useWorkspaceOptions';
@@ -47,7 +50,10 @@ export function PlanEditor({template, member, sandbox, businesses, switchBusines
   const [switchTo, requestSwitch] = useState<string>();
   const canvas = useRef<HTMLDivElement>(null);
   const trace = useTrace(canvas), {match} = trace;
-  const changes = usePlanChanges({initial, canvas, busy: saving, onChange: trace.expire});
+  // A business keeps its plans on the server. Anyone else's preview waits here while they look at another page.
+  const {owner} = useWorkspaceData(), own = !member;
+  const keep = useCallback((next: Timeline<Working>) => { if (own) keepPlan(owner, next); }, [own, owner]);
+  const changes = usePlanChanges({initial, canvas, busy: saving, onChange: trace.expire, recalled: () => own ? recallPlan(owner) : undefined, keep});
   const {working, draft} = changes, {plan, scope} = working, {rule} = plan;
   const dirty = useMemo(() => !sameDraft(draft, saved ?? initial), [draft, saved, initial]);
   const workspace = useWorkspaceOptions(member, sandbox, saved), {options} = workspace.source;
@@ -100,13 +106,13 @@ export function PlanEditor({template, member, sandbox, businesses, switchBusines
         trace={trace.show} clear={trace.clear}/>}
       {!match && <PreviewPanels preview={preview} example={example}/>}
       <section className="card plan-details" inert={saving}><FlowRow icon={Settings2} title="Details" hint={<><bdi>{rule.name}</bdi> · {rule.timezone}</>} onOpen={() => setSheet({kind: 'details'})}/></section>
-      <p className="fine-print plan-truth">Preview only. Vayad doesn’t send reminders yet.{!(member?.manage && sandbox) && ' This preview resets when you close Vayad.'}</p>
+      <p className="fine-print plan-truth">Preview only. This plan doesn’t send reminders yet.{!(member?.manage && sandbox) && ' This preview resets when you close Vayad.'}</p>
     </aside>
     {switchTo !== undefined && <Dialog open title="Switch workspace?" size="sm" onClose={() => requestSwitch(undefined)}>
       <p>Switching will discard your unsaved changes to <bdi>{rule.name}</bdi>.</p>
       <div className="button-row stretch">
         <button type="button" className="button secondary" onClick={() => requestSwitch(undefined)}>Keep editing</button>
-        <button type="button" className="button primary" disabled={saving} onClick={() => switchBusiness(switchTo)}>Discard and switch</button>
+        <button type="button" className="button primary" disabled={saving} onClick={() => { forgetPlan(); switchBusiness(switchTo); }}>Discard and switch</button>
       </div>
     </Dialog>}
     {sheet && <PlanSheets sheet={sheet} working={working} starters={starters} editable={editable} member={member} source={workspace.source} preview={preview}
