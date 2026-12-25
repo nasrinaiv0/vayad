@@ -1,5 +1,5 @@
 import type {DraftCurrency} from '../../lib/draft';
-import {TERMS} from '../terms/terms';
+import {readyTerms} from '../terms/terms';
 import type {AnswerCard} from './cards';
 import {parseRequest, type DraftProposal} from './proposal';
 
@@ -33,7 +33,7 @@ export function answerHere(text: string, {currency, knownClients}: {currency: Dr
   if (known) return {...known, clear: true};
   const parsed = parseRequest(text, knownClients);
   if (parsed.kind === 'draft') return {text: 'Here is a draft for you to check.', card: {kind: 'draft', proposal: parsed, currency}, clear: isPlainDraft(text, parsed)};
-  if (WANTS_TERMS.test(text)) return {text: 'Here is some ready-made wording. You can edit it after you add it.', card: {kind: 'terms', options: TERMS.slice(0, 3).map(({title, text: body}) => ({title, text: body}))}, clear: false};
+  if (WANTS_TERMS.test(text)) return {text: 'Here is some ready-made wording. You can edit it after you add it.', card: {kind: 'terms', options: readyTerms(text)}, clear: false};
   if (WANTS_REMINDERS.test(text) && !WANTS_PAGE.test(text)) return {text: 'These are common times to remind a client.', card: USUAL_REMINDERS, clear: false};
   if (parsed.kind === 'navigate') return {text: 'I can take you there.', card: {kind: 'page', page: parsed.target}, clear: WANTS_PAGE.test(text)};
   return {text: 'On this device I can draft an invoice from one sentence, offer ready-made terms and open pages.', clear: false};

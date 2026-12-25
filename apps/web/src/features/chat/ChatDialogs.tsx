@@ -1,6 +1,6 @@
 import {useState, type FormEvent} from 'react';
 import {Dialog} from '../../components/ui/Dialog';
-import {Consent, CONSENT_TITLE} from './Consent';
+import {Consent, CONSENT_TITLE} from './AriesParts';
 import {chatTitle, MAX_TITLE, type Chat} from './model';
 import type {Chats} from './useChats';
 

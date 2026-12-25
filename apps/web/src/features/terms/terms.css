@@ -1,5 +1,23 @@
 .terms-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.terms-options li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 16px; border-radius: var(--radius-lg); background: var(--surface); }
+.terms-options li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 16px; border-radius: var(--radius-lg); background: var(--surface-2); }
 .terms-options h3 { font-size: 1rem; font-weight: 650; letter-spacing: 0; }
 .terms-options p { white-space: pre-line; color: var(--text-2); font-size: .9375rem; line-height: 1.5; }
-.terms-options .button { justify-self: start; margin-top: 4px; }
+.terms-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 4px; }
+.terms-buttons .button { background: color-mix(in srgb, var(--text) 9%, var(--surface-2)); }
+.terms-buttons .link-button { min-height: 44px; }
+.terms-write {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 16px;
+  border: 0; border-radius: var(--radius-lg); background: var(--surface-2); color: var(--text); text-align: start; transition: background-color var(--dur-fast) var(--ease-out);
+}
+.terms-write:hover { background: var(--surface-3); }
+.terms-write span { display: grid; gap: 1px; }
+.terms-write strong { font-size: 1rem; font-weight: 650; }
+.terms-write small { color: var(--muted); font-size: var(--label-size); }
+.write-terms { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; outline: none; }
+.write-terms > .back-button { justify-self: start; margin: -4px 0 -6px -10px; }
+.write-terms .field-label { font-size: .9375rem; font-weight: 600; color: var(--text); }
+.write-terms > h3 { font-size: 1.1rem; font-weight: 650; letter-spacing: 0; }
+.write-terms > .answer-note { margin: 0; }
+.terms-subjects { display: flex; flex-wrap: wrap; gap: 8px; }
+.terms-subjects .chip { min-height: 44px; }
+.terms-working { display: grid; justify-items: center; gap: 16px; padding: 28px 0 16px; }

@@ -6,15 +6,15 @@ import {navigate} from '../../lib/router';
 import {useWorkspaceData} from '../../lib/workspace';
 import {startingFields} from '../invoices/startingFields';
 
-/** Puts chosen wording on the open invoice, in place of its terms, and opens the editor where it can be changed. */
-export function useTermsForInvoice(): (text: string) => void {
+/** The terms of the open invoice, and a way to change them, which opens the editor where they can be edited further. */
+export function useInvoiceTerms(): readonly [string, (text: string) => void] {
   const {draft, update, draftSender, draftLogo} = useDraft();
   const {state} = useProfile();
   const {state: sample} = useWorkspaceData();
   const premium = usePremiumDesigns();
   const paid = useSubscription();
   const toast = useToast();
-  return text => {
+  return [draft.snapshot?.policies ?? '', text => {
     const own = paid && sample.status !== 'ready'; // the sample workspace never shows the person's own details
     const profile = own && state.status === 'ready' ? state.profile : null;
     const fields = draft.snapshot ?? startingFields({profile, sellerName: sample.status === 'ready' ? sample.data.workspace_name : draftSender,
@@ -22,5 +22,5 @@ export function useTermsForInvoice(): (text: string) => void {
     update({snapshot: {...fields, policies: text}});
     navigate({view: 'invoice-editor'});
     toast('Added to your open invoice');
-  };
+  }];
 }

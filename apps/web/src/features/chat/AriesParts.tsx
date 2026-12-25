@@ -1,3 +1,12 @@
+import type {ReactNode} from 'react';
+import {AriesGlyph} from '../../components/ui/AriesBotIcon';
+import './aries.css';
+
+/** Says that Aries is busy, and with what. */
+export const Working = ({children}: {children: ReactNode}) => <p className="aries-working" role="status"><AriesGlyph size={22}/>{children}</p>;
+
+export const WrittenByAi = () => <p className="answer-note">Written by AI. Check it before you use it.</p>;
+
 export const CONSENT_TITLE = 'Let Aries AI answer?';
 
 /** The one question before anything goes to the AI provider: what is sent, who gets it and what stays. Chat and terms share it. */

@@ -1,9 +1,8 @@
 import {Copy, Ellipsis} from 'lucide-react';
-import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {useToast} from '../../components/ui/Toast';
 import {AnswerCard, type CardActions} from './AnswerCard';
 import {AnswerText} from './AnswerText';
-import {Consent, CONSENT_TITLE} from './Consent';
+import {Consent, CONSENT_TITLE, Working, WrittenByAi} from './AriesParts';
 import {DesignReply} from './DesignReply';
 import {MenuButton} from './MenuButton';
 import type {Chat, Message} from './model';
@@ -59,9 +58,9 @@ export function ChatMessages({chat, chats, aries, backgrounds, actions}: {
       ? <p key={message.id} className="chat-person">{message.text}</p>
       : <article key={message.id} className="chat-answer" aria-label="Aries">
         {answer(message)}
-        {message.id === firstWritten && <p className="answer-note">Written by AI. Check it before you use it.</p>}
+        {message.id === firstWritten && <WrittenByAi/>}
       </article>)}
-    {working && <p className="chat-working" role="status"><AriesGlyph size={22}/>{working === 'designing' ? 'Creating designs…' : 'Thinking…'}</p>}
+    {working && <Working>{working === 'designing' ? 'Creating designs…' : 'Thinking…'}</Working>}
     {aries.consent.asking(chat) && <section className="answer-card" aria-label={CONSENT_TITLE}><h3>{CONSENT_TITLE}</h3>
       <Consent onAllow={() => aries.consent.allow(chat)} onLater={() => aries.consent.later(chat)}/></section>}
     {aries.unanswered(chat) && <div className="chat-answer"><p>This wasn’t answered yet.</p>

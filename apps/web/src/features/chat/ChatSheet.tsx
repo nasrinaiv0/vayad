@@ -22,7 +22,7 @@ import {useAries} from './useAries';
 import {useChatScroll} from './useChatScroll';
 import {useChats} from './useChats';
 import {useClientNames} from './useClientNames';
-import {useTermsForInvoice} from './useTermsForInvoice';
+import {useInvoiceTerms} from './useInvoiceTerms';
 import './chat.css';
 
 export interface ChatSheetProps {
@@ -60,7 +60,7 @@ export function ChatSheet({owner, open, request, onClose, currency, knownClients
   const {chat} = chats;
   const aries = useAries({chats, currency, knownClients: knownClients.length ? knownClients : ownClients, canDesign, liveOwner, allowHelp, setAllowHelp,
     profile: state.status === 'ready' ? state.profile : null});
-  const addTerms = useTermsForInvoice();
+  const [terms, setTerms] = useInvoiceTerms();
   const working = aries.working(chat);
   const design = chat.mode === 'design' && canDesign;
   const log = useChatScroll(chat, working !== null, foot);
@@ -100,7 +100,7 @@ export function ChatSheet({owner, open, request, onClose, currency, knownClients
   const cardActions: CardActions = {
     onDraft: proposal => leave(() => actions.onDraft(proposal))(), onNavigate: target => leave(() => actions.onNavigate(target))(),
     onUnlock: leave(actions.onUnlock), onSetup: leave(actions.onSetup),
-    onTerms: text => leave(() => addTerms(text))(), onDesign: look => aries.design(chat, look),
+    onTerms: text => leave(() => setTerms(text))(), onDesign: look => aries.design(chat, look),
   };
 
   return createPortal(<dialog className="chat-sheet" aria-label="Chat with Aries" ref={mount}
@@ -123,6 +123,6 @@ export function ChatSheet({owner, open, request, onClose, currency, knownClients
       </div>
     </div>
     <ChatDialogs about={about} chats={chats} onAllow={() => setAllowHelp(true)} onClose={() => setAbout(null)}/>
-    <TermsPicker open={choosingTerms} onClose={() => setChoosingTerms(false)} value="" onUse={cardActions.onTerms}/>
+    <TermsPicker open={choosingTerms} onClose={() => setChoosingTerms(false)} value={terms} onUse={cardActions.onTerms} onUnlock={cardActions.onUnlock}/>
   </dialog>, document.body);
 }

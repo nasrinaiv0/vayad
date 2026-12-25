@@ -1,7 +1,7 @@
 import {isInt, isObject} from '../../lib/api';
 import type {DraftCurrency} from '../../lib/draft';
 import {isDraftCurrency} from '../../lib/markets';
-import {MAX_TERMS, type TermsText} from '../terms/terms';
+import {isTermsText, type TermsText} from '../terms/terms';
 import {isNavigateTarget, type DraftProposal, type NavigateTarget} from './proposal';
 
 export const MAX_LOOK = 240;
@@ -23,10 +23,6 @@ export function parseProposal(value: unknown): DraftProposal | null {
   const {client, description, quantity, unit, unitPrice} = value;
   return isText(client, 120) && isText(description, 200) && isText(quantity, 20) && isText(unit, 16) && isText(unitPrice, 20)
     ? {kind: 'draft', client, description, quantity, unit, unitPrice} : null;
-}
-
-export function isTermsText(value: unknown): value is TermsText {
-  return isObject(value) && isFilled(value.title, 60) && isFilled(value.text, MAX_TERMS);
 }
 
 function isStep(value: unknown): value is ReminderStep {

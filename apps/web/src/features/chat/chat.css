@@ -37,16 +37,14 @@
   }
   .chat-sheet[data-dragging] { transition: none; }
   .chat-messages > * { animation: chat-in .32s var(--ease-out); }
-  .chat-working svg { animation: chat-thinking 1.6s ease-in-out infinite; }
 }
 @starting-style {
   .chat-sheet[open] { translate: 0 105%; }
   .chat-sheet[open]::backdrop { opacity: 0; }
 }
 @media (min-width: 720px) { @starting-style { .chat-sheet[open] { translate: 0 24px; opacity: 0; } } }
-:root[data-motion='reduce'] :is(.chat-sheet, .chat-messages > *, .chat-working svg) { transition: none; animation: none; }
+:root[data-motion='reduce'] :is(.chat-sheet, .chat-messages > *) { transition: none; animation: none; }
 @keyframes chat-in { from { opacity: 0; transform: translateY(8px); } }
-@keyframes chat-thinking { 50% { opacity: .35; } }
 
 /* ---- Header: menu and close left, new chat and history right -------------------------------------------------- */
 .chat-head {
@@ -99,13 +97,11 @@
 .answer-text p { white-space: pre-line; }
 .answer-text ul { display: grid; gap: 6px; padding-inline-start: 18px; list-style: disc; }
 .answer-text li::marker { color: var(--muted); }
-.answer-note { color: var(--muted); font-size: var(--label-size); line-height: 1.45; }
 .answer-page { justify-self: start; }
 /* A step away from both the sheet and the cards, in light and in dark. */
 .chat-log .button.secondary:not(:hover) { background: color-mix(in srgb, var(--text) 9%, var(--sheet-raised)); }
 .chat-answer > .icon-button { justify-self: start; margin: -8px 0 -8px -12px; color: var(--muted); }
 .chat-answer > .icon-button:is(:hover, [aria-expanded=true]) { color: var(--text); }
-.chat-working { display: flex; align-items: center; gap: 10px; min-height: 28px; color: var(--text-2); }
 
 /* ---- One card for everything an answer suggests ----------------------------------------------------- */
 .answer-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 460px; padding: 16px; border-radius: var(--radius-lg); background: var(--sheet-raised); }
@@ -127,12 +123,6 @@
 
 .chat-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
-.consent { display: grid; gap: 16px; }
-.consent dl { display: grid; gap: 12px; margin: 0; }
-.consent dt { font-weight: 650; }
-.consent dd { margin: 2px 0 0; color: var(--text-2); font-size: .9375rem; line-height: 1.5; }
-.consent .button-row > .button { flex: 1 1 140px; }
-.consent .fine-print { margin: 0; text-align: start; max-width: none; }
 .answer-card:has(> .consent) { max-width: 520px; }
 .answer-card:has(> .consent) h3 { font-size: 1.1rem; font-weight: 650; color: var(--text); }
 
