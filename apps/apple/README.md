@@ -19,6 +19,10 @@ Debug builds use `http://127.0.0.1:8765` for public catalog and status requests.
 
 An approved account build uses `VAYAD_API_BASE_URL=https://vayad.nasrinai.com`. Only this exact origin enables the account transport. The manual signed build embeds Vayad’s public Supabase publishable key in `VAYAD_AUTH_KEY`. If that key is absent, the app can read the public configuration from the same origin at `/vayad-auth.json`. Missing or unavailable configuration keeps invoices locked.
 
+## TestFlight
+
+GitHub Actions signs the app and uploads it to TestFlight after a merge that changes it. See [app builds](../../docs/vayad/app-builds.md). The Codemagic workflows below stay as a manual alternative.
+
 ## Connect the repository to Codemagic
 
 1. In the intended Codemagic account/team, add the GitHub application for `nasrinaiv0/vayad`. When GitHub requests repository selection, limit access to Vayad. Select `codemagic.yaml` and the exact approved candidate revision for the first build.

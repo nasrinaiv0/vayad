@@ -1,9 +1,9 @@
 # GitHub drops a Mac job that gets no machine within 15 minutes. This asks again.
-# It never repeats a test that ran and failed. See tools/mac_checks.py.
+# It never repeats a test or an upload that ran and failed. See tools/mac_checks.py.
 name: Mac retry
 on:
   workflow_run:
-    workflows: [Mobile verification]
+    workflows: [Mobile verification, iPhone app to TestFlight]
     types: [completed]
 permissions:
   actions: write

@@ -54,7 +54,7 @@ jobs:
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    timeout-minutes: 35
+    timeout-minutes: 45
     # A second simulator on the same Mac can stall. Each family gets a fresh one, at the same time.
     strategy:
       fail-fast: false
@@ -86,6 +86,12 @@ jobs:
         run: |
           xcodebuild build -project Vayad.xcodeproj -scheme Vayad \
             -destination 'platform=macOS' -derivedDataPath build/mac CODE_SIGNING_ALLOWED=NO
+      - name: Build the release app the way TestFlight gets it, without an Apple key
+        if: matrix.device == 'iPhone'
+        run: |
+          set -euo pipefail
+          bash apps/apple/scripts/archive.sh 1
+          xcodebuild -help | sed -n '/exportOptionsPlist/,$p' >> apps/apple/build/toolchain.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
@@ -115,31 +121,14 @@ jobs:
         with:
           node-version-file: .node-version
       - name: Prepare the Android SDK and locked dependencies
-        run: |
-          set -euo pipefail
-          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-          export JAVA_HOME="$JAVA_HOME_21_X64"
-          # The hosted SDK's command-line tools aren't on PATH by default.
-          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          if [[ ! -x "$manager" ]]; then
-            manager=$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1)
-          fi
-          test -x "$manager"
-          "$manager" --sdk_root="$ANDROID_HOME" 'cmdline-tools;24.0' </dev/null
-          tools="$ANDROID_HOME/cmdline-tools/24.0/bin"
-          test -x "$tools/avdmanager"
-          printf '%s\n' "$JAVA_HOME/bin" "$tools" >> "$GITHUB_PATH"
-          "$tools/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.0' 'platforms;android-37.2' 'build-tools;37.0.0' </dev/null
-          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm --prefix apps/android ci --ignore-scripts --no-audit --no-fund
+        run: bash apps/android/scripts/prepare-sdk.sh
       - name: Verify tests, debug packaging and unsigned release bundle
         # Synthetic public value for packaging only. The disposable emulator has
         # no network and never submits an address or an authentication request.
         env:
           VITE_SUPABASE_URL: https://zeuvupohuhhmlwhcomnb.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_offline_fixture
-        run: bash apps/android/scripts/verify.sh --require-auth --max-workers=2 --stacktrace
+        run: bash apps/android/scripts/verify.sh --require-auth --max-workers=2 --stacktrace -PvayadBuild=7
       - name: Launch the local build on a disposable emulator
         run: |
           sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' "$ANDROID_EMULATOR_PACKAGE" </dev/null

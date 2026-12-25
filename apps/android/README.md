@@ -21,6 +21,10 @@ release AAB, and writes their SHA-256 checksums under `artifacts/android/`.
 The build uses Android Gradle Plugin 9.5.3 and Gradle 9.9.4. The wrapper
 checks the distribution against its published SHA-256 digest.
 
+## Build for Google Play
+
+GitHub Actions builds and signs the AAB after a merge that changes the app. Download it from the finished run. See [app builds](../../docs/vayad/app-builds.md).
+
 ## Recheck the Android toolchain lock
 
 Capacitor 9.2.0 still requests an older `plist` through several CLI paths.
