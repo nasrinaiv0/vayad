@@ -66,10 +66,10 @@ struct VayadRow<Trailing: View>: View {
         self.init(Text(title), detail: detail.map { Text($0) }, icon: icon, tone: tone, opens: opens, trailing: trailing)
     }
 
-    /// For the person's own words, such as a client's name.
+    /// For the person's own words, such as a client's name. An empty detail takes no room.
     init(verbatim title: String, detail: String? = nil, icon: VayadIcon.Name? = nil, tone: Tone = .neutral,
          opens: Bool = false, @ViewBuilder trailing: @escaping () -> Trailing = { EmptyView() }) {
-        self.init(Text(verbatim: title), detail: detail.map { Text(verbatim: $0) }, icon: icon, tone: tone, opens: opens, trailing: trailing)
+        self.init(Text(verbatim: title), detail: detail.flatMap { $0.isEmpty ? nil : Text(verbatim: $0) }, icon: icon, tone: tone, opens: opens, trailing: trailing)
     }
 
     init(_ title: Text, detail: Text? = nil, icon: VayadIcon.Name? = nil, tone: Tone = .neutral, opens: Bool = false,
