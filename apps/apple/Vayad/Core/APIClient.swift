@@ -34,14 +34,20 @@ enum APIError: LocalizedError {
     }
 
     /// Texts the service writes for developers. People get our own words instead.
-    private static let technical: Set = ["Invalid draft input", "JSON required", "Request too large", "Not found", "Not Found",
-                                         "Method Not Allowed", "Internal server error", "Verified session required"]
+    private static let technical: Set = ["Request too large", "Method Not Allowed", "Internal server error"]
 
     /// Reads the Vayad service's own explanation out of a refusal.
     static func refused(_ status: Int, _ body: Data) -> APIError {
         struct Refusal: Decodable { let detail: String }
         let words = (try? JSONDecoder().decode(Refusal.self, from: body))?.detail.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return .server(status, words.isEmpty || words.count > 300 || technical.contains(words) ? nil : words)
+        return .server(status, words.isEmpty || words.count > 300 || isTechnical(words) ? nil : words)
+    }
+
+    /// "Complete draft storage is unavailable" is a note for a log. A sentence for people ends with a full stop or
+    /// says what to do.
+    private static func isTechnical(_ words: String) -> Bool {
+        technical.contains(words) || (!words.hasSuffix(".") && ["unavailable", " required", "invalid ", "not found", "conflict"]
+            .contains { words.lowercased().contains($0) })
     }
 }
 

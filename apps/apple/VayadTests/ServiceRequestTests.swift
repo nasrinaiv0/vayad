@@ -49,7 +49,7 @@ final class ServiceRequestTests: XCTestCase {
                 .vayad(.post, "/api/v1/notes", grant: grant, body: Note(text: ""))
         }
         // Texts for developers, lists of field errors and pages of HTML become plain words.
-        for body in [#"{"detail":"Invalid draft input"}"#, #"{"detail":[{"msg":"no"}]}"#, "<html>", "", #"{"detail":" "}"#] {
+        for body in [#"{"detail":"Invalid draft input"}"#, #"{"detail":"Complete draft storage is unavailable"}"#, #"{"detail":[{"msg":"no"}]}"#, "<html>", "", #"{"detail":" "}"#] {
             await expect(.server(422), says: "Check what you entered and try again.") {
                 try await ServiceStub.service { _ in .init(status: 422, body: body) }.vayad(.post, "/api/v1/notes", grant: grant)
             }

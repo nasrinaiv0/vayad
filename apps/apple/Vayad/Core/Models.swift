@@ -28,7 +28,7 @@ enum InvoiceStatus: String, Decodable, Sendable, CaseIterable {
     }
 }
 
-struct LineTotal: Decodable, Sendable {
+struct LineTotal: Decodable, Hashable, Sendable {
     let gross: String
     let discount: String
     let net: String
@@ -36,7 +36,7 @@ struct LineTotal: Decodable, Sendable {
     let total: String
 }
 
-struct InvoiceTotals: Decodable, Sendable {
+struct InvoiceTotals: Decodable, Hashable, Sendable {
     let currency: String
     let lines: [LineTotal]
     let subtotal: String
