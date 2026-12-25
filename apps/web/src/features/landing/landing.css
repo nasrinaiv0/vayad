@@ -1,12 +1,5 @@
 .view:has(> .arrival) { max-width: none; padding: 0; animation: none; }
 .arrival { position: relative; isolation: isolate; overflow: hidden; overflow-wrap: anywhere; }
-.access-light {
-  position: absolute; inset: 0; z-index: -1; overflow: hidden;
-}
-.access-light::before { content: ""; position: absolute; inset: -12%; pointer-events: none;
-  background: radial-gradient(ellipse at 32% 12%, color-mix(in srgb,var(--accent) 24%,transparent),transparent 50%),
-    radial-gradient(ellipse at 80% 86%, #ba92f421,transparent 44%);
-}
 .access-main {
   min-height: 100dvh; padding: max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right))
     max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
@@ -29,14 +22,13 @@
 .access-panel {
   position: relative; width: min(100%, 414px); min-width: 0; display: grid; grid-template-columns: minmax(0,1fr);
   align-items: center; gap: 12px; padding: clamp(16px,5vw,34px); color: var(--text);
-  background: var(--surface); border-radius: 32px; box-shadow: 0 12px 46px rgba(26,23,9,.06);
+  background: var(--surface); border-radius: 32px;
 }
 .access-art { display: grid; justify-items: center; align-content: center; }
 .access-sky { position: relative; width: clamp(94px, 16dvh, 144px); aspect-ratio: 400 / 340; }
 .access-flight { width: 100%; height: 100%; color: #d3a600; }
 .access-sky .access-aries {
   position:absolute; inset:0 auto 0 50%; width:195%; height:100%; transform:translateX(-50%);
-  filter:drop-shadow(0 8px 7px #8f6b1017);
 }
 .access-art { overflow:hidden; }
 .access-form { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); text-align: start; }
@@ -51,35 +43,26 @@
   .access-brand { inset-inline-start: 32px; top: 26px; }
   .access-panel {
     width: min(100%, 920px); grid-template-columns: 1fr 1fr; gap: 0; padding: 12px;
-    border-radius: 38px; box-shadow: 0 20px 72px #2916000c, 0 4px 18px #29160006;
+    border-radius: 38px;
   }
   .access-panel .access-art, .access-panel:has(.otp-step) .access-art {
-    display: grid; align-self: stretch; border-radius: 28px; min-height: min(60dvh,530px);
-    background: radial-gradient(ellipse at 70% 15%, #fffce3 0, transparent 58%),
-      radial-gradient(ellipse at 16% 92%, #ffd06e 0, transparent 54%), linear-gradient(150deg,#fff5be,#ffe459);
+    display: grid; align-self: stretch; border-radius: 28px; min-height: min(60dvh,530px); background: var(--surface-2);
   }
   .access-flight { color: #c69421; --plane-face: #fff; }
   .access-sky { width: 84%; }
-  .access-aries { filter: drop-shadow(0 16px 16px #75470c29); }
   .access-form { padding: clamp(20px, 3vw, 40px) clamp(20px,4vw,56px); }
-  :root[data-theme='dark'] .access-art { background: radial-gradient(ellipse at bottom, #74562e, #302920 48%, #252323); }
-  @media (prefers-color-scheme:dark) {
-    :root:not([data-theme='light']) .access-art { background: radial-gradient(ellipse at bottom, #74562e, #302920 48%, #252323); }
-  }
 }
 .access :is(.signin-step, .otp-step, .otp-field) { grid-template-columns: minmax(0, 1fr); }
 .access .signin .button { white-space: normal; padding: 8px 12px; max-width: 100%; }
 .access .otp-cells { gap: clamp(4px, 1.5vw, 8px); }
 .access .otp-cell { height: auto; min-height: 52px; }
 .access .signin .button:not(.ghost) { min-height: 48px; }
-@keyframes arrival-rise { from { opacity: 0; transform: translateY(9px); } }
 
 .access .signin-step, .access .form-stack { gap: 10px; }
 .access .signin-fine { margin-top: 2px; }
 .access .policy-links { justify-content: center; }
 @media (max-width: 819px), (max-height: 559px) {
   .access-panel { padding: 46px clamp(16px,5vw,24px) 14px; gap: 6px; border-radius: 26px; }
-  .access-art { background: radial-gradient(closest-side,#f7d43c29,transparent); }
   .access-panel:has(.otp-step) { padding-top: 64px; }
   .access-form h1 { font-size: 1.45rem; }
 }
@@ -90,10 +73,6 @@
   .access .signin .button:not(.ghost) { min-height: 44px; }
   .access-brand { top: 5px; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion=reduce]) .access-light::before { animation: sky-drift 18s ease-in-out alternate infinite; }
-}
-@keyframes sky-drift { from { transform: translate3d(-6%,-4%,0); } to { transform: translate3d(7%,6%,0); } }
 @media (min-width:820px) and (min-height:560px) {
   .access-sky .access-aries { width:119%; height:79%; top:19%; }
 }

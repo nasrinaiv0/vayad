@@ -29,7 +29,6 @@ function SignInPage({rejected}: {rejected: boolean}) {
   useLayoutEffect(() => { if (notice) dismissSignInNotice(); }, [notice]);
   useKeyboardInset();
   return <div className="arrival access">
-    <div className="access-light" aria-hidden="true"/>
     <section className="access-main">
       <div className="access-panel">
         <button className="access-brand" type="button" aria-label="Vayad home" disabled={busy}
@@ -38,7 +37,6 @@ function SignInPage({rejected}: {rejected: boolean}) {
           <div className="access-sky">
             <svg className="access-flight" viewBox="0 0 400 340" fill="none">
               <path className="flight-trail" d="M8 164Q17 85 100 87C174 87 175 20 134 30S114 99 197 96Q262 94 305 50" stroke="currentColor" strokeLinecap="round" strokeDasharray="3 7" strokeWidth="2"/>
-              <path fill="currentColor" d="M66 175q1 14 13 15-12 1-13 16-2-15-14-16 12-1 14-15m268-60q1 19 17 20-16 1-17 19-2-18-17-19 15-1 17-20m-16 44q1 9 8 10-7 1-8 9-1-8-8-9 7-1 8-10"/>
             </svg>
             <FoxChase moment="hero" className="access-aries"/>
           </div>

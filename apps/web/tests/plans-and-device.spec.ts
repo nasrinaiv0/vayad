@@ -305,7 +305,7 @@ test('the plane and fox loop automatically in both directions and respect reduce
   await prepare(page);
   await page.locator('.fox-footfall').waitFor({state:'attached'});
   await expect(page.getByRole('button',{name:/play background|pause background/i})).toHaveCount(0);
-  await expect.poll(()=>page.locator('.access-light').evaluate(el=>el.getAnimations({subtree:true}).some(a=>
+  await expect.poll(()=>page.locator('.fox-chase').evaluate(el=>el.getAnimations({subtree:true}).some(a=>
     a.playState==='running' && a.effect?.getTiming().iterations===Infinity))).toBe(true);
   const chase=page.locator('.fox-chase');
   const frames=await chase.evaluate(stage=>{
@@ -615,7 +615,7 @@ test('declined totals keep review locked until the signed service succeeds',asyn
   await expect(review).toBeEnabled();
 });
 
-test('Free plan links keep the crown and omit the trailing arrow',async({page})=>{
+test('Free plan links have one icon and omit the trailing arrow',async({page})=>{
   const {login}=await prepare(page);
   await login();
   await page.getByText('Skip for now').click();
