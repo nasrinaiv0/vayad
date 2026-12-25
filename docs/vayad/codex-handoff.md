@@ -8,7 +8,7 @@
 
 **24 December 2026 — Apple sign-in on the web.** Apple now recognises the Services ID `com.nasrinai.vayad.web`: its sign-in page opens, where it answered `invalid_client` before. A complete sign-in has not been tried. If it fails after the Apple page, check that the secret saved in Supabase was made for this Services ID. Apple's secrets last six months at most.
 
-**24 December 2026 — introduction film (not live).** The owner asked for a cinematic introduction for new users. No database update is needed.
+**24 December 2026 — introduction film (live since #54).** The owner asked for a cinematic introduction for new users. No database update is needed.
 
 - *What it is.* Five scenes on a dark stage before the welcome page, about 28 seconds: `apps/web/src/features/film/`. One sheet of paper stays in shot, is written, restyled and planned, and folds into the Vayad plane. It moves only `transform`, `opacity` and `clip-path`, and loads as its own file.
 - *When it plays.* Once per device (`vayad.film.seen`), on the public page, or before setup for someone who signs in from a link. Never on a sign-in, policy, deletion or payment-date link, and not when **Startup animation** is off. If it cannot be downloaded, the app opens as usual. **Settings › Motion & sound › Watch the introduction** plays it again.
@@ -16,7 +16,17 @@
 - *What it may say.* Only what works today. Reminders carry a Premium tag, and nothing mentions sending, collecting or automatic emails while those are off. `film.spec.ts` checks that the example message really becomes that draft. Change the words in `scenes.ts` and `IntroScene.swift` together: `tests/test_introduction.py` compares them.
 - *iPhone and iPad.* A native version in `IntroFilm.swift`, `IntroStage.swift` and `IntroPieces.swift`. Its second scene shows the invoice form, because the app on `main` cannot turn a message into a filled-in draft. #53 can, on devices with Apple Intelligence; when #53 is brought up to date, show the message there only when `DeviceReader` is ready.
 
-**24 December 2026 — gliding highlight (not live).** The owner asked for a pill glide on buttons where it fits. No database or API change.
+**25 December 2026 — released.** The owner approved the database update and the merge. `20261224120000_open_estimates.sql` was applied to the live database first. The live schema then matched a fresh build of all 29 migrations, no rows changed, and only `vayad_draft_api` can call the function. #54 merged as `1de0d4f` at the tested head `94ae343`. Its main check and iPhone check passed. The iPad job got no Mac, so the owner accepted the iPad pass at `7eced25`, with the same Apple files. Vercel deployed it by itself as `dpl_FnV4W3ZQSqxfExiXRxh3GpTegdMJ`; the fallback is `dpl_imafifZBWEJgEB6UDQr5VDoUTrKw`. On vayad.nasrinai.com the new script and styles are served, and `/api/v1/personal/receivables/alerts` asks for a sign-in instead of returning 404. Email, payments, mailboxes and follow-ups are still off. Nobody has checked the bell from a signed-in account on the live site.
+
+**25 December 2026 — iPhone and iPad checks in GitHub Actions.** The owner asked why these checks keep needing someone to fix them. The Swift tests were not the cause.
+
+- *Cause.* `xcode-27` is GitHub's only label with Xcode 27.2, and GitHub is short of those Macs. It drops a job that gets no machine within 15 minutes, with no steps and no machine name. That happened to 58 of 110 Mac jobs between 22 and 25 December, and others [report the same](https://github.com/actions/runner-images/issues/15291). `macos-26` stops at Xcode 26.6, so changing the label does not help.
+- *Fewer Macs.* The reminder check runs on Linux. `tools/mac_checks.py plan` skips a Mac when exactly the same Apple files passed on this commit or one before it in the last 6 days, and links to that pass in the run's summary. `INPUTS` in that file lists what counts as an Apple file. Together these would have saved 57 of the last 128 requests.
+- *Asking again.* `mac-retry.yml` runs after Mobile verification and asks again, up to 12 tries, only for jobs that never got a Mac. It stops when any test really failed, the pull request has a newer commit or it was closed. **It works only from `main`**, because GitHub runs `workflow_run` files from there. It holds `actions: write`, never checks out the pull request and uses no secret.
+- *Reading the result.* A skipped `apple` job means "same files, passed earlier", not a new pass. Open **macs** in the run to see which one.
+- Checks: `tests/test_mac_checks.py`. The rules were also replayed on six real runs. The retry itself cannot be tried before it is on `main`.
+
+**24 December 2026 — gliding highlight (live since #54).** The owner asked for a pill glide on buttons where it fits. No database or API change.
 
 - *One piece.* `components/ui/Glide.tsx`, `glide.css` and `lib/glide.ts`. Put `<Glide to="pointed"/>` or `<Glide to="chosen"/>` last inside a group of buttons and set `--glide` to the colour. Only `clip-path` and `opacity` move, so the pill can change size without losing its round corners.
 - *Pointed at.* The header capsule, the chat sheet's capsules and the pop-up menus. The pill follows the mouse or keyboard focus. A lifted finger leaves nothing behind.
@@ -27,7 +37,7 @@
 - Reduced motion switches the slide off. High contrast outlines the choice instead.
 - Checks: `glide.spec.ts`, and the first test in `template-designer.spec.ts`.
 
-**24 December 2026 — header and notifications (not live).** The owner sent a picture of one glass capsule holding an open magnifying glass, an outline bell and a solid gear, and asked for notifications.
+**24 December 2026 — header and notifications (live since #54).** The owner sent a picture of one glass capsule holding an open magnifying glass, an outline bell and a solid gear, and asked for notifications.
 
 - *Header.* Search, Notifications and Settings share one capsule at every width (`.header-actions` in `shell.css`), with a 1px edge. `SearchSoft` is an open lens again and `BellSoft` is new. `SettingsSoft` keeps its six wide teeth. The wide search box on tablets and computers is gone; Ctrl or ⌘ and K still opens search. The dock is unchanged.
 - *What the bell shows.* `features/notifications/`. Saved estimates that are overdue or due within three days, client replies and follow-up problems once follow-ups are on, and an unfinished draft on this device. Only the first two raise the red dot. It never mentions a payment or a delivery that Vayad cannot see.
