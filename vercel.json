@@ -12,7 +12,7 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
-      "excludeFiles": "{.env*,.venv/**,node_modules/**,public/**,dist/**,apps/**,artifacts/**,test-results/**,Vayad-*.zip*,supabase/**,docs/**,tests/**,services/api/tests/**}"
+      "excludeFiles": "{.env*,.venv/**,node_modules/**,public/**,dist/**,apps/**,artifacts/**,test-results/**,Vayad-*.zip*,supabase/**,docs/**,store/**,tests/**,services/api/tests/**}"
     }
   },
   "git": {

@@ -1,0 +1,111 @@
+"""Check that everything in store/ can be uploaded: picture sizes, see-through pixels, text lengths and wording.
+
+Run `python3 tools/store_check.py`. It needs nothing installed.
+"""
+
+import re
+import struct
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+STORE = Path(__file__).resolve().parents[1] / "store"
+SIGNATURE = b"\x89PNG\r\n\x1a\n"
+SEE_THROUGH = {4, 6}
+
+
+@dataclass(frozen=True)
+class Picture:
+    width: int
+    height: int
+    alpha: bool = False
+    limit: int = 8_000_000
+
+
+PICTURES = {
+    "app-store/header.png": Picture(3840, 1646),
+    "app-store/search.png": Picture(3840, 2560),
+    "google-play/icon.png": Picture(512, 512, alpha=True, limit=1_048_576),
+    "google-play/feature.png": Picture(1024, 500),
+}
+# Folder, size of each picture, and how many there are.
+SETS = {
+    "app-store/iphone/6.9-inch": (Picture(1320, 2868), 7),
+    "app-store/iphone/6.3-inch": (Picture(1206, 2622), 7),
+    "app-store/ipad": (Picture(2064, 2752), 7),
+    "google-play/phone": (Picture(1440, 2560), 6),
+    "google-play/tablet": (Picture(2560, 1440), 6),
+}
+LENGTHS = {
+    "app-store/name": 30,
+    "app-store/subtitle": 30,
+    "app-store/promotional-text": 170,
+    "app-store/keywords": 100,
+    "app-store/description": 4000,
+    "google-play/title": 30,
+    "google-play/short-description": 80,
+    "google-play/full-description": 4000,
+}
+CLAIMS = re.compile(r"\b(best|top|leading|cheapest|free trial|discounted)\b|#\s?1\b|[₱$€£]\s?\d|\d\s?% off", re.IGNORECASE)
+OTHER_STORE = {
+    "app-store": re.compile(r"\b(android|google play|play store)\b", re.IGNORECASE),
+    "google-play": re.compile(r"\b(iphone|ipad|ios|app store|siri|apple)\b", re.IGNORECASE),
+}
+
+
+def picture_problem(file: Path, rule: Picture) -> str | None:
+    data = file.read_bytes()
+    if data[:8] != SIGNATURE or data[12:16] != b"IHDR":
+        return "isn't a PNG"
+    width, height, _, colour = struct.unpack(">IIBB", data[16:26])
+    if (width, height) != (rule.width, rule.height):
+        return f"is {width} × {height}, not {rule.width} × {rule.height}"
+    if rule.alpha and colour != 6:
+        return "isn't a 32-bit PNG"
+    if not rule.alpha and (colour in SEE_THROUGH or b"tRNS" in data):
+        return "can be see-through, which the stores refuse"
+    if len(data) > rule.limit:
+        return f"is larger than {rule.limit:,} bytes"
+    return None
+
+
+def word_problems(field: str, text: str) -> list[str]:
+    found = []
+    length, limit = len(text.strip()), LENGTHS[field]
+    if not length:
+        found.append("is empty")
+    if length > limit:
+        found.append(f"has {length} letters, and the store takes {limit}")
+    if claim := CLAIMS.search(text):
+        found.append(f"makes a claim or names a price: {claim[0]!r}")
+    if other := OTHER_STORE[field.split("/")[0]].search(text):
+        found.append(f"names the other store or its devices: {other[0]!r}")
+    if field.endswith("keywords"):
+        words = text.strip().split(",")
+        if len(set(words)) < len(words) or any(word != word.strip() for word in words):
+            found.append("wastes room on spaces or repeated words")
+    return found
+
+
+def problems(store: Path = STORE) -> list[str]:
+    found = []
+    pictures = dict(PICTURES)
+    for folder, (rule, count) in SETS.items():
+        files = sorted(path.name for path in (store / folder).glob("*.png"))
+        if [name.split("-")[0] for name in files] != [str(number) for number in range(1, count + 1)]:
+            found.append(f"{folder} should hold {count} numbered pictures, and has {len(files)}")
+        pictures.update({f"{folder}/{name}": rule for name in files})
+    for name, rule in pictures.items():
+        problem = picture_problem(store / name, rule) if (store / name).is_file() else "is missing"
+        if problem:
+            found.append(f"{name} {problem}")
+    for field in LENGTHS:
+        file = store / "listing" / f"{field}.txt"
+        found += [f"{field} {problem}" for problem in word_problems(field, file.read_text(encoding="utf-8") if file.is_file() else "")]
+    return found
+
+
+if __name__ == "__main__":
+    wrong = problems()
+    print("\n".join(wrong) or "Everything in store/ can be uploaded.")
+    sys.exit(bool(wrong))

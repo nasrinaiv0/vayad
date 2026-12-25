@@ -13,6 +13,14 @@
 - The Android run stopped because its keys were not saved yet.
 - *Not checked.* A successful signing and upload with Apple, and a bundle signed with the owner's key.
 
+**25 December 2026 — store pictures and texts (#58).** The owner asked for headers and assets for the App Store and Google Play. Files, fields and how to make them again: [store/README.md](../../store/README.md).
+
+- *What there is.* App Store header and search picture, screenshots for iPhone (two sizes) and iPad, the Google Play icon, feature graphic, phone and tablet screenshots, and both listing texts. `tools/store_check.py` checks sizes and wording, and `tests/test_store.py` runs it.
+- *How the screens were taken.* `store/apple/StoreScreensTests.swift` opens the real `RootView` in Apple's simulators with made-up server answers from `store/world.py`. It is copied into the test target only by `store/apple/capture.sh`. The Android ones are the same web app in Chromium, not an Android device.
+- *Two faults found on the way and fixed in the web app.* The page shrank while a dialog loaded for the first time (`.dialog-wait` took a place in the layout), and Import stood 6 pixels past the invoice card.
+- *Before a review is requested.* Premium can't be bought in the app, and most pictures show Premium features. In-app purchases come first.
+- *Open.* The chosen tab on iPad is yellow text on light grey, which is hard to read. It is the owner's call, because the menu must not change without them.
+
 **25 December 2026 — release of #57 and #53, approved by the owner.** No database update for either.
 
 - *#57, app build fixes.* Merged as `3d9162d`, live as `dpl_7RA42avpLnBoUQWAPsAbyW2zmuAz`. The first iPad check failed because the simulator needed over four minutes to start the app. The one repeat passed.

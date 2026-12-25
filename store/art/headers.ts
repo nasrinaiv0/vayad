@@ -26,7 +26,7 @@ export const header: Artwork = {
     paper(200, 620, FOLDS.flat, {turn: 16, lean: 34, roll: -10, size: 700}, ground(1200)),
     paper(840, 850, FOLDS.house, {turn: 27, lean: 42, roll: -12, size: 580}, ground(1260)),
     fox(1150, 505, 640),
-    paper(2210, 700, FOLDS.plane, {turn: 42, lean: 46, roll: -14, size: 660}, ground(1130)),
+    paper(2250, 745, FOLDS.plane, {turn: 42, lean: 46, roll: -14, size: 660}, ground(1140)),
     paper(3460, 420, FOLDS.plane, {turn: 50, lean: 44, roll: -18, size: 1000}, ground(1290)),
   ].join('')),
 };
@@ -48,6 +48,6 @@ export const feature: Artwork = {
   file: 'google-play/feature.png', width: 1024, height: 500, background: SUN,
   body: art(1024, 500, [
     fox(430, 128, 330),
-    paper(858, 158, FOLDS.plane, {turn: 42, lean: 46, roll: -14, size: 236}, ground(420)),
+    paper(874, 156, FOLDS.plane, {turn: 42, lean: 46, roll: -14, size: 212}, ground(420)),
   ].join(''), `<h1 style="position:absolute;left:64px;top:132px;font-size:74px;line-height:1.02;font-weight:900;letter-spacing:-.04em;color:${INK}">Invoicing,<br>minus<br>the fuss.</h1>`),
 };

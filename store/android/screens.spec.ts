@@ -46,8 +46,9 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(device, () =>
     await expect(page.getByRole('list', {name: 'Invoice designs'}).getByRole('listitem').nth(4)).toBeVisible();
     await save(page, 'designs');
     await page.emulateMedia({colorScheme: 'dark', reducedMotion: 'reduce'});
-    await page.goto('/#home');
-    await save(page, 'home-dark');
+    await page.goto('/#clients/' + RIVER);
+    await expect(page.getByRole('heading', {level: 1, name: 'River Lane Studio'})).toBeVisible();
+    await save(page, 'client-dark');
   });
 
   test('an invoice wears a premium design', async ({page}) => {
