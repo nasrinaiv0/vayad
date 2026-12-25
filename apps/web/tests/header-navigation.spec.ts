@@ -139,3 +139,13 @@ test('Back is there while a client loads and after it could not be loaded', asyn
   await back.click();
   await expect(page).toHaveURL(/#clients$/);
 });
+
+test('the tab and the history name every page without naming a client', async ({page}) => {
+  await page.goto('/#start');
+  await expect(page).toHaveTitle('Vayad · Invoicing, minus the fuss');
+  for (const [hash, name] of [['#home', 'Home'], ['#invoices', 'Invoices'], ['#invoices/new', 'New invoice'], ['#clients', 'Clients'],
+    ['#clients/lumen', 'Client'], ['#templates', 'Templates'], ['#settings', 'Settings'], ['#premium', 'Plans']] as const) {
+    await page.goto('/' + hash);
+    await expect(page).toHaveTitle(name + ' · Vayad');
+  }
+});

@@ -287,6 +287,6 @@ for (const [sheet, change] of [['review','reset'], ['share','logout'], ['review'
     if (change==='navigate') await page.evaluate(()=>{location.hash='#clients';});
     await page.clock.runFor(150);
     expect(await page.evaluate(()=>Reflect.get(window,'printed'))).toEqual(change==='current'?['draft-estimate']:[]);
-    expect(await page.title()).toBe(title);
+    expect(await page.title()).toBe(change==='navigate'?'Clients · Vayad':title);
   });
 }

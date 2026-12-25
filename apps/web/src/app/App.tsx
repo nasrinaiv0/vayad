@@ -12,7 +12,7 @@ import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../components/ui/Dialog';
 import {blankDraft, useDraft, type Draft} from '../lib/draft';
 import {usePreferences} from '../lib/preferences';
-import {backLabel, goBack, previousView, navigate, parseRoute, routeHash, tabFor, TABS, useHash, type Route, type Tab} from '../lib/router';
+import {backLabel, goBack, pageName, previousView, navigate, parseRoute, routeHash, tabFor, TABS, useHash, type Route, type Tab} from '../lib/router';
 import {useWorkspaceData} from '../lib/workspace';
 import {Boot, Intro, useIntro} from '../features/intro/Intro';
 import {LoadBoundary} from '../components/ui/LoadBoundary';
@@ -198,6 +198,10 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     lastHash.current = pageHash;
     focusContent();
   }, [pageHash]);
+
+  // Only a new page changes it, so the file name that printing puts here for a moment stays.
+  const name = pageName(route);
+  useEffect(() => { document.title = name; }, [name]);
 
   // Direction of travel along the dock, recorded at navigation time (Back/Forward simply crossfade).
   const travel = useRef<{hash: string; dir: number}>({hash: '', dir: 0});
