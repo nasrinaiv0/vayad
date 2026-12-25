@@ -6,7 +6,7 @@ import {Dialog} from '../../components/ui/Dialog';
 import {Icon} from '../../components/ui/primitives';
 import {useOperation} from './useOperation';
 import {ApprovalDetails,ApprovalReview} from './ApprovalReview';
-import type {Draft} from './GroupCollection';
+import type {Draft} from './planState';
 import {choicePage, clientLabels, mergeChoices, memberships, collectionPath, completeScope, confirmsCommand, groupRequest, isCheckpoints, isList, isOverview, isWorkflow,
   message, metrics, workflows, missingScope, type Options, type Checkpoint, type Choice, type Command, type Membership,
   type Overview, type Summary, type Workflow} from './collection';

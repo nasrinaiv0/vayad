@@ -1,101 +1,186 @@
-.flow-canvas .collection-map {
-  width:min(100%,480px); margin-inline:auto; display:grid; grid-template-columns:minmax(0,1fr);
-  justify-items:center; align-items:stretch; gap:0; padding:14px 0 0;
+/* The map is laid out by the page and its lines are drawn from the measured boxes (mapLayout.ts), so
+   larger text, longer names and extra steps move both together. */
+.map-view {
+  --plus-room: 15px; margin-inline: calc(-1 * var(--canvas-pad)); padding: 14px var(--canvas-pad) 0;
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin;
+  touch-action: pan-x pan-y; /* One finger scrolls the page as always; two fingers zoom the map. */
 }
-.collection-map .map-wires {
-  display:block; height:22px; width:100%; color:color-mix(in srgb,var(--text-2) 49%,transparent);
-  overflow:visible; fill:none; stroke:currentColor; stroke-width:1.4; pointer-events:none;
+.map-view[data-large] { cursor: grab; }
+.map-view[data-large]:active { cursor: grabbing; }
+.map-space { margin-inline: auto; }
+.map-space[style] { overflow: hidden; }
+.collection-map {
+  --col: 4.1rem; position: relative; isolation: isolate; transform-origin: 0 0;
+  width: max(calc(var(--columns) * var(--col) + 2 * var(--plus-room)), min(var(--view, 100%), calc(var(--columns) * 158px)));
+  margin-inline: auto; padding-inline: var(--plus-room);
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: stretch;
 }
-.map-wires.join { transform:scaleY(-1); }
-.map-timing, .map-clients, .map-outcomes { display:grid; width:100%; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
-.collection-map button {
-  display:flex; align-items:center; justify-content:center; flex-direction:column; gap:4px; min-width:0;
-  padding:10px 4px; margin-inline:4px; border:0; border-radius:16px; background:var(--surface);
-  color:var(--text); font-size:.84rem; font-weight:650; line-height:1.24; text-align:center;
-  transition:transform var(--dur-fast) var(--ease-out),background-color var(--dur) var(--ease-out);
+.map-space[style] > .collection-map { margin-inline: 0; }
+.collection-map:dir(rtl) { transform-origin: 100% 0; }
+.map-lines { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.map-lines path { fill: none; stroke: color-mix(in srgb, var(--text-2) 49%, transparent); stroke-width: 1.4; }
+
+/* ---- Rows ---- */
+.map-timing, .map-clients, .map-outcomes { display: grid; width: 100%; }
+.map-timing { margin-top: 42px; grid-template-rows: auto auto; }
+.map-clients { margin-top: 42px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.collection-map > .map-decision { margin-top: 24px; }
+.map-outcomes { margin-top: 28px; grid-template-rows: auto auto; }
+/* The cards of a row share one height; what hangs below them doesn't stretch its neighbours. */
+.map-column { position: relative; min-width: 0; grid-row: span 2; display: grid; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); }
+.map-chain { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.map-next { display: grid; grid-template-columns: minmax(0, 1fr); }
+.map-gap { height: 26px; }
+
+/* ---- Cards ---- */
+.collection-map button:not(.map-plus) {
+  display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 4px; min-width: 0; min-height: 44px;
+  padding: 10px 4px; margin-inline: 4px; border: 0; border-radius: 16px; background: var(--surface); box-shadow: 0 2px 4px var(--hairline);
+  color: var(--text); font-size: .84rem; font-weight: 650; line-height: 1.24; text-align: center; overflow-wrap: break-word;
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur) var(--ease-out);
 }
-.flow-canvas .collection-map :is(.map-source,.map-decision) {
-  max-width:91%; min-height:53px; flex-direction:row; padding:9px 16px; gap:10px; font-size:.94rem;
+.collection-map button:not(.map-plus):is(.map-source, .map-decision) { max-width: 91%; flex-direction: row; padding: 9px 16px; gap: 10px; }
+.collection-map .map-source { min-height: 53px; font-size: .94rem; }
+.map-source span { min-width: 0; overflow-wrap: anywhere; }
+.collection-map .map-decision { min-height: 46px; font-size: .9rem; }
+.collection-map :is(.map-source, .map-decision, .map-clients) svg { color: var(--accent-text); flex: none; }
+.map-step { --tone: var(--accent-text); }
+.map-step[data-tone=before] { --tone: var(--info); }
+.map-step[data-tone=after] { --tone: var(--warning); }
+.map-step[data-tone=quiet] { --tone: var(--muted); }
+.map-step > svg { flex: none; color: var(--tone); margin-block-end: 2px; }
+/* "3 days overdue" keeps its order inside a right-to-left page. */
+.map-step strong { font-weight: 660; max-width: 100%; unicode-bidi: plaintext; }
+.map-step small { font-size: .8rem; font-variant-numeric: tabular-nums; color: var(--text-2); font-weight: 500; }
+.collection-map small.map-does {
+  max-width: 100%; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-2);
+  font-size: .74rem; font-weight: 600; line-height: 1.4;
 }
-.map-source span { min-width:0; overflow-wrap:anywhere; }
-.map-source svg,.map-clients svg,.map-timing svg { color:var(--accent-text); flex:none; }
-.map-timing :first-child svg { color:var(--info); }
-.map-timing :last-child svg { color:var(--warning); }
-.map-timing button strong { font-weight:660; }
-.map-timing button small { font-size:.8rem; font-variant-numeric:tabular-nums; color:var(--text-2); font-weight:500; }
-.map-timing button svg { margin-block-end:2px; }
-.map-clients button { min-height:65px; }
-.map-avatar { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; color:var(--accent-text);
-  background:color-mix(in srgb,var(--accent) 14%,transparent); font-weight:730; }
-.map-client-name { max-width:100%; overflow-wrap:anywhere; text-wrap:pretty; }
-.collection-map .map-clients [aria-current=true] {
-  background:color-mix(in srgb,var(--accent) 12%,var(--surface));
-  box-shadow:0 3px 18px color-mix(in srgb,var(--accent) 10%,transparent);
-}
-.map-clients [aria-current=true] .map-avatar { background:var(--accent); color:var(--on-accent); }
-.flow-canvas .collection-map .map-decision { min-height:46px; font-size:.9rem; }
-.map-decision svg { color:var(--accent-text); }
+/* Something here needs a change before the plan can be saved. The icon and the words say it too. */
+.collection-map button[data-problem] { box-shadow: inset 0 0 0 1.5px var(--danger); }
+.collection-map button[data-problem] svg { color: var(--danger); }
+.map-clients button { min-height: 65px; }
+.map-avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 730; }
+.map-client-name { max-width: 100%; overflow-wrap: anywhere; text-wrap: pretty; }
+.collection-map .map-clients button[aria-current=true] { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.map-clients [aria-current=true] .map-avatar { background: var(--accent); color: var(--on-accent); }
+
 /* Where an invoice ends up. The chosen route is a solid card with a ring in its own colour. */
-.map-outcomes button { padding:12px 6px 10px; gap:6px; border-radius:18px; }
+.collection-map .map-outcome { padding: 12px 6px 10px; gap: 6px; border-radius: 18px; }
 .outcome-icon {
-  display:grid; place-items:center; width:36px; height:36px; border-radius:50%;
-  color:var(--route); background:color-mix(in srgb,var(--route) 12%,transparent);
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  color: var(--route); background: color-mix(in srgb, var(--route) 12%, transparent);
 }
-.map-outcomes strong { font-weight:670; }
-.map-outcomes small {
-  padding:2px 10px; border-radius:var(--radius-pill); background:var(--surface-2);
-  font-weight:600; color:var(--text-2); font-size:.76rem; line-height:1.5;
+.map-outcome strong { font-weight: 670; }
+.map-outcome small:not(.map-does) {
+  padding: 2px 10px; border-radius: var(--radius-pill); background: var(--surface-2);
+  font-weight: 600; color: var(--text-2); font-size: .76rem; line-height: 1.5;
 }
-.map-outcomes [data-outcome=paid] { --route:var(--positive); }
-.map-outcomes [data-outcome=review] { --route:var(--warning); }
-.map-outcomes [data-outcome=outstanding] { --route:var(--accent-text); }
-.collection-map .map-outcomes [aria-current=step] { box-shadow:inset 0 0 0 1.5px var(--route); }
-.map-outcomes [aria-current=step] :is(.outcome-icon, small) { background:var(--route); color:var(--surface); }
-@media (hover:hover) {
-  .collection-map button:hover { background:var(--surface-3); }
-}
-.collection-map button:active { transform:scale(.96); }
-@media(max-width:380px) {
-  .collection-map button { margin-inline:3px; font-size:.79rem; }
-  .collection-map .map-wires { height:19px; }
-}
-@media (forced-colors:active) {
-  .collection-map .map-wires { color:CanvasText; }
-  .collection-map button { border:1px solid ButtonText; }
-}
+[data-outcome=paid] { --route: var(--positive); }
+[data-outcome=review] { --route: var(--warning); }
+[data-outcome=outstanding] { --route: var(--accent-text); }
+.map-outcome[data-problem] { --route: var(--danger); }
+.collection-map .map-outcome[aria-current=step] { box-shadow: inset 0 0 0 1.5px var(--route); }
+.map-outcome[aria-current=step] :is(.outcome-icon, small:not(.map-does)) { background: var(--route); color: var(--surface); }
+.collection-map .map-outcome[aria-current=step] .outcome-icon svg { color: inherit; }
 
-/* Each stage carries a soft highlight down the route. The extra Edit button is
-   a control rather than a destination, so its connector stays neutral. */
-.collection-map button {
-  box-shadow:0 2px 4px var(--hairline),0 4px 16px color-mix(in srgb,var(--accent) 5%,transparent);
+/* A step with checks of its own fans out: If, Else if, Else. */
+.map-branches { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 24px; }
+.collection-map .map-branch { justify-content: flex-start; gap: 3px; padding: 7px 3px 9px; margin-inline: 3px; border-radius: 14px; font-size: .78rem; }
+.branch-word { padding: 1px 8px; border-radius: var(--radius-pill); background: var(--selected-surface); color: var(--accent-text); font-size: .74rem; font-weight: 680; line-height: 1.5; }
+.map-branch small { color: var(--text-2); font-size: .76rem; font-weight: 500; }
+
+/* ---- The plus ---- */
+.map-plus {
+  position: absolute; z-index: 1; inset-block-start: -21px; inset-inline-start: 0; margin-block-start: -22px; margin-inline-start: -22px;
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--accent-text);
 }
-.collection-map button:is(:hover,:focus-visible) {
-  box-shadow:0 4px 18px color-mix(in srgb,var(--accent) 17%,transparent);
+.map-plus ~ .map-plus { inset-inline-start: 100%; }
+.map-chain .map-plus { position: static; margin: 0; justify-self: center; }
+.map-plus > span {
+  display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); box-shadow: 0 2px 4px var(--hairline);
+  transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
-.map-wires .map-pulse {
-  opacity:0; stroke:var(--pulse-color,var(--accent-text)); stroke-linecap:round; stroke-width:1.9;
-  stroke-dasharray:22 120; stroke-dashoffset:24;
-  filter:drop-shadow(0 0 3px color-mix(in srgb,var(--pulse-color,var(--accent)) 70%,transparent));
+.map-plus:active > span { transform: scale(.88); }
+@media (hover: hover) {
+  .map-plus:hover > span { background: var(--accent); color: var(--on-accent); transform: scale(1.12); }
+  .collection-map button:not(.map-plus):hover { background: var(--surface-3); }
 }
-.map-wires.join .map-pulse { --pulse-from:-102; --pulse-to:24; }
-.map-wires[data-stage="2"] { --pulse-start:1.1s; }
-.map-wires[data-stage="3"] { --pulse-start:2.1s; }
-.map-wires[data-stage="4"] { --pulse-start:3.2s; }
-.map-wires[data-stage="5"] { --pulse-start:4.3s; }
-@media(prefers-reduced-motion:no-preference) {
-  :root:not([data-motion=reduce]) .map-wires .map-pulse {
-    animation:map-trace 5.6s linear var(--pulse-start,0s) infinite;
-  }
+.collection-map button:not(.map-plus):active { transform: scale(.96); }
+
+/* ---- The light that follows the tested invoice ---- */
+.map-lines .map-pulse {
+  opacity: 0; stroke: var(--pulse-color, var(--accent-text)); stroke-linecap: round; stroke-width: 1.9;
+  stroke-dasharray: 22 120; stroke-dashoffset: 24;
 }
+.map-wires[data-stage="2"] { --pulse-start: 1.1s; }
+.map-wires[data-stage="3"] { --pulse-start: 2.1s; }
+.map-wires[data-stage="4"] { --pulse-start: 3.2s; }
+.map-wires[data-stage="5"] { --pulse-start: 4.3s; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion=reduce]) .map-pulse { animation: map-trace 5.6s linear var(--pulse-start, 0s) infinite; }
+}
+/* Nobody sees it behind a sheet or off the screen, so it rests there. */
+:is(:root:has(dialog[open]) .collection-map, .collection-map[data-resting]) .map-pulse { animation-play-state: paused; }
 @keyframes map-trace {
-  0% { stroke-dashoffset:var(--pulse-from,24); opacity:0; }
-  3%,14% { opacity:.95; }
-  18%,100% { stroke-dashoffset:var(--pulse-to,-102); opacity:0; }
+  0% { stroke-dashoffset: 24; opacity: 0; }
+  3%, 14% { opacity: .95; }
+  18%, 100% { stroke-dashoffset: -102; opacity: 0; }
+}
+.collection-map[data-path=paid] [data-stage="5"] { --pulse-color: var(--positive); }
+.collection-map[data-path=review] [data-stage="5"] { --pulse-color: var(--warning); }
+@media (prefers-reduced-motion: reduce) {
+  .collection-map [data-stage="5"] g:has(.map-pulse) path:first-child { stroke: var(--pulse-color, var(--accent-text)); }
+}
+:root[data-motion=reduce] .collection-map [data-stage="5"] g:has(.map-pulse) path:first-child { stroke: var(--pulse-color, var(--accent-text)); }
+
+/* ---- Tools under the map ---- */
+.map-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
+.map-tools, .map-zoom { display: flex; border-radius: var(--radius-pill); background: var(--surface); }
+.map-tool, .map-flow { min-height: 44px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text); }
+.map-tool { display: grid; place-items: center; width: 44px; }
+.map-tool:disabled { color: var(--muted); opacity: .45; }
+.map-flow { display: flex; align-items: center; gap: 5px; padding: 0 10px 0 16px; font-size: .88rem; font-weight: var(--weight-action); }
+.map-flow svg { color: var(--muted); }
+.map-problem { width: fit-content; max-width: 100%; margin: 10px auto 0; padding: 8px 14px; border-radius: var(--radius-md); background: var(--surface); color: var(--danger); font-size: .84rem; line-height: 1.4; text-align: center; }
+@media (hover: hover) { :is(.map-tool, .map-flow):hover:not(:disabled) { background: var(--surface-3); } }
+
+/* The last change, with a way back. It floats above the message bar while the map is on the screen. */
+.undo-note { position: sticky; z-index: 2; bottom: 12px; height: 0; display: flex; align-items: flex-end; justify-content: center; }
+:root[data-glass=on] .undo-note { bottom: calc(var(--bottom-h, 0px) + 12px); }
+.undo-note .toast { flex: none; max-width: 100%; margin: 0; padding-block: 0; padding-inline-end: 6px; min-height: 48px; line-height: 1.35; border-radius: 24px; }
+.undo-note .toast span { padding-block: 8px; min-width: 0; }
+.undo-note button { display: flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; font-weight: 700; }
+
+/* ---- The same plan as a list ---- */
+.plan-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(100%, 38rem); margin: 14px auto 0; }
+.plan-list ol { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.plan-list ol:not(:has(.plan-add)) { gap: 8px; }
+.plan-item { display: flex; flex-wrap: wrap; border-radius: 16px; background: var(--surface); }
+.plan-row { flex: 1; min-width: 0; min-height: 56px; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 12px; border: 0; border-radius: 16px; background: var(--surface); color: var(--text); text-align: start; }
+.plan-row strong { display: block; font-size: .94rem; font-weight: var(--weight-heading); }
+.plan-row small { display: block; color: var(--text-2); font-size: .82rem; line-height: 1.45; }
+.plan-dot { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); color: var(--accent-text); font-size: .86rem; font-weight: 680; font-variant-numeric: tabular-nums; }
+.plan-row[data-problem] .plan-dot { background: var(--danger-bg); color: var(--danger); }
+.plan-row small.plan-problem { color: var(--danger); font-weight: 600; }
+.plan-item > .step-more { align-self: center; margin-inline-end: 6px; background: transparent; }
+.plan-add { position: relative; display: grid; place-items: center; width: 100%; height: 34px; padding: 0; border: 0; background: transparent; color: var(--accent-text); }
+.plan-add::after { content: ''; position: absolute; inset: -5px calc(50% - 60px); }
+.plan-add span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); box-shadow: 0 2px 4px var(--hairline); }
+@media (hover: hover) {
+  .plan-row:hover { background: var(--surface-3); }
+  .plan-add:hover span { background: var(--accent); color: var(--on-accent); }
 }
 
-.collection-map[data-path=paid] [data-stage="5"] { --pulse-color:var(--positive); }
-.collection-map[data-path=review] [data-stage="5"] { --pulse-color:var(--warning); }
-@media(prefers-reduced-motion:reduce) {
-  .collection-map [data-stage="5"] g:has(.map-pulse) path:first-child { stroke:var(--pulse-color,var(--accent-text)); }
+/* Many columns: the words keep their size and the space around them gives way. */
+.collection-map[data-dense] button:is(.map-step, .map-branch) { padding-inline: 2px; }
+.collection-map[data-dense] button:is(.map-timing .map-step, .map-branch) { margin-inline: 2px; }
+.collection-map[data-dense] .map-step small.map-does { max-width: none; padding: 0; background: none; font-size: .7rem; overflow-wrap: normal; }
+@media (max-width: 380px) {
+  .collection-map button:not(.map-plus) { margin-inline: 3px; font-size: .79rem; }
 }
-:root[data-motion=reduce] .collection-map [data-stage="5"] g:has(.map-pulse) path:first-child { stroke:var(--pulse-color,var(--accent-text)); }
+@media (forced-colors: active) {
+  .map-lines path { stroke: CanvasText; }
+  .collection-map button:not(.map-plus), .map-plus > span, .plan-row, .map-tools, .map-zoom { border: 1px solid ButtonText; }
+}

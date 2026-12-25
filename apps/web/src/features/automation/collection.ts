@@ -31,8 +31,11 @@ const page = (v:unknown, item:(r:unknown) => boolean) => isObject(v) && Array.is
 const isDate=(v:unknown):v is string=>typeof v==='string' && /^\d{4}-\d\d-\d\d$/.test(v) &&
   Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
 
+/** How long before the due date an invoice joins the plan: three days, or as early as its first step. */
+export const leadDays=(rule:Rule)=>Math.max(3,...rule.steps.map(s=>-s.schedule.offset_days));
+
 export function candidatePage(rule:Rule,scope:Scope,asOf:string):Guard<Schema['CollectionScopePage']> {
-  const due=addDays(asOf,3);
+  const due=addDays(asOf,leadDays(rule));
   return (v):v is Schema['CollectionScopePage']=>page(v,row=>{
     if(!isObject(row) || !isUuid(row.invoice_id) || !isUuid(row.client_id) || typeof row.invoice_number!=='string' ||
       !isDate(row.due_date) || typeof row.currency!=='string' || !isDraftCurrency(row.currency) ||
@@ -243,7 +246,9 @@ export function message(error:unknown):string {
       case 403: return 'This workspace or action is unavailable. Check your role and workspace clearance.';
       case 404: return 'This workflow is no longer available.';
       case 409: return 'Another change was saved. Your edits are still here. Review the latest version before saving.';
-      case 422: return 'Check the schedule, time zone and selected clients and folders.';
+      // The service names the step and says what to change.
+      case 422: return /^(Step \d+ |Keep a check |Leave at least )/.test(error.message)?error.message:
+        'Check the schedule, time zone and selected clients and folders.';
       case 503: return 'Collection storage is unavailable. Try again later.';
     }
   }

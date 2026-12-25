@@ -91,7 +91,7 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
     await expect(page.getByLabel('Business workspace',{exact:true})).toBeDisabled();
   }finally{finishSaving();}
   await expect(page.getByText('Draft saved. Approval is separate.')).toBeVisible();
-  await page.getByRole('button',{name:/Find invoices due/}).click();
+  await page.getByRole('button',{name:/^Details/}).click();
   await page.getByLabel('Workflow name',{exact:true}).fill('My local edit');
   await page.getByRole('button',{name:'Save changes'}).click();
   await page.getByRole('button',{name:'Save draft',exact:true}).click();
@@ -249,7 +249,7 @@ test('a matched invoice can be inspected and traced without writing or reusing s
   await check.click();
   await match.click();
   await sheet.getByRole('button',{name:'Show on map'}).click();
-  await map.getByRole('button',{name:/Due today/}).click();
+  await map.getByRole('button',{name:/^Due today/}).click();
   await sheet.getByLabel('Local time').fill('11:05');
   await sheet.getByRole('button',{name:'Save changes'}).click();
   await expect(page.getByText(/INV-41/)).toHaveCount(0);
@@ -293,8 +293,8 @@ test('a selection through a group traces the actual recipient and clears when th
   await dialog.getByRole('button',{name:'Show on map'}).click();
   await expect(map.locator('.map-clients [aria-current=true]')).toContainText('Haven Coffee');
   await expect(map.locator('[data-stage="3"] .map-pulse')).toHaveCount(1);
-  await page.getByRole('radio',{name:'Custom rules'}).click();
-  await page.getByRole('radio',{name:'Group collection'}).click();
+  await page.getByRole('button',{name:'Recurring invoices'}).click();
+  await page.locator('.back-header .back-button').click();
   await expect(page.getByText(/INV-49/)).toHaveCount(0);
   await expect(map.getByRole('button',{name:/Wholesale/})).toBeVisible();
   await expect(page.getByLabel('Check from',{exact:false})).toHaveValue('2027-01-17');
@@ -503,7 +503,7 @@ test('a changed approval refreshes the workflow without replaying Resume',async(
 test('refreshing a changed approval leaves unsaved edits with the editor',async({page})=>{
   const {commands,controls}=await openWorkflow(page);
   const sheet=page.getByRole('dialog');
-  await page.getByRole('button',{name:/3 days before/i}).click();
+  await page.getByRole('button',{name:/^Details/}).click();
   await sheet.getByLabel('Workflow name').fill('Keep this edit');
   await sheet.getByRole('button',{name:'Save changes'}).click();
   const snapshot=await approvedSnapshot(page);
@@ -515,7 +515,7 @@ test('refreshing a changed approval leaves unsaved edits with the editor',async(
   await sheet.getByRole('button',{name:'Check latest version'}).click();
   await expect(controls).toContainText('Latest saved version · Revised v4');
   await expect(controls.getByRole('button',{name:'Keep edits as new draft'})).toBeVisible();
-  await page.getByRole('button',{name:/3 days before/i}).click();
+  await page.getByRole('button',{name:/^Details/}).click();
   await expect(sheet.getByLabel('Workflow name')).toHaveValue('Keep this edit');
   expect(commands).toEqual([]);
 });
@@ -561,7 +561,7 @@ test('an unavailable or stale approval cannot resume and does not block stop',as
 test('pause and stop protect the approved revision during edits and a failed confirmation is safe to retry',async({page})=>{
   const {commands,controls}=await openWorkflow(page);
   const dialog=page.getByRole('dialog');
-  await page.getByRole('button',{name:/3 days before/i}).click();
+  await page.getByRole('button',{name:/^Details/}).click();
   await dialog.getByLabel('Workflow name').fill('My unsaved change');
   await dialog.getByRole('button',{name:'Save changes'}).click();
   await expect(controls.getByText('Approve sandbox schedule')).toHaveCount(0);
@@ -766,7 +766,7 @@ test('the map edits real selections and forgets them on workspace change',async(
   await expect(map.getByRole('button',{name:/Haven Coffee/})).toBeVisible();
   await expect(map).toContainText('+1 more');
   await expect(map.getByRole('button',{name:/Choose clients.*1 more/})).toBeVisible();
-  expect(await map.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  expect(await page.locator('.map-view').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await map.getByRole('button',{name:/Haven Coffee/}).click();
   await expect(dialog).toHaveAccessibleName('Haven Coffee');
   await expect(dialog.getByRole('switch')).toHaveCount(1);
@@ -826,8 +826,8 @@ test('a saved schedule must show every recipient and the actual condition before
   await expect(dialog.getByLabel(/Unavailable.*55555555/)).toHaveCount(0);
   await dialog.getByRole('button',{name:'Save changes'}).click();
   await expect(approve).toHaveCount(0);
-  await page.getByRole('button',{name:/3 days before/i}).click();
-  await expect(dialog.getByText(/A payment is disputed/)).toBeVisible();
+  await page.getByRole('button',{name:/^3 days before/i}).click();
+  await expect(dialog.getByLabel('Check 1',{exact:true}).locator('option:checked')).toHaveText(/A payment is disputed/);
   expect(activated).toBe(false);
 });
 

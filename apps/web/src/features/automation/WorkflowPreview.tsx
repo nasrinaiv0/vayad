@@ -3,7 +3,9 @@ import {Badge, Segmented} from '../../components/ui/primitives';
 import {LoadingRegion, RowsSkeleton} from '../../components/ui/Skeletons';
 import {ApiError, isAbort} from '../../lib/api';
 import {addDays, useDraft} from '../../lib/draft';
+import type {Example} from './example';
 import {Occurrences} from './Occurrences';
+import {PreviewAdvanced} from './PreviewAdvanced';
 import {usePlanRequest} from '../../lib/planRequest';
 import type {components} from '../../schema';
 import {isForecast,type Forecast} from './forecast';
@@ -48,7 +50,7 @@ type Result = {key:string; status:'ready'; forecast:Forecast}|{key:string; statu
 
 // The timeline, outcome wires and dry run always describe the same request.
 // Even before the cleanup effect runs, an edit invalidates old results.
-export function useWorkflowPreview(rule:RuleInput,timingProblem='') {
+export function useWorkflowPreview(rule:RuleInput) {
   const {draft}=useDraft();
   const request=usePlanRequest();
   const [scenario,selectScenario]=useState<Scenario>('unpaid');
@@ -65,8 +67,8 @@ export function useWorkflowPreview(rule:RuleInput,timingProblem='') {
   useEffect(()=>{
     const controller=new AbortController();
     const {signal}=controller;
-    if(timingProblem || due<issue) {
-      setResult({key,status:'error',message:timingProblem || 'Due date must be on or after the issue date.'});
+    if(due<issue) {
+      setResult({key,status:'error',message:'Due date must be on or after the issue date.'});
       return;
     }
     setResult(undefined);
@@ -82,7 +84,7 @@ export function useWorkflowPreview(rule:RuleInput,timingProblem='') {
         });
     },300);
     return ()=>{window.clearTimeout(timer);controller.abort();};
-  },[key,issue,due,request,attempt,timingProblem]);
+  },[key,issue,due,request,attempt]);
   const current=result?.key===key?result:undefined;
   const forecast=current?.status==='ready'?current.forecast:undefined;
   return {approval,setApproval,issue,setIssue,due,setDue,test,selectScenario,rule,forecast,
@@ -91,35 +93,28 @@ export function useWorkflowPreview(rule:RuleInput,timingProblem='') {
 }
 
 type Preview=ReturnType<typeof useWorkflowPreview>;
-export function WorkflowPreview({rule,timingProblem}:{rule:RuleInput;timingProblem:string}) {
-  const preview=useWorkflowPreview(rule,timingProblem);
-  return <PreviewPanels preview={preview}/>;
-}
 
-export function PreviewPanels({preview,group=false}:{preview:Preview;group?:boolean}) {
+export function PreviewPanels({preview,example}:{preview:Preview;example:Example}) {
   const {rule,forecast,issue,setIssue,due,setDue,approval,setApproval,error,retry,loading,test,selectScenario}=preview;
-  const titleId=group?'group-schedule':'preview-title';
-  const runId=group?'group-test':'sim-title';
   const other=otherCases.find(s=>s.value===test.value);
   return <>
-    <section className="card preview-panel" aria-labelledby={titleId} aria-busy={loading}>
-      <div className="section-header"><h3 id={titleId} tabIndex={-1}>Schedule preview</h3>
+    <section className="card preview-panel" aria-labelledby="group-schedule" aria-busy={loading}>
+      <div className="section-header"><h3 id="group-schedule" tabIndex={-1}>Schedule preview</h3>
         <span className="muted-note">{rule.timezone}</span>
       </div>
       <div className="date-rows">
         <label><span>Issue date</span><input type="date" value={issue} onChange={e=>e.target.value && setIssue(e.target.value)}/></label>
         <label><span>Due date</span><input type="date" value={due} onChange={e=>e.target.value && setDue(e.target.value)}/></label>
-        <label><span>Approval time <small>(UTC)</small></span>
-          <input type="datetime-local" value={approval} onChange={e=>e.target.value && setApproval(e.target.value.slice(0,16))}/></label>
       </div>
       {error && <p role="alert" className="inline-error">{error}
         {error==='Preview unavailable' && <button type="button" className="link-button" onClick={retry}>Retry</button>}
       </p>}
       {loading && <LoadingRegion label="Preparing preview"><RowsSkeleton rows={2} shape="tile" end={false}/></LoadingRegion>}
-      {forecast && <Occurrences forecast={forecast} due={due} zone={rule.timezone}/>}
+      {forecast && <Occurrences forecast={forecast} due={due} rule={rule} example={example}/>}
+      <PreviewAdvanced approval={approval} setApproval={setApproval} forecast={forecast} zone={rule.timezone}/>
     </section>
-    <section className="card preview-panel" aria-labelledby={runId}>
-      <div className="section-header"><h3 id={runId}>Dry run</h3><Badge>Sends nothing</Badge></div>
+    <section className="card preview-panel" aria-labelledby="group-test">
+      <div className="section-header"><h3 id="group-test">Dry run</h3><Badge>Sends nothing</Badge></div>
       <div className="test-cases">
         <Segmented label="Test scenario" value={test.value} onChange={selectScenario} options={commonCases}/>
         <label className="field">

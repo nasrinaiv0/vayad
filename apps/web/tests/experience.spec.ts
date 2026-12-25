@@ -23,7 +23,7 @@ test('the dock opens the group flow and restores focus after a cancelled change'
   expect(await dock.getByRole('button').evaluateAll(items => items.map(button => button.getAttribute('aria-label')))).toEqual(['Home','Invoices','Templates','Automation','Clients']);
   await dock.getByRole('button', {name:'Automation'}).click();
   await expect(page).toHaveURL(/#automation$/);
-  const node = page.getByRole('button', {name:/Find invoices due in three days/});
+  const node = page.getByRole('button', {name:/^Details/});
   await node.focus();
   await node.press('Enter');
   const dialog = page.getByRole('dialog');

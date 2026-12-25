@@ -1,4 +1,4 @@
-.follow-ups { display: grid; gap: 12px; padding: 16px; margin-bottom: 16px; }
+.follow-ups { display: grid; gap: 12px; padding: 16px; }
 .follow-ups-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
 .follow-ups h2 { font-size: 1.0625rem; letter-spacing: -.015em; }
 .follow-ups .empty { padding-block: 4px 8px; }

@@ -1,192 +1,198 @@
-import {expect,test} from '@playwright/test';
+import {expect,test,type Page} from '@playwright/test';
 
 test.use({viewport:{width:390,height:844},reducedMotion:'reduce'});
 
-test('a timing clash names both steps and never replaces the test dates',async({page})=>{
-  const duplicates:string[]=[];
-  page.on('request',request=>{
-    if(!request.url().endsWith('/automation/preview'))return;
-    const {rule}=request.postDataJSON();
-    const slots=rule.steps.map((step:{schedule:unknown})=>JSON.stringify(step.schedule));
-    if(new Set(slots).size!==slots.length)duplicates.push(rule.name);
-  });
+const card=(page:Page,name:RegExp|string)=>page.getByRole('group',{name:'Invoice workflow'}).getByRole('button',{name});
+const sheet=(page:Page)=>page.getByRole('dialog');
+const save=(page:Page)=>sheet(page).getByRole('button',{name:'Save changes'}).click();
+const results=(page:Page)=>page.locator('[aria-labelledby="group-test"]');
+const schedule=(page:Page)=>page.locator('[aria-labelledby="group-schedule"]');
+
+test('two steps too close together are named on the step, and the test dates stay',async({page})=>{
   await page.goto('/#settings/automation');
-  const preview=page.locator('[aria-labelledby="preview-title"]');
-  const when=preview.getByLabel('Approval time (UTC)');
+  await schedule(page).getByText('Advanced').click();
+  const when=schedule(page).getByLabel('Approval time (UTC)');
   await when.fill('2027-01-04T16:30');
-  const days=page.getByLabel('Step 1 days');
-  await days.fill('1');
-  await expect(page.locator('.step-fields:visible')).toContainText('Same time as step 2');
-  await expect(preview.getByRole('alert')).toContainText('Steps 1 and 2');
-  await expect(page.locator('.sim-list')).toHaveCount(0);
-  await days.fill('4');
-  await expect(preview.locator('.timeline li')).toHaveCount(5);
+  await card(page,/^Due today/).click();
+  await sheet(page).getByLabel('Before or after').selectOption('before');
+  await sheet(page).getByLabel('Days',{exact:true}).fill('2');
+  await sheet(page).getByLabel('Local time').fill('10:00');
+  await save(page);
+  await card(page,/^3 days before/).click();
+  await sheet(page).getByLabel('Local time').fill('18:00');
+  await save(page);
+  const close=card(page,/^2 days before.*Needs a change/);
+  await expect(close).toBeVisible();
+  await close.click();
+  await expect(sheet(page).getByRole('alert')).toContainText('is too close to step 1');
+  await sheet(page).getByLabel('Days',{exact:true}).fill('1');
+  await expect(sheet(page).getByRole('alert')).toHaveCount(0);
+  await save(page);
+  await expect(page.locator('.map-step[data-problem]')).toHaveCount(0);
+  await expect(schedule(page).locator('.timeline li')).toHaveCount(4);
   await expect(when).toHaveValue('2027-01-04T16:30');
-  expect(duplicates).toEqual([]);
 });
 
 test('adding steps stays within the service limits and gives focus to each new step',async({page})=>{
   const failed:number[]=[];
   page.on('response',r=>{if(r.url().endsWith('/automation/preview') && r.status()===422)failed.push(r.status());});
   await page.goto('/#settings/automation');
-  await page.getByRole('button',{name:/Final scheduled reminder/}).click();
-  await page.getByLabel('Step 5 days').fill('120');
-  const add=page.getByRole('button',{name:'Add step',exact:true});
-  const current=page.locator('.step-fields:visible');
-  const more=current.getByRole('button',{name:'Add condition'});
-  const timeline=page.locator('[aria-labelledby="preview-title"] .timeline li');
-  for(let number=6;number<=9;number++){
-    await add.click();
-    await expect(page.locator('.step-summary').nth(number-1)).toBeFocused();
+  const timeline=schedule(page).locator('.timeline li');
+  const end=page.locator('.map-chain .map-plus').last();
+  for(let number=5;number<=12;number++){
+    await end.click();
+    await sheet(page).getByRole('button',{name:/^Wait or date/}).click();
+    await expect(page.locator('.map-step').last()).toBeFocused();
+    await expect(timeline).toHaveCount(number);
   }
-  await expect(timeline).toHaveCount(9);
-  await more.click();
-  await expect(more).toBeDisabled();
-  await expect(current).toContainText('Remove a condition');
-  await expect(timeline).toHaveCount(9);
-  // At capacity a new step starts as a note. It must not silently email a client.
-  await add.click();
-  await expect(page.getByLabel('Step 10 otherwise')).toHaveValue('record_activity');
-  await expect(more).toBeDisabled();
-  await expect(timeline).toHaveCount(10);
-  await page.locator('.step-summary').nth(8).click();
-  await current.getByRole('button',{name:'Remove condition 2 from step 9'}).click();
-  await expect(more).toBeEnabled();
-  await page.locator('.step-summary').nth(9).click();
-  await more.click();
-  await expect(page.getByLabel('Step 10 condition 1')).toHaveValue('disputed');
-  await expect(page.getByLabel('Step 10 condition 1').locator('option[value=unpaid]')).toBeDisabled();
-  await expect(timeline).toHaveCount(10);
+  await end.click();
+  await expect(sheet(page).getByRole('alert')).toContainText('up to 12 steps');
+  await expect(sheet(page).locator('.step-choice')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // One step holds six checks at most, and says so when it is full.
+  await card(page,/^Due today/).click();
+  const add=sheet(page).getByRole('button',{name:'Add a check'});
+  for(let number=2;number<=6;number++){
+    await add.click();
+    await expect(sheet(page).getByLabel(`Check ${number}`,{exact:true})).toBeFocused();
+  }
+  await expect(add).toBeDisabled();
+  await expect(sheet(page)).toContainText('up to 6 checks');
+  await sheet(page).getByRole('button',{name:'Remove check 6'}).click();
+  await expect(add).toBeEnabled();
+  await save(page);
+  await expect(timeline).toHaveCount(12);
   expect(failed).toEqual([]);
 });
 
-test('Custom rules describe timing and actions, and center Add condition across screen sizes',async({page})=>{
+test('a step says when it runs and what it does, in plain words at every width',async({page})=>{
   await page.goto('/#automation');
-  await page.getByRole('radio',{name:'Custom rules'}).click();
-  const step=page.locator('.step-fields:visible').first();
-  await expect(step.getByText('When should it run?')).toBeVisible();
-  await expect(step.getByText(/^(IF|THEN|ELSE IF|ELSE)$/)).toHaveCount(0);
-  const add=step.getByRole('button',{name:'Add condition'});
+  await card(page,/^3 days before/).click();
+  const dialog=sheet(page);
+  await expect(dialog).toContainText('Runs 3 days before the due date at 09:00, Asia/Manila time.');
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:844});
-    expect(await add.evaluate(el=>{
-      const parent=el.closest('.step-fields')!.getBoundingClientRect(),child=el.getBoundingClientRect();
-      return Math.abs(parent.x+parent.width/2-child.x-child.width/2)<1 && getComputedStyle(el).justifyContent==='center';
-    })).toBe(true);
+    expect(await dialog.evaluate(el=>[...el.querySelectorAll<HTMLElement>('button,select,input')].filter(control=>{
+      const box=control.getBoundingClientRect(),frame=el.getBoundingClientRect();
+      return box.height<44 || box.left<frame.left || box.right>frame.right;
+    }).map(control=>control.getAttribute('aria-label') ?? control.textContent))).toEqual([]);
+    expect(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
   }
-  await page.getByLabel('Step 1 days').fill('4');
-  await page.getByLabel('Step 1 action 1').selectOption('send_reminder');
-  await expect(step.locator('.rule-sentence')).toContainText('4 days before');
-  await expect(step.locator('.rule-sentence')).toContainText('send a reminder');
-  const conditions=step.getByRole('combobox',{name:/^Step 1 condition/});
-  const count=await conditions.count();
-  await add.click();
-  await expect(conditions).toHaveCount(count+1);
-  await step.getByRole('button',{name:'Remove condition '+(count+1)+' from step 1'}).click();
-  await expect(conditions).toHaveCount(count);
+  await dialog.getByLabel('Days',{exact:true}).fill('4');
+  await dialog.getByLabel('Check 1 action').selectOption('send_reminder');
+  await expect(dialog).toContainText('Runs 4 days before the due date');
+  const checks=dialog.getByRole('combobox',{name:/^Check \d$/});
+  const count=await checks.count();
+  await dialog.getByRole('button',{name:'Add a check'}).click();
+  await expect(checks).toHaveCount(count+1);
+  await dialog.getByRole('button',{name:'Remove check '+(count+1)}).click();
+  await expect(checks).toHaveCount(count);
+  await save(page);
+  await expect(card(page,/^4 days before/)).toBeVisible();
 });
 
-test('clearing Days keeps the direction and a new condition is unique',async({page})=>{
+test('clearing Days keeps the direction and a new check is unique',async({page})=>{
   await page.goto('/#settings/automation');
-  const days=page.getByLabel('Step 1 days');
+  await card(page,/^3 days before/).click();
+  const dialog=sheet(page),days=dialog.getByLabel('Days',{exact:true}),direction=dialog.getByLabel('Before or after');
   await days.clear();
   await expect(days).toHaveValue('');
   await days.fill('8');
-  await expect(page.getByLabel('Step 1 before or after')).toHaveValue('before');
-  const step=page.locator('.step-fields:visible').first();
-  await step.getByRole('button',{name:'Add condition'}).click();
-  await expect(page.getByLabel('Step 1 condition 3')).toBeFocused();
-  await step.getByRole('button',{name:'Add condition'}).click();
-  const choices=await step.getByRole('combobox',{name:/^Step 1 condition/}).evaluateAll(
-    els=>els.map(el=>(el as HTMLSelectElement).value));
-  expect(new Set(choices).size).toBe(choices.length);
-  await page.getByLabel('Step 1 before or after').selectOption('on');
-  await expect(step.locator('.rule-sentence')).toContainText('On the due date');
+  await expect(direction).toHaveValue('before');
+  await dialog.getByRole('button',{name:'Add a check'}).click();
+  await expect(dialog.getByLabel('Check 2',{exact:true})).toBeFocused();
+  await dialog.getByRole('button',{name:'Add a check'}).click();
+  const choices=await dialog.getByRole('combobox',{name:/^Check \d$/}).evaluateAll(els=>els.map(el=>(el as HTMLSelectElement).value));
+  expect(choices).toHaveLength(3);
+  expect(new Set(choices).size).toBe(3);
+  await direction.selectOption('on');
+  await expect(dialog).toContainText('Runs on the due date');
   await expect(days).toHaveValue('0');
-  await page.getByLabel('Step 1 before or after').selectOption('after');
+  await direction.selectOption('after');
   await expect(days).toHaveValue('1');
-  await expect(step.locator('.rule-sentence')).toContainText('1 day after');
+  await expect(dialog).toContainText('Runs 1 day after the due date');
 });
 
-test('A new rule previews a specific action and retains payment protection',async({page})=>{
+test('a step previews its own action and never reminds after payment',async({page})=>{
   await page.goto('/#settings/automation');
-  const step=page.locator('.step-fields:visible').first();
-  await step.getByRole('button',{name:'Remove condition 1 from step 1'}).click();
-  await page.getByLabel('Step 1 action 1').selectOption('send_reminder');
-  const check=page.locator('section[aria-labelledby="sim-title"]');
-  await expect(check.locator('li').first()).toContainText('Send a reminder');
-  await check.getByRole('radio',{name:'Paid',exact:true}).click();
-  await expect(check.locator('li').first()).toContainText('No email');
-  await expect(check.getByText('Would send')).toHaveCount(0);
-  await expect(step.locator('.rule-sentence')).toContainText('send a reminder');
+  await card(page,/^3 days before/).click();
+  await sheet(page).getByRole('button',{name:'Remove check 1'}).click();
+  await sheet(page).getByLabel('Every time').selectOption('send_reminder');
+  await save(page);
+  const first=results(page).locator('li').first();
+  await expect(first).toContainText('Send a reminder');
+  await expect(first).toContainText('Would send');
+  await results(page).getByRole('radio',{name:'Paid',exact:true}).click();
+  await expect(first).toContainText('Blocked · invoice paid');
+  await expect(results(page).getByText('Would send')).toHaveCount(0);
 });
 
-test('a partial-payment exception can take priority over the general reminder',async({page})=>{
+test('a partial-payment check can take priority over the general reminder',async({page})=>{
   await page.goto('/#automation');
-  await page.getByRole('radio',{name:'Custom rules'}).click();
-  const step=page.locator('.step-fields:visible').first();
-  const testResult=page.locator('[aria-labelledby="sim-title"]');
-  await step.getByRole('button',{name:'Add condition'}).click();
-  await expect(page.getByLabel('Step 1 condition 3')).toHaveValue('partial');
-  await testResult.getByRole('radio',{name:'Partly paid'}).click();
-  await expect(testResult.locator('li').first()).toContainText('Condition 2 · Send the invoice');
-  await expect(step).toContainText('Money is still owed” can match first');
-  await step.getByRole('button',{name:'Move condition 3 up in step 1'}).click();
-  await expect(page.getByLabel('Step 1 condition 2')).toBeFocused();
-  await expect(page.getByLabel('Step 1 condition 2')).toHaveValue('partial');
-  await expect(page.getByLabel('Step 1 action 2')).toHaveValue('request_review');
-  await expect(step).not.toContainText('Money is still owed” can match first');
-  await expect(testResult.locator('li').first()).toContainText('Condition 2 · Ask me to review');
-  await testResult.getByRole('radio',{name:'Unpaid',exact:true}).click();
-  await expect(testResult.locator('li').first()).toContainText('Condition 3 · Send the invoice');
+  await card(page,/^3 days before/).click();
+  const dialog=sheet(page),first=results(page).locator('li').first();
+  await dialog.getByRole('button',{name:'Add a check'}).click();
+  await dialog.getByLabel('Check 2',{exact:true}).selectOption('partial');
+  await expect(dialog).toContainText('can match first. Move this up');
+  await dialog.getByRole('button',{name:'Move check 2 up'}).click();
+  await expect(dialog.getByLabel('Check 1',{exact:true})).toBeFocused();
+  await expect(dialog.getByLabel('Check 1',{exact:true})).toHaveValue('partial');
+  await expect(dialog.getByLabel('Check 1 action')).toHaveValue('request_review');
+  await expect(dialog).not.toContainText('can match first');
+  await save(page);
+  // The step now fans out on the map: If, Else if, Else.
+  await expect(page.locator('.map-branch')).toHaveText([/^If.*Part paid.*Ask me/,/^Else if.*Still owed.*Send/,/^Else.*No match.*Note/]);
+  await results(page).getByRole('radio',{name:'Partly paid'}).click();
+  await expect(first).toContainText('Condition 1 · Ask me to review');
+  await results(page).getByRole('radio',{name:'Unpaid',exact:true}).click();
+  await expect(first).toContainText('Condition 2 · Send the invoice');
 });
 
 test('a missed stop leaves the next reminder available while an executed stop closes it',async({page})=>{
   await page.goto('/#settings/automation');
-  await page.getByLabel('Step 1 action 2').selectOption('stop');
-  const schedule=page.locator('[aria-labelledby="preview-title"]');
-  const results=page.locator('[aria-labelledby="sim-title"] .sim-list li');
-  await schedule.getByLabel('Issue date').fill('2027-01-03');
-  await schedule.getByLabel('Due date').fill('2027-01-20');
-  await schedule.getByLabel('Approval time (UTC)').fill('2027-01-19T00:00');
-  await expect(results.first()).toContainText('missed run');
-  await expect(results.nth(1)).toContainText('Would send');
-  await schedule.getByLabel('Approval time (UTC)').fill('2027-01-14T00:00');
-  await expect(results.first()).toContainText('Stop here');
-  await expect(results.nth(1)).toContainText('Stopped earlier');
-  await expect(results.filter({hasText:'Would send'})).toHaveCount(0);
+  await card(page,/^3 days before/).click();
+  await sheet(page).getByLabel('Check 1 action').selectOption('stop');
+  await save(page);
+  const preview=schedule(page),rows=results(page).locator('.sim-list li');
+  await preview.getByText('Advanced').click();
+  await preview.getByLabel('Issue date').fill('2027-01-03');
+  await preview.getByLabel('Due date').fill('2027-01-20');
+  await preview.getByLabel('Approval time (UTC)').fill('2027-01-19T00:00');
+  await expect(rows.first()).toContainText('missed run');
+  await expect(rows.nth(1)).toContainText('Would send');
+  await preview.getByLabel('Approval time (UTC)').fill('2027-01-14T00:00');
+  await expect(rows.first()).toContainText('Stop here');
+  await expect(rows.nth(1)).toContainText('Stopped earlier');
+  await expect(rows.filter({hasText:'Would send'})).toHaveCount(0);
 });
 
-test('contact holds are plain language and large balances use the draft currency',async({page})=>{
+test('what holds a message is said in plain language and large balances use the draft currency',async({page})=>{
   await page.goto('/#settings/automation');
-  const step=page.locator('.step-fields:visible').first();
-  await page.getByLabel('Step 1 condition 2').selectOption('large');
-  await expect(step.locator('.rule-sentence')).toContainText('₱10,000');
-  await expect(step.locator('.rule-sentence')).not.toContainText('minor units');
-  await page.getByLabel('Step 1 condition 2').selectOption('reply');
-  await expect(step.locator('.rule-sentence')).toContainText('blocks');
-  const preview=page.locator('[aria-labelledby="sim-title"]');
-  await preview.getByLabel('Other situations').selectOption('disconnected');
-  await expect(preview.getByRole('status')).toContainText('Reconnect email');
-  await expect(preview.getByText('Would send')).toHaveCount(0);
+  await card(page,/^3 days before/).click();
+  const dialog=sheet(page),check=dialog.getByLabel('Check 1',{exact:true});
+  await expect(check.locator('option[value=large]')).toHaveText('More than ₱10,000 is due');
+  await check.selectOption('reply');
+  await expect(dialog).toContainText('A reply holds every message, so this one won’t go out.');
+  await page.keyboard.press('Escape');
+  await results(page).getByLabel('Other situations').selectOption('disconnected');
+  await expect(results(page).getByRole('status')).toContainText('Reconnect email');
+  await expect(results(page).getByText('Would send')).toHaveCount(0);
 });
 
 test('automation controls use a soft fill and keep keyboard focus visible without a rim',async({page})=>{
   await page.goto('/#automation');
-  await page.getByRole('button',{name:/Due today/}).click();
+  await card(page,/^Due today/).click();
   const field=page.getByLabel('Local time');
   await field.click();
   await expect(field).toHaveCSS('border-top-width','0px');
   await expect(field).toHaveCSS('outline-style','none');
   await expect(field).toHaveCSS('box-shadow','none');
-  await page.keyboard.press('Escape');
-  await page.getByRole('radio',{name:'Custom rules'}).click();
-  const days=page.getByLabel('Step 1 days');
+  const days=page.getByLabel('Days',{exact:true});
   await days.click();
   await expect(days).toHaveCSS('border-top-width','0px');
   await expect(days).toHaveCSS('box-shadow','none');
   await page.keyboard.press('Tab');
-  const before=page.getByLabel('Step 1 before or after');
+  const before=page.getByLabel('Before or after');
   await expect(before).toBeFocused();
   await expect(before).not.toHaveCSS('box-shadow','none');
   await expect(before).toHaveCSS('outline-style','none');
