@@ -1,0 +1,64 @@
+import {expect, test, type Page} from '@playwright/test';
+import {identity, prepare} from './sessionFixture';
+
+test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}});
+
+const stored = (page: Page, key: string) => page.evaluate(name => localStorage.getItem(name), 'vayad.' + key + '.' + identity(1));
+const panel = (page: Page) => page.getByRole('dialog', {name: 'Your account'});
+const question = (page: Page) => page.getByRole('dialog', {name: 'Log out and clear device data?'});
+
+async function signIn(page: Page, paid: boolean, keep: boolean) {
+  const {login} = await prepare(page, paid);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  if (keep) {
+    await page.locator('.bill-to').click();
+    await page.getByLabel('Bill to').fill('River Lane Studio');
+    await page.getByRole('button', {name: 'Done'}).click();
+    await expect.poll(() => stored(page, 'draft')).toContain('River Lane Studio');
+    await page.evaluate(key => localStorage.setItem(key, JSON.stringify([{id: 'a', name: 'Kape Norte', email: ''}, {id: 'b', name: 'Maria Santos', email: ''}])), 'vayad.contacts.' + identity(1));
+  }
+  await page.goto('/#home');
+  await page.getByRole('banner').getByRole('button', {name: /account/i}).click();
+  await expect(panel(page)).toBeVisible();
+}
+
+test('log out names what only this device holds, and changes nothing until the person agrees', async ({page}) => {
+  await signIn(page, false, true);
+  await panel(page).getByRole('button', {name: 'Log out'}).click();
+  await expect(question(page).getByRole('listitem')).toHaveText(['Your open draft', '2 clients']);
+  await expect(question(page).getByRole('button', {name: 'Cancel'})).toBeFocused();
+  await question(page).getByRole('button', {name: 'Cancel'}).click();
+  await expect(panel(page)).toBeVisible();
+  expect(await stored(page, 'contacts')).toContain('Kape Norte');
+
+  await panel(page).getByRole('button', {name: 'Log out'}).click();
+  expect(await page.evaluate(() => window.vayadBack!())).toBe(true);
+  await expect(panel(page)).toBeVisible();
+  await panel(page).getByRole('button', {name: 'Log out'}).click();
+  await question(page).getByRole('button', {name: 'Open the draft first'}).click();
+  await expect(page).toHaveURL(/#invoices\/new$/);
+  await expect(page.locator('.bill-to')).toContainText('River Lane Studio');
+
+  await page.goto('/#home');
+  await page.getByRole('banner').getByRole('button', {name: /account/i}).click();
+  await panel(page).getByRole('button', {name: 'Log out'}).click();
+  await question(page).getByRole('button', {name: 'Log out and clear'}).click();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await expect.poll(() => stored(page, 'draft')).toBeNull();
+  expect(await stored(page, 'contacts')).toBeNull();
+});
+
+test('switching to another account asks the same question, and Premium keeps what the account holds', async ({page}) => {
+  await signIn(page, true, true);
+  await panel(page).getByRole('button', {name: 'Use another account'}).click();
+  await expect(question(page).getByRole('listitem')).toHaveText(['Your open draft']);
+  await expect(question(page)).toContainText('Everything saved to your account stays.');
+});
+
+test('log out with nothing to lose asks nothing', async ({page}) => {
+  await signIn(page, false, false);
+  await panel(page).getByRole('button', {name: 'Log out'}).click();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+});

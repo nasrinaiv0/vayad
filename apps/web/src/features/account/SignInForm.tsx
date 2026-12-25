@@ -1,0 +1,94 @@
+import {useState, type FormEvent} from 'react';
+import {CircleAlert, Mail} from 'lucide-react';
+import {Icon} from '../../components/ui/primitives';
+import {useSound} from '../../lib/sound';
+import {android} from '../../utils/android';
+import {PolicyLinks} from '../settings/Policies';
+import {EmailCode} from './EmailCode';
+import {sendEmailCode, signInWithProvider, verifyEmailCode, type EmailAuthFailure, type EmailAuthResult, type OAuthProvider} from './privateWorkspace';
+import {AppleMark, GoogleMark} from './ProviderMarks';
+
+/** What each email sign-in failure tells the person (the address is blamed only when it is invalid). */
+const EMAIL_FAILURE: Record<EmailAuthFailure, string> = {
+  'rate-limited': 'Too many codes were requested. Wait a minute, then try again.',
+  'invalid-address': "That email address isn't valid. Check it and try again.",
+  'email-unavailable': "We can't send sign-in emails right now. Use Apple or Google, or try again later.",
+  disabled: 'Email sign-in is turned off right now. Use Apple or Google.',
+  'code-expired': 'That code has expired or was already used. Send a new one.',
+  'code-wrong': 'That code did not work. Check it or send a new one.',
+  unknown: 'We could not send a code right now. Try again.',
+};
+
+export function SignInForm({busy, setBusy, onExit, existingOnly=false}: {
+  existingOnly?: boolean;
+  busy: boolean; setBusy: (value:boolean) => void; onExit: () => void;
+}) {
+  const [message, setMessage] = useState('');
+  /** Which control a sign-in failure belongs to; only an invalid address marks the email field invalid. */
+  const [failure, setFailure] = useState<{source: 'provider' | 'email'; invalidAddress: boolean}>({source: 'email', invalidAddress: false});
+
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [lastEmail, setLastEmail] = useState('');
+  const [stepBack, setStepBack] = useState(false);
+  const sound = useSound();
+
+  function emailFailure(reason: EmailAuthFailure) {
+    if (existingOnly && (reason === 'email-unavailable' || reason === 'disabled')) {
+      return 'Email sign-in is unavailable. Try again later or open Deletion help to reach our privacy team.';
+    }
+    if (android && (reason === 'email-unavailable' || reason === 'disabled')) {
+      return 'Email sign-in is unavailable. Try again later or contact support@nasrinai.com.';
+    }
+    return EMAIL_FAILURE[reason];
+  }
+  async function attempt(action: () => Promise<boolean | EmailAuthResult>, fallback: string, onSuccess: () => void, source: 'provider' | 'email' = 'email') {
+    if (busy) return;
+    setBusy(true);
+    setFailure({source, invalidAddress:false});
+    setMessage('');
+    try {
+      const outcome = await action();
+      if (outcome === true || (typeof outcome === 'object' && outcome.ok)) { onSuccess(); return; }
+      const reason = typeof outcome === 'object' && !outcome.ok ? outcome.reason : null;
+      setFailure({source, invalidAddress: reason === 'invalid-address'});
+      setMessage(reason ? emailFailure(reason) : fallback);
+    } catch {
+      setMessage('Sign-in is unavailable. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  // Apple and Google leave the page and come back signed in (see signInRedirect).
+  const provider = (name: OAuthProvider) => void attempt(() => signInWithProvider(name), `${name === 'apple' ? 'Apple' : 'Google'} sign-in is unavailable. Try email instead.`, () => undefined, 'provider');
+  function sendCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
+    setLastEmail(email);
+    void attempt(() => sendEmailCode(email, existingOnly), 'We could not send a code right now. Try again.', () => { sound('advance'); setStepBack(false); setCodeSentTo(email); });
+  }
+  return <div className="signin form-stack">
+      {codeSentTo === null ? <div className="signin-step" key="email" data-direction={stepBack ? 'back' : 'forward'}>
+        {existingOnly ? <p className="field-hint">Use your existing account email. Verification alone won’t delete your account.</p> : android ? null : <>
+        <button type="button" className="button provider provider-apple block" disabled={busy} onClick={() => provider('apple')}><AppleMark/>Continue with Apple</button>
+        <button type="button" className="button provider provider-google block" disabled={busy} onClick={() => provider('google')}><GoogleMark/>Continue with Google</button>
+        {message && failure.source === 'provider' && <p role="alert" className="signin-error"><Icon as={CircleAlert} size={17}/><span>{message}</span></p>}
+        <p className="signin-divider"><span>or</span></p></>}
+        <form onSubmit={sendCode} className="form-stack">
+          <label className="field"><span className="field-label">Email address</span><span className="signin-email"><Icon as={Mail} size={18}/><input autoCapitalize="none" spellCheck={false} autoFocus={stepBack} required name="email" placeholder="you@example.com" type="email" autoComplete="email" inputMode="email" defaultValue={lastEmail}
+            aria-invalid={(message !== '' && failure.source === 'email' && failure.invalidAddress) || undefined}
+            aria-describedby={message && failure.source === 'email' ? 'signin-error' : undefined} onInput={() => { if (message) setMessage(''); }}/></span></label>
+          {/* The reason sits with the field and button it belongs to, not at the bottom of the sheet. */}
+          {message && failure.source === 'email' && <p role="alert" id="signin-error" className="signin-error"><Icon as={CircleAlert} size={17}/><span>{message}</span></p>}
+          <button className={'button primary block' + (busy ? ' is-sending' : '')} disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in code'}</button>
+        </form>
+      </div> : <div className="signin-step" key="code" data-direction="forward">
+        <EmailCode email={codeSentTo} verify={code => verifyEmailCode(codeSentTo, code)} resend={() => sendEmailCode(codeSentTo, existingOnly)}
+          messageFor={result => result.ok ? '' : emailFailure(result.reason)}
+          onDifferentEmail={() => { setStepBack(true); setCodeSentTo(null); setMessage(''); }}
+          onSignedIn={onExit}/>
+      </div>}
+      {!existingOnly && codeSentTo === null && <p className="field-hint signin-fine">New here? Signing in creates your account.</p>}
+      {existingOnly && <a className="link-button" href="/delete-account">Deletion help</a>}
+      <PolicyLinks compact/>
+    </div>;
+}

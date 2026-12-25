@@ -135,8 +135,10 @@ test('logout clears the last unsaved editor change',async ({page})=>{
   await page.getByRole('button',{name:/^Edit line 1:/}).click();
   await page.getByLabel('Description 1').fill('Private work');
   await page.getByRole('button',{name:'Done',exact:true}).click();
+  await page.getByRole('banner').getByRole('button',{name:/^Back to/}).click();
   await page.locator('.profile').click();
   await page.getByRole('button',{name:'Log out'}).click();
+  await page.getByRole('button',{name:'Log out and clear'}).click();
   await expect(page.getByLabel('Email address')).toBeVisible();
   await page.reload();
   expect(await page.evaluate(id=>localStorage.getItem('vayad.draft.'+id),owner)).toBeNull();

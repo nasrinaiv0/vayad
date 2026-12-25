@@ -1,7 +1,7 @@
-import {Dialog} from '../../components/ui/Dialog';
 import {deviceAccess, DeviceRecordContext, openDeviceRecords, versionKey} from '../../lib/deviceRecords';
 import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {Boot} from '../intro/Intro';
+import {LogoutDialog} from './LogoutDialog';
 import {signOut} from './privateWorkspace';
 import {deviceSlot} from './deviceAccounts';
 import {useSubscription} from '../../lib/entitlement';
@@ -75,12 +75,6 @@ function StorageFull({retry}:{retry:()=>void}) {
     <p>Free some space on your device, then try again. Keep Vayad’s data to preserve your drafts.</p>
     <button type="button" className="button primary" onClick={retry}>Try again</button>
     <button type="button" className="button ghost" onClick={()=>setConfirm(true)}>Log out</button>
-    <Dialog title="Log out and clear device data?" open={confirm} onClose={()=>setConfirm(false)} size="sm"
-      description="Logging out removes this account’s drafts and contacts from this device. Any unsaved work will be lost.">
-      <div className="button-row stretch">
-        <button type="button" className="button secondary" onClick={()=>setConfirm(false)}>Cancel</button>
-        <button type="button" className="button danger" onClick={()=>void signOut()}>Log out and clear</button>
-      </div>
-    </Dialog>
+    {confirm && <LogoutDialog onClose={()=>setConfirm(false)}/>}
   </main>;
 }

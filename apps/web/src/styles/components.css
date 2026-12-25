@@ -585,6 +585,8 @@
 /* Sign-in success moment (played at the root, see SignInCelebration). */
 .signin-celebration { display: grid; place-items: center; padding: 8px; animation: celebrate-in 180ms var(--ease-out) both; }
 .signin-celebration.leaving { display: none; }
+/* In the setup bar it takes the height of the buttons beside it, however far the words wrap, so nothing moves when it goes. */
+.ob-progress > .signin-celebration { height: 44px; align-content: center; }
 .signin-celebration-card { display: flex; align-items: center; gap: 8px; color: var(--positive); }
 .signin-celebration .otp-done { width: 24px; height: 24px; }
 @keyframes celebrate-in { from { opacity: 0; } }

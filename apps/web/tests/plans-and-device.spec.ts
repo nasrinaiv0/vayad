@@ -413,6 +413,7 @@ test('logging out while the file picker is open cancels access to the previous d
   await expect(other.locator('.app-header')).toBeVisible();
   await other.locator('.profile').click();
   await other.getByRole('button',{name:'Log out'}).click();
+  await other.getByRole('button',{name:'Log out and clear'}).click();
   await expect(page.getByLabel('Email address')).toBeVisible();
   await page.evaluate(()=>(window as unknown as {selectFile:()=>void}).selectFile());
   await page.waitForTimeout(200);

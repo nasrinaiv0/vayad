@@ -3,7 +3,7 @@ import {resetSavedSignIn, useVaultBlocked} from '../../utils/android';
 import {FoxChase} from '../../components/ui/FoxChase';
 import {use, useLayoutEffect, useState} from 'react';
 import {BrandMark} from '../../components/ui/BrandMark';
-import {SignInForm} from '../account/AccountDialog';
+import {SignInForm} from '../account/SignInForm';
 import {privateStorageConfigured, signInRedirect} from '../account/privateWorkspace';
 import {dismissSignInNotice, pendingSignInNotice} from '../account/signInReturn';
 import {navigate} from '../../lib/router';

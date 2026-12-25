@@ -31,6 +31,12 @@ test('clearing a device also clears the same signed-in draft in another tab',asy
   expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBeNull();
 });
 
+/** The editor shows Back in place of the gear, so go back first. */
+async function openSettings(page:Page) {
+  await page.getByRole('banner').getByRole('button',{name:/^Back to/}).click();
+  await action(page,'Settings').click();
+}
+
 // Change storage in this tab to simulate another tab's clear before the storage event arrives.
 for (const kind of ['draft','draft-sender','contacts'] as const) {
   test('a delayed clear notification cannot restore account '+kind,async({page})=>{
@@ -63,7 +69,7 @@ for(const blocked of [false,true]) {
     await signIn(page, 'invoices/new');
     await setDetails(page,{client:'Independent studio'});
     await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.00000000-0000-4000-8000-000000000001'))).toContain('Independent studio');
-    await action(page,'Settings').click();
+    await openSettings(page);
     await page.getByRole('button',{name:/Data & storage/i}).click();
     await page.evaluate(blocked=>{
       const original=Storage.prototype.setItem;
@@ -117,7 +123,7 @@ test('export includes unsaved edits when quota is exhausted and rejects copies a
     };
   });
   await setDetails(page,{client:'Current name'});
-  await action(page,'Settings').click();
+  await openSettings(page);
   await page.getByRole('button',{name:/Data & storage/i}).click();
   const pending=page.waitForEvent('download');
   await action(page,'Export device data').click();
@@ -155,7 +161,7 @@ test('Android device export uses the file picker and rechecks account ownership 
   });
   await signIn(page, 'invoices/new');
   await setDetails(page,{client:'Customer record'});
-  await action(page,'Settings').click();
+  await openSettings(page);
   await page.getByRole('button',{name:/Data & storage/i}).click();
   await action(page,'Export device data').click();
   await expect(page.getByText('Export cancelled.')).toBeVisible();
