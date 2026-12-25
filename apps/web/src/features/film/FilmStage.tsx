@@ -1,55 +1,61 @@
+import {useLayoutEffect, useRef, type CSSProperties} from 'react';
 import {BrandMark} from '../../components/ui/BrandMark';
 import {DispatchMark} from '../../components/ui/DispatchMark';
+import {AppScreen} from './AppScreen';
 import {FOX} from './fox';
 import {Leaf, Tick} from './Leaf';
-import {ReminderPlan} from './ReminderPlan';
-import {EXAMPLE, PLAN, type SceneId} from './scenes';
+import {CAMERA, DESK, FLIGHT, HOME, PLANE, SHEET, thing, travel, view} from './routes';
+import {CUES, EXAMPLE} from './scenes';
+
+/** Scraps of paper in the dark. Standing still, they show how far and how fast the camera moves. Place, depth, turn. */
+const SCRAPS = [[-2, 6, -46, 20], [35, 2, -30, -35], [4, 26, -60, 60], [31, 30, -20, 12], [-6, 40, -34, -20], [22, 44, -52, 45], [39, 50, -38, 70],
+  [7, 54, 14, -50], [29, 60, 20, 25], [-3, 68, -48, 33], [37, 74, -26, -15], [2, 88, -36, 50], [26, 96, -58, -28], [40, 98, -44, 8], [-8, 104, -30, -65]] as const;
 
 /** The message bar, with the example typed one letter at a time. */
 function MessageBar() {
   return <div className="film-bar">
-    <span className="film-typed">{Array.from(EXAMPLE.message, (letter, at) => <span key={at} style={{animationDelay: `${600 + at * 38}ms`}}>{letter}</span>)}</span>
+    <span className="film-typed">{Array.from(EXAMPLE.message, (letter, at) => <span key={at} style={{animationDelay: `${(CUES.type + at * CUES.letter).toFixed(3)}s`}}>{letter}</span>)}</span>
     <span className="film-send"><DispatchMark mode="plane"/></span>
   </div>;
 }
 
-function FoxAndPlane() {
-  return <>
-    <img className="film-fox" src={FOX} width="640" height="640" alt="" decoding="sync"/>
-    <span className="film-plane-in"><BrandMark size={96}/></span>
-  </>;
-}
-
-/** What stands in front of or beside the sheet in each scene. The style scene needs nothing but the sheet. */
-function Props({scene}: {scene: SceneId}) {
-  switch (scene) {
-    case 'open': return <FoxAndPlane/>;
-    case 'write': return <MessageBar/>;
-    case 'plan': return <ReminderPlan/>;
-    case 'share': return <span className="film-pdf">PDF<Tick/></span>;
-    case 'style': return null;
-  }
-}
+/** Every cue as a time the stylesheet can use: `var(--send)`. */
+const TIMES = Object.fromEntries(Object.entries(CUES).map(([name, at]) => ['--' + name, `${at}s`])) as CSSProperties;
 
 /**
- * One continuous shot. The sheet never leaves the stage: the camera moves around it, it is written, restyled and
- * planned, and at the end it folds along its middle into the paper plane. What stood beside it in the scene before
- * (`from`) leaves while the camera moves on. Everything here is decoration, described by the scene's title and text,
- * and shows a made-up invoice.
+ * One world and one camera. The fox stands at its top, the desk with the sheet lies far below, and Vayad's plane leads
+ * the way down and back up. Nothing is ever cut. All of it is decoration, described by the scene's text, and shows a
+ * made-up invoice.
  */
-export function FilmStage({scene, from}: {scene: SceneId; from: SceneId}) {
-  const folds = scene === 'plan' || scene === 'share';
-  return <div className="film-set" aria-hidden="true" dir="ltr">
-    <div className="film-drift"><div className="film-camera">
-      {scene !== 'share' && <div className="film-sheet"><Leaf look="plain"/><Leaf look="calm"/><Leaf look="bold"/>
-        {scene === 'plan' && <span className="film-paid" style={{animationDelay: `${PLAN.money}s`}}><Tick/>Paid</span>}
-      </div>}
-      {/* Ready one scene early, so the change from one sheet to two halves can't be seen. */}
-      {folds && <div className="film-flight"><div className="film-fold">
-        <div className="fold-half"><Leaf look="bold"/></div>
-        <div className="fold-half"><Leaf look="bold"/></div>
-      </div></div>}
+export function FilmStage() {
+  const world = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null), flight = useRef<HTMLDivElement>(null);
+  const plane = useRef<HTMLSpanElement>(null), home = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const ways = [[world, CAMERA, view], [sheet, SHEET, thing], [flight, FLIGHT, thing], [plane, PLANE, thing], [home, HOME, thing]] as const;
+    const motions = ways.flatMap(([part, route, how]) => part.current ? [travel(part.current, route, how)] : []);
+    return () => { for (const motion of motions) motion.cancel(); };
+  }, []);
+  return <div className="film-set" data-clock aria-hidden="true" dir="ltr" style={TIMES}>
+    <div className="film-sway"><div className="film-world" ref={world}>
+      {SCRAPS.map(([x, y, z, turn], at) => <i key={at} className="film-scrap" style={{transform: `translate3d(${x}em, ${y}em, ${z}em) rotate(${turn}deg)`}}/>)}
+      <div className="film-hill">
+        <i className="film-floor"/>
+        <div className="film-hop"><div data-free><img className="film-fox" src={FOX} width="640" height="640" alt="" decoding="sync"/></div></div>
+      </div>
+      <span className="film-plane" ref={plane}><BrandMark size={96}/></span>
+      <div className="film-desk" style={{top: `${DESK}em`}}>
+        <div className="film-flight" ref={flight}><div className="film-rig" ref={sheet}>
+          <div className="film-sheet"><Leaf look="plain"/><Leaf look="calm"/><Leaf look="bold"/>
+            <span className="film-due">Not paid yet</span><span className="film-paid"><Tick/>Paid</span>
+          </div>
+          <div className="film-fold">
+            <div className="fold-half"><Leaf look="bold"/></div>
+            <div className="fold-half"><Leaf look="bold"/></div>
+          </div>
+        </div></div>
+        <div className="film-front"><MessageBar/><i className="film-spark"/><AppScreen/><span className="film-pdf">PDF<Tick/></span></div>
+      </div>
+      <span className="film-plane film-landed" ref={home}><BrandMark size={96}/></span>
     </div></div>
-    {[from, scene].filter((one, at, all) => all.indexOf(one) === at).map(one => <div key={one} className="film-props" data-of={one} data-gone={one !== scene || undefined}><Props scene={one}/></div>)}
   </div>;
 }

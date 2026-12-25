@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
-import {EXAMPLE, PLAN, PLAN_STOPS, SCENES} from '../src/features/film/scenes';
 import {parseRequest} from '../src/features/chat/proposal';
+import {CUES, EXAMPLE, LENGTH, MAP, MAP_BOXES, MAP_WIRES, SCENES, type Scene} from '../src/features/film/scenes';
 
 // The other suites switch the startup animation off. These start as a brand-new device.
 test.use({storageState: {cookies: [], origins: []}});
@@ -11,18 +11,45 @@ const PUBLIC = 'http://127.0.0.1:4174/';
 const film = (page: Page) => page.getByRole('region', {name: 'Introduction to Vayad'});
 const welcome = (page: Page) => page.getByRole('heading', {name: /Invoicing, minus the fuss/});
 const title = (page: Page, name: string) => film(page).getByRole('heading', {name});
-/** Hold the film still, so a slow test machine can't run past the scene being checked. */
-const hold = (page: Page) => page.getByRole('button', {name: 'Pause'}).click();
-const next = (page: Page) => page.getByRole('button', {name: 'Next'}).click();
-/** Stops every movement at one moment of the scene, so a test never depends on how fast the machine is. */
-const freeze = (page: Page, seconds: number) => film(page).evaluate((el, at) => {
-  for (const motion of el.getAnimations({subtree: true})) { motion.pause(); motion.currentTime = at * 1000; }
-}, seconds);
-
-test('a first visit plays the film once, and it ends on the welcome page by itself', async ({page}) => {
-  test.setTimeout(75_000);
+const button = (page: Page, name: string | RegExp) => film(page).getByRole('button', {name, exact: true});
+const mode = (page: Page, wanted: string) => expect(film(page)).toHaveAttribute('data-mode', wanted);
+const next = (page: Page) => button(page, 'Next').click();
+/** Opens the film and starts it without its sound. film-narration.spec.ts listens to it. */
+async function begin(page: Page) {
   await page.goto(PUBLIC);
-  for (const scene of SCENES) await expect(title(page, scene.title)).toBeVisible({timeout: 15_000});
+  await button(page, 'Without sound').click();
+  await mode(page, 'playing');
+}
+/**
+ * Holds the whole picture at one moment, so a test never depends on how fast the machine is. The list is taken once,
+ * like in timeline.ts: a browser no longer lists a movement that stands still outside its own time.
+ */
+async function freeze(page: Page, seconds: number) {
+  await film(page).evaluate((el, at) => {
+    const reel = el as HTMLElement & {motions?: Animation[]};
+    reel.motions ??= el.getAnimations({subtree: true}).filter(motion => {
+      const part = motion.effect instanceof KeyframeEffect ? motion.effect.target : null;
+      return part?.closest('[data-clock]') && !part.closest('[data-free]');
+    });
+    for (const motion of reel.motions) { motion.playbackRate = 0; motion.currentTime = at * 1000; }
+  }, seconds);
+}
+/** Where the film's own clock stands, from the bar that fills during the whole scene. */
+const clock = (page: Page) => film(page).evaluate(el => Number(el.querySelector('.film-world')?.getAnimations()[0]?.currentTime) / 1000);
+
+test('a first visit waits to be started, plays by itself to the welcome page, and never comes back', async ({page}) => {
+  test.setTimeout(60_000);
+  await page.goto(PUBLIC);
+  await expect(title(page, 'Welcome to Vayad')).toBeVisible();
+  await page.waitForTimeout(700);
+  await mode(page, 'waiting');
+  expect(await clock(page)).toBe(0);
+  await button(page, 'Without sound').click();
+  // The first change of scene and the end come by themselves. Next shortens what is between them.
+  await expect(title(page, SCENES[0].title)).toBeVisible();
+  await expect(title(page, SCENES[1].title)).toBeVisible({timeout: 15_000});
+  for (const scene of SCENES.slice(2)) { await next(page); await expect(title(page, scene.title)).toBeVisible(); await mode(page, 'playing'); }
+  await expect(button(page, 'Get started')).toBeVisible();
   await expect(welcome(page)).toBeVisible({timeout: 15_000});
   await expect(film(page)).toHaveCount(0);
   await page.reload();
@@ -35,9 +62,30 @@ test('the example in the film is what Vayad really makes from that message', () 
   expect([EXAMPLE.detail, EXAMPLE.total]).toEqual(['3 sessions × 4,500.00', '13,500.00']);
 });
 
+test('the map in the film is the map of the Automation page', async ({page}) => {
+  await page.addInitScript(() => { localStorage.setItem('vayad.film.seen', '1'); localStorage.setItem('vayad.preferences', JSON.stringify({intro: false})); });
+  await page.goto('/#automation');
+  const boxes = page.locator('[data-box]:not([data-box*="plus"]):not([data-box*="after"])');
+  await expect(boxes).toHaveCount(MAP_BOXES.length);
+  const real = await boxes.evaluateAll(all => all.map(box => {
+    const {left, top} = box.getBoundingClientRect();
+    return {words: (box as HTMLElement).innerText.split('\n').slice(0, 2), left, top};
+  }));
+  const words = MAP_BOXES.map(({label, note}) => note ? [label, note] : [label]);
+  // The third line of a real box is for screen readers and says which reminder it is.
+  expect(real.map(box => box.words.map(line => line.trim()).filter(line => !/reminder|attempt/.test(line)))).toEqual(words);
+  // And its boxes stand in the same rows and columns.
+  const rows = (tops: number[]) => tops.map(top => [...new Set(tops)].sort((a, b) => a - b).indexOf(top));
+  expect(rows(real.map(box => Math.round(box.top)))).toEqual(rows(MAP_BOXES.map(box => box.top)));
+  for (const [heading, badge] of [['Group Invoice Collection', 'Preview only']] as const) {
+    await expect(page.getByText(heading, {exact: true}).first()).toBeVisible();
+    await expect(page.getByText(badge, {exact: true}).first()).toBeVisible();
+  }
+});
+
 test('Skip goes straight to the welcome page and is remembered', async ({page}) => {
   await page.goto(PUBLIC);
-  await page.getByRole('button', {name: 'Skip'}).click();
+  await button(page, 'Skip').click();
   await expect(welcome(page)).toBeVisible();
   await expect(film(page)).toHaveCount(0);
   await expect(page.getByRole('button', {name: 'Sign in'})).toBeEnabled();
@@ -48,9 +96,9 @@ test('Skip goes straight to the welcome page and is remembered', async ({page}) 
 
 test('Next, the arrow keys, a tap and a swipe move between scenes, and Escape leaves', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
-  await page.goto(PUBLIC);
-  await hold(page);
-  await page.getByRole('button', {name: 'Next'}).click();
+  await begin(page);
+  await button(page, 'Pause').click();
+  await next(page);
   await expect(title(page, SCENES[1].title)).toBeVisible();
   await page.keyboard.press('ArrowRight');
   await expect(title(page, SCENES[2].title)).toBeVisible();
@@ -66,111 +114,142 @@ test('Next, the arrow keys, a tap and a swipe move between scenes, and Escape le
   await expect(welcome(page)).toBeVisible();
 });
 
-test('Pause holds the scene and Play carries on', async ({page}) => {
-  await page.goto(PUBLIC);
-  await hold(page);
-  await page.waitForTimeout(SCENES[0].seconds * 1000 + 800);
+test('a jump winds the same film, without a cut, and plays on from there', async ({page}) => {
+  await begin(page);
+  const seen = await film(page).evaluate(el => new Promise<number[]>(done => {
+    const world = el.querySelector('.film-world'), times: number[] = [];
+    [...el.querySelectorAll('button')].find(one => one.textContent === 'Next')?.click();
+    const step = () => {
+      times.push(Number(world?.getAnimations()[0]?.currentTime) / 1000);
+      if (times.at(-1)! < 7.2 && times.length < 400) requestAnimationFrame(step); else done(times);
+    };
+    requestAnimationFrame(step);
+  }));
+  // It passes through the time between, forwards only, and arrives where the second scene begins.
+  expect(seen.filter(time => time > 1 && time < 6.5).length).toBeGreaterThan(1);
+  expect(seen).toEqual([...seen].sort((a, b) => a - b));
+  await mode(page, 'playing');
+  expect(await clock(page)).toBeLessThan(SCENES[2].start);
+  await page.keyboard.press('ArrowLeft');
   await expect(title(page, SCENES[0].title)).toBeVisible();
-  await page.getByRole('button', {name: 'Play'}).click();
-  await expect(title(page, SCENES[1].title)).toBeVisible({timeout: 10_000});
 });
 
-test('someone who steps through a paused film sees each scene finished', async ({page}) => {
-  await page.goto(PUBLIC);
-  await hold(page);
+test('Pause holds the moment and Play carries on from it', async ({page}) => {
+  await begin(page);
+  await expect.poll(() => clock(page)).toBeGreaterThan(.8);
+  await button(page, 'Pause').click();
+  const held = await clock(page);
+  await page.waitForTimeout(900);
+  expect(await clock(page)).toBe(held);
+  await button(page, 'Play').click();
+  await expect.poll(() => clock(page)).toBeGreaterThan(held + .3);
+  expect(await clock(page)).toBeLessThan(held + 5);
+});
+
+test('someone who steps through a held film sees each scene finished', async ({page}) => {
+  await begin(page);
+  await button(page, 'Pause').click();
   for (const scene of SCENES.slice(1)) {
     await next(page);
+    await mode(page, 'still');
     await expect(title(page, scene.title)).toHaveCSS('opacity', '1');
-    // The outermost parts of the scene, and everything they contain, are really there.
-    const faded = () => film(page).evaluate(el => el.getAnimations({subtree: true}).filter(motion => motion.playState === 'paused').length);
-    expect(await faded(), scene.id).toBe(0);
+    expect(await clock(page), scene.id).toBeCloseTo(scene.still, 2);
   }
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('.plan-paid')).toHaveCSS('clip-path', 'none');
   // Play starts the scene that is on from its beginning.
-  await page.getByRole('button', {name: 'Play'}).click();
-  await expect(page.locator('.plan-paid')).not.toHaveCSS('clip-path', 'none');
-  await expect(title(page, SCENES[4].title)).toBeVisible({timeout: 15_000});
+  await button(page, 'Play').click();
+  await mode(page, 'playing');
+  const plan = SCENES[3];
+  expect(await clock(page)).toBeGreaterThanOrEqual(plan.start);
+  expect(await clock(page)).toBeLessThan(plan.start + 4);
 });
 
-test('the light stands still at each circle until the circle has filled', async ({page}) => {
-  const runs = PLAN_STOPS.flatMap(({id, run}) => run ? [{id, leaves: run[0], arrives: run[1]}] : []);
-  expect(runs.map(({id}) => id)).toEqual(['before', 'due', 'paid']);
-  for (const [at, {leaves, arrives}] of runs.entries()) {
-    expect(arrives).toBeGreaterThan(leaves);
-    expect(leaves).toBeGreaterThanOrEqual(at === 0 ? PLAN.preview : (runs[at - 1]?.arrives ?? 0) + PLAN.fill + .2);
+test('the times fit together: words never overlap, and the light waits at every circle', () => {
+  const said = SCENES.flatMap(scene => scene.said);
+  for (const [at, one] of said.entries()) {
+    expect(one.until, one.text).toBeGreaterThan(one.at);
+    const after = said[at + 1];
+    if (after) expect(after.at, after.text).toBeGreaterThanOrEqual(one.until);
   }
+  for (const [at, scene] of SCENES.entries()) {
+    const end: number = SCENES[at + 1]?.start ?? LENGTH;
+    expect(scene.still).toBeGreaterThan(scene.start);
+    expect(scene.still).toBeLessThan(end);
+    // Scenes change on a bar of the music.
+    expect(Math.abs(scene.start / 2.4 - Math.round(scene.start / 2.4))).toBeLessThan(.001);
+  }
+  // The light arrives at the moment a row's circles are touched, and leaves when they are full and the icons ring.
+  const runs = MAP_WIRES.flatMap(({run}) => run).sort((a, b) => a.from - b.from);
+  const hits = [...new Set(MAP_BOXES.flatMap(({hit}) => hit === undefined ? [] : [hit]))].sort((a, b) => a - b);
+  expect(hits).toHaveLength(5);
+  for (const hit of hits) {
+    expect(runs.some(({to}) => to === hit), 'the light arrives at ' + hit).toBe(true);
+    const leaves = runs.find(({from}) => from >= hit)?.from;
+    if (leaves !== undefined) expect(leaves).toBeGreaterThanOrEqual(hit + MAP.fill);
+  }
+  for (const box of MAP_BOXES) if (box.hit !== undefined) expect(box.hit).toBeGreaterThan(box.shows + .5);
+});
+
+test('the light stands still at each circle until the circle has filled, and then the icon rings', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
-  await page.goto(PUBLIC);
-  await hold(page);
-  for (let at = 0; at < 3; at++) await next(page);
-  await page.getByRole('button', {name: 'Play'}).click();
-  const look = () => page.locator('.film-plan').evaluate(plan => Object.fromEntries([...plan.querySelectorAll<HTMLElement>('.plan-stop:has(.plan-fill)')].map(stop => {
-    const box = (part: string) => stop.querySelector(part)!.getBoundingClientRect();
-    const light = box('.plan-light'), ring = box('.plan-ring');
-    const filled = Number.parseFloat(/circle\((\d+(?:\.\d+)?)%/.exec(getComputedStyle(stop.querySelector('.plan-fill')!).clipPath)?.[1] ?? '102');
-    return [stop.dataset.stop, {gap: ring.top - light.bottom, size: ring.height, filled, text: Number(getComputedStyle(stop.querySelector('b')!).opacity)}];
-  })));
-  for (const {id, leaves, arrives} of runs) {
-    await freeze(page, leaves + .1);
-    const before = (await look())[id]!;
-    expect(before.gap, id + ' is still on its way').toBeGreaterThan(before.size / 2);
-    expect(before).toMatchObject({filled: 0, text: .5});
-    await freeze(page, arrives);
-    const touch = (await look())[id]!;
-    expect(Math.abs(touch.gap), id + ' touches the circle').toBeLessThan(3);
-    expect(touch.filled).toBe(0);
-    await freeze(page, arrives + PLAN.fill / 2);
-    const filling = (await look())[id]!;
-    expect(filling.filled).toBeGreaterThan(20);
-    expect(filling.filled).toBeLessThan(90);
-    await freeze(page, arrives + PLAN.fill + .2);
-    expect((await look())[id], id + ' is full').toMatchObject({filled: 102, text: 1});
+  await begin(page);
+  await button(page, 'Pause').click();
+  const look = (icon: string) => page.locator(`.map-box[data-box='${icon}']`).evaluate(box => {
+    const filled = (part: string) => Number.parseFloat(/circle\((\d+(?:\.\d+)?)%/.exec(getComputedStyle(box.querySelector(part)!).clipPath)?.[1] ?? '-1');
+    const lit = box.querySelector('.map-lit'), icon = [...box.querySelectorAll('.map-icon > span')].at(-1)!;
+    const {a, b} = new DOMMatrix(getComputedStyle(icon).transform);
+    return {top: box.getBoundingClientRect().top, filled: filled(lit ? '.map-lit' : box.querySelector('.map-wash') ? '.map-wash' : '.map-fill'), turned: Math.round(Math.atan2(b, a) * 180 / Math.PI)};
+  });
+  /** The lowest point of the lights that can be seen. */
+  const light = () => page.locator('.map-run em').evaluateAll(all => Math.max(...all.filter(one => one.checkVisibility({opacityProperty: true})).map(one => one.getBoundingClientRect()).map(box => (box.top + box.bottom) / 2)));
+  for (const {icon, hit} of MAP_BOXES) {
+    if (hit === undefined) continue;
+    const full = icon === 'check' ? 80 : icon === 'paid' || icon === 'mail' ? 130 : 102;
+    await freeze(page, hit - .3);
+    const before = await look(icon);
+    expect(before.filled, icon + ' is empty until the light is there').toBe(0);
+    expect(before.top - await light(), icon + ': the light is on its way').toBeGreaterThan(3);
+    await freeze(page, hit);
+    expect(Math.abs((await look(icon)).top - await light()), icon + ' is touched').toBeLessThan(3);
+    await freeze(page, hit + MAP.fill / 2);
+    const filling = (await look(icon)).filled;
+    expect(filling, icon).toBeGreaterThan(5);
+    expect(filling, icon).toBeLessThan(full - 5);
+    if (icon === 'check') continue;
+    await freeze(page, hit + MAP.ring + .117);
+    expect((await look(icon)).turned, icon + ' rings').toBe(17);
+    await freeze(page, hit + MAP.ring + .95);
+    expect(await look(icon), icon + ' is full and at rest').toMatchObject({filled: icon === 'paid' || icon === 'mail' ? full : expect.any(Number), turned: 0});
   }
-  // The money came before the last step, so nothing is planned after it.
-  await freeze(page, SCENES[3].seconds);
-  const after = page.locator('[data-stop=after]');
-  await expect(after.locator('.plan-cancelled')).toHaveCSS('opacity', '1');
-  await expect(after.locator('small > span').first()).toHaveCSS('opacity', '0');
 });
 
-test('each bell rings once its circle is full, and comes to rest before the light is far', async ({page}) => {
-  await page.goto(PUBLIC);
-  await hold(page);
-  for (let at = 0; at < 3; at++) await next(page);
-  await page.getByRole('button', {name: 'Play'}).click();
-  const swings = () => page.locator('.plan-icon .soft-icon').evaluateAll(bells => bells.map(bell => {
-    const {a, b} = new DOMMatrix(getComputedStyle(bell).transform);
-    return Math.round(Math.atan2(b, a) * 180 / Math.PI);
+test('a payment ends the reminders', async ({page}) => {
+  await begin(page);
+  await button(page, 'Pause').click();
+  const seen = (icon: string, part: string) => page.locator(`.map-box[data-box='${icon}'] ${part}`).first().evaluate(el => Number(getComputedStyle(el).opacity));
+  await freeze(page, CUES.money + .05);
+  await expect(page.locator('.film-paid')).toHaveCSS('opacity', '1');
+  expect(await seen('before', '.map-face')).toBe(1);
+  await freeze(page, CUES.far);
+  expect(await seen('mail', '.map-lit')).toBe(0);
+  for (const icon of ['before', 'due', 'overdue', 'mail']) expect(await seen(icon, '.map-face'), icon).toBeLessThan(.5);
+  for (const icon of ['person', 'paid']) expect(await seen(icon, '.map-face'), icon).toBe(1);
+});
+
+test('the film only moves what a phone can move at full speed, and stays flat', async ({page}) => {
+  await begin(page);
+  const found = await film(page).evaluate(el => ({
+    moved: [...new Set(el.getAnimations({subtree: true}).flatMap(motion => motion.effect instanceof KeyframeEffect ? motion.effect.getKeyframes() : []).flatMap(Object.keys))]
+      .filter(key => !['offset', 'computedOffset', 'easing', 'composite', 'transform', 'translate', 'scale', 'rotate', 'opacity', 'clipPath'].includes(key)),
+    drawn: [...new Set([el, ...el.querySelectorAll('*')].flatMap(part => {
+      const {backgroundImage, boxShadow, filter} = getComputedStyle(part);
+      const soft = /(\d+(?:\.\d+)?)px \d+(?:\.\d+)?px(?: inset)?$/.exec(boxShadow)?.[1] ?? '0';
+      // Vayad's own plane has a second, sharp colour behind it. The map has the dots and the soft edge it has in the app.
+      const own = part.closest('.dispatch-art, .app-map');
+      return !own && (backgroundImage !== 'none' || Number(soft) > 0 || filter !== 'none') ? [part.className] : [];
+    }))],
   }));
-  // The payment has a tick instead. Time only goes forward here: a browser forgets a movement that is over.
-  const bells = PLAN_STOPS.filter(({id, run}) => run && id !== 'paid');
-  expect(bells).toHaveLength(2);
-  for (const [bell, {run}] of bells.entries()) {
-    const turned: number[] = [];
-    for (const later of [0, .13, .32, 1.02]) { await freeze(page, run![1] + PLAN.ring + later); turned.push((await swings())[bell]!); }
-    expect(turned, 'bell ' + bell).toEqual([0, 17, -14, 0]);
-  }
-});
-
-test('the stage is flat and only moves what a phone can move at full speed', async ({page}) => {
-  await page.goto(PUBLIC);
-  for (const [index, scene] of SCENES.entries()) {
-    await expect(title(page, scene.title)).toBeVisible();
-    const found = await film(page).evaluate(el => ({
-      moved: [...new Set(el.getAnimations({subtree: true}).flatMap(motion => motion.effect instanceof KeyframeEffect ? motion.effect.getKeyframes() : []).flatMap(Object.keys))]
-        .filter(key => !['offset', 'computedOffset', 'easing', 'composite', 'transform', 'translate', 'scale', 'rotate', 'opacity', 'clipPath'].includes(key)),
-      drawn: [el, ...el.querySelectorAll('*')].flatMap(part => {
-        const {backgroundImage, boxShadow, filter} = getComputedStyle(part);
-        const soft = /(\d+(?:\.\d+)?)px \d+(?:\.\d+)?px(?: inset)?$/.exec(boxShadow)?.[1] ?? '0';
-        // Vayad's own plane has a second, sharp colour behind it. Nothing else has a filter.
-        const plane = part.classList.contains('dispatch-art');
-        return backgroundImage !== 'none' || Number(soft) > 0 || filter !== 'none' && !plane ? [part.className] : [];
-      }),
-    }));
-    expect(found, scene.id).toEqual({moved: [], drawn: []});
-    if (index < SCENES.length - 1) await next(page);
-  }
+  expect(found).toEqual({moved: [], drawn: []});
 });
 
 test('the page and the phone\'s status bar are black for as long as the film is on', async ({page}) => {
@@ -180,29 +259,34 @@ test('the page and the phone\'s status bar are black for as long as the film is 
     bar: [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(tag => tag.content),
     page: [document.documentElement, document.body].map(part => getComputedStyle(part).backgroundColor),
   }));
-  await expect(title(page, SCENES[0].title)).toBeVisible();
+  await expect(title(page, 'Welcome to Vayad')).toBeVisible();
   expect(await colours()).toEqual({bar: ['#000000', '#000000'], page: ['rgb(0, 0, 0)', 'rgb(0, 0, 0)']});
   await page.getByRole('button', {name: 'Skip'}).click();
   await expect(film(page)).toHaveCount(0);
   expect(await colours()).toEqual({bar: ['#f4f4f4', '#000000'], page: ['rgb(244, 244, 244)', 'rgb(244, 244, 244)']});
 });
 
-test('reduced motion shows still scenes that only move when asked', async ({page}) => {
+test('with reduced motion the film is a row of still pictures that only change when asked', async ({page}) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto(PUBLIC);
   await expect(title(page, SCENES[0].title)).toBeVisible();
-  await expect(page.getByRole('button', {name: 'Pause'})).toBeHidden();
-  const moving = () => film(page).evaluate(el => el.getAnimations({subtree: true}).flatMap(a => a.effect instanceof KeyframeEffect ? a.effect.getKeyframes() : [])
-    .flatMap(Object.keys).filter(key => ['transform', 'clipPath', 'translate', 'scale', 'rotate'].includes(key)));
-  expect(await moving()).toEqual([]);
-  await page.waitForTimeout(SCENES[0].seconds * 1000 + 500);
-  await expect(title(page, SCENES[0].title)).toBeVisible();
+  await expect(button(page, 'Pause')).toHaveCount(0);
+  await expect(button(page, 'Play')).toHaveCount(0);
+  // Every movement stands at one moment, also the ones that live by themselves.
+  const moving = () => film(page).evaluate(el => el.getAnimations({subtree: true}).filter(motion => motion.playState === 'running' && motion.playbackRate !== 0).length);
+  expect(await moving()).toBe(0);
+  await page.waitForTimeout(1500);
+  expect(await clock(page)).toBeCloseTo(SCENES[0].still, 2);
   for (const scene of SCENES.slice(1)) {
-    await page.getByRole('button', {name: 'Next'}).click();
-    expect(await moving()).toEqual([]);
+    await next(page);
     await expect(title(page, scene.title)).toBeVisible();
+    expect(await moving()).toBe(0);
+    expect(await clock(page)).toBeCloseTo(scene.still, 2);
   }
-  await page.getByRole('button', {name: 'Get started'}).click();
+  await button(page, 'Previous scene').click();
+  await expect(title(page, SCENES[3].title)).toBeVisible();
+  await next(page);
+  await button(page, 'Get started').click();
   await expect(welcome(page)).toBeVisible();
 });
 
@@ -216,7 +300,7 @@ test('the film opens with its fox, and a fox that never comes doesn\'t hold it u
   await slow.addInitScript(() => localStorage.removeItem('vayad.film.seen'));
   await slow.route('**/fox/welcome.webp', () => undefined);
   await slow.goto(PUBLIC, {waitUntil: 'commit'});
-  await expect(title(slow, SCENES[0].title)).toBeVisible();
+  await expect(title(slow, 'Welcome to Vayad')).toBeVisible();
 });
 
 test('a sign-in link, a switched-off startup animation or a failed download never waits for the film', async ({page, context}) => {
@@ -237,11 +321,11 @@ test('a sign-in link, a switched-off startup animation or a failed download neve
 });
 
 test('the pause and play icons are solid, not outlines', async ({page}) => {
-  await page.goto(PUBLIC);
-  const solid = (name: string) => page.getByRole('button', {name}).locator('svg').evaluate(svg =>
+  await begin(page);
+  const solid = (name: string) => button(page, name).locator('svg').evaluate(svg =>
     [...svg.querySelectorAll('rect, path')].map(shape => getComputedStyle(shape)).every(look => look.fill !== 'none' && look.stroke === 'none'));
   expect(await solid('Pause')).toBe(true);
-  await hold(page);
+  await button(page, 'Pause').click();
   expect(await solid('Play')).toBe(true);
 });
 
@@ -263,7 +347,7 @@ for (const [plan, premium] of [['free', false], ['paid', true]] as const) {
     await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
     await page.getByLabel('Sign-in code').fill('123456');
     const setup = page.getByRole('button', {name: 'Continue', exact: true});
-    await expect(title(page, SCENES[0].title)).toBeVisible({timeout: 15_000});
+    await expect(title(page, 'Welcome to Vayad')).toBeVisible({timeout: 15_000});
     await expect(setup).toHaveCount(0);
     await page.getByRole('button', {name: 'Skip'}).click();
     await expect(setup).toBeVisible();
@@ -271,49 +355,75 @@ for (const [plan, premium] of [['free', false], ['paid', true]] as const) {
   });
 }
 
+/** Whether the words, the picture and the buttons all have their own place on the screen. */
+const layout = (page: Page, shown: string) => film(page).evaluate(async (el, shown) => {
+  await document.fonts.ready;
+  const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
+  const parts = ['.film-copy', '.film-view', '.film-skip', '.film-next'].map(box);
+  const [copy, view, , go] = parts as [DOMRect, DOMRect, DOMRect, DOMRect];
+  const words = [...el.querySelectorAll('.film[data-mode="still"] .film-text > *, .film-spoken > p')].filter(part => part.checkVisibility({opacityProperty: true, visibilityProperty: true})).map(part => part.getBoundingClientRect()).filter(one => one.width > 2);
+  return {
+    inside: [...parts, ...words].every(r => r.left >= 0 && r.top >= 0 && r.right <= innerWidth + .5 && r.bottom <= innerHeight + .5),
+    apart: Math.max(copy.bottom, ...words.map(r => r.bottom)) <= go.top + .5 && (copy.right <= view.left + .5 || view.bottom <= copy.top + .5),
+    // The picture may lean out of its frame, but nothing in it is cut off or lies over the words.
+    whole: [...el.querySelectorAll(shown)].flatMap(part => {
+      const r = part.getBoundingClientRect(), top = Math.min(copy.top, ...words.map(one => one.top));
+      return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && (r.bottom <= top + 1 || r.left >= copy.right - 1) ? [] : [`${part.className} ${[r.left, r.top, r.right, r.bottom].map(Math.round).join(' ')}, words from ${Math.round(top)}`];
+    }),
+    sideways: (() => { el.scrollLeft = 99; return el.scrollLeft; })(),
+    small: [...el.querySelectorAll('button')].filter(b => b.checkVisibility() && b.getBoundingClientRect().width > 2 && b.getBoundingClientRect().height < 44).length,
+    stage: Math.round(view.height),
+  };
+}, shown);
+/** What the picture shows when it is at a place, not on its way: the app at a distance, the map close, and what comes after. */
+const PLACES = [[2, '.film-fox'], [5.6, '.film-fox'], [9.4, '.film-sheet, .film-bar'], [13.5, '.film-sheet'], [18, '.film-sheet'], [24.7, '.app-page'], [27.4, '.app-map'], [29.4, '.app-map'],
+  [33.9, '.app-map'], [36, '.app-map'], [37.6, '.app-page'], [39.4, '.film-sheet, .film-pdf'], [44.6, '.film-fox']] as const;
+const STILLS = ['.film-fox', '.film-sheet', '.film-sheet', '.app-map', '.film-fox'] as const;
+
 for (const [width, height, size] of [[320, 568, 'larger'], [390, 844, 'default'], [568, 320, 'default'], [834, 1194, 'default'], [1440, 900, 'default']] as const) {
-  test(`every scene fits ${width}×${height} with ${size} text`, async ({page}) => {
-    await page.emulateMedia({reducedMotion: 'reduce'});
+  test(`every scene fits ${width}×${height} with ${size} text`, async ({page, context}) => {
     await page.setViewportSize({width, height});
-    await page.addInitScript(textSize => localStorage.setItem('vayad.preferences', JSON.stringify({textSize})), size);
-    await page.goto(PUBLIC);
+    await context.addInitScript(textSize => localStorage.setItem('vayad.preferences', JSON.stringify({textSize})), size);
+    await begin(page);
+    await button(page, 'Pause').click();
     const stages = new Set<number>();
+    for (const [time, shown] of PLACES) {
+      await freeze(page, time);
+      const found = await layout(page, shown);
+      expect(found, `${time} s`).toMatchObject({inside: true, apart: true, whole: [], sideways: 0, small: 0});
+      expect(found.stage, `${time} s`).toBeGreaterThan(120);
+      stages.add(found.stage);
+    }
+    const still = await context.newPage();
+    await still.emulateMedia({reducedMotion: 'reduce'});
+    await still.setViewportSize({width, height});
+    await still.addInitScript(() => localStorage.removeItem('vayad.film.seen'));
+    await still.goto(PUBLIC);
     for (const [index, scene] of SCENES.entries()) {
-      await expect(title(page, scene.title)).toBeVisible();
-      const layout = await film(page).evaluate(async el => {
-        await document.fonts.ready;
-        const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
-        const parts = ['.film-copy', '.film-view', '.film-skip', '.film-next'].map(box);
-        const [copy, view, , next] = parts as [DOMRect, DOMRect, DOMRect, DOMRect];
-        return {
-          inside: parts.every(r => r.left >= 0 && r.top >= 0 && r.right <= innerWidth + .5 && r.bottom <= innerHeight + .5),
-          apart: copy.bottom <= next.top + .5 && (copy.right <= view.left + .5 || view.bottom <= copy.top + .5),
-          // The picture may lean out of its frame, but nothing in it is cut off or lies over the words.
-          whole: [...el.querySelectorAll('.film-fox, .leaf, .film-bar, .plan-stop p, .film-pdf')].filter(part => part.checkVisibility({opacityProperty: true})).map(part => part.getBoundingClientRect())
-            .every(r => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && (r.bottom <= copy.top + 1 || r.left >= copy.right - 1)),
-          sideways: (() => { el.scrollLeft = 99; return el.scrollLeft; })(), targets: [...el.querySelectorAll('button')].filter(b => b.checkVisibility()).every(b => b.getBoundingClientRect().height >= 44),
-          stage: view.height,
-        };
-      });
-      expect(layout, scene.id).toMatchObject({inside: true, apart: true, whole: true, sideways: 0, targets: true});
-      expect(layout.stage, scene.id).toBeGreaterThan(120);
-      stages.add(Math.round(layout.stage));
-      if (index < SCENES.length - 1) await page.getByRole('button', {name: 'Next'}).click();
+      await expect(title(still, scene.title)).toBeVisible();
+      expect(await layout(still, STILLS[index]!), scene.id).toMatchObject({inside: true, apart: true, whole: [], sideways: 0, small: 0});
+      if (index < SCENES.length - 1) await next(still);
     }
     expect([...stages], 'the picture keeps its size from scene to scene').toHaveLength(1);
   });
 }
 
 test('the film has no accessibility violations and can be watched again from Settings', async ({page}) => {
-  await page.emulateMedia({reducedMotion: 'reduce'});
+  const check = async (what: string) => expect((await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations, what).toEqual([]);
   await page.goto('/#settings/motion');
   const again = page.getByRole('button', {name: 'Watch the introduction'});
   await again.click();
-  for (const scene of SCENES) {
+  await expect(title(page, 'Welcome to Vayad')).toBeVisible();
+  await page.waitForTimeout(1200);
+  await check('start');
+  await button(page, 'Without sound').click();
+  await button(page, 'Pause').click();
+  for (const scene of SCENES.slice(1) as Scene[]) {
+    await next(page);
     await expect(title(page, scene.title)).toBeVisible();
-    expect((await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
-    await page.getByRole('button', {name: /Next|Get started/}).click();
+    await check(scene.id);
   }
+  await button(page, 'Get started').click();
   await expect(film(page)).toHaveCount(0);
   await expect(again).toBeFocused();
 });

@@ -28,7 +28,7 @@
 .leaf-bold { border-radius: .58em; }
 .leaf-bold .leaf-head { background: #111; color: var(--lemon); padding-block: 2.1em; }
 .leaf-bold .leaf-total { background: var(--lemon); }
-/* Later looks lie on top of earlier ones. Before the third scene only the first can be seen. */
-.film:is([data-scene='open'], [data-scene='write']) :is(.leaf-calm, .leaf-bold) { opacity: 0; }
-/* The dark look covers the others by now. Their white would shine through at its round corners. */
-.film[data-scene='plan'] .film-sheet :is(.leaf-plain, .leaf-calm) { visibility: hidden; }
+/* Checked: a marker drawn under the total. */
+.leaf .leaf-total > b { position: relative; }
+.leaf-marker { position: absolute; z-index: -1; left: -.3em; right: -.3em; bottom: -.02em; height: .62em; border-radius: .16em; background: var(--lemon); }
+.leaf-total > b:has(.leaf-marker) { isolation: isolate; }

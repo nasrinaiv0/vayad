@@ -1,0 +1,166 @@
+/* The Automation page inside the film. One em of .app-lens is ten of the app's points at the size of the close picture,
+   where the card fills the stage. Words have their own size inside a box, so a box is always measured in that em.
+   The light stands still at the circle in a box, fills it from the point it touches, the icon rings, and it leaves. */
+.film-app { position: absolute; left: 3em; top: .25em; width: 30em; height: 41.5em; }
+.app-lens {
+  --ink: #0a0a0a; --quiet: #3a3a3a; --olive: #5f5900; --green: #11672f; --amber: #765300; --blue: #2356b5; --wire: #929292;
+  position: absolute; left: 0; top: 0; width: 36.1em; height: 49.9em; font-size: .8313em; color: var(--ink); font-variant-numeric: tabular-nums; transform-origin: 50% 50%;
+}
+.app-lens :is(p, small, b) { margin: 0; white-space: nowrap; }
+.app-lens .icon, .app-lens svg { display: block; flex: none; }
+
+/* ---- The page around the map ---- */
+.app-page { position: absolute; left: -1.6em; top: -13.6em; width: 39.3em; height: 79.4em; border-radius: 4.4em; background: #f3f3f3; }
+.app-page > * { position: absolute; }
+.app-face { left: 1.6em; top: 1.4em; width: 4.4em; height: 4.4em; border-radius: 50%; background: var(--lemon); }
+.app-face img { position: absolute; left: -.2em; top: -.1em; width: 4.8em; height: 4.8em; clip-path: inset(-1em 0 .32em round 0 0 2.3em 2.3em); }
+.app-hello { left: 6.9em; top: 1.75em; display: grid; line-height: 1.15; }
+.app-hello small { font-size: 1.3em; font-weight: 560; color: #616161; }
+.app-hello b { font-size: 1.9em; font-weight: 780; letter-spacing: -.032em; }
+.app-tools { right: 1.6em; top: 1.4em; display: flex; align-items: center; justify-content: space-around; width: 14.4em; height: 4.4em; border-radius: 2.2em; background: #fff; }
+.app-tools svg { width: 2.4em; height: 2.4em; }
+.app-title { left: .632em; top: 3.12em; font-size: 2.53em; font-weight: 645; letter-spacing: -.02em; line-height: 1.2; }
+.app-links { right: 1.6em; top: 8.55em; display: flex; align-items: center; gap: .6em; color: var(--quiet); }
+.app-links svg { width: 1.7em; height: 1.7em; }
+.app-links span { font-size: 1.25em; font-weight: 520; }
+.app-links span + svg { margin-left: .7em; }
+.app-ask { left: 1.2em; right: 1.2em; top: 65.6em; display: flex; align-items: center; height: 4.8em; border-radius: 2.4em; background: #fff; color: #616161; }
+.app-ask > span { display: grid; place-items: center; width: 4em; height: 4em; margin: 0 1em 0 .4em; border-radius: 50%; background: #ebebeb; color: var(--ink); }
+.app-ask svg { width: 2.2em; height: 2.2em; }
+.app-dock { left: 1.2em; right: 1.2em; top: 71.6em; display: flex; align-items: center; justify-content: space-around; height: 5.6em; color: #616161; }
+.app-dock svg { position: relative; width: 2.6em; height: 2.6em; }
+.app-dock svg:nth-of-type(4) { color: #1c1a03; }
+.app-dock i { position: absolute; left: 22.59em; top: .8em; width: 6.49em; height: 4em; border-radius: 2em; background: #f2ea4ecc; }
+
+/* ---- The map ---- */
+.app-map { position: absolute; inset: 0; border-radius: 2.2em; background: #ebebeb radial-gradient(circle, rgb(0 0 0 / .17) .078em, transparent .1em) -.1em -.1em / 1.6em 1.6em; }
+.map-title { position: absolute; left: .8em; top: .92em; font-size: 1.37em; font-weight: 700; letter-spacing: -.01em; line-height: 1.34; }
+.map-badge { position: absolute; right: 1.15em; top: 1.13em; display: grid; place-items: center; width: 7.2em; height: 1.88em; border-radius: 1em; background: var(--lemon); color: #1c1a03; font-size: 1em; font-weight: 550; }
+.map-foot { position: absolute; left: 50%; top: 46.4em; display: flex; align-items: center; gap: .5em; height: 2.5em; padding: 0 1.2em 0 1em; border-radius: 1.3em; background: #fff; color: var(--quiet); translate: -50% 0; }
+.map-foot span { font-size: 1.03em; }
+.map-foot svg { width: 1.4em; height: 1.4em; color: var(--green); }
+
+.map-box { position: absolute; left: calc(var(--x) * .1em); top: calc(var(--y) * .1em); box-sizing: border-box; width: calc(var(--w) * .1em); height: calc(var(--h) * .1em); border-radius: 1.6em; background: #fff; box-shadow: 0 .2em .4em rgb(0 0 0 / .07); }
+.map-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; text-align: center; border-radius: inherit; isolation: isolate; }
+.map-icon { position: relative; display: grid; place-items: center; width: calc(var(--circle) * .2em); height: calc(var(--circle) * .2em); margin: .36em 0 .02em; color: var(--olive); }
+.map-icon > span { position: relative; z-index: 1; }
+.map-icon svg { width: 2em; height: 2em; }
+.map-fill { position: absolute; inset: 0; border-radius: 50%; background: var(--lemon); }
+.map-icon .map-waves { position: absolute; left: calc(50% - 2.4em); top: calc(50% - 2.4em); width: 4.8em; height: 4.8em; opacity: 0; }
+.map-face b { font-size: 1.08em; font-weight: 700; line-height: 1.43; }
+.map-face small { font-size: 1.03em; font-weight: 520; line-height: 1.63; color: var(--quiet); }
+[data-box='before'] .map-icon { color: var(--blue); }
+[data-box='overdue'] .map-icon { color: var(--amber); }
+[data-box='person'] .map-icon, [data-box='group'] .map-icon, [data-box='all'] .map-icon { margin: .64em 0 -.16em; }
+:is([data-box='folder'], [data-box='check']) .map-face { flex-direction: row; justify-content: center; }
+:is([data-box='folder'], [data-box='check']) .map-icon { margin: 0 .35em 0 -.5em; }
+:is([data-box='folder'], [data-box='check']) .map-face b { font-size: 1.17em; font-weight: 680; }
+[data-box='folder'] .map-icon svg { width: 2.5em; height: 2.5em; }
+
+/* The three outcomes. The one that applies is drawn over the other, so it can spread from its circle. */
+[data-row='outcome'] {
+  & .map-icon { width: 3.2em; height: 3.2em; margin: 1em 0 .5em; border-radius: 50%; }
+  & .map-icon svg:not(.map-waves) { width: 1.9em; height: 1.9em; }
+  & small { margin-top: .32em; padding: 0 .85em; border-radius: 1em; background: #ebebeb; font-size: .98em; font-weight: 600; line-height: 1.88; }
+}
+[data-box='paid'] { --tone: var(--green); }
+[data-box='review'] { --tone: var(--amber); }
+[data-box='mail'] { --tone: var(--olive); }
+[data-row='outcome'] .map-icon { background: color-mix(in srgb, var(--tone) 12%, #fff); color: var(--tone); }
+.map-lit { background: #fff; box-shadow: inset 0 0 0 .15em var(--tone); }
+.map-lit .map-icon { background: var(--tone); color: #fff; }
+.map-lit .map-waves { color: var(--tone); }
+[data-row='outcome'] .map-lit small { background: var(--tone); color: #fff; }
+/* The check has no circle in the middle, so its box fills. */
+.map-wash { position: absolute; inset: 0; border-radius: inherit; background: var(--lemon); }
+[data-box='check'] .map-fill, [data-box='check'] .map-waves { display: none; }
+
+/* ---- Lines and light ---- */
+.map-wire { position: absolute; left: 18.05em; top: calc(var(--y) * .1em); height: calc(var(--h) * .1em); color: var(--wire); }
+.map-wire span { position: absolute; left: 0; top: 0; height: 100%; }
+.map-wire svg { position: absolute; left: calc(var(--reach) * -.1em); top: 0; width: calc(var(--reach) * .1em); height: 100%; overflow: visible; }
+.map-wire .map-right { transform-origin: 100% 50%; scale: -1 1; }
+.map-wire i { position: absolute; left: -.06em; top: 0; width: .12em; height: 100%; background: currentColor; transform-origin: 50% 0; }
+.map-run { color: var(--olive); }
+.map-run svg { stroke-width: 2.4; }
+.map-run i { left: -.12em; width: .24em; }
+.map-wire em { position: absolute; left: -.6em; top: -.6em; box-sizing: border-box; width: 1.2em; height: 1.2em; border: .2em solid var(--olive); border-radius: 50%; background: var(--lemon); }
+
+.map-plus { position: absolute; left: calc(var(--x) * .1em - 1.2em); top: 8.66em; display: grid; place-items: center; width: 2.4em; height: 2.4em; border-radius: 50%; background: #fff; color: var(--olive); }
+.map-plus svg { width: 1.5em; height: 1.5em; }
+.map-plus i { position: absolute; inset: 0; border-radius: 50%; background: var(--olive); }
+
+/* Before its turn and after it, what comes and goes isn't there. */
+.map-plus, .map-run { opacity: 0; }
+
+.film-set {
+  --out-soft: cubic-bezier(.2, .8, .3, 1); --travel: cubic-bezier(.55, .05, .3, 1);
+
+  /* The app opens out of the light that waited at its folder. In the end it sinks back into the dark. */
+  & .film-app { animation: app-open 900ms cubic-bezier(.6, 0, .2, 1) var(--app) backwards, app-sink 800ms cubic-bezier(.5, 0, .8, .5) calc(var(--back) + .3s) forwards; }
+  /* The camera comes close to the map while it grows, and leaves it when the reminders have stopped. */
+  & .app-lens { animation: app-far 1300ms cubic-bezier(.6, 0, .16, 1) var(--near) backwards, app-far 1100ms cubic-bezier(.6, 0, .2, 1) var(--far) reverse forwards; }
+  & .app-page { animation: app-leave 360ms ease calc(var(--near) + .05s) forwards, app-return 420ms ease calc(var(--far) + .72s) forwards; }
+
+  /* Setting up: a row appears under the line that leads to it. */
+  & .map-box:not([data-box='folder']) { animation: box-in 480ms var(--spring) var(--shows) backwards; }
+  & [data-box='folder'] { animation: box-gulp 520ms ease var(--file), box-gulp 420ms ease calc(var(--test) - .12s), box-gulp 420ms ease calc(var(--back) - .12s); }
+  & .map-foot { animation: film-in 400ms ease calc(var(--plus) + .1s) backwards; }
+  & .map-grey { & svg { animation: arm-splits 460ms var(--travel) var(--shows) backwards; } & i { animation: wire-down 420ms var(--travel) var(--shows) backwards; } }
+  & [data-joins] .map-grey svg { animation-name: arm-joins; }
+  /* The third reminder's arms come with it. */
+  & .map-wire:nth-of-type(-n + 2) .map-grey .map-right { animation-delay: var(--grows); }
+  & .map-plus { animation: plus-in 380ms var(--spring) var(--plus) forwards, plus-out 260ms ease calc(var(--grows) + .3s) forwards; }
+  & .map-plus:has(i) { animation: plus-in 380ms var(--spring) var(--plus) forwards, box-press 300ms ease var(--press), plus-out 200ms ease calc(var(--grows) + .06s) forwards; }
+  & .map-plus i { animation: plus-tap 460ms ease-out var(--press) both; }
+
+  /* The test. */
+  & .map-run { animation: film-show 1ms linear var(--from) forwards, film-hide 260ms ease var(--clear) forwards; }
+  & .map-run[data-side='-1'] { animation: film-show 1ms linear var(--from) forwards; }
+  & .map-run svg { animation: arm-splits var(--take) var(--travel) var(--from) both; }
+  & [data-joins] .map-run svg { animation-name: arm-joins; }
+  & .map-run i { animation: wire-down var(--take) var(--travel) var(--from) both; }
+  & .map-run em { animation: light-splits var(--take) var(--travel) var(--from) both, light-sinks 200ms ease-in calc(var(--from) + var(--take)) forwards; }
+  & [data-joins] .map-run em { animation-name: light-joins, film-hide; animation-duration: var(--take), 60ms; }
+  & .map-fill { animation: circle-fills var(--fill) cubic-bezier(.4, 0, .3, 1) var(--hit) both, film-hide 300ms ease var(--clear) forwards; }
+  & .map-wash { animation: box-fills 560ms cubic-bezier(.4, 0, .3, 1) var(--hit) both, film-hide 300ms ease var(--clear) forwards; }
+  & .map-lit { animation: tone-spreads 620ms cubic-bezier(.4, 0, .2, 1) var(--hit) both; }
+  & [data-hit]:not([data-box='folder']) .map-icon > span { animation: icon-rings 900ms ease-in-out calc(var(--hit) + var(--ring)); }
+  & .map-waves { animation: icon-waves 340ms ease-out calc(var(--hit) + var(--ring) + .1s) 2; }
+
+  /* Paid: the next reminder isn't due any more, and the ones on the calendar go quiet. */
+  & [data-box='mail'] .map-lit { animation: tone-spreads 620ms cubic-bezier(.4, 0, .2, 1) var(--hit) both, film-hide 300ms ease var(--stops) forwards; }
+  & .map-box:is([data-box='before'], [data-box='due'], [data-box='overdue'], [data-box='mail']) .map-face:first-of-type { animation: box-rests 420ms ease var(--stops) forwards; }
+}
+
+@keyframes app-open { from { clip-path: circle(0em at 50% 13.1%); } to { clip-path: circle(62em at 50% 13.1%); } }
+@keyframes app-sink { to { opacity: 0; transform: translateY(5em) scale(.72); } }
+/* The whole page fits the stage: its middle lies 25 points under the middle of the card. */
+@keyframes app-far { from { transform: translateY(-1.27em) scale(.6364); } }
+@keyframes app-leave { to { opacity: 0; } }
+@keyframes app-return { to { opacity: 1; } }
+@keyframes box-in { from { opacity: 0; transform: translateY(-1.1em) scale(.82); } }
+@keyframes box-gulp { 35% { transform: scale(1.12); } 70% { transform: scale(.97); } }
+@keyframes box-press { 40% { transform: scale(.8); } }
+@keyframes plus-in { from { opacity: 0; scale: .3; } to { opacity: 1; scale: 1; } }
+@keyframes plus-out { to { opacity: 0; scale: .5; } }
+@keyframes plus-tap { from { opacity: .5; transform: scale(.6); } to { opacity: 0; transform: scale(1.9); } }
+@keyframes wire-down { from { transform: scaleY(0); } }
+/* From the middle down, along, and down again. An arm that joins goes the other way round. */
+@keyframes arm-splits { from { clip-path: inset(-10% -3% 100% 95%); } 12% { clip-path: inset(-10% -3% 44% 95%); } 88% { clip-path: inset(-10% -3% 44% -3%); } to { clip-path: inset(-10% -3%); } }
+@keyframes arm-joins { from { clip-path: inset(-10% 95% 100% -3%); } 12% { clip-path: inset(-10% 95% 44% -3%); } 88% { clip-path: inset(-10% -3% 44% -3%); } to { clip-path: inset(-10% -3%); } }
+@keyframes light-splits {
+  from { transform: none; } 12% { transform: translateY(calc(var(--b) * .1em)); } 88% { transform: translate(calc(var(--way) * var(--reach) * .1em), calc(var(--b) * .1em)); }
+  to { transform: translate(calc(var(--way) * var(--reach) * .1em), calc(var(--h) * .1em)); }
+}
+@keyframes light-joins {
+  from { transform: translateX(calc(var(--way) * var(--reach) * .1em)); } 12% { transform: translate(calc(var(--way) * var(--reach) * .1em), calc(var(--b) * .1em)); } 88% { transform: translateY(calc(var(--b) * .1em)); }
+  to { transform: translateY(calc(var(--h) * .1em)); }
+}
+@keyframes light-sinks { to { opacity: 0; translate: 0 .9em; } }
+@keyframes circle-fills { from { clip-path: circle(0% at 50% 0%); } to { clip-path: circle(102% at 50% 0%); } }
+@keyframes box-fills { from { clip-path: circle(0% at 50% 0%); } to { clip-path: circle(80% at 50% 0%); } }
+@keyframes tone-spreads { from { clip-path: circle(0% at 50% 12%); } to { clip-path: circle(130% at 50% 12%); } }
+@keyframes icon-rings { 13% { transform: rotate(17deg); } 32% { transform: rotate(-14deg); } 50% { transform: rotate(10deg); } 67% { transform: rotate(-6deg); } 83% { transform: rotate(3deg); } }
+@keyframes icon-waves { 0% { opacity: 0; transform: scale(.84); } 35% { opacity: 1; } 100% { opacity: 0; transform: scale(1.08); } }
+@keyframes box-rests { to { opacity: .42; } }

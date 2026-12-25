@@ -17,7 +17,7 @@ export function Leaf({look}: {look: Look}) {
     <div className="leaf-head"><span className="leaf-sender">{look !== 'plain' && <Moon/>}{EXAMPLE.sender}</span><span>Invoice</span></div>
     <div className="leaf-to"><small>Bill to</small><b className="ink">{EXAMPLE.client}</b></div>
     <div className="leaf-row"><span className="ink">{EXAMPLE.item}<small>{EXAMPLE.detail}</small></span><b className="ink">{EXAMPLE.total}</b></div>
-    <div className="leaf-total"><span>Total</span><b className="ink">{EXAMPLE.total}</b></div>
+    <div className="leaf-total"><span>Total</span><b className="ink">{EXAMPLE.total}{look === 'plain' && <i className="leaf-marker"/>}</b></div>
     <i className="leaf-rule"/><i className="leaf-rule"/>
   </div>;
 }
