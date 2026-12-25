@@ -31,6 +31,7 @@ Upload the numbered pictures in order. One invoice folds itself into Vayad's pla
 
 ## Before you send the listing for review
 
+- **Picture 4 shows the reminder plan.** It is a preview. Vayad doesn't send reminders yet, and both the caption and the screen say so. Keep that wording until reminders are live.
 - **Premium can't be bought in the app yet.** Most pictures show Premium features and say so. Add in-app purchases first, or a reviewer can reject the app for showing something nobody can buy.
 - Give the reviewer a test account with Premium.
 - The texts leave out email sending, payment collection and official receipts because those are off. Change the texts when that changes.
