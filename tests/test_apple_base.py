@@ -25,6 +25,13 @@ class AppleBaseTests(unittest.TestCase):
                      "../../contracts/templates/premium-collection.json", "Licences"):
             self.assertIn(f"- path: {path}\n        buildPhase: resources", app)
         self.assertIn("Cole Bemis", (APPLE / "Licences/LICENSE-LUCIDE.txt").read_text())
+        self.assertIn("SIL OPEN FONT LICENSE Version 1.1", (APPLE / "Licences/LICENSE-NUNITO.txt").read_text())
+
+    def test_every_weight_of_the_font_is_listed(self):
+        weights = re.search(r"enum LookWeight.*?\n    case (.*?)\n", (APPLE / "Vayad/Shared/Look.swift").read_text(), re.S).group(1)
+        files = [f"Nunito-{weight}.ttf" for weight in re.findall(r'"(\w+)"', weights)]
+        self.assertIn(f"UIAppFonts: [{', '.join(files)}]", (APPLE / "project.yml").read_text())
+        self.assertEqual(sorted(files), sorted(path.name for path in (APPLE / "Vayad/Resources/Fonts").iterdir()))
 
     def test_the_app_has_one_window(self):
         # One sign-in, one lock and one place for links to open belong to the whole app.

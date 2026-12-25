@@ -10,12 +10,14 @@ struct VayadApp: App {
     @AppStorage("vayad.reduceMotion") private var lessMotion = false
     @AppStorage("vayad.theme") private var theme = "system"
 
+    init() { Look.dressBars() }
+
     var body: some Scene {
         WindowGroup {
             ProtectedAppScene {
                 AccountGate { RootView() }
             }
-                .fontDesign(.rounded)
+                .vayadLook()
                 .transaction { if lessMotion { $0.disablesAnimations = true } }
                 .modifier(AppleCredentialMonitor())
                 .environment(appLock)
@@ -29,7 +31,7 @@ struct VayadApp: App {
         #if os(macOS)
         Settings {
             ProtectedAppScene { AccountGate { NavigationStack { SettingsView() } } }
-                .fontDesign(.rounded)
+                .vayadLook()
                 .transaction { if lessMotion { $0.disablesAnimations = true } }
                 .frame(minWidth: 520, minHeight: 560)
                 .modifier(AppleCredentialMonitor())

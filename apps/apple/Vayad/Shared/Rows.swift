@@ -1,0 +1,163 @@
+import SwiftUI
+
+/// How something is doing. The words always say it too, so the colour is never the only sign.
+enum Tone {
+    case neutral, accent, paid, due, late, sent
+
+    var ink: Color {
+        switch self {
+        case .neutral: Look.inkSoft
+        case .accent: Look.onAccent
+        case .paid: Look.paid
+        case .due: Look.due
+        case .late: Look.late
+        case .sent: Look.sent
+        }
+    }
+
+    var fill: Color {
+        switch self {
+        case .neutral: Look.raised
+        case .accent: Look.accent
+        case .paid: Look.paidFill
+        case .due: Look.dueFill
+        case .late: Look.lateFill
+        case .sent: Look.sentFill
+        }
+    }
+}
+
+/// The square with an icon at the start of a row.
+struct IconTile: View {
+    private let icon: VayadIcon.Name
+    private let tone: Tone
+
+    init(_ icon: VayadIcon.Name, tone: Tone = .neutral) {
+        self.icon = icon
+        self.tone = tone
+    }
+
+    var body: some View {
+        VayadIcon(icon, size: 21)
+            .foregroundStyle(tone.ink)
+            .padding(9.5)
+            .background(tone.fill, in: RoundedRectangle(cornerRadius: Look.innerRadius, style: .continuous))
+            // The words need the room at the largest sizes, not the picture.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
+/// One line of a list: an icon, a name, a detail, and an amount or a chip at the end. Inside a NavigationLink in a
+/// List the system adds the arrow. In a card, ask for it with `opens`.
+///
+///     VayadRow("Email", detail: "Not available yet", icon: .mail)
+///     VayadRow(verbatim: client.name, detail: client.email, icon: .person, opens: true) { Text(verbatim: owed) }
+struct VayadRow<Trailing: View>: View {
+    private let title: Text
+    private let detail: Text?
+    private let icon: VayadIcon.Name?
+    private let tone: Tone
+    private let opens: Bool
+    private let trailing: () -> Trailing
+
+    /// For the app's own words, which are looked up in the translations.
+    init(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, icon: VayadIcon.Name? = nil, tone: Tone = .neutral,
+         opens: Bool = false, @ViewBuilder trailing: @escaping () -> Trailing = { EmptyView() }) {
+        self.init(Text(title), detail: detail.map { Text($0) }, icon: icon, tone: tone, opens: opens, trailing: trailing)
+    }
+
+    /// For the person's own words, such as a client's name.
+    init(verbatim title: String, detail: String? = nil, icon: VayadIcon.Name? = nil, tone: Tone = .neutral,
+         opens: Bool = false, @ViewBuilder trailing: @escaping () -> Trailing = { EmptyView() }) {
+        self.init(Text(verbatim: title), detail: detail.map { Text(verbatim: $0) }, icon: icon, tone: tone, opens: opens, trailing: trailing)
+    }
+
+    init(_ title: Text, detail: Text? = nil, icon: VayadIcon.Name? = nil, tone: Tone = .neutral, opens: Bool = false,
+         @ViewBuilder trailing: @escaping () -> Trailing = { EmptyView() }) {
+        self.title = title
+        self.detail = detail
+        self.icon = icon
+        self.tone = tone
+        self.opens = opens
+        self.trailing = trailing
+    }
+
+    var body: some View {
+        HStack(spacing: Look.gap) {
+            if let icon { IconTile(icon, tone: tone) }
+            Beside {
+                VStack(alignment: .leading, spacing: 1) {
+                    title.vayadFont(.body, .medium).foregroundStyle(Look.ink)
+                    detail?.vayadFont(.footnote).foregroundStyle(Look.muted)
+                }
+            } trailing: { trailing().vayadFont(.subheadline, .semibold) }
+            if opens { VayadIcon(.forward, size: 18).foregroundStyle(Look.muted) }
+        }
+        .frame(minHeight: Look.control)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A short word about how something is doing, such as "Paid" or "3 days late".
+struct StatusChip: View {
+    private let words: Text
+    private let tone: Tone
+
+    init(_ words: LocalizedStringKey, tone: Tone = .neutral) {
+        self.words = Text(words)
+        self.tone = tone
+    }
+
+    init(verbatim words: String, tone: Tone = .neutral) {
+        self.words = Text(verbatim: words)
+        self.tone = tone
+    }
+
+    var body: some View {
+        words.vayadFont(.caption, .medium)
+            .foregroundStyle(tone.ink)
+            .padding(.horizontal, 9).padding(.vertical, 3)
+            .background(tone.fill, in: Capsule())
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct StatusBadge: View {
+    let status: InvoiceStatus
+
+    var body: some View {
+        StatusChip(verbatim: status.label, tone: tone).accessibilityLabel("Status: \(status.label)")
+    }
+
+    private var tone: Tone {
+        switch status {
+        case .paid, .ready: .paid
+        case .sent: .sent
+        case .partiallyPaid: .due
+        case .overdue: .late
+        case .draft, .void: .neutral
+        }
+    }
+}
+
+/// Lets the amount move below the name when the width or the text size asks for it.
+struct BalanceRow<Identity: View, Balance: View>: View {
+    @ViewBuilder let identity: () -> Identity
+    @ViewBuilder let balance: () -> Balance
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                identity()
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 4) { balance() }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                identity()
+                balance()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

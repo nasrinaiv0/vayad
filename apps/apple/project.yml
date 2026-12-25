@@ -47,6 +47,8 @@ targets:
         VayadAuthKey: $(VAYAD_AUTH_KEY)
         VayadAPIBaseURL: $(VAYAD_API_BASE_URL)
         UILaunchScreen: {}
+        UIAppFonts: [Nunito-Regular.ttf, Nunito-Medium.ttf, Nunito-SemiBold.ttf, Nunito-Bold.ttf]
+        ATSApplicationFontsPath: .      # the same files on a Mac
         UIApplicationSceneManifest:
           # One window. Every window would share one sign-in, one lock and one place for links to open.
           UIApplicationSupportsMultipleScenes: false
