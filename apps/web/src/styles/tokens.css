@@ -128,4 +128,8 @@
 
 @media (prefers-contrast: more) {
   :root { --hairline: rgba(0, 0, 0, .3); --hairline-strong: rgba(0, 0, 0, .5); --muted: #3a3a3a; --toggle-on: #248a3d; --toggle-off: rgba(60, 60, 67, .62); }
+  :root[data-theme='dark'] { --hairline: rgba(255, 255, 255, .4); --hairline-strong: rgba(255, 255, 255, .65); --muted: #d0d0d4; --toggle-off: rgba(235, 235, 245, .6); }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --hairline: rgba(255, 255, 255, .4); --hairline-strong: rgba(255, 255, 255, .65); --muted: #d0d0d4; --toggle-off: rgba(235, 235, 245, .6); }
 }

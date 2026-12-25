@@ -111,7 +111,7 @@
   .field :is(input,select,textarea) { border:1px solid FieldText; }
   .field :is(input,select,textarea):focus-visible { outline:2px solid Highlight; }
 }
-.field input::placeholder, .field textarea::placeholder { color: var(--muted); opacity: .85; }
+.field input::placeholder, .field textarea::placeholder { color: var(--muted); opacity: 1; }
 .field-row { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .field-row.three > :last-child:nth-child(3) { grid-column: 1 / -1; }
 .field-row.four .span-2 { grid-column: span 2; }
@@ -455,20 +455,13 @@
 @container kpis (max-width: 700px) { .kpis-3 .kpi.with-icon { display: grid; gap: 8px; --kpi-side: 0px; } }
 
 /* ---- Workspace switcher and period selector --------------------------------------------------- */
-.workspace-switch {
-  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px 0 0; margin-left: -1px; border: 0; border-radius: var(--radius-pill);
-  background: transparent; color: var(--text-2); font-size: 0.9375rem; font-weight: 500;
-  transition: color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
-}
-.workspace-switch:hover { color: var(--text); }
-.workspace-switch:active { transform: scale(.97); }
 .period { position: relative; display: inline-flex; align-items: center; }
 .period select {
   appearance: none; -webkit-appearance: none; min-height: 34px; padding: 0 30px 0 12px; border-radius: var(--radius-pill);
   border: 0; background: var(--surface-2); color: var(--text); font-size: var(--label-size); font-weight: 500;
 }
 .period svg { position: absolute; right: 10px; pointer-events: none; color: var(--muted); }
-@media (pointer: coarse) { .period select { min-height: 40px; } }
+@media (pointer: coarse) { .period select { min-height: 44px; } }
 .total-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 /* ---- Dark mode: outlined active chips and accent amount, as in the dark reference --------------- */
@@ -518,7 +511,6 @@
 .signin .signin-email input, .signin .signin-email input:focus-visible {
   padding-inline: 0; background: none; color: var(--text); box-shadow: none; border: none; flex: 1;
 }
-.signin .signin-email input::placeholder { color: var(--muted); opacity: 1; }
 .signin .field-label, .otp-field .field-label { color: var(--text-2); font-size: var(--label-size); font-weight: var(--weight-label); }
 .signin .policy-links button { font-size: var(--label-size); font-weight: var(--weight-label); }
 .signin-sent strong { overflow-wrap: anywhere; }

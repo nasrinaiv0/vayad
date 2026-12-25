@@ -137,6 +137,33 @@ test('compact portrait keeps 44px targets, readable dock text and no motion unde
   expect(header.every(h => h >= 44)).toBe(true);
 });
 
+test('a request for more contrast strengthens the lines and quiet text of both themes', async ({page}) => {
+  await page.goto('/#home');
+  const token = (name: string) => page.evaluate(n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+  await page.emulateMedia({colorScheme: 'light', contrast: 'more'});
+  await expect.poll(() => token('--muted')).toBe('#3a3a3a');
+  await page.emulateMedia({colorScheme: 'dark', contrast: 'more'});
+  await expect.poll(() => token('--muted')).toBe('#d0d0d4');
+  // The same when dark was chosen in Settings on a light device.
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await page.emulateMedia({colorScheme: 'light', contrast: 'more'});
+  await expect.poll(() => token('--hairline-strong')).toBe('rgba(255, 255, 255, .65)');
+});
+
+test('fingers get 44px on the period choice and the button that clears a search', async ({browser}) => {
+  const page = await browser.newPage({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
+  await page.goto('/#home');
+  const height = (target: ReturnType<typeof page.locator>) => target.evaluate(el => el.getBoundingClientRect().height);
+  expect(await height(page.locator('.period select').first())).toBeGreaterThanOrEqual(44);
+  await page.goto('/#invoices');
+  const search = page.getByRole('searchbox', {name: 'Search invoices'});
+  await search.fill('Atlas');
+  expect(await height(page.locator('.search-field .clear'))).toBeGreaterThanOrEqual(44);
+  await search.clear();
+  expect(await search.evaluate(el => getComputedStyle(el, '::placeholder').opacity)).toBe('1');
+  await page.close();
+});
+
 test('short landscape allows all fields and navigation to be reached', async ({page}) => {
   await page.setViewportSize({width: 667, height: 375});
   await page.goto('/#invoices/new');
