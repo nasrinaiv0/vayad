@@ -1,7 +1,7 @@
 import {expect, type Page} from '@playwright/test';
 
 export const identity=(n:number)=>('00000000-0000-4000-8000-'+String(n).padStart(12,'0'));
-export async function prepare(page:Page, paid=false) {
+export async function prepare(page:Page, paid=false, name='River Lane') {
   let number=1;
   const requests:string[]=[];
   await page.addInitScript(()=>localStorage.setItem('vayad.preferences', JSON.stringify({intro:false})));
@@ -9,7 +9,7 @@ export async function prepare(page:Page, paid=false) {
     const path=new URL(r.request().url()).pathname;
     const id=identity(number);
     const user={id,email:'person'+number+'@example.test',role:'authenticated',aud:'authenticated',
-      app_metadata:{premium:true},user_metadata:{display_name:'River Lane',premium:true}};
+      app_metadata:{premium:true},user_metadata:{display_name:name,premium:true}};
     const token=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:id,aal:'aal1',exp:2147483647})).toString('base64url'),'fixture'].join('.');
     if(path==='/auth/v1/verify')return r.fulfill({json:{user,access_token:token,refresh_token:'test',token_type:'bearer',expires_in:3600}});
     if(path==='/auth/v1/user')return r.fulfill({json:user});

@@ -281,3 +281,11 @@ test('NasrinAI points out repeated rows that make the totals disagree', async ({
   await expect(findings).toContainText('“menu design” appears more than once at the same price');
   await expect(findings).toContainText('The sheet says ₱3,500.00, but these lines total ₱7,000.00');
 });
+
+for (const width of [390, 1280]) test(`Import ends where the invoice card ends at ${width}px`, async ({page}) => {
+  await page.setViewportSize({width, height: 844});
+  await page.goto('/#invoices/new');
+  const button = await page.getByRole('button', {name: 'Import line items from a spreadsheet'}).boundingBox();
+  const card = await page.locator('.lines-block .lines').boundingBox();
+  expect(button!.x + button!.width).toBeCloseTo(card!.x + card!.width, 0);
+});

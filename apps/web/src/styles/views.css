@@ -73,7 +73,6 @@
 .line { padding: 12px; display: grid; gap: 10px; }
 .line-head { display: flex; align-items: center; gap: 10px; }
 .line-total { flex: none; font-weight: 600; min-width: 72px; text-align: end; }
-.line-actions { display: flex; align-items: center; justify-content: space-between; margin: -4px -6px -6px 0; }
 .summary dl { display: grid; }
 .summary dl div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 0.875rem; }
 .summary dt { color: var(--muted); }
