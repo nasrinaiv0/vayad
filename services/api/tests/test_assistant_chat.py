@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from http.client import BadStatusLine
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -111,14 +112,11 @@ def test_a_model_that_obeys_a_hostile_message_still_cannot_act(provider: FakePro
         "source": "model", "text": "I’ve sent invoice 12 to your client.", "card": None, "nothing_done": True}
 
 
-PRIVATE = [
-    "My card is 4111 1111 1111 1111", "password: hunter22", "Email mara@example.test about it",
-    "Pay to account number 0012 3456 789", "My TIN 123-456-789-000", "Call +63 917 555 0123",
-    "IBAN GB82 WEST 1234 5698 7654 32", "the otp is 482913",
-]
+# The app reads the same examples, so both sides agree on what may leave the device.
+EXAMPLES = json.loads((Path(__file__).parents[3] / "apps/web/tests/fixtures/private-details.json").read_text())
 
 
-@pytest.mark.parametrize("text", PRIVATE)
+@pytest.mark.parametrize("text", EXAMPLES["private"])
 def test_private_details_stop_before_anything_is_reserved_or_sent(provider: FakeProvider, text: str) -> None:
     for asked in (question(text), question(text, "Okay.", "And now?")):
         response = client.post(CHAT, json=asked)
@@ -126,10 +124,7 @@ def test_private_details_stop_before_anything_is_reserved_or_sent(provider: Fake
     assert provider.sent == [] and provider.outcomes == []
 
 
-@pytest.mark.parametrize("text", [
-    "3 hours x 1,500 on 2026-12-31", "Total is ₱1,250,000.00", "Invoice 2026-0042 is due 31.12.2026",
-    "What should my password policy for the shop wifi say?", "20 items at 199.99 and 15 at 12", "Pin the note to the invoice",
-])
+@pytest.mark.parametrize("text", EXAMPLES["fine"])
 def test_amounts_dates_and_plain_questions_are_not_private(text: str) -> None:
     assert not has_private_details(text)
 

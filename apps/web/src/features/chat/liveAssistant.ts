@@ -1,37 +1,67 @@
 import type {components} from '../../schema';
-import {ApiError, isObject} from '../../lib/api';
+import {ApiError, isObject, type Guard} from '../../lib/api';
+import type {DraftCurrency} from '../../lib/draft';
+import {localToday} from '../../lib/format';
 import {personalRequest} from '../../lib/personalRecords';
-import type {Proposal} from './proposal';
+import {parseCard, type AnswerCard} from './cards';
+import type {Message} from './model';
+import {hasPrivateDetails} from './privateDetails';
 
-// A generic topic is the entire outbound question. Never forward a user's free-form text.
-const help = [
-  ['How do I make a draft?', 'Choose New invoice, add your client and line items, then review the totals.'],
-  ['How do I preview a template?', 'Open Templates and select a design to preview it.'],
-  ['How do I print a draft?', 'In the invoice preview, choose Save as PDF or print.'],
-] as const;
-export const helpTopic = (input: string) => help.find(([topic])=>topic.toLowerCase()===input.trim().toLowerCase());
-type Reply = components['schemas']['AssistantReply'];
-const isAnswer = (v:unknown):v is Reply => isObject(v) && v.source==='model' && isObject(v.proposal) &&
-  v.proposal.kind==='answer' && typeof v.proposal.text==='string' && v.proposal.text.trim().length>0 &&
-  v.proposal.text.length<=600;
+type Question = components['schemas']['ChatQuestion'];
+type Reply = components['schemas']['ChatAnswer'];
+type Turn = components['schemas']['Turn'];
+export interface LiveAnswer { text: string; card: AnswerCard | null; nothingDone: boolean }
 
-/** Why the live assistant could not answer; the dialog then shows the on-device suggestion instead. */
-export type LiveFailure = 'session' | 'limit' | 'unavailable';
+const MAX_TURNS = 12;
+const MAX_TURN = 1500;
+/** The service reads at most 16 kB, so the oldest messages of a long chat stay behind. */
+const MAX_BYTES = 14_000;
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 
-export function failureOf(error: unknown): LiveFailure {
-  if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return 'session';
-  if (error instanceof ApiError && error.status === 429) return 'limit';
-  return 'unavailable';
+const isReply: Guard<Reply> = (value): value is Reply => isObject(value) && value.source === 'model'
+  && typeof value.text === 'string' && value.text.trim().length > 0 && value.text.length <= MAX_TURN
+  && typeof value.nothing_done === 'boolean' && (value.card === null || isObject(value.card));
+
+/** The server checked the card. It is read again here, in the app's own names, before anything is shown. */
+function cardFrom(card: Reply['card'], currency: DraftCurrency): AnswerCard | null {
+  if (card?.kind === 'draft') {
+    const {client, description, quantity, unit, unit_price: unitPrice} = card;
+    return parseCard({kind: 'draft', currency, proposal: {client, description, quantity, unit, unitPrice}});
+  }
+  return parseCard(card?.kind === 'design' ? {kind: 'design', look: card.description} : card);
 }
 
+function spoken(message: Message): Turn | null {
+  switch (message.kind) {
+    case 'person': return {by: 'person', text: message.text};
+    case 'text': return {by: 'aries', text: message.text + (message.card?.kind === 'terms' ? message.card.options.map(({title, text}) => `\n${title}: ${text}`).join('') : '')};
+    case 'designs': return {by: 'aries', text: 'I made invoice designs: ' + message.set.designs.map(design => design.name).join(', ')};
+    case 'problem': return null;
+  }
+}
 
-export async function askAries(owner:string, question:string, currency:string, signal:AbortSignal):Promise<Extract<Proposal,{kind:'answer'}>> {
-  const topic=helpTopic(question);
-  if (!topic) throw new Error('Not a generic help question');
-  const now=new Date();
-  const today=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
-  const body:components['schemas']['AssistantRequest']={message:topic[0],currency,today};
-  const {proposal}=await personalRequest(owner,'/api/v1/assistant/propose','POST',isAnswer,signal,body);
-  if (proposal.kind!=='answer') throw new Error('Expected a help answer');
-  return proposal;
+/** The end of this chat, without messages that hold a private detail. */
+export function turnsOf(messages: readonly Message[]): Turn[] {
+  const turns = messages.flatMap(message => {
+    const turn = spoken(message);
+    return turn && !hasPrivateDetails(turn.text) ? [{...turn, text: turn.text.replace(CONTROL, ' ').slice(0, MAX_TURN)}] : [];
+  }).slice(-MAX_TURNS);
+  while (turns.length > 1 && new Blob([JSON.stringify(turns)]).size > MAX_BYTES) turns.shift();
+  return turns;
+}
+
+export async function askAries(owner: string, messages: readonly Message[], {currency, canDesign}: {currency: DraftCurrency; canDesign: boolean}, signal: AbortSignal): Promise<LiveAnswer> {
+  const body: Question = {messages: turnsOf(messages), currency, today: localToday(), can: canDesign ? ['design', 'reminders'] : ['reminders']};
+  const reply = await personalRequest(owner, '/api/v1/assistant/chat', 'POST', isReply, signal, body);
+  return {text: reply.text, card: cardFrom(reply.card, currency), nothingDone: reply.nothing_done};
+}
+
+/** Why Aries AI could not answer. What works on this device takes over. */
+export function failureOf(error: unknown): string {
+  const status = error instanceof ApiError ? error.status : null;
+  if (status === 401 || status === 403) return 'Sign in again to use Aries AI.';
+  if (status === 422 && error instanceof ApiError) return error.message;
+  if (status === 429) return 'The AI service has reached its limit. Try again later.';
+  if (status === 0 && !navigator.onLine) return 'You are offline.';
+  return 'Aries AI is unavailable right now.';
 }

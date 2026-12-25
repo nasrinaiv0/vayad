@@ -160,6 +160,6 @@ test('the assistant refuses an inconsistent subtotal for a follow-up',async({pag
   });
   await dialog.getByRole('textbox',{name:'Message'}).fill(prompt.replace('3 hours','4 hours'));
   await dialog.getByRole('button',{name:'Send'}).click();
-  await expect(dialog.locator('.proposal-line .amount')).toHaveText(['₱4,500.00','—'],{timeout:4000});
+  await expect(dialog.locator('.answer-card .amount')).toHaveText(['₱4,500.00','—'],{timeout:4000});
   await expect(dialog).not.toContainText('98,765.43');
 });

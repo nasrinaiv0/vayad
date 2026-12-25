@@ -111,8 +111,7 @@ test('a follow-up changes the look, and a finished design is kept in history', a
   await page.reload();
   await page.getByRole('button', {name: 'Design', exact: true}).click();
   await expect(aries(page).getByRole('heading', {name: 'Describe your invoice'})).toBeVisible();
-  await aries(page).getByRole('button', {name: 'Chat history'}).click();
-  await aries(page).getByRole('button', {name: /^Sage green leaves/}).click();
+  await aries(page).getByRole('region', {name: 'Chat history'}).getByRole('button', {name: /^Sage green leaves/}).click();
   await expect(options(page)).toHaveCount(3);
 });
 
@@ -121,13 +120,13 @@ test('private details are stopped before anything is sent', async ({page}) => {
   await page.getByRole('button', {name: 'Design', exact: true}).click();
   for (const [i, text] of ['Invoice for ana@example.test', 'Like https://example.test', 'Call 0917 123 4567'].entries()) {
     await say(page, text);
-    await expect(aries(page).getByRole('alert')).toHaveCount(i + 1);
-    await expect(aries(page).getByRole('alert').last()).toContainText('Describe the look only.');
+    await expect(aries(page).getByText(/^Describe the look only\./)).toHaveCount(i + 1);
+    await expect(aries(page).getByRole('alert')).toHaveCount(1); // only the newest is read out
   }
   expect(sent.briefs).toEqual([]);
   // A real invoice typed in a design chat is drafted on this device.
   await say(page, 'Create an invoice for Rivermere 3 hours x 500');
-  await expect(aries(page).locator('.proposal')).toContainText('Rivermere');
+  await expect(aries(page).locator('.answer-card')).toContainText('Rivermere');
   expect(sent.briefs).toEqual([]);
   await aries(page).getByRole('button', {name: 'New chat'}).click();
   await aries(page).getByRole('button', {name: 'Art deco'}).click();
@@ -142,7 +141,7 @@ test('the message bar never continues a design chat', async ({page}) => {
   await expect(aries(page)).toBeHidden();
   await page.locator('#composer-input').fill('Ana Reyes owes me money');
   await page.getByRole('button', {name: 'Send'}).click();
-  await expect(aries(page).getByText(/can’t answer that offline/)).toBeVisible();
+  await expect(aries(page).getByText(/^On this device I can/)).toBeVisible();
   expect(sent.briefs).toHaveLength(1);
 });
 
@@ -192,13 +191,13 @@ test('a design request in a normal chat waits for a yes, and Aries still drafts 
     await page.getByRole('button', {name: 'Send'}).click();
   };
   await ask('Create a logo design invoice for Rivermere 3 hours x 500');
-  await expect(aries(page)).toContainText('I prepared a draft for your review.');
+  await expect(aries(page)).toContainText('Here is a draft for you to check.');
   await page.keyboard.press('Escape');
   await expect(aries(page)).toBeHidden();
   await ask('Design a botanical template in sage green');
-  await expect(aries(page).getByRole('button', {name: 'Create designs'})).toBeVisible();
+  await expect(aries(page).getByRole('button', {name: 'See designs'})).toBeVisible();
   expect(sent.briefs).toEqual([]);
-  await aries(page).getByRole('button', {name: 'Create designs'}).click();
+  await aries(page).getByRole('button', {name: 'See designs'}).click();
   await expect(options(page)).toHaveCount(3);
   expect(sent.briefs.map(brief => brief.description)).toEqual(['botanical template in sage green']);
 });
@@ -215,7 +214,7 @@ for (const [width, height] of [[320, 568], [390, 844], [834, 1112], [1440, 900]]
       await page.screenshot({path: info.outputPath('describe.png')});
       await say(page, 'Sage green leaves with fine gold lines');
       await expect(aries(page).getByText('Creating designs…')).toBeVisible();
-      await expect(aries(page).getByRole('button', {name: 'Send'})).toBeDisabled();
+      await expect(aries(page).getByRole('button', {name: 'Stop'})).toBeEnabled(); // Send comes back when the designs are ready
       release();
       await aries(page).getByRole('button', {name: 'Add a background'}).click();
       await expect(aries(page).locator('.pi-background')).toBeVisible();

@@ -1,4 +1,5 @@
-export interface TermsOption { id: string; title: string; text: string }
+export interface TermsText { title: string; text: string }
+export interface TermsOption extends TermsText { id: string }
 export const MAX_TERMS = 1000;
 
 /** Offered without AI, on every plan. */

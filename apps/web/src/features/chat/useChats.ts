@@ -46,6 +46,15 @@ export function useChats(owner: string) {
     add: (chat: Chat, message: Message, about?: Partial<Pick<Chat, 'mode' | 'look'>>) => change(chat, append(message, about)),
     edit: (chat: Chat, message: Message) =>
       change(chat, one => ({...one, messages: one.messages.map(old => old.id === message.id ? message : old)})),
+    /** A name of the person's own. An empty one goes back to the first message. The order of the list stays. */
+    rename(chat: Chat, name: string) {
+      changed.current = true;
+      setChats(all => all.map(one => {
+        if (one.id !== chat.id) return one;
+        const {name: _old, ...rest} = one;
+        return name ? {...rest, name} : rest;
+      }));
+    },
     remove(ids: readonly string[]) {
       changed.current = true;
       setChats(all => all.filter(one => !ids.includes(one.id)));

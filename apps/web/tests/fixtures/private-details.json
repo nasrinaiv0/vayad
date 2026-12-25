@@ -1,0 +1,20 @@
+{
+  "private": [
+    "My card is 4111 1111 1111 1111",
+    "password: hunter22",
+    "Email mara@example.test about it",
+    "Pay to account number 0012 3456 789",
+    "My TIN 123-456-789-000",
+    "Call +63 917 555 0123",
+    "IBAN GB82 WEST 1234 5698 7654 32",
+    "the otp is 482913"
+  ],
+  "fine": [
+    "3 hours x 1,500 on 2026-12-31",
+    "Total is ₱1,250,000.00",
+    "Invoice 2026-0042 is due 31.12.2026",
+    "What should my password policy for the shop wifi say?",
+    "20 items at 199.99 and 15 at 12",
+    "Pin the note to the invoice"
+  ]
+}

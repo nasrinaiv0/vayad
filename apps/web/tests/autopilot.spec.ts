@@ -74,18 +74,15 @@ test('automation studio previews the 3-days-before schedule and dry-runs safely'
   expect((await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
 });
 
-test('assistant proposal needs approval and fills the editor only after Review draft', async ({page}) => {
+test('assistant proposal needs approval and fills the editor only after Use this draft', async ({page}) => {
   await page.goto('/');
   await page.getByLabel('Ask AI or create an invoice').fill('Create a consulting invoice for Horizon Studio. 3 hours × ₱1,500');
   await page.getByRole('button', {name: 'Send'}).click();
   const dialog = page.getByRole('dialog', {name: 'Chat with Aries'});
-  await expect(dialog.getByText('I prepared a draft for your review.')).toBeVisible();
+  await expect(dialog.getByText('Here is a draft for you to check.')).toBeVisible();
   await expect(dialog).toContainText('₱4,500.00');
-  await dialog.getByRole('button', {name: 'Decline'}).click();
-  await expect(dialog).toContainText('Nothing was changed');
-  await dialog.getByRole('textbox', {name: 'Message'}).fill('Create a consulting invoice for Horizon Studio. 3 hours × ₱1,500');
-  await dialog.getByRole('button', {name: 'Send'}).click();
-  await dialog.getByRole('button', {name: 'Review draft'}).click();
+  await expect(page).toHaveURL(/\/$/); // still where the question was asked
+  await dialog.getByRole('button', {name: 'Use this draft'}).click();
   await expect(page).toHaveURL(/#invoices\/new$/);
   await expect(page.getByRole('button', {name: /^Invoice details: bill to Horizon Studio/})).toBeVisible();
   await expect(page.getByTestId('quote-total')).toHaveText('₱4,500.00');
