@@ -14,12 +14,15 @@ from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
+from pydantic.config import JsonDict
 
+from .channels import Channel
 from .domain import StrictModel
 
 MAX_STEPS = 12
 MAX_CLAUSES = 6
-MAX_LEAVES = 24
+# Twelve steps with the five standard payment and reply checks, and room for a few more.
+MAX_LEAVES = 96
 MAX_DEPTH = 4
 HARD_SEND_CAP = 10
 LocalTime = Annotated[str, StringConstraints(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
@@ -115,6 +118,10 @@ class Schedule(StrictModel):
     local_time: LocalTime
 
 
+def _without_default(schema: JsonDict) -> None:
+    schema.pop("default", None)
+
+
 class Step(StrictModel):
     name: Name
     schedule: Schedule
@@ -123,6 +130,14 @@ class Step(StrictModel):
     profile_checkpoint: Literal[7, 30] | None = Field(
         default=None, exclude_if=lambda day: day is None,
     )
+    # Left out of the saved form for email, so rules approved before channels keep their digest.
+    # The contract says so too: a published default would make the field look always present.
+    channel: Channel = Field(default="email", exclude_if=lambda channel: channel == "email",
+                             description="Left out for email.",
+                             json_schema_extra=_without_default)
+
+    def sends(self) -> bool:
+        return self.otherwise in SEND_ACTIONS or any(c.then in SEND_ACTIONS for c in self.clauses)
 
     @model_validator(mode="after")
     def checkpoint_matches_schedule(self) -> Step:
@@ -318,8 +333,10 @@ def _occurrences(rule: RuleDefinition, issue_date: date, due_date: date,
     for a, b in pairwise(ordered):
         gap = datetime.fromisoformat(b.utc) - datetime.fromisoformat(a.utc)
         if gap < timedelta(hours=rule.policy.min_spacing_hours):
-            raise ValueError(f"Steps '{a.step_name}' and '{b.step_name}' are closer than the "
-                             f"minimum spacing of {rule.policy.min_spacing_hours} hours")
+            # The builder reads the number to show this on the step itself.
+            raise ValueError(f"Step {b.step_index + 1} '{b.step_name}' is too close to step "
+                             f"{a.step_index + 1} '{a.step_name}'. The minimum spacing is "
+                             f"{rule.policy.min_spacing_hours} hours.")
     return ordered
 
 
@@ -330,10 +347,27 @@ def unpaid() -> StatusIs:
 
 
 def validate_group_schedule(rule: RuleDefinition) -> None:
-    timings = [(s.schedule.anchor, s.schedule.offset_days, s.profile_checkpoint) for s in rule.steps]
-    if timings != [("due_date", -3, None), ("due_date", 0, None),
-                   ("due_date", 7, 7), ("due_date", 30, 30)]:
-        raise ValueError("Group Collection requires the four due-date occurrences and checkpoints")
+    """What the queue, the client profile and the history rely on in every Group Collection.
+
+    Reads use this too, so it accepts every plan that could ever be approved. The limits that
+    protect clients apply to new drafts only, see collection_plan.plan_problems.
+    """
+    when = [(s.schedule.offset_days, s.schedule.local_time) for s in rule.steps]
+    if any(s.schedule.anchor != "due_date" for s in rule.steps):
+        raise ValueError("Group Collection counts every step from the due date")
+    if when != sorted(when):
+        raise ValueError("Group Collection steps must follow their dates")
+    if {s.profile_checkpoint for s in rule.steps} - {None} != {7, 30}:
+        raise ValueError("Group Collection needs its day 7 and day 30 checks")
+
+
+def lead_days(rule: RuleDefinition) -> int:
+    """How long before the due date an invoice joins a Group Collection.
+
+    Three days as before, or earlier when the first step runs earlier. The database works out the
+    same number in vayad_private.collection_lead_days.
+    """
+    return max(3, -min(s.schedule.offset_days for s in rule.steps))
 
 
 def group_collection_rule(timezone: str = "Asia/Manila") -> RuleDefinition:

@@ -609,6 +609,35 @@
         "title": "Catalog",
         "type": "object"
       },
+      "ChannelState": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "whatsapp",
+              "messenger",
+              "instagram",
+              "viber",
+              "telegram",
+              "line",
+              "sms"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channel",
+          "ready"
+        ],
+        "title": "ChannelState",
+        "type": "object"
+      },
       "Clause-Input": {
         "additionalProperties": false,
         "properties": {
@@ -1181,7 +1210,7 @@
             "items": {
               "$ref": "#/components/schemas/CollectionHistoryStep"
             },
-            "maxItems": 4,
+            "maxItems": 12,
             "title": "Steps",
             "type": "array"
           },
@@ -1289,7 +1318,7 @@
             "type": "string"
           },
           "step_index": {
-            "maximum": 3.0,
+            "exclusiveMaximum": 12.0,
             "minimum": 0.0,
             "title": "Step Index",
             "type": "integer"
@@ -4583,6 +4612,41 @@
         "title": "MessagePlan",
         "type": "object"
       },
+      "MessageText": {
+        "additionalProperties": false,
+        "description": "The words a sending action uses, with its placeholders such as {{client_name}}.",
+        "properties": {
+          "action": {
+            "enum": [
+              "send_invoice",
+              "send_reminder",
+              "send_due_notice",
+              "send_final_notice",
+              "notify_owner",
+              "request_review",
+              "record_activity",
+              "stop"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "subject",
+          "text"
+        ],
+        "title": "MessageText",
+        "type": "object"
+      },
       "MonthPoint": {
         "additionalProperties": false,
         "properties": {
@@ -5490,6 +5554,67 @@
         "title": "PersonalSummary",
         "type": "object"
       },
+      "PlanCheck": {
+        "additionalProperties": false,
+        "description": "What the builder shows beside the dates.",
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelState"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageText"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/PlanProblem"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "problems",
+          "messages",
+          "channels"
+        ],
+        "title": "PlanCheck",
+        "type": "object"
+      },
+      "PlanProblem": {
+        "additionalProperties": false,
+        "description": "Something to change before the plan can be saved. Without an index it concerns the whole plan.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "step_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Index"
+          }
+        },
+        "required": [
+          "step_index",
+          "message"
+        ],
+        "title": "PlanProblem",
+        "type": "object"
+      },
       "PlannedMessage": {
         "additionalProperties": false,
         "properties": {
@@ -6362,6 +6487,16 @@
       "SchedulePreview": {
         "additionalProperties": false,
         "properties": {
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "digest": {
             "title": "Digest",
             "type": "string"
@@ -6813,6 +6948,21 @@
       "Step-Input": {
         "additionalProperties": false,
         "properties": {
+          "channel": {
+            "description": "Left out for email.",
+            "enum": [
+              "email",
+              "whatsapp",
+              "messenger",
+              "instagram",
+              "viber",
+              "telegram",
+              "line",
+              "sms"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
           "clauses": {
             "items": {
               "$ref": "#/components/schemas/Clause-Input"
@@ -6872,6 +7022,21 @@
       "Step-Output": {
         "additionalProperties": false,
         "properties": {
+          "channel": {
+            "description": "Left out for email.",
+            "enum": [
+              "email",
+              "whatsapp",
+              "messenger",
+              "instagram",
+              "viber",
+              "telegram",
+              "line",
+              "sms"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
           "clauses": {
             "items": {
               "$ref": "#/components/schemas/Clause-Output"

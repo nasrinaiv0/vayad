@@ -1452,6 +1452,16 @@ export interface components {
             /** Templates */
             templates: components["schemas"]["Selection"][];
         };
+        /** ChannelState */
+        ChannelState: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
+            /** Ready */
+            ready: boolean;
+        };
         /** Clause */
         "Clause-Input": {
             /**
@@ -2946,6 +2956,21 @@ export interface components {
             /** Steps */
             steps: components["schemas"]["PlannedMessage"][];
         };
+        /**
+         * MessageText
+         * @description The words a sending action uses, with its placeholders such as {{client_name}}.
+         */
+        MessageText: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "send_invoice" | "send_reminder" | "send_due_notice" | "send_final_notice" | "notify_owner" | "request_review" | "record_activity" | "stop";
+            /** Subject */
+            subject: string;
+            /** Text */
+            text: string;
+        };
         /** MonthPoint */
         MonthPoint: {
             /** Collected Minor */
@@ -3283,6 +3308,28 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+        };
+        /**
+         * PlanCheck
+         * @description What the builder shows beside the dates.
+         */
+        PlanCheck: {
+            /** Channels */
+            channels: components["schemas"]["ChannelState"][];
+            /** Messages */
+            messages: components["schemas"]["MessageText"][];
+            /** Problems */
+            problems: components["schemas"]["PlanProblem"][];
+        };
+        /**
+         * PlanProblem
+         * @description Something to change before the plan can be saved. Without an index it concerns the whole plan.
+         */
+        PlanProblem: {
+            /** Message */
+            message: string;
+            /** Step Index */
+            step_index: number | null;
         };
         /** PlannedMessage */
         PlannedMessage: {
@@ -3711,6 +3758,7 @@ export interface components {
         };
         /** SchedulePreview */
         SchedulePreview: {
+            check?: components["schemas"]["PlanCheck"] | null;
             /** Digest */
             digest: string;
             /** Occurrences */
@@ -3887,6 +3935,12 @@ export interface components {
         };
         /** Step */
         "Step-Input": {
+            /**
+             * Channel
+             * @description Left out for email.
+             * @enum {string}
+             */
+            channel?: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
             /** Clauses */
             clauses?: components["schemas"]["Clause-Input"][];
             /** Name */
@@ -3903,6 +3957,12 @@ export interface components {
         };
         /** Step */
         "Step-Output": {
+            /**
+             * Channel
+             * @description Left out for email.
+             * @enum {string}
+             */
+            channel?: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
             /** Clauses */
             clauses?: components["schemas"]["Clause-Output"][];
             /** Name */

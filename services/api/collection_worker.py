@@ -19,6 +19,7 @@ from .automation import (
     missed_run,
     schedule,
 )
+from .channels import channel_ready
 from .collection_decisions import (
     MissingDecisionFacts,
     invoice_decision,
@@ -96,7 +97,8 @@ def decide(job: DecisionInput) -> tuple[str, str]:
         if payment_complete(facts):
             return "stop", branch
         if (delivery_block(job.at, rule) or response_reason(facts) or job.recipient_valid is False or not job.connection_healthy
-                or job.sends_so_far >= rule.policy.max_sends):
+                or job.sends_so_far >= rule.policy.max_sends
+                or not channel_ready(rule.steps[job.step_index].channel)):
             return "request_review", branch
     return action, branch
 

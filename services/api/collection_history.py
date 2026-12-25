@@ -6,7 +6,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AwareDatetime, Field, TypeAdapter, model_validator
 
-from .automation import Name, RuleDefinition
+from .automation import MAX_STEPS, Name, RuleDefinition
 from .collection_api import Cursor
 from .domain import StrictModel
 
@@ -15,7 +15,7 @@ RecordedTime = Annotated[AwareDatetime, Field(strict=False)]
 
 
 class CollectionHistoryStep(StrictModel):
-    step_index: Annotated[int, Field(ge=0, le=3)]
+    step_index: Annotated[int, Field(ge=0, lt=MAX_STEPS)]
     name: Name
     run_at: RecordedTime
     retry_at: RecordedTime | None
@@ -39,15 +39,16 @@ class CollectionHistoryEntry(StrictModel):
     invoice_number: Annotated[str, Field(min_length=1, max_length=256)]
     status: Literal["held", "active", "paused", "stopped", "completed"]
     hold: Literal["missed_date", "invalid_schedule", "schedule_review"] | None
-    steps: Annotated[list[CollectionHistoryStep], Field(max_length=4)]
+    steps: Annotated[list[CollectionHistoryStep], Field(max_length=MAX_STEPS)]
 
     @model_validator(mode="after")
     def consistent_history(self) -> Self:
         RuleDefinition.iana(self.timezone)
         if int(self.id) > 2**63 - 1 or (self.status == "held") != (self.hold is not None):
             raise ValueError("Invalid recorded collection")
-        expected = set() if self.status == "held" else {0, 1, 2, 3}
-        if {s.step_index for s in self.steps} != expected or any(
+        # Every plan has at least its day 7 and day 30 steps. A gap means a step went missing.
+        if bool(self.steps) == (self.status == "held") or len(self.steps) == 1 or {
+                s.step_index for s in self.steps} != set(range(len(self.steps))) or any(
             a.run_at >= b.run_at for a, b in pairwise(self.steps)
         ):
             raise ValueError("Incomplete or unordered collection schedule")

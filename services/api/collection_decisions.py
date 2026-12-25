@@ -23,6 +23,8 @@ from .automation import (
     missed_run,
     schedule,
 )
+from .channels import channel_ready
+from .collection_plan import PlanCheck, check_plan
 from .domain import StrictModel
 from .invoicing import is_overdue
 
@@ -129,18 +131,30 @@ class SimulatedStep(StrictModel):
     profile_checkpoint: Literal[7, 30] | None
 
 
-class SchedulePreview(StrictModel):
+class DatedPlan(StrictModel):
     digest: str
     occurrences: list[Occurrence]
     simulation: list[SimulatedStep] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
-def forecast(rule: RuleDefinition, issue: date, due: date, approved: datetime,
-             facts: ScenarioFacts | None, *, invoice_backed: bool = False) -> SchedulePreview:
+class SchedulePreview(DatedPlan):
+    # Only with facts to test: a plain request for dates keeps its published form.
+    check: PlanCheck | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+def dated_plan(rule: RuleDefinition, issue: date, due: date, approved: datetime,
+               facts: ScenarioFacts | None, *, invoice_backed: bool = False) -> DatedPlan:
     occurrences = schedule(rule, issue_date=issue, due_date=due, approved_at=approved)
     simulation = simulate_steps(rule, facts, occurrences=occurrences, due=due,
                                 approved_at=approved, invoice_backed=invoice_backed) if facts else None
-    return SchedulePreview(digest=rule.digest(), occurrences=occurrences, simulation=simulation)
+    return DatedPlan(digest=rule.digest(), occurrences=occurrences, simulation=simulation)
+
+
+def forecast(rule: RuleDefinition, issue: date, due: date, approved: datetime,
+             facts: ScenarioFacts | None) -> SchedulePreview:
+    plan = dated_plan(rule, issue, due, approved, facts)
+    return SchedulePreview(digest=plan.digest, occurrences=plan.occurrences, simulation=plan.simulation,
+                           check=check_plan(rule) if facts else None)
 
 
 def simulate_steps(
@@ -182,6 +196,8 @@ def simulate_steps(
             block = "missed run" if expired else None
             if action in SEND_ACTIONS and not expired:
                 block = reminder_block(facts, rule.policy)
+                if block is None and not channel_ready(step.channel):
+                    block = "channel not available yet"
                 if execution is not None and block is None:
                     block = delivery_block(execution, rule)
                     if not block and prior_send and execution - prior_send < timedelta(hours=rule.policy.min_spacing_hours):
