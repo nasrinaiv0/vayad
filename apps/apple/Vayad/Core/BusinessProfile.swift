@@ -38,16 +38,8 @@ struct BusinessProfile: Hashable, Sendable {
     }
 
     subscript(field: Field) -> String {
-        get { Self.cut(record[field.rawValue]?.text ?? "", field.longest) }
-        set { record[field.rawValue] = .text(Self.cut(newValue, field.longest)) }
-    }
-
-    /// The web app counts in UTF-16. An emoji at the end goes as a whole.
-    private static func cut(_ text: String, _ most: Int) -> String {
-        guard text.utf16.count > most else { return text }
-        var end = text.index(text.startIndex, offsetBy: most, limitedBy: text.endIndex) ?? text.endIndex
-        while text[..<end].utf16.count > most { end = text.index(before: end) }
-        return String(text[..<end])
+        get { (record[field.rawValue]?.text ?? "").cut(to: field.longest) }
+        set { record[field.rawValue] = .text(newValue.cut(to: field.longest)) }
     }
 
     var use: Use {
@@ -198,5 +190,15 @@ extension AccountService {
         try await database(.post, "/rest/v1/business_profiles?on_conflict=owner_id", grant: grant, body: row,
                            prefer: "resolution=merge-duplicates,return=minimal")
         return profile
+    }
+}
+
+extension String {
+    /// The first part of a text. The web app counts in UTF-16, so this does too. An emoji at the end goes as a whole.
+    func cut(to most: Int) -> String {
+        guard utf16.count > most else { return self }
+        var end = index(startIndex, offsetBy: most, limitedBy: endIndex) ?? endIndex
+        while self[..<end].utf16.count > most { end = index(before: end) }
+        return String(self[..<end])
     }
 }

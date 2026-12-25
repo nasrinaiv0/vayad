@@ -112,9 +112,18 @@ struct AccountService: Sendable {
     }
 
     func subscribed(_ grant: Grant) async throws -> Bool {
-        try Self.subscription(await send(grant) {
-            try Self.vayadRequest(.get, "/api/v1/capabilities", token:$0.access_token)
-        }.data)
+        try Self.subscription(await capabilityReport(grant).data)
+    }
+
+    /// What this account can use now, for screens that offer more than the plan alone decides.
+    func capabilities(_ grant: Grant) async throws -> Capabilities {
+        let report = try await capabilityReport(grant)
+        _ = try Self.subscription(report.data)
+        return try report.decoded()
+    }
+
+    private func capabilityReport(_ grant: Grant) async throws -> Reply {
+        try await send(grant) { try Self.vayadRequest(.get, "/api/v1/capabilities", token:$0.access_token) }
     }
 
     /// Reads the identity and the plan again. Throws unless both allow Premium work now.
