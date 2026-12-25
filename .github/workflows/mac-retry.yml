@@ -1,0 +1,25 @@
+# GitHub drops a Mac job that gets no machine within 15 minutes. This asks again.
+# It never repeats a test that ran and failed. See tools/mac_checks.py.
+name: Mac retry
+on:
+  workflow_run:
+    workflows: [Mobile verification]
+    types: [completed]
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+jobs:
+  retry:
+    if: github.event.repository.private == false && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # This always runs the version on main, never the pull request's.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Ask again for a Mac when GitHub had none
+        run: python3 -m tools.mac_checks retry
+        env:
+          GH_TOKEN: ${{ github.token }}

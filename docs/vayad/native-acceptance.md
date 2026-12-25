@@ -6,7 +6,7 @@ Separate build verification from approval to distribute. Use the [controlled rel
 
 ## Reproducible checks
 
-On a public pull request, [Mobile verification](../../.github/workflows/mobile-verification.yml) checks out the head SHA with read-only repository access. Standard hosted runners receive no distribution credentials. A skipped or incomplete job leaves that target unverified. Inspect the individual run and download the short-lived evidence before it expires. Keep only redacted logs, hashes, synthetic screenshots and a link to the tested revision.
+On a public pull request, [Mobile verification](../../.github/workflows/mobile-verification.yml) checks out the head SHA with read-only repository access. Standard hosted runners receive no distribution credentials. A skipped or incomplete job leaves that target unverified, unless the run's **macs** job links to a pass of exactly the same Apple files in the last 6 days. Inspect the individual run and download the short-lived evidence before it expires. Keep only redacted logs, hashes, synthetic screenshots and a link to the tested revision.
 
 | Target | Test run | Evidence to inspect |
 | --- | --- | --- |

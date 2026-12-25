@@ -7,6 +7,7 @@ on:
       - 'contracts/**'
       - 'tools/prepare-branding.py'
       - 'tools/mobile_auth.py'
+      - 'tools/mac_checks.py'
       - 'tests/test_mobile_access.py'
       - 'tools/export-app-icons.mjs'
       - 'public/logo/**'
@@ -26,8 +27,30 @@ concurrency:
   group: mobile-verification-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
-  apple:
+  # Macs with Xcode 27 are scarce. Only ask for one when the Apple files have changed since they last passed.
+  macs:
     if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      devices: ${{ steps.plan.outputs.devices }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - id: plan
+        run: python3 -m tools.mac_checks plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+  apple:
+    needs: macs
+    if: github.event.repository.private == false && needs.macs.outputs.devices != '[]'
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -36,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [iPhone, iPad]
+        device: ${{ fromJSON(needs.macs.outputs.devices) }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:

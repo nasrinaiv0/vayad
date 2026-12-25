@@ -100,7 +100,8 @@ class NativeReleaseTests(unittest.TestCase):
 
     def test_each_apple_device_family_is_tested_on_its_own_mac(self):
         workflow = (APPS.parent / ".github/workflows/mobile-verification.yml").read_text()
-        self.assertIn("device: [iPhone, iPad]", workflow)
+        # tools/mac_checks.py lists the families. test_mac_checks.py covers which ones need a Mac.
+        self.assertIn("device: ${{ fromJSON(needs.macs.outputs.devices) }}", workflow)
         self.assertIn('verify-simulators.sh "$DEVICE"', workflow)
         # The manual Codemagic build still covers both families in one run.
         script = (APPS / "apple/scripts/verify-simulators.sh").read_text()
