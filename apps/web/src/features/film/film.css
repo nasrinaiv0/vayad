@@ -33,8 +33,10 @@
 
 .film-controls { display: flex; gap: 10px; width: 100%; max-width: 440px; justify-self: center; }
 .film-round { display: grid; place-items: center; flex: none; width: 52px; height: 52px; padding: 0; border-radius: 50%; background: rgb(255 255 255 / .13); transition: transform var(--dur) var(--ease-spring), opacity var(--dur); }
+/* A solid loudspeaker beside the solid pause and play. */
+.film-sound svg path:first-child { fill: currentColor; }
 .film-round:disabled { opacity: .38; cursor: default; }
-.film-next { flex: 1; min-height: 52px; padding: 0 28px; border-radius: 26px; background: var(--lemon); color: #1c1a03; font-size: 1.0625rem; font-weight: 700; transition: transform var(--dur) var(--ease-spring); }
+.film-next { flex: 1; min-width: 0; min-height: 52px; padding: 0 12px; border-radius: 26px; background: var(--lemon); color: #1c1a03; font-size: 1.0625rem; font-weight: 700; transition: transform var(--dur) var(--ease-spring); }
 .film :is(.film-round, .film-next):active:not(:disabled) { transform: scale(.97); }
 
 /* ---- The stage: 36 by 42 units, as large as the space allows ------------------------------------------- */
@@ -50,7 +52,7 @@
 .film[data-scene='open'] .film-camera { transform: translate3d(0, 26em, -70em) rotateX(68deg); opacity: 0; }
 .film[data-scene='write'] .film-camera { transform: translate3d(0, -3.2em, 16em) rotateX(7deg) rotateY(-9deg) rotateZ(.6deg); }
 .film[data-scene='style'] .film-camera { transform: translate3d(0, .5em, 20em) rotateX(5deg) rotateY(15deg) rotateZ(-1.2deg); }
-.film[data-scene='plan'] .film-camera { transform: translate3d(-14.6em, .8em, -34em) rotateX(4deg) rotateY(39deg); }
+.film[data-scene='plan'] .film-camera { transform: translate3d(-14.35em, .8em, -34em) rotateX(4deg) rotateY(39deg); }
 
 /* ---- Scene pieces --------------------------------------------------------------------------------------- */
 .film-fox { position: absolute; left: 3.5em; top: 11.5em; width: 29em; height: 29em; object-fit: contain; }
@@ -75,7 +77,7 @@
 .film-fold { transform-style: preserve-3d; }
 .fold-half { position: absolute; top: 0; left: 0; width: 50%; height: 100%; transform-origin: 100% 50%; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
 /* The left half reaches a hair under the right one, so the uncut sheet shows no line. */
-.fold-half:first-child { width: calc(50% + .06em); }
+.fold-half:first-child { width: calc(50% + 2px); transform-origin: calc(100% - 2px) 50%; }
 .fold-half + .fold-half { left: 50%; transform-origin: 0 50%; }
 .fold-half > .leaf { inset: 0 auto 0 0; width: 21em; backface-visibility: visible; }
 .fold-half + .fold-half > .leaf { left: -10.5em; }
