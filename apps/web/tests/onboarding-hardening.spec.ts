@@ -242,7 +242,7 @@ test('the code step auto-submits, accepts a pasted code, and celebrates before c
   }
   // The confirmation follows the account into the setup header if setup opens.
   const celebration = page.locator('.signin-celebration');
-  await expect(celebration).toContainText("You're signed in");
+  await expect(celebration).toContainText(/signed in/i);
   await expect(page.getByRole('dialog')).toHaveCount(0, {timeout: 3000});
   await expect(celebration).toHaveClass(/leaving/, {timeout: 3000});
   expect(verified).toBe(1);

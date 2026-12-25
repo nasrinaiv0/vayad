@@ -42,7 +42,8 @@ function SignInCelebration({target}: {target: HTMLDivElement | null}) {
     <div className="signin-celebration-card">
       {visible && !target && <FoxChase moment="success"/>}
       <svg className="otp-done" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" pathLength="1"/><path d="M15 27l7 7 15-16" pathLength="1"/></svg>
-      <strong>You're signed in</strong>
+      {/* In setup's bar it stands between two buttons, where a third line would push them down. */}
+      <strong>{target ? 'Signed in' : "You're signed in"}</strong>
     </div>
   </div>;
   return target ? createPortal(message, target) : message;
