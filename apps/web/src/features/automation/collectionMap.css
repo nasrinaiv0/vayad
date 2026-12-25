@@ -173,8 +173,7 @@
 }
 
 /* Many columns: the words keep their size and the space around them gives way. */
-.collection-map[data-dense] button:not(.map-plus) { margin-inline: 2px; padding-inline: 2px; }
-.collection-map[data-dense] :is(.map-source, .map-decision) { padding-inline: 16px; }
+.collection-map[data-dense] button:is(.map-step, .map-branch) { margin-inline: 2px; padding-inline: 2px; }
 @media (max-width: 380px) {
   .collection-map button:not(.map-plus) { margin-inline: 3px; font-size: .79rem; }
 }
