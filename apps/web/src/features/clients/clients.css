@@ -13,8 +13,6 @@
 .client-detail .client-hero > div { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 419px) {
   .client-detail .segmented { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .client-detail .segmented-thumb { display: none; }
-  .client-detail .segmented [aria-checked='true'] { background: var(--accent); }
   .client-detail .row:has(> .row-icon:first-child) { grid-template-columns: minmax(0, 1fr) auto; }
   .client-detail .row-icon { display: none; }
 }

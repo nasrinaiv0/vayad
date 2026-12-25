@@ -20,6 +20,7 @@ import {useBarInset} from '../lib/useBarInset';
 import {useKeyboardInset} from '../lib/useKeyboardInset';
 import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
 import {Landing} from '../features/landing/Landing';
+import {FilmGate} from '../features/film/FilmGate';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
 import {dismissSignInNotice, pendingSignInNotice} from '../features/account/signInReturn';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
@@ -31,6 +32,7 @@ import {newId, type ChatRequest} from '../features/chat/model';
 import type {DraftProposal} from '../features/chat/proposal';
 import {RouteSkeleton} from '../components/ui/Skeletons';
 
+import {useNotices} from '../features/notifications/useNotices';
 const Home = lazy(() => import('../features/home/Home').then(m => ({default:m.Home})));
 
 // Less-visited, heavier views load on demand to keep the first paint small.
@@ -40,6 +42,7 @@ const Clients = lazy(() => import('../features/clients/Clients').then(m => ({def
 const InvoiceDetail = lazy(() => import('../features/invoices/InvoiceDetail').then(m => ({default: m.InvoiceDetail})));
 const InvoiceEditor = lazy(() => import('../features/invoices/InvoiceEditor').then(m => ({default: m.InvoiceEditor})));
 const InvoiceList = lazy(() => import('../features/invoices/InvoiceList').then(m => ({default: m.InvoiceList})));
+const NotificationsSheet = lazy(() => import('../features/notifications/NotificationsSheet').then(m => ({default: m.NotificationsSheet})));
 const SearchDialog = lazy(() => import('../features/search/SearchDialog').then(m => ({default: m.SearchDialog})));
 
 const ChatSheet = lazy(() => import('../features/chat/ChatSheet').then(m => ({default: m.ChatSheet})));
@@ -60,6 +63,12 @@ function subscribeOnline(onChange: () => void) {
   return () => { window.removeEventListener('online', onChange); window.removeEventListener('offline', onChange); };
 }
 
+/** A new key opens a new page. The three policies are tabs of one page, so moving between them keeps it. */
+function viewKey(route: Route): string {
+  if (route.view !== 'settings') return route.view + ('id' in route ? route.id : '');
+  const section = route.section ?? '';
+  return 'settings' + (['terms-of-service', 'privacy-policy', 'retention'].includes(section) ? 'policies' : section);
+}
 function focusContent() {
   requestAnimationFrame(() => {
     const main = document.getElementById('content');
@@ -152,6 +161,11 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const [allowHelp,setAllowHelp] = useState(false);
   const helpAvailable = paid && !!user && !demoActive && capabilities?.ai_assistant === true;
   const [searchOpen, setSearchOpen] = useState(false);
+  const [noticesOpen, setNoticesOpen] = useState(false);
+  const notices = useNotices({device: draftOwner, sample: data, followUps: capabilities?.follow_ups_configured === true,
+    owner: paid && user && !demoActive && capabilities?.complete_drafts_configured === true ? user.id : null});
+  /** Setup opened by itself for a new account, so someone who skipped the public page still gets the introduction. */
+  const [newcomer, setNewcomer] = useState(false);
   const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
   const [chatOpen, setChatOpen] = useState(false);
   /** Kept after the sheet closes: once used, the sheet stays mounted so its answers can finish. */
@@ -259,7 +273,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   // Settings and onboarding are full-screen pages (owner direction): no app header, composer or
   // dock; their own pinned title row carries the way back.
-  useFirstRunOnboarding(user, route, () => open({view: 'welcome'}));
+  useFirstRunOnboarding(user, route, () => { setNewcomer(true); open({view: 'welcome'}); });
   useSignInRedirectNotice();
   if (starting) return <Boot/>;
   if (playing) return <Intro onDone={done}/>;
@@ -288,15 +302,15 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     case 'settings': view = <Settings recurringSourceId={recurringSourceId} allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}
       onExit={() => goBack(TAB_ROUTE[tab])} onSignIn={() => setAccount('signin')}/>; break;
     case 'help': view = !paid ? locked('Support') : <Help onOpen={open}/>; break;
-    case 'welcome': view = !paid ? <DeviceSetup onClose={()=>goBack(beforeWelcome.current)}
-      onStart={()=>navigate({view:'invoice-editor'},{replace:true})}/> : <Onboarding user={user} onDone={() => goBack(beforeWelcome.current)}/>; break;
+    case 'welcome': view = <FilmGate active={newcomer}>{!paid ? <DeviceSetup onClose={()=>goBack(beforeWelcome.current)}
+      onStart={()=>navigate({view:'invoice-editor'},{replace:true})}/> : <Onboarding user={user} onDone={() => goBack(beforeWelcome.current)}/>}</FilmGate>; break;
     case 'premium': view = <Premium onClose={() => goBack(beforePremium.current)} onOpen={open}/>; break;
   }
 
   return <>
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
-    {!fullScreen && <Header measure={setTopBar} identity={identity}
-      onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
+    {!fullScreen && <Header measure={setTopBar} identity={identity} news={notices.news}
+      onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onNotifications={() => setNoticesOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
     {!online && <div className="offline" role="status" ref={setOfflineBar}><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
     <main id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       {paid && (route.view === 'automation' || (route.view === 'settings' && previousView() === 'automation')) &&
@@ -305,7 +319,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
             <Automation owner={demoActive ? null : user?.id ?? null} onOpen={open}/>
           </Suspense></LoadBoundary></div>
         </Activity>}
-      {(route.view !== 'automation' || !paid) && <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}><LoadBoundary area={route.view} kind="view"><Suspense fallback={<RouteSkeleton/>}>{view}</Suspense></LoadBoundary></div>}
+      {(route.view !== 'automation' || !paid) && <div className="view" key={viewKey(route)}><LoadBoundary area={route.view} kind="view"><Suspense fallback={<RouteSkeleton/>}>{view}</Suspense></LoadBoundary></div>}
     </main>
     {/* Kept mounted while hidden so text typed in the composer survives a visit to Settings. */}
     <div className="bottom" ref={setBottomBar} hidden={fullScreen} inert={fullScreen}>
@@ -314,9 +328,10 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
     </div>
 
-    <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setAccount('closed'); setChatOpen(false); }}>
+    <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setNoticesOpen(false); setAccount('closed'); setChatOpen(false); }}>
     <Suspense fallback={<div role="status" className="dialog-wait">Opening…</div>}>
     {searchOpen && <SearchDialog open dirty={dirty} onNewInvoice={() => startDraft('blank')} onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>}
+    {noticesOpen && <NotificationsSheet notices={notices} paid={paid} onOpen={open} onClose={() => setNoticesOpen(false)}/>}
     {account !== 'closed' && <AccountDialog onOpen={open} key={account === 'signin' ? 'signin' : 'switch'} open startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
       user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={switchWorkspace}/>}
     {chatRequest && (paid || canDesign) && <ChatSheet key={draftOwner} owner={draftOwner} open={chatOpen} request={chatRequest} onClose={() => setChatOpen(false)}

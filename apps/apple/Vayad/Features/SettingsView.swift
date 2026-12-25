@@ -45,7 +45,7 @@ struct SettingsView: View {
             case .defaults: "business name currency payment terms discount tax"
             case .automation: "automation scheduled email"
             case .service: "connected accounts service status payments email provider"
-            case .display: "theme light dark system reduce motion animations text size"
+            case .display: "theme light dark system reduce motion animations text size introduction film"
             case .security: "privacy requests app lock biometric Face ID Touch ID fingerprint access correction erase"
             case .clear: "storage clear local records draft"
             case .help: "contact report problem licenses acknowledgments"
@@ -141,6 +141,7 @@ struct SettingsView: View {
                     Text(reduceMotion ? "Your device already reduces motion." :
                             "Use your device settings for text size and transparency.")
                 }
+                Section { IntroReplay() }
             }.formStyle(.grouped).navigationTitle(page.rawValue)
         case .security:
             Form {

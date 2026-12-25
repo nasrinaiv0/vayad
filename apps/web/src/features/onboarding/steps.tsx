@@ -1,5 +1,6 @@
 import {useState, type FormEvent, type ReactNode} from 'react';
 import {ArrowDown, Building, Check, ImagePlus, Plus, Trash, Type, UserRound} from 'lucide-react';
+import {Glide} from '../../components/ui/Glide';
 import {Icon} from '../../components/ui/primitives';
 import {BUSINESS_TYPES, CATEGORIES, type BusinessProfile, type UseType} from '../../lib/profile';
 
@@ -27,6 +28,7 @@ export function UseStep({use, onChoose}: {use: UseType | null; onChoose: (use: U
     <div className="use-choices" role="radiogroup" aria-label="How you will use Vayad">
       {choice('business', Building, 'For a business', 'Logo, business details and branded invoices')}
       {choice('personal', UserRound, 'For personal use', 'Freelance work, side projects or one-off bills')}
+      <Glide to="chosen"/>
     </div>
   </>;
 }

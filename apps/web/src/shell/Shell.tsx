@@ -3,13 +3,14 @@ import {DispatchMark} from '../components/ui/DispatchMark';
 import {useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref} from 'react';
 import {FileText, LayoutGrid, Palette, UserPlus, Users} from 'lucide-react';
 import {EdgeBlur} from '../components/ui/EdgeBlur';
+import {Glide} from '../components/ui/Glide';
 import {Icon} from '../components/ui/primitives';
 import {PLAIN_GLASS, useGlass} from '../components/ui/glass';
 import {useMessageField} from '../components/ui/useMessageField';
 import {useDockScrub} from './useDockScrub';
 import {useDockLens} from './useDockLens';
 import {AriesGlyph} from '../components/ui/AriesBotIcon';
-import {FlowSoft, CardsSoft, HomeSoft, PeopleSoft, PlusSoft, SearchSoft, SettingsSoft, StackSoft} from '../components/ui/SoftIcons';
+import {BellSoft, FlowSoft, CardsSoft, HomeSoft, PeopleSoft, PlusSoft, SearchSoft, SettingsSoft, StackSoft} from '../components/ui/SoftIcons';
 import {avatarHue, initials} from '../lib/format';
 import {TABS, type Tab} from '../lib/router';
 
@@ -20,11 +21,13 @@ export interface Identity {
   synced: boolean;
 }
 
-export function Header({identity, onAccount, onSearch, onSettings, measure}: {
+export function Header({identity, news, onAccount, onSearch, onNotifications, onSettings, measure}: {
   identity: Identity; onAccount: () => void;
   /** Pages scroll beneath the header, so the app reserves its live height. */
   measure: Ref<HTMLElement>;
-  onSearch: () => void; onSettings: () => void;
+  /** Notifications that this account hasn't seen on this device. */
+  news: number;
+  onSearch: () => void; onNotifications: () => void; onSettings: () => void;
 }) {
   const label = identity.title.includes('@') || identity.title.length > 20 ? 'Vayad' : identity.title;
   return <header className="app-header" ref={measure}>
@@ -38,13 +41,12 @@ export function Header({identity, onAccount, onSearch, onSettings, measure}: {
       <span className="profile-label"><strong>{label}</strong><small>{identity.subtitle}</small></span>
     </button>
     <div className="header-actions">
-      <button type="button" className="icon-button soft header-search" aria-label="Search" aria-keyshortcuts="Control+k Meta+k"
-        aria-haspopup="dialog" onClick={onSearch}><SearchSoft size={22}/><span>Search</span>
-        <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
-      </button>
-      <button type="button" className="icon-button soft header-settings" aria-label="Settings" onClick={onSettings}>
-        <SettingsSoft size={23}/><span>Settings</span>
-      </button>
+      <button type="button" className="icon-button header-search" aria-label="Search" aria-keyshortcuts="Control+k Meta+k"
+        aria-haspopup="dialog" onClick={onSearch}><SearchSoft/></button>
+      <button type="button" className="icon-button header-bell" aria-label={news > 0 ? `Notifications, ${news} new` : 'Notifications'}
+        data-news={news > 0} aria-haspopup="dialog" onClick={onNotifications}><BellSoft/></button>
+      <button type="button" className="icon-button header-settings" aria-label="Settings" onClick={onSettings}><SettingsSoft size={23}/></button>
+      <Glide to="pointed"/>
     </div>
   </header>;
 }
@@ -95,6 +97,7 @@ export function Composer({demoActive, canDesign, onSubmit, onQuick}: {demoActive
       {canDesign && item('Design a template', Palette, 'design')}
       {demoActive ? item('Find a client', Users, 'client') : item('Add client', UserPlus, 'client')}
       {item('Browse templates', LayoutGrid, 'templates')}
+      <Glide to="pointed"/>
     </div>}
     <form ref={bar} className={'composer' + (expanded ? ' expanded' : touched ? ' settled' : '')} onSubmit={submit} aria-label="Assistant">
       <label className="visually-hidden" htmlFor="composer-input">Ask AI or create an invoice</label>

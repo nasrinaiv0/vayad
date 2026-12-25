@@ -4,6 +4,39 @@
 
 **24 December 2026 — release of #51, approved by the owner.** Includes `20261223150000`, `20261223180000`, `20261223210000` and `20261223230000` on the live database, and online draft saving through `vayad_draft_login`. Invoice email, mailboxes, follow-ups, draft deletion online and the Home summary stay off. The owner accepted the Pillow audit failure (CVE-2026-137940, no fix published) and, for the web only, the two Mac jobs that found no free runner. The iPhone job must pass before any App Store build.
 
+**24 December 2026 — released.** #52 merged as `901e723`, approved by the owner. Vercel deployed it by itself as `dpl_imafifZBWEJgEB6UDQr5VDoUTrKw`; the fallback is `dpl_CW8fdFZFCitf3KtXyNQEDXRmqPmc`. Every check passed at `ccc03fe` except the iPhone and iPad jobs, which GitHub cancelled because no Mac was free. As the owner had agreed, the merge used their passes at `1aa9191`, because nothing under `apps/apple` or `contracts` had changed since. The site, terms, privacy policy, health and capabilities answered 200, and email, mailboxes and follow-ups are off. No signed-in journey was tried on the live site.
+
+**24 December 2026 — Apple sign-in on the web.** Apple now recognises the Services ID `com.nasrinai.vayad.web`: its sign-in page opens, where it answered `invalid_client` before. A complete sign-in has not been tried. If it fails after the Apple page, check that the secret saved in Supabase was made for this Services ID. Apple's secrets last six months at most.
+
+**24 December 2026 — introduction film (not live).** The owner asked for a cinematic introduction for new users. No database update is needed.
+
+- *What it is.* Five scenes on a dark stage before the welcome page, about 28 seconds: `apps/web/src/features/film/`. One sheet of paper stays in shot, is written, restyled and planned, and folds into the Vayad plane. It moves only `transform`, `opacity` and `clip-path`, and loads as its own file.
+- *When it plays.* Once per device (`vayad.film.seen`), on the public page, or before setup for someone who signs in from a link. Never on a sign-in, policy, deletion or payment-date link, and not when **Startup animation** is off. If it cannot be downloaded, the app opens as usual. **Settings › Motion & sound › Watch the introduction** plays it again.
+- *Controls.* Skip, Pause, Next, taps, swipes, arrow keys and Escape. With reduced motion the scenes are still and wait for the person.
+- *What it may say.* Only what works today. Reminders carry a Premium tag, and nothing mentions sending, collecting or automatic emails while those are off. `film.spec.ts` checks that the example message really becomes that draft. Change the words in `scenes.ts` and `IntroScene.swift` together: `tests/test_introduction.py` compares them.
+- *iPhone and iPad.* A native version in `IntroFilm.swift`, `IntroStage.swift` and `IntroPieces.swift`. Its second scene shows the invoice form, because the app on `main` cannot turn a message into a filled-in draft. #53 can, on devices with Apple Intelligence; when #53 is brought up to date, show the message there only when `DeviceReader` is ready.
+
+**24 December 2026 — gliding highlight (not live).** The owner asked for a pill glide on buttons where it fits. No database or API change.
+
+- *One piece.* `components/ui/Glide.tsx`, `glide.css` and `lib/glide.ts`. Put `<Glide to="pointed"/>` or `<Glide to="chosen"/>` last inside a group of buttons and set `--glide` to the colour. Only `clip-path` and `opacity` move, so the pill can change size without losing its round corners.
+- *Pointed at.* The header capsule, the chat sheet's capsules and the pop-up menus. The pill follows the mouse or keyboard focus. A lifted finger leaves nothing behind.
+- *Chosen.* Every `Segmented` control, theme, policy tabs, payment days, pay dates, the three AI designs, and business or personal use. The pill exists only while it moves; at rest the chosen button wears its own colour. It replaces `.segmented-thumb`, which was switched off wherever tabs wrapped onto two rows.
+- *Changed looks.* Payment days, the AI designs, and business or personal use now share one track instead of separate boxes. The other groups look the same at rest.
+- *Policy tabs in Settings* no longer rebuild the page when you switch (`viewKey` in `App.tsx`).
+- *Left alone.* The dock already glides and was not to change. Single buttons, lists and design tiles have nothing to slide between. The iPhone app uses Apple's own controls.
+- Reduced motion switches the slide off. High contrast outlines the choice instead.
+- Checks: `glide.spec.ts`, and the first test in `template-designer.spec.ts`.
+
+**24 December 2026 — header and notifications (not live).** The owner sent a picture of one glass capsule holding an open magnifying glass, an outline bell and a solid gear, and asked for notifications.
+
+- *Header.* Search, Notifications and Settings share one capsule at every width (`.header-actions` in `shell.css`), with a 1px edge. `SearchSoft` is an open lens again and `BellSoft` is new. `SettingsSoft` keeps its six wide teeth. The wide search box on tablets and computers is gone; Ctrl or ⌘ and K still opens search. The dock is unchanged.
+- *What the bell shows.* `features/notifications/`. Saved estimates that are overdue or due within three days, client replies and follow-up problems once follow-ups are on, and an unfinished draft on this device. Only the first two raise the red dot. It never mentions a payment or a delivery that Vayad cannot see.
+- *Server.* `GET /api/v1/personal/receivables/alerts` decides what is overdue, for subscribers only. It reads `vayad_private.read_open_estimates`, added by **`20261224120000_open_estimates.sql`: apply it to the live database before merging.** It is one read-only function and changes no rows. `GET /api/v1/personal/receivables` comes with it for the iPhone app. Both started in #53, and this branch has the newer version: when #53 takes `main`, keep the files from `main`.
+- *Seen marks.* Opening the list marks everything as seen under `vayad.seen-notices.<owner>` on this device. They leave with the account's other device records. Revising an estimate does not announce it again; a new due date does.
+- *Settings › Notifications* now shows for every subscriber and controls the bell. Home's sample card follows the same switches.
+- *Not done.* Alerts while Vayad is closed need Apple's and Google's push services, which are not set up. The iPhone app's bell belongs to #53.
+- Checks: `notifications.spec.ts`, `test_receivables.py`, `supabase/tests/open-estimates.sql`.
+
 **24 December 2026 — lighter blur at the bottom.** The owner asked for less opacity from the top of the message bar to the end of the screen. In `shell.css`, `.bottom > .edge-blur` now starts 2px above the message bar instead of 34px, blurs up to 6px instead of 24px, and has a 10% veil. The header and the chat sheet are unchanged. `layout-regression.spec.ts` holds these values.
 
 **24 December 2026 — Pillow (CVE-2026-137940).** Pillow 13.0.0 can crash the process when `ImageMath` divides a crafted image by -1. Vayad never used `ImageMath`, and `services/api/__init__.py` now stops it from loading at all. `test_image_library.py` runs the crash and failed before the change. The fix is on Pillow's main branch and 13.1.0 is due on 2 January 2027. The owner approved an audit exception for this one alert on 24 December (`--ignore-vuln CVE-2026-137940` in `invoice-foundation.yml`). When 13.1.0 is pinned, remove the exception, the block and its test.

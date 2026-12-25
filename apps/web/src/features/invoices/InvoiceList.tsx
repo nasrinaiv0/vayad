@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useRef, useState, type RefObject} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {Archive, ArchiveRestore, ArrowDownUp, ChevronDown, Copy, EllipsisVertical, Eye, FileText, Plus, Share2} from 'lucide-react';
+import {Glide} from '../../components/ui/Glide';
 import {EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, SearchField, Segmented} from '../../components/ui/primitives';
 import {addDays, type Draft} from '../../lib/draft';
 import {draftFailure, loadListedDraft} from '../../lib/cloudDrafts';
@@ -221,6 +222,7 @@ function DemoInvoices({invoices, asOf, seller, onOpen, filter = 'all', position}
           {sortOpen && <div className="menu" role="menu" aria-label="Sort by" onKeyDown={e => { if (e.key === 'Escape') setSortOpen(false); }}>
             {([['recent', 'Most recent'], ['amount', 'Highest amount'], ['due', 'Due soonest']] as const).map(([value, label]) =>
               <button type="button" role="menuitemradio" aria-checked={sort === value} key={value} onClick={() => { setSort(value); setSortOpen(false); }}>{label}</button>)}
+            <Glide to="pointed"/>
           </div>}
         </div>
       </div>
@@ -258,6 +260,7 @@ function DemoInvoices({invoices, asOf, seller, onOpen, filter = 'all', position}
                 <button type="button" role="menuitem" onClick={() => { setMenu(null); openInvoice(invoice.id); }}><Icon as={Eye} size={16}/>Open</button>
                 <button type="button" role="menuitem" onClick={() => { setMenu(null); setSharing(invoice); }}><Icon as={Share2} size={16}/>Share</button>
                 <button type="button" role="menuitem" onClick={() => void copyNumber(invoice)}><Icon as={Copy} size={16}/>Copy number</button>
+                <Glide to="pointed"/>
               </div>}
             </div>}/>)}</ul>
         </section>

@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {ChevronLeft, X} from 'lucide-react';
+import {Glide} from '../../components/ui/Glide';
 import {Icon} from '../../components/ui/primitives';
 import {FoxChase} from '../../components/ui/FoxChase';
 import {currencies} from '../../lib/markets';
@@ -54,8 +55,8 @@ export function DeviceSetup({onClose, onStart}:{onClose:()=>void;onStart:()=>voi
       {step==='terms' && <>
         <StepHeading title="When is payment due?" lead="Choose the usual number of days after the invoice date."/>
         <div className="terms-pick" role="group" aria-label="Payment terms">
-          {PAYMENT_TERMS.map(n=><button key={n} type="button" className={'button '+(terms===n?'primary':'secondary')}
-            aria-pressed={terms===n} onClick={()=>setTerms(n)}>{n} days</button>)}
+          {PAYMENT_TERMS.map(n=><button key={n} type="button" aria-pressed={terms===n} onClick={()=>setTerms(n)}>{n} days</button>)}
+          <Glide to="chosen"/>
         </div>
         {error && <p role="alert">Allow browser storage, then try again.</p>}
       </>}

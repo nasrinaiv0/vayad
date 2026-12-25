@@ -2,8 +2,7 @@ import {useState} from 'react';
 import {Dialog} from '../../components/ui/Dialog';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {EmptyState, SwitchRow} from '../../components/ui/primitives';
-import {formatDate} from '../../lib/format';
-import {localToday} from '../clients/profile/clientProfile';
+import {formatDate, localToday} from '../../lib/format';
 import {mailboxError, useMailboxes, usesSignIn, type Mailbox} from '../mailboxes/mailboxApi';
 import {AcceptReading} from './AcceptReading';
 import {canFollowUp, defaultWording, REMINDER_NAME, reminderDays, startFollowUp, useFollowUps, WORDING_NAME,

@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {Crown, ImagePlus, RefreshCw, Trash2} from 'lucide-react';
+import {Glide} from '../../components/ui/Glide';
 import {Icon} from '../../components/ui/primitives';
 import {usePremiumDesigns} from '../../lib/entitlement';
 import {useBackgroundUrl} from '../design/background';
@@ -49,6 +50,7 @@ export function DesignReply({message, aries, backgrounds, onChoose, onUnlock, on
       {set.designs.map((option, i) => <button type="button" key={i} aria-pressed={i === index} onClick={() => choose(i)}>
         <span className="design-swatch" aria-hidden="true"><i style={{background: option.palette.primary}}/><i style={{background: option.palette.metal}}/><i style={{background: option.palette.paper}}/></span>
         {option.name}</button>)}
+      <Glide to="chosen"/>
     </div>
     <div className="chat-actions">
       {premium

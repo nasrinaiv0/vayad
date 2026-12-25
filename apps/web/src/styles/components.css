@@ -148,21 +148,11 @@
 @media (pointer: coarse) { .chip { min-height: 44px; } }
 
 .segmented {
-  position: relative; display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); padding: 4px; isolation: isolate;
+  --glide: var(--accent); display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); padding: 4px;
   border-radius: var(--radius-md); background: var(--surface-2);
 }
-.segmented-thumb {
-  position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--count));
-  border-radius: var(--radius-sm); background: var(--accent); box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
-  transform: translateX(calc(var(--index) * 100%)); transition: transform var(--dur-slow) var(--ease-spring);
-}
 .segmented button { min-height: 38px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-size: var(--label-size); font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
-.segmented button[aria-checked='true'] { color: var(--on-accent); font-weight: 600; }
-/* Keep the selected tab legible on its own once the sliding layer arrives,
-   even when the tab is scrolled out of view and back. */
-:is(.automation-page, .history-tabs) > .segmented button[aria-checked=true] {
-  background-color:var(--accent); transition:background-color 0s var(--dur-slow);
-}
+.segmented button[aria-checked='true'] { background: var(--glide); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); color: var(--on-accent); font-weight: 600; }
 @media (pointer: coarse) { .segmented button { min-height: 44px; } }
 
 /* iOS switch: a 64 × 28 track with a wide thumb, inside a 44px target. The thumb follows a finger
@@ -247,7 +237,7 @@
 .row-end small { font-size: var(--caption-size); color: var(--muted); }
 .row-menu { position: relative; flex: none; }
 .menu {
-  flex: 1 0 100%; min-width: 0; margin: 4px 0 10px; padding: 4px; display: flex; flex-wrap: wrap;
+  --glide: var(--surface); flex: 1 0 100%; min-width: 0; margin: 4px 0 10px; padding: 4px; display: flex; flex-wrap: wrap;
   background: var(--surface-2); border-radius: var(--radius-md);
   animation: pop-in var(--dur) var(--ease-out) both; transform-origin: top right;
 }
@@ -255,7 +245,6 @@
 .invoices .row-menu { display: contents; }
 .invoices .row-menu > .icon-button { flex: none; }
 .menu button { display: flex; flex: 1 0 auto; justify-content: center; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: transparent; text-align: start; font-size: 0.875rem; }
-.menu button:hover, .menu button:focus-visible { background: var(--surface); }
 @keyframes pop-in { from { opacity: 0; transform: scale(.96) translateY(-4px); } }
 .plain-list { display: grid; }
 .plain-list .row { margin: 0 -6px; }
