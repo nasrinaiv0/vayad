@@ -93,12 +93,20 @@ class RetryTests(unittest.TestCase):
     """Only a job that never got a Mac is asked for again."""
 
     ended = {"conclusion": "failure", "event": "pull_request", "head_sha": "a" * 40, "run_attempt": 1,
-           "head_repository": {"full_name": "owner/app"}, "repository": {"full_name": "owner/app"}}
-    pull = {"state": "open", "head": {"sha": "a" * 40}}
+             "head_repository": {"full_name": "owner/app"}, "repository": {"full_name": "owner/app"},
+             "id": 42, "name": "Mobile verification", "workflow_id": 9, "head_branch": "topic", "pull_requests": [{"number": 7}]}
+    testflight = {**ended, "name": "iPhone app to TestFlight", "event": "push", "head_branch": "main", "pull_requests": []}
     jobs = (refused("apple (iPhone)"), job("apple (iPad)", "success"), job("android", "success", label="ubuntu-24.04"), job("macs", "skipped", steps=0, runner=""))
 
-    def reason(self, jobs=None, pull=None, **changed):
-        return mac_checks.keep_waiting({**self.ended, **changed}, self.jobs if jobs is None else jobs, pull or self.pull)
+    def reason(self, jobs=None, **changed):
+        return mac_checks.keep_waiting({**self.ended, **changed}, self.jobs if jobs is None else jobs)
+
+    def outdated(self, run, state="open", sha="a" * 40, newest=42):
+        def github(path):
+            return {"pulls/7": {"state": state, "head": {"sha": sha}},
+                    "actions/workflows/9/runs?branch=main&per_page=1": {"workflow_runs": [{"id": newest}]}}[path]
+        with patch.object(mac_checks, "github", github):
+            return mac_checks.outdated(run)
 
     def test_a_refused_mac_is_asked_for_again(self):
         self.assertIsNone(self.reason())
@@ -118,24 +126,35 @@ class RetryTests(unittest.TestCase):
         self.assertTrue(self.reason(jobs=[job("android", "cancelled", steps=0, runner="", label="ubuntu-24.04")]))
 
     def test_old_closed_or_outside_work_is_left_alone(self):
-        self.assertIn("newer commit", self.reason(pull={**self.pull, "head": {"sha": "b" * 40}}))
-        self.assertIn("closed", self.reason(pull={**self.pull, "state": "closed"}))
+        self.assertIsNone(self.outdated(self.ended))
+        self.assertIn("newer commit", self.outdated(self.ended, sha="b" * 40))
+        self.assertIn("closed", self.outdated(self.ended, state="closed"))
         self.assertTrue(self.reason(conclusion="cancelled"))
-        self.assertTrue(self.reason(event="push"))
-        self.assertTrue(self.reason(head_repository={"full_name": "stranger/app"}))
-        self.assertTrue(self.reason(head_repository=None))
+        for change in ({"event": "push"}, {"pull_requests": []}, {"head_repository": {"full_name": "stranger/app"}}, {"head_repository": None}):
+            self.assertTrue(self.outdated({**self.ended, **change}), change)
+
+    def test_the_newest_testflight_build_is_asked_for_again(self):
+        self.assertIsNone(self.outdated(self.testflight))
+        self.assertIsNone(self.outdated({**self.testflight, "event": "workflow_dispatch"}))
+        self.assertIsNone(self.reason(jobs=[refused("testflight"), job("ready", "success", label="ubuntu-24.04")]))
+        self.assertIn("newer TestFlight build", self.outdated(self.testflight, newest=43))
+        for change in ({"head_branch": "topic"}, {"name": "Android app (AAB)"}, {"head_repository": {"full_name": "stranger/app"}}):
+            self.assertTrue(self.outdated({**self.testflight, **change}), change)
+        # An upload that started on a Mac is never repeated by itself.
+        self.assertIn("testflight", self.reason(jobs=[job("testflight", "failure")]))
+        self.assertIn("testflight", self.reason(jobs=[job("testflight", "cancelled")]))
 
     def test_it_stops_asking_after_a_set_number_of_tries(self):
         self.assertIn(str(mac_checks.ATTEMPTS), self.reason(run_attempt=mac_checks.ATTEMPTS))
         self.assertLessEqual(mac_checks.ATTEMPTS, 16)
 
     def test_the_request_goes_to_the_finished_run_once(self):
-        event = {"workflow_run": {**self.ended, "id": 42, "pull_requests": [{"number": 7}]}}
+        event = {"workflow_run": self.ended}
         calls = []
 
         def github(path, *, post=False):
             calls.append((path, post))
-            return {"jobs": list(self.jobs)} if "/jobs" in path else self.pull
+            return {"jobs": list(self.jobs)} if "/jobs" in path else {"state": "open", "head": {"sha": "a" * 40}}
         with patch.object(mac_checks, "github", github), patch.object(mac_checks, "report"):
             mac_checks.retry(event)
             self.assertEqual([c for c in calls if c[1]], [("actions/runs/42/rerun-failed-jobs", True)])
@@ -145,10 +164,10 @@ class RetryTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
-    def test_only_the_iphone_and_ipad_tests_use_a_mac(self):
+    def test_only_the_iphone_and_ipad_app_uses_a_mac(self):
         for path in WORKFLOWS.glob("*.yml"):
             macs = re.findall(r"^    runs-on: ((?:xcode|macos)\S*)", path.read_text(), re.MULTILINE)
-            self.assertEqual(macs, ["xcode-27"] if path.name == "mobile-verification.yml" else [], path.name)
+            self.assertEqual(macs, ["xcode-27"] if path.name in ("mobile-verification.yml", "iphone-testflight.yml") else [], path.name)
 
     def test_the_mac_job_runs_the_families_that_still_need_one(self):
         workflow = (WORKFLOWS / "mobile-verification.yml").read_text()
@@ -158,7 +177,8 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_retry_can_only_run_jobs_again(self):
         workflow = (WORKFLOWS / "mac-retry.yml").read_text()
-        self.assertIn("workflows: [Mobile verification]", workflow)
+        self.assertIn(f"workflows: [Mobile verification, {mac_checks.TESTFLIGHT}]", workflow)
+        self.assertIn(f"name: {mac_checks.TESTFLIGHT}\n", (WORKFLOWS / "iphone-testflight.yml").read_text())
         self.assertIn("name: Mobile verification\n", (WORKFLOWS / "mobile-verification.yml").read_text())
         self.assertIn("permissions:\n  actions: write\n  contents: read\n  pull-requests: read\n", workflow)
         self.assertIn("github.event.repository.private == false", workflow)

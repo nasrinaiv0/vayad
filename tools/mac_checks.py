@@ -32,6 +32,7 @@ HISTORY = 200
 # Each try waits up to 15 minutes for a Mac, so this covers about three hours.
 ATTEMPTS = 12
 MAC = "xcode-27"
+TESTFLIGHT = "iPhone app to TestFlight"
 
 Json = dict[str, Any]
 
@@ -110,17 +111,26 @@ def never_got_a_mac(job: Json) -> bool:
     return job["conclusion"] == "cancelled" and not job["steps"] and not job["runner_name"] and MAC in job["labels"]
 
 
-def keep_waiting(run: Json, jobs: Iterable[Json], pull: Json) -> str | None:
-    """Why this run is left as it is, or None to ask for a Mac again."""
+def outdated(run: Json) -> str | None:
+    """Why nobody waits for this run any more, or None."""
+    if (run["head_repository"] or {}).get("full_name") != run["repository"]["full_name"]:
+        return "It comes from another repository."
+    if run["event"] == "pull_request" and run["pull_requests"]:
+        pull = github(f"pulls/{run['pull_requests'][0]['number']}")
+        if pull["state"] != "open":
+            return "The pull request is closed."
+        return None if pull["head"]["sha"] == run["head_sha"] else "The pull request has a newer commit."
+    if run["event"] in ("push", "workflow_dispatch") and run["name"] == TESTFLIGHT and run["head_branch"] == "main":
+        newest = github(f"actions/workflows/{run['workflow_id']}/runs?branch=main&per_page=1")["workflow_runs"]
+        return None if newest and newest[0]["id"] == run["id"] else "A newer TestFlight build replaced it."
+    return "It is neither an open pull request nor a TestFlight build."
+
+
+def keep_waiting(run: Json, jobs: Iterable[Json]) -> str | None:
+    """Why the jobs of this run are left as they are, or None to ask for a Mac again."""
     jobs = list(jobs)
-    if run["event"] != "pull_request" or (run["head_repository"] or {}).get("full_name") != run["repository"]["full_name"]:
-        return "It isn't a pull request from this repository."
     if run["conclusion"] != "failure":
         return f"The run ended as {run['conclusion']}."
-    if pull["state"] != "open":
-        return "The pull request is closed."
-    if pull["head"]["sha"] != run["head_sha"]:
-        return "The pull request has a newer commit."
     broken = [job["name"] for job in jobs if job["conclusion"] not in ("success", "skipped") and not never_got_a_mac(job)]
     if broken:
         return f"These need a fix, not another try: {', '.join(broken)}."
@@ -133,11 +143,10 @@ def keep_waiting(run: Json, jobs: Iterable[Json], pull: Json) -> str | None:
 
 def retry(event: Json) -> None:
     run = event["workflow_run"]
-    if not run["pull_requests"]:
-        report("Left as it is. The run belongs to no open pull request here.")
-        return
-    jobs = github(f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100")["jobs"]
-    reason = keep_waiting(run, jobs, github(f"pulls/{run['pull_requests'][0]['number']}"))
+    reason = outdated(run)
+    if reason is None:
+        jobs = github(f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100")["jobs"]
+        reason = keep_waiting(run, jobs)
     if reason:
         report(f"Left as it is. {reason}")
         return

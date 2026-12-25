@@ -1,5 +1,11 @@
 # AGENTS.md — Vayad coding-agent responsibility charter
 
+> **Owner decision, 25 December 2026. App builds.** A merge to `main` that changes the
+> iPhone app also signs a build and uploads it to TestFlight. A merge that changes the web
+> or Android app makes a signed AAB to download. Before asking for a merge, say which of
+> the two will start. App Review, a Google Play release and every other store step still
+> need their own approval. See [app builds](docs/vayad/app-builds.md).
+
 > **Owner decision, 24 December 2026. A merge to `main` goes live.** Vercel deploys
 > every push to `main` to production by itself. No other branch deploys. The owner's
 > yes to a merge is therefore also the yes to put that commit on the live site.

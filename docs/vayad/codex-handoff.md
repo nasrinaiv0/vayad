@@ -1,5 +1,13 @@
 # Vayad implementation queue
 
+**25 December 2026 — app builds in GitHub Actions.** The owner asked for an IPA that uploads itself to TestFlight and an AAB to download. Setup and use: [app builds](app-builds.md).
+
+- *Files.* `.github/workflows/iphone-testflight.yml` and `android-aab.yml`, `tools/app_release.py` (checks the keys before a build starts and writes Xcode's export options), `apps/apple/scripts/archive.sh`, `testflight.sh` and `check_entitlements.py`, `apps/android/scripts/sign.sh`, `make-upload-key.sh` and `prepare-sdk.sh`.
+- *Signing.* Apple signs with a certificate it keeps itself. The archive is built unsigned and given a local signature that carries the entitlements, because Xcode copies them from there at export. `check_entitlements.py` stops the upload if Sign in with Apple or an App Group got lost.
+- *Mac retry* now also covers the newest TestFlight build, only when it never got a Mac.
+- *Checked.* The token signature against openssl, a made-up upload key from creation to a signed bundle, and the workflow files with actionlint. The iPhone job of Mobile verification now builds the release archive.
+- *Not checked.* Signing and uploading with Apple, and the two workflows themselves. They run only on `main` and need the owner's keys.
+
 **24 December 2026 — owner decision.** A merge to `main` now goes live by itself: `vercel.json` deploys `main` to production and no other branch. Apply a pull request's database updates to the live database before merging it. Steps: [how a merge goes live](controlled-release.md#how-a-merge-goes-live).
 
 **24 December 2026 — release of #51, approved by the owner.** Includes `20261223150000`, `20261223180000`, `20261223210000` and `20261223230000` on the live database, and online draft saving through `vayad_draft_login`. Invoice email, mailboxes, follow-ups, draft deletion online and the Home summary stay off. The owner accepted the Pillow audit failure (CVE-2026-137940, no fix published) and, for the web only, the two Mac jobs that found no free runner. The iPhone job must pass before any App Store build.

@@ -34,6 +34,8 @@ fi
   shasum -a 256 Vayad-debug.apk Vayad-unsigned.aab > SHA256SUMS
   git -C "$repo" rev-parse HEAD
   git -C "$repo" status --porcelain
+  python3 -c 'import json, sys; print("Android build number", json.load(open(sys.argv[1]))["elements"][0]["versionCode"])' \
+    "$android_dir/android/app/build/outputs/apk/debug/output-metadata.json"
   if ((auth)); then echo "Public sign-in configuration checked"; else echo "Packaging only, sign-in configuration unverified"; fi
   if [[ -n "${JAVA_HOME:-}" ]]; then
     "$JAVA_HOME/bin/java" -version
