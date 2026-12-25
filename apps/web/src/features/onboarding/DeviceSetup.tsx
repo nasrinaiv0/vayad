@@ -35,7 +35,7 @@ export function DeviceSetup({onClose, onStart}:{onClose:()=>void;onStart:()=>voi
   }
   return <section className="onboarding device-setup" data-step={step} aria-labelledby="onboarding-title">
     <div className="ob-bar">
-      <BackButton label={index ? 'Back' : 'Back to Vayad'} onClick={()=>index?setIndex(index-1):onClose()}/>
+      <BackButton label="Back" onClick={()=>index?setIndex(index-1):onClose()}/>
       <SetupProgress step={Math.min(index+1,3)} count={3}/>
       {!index && <button type="button" className="ob-skip" onClick={onClose}>Skip for now</button>}
     </div>

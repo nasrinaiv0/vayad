@@ -7,7 +7,7 @@ import {Bone} from '../../components/ui/Skeletons';
 import {Icon, type IconType} from '../../components/ui/primitives';
 import {backLabel, type Route} from '../../lib/router';
 import {BackButton} from '../../components/ui/PageBar';
-import {useDesignPreview, useDesignCollection} from '../design/collection';
+import {useBrandColours, useDesignPreview, useDesignCollection} from '../design/collection';
 import {PremiumInvoice} from '../design/PremiumInvoice';
 import {PlanGlass, PremiumLight} from './PremiumLight';
 import './premium.css';
@@ -29,7 +29,7 @@ export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route:
   const [plan, setPlan] = useState<PlanId>('annual');
   const [selected,setSelected] = useState<TemplateSpec | null>(null);
   const preview = useDesignPreview();
-  const collection = useDesignCollection();
+  const collection = useDesignCollection(0, useBrandColours());
   return <section className="premium" aria-labelledby="premium-title" data-plan={plan}>
     <header className="premium-hero">
       <PremiumLight/>
