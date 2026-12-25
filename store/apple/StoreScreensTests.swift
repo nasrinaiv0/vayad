@@ -78,10 +78,16 @@ import XCTest
         draft.fill(idea)
         draft.clientName = "Maria Santos"
         draft.lines[0].description = "Brand design"
+        draft.lines += [DraftLine(description: "Social media kit", quantity: "1", unit: "set", unitPrice: "3500.00"),
+                        DraftLine(description: "Business cards", quantity: "2", unit: "boxes", unitPrice: "1000.00")]
         // A widget opens a locked app in this order: the request, the lock, then the app.
         AppRouter.shared.open(.newInvoice)
         try await photograph("invoice-after-unlock", Unlocking { self.app }, needsSheet: true)
-        try await photograph("invoice", app, needsSheet: true) { _ in AppRouter.shared.open(.newInvoice) }
+        try await photograph("invoice", app, needsSheet: true) { window in
+            AppRouter.shared.open(.newInvoice)
+            try await Task.sleep(for: .seconds(2.5))
+            try Self.scrollToEnd(XCTUnwrap(window.rootViewController?.presentedViewController?.view))
+        }
     }
 
     /// The whole app, signed in: the same view that the app shows after Face ID.
@@ -89,7 +95,7 @@ import XCTest
 
     /// Only the simulator's own screenshot has the status bar and the system's glass, so the script takes the picture.
     private func photograph(_ name: String, dark: Bool = false, _ view: some View, needsSheet: Bool = false,
-                            arrange: (UIWindow) throws -> Void = { _ in }) async throws {
+                            arrange: (UIWindow) async throws -> Void = { _ in }) async throws {
         let window = try show(view.environment(account).environment(draft).environment(DeviceAppLock()))
         window.overrideUserInterfaceStyle = dark ? .dark : .light
         defer {
@@ -99,7 +105,7 @@ import XCTest
             window.isHidden = true
         }
         try await Task.sleep(for: .seconds(1.5))
-        try arrange(window)
+        try await arrange(window)
         try await Task.sleep(for: .seconds(2.5))
         if needsSheet { XCTAssertNotNil(window.rootViewController?.presentedViewController, "\(name) shows no form") }
         try Data().write(to: folder.appending(path: name + ".ready"))
@@ -107,6 +113,14 @@ import XCTest
         // A busy Mac can need minutes for one picture. Going on without it would photograph the wrong screen.
         for _ in 0..<1200 where !FileManager.default.fileExists(atPath: taken.path) { try await Task.sleep(for: .milliseconds(250)) }
         _ = try XCTUnwrap(try? Data(contentsOf: taken), "Nobody took the picture of \(name)")
+    }
+
+    /// The total and the PDF button are at the end of the form.
+    private static func scrollToEnd(_ view: UIView) throws {
+        func find(_ view: UIView) -> UIScrollView? { view as? UIScrollView ?? view.subviews.lazy.compactMap(find).first }
+        let form = try XCTUnwrap(find(view), "The form was not found")
+        let end = form.contentSize.height + form.adjustedContentInset.bottom - form.bounds.height
+        form.setContentOffset(CGPoint(x: 0, y: max(end, -form.adjustedContentInset.top)), animated: false)
     }
 
     private static func select(tab: Int, in window: UIWindow) throws {

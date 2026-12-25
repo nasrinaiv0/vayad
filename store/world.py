@@ -60,9 +60,10 @@ def replies(today: date) -> dict[str, object]:
             "activity": [event("saved", -2, 103, "6000.00"), event("payment", -3, 102, "4500.00"),
                          event("payment", -31, 98, "7500.00"), event("saved", -35, 102, "9000.00")]},
         "/api/v1/draft/invoice-totals": {
-            "currency": "PHP", "subtotal": "4500.00", "discount_total": "0.00", "taxable_total": "4500.00", "tax_total": "0.00",
-            "total": "4500.00", "kind": "provisional",
-            "lines": [{"gross": "4500.00", "discount": "0.00", "net": "4500.00", "tax": "0.00", "total": "4500.00"}]},
+            "currency": "PHP", "subtotal": "10000.00", "discount_total": "0.00", "taxable_total": "10000.00", "tax_total": "0.00",
+            "total": "10000.00", "kind": "provisional",
+            "lines": [{"gross": amount, "discount": "0.00", "net": amount, "tax": "0.00", "total": amount}
+                      for amount in ("4500.00", "3500.00", "2000.00")]},
         "/api/v1/designs/collection": {"designs": list(collection.values())},
         "/rest/v1/workspace_clients": [
             {"id": HAVEN, "name": "Haven Interiors", "email": "hello@haven.example"},
