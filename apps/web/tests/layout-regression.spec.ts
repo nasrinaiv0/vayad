@@ -101,7 +101,7 @@ test('iPhones get the glass although Safari cannot answer the reduced transparen
   await expect(page.locator('html')).toHaveAttribute('data-glass', 'on');
   expect((await edges(page, '.bottom')).layers.at(-1)!.blur).toBe(6);
   await page.goto('/#premium');
-  await page.locator('.plan-glass').first().waitFor();
+  await page.locator('.plan-comparison').waitFor();
   expect(await wrapped()).toEqual([]);
 });
 

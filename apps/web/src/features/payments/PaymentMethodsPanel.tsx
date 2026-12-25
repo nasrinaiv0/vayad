@@ -36,6 +36,10 @@ export function PaymentMethodsPanel({onOpen}: {onOpen: (route: Route) => void}) 
   return <section className="card panel-card payment-panel" aria-label="Payment methods" aria-busy={saving}>
     <p className="muted-note">Up to three, one below the other, on every new invoice.</p>
     <PaymentMethods profile={profile} onChange={next => void change(next)}/>
+    {!profile.design && profile.paymentMethods.some(method => method.code) && <div className="payment-bank">
+      <p><strong>Standard design</strong> Prints the details without the QR codes. The premium designs print both.</p>
+      <button type="button" className="button secondary small" onClick={() => onOpen({view: 'templates'})}>See designs</button>
+    </div>}
   </section>;
 }
 
