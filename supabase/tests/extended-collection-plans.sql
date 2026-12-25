@@ -57,6 +57,8 @@ insert into public.invoices(id,workspace_id,client_id,number,currency,total_mino
     '73400000-0000-4000-8000-000000000001','EARLY-'||n,'PHP',1000,(clock_timestamp() at time zone 'UTC')::date-2,
     (clock_timestamp() at time zone 'UTC')::date+n,'{}',repeat('c',64)
     from unnest(array[13,14,15]) n;
+-- Earlier rehearsals leave their own workflows behind. They rest here, so that whatever is picked belongs to this test.
+update vayad_private.group_collection_workflows set status='paused' where status='active';
 insert into vayad_private.workspace_issuance_releases(workspace_id,market,review_reference,expires_at,collection_enabled)
   values ('73300000-0000-4000-8000-000000000001','PH','Isolated plan fixture',clock_timestamp()+interval '1 hour',true);
 

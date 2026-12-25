@@ -34,8 +34,8 @@ select
     -- That source answers for any account it is asked about, so nobody may call it directly.
     and 3 = (select count(*) from pg_proc p join (values
         ('vayad_private.export_verified_personal_records()','c178aed66a8f44232cd0441324c5f7ab4092bb8a920ba9dcf95b7030b3003543',true),
-        ('vayad_private.export_client_records()','7725689f99b2a9d5df67298981d44dff6fe54994a2f3a5374a9b0ed8df552adc',true),
-        ('vayad_private.personal_extras(uuid,text)','f0e4b934ddf7d1ea3eef21af2430e2217d195efaa923cabc2b2099224cd66f33',false)
+        ('vayad_private.export_client_records()','544720407a830f1bd112b1e07d64dcf9af1ad0c10bd0dd833f688cc29f58fab8',true),
+        ('vayad_private.personal_extras(uuid,text)','5f55581f618c8ed0a83132a4ff89666b6dd0193862fa79dddb0dc58acbe1f1d6',false)
       ) part(signature,body,open) on p.oid=to_regprocedure(part.signature)
       where p.prolang=(select oid from pg_language where lanname='plpgsql')
         and p.provolatile='s' and p.proconfig=array['search_path=""']
