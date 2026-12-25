@@ -86,6 +86,7 @@ for (const retry of [false, true]) test('deletion link verifies only an existing
       writes++;
       return route.fulfill({status:201,body:''});
     }
+    if(path.endsWith('/read_privacy_requests'))return route.fulfill({json:writes ? [{id:'example-request',kind:'account_deletion',status:'received',created_at:'2026-12-25T00:00:00Z',due_on:'2099-01-24',on_hold:false}] : []});
     return route.fulfill({json:[]});
   });
   await page.goto('/delete-account');
@@ -107,8 +108,8 @@ for (const retry of [false, true]) test('deletion link verifies only an existing
   await expect(page.getByRole('button',{name:'Request account deletion'})).toBeEnabled();
   expect(writes).toBe(0);
   await page.getByRole('button',{name:'Request account deletion'}).click();
-  await page.getByRole('button',{name:'Confirm request'}).click();
-  await expect(page.getByText(/request was received/)).toBeVisible();
+  await page.getByRole('button',{name:'Request deletion'}).click();
+  await expect(page.getByText('We have your request.')).toBeVisible();
   expect(writes).toBe(1);
   expect(workspaceRequests).toEqual([]);
   expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toEqual(JSON.stringify({salt:'fixture',ids:['a'.repeat(64)]}));

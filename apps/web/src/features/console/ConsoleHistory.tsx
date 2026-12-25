@@ -1,6 +1,6 @@
 import {EmptyState} from '../../components/ui/primitives';
 import {formatDate, formatInstant} from '../../lib/format';
-import {AI_NAMES, REQUEST_KINDS, REQUEST_STATUS, type AiFeature, type HistoryEntry} from './consoleData';
+import {AI_NAMES, HOLD_REASONS, REQUEST_KINDS, REQUEST_STATUS, type AiFeature, type HistoryEntry} from './consoleData';
 
 const has = <T extends object>(names: T, key: string): key is keyof T & string => Object.hasOwn(names, key);
 const feature = (name: string) => has(AI_NAMES, name) ? AI_NAMES[name satisfies AiFeature] : 'An AI feature';
@@ -16,6 +16,13 @@ export function describe({action, detail}: HistoryEntry): string {
       const [kind = '', status = ''] = detail.split(' ');
       return has(REQUEST_KINDS, kind) && has(REQUEST_STATUS, status) ? `${REQUEST_KINDS[kind]}: ${REQUEST_STATUS[status].toLowerCase()}` : detail;
     }
+    case 'request_held': {
+      const [kind = '', reason = ''] = detail.split(' ');
+      return has(REQUEST_KINDS, kind) && has(HOLD_REASONS, reason) ? `${REQUEST_KINDS[kind]}: on hold, ${HOLD_REASONS[reason].toLowerCase()}` : detail;
+    }
+    case 'hold_released': return has(REQUEST_KINDS, detail) ? REQUEST_KINDS[detail] + ': hold released' : detail;
+    case 'account_deleted': return 'An account was deleted';
+    case 'person_told': return 'The person was told, and their address was removed';
     default: return `${action}: ${detail}`;
   }
 }
