@@ -41,3 +41,30 @@ export const headingInk = (palette: Palette) => contrast(palette.primary, palett
 
 /** Rules in the design's metal. A metal as pale as the paper would disappear, so the band colour draws them. */
 export const ruleInk = (palette: Palette) => contrast(palette.metal, palette.paper) >= 1.5 ? palette.metal : headingInk(palette);
+
+/** How clearly a picture or the logo's outline shows behind the text. Same values as `backdrop_strength` in designs.py. */
+export const backdropStrength = ({backdrop}: Pick<TemplateSpec, 'backdrop'>) => backdrop === 'none' ? 0 : backdrop === 'soft' ? 0.5 : 1;
+
+const READABLE = 4.5, STEPS = 25;
+/** How well the better of the two text colours reads on a band. */
+const onBand = (band: string, palette: Palette) => Math.max(contrast(band, palette.paper), contrast(band, palette.ink));
+const lighter = (band: string) => mix(band, '#FFFFFF', 0.16);
+/** The colour itself when words read on it, otherwise the nearest step toward `end` where they do. */
+function until(colour: string, end: string, reads: (colour: string) => boolean): string {
+  for (let step = 0; step < STEPS; step++) {
+    const next = mix(colour, end, step / STEPS);
+    if (reads(next)) return next;
+  }
+  return end;
+}
+
+/**
+ * Two colours picked by hand. Words are printed on both, in the paper or the text colour, whichever reads
+ * better. A colour in between, where neither reads well, moves away from the middle until one does.
+ */
+export function handPalette(palette: Palette, main: string, accent: string): {palette: Palette; adjusted: boolean} {
+  const primary = until(main, '#000000', c => Math.min(onBand(c, palette), onBand(lighter(c), palette)) >= READABLE);
+  const metal = until(accent, '#FFFFFF', c => onBand(c, palette) >= READABLE);
+  return {palette: {...palette, primary, secondary: lighter(primary), metal, metal_light: mix(metal, '#FFFFFF', 0.5)},
+    adjusted: primary !== main.toUpperCase() || metal !== accent.toUpperCase()};
+}

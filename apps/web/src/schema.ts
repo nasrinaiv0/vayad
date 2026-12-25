@@ -3919,6 +3919,8 @@ export interface components {
         };
         /** TemplateSpec */
         TemplateSpec: {
+            /** Backdrop */
+            backdrop?: ("none" | "soft") | null;
             /**
              * Closing
              * @enum {string}

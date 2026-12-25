@@ -23,7 +23,7 @@
 /* Recorded rule: a locked design is shown without its colours. */
 .carousel-page[data-locked='true'] .pi { filter: grayscale(1); }
 
-.carousel-caption { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 4px; width: min(100%, 24rem); text-align: center; }
+.carousel-caption { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 4px; width: min(100% - 24px, 24rem); text-align: center; }
 .carousel-caption p { display: grid; justify-items: center; gap: 1px; }
 .carousel-caption strong { font-size: 1.0625rem; font-weight: var(--weight-heading); letter-spacing: -.01em; overflow-wrap: anywhere; }
 .carousel-caption span { display: inline-flex; align-items: center; gap: 4px; min-height: 20px; color: var(--muted); font-size: var(--label-size); font-variant-numeric: tabular-nums; }

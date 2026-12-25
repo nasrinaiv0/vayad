@@ -6931,6 +6931,21 @@
       "TemplateSpec": {
         "additionalProperties": false,
         "properties": {
+          "backdrop": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "soft"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop"
+          },
           "closing": {
             "enum": [
               "business",

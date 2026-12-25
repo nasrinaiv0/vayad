@@ -14,6 +14,7 @@ import type {TemplateSpec} from '../design/spec';
 import {useApplyDesign} from '../design/useApplyDesign';
 import {previewContent} from '../onboarding/preview';
 import {same} from './choices';
+import {CustomiseDesign} from './customise/CustomiseDesign';
 import {DesignGrid} from './DesignGrid';
 import {CarouselSkeleton, DesignCarousel, type TemplateCarouselProps} from './TemplateCarousel';
 import './designGallery.css';
@@ -46,14 +47,26 @@ function OwnGallery({premium, profile, onNewInvoice, onUnlock, onSetup, onDesign
   // The design of this visit's start keeps its picture, so going back to it brings both back.
   const [first] = useState({design: current, background: profile?.background ?? ''});
 
-  async function use(design: TemplateSpec | null) {
-    const result = await applyDesign(design, design && same(design, first.design) ? first.background : '');
+  // The design being changed. Changes that weren't saved are kept while Templates is open.
+  const [editing, setEditing] = useState<{base: TemplateSpec; draft: TemplateSpec | null; open: boolean} | null>(null);
+
+  async function use(design: TemplateSpec | null, picture = design && same(design, first.design) ? first.background : '') {
+    const result = await applyDesign(design, picture);
     if (result.status === 'needs-setup') onSetup();
     else toast(result.message, result.status === 'applied' ? 'success' : 'info');
   }
+  /** Changing the design in use keeps the picture behind it. */
+  const pictureOf = (base: TemplateSpec) => same(base, current) ? profile?.background ?? '' : '';
+  function closeEditor(draft: TemplateSpec | null) {
+    setEditing(editing && draft ? {...editing, draft, open: false} : null);
+    if (draft) toast('Not saved yet. Open Customise to go on.');
+  }
 
   return <>
-    <Gallery content={preview} current={current} background={background} premium={premium} onUse={design => void use(design)} onUnlock={onUnlock} onStart={onNewInvoice}/>
+    <Gallery content={preview} current={current} background={background} premium={premium} onUse={design => void use(design)} onUnlock={onUnlock} onStart={onNewInvoice}
+      onCustomise={premium ? design => setEditing({base: design, draft: editing && same(editing.base, design) ? editing.draft : null, open: true}) : undefined}/>
+    {editing?.open && <CustomiseDesign design={editing.base} draft={editing.draft} content={preview} background={same(editing.base, current) ? background : null}
+      logoColours={profile?.brandColours ?? []} onClose={closeEditor} onSave={async design => { await use(design, pictureOf(editing.base)); setEditing(null); }}/>}
     {onDesign && <div className="designs-create">
       <span className="designs-create-mark" aria-hidden="true"><AriesGlyph size={22}/></span>
       <p><strong>Design your own</strong> <span>Describe a look. Aries draws the template{capabilities?.ai_backgrounds_configured ? ' and its background' : ''}.</span></p>

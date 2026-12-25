@@ -53,6 +53,7 @@ Ornament = Literal["ribbon", "deco", "botanical", "geometric", "wave", "none"]
 AiFeature = Literal["designs", "help", "backgrounds"]
 Ink = Literal["primary", "secondary", "metal", "paper", "ink", "none"]
 Zone = Literal["header", "footer", "corner_tl", "corner_br", "watermark"]
+Backdrop = Literal["none", "soft"]
 
 PATH_CHARS = re.compile(r"^[MmLlHhVvCcSsQqTtAaZz0-9.,\s-]+$")
 PATH_TOKENS = re.compile(r"[MmLlHhVvCcSsQqTtAaZz]|-?(?:\d+\.?\d*|\.\d+)")
@@ -111,6 +112,9 @@ class TemplateSpec(StrictModel):
     footer: Literal["full", "angled", "wave", "line"]
     closing: Literal["business", "trust", "partnership", "choosing"]
     shapes: Annotated[list[Shape], Field(max_length=24, default_factory=list)]
+    # How clearly a picture or a logo outline shows behind the text. Left out of every design that doesn't
+    # set it, so drafts saved before it existed keep their exact bytes and digest.
+    backdrop: Backdrop | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 # A look is described in words. Contact details, links and long numbers point to customer data.
@@ -195,6 +199,11 @@ DARK, DEEP, READABLE_DARKENED, VIVID, APART = 0.18, 0.1, 0.45, 0.35, 2.2
 def _vividness(hex_colour: str) -> float:
     channels = [int(hex_colour[i:i + 2], 16) for i in (1, 3, 5)]
     return 0 if max(channels) < 64 else (max(channels) - min(channels)) / max(channels)
+
+
+def backdrop_strength(spec: TemplateSpec) -> float:
+    """The share of its usual strength. Same values as `backdropStrength` in brand.ts."""
+    return {None: 1.0, "soft": 0.5, "none": 0.0}[spec.backdrop]
 
 
 def brand(spec: TemplateSpec, hints: list[str]) -> TemplateSpec:

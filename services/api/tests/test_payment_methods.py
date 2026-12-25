@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from services.api.auth import VerifiedPrincipal, principal
 from services.api.design_pdf import render_design
-from services.api.designs import BUILT_IN, brand
+from services.api.designs import BUILT_IN, TemplateSpec, backdrop_strength, brand
 from services.api.draft_snapshots import (
     DraftContent,
     create_snapshot,
@@ -46,6 +46,20 @@ def test_methods_are_also_written_as_text(case: dict[str, object]) -> None:
 @pytest.mark.parametrize("case", CASES["brands"], ids=lambda case: case["design"])
 def test_a_design_takes_the_logos_colours(case: dict[str, object]) -> None:
     assert brand(BUILT_IN[str(case["design"])], case["colours"]).palette.model_dump() == case["palette"]  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("case", CASES["backdrops"], ids=lambda case: case.get("backdrop", "unset"))
+def test_the_background_has_the_same_strength_as_on_screen(case: dict[str, object]) -> None:
+    saved = BUILT_IN["emerald"].model_dump(mode="json")
+    assert "backdrop" not in saved  # older drafts keep their exact bytes
+    chosen = saved | {key: case[key] for key in ("backdrop",) if key in case}
+    if "strength" not in case:
+        with pytest.raises(ValidationError):
+            TemplateSpec.model_validate(chosen)
+        return
+    spec = TemplateSpec.model_validate(chosen)
+    assert spec.model_dump(mode="json") == chosen
+    assert backdrop_strength(spec) == case["strength"]
 
 
 def test_a_draft_keeps_up_to_three_methods() -> None:

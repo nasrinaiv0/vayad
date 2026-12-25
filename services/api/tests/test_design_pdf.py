@@ -4,6 +4,7 @@ from base64 import b64encode
 from collections.abc import Iterator
 from io import BytesIO
 from math import hypot
+from typing import get_args
 
 import pypdfium2 as pdfium  # type: ignore[import-untyped]
 import pytest
@@ -12,7 +13,7 @@ from PIL import Image
 
 from services.api import design_pdf
 from services.api.auth import VerifiedPrincipal, principal
-from services.api.design_art import U
+from services.api.design_art import Header, Ornament, U
 from services.api.design_backgrounds import WEBP_PREFIX, prepare
 from services.api.designs import BUILT_IN, TemplateSpec
 from services.api.draft_snapshots import DraftContent
@@ -67,6 +68,14 @@ def test_every_design_prints_one_whole_page(key: str) -> None:
     assert pages(pdf) == 1
 
 
+@pytest.mark.parametrize("ornament", get_args(Ornament))
+def test_customised_artwork_prints_in_every_corner_shape(ornament: str) -> None:
+    for header in get_args(Header):
+        for backdrop in ({}, {"backdrop": "soft"}, {"backdrop": "none"}):
+            spec = TemplateSpec.model_validate(BUILT_IN["emerald"].model_dump(mode="json") | {"ornament": ornament, "header": header} | backdrop)
+            assert pages(design_pdf.render_design(content(spec), spec)) == 1
+
+
 def test_the_page_holds_every_field_with_exact_totals(words: list[str]) -> None:
     spec = BUILT_IN["emerald"]
     design_pdf.render_design(content(spec), spec)
@@ -114,6 +123,29 @@ def test_background_and_generated_shapes_are_drawn() -> None:
     broken = TemplateSpec.model_validate({**base.model_dump(mode="json"), "shapes": [{"zone": "footer", "d": "M0 0L5", "fill": "ink"}]})
     with pytest.raises(UnsupportedPdf):
         design_pdf.render_design(content(broken), broken)
+
+
+def test_the_picture_behind_the_text_can_be_softer_or_off() -> None:
+    plain = BytesIO()
+    Image.new("RGB", (896, 1200), "#2060C0").save(plain, "PNG")
+    base = BUILT_IN["azure"]
+    picture = prepare(plain.getvalue(), base.palette)
+
+    def middle(**setting: str) -> tuple[int, ...]:
+        spec = TemplateSpec.model_validate(base.model_dump(mode="json") | setting)
+        draft = body(spec)
+        assert isinstance(draft["presentation"], dict)
+        draft["presentation"]["background"] = picture
+        page = pdfium.PdfDocument(design_pdf.render_design(DraftContent.model_validate_json(json.dumps(draft)), spec))[0]
+        image = page.render(scale=.5).to_pil().convert("RGB")
+        colour = image.getpixel((8, image.height // 2))  # the empty left margin
+        assert isinstance(colour, tuple)
+        return colour
+
+    paper = tuple(int(base.palette.paper[i:i + 2], 16) for i in (1, 3, 5))
+    full, soft, none = middle(), middle(backdrop="soft"), middle(backdrop="none")
+    assert none == paper and full != paper
+    assert all(abs(s - (f + p) / 2) <= 2 for s, f, p in zip(soft, full, paper, strict=True))
 
 
 def test_path_commands_become_absolute_curves() -> None:

@@ -5,7 +5,7 @@ import '@fontsource-variable/playfair-display';
 import './premium.css';
 import {Artwork} from './Artwork';
 import {fieldPath} from './artwork';
-import {headingInk, ruleInk} from './brand';
+import {backdropStrength, headingInk, ruleInk} from './brand';
 import {useLogoMark} from './logoMark';
 import {Payment} from './Payment';
 import {methodsText, type PaymentMethod} from './scan';
@@ -31,7 +31,7 @@ const CLOSING: Record<TemplateSpec['closing'], string> = {
   business: 'Thank you for your business', trust: 'Thank you for your trust',
   partnership: 'Thank you for your partnership', choosing: 'Thank you for choosing us',
 };
-const DISPLAY: Record<TemplateSpec['typography']['display'], string> = {
+export const DISPLAY: Record<TemplateSpec['typography']['display'], string> = {
   cinzel: "'Cinzel Variable', 'Times New Roman', serif",
   playfair: "'Playfair Display Variable', Georgia, serif",
   nunito: "'Nunito Variable', ui-rounded, system-ui, sans-serif",
@@ -72,6 +72,7 @@ function Contact({party}: {party: Pick<Party, 'address' | 'email' | 'phone' | 'w
 /** `background` is an object URL for a picture the Vayad service prepared; an <img> prints on every browser. */
 export function PremiumInvoice({design, content, label, background = null}: {design: TemplateSpec; content: PremiumContent; label?: string; background?: string | null}) {
   const id = useId().replace(/:/g, '');
+  const strength = backdropStrength(design), picture = strength ? background : null;
   const p = design.palette, s = content.seller;
   const mark = useLogoMark(s.logo);
   const reversed = mark?.light === true, field = fieldPath(design) !== '';
@@ -96,8 +97,8 @@ export function PremiumInvoice({design, content, label, background = null}: {des
 
   return <article className={['pi', `pi-table-${design.table}`, `pi-totals-${design.totals}`, `pi-footer-${design.footer}`].join(' ')} style={style}
     aria-label={label ?? `${kind} ${content.number} from ${s.name || 'your business'}`}>
-    {background && <img className="pi-background" src={background} alt=""/>}
-    <Artwork design={design} mark={mark} id={id} plain={background !== null}/>
+    {picture && <img className="pi-background" src={picture} alt="" style={strength < 1 ? {opacity: strength} : undefined}/>}
+    <Artwork design={design} mark={mark} id={id} plain={picture !== null}/>
     {/* Printed straight on the page: a logo saved on white takes the colour of the paper. */}
     {s.logo && <img className="pi-logo" src={mark?.logo ?? s.logo} alt="" data-ground={reversed ? 'colour' : 'paper'}/>}
 
@@ -128,7 +129,7 @@ export function PremiumInvoice({design, content, label, background = null}: {des
       </table>
 
       <section className="pi-sum">
-        <Payment methods={methods} text={beside ? payment : ''} payment={payment} website={s.website} sample={content.sample === true} pictured={background !== null}/>
+        <Payment methods={methods} text={beside ? payment : ''} payment={payment} website={s.website} sample={content.sample === true} pictured={picture !== null}/>
         <dl className="pi-totals">
           {content.subtotal && <Field label={content.beforeTax != null ? 'Quoted subtotal' : 'Subtotal'}>{content.subtotal}</Field>}
           {content.discount && <Field label="Discount">{content.discount}</Field>}

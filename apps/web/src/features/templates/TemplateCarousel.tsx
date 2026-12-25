@@ -23,7 +23,7 @@ export interface TemplateCarouselProps {
   /** The picture behind the design in use, as an object URL. */
   background?: string | null;
   /** Offers "Customise" under every design the plan includes. */
-  onCustomise?: (design: TemplateSpec) => void;
+  onCustomise?: ((design: TemplateSpec) => void) | undefined;
   /** Offers "New invoice" under the design in use. */
   onStart?: () => void;
 }
@@ -89,9 +89,9 @@ export function DesignCarousel({premium, designs, start, signedOut = false, curr
     </div>
     <div className="carousel-actions">
       {locked ? <button type="button" className="button primary" onClick={onUnlock}><Icon as={LockKeyhole} size={16}/>{signedOut ? 'Sign in to see plans' : 'Unlock with Premium'}</button> : <>
-        {choice.design && onCustomise && <button type="button" className={'button ' + (used ? 'primary' : 'secondary')} onClick={() => choice.design && onCustomise(choice.design)}>Customise</button>}
+        {choice.design && onCustomise && <button type="button" className="button secondary" onClick={() => choice.design && onCustomise(choice.design)}>Customise</button>}
         {!used && <button type="button" className="button primary" onClick={use}>{signedOut ? 'Sign in to use this' : 'Use this'}</button>}
-        {used && onStart && <button type="button" className={'button ' + (choice.design && onCustomise ? 'secondary' : 'primary')} onClick={onStart}>New invoice</button>}
+        {used && onStart && <button type="button" className="button primary" onClick={onStart}>New invoice</button>}
       </>}
     </div>
     {!used && !signedOut && premium && current && isOwn(choices[inUse] ?? choice) &&
