@@ -1,0 +1,67 @@
+import {facets, LENGTH, type Facet, type Fold, type Point, type View} from './fold.ts';
+
+export const INK = '#0a0a0a', SUN = '#f2ea4e', SUN_SHADE = '#d9d034', SNOW = '#ffffff', MIST = '#f4f4f4';
+
+/** The invoice printed on the sheet, 1000 wide. The lower part stays visible on the finished dart. */
+export const INVOICE = `
+<g font-family="Nunito" fill="${INK}">
+  <circle cx="-372" cy="138" r="48"/><path d="M-386 116a30 30 0 1 0 36 40a26 26 0 0 1-36-40Z" fill="${SUN}"/>
+  <text x="-300" y="153" font-size="46" font-weight="900" letter-spacing="-1">Luna &amp; Co.</text>
+  <text x="424" y="153" font-size="40" font-weight="700" text-anchor="end" fill="#6b6b6b">Invoice</text>
+  <text x="-424" y="318" font-size="32" font-weight="600" fill="#6b6b6b">Bill to</text>
+  <text x="-424" y="392" font-size="66" font-weight="900" letter-spacing="-2">Maria Santos</text>
+  <path d="M-424 486H424" stroke="${INK}" stroke-width="5"/>
+  <text x="-424" y="578" font-size="42" font-weight="800">Brand design</text>
+  <text x="-424" y="630" font-size="32" font-weight="600" fill="#6b6b6b">3 hours at ₱1,500.00</text>
+  <text x="424" y="578" font-size="42" font-weight="800" text-anchor="end">₱4,500.00</text>
+  <path d="M-424 700H424" stroke="#d9d9d9" stroke-width="3"/>
+  <text x="-440" y="1150" font-size="32" font-weight="600" fill="#6b6b6b">Due in 14 days</text>
+  <path d="M-440 1200H440" stroke="${INK}" stroke-width="5"/>
+  <text x="-440" y="1296" font-size="60" font-weight="900" letter-spacing="-1">Total</text>
+  <text x="440" y="1296" font-size="60" font-weight="900" text-anchor="end" letter-spacing="-2.4">₱4,500.00</text>
+</g>`;
+
+const FACE = [255, 255, 255], BACK = [22, 22, 22];
+
+/** Flat tones only. White paper falls to a light grey and the dark side rises to a charcoal. */
+function tone({printed, light}: Facet): string {
+  const lit = Math.max(0, Math.min(1, (light + 0.15) / 1.1));
+  const [r = 0, g = 0, b = 0] = printed ? FACE.map(value => value - (1 - lit) * 58) : BACK.map(value => value + lit * 34 - 12);
+  return `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)})`;
+}
+
+/** A hair wider than the piece, so no seam shows through the print. */
+function spread(outline: readonly Point[]): Point[] {
+  const middle = [0, 1].map(axis => outline.reduce((sum, point) => sum + (point[axis] ?? 0), 0) / outline.length);
+  return outline.map(([x, y]) => {
+    const dx = x - (middle[0] ?? 0), dy = y - (middle[1] ?? 0), length = Math.hypot(dx, dy) || 1;
+    return [x + dx / length * 0.003, y + dy / length * 0.003];
+  });
+}
+
+let count = 0;
+
+/** The sheet as vector drawing, so the invoice stays sharp at every size. */
+export function paper(x: number, y: number, fold: Fold, view: View, ground?: {y: number; fill: string}): string {
+  const pieces = facets(fold, view), id = `p${count += 1}`;
+  const points = (outline: readonly Point[]) => outline.map(([a, b]) => `${a.toFixed(5)},${b.toFixed(5)}`).join(' ');
+  // The light is almost overhead, so the shadow is the same shape pressed flat on the ground.
+  const shadow = ground ? `<g transform="translate(${view.size * 0.04} ${ground.y - y}) scale(.82 .2)" fill="${ground.fill}">${pieces.map(piece => `<polygon points="${points(piece.shadow)}" stroke="${ground.fill}" stroke-width="2"/>`).join('')}</g>` : '';
+  const sheet = pieces.map((piece, at) => `<g transform="matrix(${piece.matrix.map(value => value.toFixed(4)).join(' ')})">
+    <clipPath id="${id}-${at}"><polygon points="${points(spread(piece.outline))}"/></clipPath>
+    <polygon points="${points(piece.outline)}" fill="${tone(piece)}" stroke="${tone(piece)}" stroke-width="${piece.printed ? 0.8 : 1.4}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    ${piece.printed ? `<g clip-path="url(#${id}-${at})"><g transform="scale(.001)">${INVOICE}</g></g>` : ''}</g>`).join('');
+  return `<g transform="translate(${x} ${y})">${shadow}${sheet}</g>`;
+}
+
+/** The story from invoice to plane. */
+export const FOLDS = {
+  flat: {corners: 0, edges: 0, body: 0, wings: 0},
+  lifting: {corners: 118, edges: 0, body: 0, wings: 0},
+  house: {corners: 179, edges: 0, body: 0, wings: 0},
+  narrowing: {corners: 180, edges: 122, body: 0, wings: 0},
+  dart: {corners: 180, edges: 179, body: 0, wings: 0},
+  rising: {corners: 180, edges: 180, body: 40, wings: 16},
+  plane: {corners: 180, edges: 180, body: 74, wings: 66},
+} as const satisfies Record<string, Fold>;
+export {LENGTH};

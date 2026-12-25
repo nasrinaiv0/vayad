@@ -78,8 +78,10 @@ import XCTest
         draft.fill(idea)
         draft.clientName = "Maria Santos"
         draft.lines[0].description = "Brand design"
+        // A widget opens a locked app in this order: the request, the lock, then the app.
         AppRouter.shared.open(.newInvoice)
-        try await photograph("invoice", app)
+        try await photograph("invoice-after-unlock", Unlocking { self.app })
+        try await photograph("invoice", app) { _ in AppRouter.shared.open(.newInvoice) }
     }
 
     /// The whole app, signed in: the same view that the app shows after Face ID.
@@ -108,6 +110,15 @@ import XCTest
         let tabs = try XCTUnwrap(find(window.rootViewController), "The tab bar was not found")
         tabs.selectedIndex = tab
         if let chosen = tabs.selectedViewController { tabs.delegate?.tabBarController?(tabs, didSelect: chosen) }
+    }
+}
+
+private struct Unlocking<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @State private var open = false
+
+    var body: some View {
+        if open { content() } else { Color.black.task { try? await Task.sleep(for: .seconds(1)); open = true } }
     }
 }
 
