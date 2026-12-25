@@ -42,12 +42,15 @@ function spread(outline: readonly Point[]): Point[] {
 let count = 0;
 
 /** The sheet as vector drawing, so the invoice stays sharp at every size. */
-export function paper(x: number, y: number, fold: Fold, view: View, ground?: {y: number; fill: string}): string {
+export function paper(x: number, y: number, fold: Fold, view: View, ground?: {y: number; fill: string} | 'close'): string {
   const pieces = facets(fold, view), id = `p${count += 1}`;
   const points = (outline: readonly Point[]) => outline.map(([a, b]) => `${a.toFixed(5)},${b.toFixed(5)}`).join(' ');
-  // The light is almost overhead, so the shadow is the same shape pressed flat on the ground.
-  const shadow = ground ? `<g transform="translate(${view.size * 0.04} ${ground.y - y}) scale(.82 .2)" fill="${ground.fill}">${pieces.map(piece => `<polygon points="${points(piece.shadow)}" stroke="${ground.fill}" stroke-width="2"/>`).join('')}</g>` : '';
-  const sheet = pieces.map((piece, at) => `<g transform="matrix(${piece.matrix.map(value => value.toFixed(4)).join(' ')})">
+  const place = (piece: (typeof pieces)[number]) => `matrix(${piece.matrix.map(value => value.toFixed(4)).join(' ')})`;
+  // The light is almost overhead, so the shadow is the same shape pressed flat on the ground. Up close it is the sheet's own outline.
+  const shadow = !ground ? ''
+    : ground === 'close' ? `<g transform="translate(${view.size * 0.03} ${view.size * 0.045})" opacity=".16">${pieces.map(piece => `<polygon transform="${place(piece)}" points="${points(piece.outline)}" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')}</g>`
+      : `<g transform="translate(${view.size * 0.04} ${ground.y - y}) scale(.82 .2)" fill="${ground.fill}">${pieces.map(piece => `<polygon points="${points(piece.shadow)}" stroke="${ground.fill}" stroke-width="2"/>`).join('')}</g>`;
+  const sheet = pieces.map((piece, at) => `<g transform="${place(piece)}">
     <clipPath id="${id}-${at}"><polygon points="${points(spread(piece.outline))}"/></clipPath>
     <polygon points="${points(piece.outline)}" fill="${tone(piece)}" stroke="${tone(piece)}" stroke-width="${piece.printed ? 0.8 : 1.4}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
     ${piece.printed ? `<g clip-path="url(#${id}-${at})"><g transform="scale(.001)">${INVOICE}</g></g>` : ''}</g>`).join('');

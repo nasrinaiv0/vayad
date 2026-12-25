@@ -55,31 +55,36 @@ const PLAY: Panel[] = [
   {screen: 'client-dark', caption: ['Easy on', 'the eyes.'], premium: true, look: 'ink'},
 ];
 
-/** The folds, one at each seam. `gap` is one picture's width, and `back` keeps the paper off the next caption. */
-function story(gap: number, y: number, size: number, back = 0): string {
+interface Spot { y: number; size: number; /** How far left of the seam, so the paper stays off the next caption. */ back: number }
+
+/** The folds, one at each seam. `gap` is one picture's width. The first can fly elsewhere. */
+function story(gap: number, spot: Spot, first: Spot = spot): string {
   const steps = [FOLDS.flat, FOLDS.lifting, FOLDS.house, FOLDS.narrowing, FOLDS.dart, FOLDS.plane];
-  return steps.map((fold, at) => paper(gap * (at + 1) - back, y - at * size * 0.06, fold, {turn: 18 + at * 5, lean: 34 + at * 3, roll: -10 - at, size})).join('');
+  return steps.map((fold, at) => {
+    const {y, size, back} = at ? spot : first;
+    return paper(gap * (at + 1) - back, y - at * size * 0.06, fold, {turn: 18 + at * 5, lean: 34 + at * 3, roll: -10 - at, size}, 'close');
+  }).join('');
 }
 
 const iphone: Series = {
   folder: 'app-store/iphone', captures: 'iPhone/', panels: APPLE, width: 1320, height: 2870,
   sizes: [{name: '6.9-inch/', width: 1320, height: 2868}, {name: '6.3-inch/', width: 1206, height: 2622}],
-  text: {x: 100, y: 150, low: 2390, size: 138}, screen: {x: 155, y: 590, low: 2290, width: 1010, radius: 128}, papers: story(1320, 390, 300, 130),
+  text: {x: 100, y: 150, low: 2390, size: 138}, screen: {x: 155, y: 590, low: 2290, width: 1010, radius: 128}, papers: story(1320, {y: 385, size: 250, back: 88}, {y: 1010, size: 430, back: 185}),
 };
 const ipad: Series = {
   folder: 'app-store/ipad', captures: 'iPad/', panels: APPLE, width: 2064, height: 2752,
   sizes: [{name: '', width: 2064, height: 2752}],
-  text: {x: 242, y: 130, low: 2230, size: 150}, screen: {x: 242, y: 600, low: 2130, width: 1580, radius: 42}, papers: story(2064, 400, 400, 60),
+  text: {x: 242, y: 130, low: 2230, size: 150}, screen: {x: 242, y: 600, low: 2130, width: 1580, radius: 42}, papers: story(2064, {y: 390, size: 380, back: 70}, {y: 1080, size: 620, back: 260}),
 };
 const phone: Series = {
   folder: 'google-play/phone', captures: 'android/phone-', panels: PLAY, width: 1440, height: 2560,
   sizes: [{name: '', width: 1440, height: 2560}],
-  text: {x: 110, y: 120, low: 2090, size: 140}, screen: {x: 272, y: 540, low: 2000, width: 896, radius: 72}, papers: story(1440, 330, 320, 130),
+  text: {x: 110, y: 120, low: 2090, size: 140}, screen: {x: 272, y: 540, low: 2000, width: 896, radius: 72}, papers: story(1440, {y: 330, size: 320, back: 130}),
 };
 const tablet: Series = {
   folder: 'google-play/tablet', captures: 'android/tablet-', panels: PLAY, width: 2560, height: 1440,
   sizes: [{name: '', width: 2560, height: 1440}],
-  text: {x: 110, y: 420, low: 420, size: 116}, screen: {x: 900, y: 233, low: 1208, width: 1560, radius: 40}, papers: story(2560, 1170, 340, 40),
+  text: {x: 110, y: 420, low: 420, size: 116}, screen: {x: 900, y: 233, low: 1208, width: 1560, radius: 40}, papers: story(2560, {y: 1170, size: 340, back: 40}),
 };
 
 export const screens: Artwork[] = [iphone, ipad, phone, tablet].flatMap(artworks);
