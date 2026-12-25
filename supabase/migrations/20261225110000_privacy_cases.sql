@@ -267,49 +267,64 @@ end $$;
 create function public.accept_terms(p_version text, p_platform text) returns void
 language sql security invoker set search_path = '' as $$ select vayad_private.accept_terms(p_version, p_platform) $$;
 
--- 6. The direct download: everything a person gave us, except what the test lists with a reason.
+-- 6. The download: everything a person gave us, except what the test lists with a reason. The direct download and the
+-- one in pages both read this, so neither can miss a part the other has.
+create function vayad_private.personal_extras(p_owner uuid, p_section text) returns table(id uuid, record jsonb)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  case p_section
+  when 'recorded_payments' then return query
+    select p.id, jsonb_build_object('id', p.id, 'draft_id', p.draft_id, 'amount', p.amount::text, 'currency', d.currency,
+      'paid_on', p.paid_on, 'recorded_at', p.recorded_at)
+    from vayad_private.recorded_payments p join public.invoice_drafts d on d.id = p.draft_id where p.owner_id = p_owner;
+  when 'client_designs' then return query
+    select c.client_id, jsonb_build_object('client_id', c.client_id, 'design', c.design->'design',
+      'has_background', coalesce(c.design->>'background', '') <> '', 'updated_at', c.updated_at)
+    from vayad_private.client_designs c where c.owner_id = p_owner;
+  when 'client_details' then return query  -- whatever else a client's card holds, also in columns added later
+    select c.id, jsonb_build_object('client_id', c.id) || (to_jsonb(c) - array['id', 'owner_id', 'workspace_id', 'name', 'email'])
+    from public.workspace_clients c where c.owner_id = p_owner and c.workspace_id is null;
+  when 'archived_drafts' then return query
+    select a.draft_id, jsonb_build_object('draft_id', a.draft_id) from public.invoice_draft_archive a where a.owner_id = p_owner;
+  when 'mailboxes' then return query  -- never the stored access
+    select m.id, jsonb_build_object('id', m.id, 'provider', m.provider, 'address', m.address, 'connected_at', m.connected_at,
+      'reads_version', m.reads_version, 'reads_accepted_at', m.reads_accepted_at)
+    from vayad_private.personal_mailboxes m where m.owner_id = p_owner;
+  when 'follow_ups' then return query
+    select f.id, vayad_private.follow_up_record(f) from vayad_private.follow_ups f where f.owner_id = p_owner;
+  when 'terms_accepted' then return query
+    select t.id, jsonb_build_object('id', t.id, 'version', t.version, 'platform', t.platform, 'accepted_at', t.accepted_at)
+    from vayad_private.terms_acceptances t where t.owner_id = p_owner;
+  when 'message_plans' then
+    -- These tables arrive with the next migration, so an installation may not have them yet.
+    if to_regclass('vayad_private.message_plans') is not null then return query
+      select m.id, jsonb_build_object('id', m.id, 'draft_id', m.draft_id, 'status', m.status, 'time_zone', m.time_zone,
+        'created_at', m.created_at, 'finished_at', m.finished_at, 'reminders', (select jsonb_agg(to_jsonb(s) - 'plan_id' order by s.position)
+          from vayad_private.message_steps s where s.plan_id = m.id))
+      from vayad_private.message_plans m where m.owner_id = p_owner;
+    end if;
+  when 'account' then return query
+    select p_owner, jsonb_build_object(
+      'follow_ups_paused', coalesce((select s.paused from vayad_private.follow_up_settings s where s.owner_id = p_owner), false),
+      'plan', (select jsonb_build_object('plan', e.plan, 'starts_at', e.starts_at, 'valid_until', e.valid_until, 'ended_at', e.revoked_at)
+        from vayad_private.subscription_entitlements e where e.owner_id = p_owner));
+  else raise exception 'Unknown personal records section' using errcode = '22023';
+  end case;
+end $$;
+
 create or replace function vayad_private.export_client_records() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
   person constant uuid := (select auth.uid());
-  message_plans jsonb := '[]';
 begin
   if not coalesce(vayad_private.active_workspace_session(), false) then
     raise exception 'Verified account session required' using errcode = '42501';
   end if;
-  -- These tables arrive with the next migration, so an installation may not have them yet.
-  if to_regclass('vayad_private.message_plans') is not null then
-    select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'draft_id', m.draft_id, 'status', m.status, 'time_zone', m.time_zone,
-        'created_at', m.created_at, 'finished_at', m.finished_at, 'reminders', (select jsonb_agg(to_jsonb(s) - 'plan_id' order by s.position)
-          from vayad_private.message_steps s where s.plan_id = m.id)) order by m.created_at, m.id), '[]'::jsonb) into message_plans
-      from vayad_private.message_plans m where m.owner_id = person;
-  end if;
-  return jsonb_build_object(
-    'message_plans', message_plans,
-    'recorded_payments', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'draft_id', p.draft_id, 'amount', p.amount::text,
-        'currency', d.currency, 'paid_on', p.paid_on, 'recorded_at', p.recorded_at) order by p.recorded_at, p.id)
-      from vayad_private.recorded_payments p join public.invoice_drafts d on d.id = p.draft_id where p.owner_id = person), '[]'::jsonb),
-    'client_designs', coalesce((select jsonb_agg(jsonb_build_object('client_id', c.client_id, 'design', c.design->'design',
-        'has_background', coalesce(c.design->>'background', '') <> '', 'updated_at', c.updated_at) order by c.client_id)
-      from vayad_private.client_designs c where c.owner_id = person), '[]'::jsonb),
-    -- Whatever else a client's card holds, also in columns added later.
-    'client_details', coalesce((select jsonb_agg(jsonb_build_object('client_id', c.id)
-        || (to_jsonb(c) - array['id', 'owner_id', 'workspace_id', 'name', 'email']) order by c.id)
-      from public.workspace_clients c where c.owner_id = person and c.workspace_id is null), '[]'::jsonb),
-    'archived_drafts', coalesce((select jsonb_agg(jsonb_build_object('draft_id', a.draft_id) order by a.draft_id)
-      from public.invoice_draft_archive a where a.owner_id = person), '[]'::jsonb),
-    -- Never the stored access.
-    'mailboxes', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'provider', m.provider, 'address', m.address,
-        'connected_at', m.connected_at, 'reads_version', m.reads_version, 'reads_accepted_at', m.reads_accepted_at) order by m.id)
-      from vayad_private.personal_mailboxes m where m.owner_id = person), '[]'::jsonb),
-    'follow_ups', coalesce((select jsonb_agg(vayad_private.follow_up_record(f) order by f.created_at, f.id)
-      from vayad_private.follow_ups f where f.owner_id = person), '[]'::jsonb),
-    'follow_ups_paused', coalesce((select s.paused from vayad_private.follow_up_settings s where s.owner_id = person), false),
-    'terms_accepted', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'version', t.version, 'platform', t.platform,
-        'accepted_at', t.accepted_at) order by t.accepted_at, t.id)
-      from vayad_private.terms_acceptances t where t.owner_id = person), '[]'::jsonb),
-    'plan', (select jsonb_build_object('plan', e.plan, 'starts_at', e.starts_at, 'valid_until', e.valid_until, 'ended_at', e.revoked_at)
-      from vayad_private.subscription_entitlements e where e.owner_id = person));
+  return (select jsonb_object_agg(section, coalesce((select jsonb_agg(e.record order by e.id)
+        from vayad_private.personal_extras(person, section) e), '[]'::jsonb))
+      from unnest(array['recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups',
+        'message_plans', 'terms_accepted']) section)
+    || (select e.record from vayad_private.personal_extras(person, 'account') e);
 end $$;
 create function vayad_private.follow_up_record(f vayad_private.follow_ups) returns jsonb
 language sql stable set search_path = '' as $$
@@ -510,6 +525,7 @@ revoke all on function
   vayad_private.console_requests(), vayad_private.console_hold_request(uuid, text, date), vayad_private.console_person_told(uuid),
   vayad_private.leaving(uuid), vayad_private.follow_up_allowed(vayad_private.follow_ups, text, text[]),
   vayad_private.clean_expired_records(), vayad_private.accept_terms(text, text), vayad_private.follow_up_record(vayad_private.follow_ups),
+  vayad_private.personal_extras(uuid, text),
   vayad_private.mailbox_held_elsewhere(uuid, uuid, text, text), vayad_private.leaving_workspaces(uuid),
   vayad_private.deletion_report(uuid), vayad_private.deletion_mailboxes(uuid), vayad_private.release_shared_clients(uuid),
   vayad_private.erase_account(uuid, boolean),

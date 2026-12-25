@@ -165,6 +165,34 @@ begin
     and strpos(mine::text, pg_temp.thing(12)::text) = 0, 'The download shows another person''s records');
 end $$;
 
+-- The download in pages, for large accounts, holds the same parts. It is a proposal, so not every database has it.
+do $$
+declare
+  mine jsonb;
+  pages jsonb;
+  part text;
+begin
+  if to_regprocedure('vayad_private.export_personal_page(uuid,uuid,text,text,uuid)') is null then return; end if;
+  perform pg_temp.act_as(1);
+  set local role authenticated;
+  mine := public.export_personal_records();
+  reset role;
+  foreach part in array array['recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups',
+    'message_plans', 'terms_accepted'] loop
+    select coalesce(jsonb_agg(payload->'record' order by record_id), '[]') into pages
+      from vayad_private.export_personal_page(pg_temp.person(1), pg_temp.person(1), 'aal1', part, null) where payload->>'section' = part;
+    perform pg_temp.must(pages = mine->part, 'The pages and the direct download differ in ' || part);
+  end loop;
+  select payload->'record' into pages from vayad_private.export_personal_page(pg_temp.person(1), pg_temp.person(1), 'aal1', 'account', null);
+  perform pg_temp.must(pages <> '{}' and mine @> pages, 'The pages and the direct download differ in the plan');
+  perform pg_temp.must(not exists (select from vayad_private.export_personal_page(pg_temp.person(1), pg_temp.person(1), 'aal1', 'account', pg_temp.person(1))),
+    'The last page repeats');
+  begin
+    perform vayad_private.export_personal_page(pg_temp.person(1), pg_temp.person(1), 'aal1', 'credentials', null);
+    raise exception 'An unknown part was accepted';
+  exception when invalid_parameter_value then null; end;
+end $$;
+
 insert into public.privacy_requests(id, requester_id, kind) select pg_temp.request(n), pg_temp.person(n), 'account_deletion' from generate_series(1, 8) n where n <> 4;
 insert into public.privacy_requests(id, requester_id, kind) values (pg_temp.request(11), pg_temp.person(1), 'access'), (pg_temp.request(12), pg_temp.person(2), 'access');
 

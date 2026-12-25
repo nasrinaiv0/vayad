@@ -3980,6 +3980,39 @@
         "type": "object"
       },
       "JsonValue": {},
+      "LaterExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "record": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Record",
+            "type": "object"
+          },
+          "section": {
+            "enum": [
+              "recorded_payments",
+              "client_designs",
+              "client_details",
+              "archived_drafts",
+              "mailboxes",
+              "follow_ups",
+              "message_plans",
+              "terms_accepted",
+              "account"
+            ],
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "record"
+        ],
+        "title": "LaterExportRecord",
+        "type": "object"
+      },
       "LegacyDraft": {
         "additionalProperties": false,
         "properties": {
@@ -5423,12 +5456,21 @@
             "items": {
               "discriminator": {
                 "mapping": {
+                  "account": "#/components/schemas/LaterExportRecord",
+                  "archived_drafts": "#/components/schemas/LaterExportRecord",
                   "business_profile": "#/components/schemas/BusinessProfileExportRecord",
+                  "client_designs": "#/components/schemas/LaterExportRecord",
+                  "client_details": "#/components/schemas/LaterExportRecord",
                   "clients": "#/components/schemas/ClientExportRecord",
                   "drafts": "#/components/schemas/DraftExportRecord",
+                  "follow_ups": "#/components/schemas/LaterExportRecord",
+                  "mailboxes": "#/components/schemas/LaterExportRecord",
+                  "message_plans": "#/components/schemas/LaterExportRecord",
                   "privacy_requests": "#/components/schemas/PrivacyRequestExportRecord",
+                  "recorded_payments": "#/components/schemas/LaterExportRecord",
                   "recurring_drafts": "#/components/schemas/RecurringDraftExportRecord",
-                  "recurring_runs": "#/components/schemas/RecurringRunExportRecord"
+                  "recurring_runs": "#/components/schemas/RecurringRunExportRecord",
+                  "terms_accepted": "#/components/schemas/LaterExportRecord"
                 },
                 "propertyName": "section"
               },
@@ -5450,6 +5492,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/BusinessProfileExportRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/LaterExportRecord"
                 }
               ]
             },
@@ -5464,7 +5509,16 @@
               "recurring_drafts",
               "recurring_runs",
               "privacy_requests",
-              "business_profile"
+              "business_profile",
+              "recorded_payments",
+              "client_designs",
+              "client_details",
+              "archived_drafts",
+              "mailboxes",
+              "follow_ups",
+              "message_plans",
+              "terms_accepted",
+              "account"
             ],
             "title": "Section",
             "type": "string"
@@ -10594,7 +10648,16 @@
                 "recurring_drafts",
                 "recurring_runs",
                 "privacy_requests",
-                "business_profile"
+                "business_profile",
+                "recorded_payments",
+                "client_designs",
+                "client_details",
+                "archived_drafts",
+                "mailboxes",
+                "follow_ups",
+                "message_plans",
+                "terms_accepted",
+                "account"
               ],
               "title": "Section",
               "type": "string"

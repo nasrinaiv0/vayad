@@ -1,5 +1,5 @@
 -- ISOLATED PROPOSAL. Apply after complete-draft-storage and settings-session-assurance.
--- Handling a deletion request is in 20261225110000_privacy_cases.sql.
+-- Handling a deletion request, and the other parts of a download, are in 20261225110000_privacy_cases.sql.
 begin;
 
 create index invoice_drafts_owner_id on public.invoice_drafts(owner_id, id);
@@ -55,8 +55,10 @@ begin
       'profile', p.profile, 'updated_at', p.updated_at)
     from public.business_profiles p where p.owner_id = p_actor
       and (p_after is null or p.owner_id > p_after);
-  else
-    raise exception 'Unknown personal records section' using errcode = '22023';
+  else  -- the same source as the direct download, which also refuses an unknown section
+    return query select e.id, jsonb_build_object('section', p_section, 'record', e.record)
+    from vayad_private.personal_extras(p_actor, p_section) e where p_after is null or e.id > p_after
+    order by e.id limit 6;
   end case;
 end $$;
 revoke all on function vayad_private.export_personal_page(uuid, uuid, text, text, uuid)

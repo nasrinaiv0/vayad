@@ -2687,6 +2687,18 @@ export interface components {
             fact: "overdue" | "disputed" | "extension_requested" | "payment_pending" | "proof_pending" | "recipient_valid" | "connection_healthy" | "reply_observed" | "invoice_issued";
         };
         JsonValue: unknown;
+        /** LaterExportRecord */
+        LaterExportRecord: {
+            /** Record */
+            record: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            section: "account" | "archived_drafts" | "client_designs" | "client_details" | "follow_ups" | "mailboxes" | "message_plans" | "recorded_payments" | "terms_accepted";
+        };
         /** LegacyDraft */
         LegacyDraft: {
             /**
@@ -3266,12 +3278,12 @@ export interface components {
             /** Next After */
             next_after: string | null;
             /** Records */
-            records: (components["schemas"]["DraftExportRecord"] | components["schemas"]["ClientExportRecord"] | components["schemas"]["RecurringDraftExportRecord"] | components["schemas"]["RecurringRunExportRecord"] | components["schemas"]["PrivacyRequestExportRecord"] | components["schemas"]["BusinessProfileExportRecord"])[];
+            records: (components["schemas"]["DraftExportRecord"] | components["schemas"]["ClientExportRecord"] | components["schemas"]["RecurringDraftExportRecord"] | components["schemas"]["RecurringRunExportRecord"] | components["schemas"]["PrivacyRequestExportRecord"] | components["schemas"]["BusinessProfileExportRecord"] | components["schemas"]["LaterExportRecord"])[];
             /**
              * Section
              * @enum {string}
              */
-            section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile";
+            section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "terms_accepted" | "account";
             /**
              * Version
              * @default 2
@@ -7564,7 +7576,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile";
+                section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "terms_accepted" | "account";
             };
             cookie?: never;
         };
