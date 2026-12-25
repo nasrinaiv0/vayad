@@ -436,6 +436,7 @@ test('the old support shortcut opens sign-in, and public help links only to a pr
   await page.goto('/#local/settings/contact');
   await expect(page.getByLabel('Email address')).toBeEditable();
   await page.goto('/support');
+  await page.locator('summary', {hasText: 'How do I use a template?'}).click();
   await page.getByRole('link', {name:'Browse templates'}).click();
   await expect(page).toHaveURL(/#templates$/);
   await expect(page.locator('.app-header,.bill-to')).toHaveCount(0);
@@ -514,6 +515,7 @@ test('a signed-in reader opening the public templates link stays in their own wo
   await page.getByText('Skip for now').click();
   await expect(page.getByRole('navigation',{name:'Primary'})).toBeVisible();
   await page.goto('/support');
+  await page.locator('summary', {hasText: 'How do I use a template?'}).click();
   await page.getByRole('link',{name:'Browse templates'}).click();
   await expect(page).toHaveURL(/#templates$/);
   await expect(page.getByRole('heading',{name:'Templates',exact:true}).first()).toBeVisible();
