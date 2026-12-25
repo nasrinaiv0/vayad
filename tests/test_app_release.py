@@ -148,7 +148,9 @@ class ReadyTests(unittest.TestCase):
             with zipfile.ZipFile(bundle, "w") as archive:
                 archive.writestr("base/manifest/AndroidManifest.xml", "x")
             sign = ["bash", str(ROOT / "apps/android/scripts/sign.sh"), str(bundle), str(signed)]
-            subprocess.run(sign, check=True, capture_output=True, env={**os.environ, **keys, "RUNNER_TEMP": folder})
+            # Copying a whole file on a phone also copies the line break at its end.
+            pasted = {name: value + "\n" for name, value in keys.items()}
+            subprocess.run(sign, check=True, capture_output=True, env={**os.environ, **pasted, "RUNNER_TEMP": folder})
             with zipfile.ZipFile(signed) as archive:
                 self.assertTrue({"META-INF/UPLOAD.SF", "META-INF/UPLOAD.RSA"} <= set(archive.namelist()))
             self.assertEqual(list(Path(folder).glob("*.p12")), [], "The key leaves the machine's disk")

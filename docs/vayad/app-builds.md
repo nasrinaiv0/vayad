@@ -24,7 +24,7 @@ The repository is public. This setting keeps the keys away from every branch exc
 ### 2. iPhone
 
 1. In App Store Connect, open **Apps** and add a new app if Vayad isn't there. Platform iOS, bundle ID `com.nasrinai.vayad`.
-2. Open **Users and Access**, then **Integrations**, then **App Store Connect API**, then **Team Keys**. Make a key with **Admin** access. Developers report that Apple's own signing refuses keys with less access.
+2. Open **Users and Access**, then **Integrations**, then **App Store Connect API**, then **Team Keys**. Make a key with **Admin** access. A key's access can't be changed later. With less access the build stops with `Cloud signing permission error`.
 3. Download the `.p8` file. Apple offers it only once.
 4. Add these to the `app-stores` environment:
 
@@ -40,13 +40,14 @@ No certificate or profile is needed. Apple makes and keeps the store certificate
 
 ### 3. Android
 
-1. On a Mac or Linux computer, run this once in the repository's folder. It makes the upload key and a password.
+1. Run this once, in a terminal on a Mac or Linux computer, or in the iSH app on an iPhone. It makes the upload key and a password. In iSH, run `apk add bash openssl curl` first.
 
    ```sh
-   bash apps/android/scripts/make-upload-key.sh
+   curl -fsSLO https://raw.githubusercontent.com/nasrinaiv0/vayad/main/apps/android/scripts/make-upload-key.sh
+   bash make-upload-key.sh ~/vayad-key
    ```
 
-2. Add the content of the two files it names to the `app-stores` environment: `ANDROID_UPLOAD_KEY` and `ANDROID_UPLOAD_KEY_PASSWORD`.
+2. Add the content of the two files it names to the `app-stores` environment: `ANDROID_UPLOAD_KEY` and `ANDROID_UPLOAD_KEY_PASSWORD`. In iSH, `cat FILE > /dev/clipboard` copies a file.
 3. Keep a private copy of the folder. If the key is lost, the account owner can ask for a new one in Play Console.
 4. In Play Console, create the app and keep Play App Signing on. Google then keeps the key that customers' phones trust.
 
@@ -68,4 +69,4 @@ Build numbers are 100 plus the number of the run, so each one is higher than the
 
 ## Not tried yet
 
-The signing and upload steps need the owner's keys. The first run on `main` is their first real test.
+On 25 December the first iPhone run accepted the owner's key and built the app. Apple then refused to sign, because the key had no access to the store certificate. A successful signing, the upload to TestFlight and the signed AAB are still to be seen.

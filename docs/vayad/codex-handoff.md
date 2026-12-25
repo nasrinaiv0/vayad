@@ -6,7 +6,8 @@
 - *Signing.* Apple signs with a certificate it keeps itself. The archive is built unsigned and given a local signature that carries the entitlements, because Xcode copies them from there at export. `check_entitlements.py` stops the upload if Sign in with Apple or an App Group got lost.
 - *Mac retry* now also covers the newest TestFlight build, only when it never got a Mac.
 - *Checked.* The token signature against openssl, a made-up upload key from creation to a signed bundle, and the workflow files with actionlint. The iPhone job of Mobile verification now builds the release archive.
-- *Not checked.* Signing and uploading with Apple, and the two workflows themselves. They run only on `main` and need the owner's keys.
+- *First run on `main`, 25 December.* The key was accepted and the app was built, then Apple answered `Cloud signing permission error`. The key needs Admin access. The Android run stopped because its keys were not saved yet.
+- *Not checked.* A successful signing and upload with Apple, and a bundle signed with the owner's key.
 
 **24 December 2026 — owner decision.** A merge to `main` now goes live by itself: `vercel.json` deploys `main` to production and no other branch. Apply a pull request's database updates to the live database before merging it. Steps: [how a merge goes live](controlled-release.md#how-a-merge-goes-live).
 
