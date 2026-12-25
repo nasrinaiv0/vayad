@@ -18,7 +18,7 @@ import XCTest
     func show(_ view: some View) throws -> UIWindow {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: view.fontDesign(.rounded))
+        window.rootViewController = UIHostingController(rootView: view.vayadLook())
         window.overrideUserInterfaceStyle = .light
         window.makeKeyAndVisible()
         return window

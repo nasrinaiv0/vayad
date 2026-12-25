@@ -2,7 +2,7 @@
 
 The SwiftUI workspace supports iOS and iPadOS 17+ and macOS 14+. A verified account is required to create or edit drafts. On iPhone and iPad the sign-in is kept in the Keychain and opens with Face ID, Touch ID or the passcode. The Mac app signs in each time. The public welcome screen opens read-only templates, Help and policy documents. The signed-in editor uses the shared Python API for calculations.
 
-See the [mobile acceptance checklist](../../docs/vayad/native-acceptance.md) for simulator tests, manifest assumptions and release evidence.
+See the [mobile acceptance checklist](../../docs/vayad/native-acceptance.md) for simulator tests, manifest assumptions and release evidence. Before you change a screen, read [the base of the app](../../docs/vayad/iphone-base.md).
 
 ## Local build
 
