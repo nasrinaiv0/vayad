@@ -24,6 +24,8 @@ from pathlib import Path
 TYPES_ONLY = {"@types/react", "csstype"}
 # Build tools that write a small amount of their own code into the bundle.
 INJECTED = ("rolldown", "vite")
+# Offered under a choice of licences. Vayad takes the one named here and ships its own file.
+CHOSEN = {"(MIT OR Apache-2.0)": ("MIT", "LICENSE-MIT")}
 COPYRIGHT = re.compile(r"^\s*(copyright\b.*(\d{4}|\(c\)|©).*|copyright \(c\) .*|© .*)$", re.I)
 FENCE = "`" * 4
 
@@ -104,9 +106,10 @@ def main():
         installed = json.loads(read(folder / "package.json"))
         if installed["version"] != meta["version"]:
             fail(f"{name}: installed {installed['version']}, locked {meta['version']}")
-        text = core_text(name, read(licence_file(folder)))
         component = f"{name} {meta['version']}"
-        licence = meta.get("license") or fail(f"{name}: no licence in the lock file")
+        offered = meta.get("license") or fail(f"{name}: no licence in the lock file")
+        licence, own_file = CHOSEN.get(offered, (offered, None))
+        text = core_text(name, read(folder / own_file if own_file else licence_file(folder)))
         if licence == "OFL-1.1":
             head, mark, tail = text.partition("PREAMBLE")
             if not mark:

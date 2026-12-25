@@ -2,7 +2,10 @@ import {useState, type FormEvent, type ReactNode} from 'react';
 import {ArrowDown, Building, Check, ImagePlus, Plus, Trash, Type, UserRound} from 'lucide-react';
 import {Glide} from '../../components/ui/Glide';
 import {Icon} from '../../components/ui/primitives';
+import {usePremiumDesigns} from '../../lib/entitlement';
 import {BUSINESS_TYPES, CATEGORIES, type BusinessProfile, type UseType} from '../../lib/profile';
+import {BankFields} from '../payments/BankFields';
+import {PaymentMethods} from '../payments/PaymentMethods';
 
 /** Steps that collect fields share one form id, so the floating Continue button submits them. */
 export const FORM_ID = 'onboarding-form';
@@ -89,15 +92,18 @@ export function DetailsStep({profile, set, onNext}: {profile: BusinessProfile; s
   </>;
 }
 
+/** Bank details belong to every plan. Payment methods with QR codes come with Premium. */
 export function PaymentStep({profile, set, onNext}: {profile: BusinessProfile; set: Set; onNext: () => void}) {
+  const premium = usePremiumDesigns();
+  const bank = <BankFields profile={profile} onChange={set}/>;
   return <>
-    <StepHeading title="Where clients pay you" lead="Optional. Printed in the payment panel of your invoices."/>
+    <StepHeading title="How clients pay you" lead={premium ? 'Optional. Up to three ways, printed on every invoice.' : 'Optional. Printed on every invoice.'}/>
     <Form onNext={onNext}>
-      <div className="ob-pair">
-        <label className="field"><span className="field-label">Bank</span><input maxLength={60} value={profile.bankName} onChange={e => set('bankName', e.target.value)}/></label>
-        <label className="field"><span className="field-label">Account name</span><input maxLength={80} value={profile.accountName} onChange={e => set('accountName', e.target.value)}/></label>
-      </div>
-      <label className="field"><span className="field-label">Account number</span><input maxLength={40} inputMode="numeric" value={profile.accountNumber} onChange={e => set('accountNumber', e.target.value)}/></label>
+      {premium ? <>
+        <PaymentMethods profile={profile} onChange={methods => set('paymentMethods', methods)}/>
+        <details className="payment-more"><summary>Bank details</summary>
+          <div><p className="field-hint">Printed while you have no payment methods.</p>{bank}</div></details>
+      </> : <>{bank}<p className="field-hint">Premium adds QR codes and up to three ways to pay. You can add them later in Settings.</p></>}
     </Form>
   </>;
 }
