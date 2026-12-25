@@ -56,8 +56,9 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   if (user && !fixtureWorkspace) return <AccountPanel user={user} paid={paid} busy={busy} message={message}
     logout={() => void logout()} close={onClose} open={route=>{onClose(); onOpen(route);}}/>;
 
-  return <Dialog open={open} onClose={() => { setMessage(''); setSigningIn(startWithSignIn); onClose(); }} title={signingIn ? 'Sign in to Vayad' : 'Switch account'} busy={busy} size="sm">
-    {signingIn ? <SignInForm busy={busy} setBusy={setBusy} onExit={() => { onSwitch('personal'); onClose(); }} onBack={startWithSignIn ? null : () => setSigningIn(false)}/> : <>
+  return <Dialog open={open} onClose={() => { setMessage(''); setSigningIn(startWithSignIn); onClose(); }} title={signingIn ? 'Sign in to Vayad' : 'Switch account'} busy={busy} size="sm"
+    onBack={signingIn && !startWithSignIn ? () => setSigningIn(false) : undefined}>
+    {signingIn ? <SignInForm busy={busy} setBusy={setBusy} onExit={() => { onSwitch('personal'); onClose(); }}/> : <>
       {fixtureWorkspace && <Segmented label="Account type" value={tab} onChange={setTab} options={[{value: 'personal', label: 'Personal'}, {value: 'business', label: 'Business'}]}/>}
       <ul className="account-list">
         {tab === 'personal' ? <li>
@@ -90,9 +91,9 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   </Dialog>;
 }
 
-export function SignInForm({busy, setBusy, onExit, onBack, existingOnly=false}: {
+export function SignInForm({busy, setBusy, onExit, existingOnly=false}: {
   existingOnly?: boolean;
-  busy: boolean; setBusy: (value:boolean) => void; onExit: () => void; onBack: (() => void) | null;
+  busy: boolean; setBusy: (value:boolean) => void; onExit: () => void;
 }) {
   const [message, setMessage] = useState('');
   /** Which control a sign-in failure belongs to; only an invalid address marks the email field invalid. */
@@ -161,6 +162,5 @@ export function SignInForm({busy, setBusy, onExit, onBack, existingOnly=false}: 
       {!existingOnly && codeSentTo === null && <p className="field-hint signin-fine">New here? Signing in creates your account.</p>}
       {existingOnly && <a className="link-button" href="/delete-account">Deletion help</a>}
       <PolicyLinks compact/>
-      {onBack && codeSentTo === null && <button type="button" className="button ghost block" onClick={onBack}>Back</button>}
     </div>;
 }

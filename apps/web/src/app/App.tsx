@@ -46,6 +46,7 @@ const Clients = lazy(() => import('../features/clients/Clients').then(m => ({def
 const InvoiceDetail = lazy(() => import('../features/invoices/InvoiceDetail').then(m => ({default: m.InvoiceDetail})));
 const InvoiceEditor = lazy(() => import('../features/invoices/InvoiceEditor').then(m => ({default: m.InvoiceEditor})));
 const InvoiceList = lazy(() => import('../features/invoices/InvoiceList').then(m => ({default: m.InvoiceList})));
+const ContactDialog = lazy(() => import('../features/clients/ContactDialog').then(m => ({default: m.ContactDialog})));
 const NotificationsSheet = lazy(() => import('../features/notifications/NotificationsSheet').then(m => ({default: m.NotificationsSheet})));
 const SearchDialog = lazy(() => import('../features/search/SearchDialog').then(m => ({default: m.SearchDialog})));
 
@@ -178,6 +179,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   /** Setup opened by itself for a new account, so someone who skipped the public page still gets the introduction. */
   const [newcomer, setNewcomer] = useState(false);
   const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
+  /** The id of a client being added from the plus menu. It is chosen here, so their page can open once saved. */
+  const [newClient, setNewClient] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   /** Kept after the sheet closes: once used, the sheet stays mounted so its answers can finish. */
   const [chatRequest, setChatRequest] = useState<ChatRequest | null>(null);
@@ -278,7 +281,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     if (action === 'invoice') startDraft('blank');
     else if (action === 'templates') open({view: 'templates'});
     else if (action === 'design') designInChat();
-    else if (demoActive || user) open({view: 'clients'});
+    else if (demoActive) open({view: 'clients'});
+    else if (user) setNewClient(crypto.randomUUID());
     else setAccount('signin');
   }
 
@@ -352,10 +356,12 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       <Dock active={tab} onSelect={selectTab}/>
     </div>
 
-    <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setNoticesOpen(false); setAccount('closed'); setChatOpen(false); }}>
+    <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setNoticesOpen(false); setAccount('closed'); setNewClient(null); setChatOpen(false); }}>
     <Suspense fallback={<div role="status" className="dialog-wait">Opening…</div>}>
     {searchOpen && <SearchDialog open dirty={dirty} onNewInvoice={() => startDraft('blank')} onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>}
     {noticesOpen && <NotificationsSheet notices={notices} paid={paid} onOpen={open} onClose={() => setNoticesOpen(false)}/>}
+    {newClient && user && <ContactDialog owner={user.id} paid={paid} contact={{id: newClient, name: '', email: ''}} onClose={() => setNewClient(null)}
+      onSaved={() => { setNewClient(null); open({view: 'client', id: newClient}); }}/>}
     {account !== 'closed' && <AccountDialog onOpen={open} key={account === 'signin' ? 'signin' : 'switch'} open startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
       user={user} demoAvailable={demoAvailable} active={demoActive ? 'demo' : 'personal'} onSwitch={switchWorkspace}/>}
     {chatRequest && (paid || canDesign) && <ChatSheet key={draftOwner} owner={draftOwner} open={chatOpen} request={chatRequest} onClose={() => setChatOpen(false)}

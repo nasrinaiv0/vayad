@@ -68,7 +68,7 @@
   /* A sheet over the page and what lies on it: in the dark, higher means lighter. */
   --sheet: var(--canvas); --sheet-raised: var(--surface); --sheet-glass: var(--glass-tint);
   --shadow-float: 0 1px 2px rgba(0, 0, 0, .05), 0 10px 28px rgba(0, 0, 0, .08);
-  --shadow-sheet: 0 24px 64px rgba(0, 0, 0, .22);
+  --shadow-sheet: 0 12px 40px rgba(0, 0, 0, .14);
   --scrim: rgba(0, 0, 0, .36);
   --paper-ink: #1d2433;
   --paper-accent: #4c6a92;
@@ -93,8 +93,8 @@
     --glass-veil: rgba(0, 0, 0, .34);
     --glass-tint: rgba(17, 17, 17, .8);
     --sheet: var(--surface); --sheet-raised: #1e1e1e; --sheet-glass: rgba(38, 38, 38, .8);
-    --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 28px 72px rgba(0, 0, 0, .6);
-    --scrim: rgba(0, 0, 0, .58);
+    --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 0 0 1px var(--hairline);
+    --scrim: rgba(0, 0, 0, .72);
   }
 }
 
@@ -113,8 +113,8 @@
   --glass-veil: rgba(0, 0, 0, .34);
   --glass-tint: rgba(17, 17, 17, .8);
   --sheet: var(--surface); --sheet-raised: #1e1e1e; --sheet-glass: rgba(38, 38, 38, .8);
-  --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 28px 72px rgba(0, 0, 0, .6);
-  --scrim: rgba(0, 0, 0, .58);
+  --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 0 0 1px var(--hairline);
+  --scrim: rgba(0, 0, 0, .72);
 }
 
 @media (max-aspect-ratio: 1/2) and (max-width: 500px), (min-aspect-ratio: 2/1) and (max-height: 500px) {

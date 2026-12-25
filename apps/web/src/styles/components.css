@@ -324,15 +324,27 @@
   opacity: 0;
 }
 .sheet[open] { opacity: 1; }
-.sheet[open]::backdrop { background: var(--canvas); }
+.sheet[open]::backdrop { background: var(--scrim); }
+@media (prefers-reduced-transparency: reduce) { .sheet[open]::backdrop { background: var(--canvas); } }
 .sheet-sm { width: min(calc(100vw - 24px), 400px); }
 .sheet-lg { width: min(calc(100vw - 24px), 720px); }
-.sheet-body { padding: 18px 18px 20px; display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; gap: 12px; }
-.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px -6px 0 0; }
-.sheet-head h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+.sheet-body { --pad: 18px; padding: 0 var(--pad) 20px; display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; gap: 12px; }
+/* The title with Close, and the buttons at the end, stay in reach while a long sheet scrolls between them. */
+.sheet-head, .sheet-foot { position: sticky; z-index: 2; margin-inline: calc(-1 * var(--pad)); background: inherit; }
+.sheet > .sheet-body { background: inherit; }
+.sheet-head { top: 0; display: flex; align-items: center; gap: 4px; min-height: var(--bar); margin-block-end: -10px; padding: 6px 8px 6px var(--pad); }
+.sheet-head h2 { flex: 1; min-width: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+.sheet-head > .back-button { margin-inline-start: -10px; }
+.sheet-head > .back-button + h2 { font-size: 1.0625rem; text-align: center; }
+/* A soft disc inside the full target, so Close is easy to see and to hit. */
+.sheet-close { position: relative; isolation: isolate; margin-inline-start: auto; }
+.sheet-close::before { content: ''; position: absolute; z-index: -1; inset: 5px; border-radius: 50%; background: var(--surface-2); }
+.sheet-close:hover:not(:disabled) { background: transparent; }
+.sheet-close:hover:not(:disabled)::before { background: var(--surface-3); }
+.sheet-foot { bottom: 0; margin-block-end: -20px; padding: 12px var(--pad) 20px; }
 .sheet-description { color: var(--muted); font-size: 0.875rem; }
 .sheet-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
-@media (min-width: 600px) { .sheet-body { padding: 22px 24px 24px; } }
+@media (min-width: 600px) { .sheet-body { --pad: 24px; } .sheet-head { padding-block: 10px 6px; padding-inline-end: 14px; } }
 
 /* ---- Timeline -------------------------------------------------------------------------------- */
 .timeline { display: grid; gap: 2px; }

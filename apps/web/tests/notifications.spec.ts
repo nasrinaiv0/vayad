@@ -60,6 +60,8 @@ test('the sample workspace lists its overdue invoices behind the bell', async ({
   await overdue.getByRole('button').first().click();
   await expect(sheet(page)).toBeHidden();
   await expect(page).toHaveURL(/#invoices\/[\w-]+$/);
+  // An invoice shows Back in place of the bell.
+  await page.getByRole('banner').getByRole('button', {name: 'Back to home'}).click();
   await expect(bell(page)).toHaveAccessibleName('Notifications');
 });
 

@@ -1,6 +1,4 @@
 .sheet:has(.account-panel) { width:min(380px,calc(100vw - 32px)); }
-.sheet:has(.account-panel) .sheet-body { padding:14px 16px 16px; gap:8px; }
-.sheet:has(.account-panel) .sheet-head h2 { font-size:1.125rem; font-weight:750; }
 .account-panel { display:grid; gap:10px; grid-template-columns:minmax(0,1fr); }
 .account-identity {
   display:grid; grid-template-columns:minmax(0,1fr) min(30%,100px); align-items:center;

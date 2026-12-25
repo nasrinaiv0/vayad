@@ -47,7 +47,7 @@ function SignInPage({rejected}: {rejected: boolean}) {
           <h1>{deleting ? 'Verify your account' : 'Sign in to Vayad'}</h1>
           {notice && <p role="alert" className="access-notice">{notice}</p>}
           {vaultBlocked ? <StorageRecovery/> : privateStorageConfigured ? <SignInForm busy={busy} setBusy={active => { if (active) setNotice(''); setBusy(active); }} existingOnly={deleting}
-            onExit={() => navigate(deleting ? {view:'settings',section:'delete'} : {view:'home'}, {replace:true})} onBack={null}/>
+            onExit={() => navigate(deleting ? {view:'settings',section:'delete'} : {view:'home'}, {replace:true})}/>
             : <>
               <p role="status">Sign-in is unavailable. Your invoices stay locked until we can verify your account.</p>
               <button className="button secondary block" type="button" onClick={() => location.reload()}>Try again</button>

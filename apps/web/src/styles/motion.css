@@ -107,6 +107,20 @@
 }
 
 /* ---- Dialog and menu choreography ----------------------------------------------------------------- */
+.sheet[open] { animation: sheet-in var(--dur) var(--ease-out); }
+.sheet[open]::backdrop { animation: scrim-in var(--dur) var(--ease-out); }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes scrim-in { from { opacity: 0; } }
+/* A line appears under the title, or above the buttons, only while something is scrolled beneath it. */
+@supports (animation-timeline: scroll()) {
+  .sheet-head::after, .sheet-foot::before {
+    content: ''; position: absolute; inset-inline: 0; height: 1px; background: var(--hairline-strong); opacity: 0;
+    animation: sheet-edge linear both; animation-timeline: scroll(nearest); animation-range: 0 16px;
+  }
+  .sheet-head::after { bottom: 0; }
+  .sheet-foot::before { top: 0; animation-direction: reverse; animation-range: calc(100% - 16px) 100%; }
+}
+@keyframes sheet-edge { to { opacity: 1; } }
 .sheet[open] .sheet-content > * { animation: rise-in 205ms var(--ease-out) both; }
 .sheet[open] .sheet-content > :nth-child(2) { animation-delay: 40ms; }
 .sheet[open] .sheet-content > :nth-child(3) { animation-delay: 80ms; }

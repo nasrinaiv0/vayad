@@ -1,6 +1,7 @@
 import {useId, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {X} from 'lucide-react';
+import {BackButton} from './PageBar';
 import {useModalDialog} from './useModalDialog';
 
 interface DialogProps {
@@ -12,12 +13,14 @@ interface DialogProps {
   /** Blocks Escape/close while an operation is in flight. */
   busy?: boolean;
   hideTitle?: boolean;
+  /** Set on an inner step only: shows Back at the top left, and the phone's Back returns to the step before. */
+  onBack?: (() => void) | undefined;
   children: ReactNode;
   footer?: ReactNode;
 }
 
 /** Centered modal built on the native <dialog>. */
-export function Dialog({open, onClose, title, description, size = 'md', busy = false, hideTitle = false, children, footer}: DialogProps) {
+export function Dialog({open, onClose, title, description, size = 'md', busy = false, hideTitle = false, onBack, children, footer}: DialogProps) {
   const {ref, handleClose} = useModalDialog(open, onClose);
   const titleId = useId();
   const descriptionId = useId();
@@ -35,8 +38,9 @@ export function Dialog({open, onClose, title, description, size = 'md', busy = f
     >
       {open && <div className="sheet-body">
         <header className="sheet-head">
+          {onBack && <BackButton disabled={busy} onClick={onBack}/>}
           <h2 id={titleId} className={hideTitle ? 'visually-hidden' : undefined}>{title}</h2>
-          <button type="button" className="icon-button" aria-label="Close" disabled={busy} onClick={() => ref.current?.close()}>
+          <button type="button" className="icon-button sheet-close" aria-label="Close" disabled={busy} onClick={() => ref.current?.close()}>
             <X aria-hidden="true" size={20} strokeWidth={1.75}/>
           </button>
         </header>
