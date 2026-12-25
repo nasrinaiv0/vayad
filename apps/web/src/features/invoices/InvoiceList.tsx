@@ -6,7 +6,7 @@ import {EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, SearchField, S
 import {addDays, type Draft} from '../../lib/draft';
 import {draftFailure, loadListedDraft} from '../../lib/cloudDrafts';
 import {displayLocale} from '../../lib/preferences';
-import {formatDate, formatMinor, minorToDecimal} from '../../lib/format';
+import {formatDate, formatDecimal, formatMinor, minorToDecimal} from '../../lib/format';
 import {useMediaQuery, WIDE} from '../../lib/media';
 import {usePreferences, type InvoiceRange} from '../../lib/preferences';
 import {navigate, type InvoiceFilter, type Route} from '../../lib/router';
@@ -63,12 +63,23 @@ export function InvoiceList({demoActive, user, onNewInvoice, onOpen, onOpenSaved
     <h2 id="invoices-heading" className="visually-hidden">Invoice list</h2>
     <DraftInProgress onOpen={() => onOpen({view: 'invoice-editor'})}/>
     {user && <SavedDrafts user={user} onOpenSaved={onOpenSaved}/>}
-    {!demoActive || state.status === 'empty'
+    {user && !demoActive ? null : !demoActive || state.status === 'empty'
       ? <EmptyState art="curious" title="No issued invoices yet" tips={INVOICE_TIPS}>Start a draft with New invoice. Issued invoices will appear here once issuance is enabled for your workspace.</EmptyState>
       : state.status === 'loading' ? <ListSkeleton label="Loading invoices" rows={6} shape="tile"/>
       : state.status === 'error' ? <ErrorState message={state.message} onRetry={retry}/>
       : <DemoInvoices filter={filter} position={position} invoices={state.data.invoices} asOf={state.data.as_of} seller={state.data.workspace_name} onOpen={onOpen}/>}
   </section>;
+}
+
+const savedAt = (row: SavedDraft) => new Date(row.created_at).toLocaleString(displayLocale(), {dateStyle: 'medium', timeStyle: 'short'});
+/** A draft saved before Vayad kept whole documents has no client to name. */
+function draftTitle(row: SavedDraft): string {
+  if (row.summary) return row.summary.client || 'No client yet';
+  return `${row.currency} draft · ${row.items.length} ${row.items.length === 1 ? 'item' : 'items'}`;
+}
+function draftDetail(row: SavedDraft): string {
+  const note = row.earlier ? 'Earlier revision · Opens as a copy' : row.complete ? '' : 'Items only';
+  return [row.summary?.number, savedAt(row), note].filter(Boolean).join(' · ');
 }
 
 interface SavedProps {user: User; onOpenSaved: (draft: SavedDraft, complete: Draft | null) => void}
@@ -77,7 +88,7 @@ function SavedDrafts(props: SavedProps) {
   const [folder, setFolder] = useState<DraftFolder>('active');
   const [moving, setMoving] = useState(false);
   return <section className="card list-card draft-folders" aria-labelledby="saved-title">
-    <h2 id="saved-title" className="block-title">Saved private drafts</h2>
+    <h2 id="saved-title" className="block-title">Drafts</h2>
     <Segmented<DraftFolder> label="Saved draft folder" disabled={moving} value={folder} onChange={setFolder}
       options={[{value:'active',label:'Active'},{value:'archived',label:'Archived'}]}/>
     <SavedDraftRows key={folder} folder={folder} moving={moving} setMoving={setMoving} {...props}/>
@@ -151,13 +162,15 @@ function SavedDraftRows({user, onOpenSaved, folder, moving, setMoving}: SavedPro
       aria-pressed={showEarlier} onClick={() => setShowEarlier(value => !value)}>
       {showEarlier ? 'Hide earlier revisions' : 'Show earlier revisions'}
     </button>}
-    {saved.status === 'ready' && (visible.length === 0 ? <EmptyState small art={archived ? 'curious' : 'happy'} title={saved.hasMore || hasEarlier ? 'No current drafts on this page' : archived ? 'No archived drafts' : 'No saved drafts yet'}/> :
+    {saved.status === 'ready' && (visible.length === 0 ? <EmptyState small art={archived ? 'curious' : 'happy'} title={saved.hasMore || hasEarlier ? 'No current drafts on this page' : archived ? 'No archived drafts' : 'No saved drafts yet'}>
+        {archived || saved.hasMore || hasEarlier ? undefined : 'Drafts you save from the invoice review appear here.'}</EmptyState> :
       <ul className="rows">{visible.map(row => <li key={row.id} className="row-item"><button type="button" className="row" disabled={opening || moving} onClick={() => void open(row)}>
         <span className="row-icon"><Icon as={FileText} size={18}/></span>
-        <span className="row-main"><strong>{row.currency} draft · {row.items.length} {row.items.length === 1 ? 'item' : 'items'}</strong><small>{new Date(row.created_at).toLocaleString(displayLocale())}{row.earlier ? ' · Earlier revision · Opens as a copy' : row.complete ? '' : ' · Incomplete legacy record'}</small></span>
+        <span className="row-main"><strong dir="auto">{draftTitle(row)}</strong><small>{draftDetail(row)}</small></span>
+        {row.summary && <span className="row-end"><strong className="amount">{formatDecimal(row.currency, row.summary.total)}</strong></span>}
       </button>
         <button type="button" className="icon-button" title={archived ? 'Restore draft' : 'Archive draft'}
-          aria-label={`${archived ? 'Restore' : 'Archive'} draft in ${row.currency} from ${new Date(row.created_at).toLocaleString(displayLocale())}`}
+          aria-label={`${archived ? 'Restore' : 'Archive'} draft ${row.summary?.client ? 'for ' + row.summary.client : 'in ' + row.currency} from ${savedAt(row)}`}
           disabled={opening || moving} onClick={()=>void move(row)}>
           <Icon as={archived ? ArchiveRestore : Archive} size={19}/>
         </button>

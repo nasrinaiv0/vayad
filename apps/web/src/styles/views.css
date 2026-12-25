@@ -211,7 +211,12 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .proposal-line { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-top: 6px; font-size: 0.8125rem; color: var(--text-2); }
 .proposal-line strong { font-size: 1.25rem; color: var(--text); }
 
-.search-results { display: grid; gap: 8px; min-height: 120px; }
+.search { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* One height for the sheet, so the field stays put while the results change. */
+dialog.sheet:has(.search) { height: 680px; }
+.search-results { display: grid; align-content: start; gap: 8px; }
+.search-results .row:has(.row-end) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.search-note { padding: 12px 4px; color: var(--muted); font-size: .9375rem; }
 .result-group { font-size: var(--label-size); letter-spacing: .01em; color: var(--muted); margin: 6px 0 2px; font-weight: 600; }
 
 /* ---- Template library harmonisation ------------------------------------------------------------------ */
@@ -434,8 +439,8 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .invoices .row-end { text-align: end; }
 .invoices .row-end small { white-space: nowrap; }
 @media (max-width: 479px) {
-  .invoices .row:has(.row-end) { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
-  .invoices .row:has(.row-end) .row-icon { display: none; }
+  .invoices .row:has(.row-end), .invoices .list-card .row:has(.row-icon) { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .invoices .row:has(.row-end) .row-icon, .invoices .list-card .row-icon { display: none; }
   .invoices .list-card { padding-inline: 12px; }
   .invoices .row-menu > .icon-button { margin-inline-end: -8px; }
   .invoices .menu button { padding-inline: 6px; gap: 4px; }

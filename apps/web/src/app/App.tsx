@@ -358,7 +358,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
     <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setNoticesOpen(false); setAccount('closed'); setNewClient(null); setChatOpen(false); }}>
     <Suspense fallback={<div role="status" className="dialog-wait">Opening…</div>}>
-    {searchOpen && <SearchDialog open dirty={dirty} onNewInvoice={() => startDraft('blank')} onClose={() => setSearchOpen(false)} data={data} onOpen={open}/>}
+    {searchOpen && <SearchDialog owner={user && !demoActive ? user.id : null} savedDrafts={capabilities?.complete_drafts_configured === true} dirty={dirty}
+      onNewInvoice={() => startDraft('blank')} onClose={() => setSearchOpen(false)} data={data} onOpen={open} onOpenDraft={startDraft}/>}
     {noticesOpen && <NotificationsSheet notices={notices} paid={paid} onOpen={open} onClose={() => setNoticesOpen(false)}/>}
     {newClient && user && <ContactDialog owner={user.id} paid={paid} contact={{id: newClient, name: '', email: ''}} onClose={() => setNewClient(null)}
       onSaved={() => { setNewClient(null); open({view: 'client', id: newClient}); }}/>}
