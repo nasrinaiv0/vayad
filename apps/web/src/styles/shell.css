@@ -252,7 +252,7 @@
   :root[data-glass='on'] #root:has(> .app-header) > main:not(.full-screen, .boot, [hidden]) {
     --sticky-top: calc(var(--top-h, 0px) + 16px);
     grid-row: 1 / 7; grid-column: 1; /* A page at rest starts below the soft edge, so its title is always sharp. */
-    padding-top: calc(var(--top-h, 0px) + 16px); scroll-padding-top: calc(var(--top-h, 0px) + 16px);
+    padding-top: calc(var(--top-h, 0px) + var(--error-h, 0px) + 16px); scroll-padding-top: calc(var(--top-h, 0px) + 16px);
   }
   .edge-blur { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
   :root[data-glass='on'] .edge-blur { --reach: 16px; --towards: top; inset-block-end: calc(-1 * var(--reach)); }
