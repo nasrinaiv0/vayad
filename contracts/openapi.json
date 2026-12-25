@@ -5670,8 +5670,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-24.1",
-            "default": "2026-12-24.1",
+            "const": "2026-12-26.1",
+            "default": "2026-12-26.1",
             "title": "Version",
             "type": "string"
           }

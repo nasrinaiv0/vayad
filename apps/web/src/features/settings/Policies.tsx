@@ -51,7 +51,7 @@ export function Policy({id, onSelect}: {id: PolicyId; onSelect: (next: PolicyId)
   const indexTitle = useRef<HTMLElement>(null);
   const doc = documents[id];
   return <article className="reader policy-reader" aria-label={doc.title}>
-    <ReadingTitle title={doc.title}/>
+    <ReadingTitle title={doc.title} version={doc.version}/>
     <nav className="reader-tabs" aria-label="Policy documents">
       {ids.map(next => <button key={next} type="button" aria-current={id===next?'page':undefined}
         onClick={event => {

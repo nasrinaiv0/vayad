@@ -1,5 +1,7 @@
 import {completeEmailSignIn} from './helpers';
 import {test, expect} from '@playwright/test';
+import documents from '../../../contracts/policies/documents.json' with {type: 'json'};
+import {updatedOn} from '../src/components/ui/readingText';
 
 test('Philippines and policy panels distinguish review from approved availability', async ({page}) => {
   await page.goto('/#settings/region');
@@ -10,10 +12,11 @@ test('Philippines and policy panels distinguish review from approved availabilit
     {id: 'terms-of-service', heading: 'Governing law and limits'},
     {id: 'privacy-policy', heading: 'Download and privacy requests'},
     {id: 'retention', heading: 'Retention and deletion decisions'},
-  ]) {
+  ] as const) {
+    const {version} = documents[id];
     await page.goto('/#settings/' + id);
-    await expect(page.getByText('Updated 23 December 2026', {exact: true})).toBeVisible();
-    await expect(page.getByText('Version 2026-12-24.1')).toBeVisible();
+    await expect(page.getByText(updatedOn(version), {exact: true})).toBeVisible();
+    await expect(page.getByText('Version ' + version)).toBeVisible();
     await expect(page.getByRole('heading', {name: heading, exact: true})).toBeVisible();
   }
 });

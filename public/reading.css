@@ -1,39 +1,27 @@
-/* Shared by the app, sign-in sheets and script-free support pages. */
+/* Shared by the app, sign-in sheets and script-free support pages. The colours repeat styles/tokens.css, which those pages don't load. */
 :where(.reading-surface, .reader, .content:has(.reader), .sheet:has(.reader)) {
-  --reader-bg: #eef3ff;
-  --reader-paper: rgb(255 255 255 / .92);
-  --reader-ink: #141720;
-  --reader-muted: #515b6c;
-  --reader-link: #00647a;
-  --reader-active: #006e84;
-  --reader-contrast: white;
-  --reader-control: #eaf0fa;
-  --reader-wash: linear-gradient(to bottom, transparent 12%, #eef3ff 98%);
-  --reader-sky: radial-gradient(ellipse at 89% 8%,#9fdcf8 0,transparent 51%),
-    radial-gradient(ellipse at 13% -4%,#bdc2f1 0,transparent 49%),
-    linear-gradient(#91b7dc,#b2dff8 48%,#eef3ff);
+  --reader-bg: #f4f4f4;
+  --reader-paper: #fff;
+  --reader-ink: #0a0a0a;
+  --reader-muted: #474747;
+  --reader-link: #0a0a0a;
+  --reader-active: #f2ea4e;
+  --reader-contrast: #1c1a03;
+  --reader-control: #ebebeb;
+  --reader-line: #e2e2e2;
 }
 @supports (color:light-dark(white,black)) {
   :where(.reading-surface, .reader, .content:has(.reader), .sheet:has(.reader)) {
-    --reader-bg: light-dark(#eef3ff,#080b11);
-    --reader-paper: light-dark(rgb(255 255 255 / .92),rgb(22 25 33 / .95));
-    --reader-ink: light-dark(#141720,#f5f7ff);
-    --reader-muted: light-dark(#515b6c,#c2c9d8);
-    --reader-link: light-dark(#00647a,#f8eb77);
-    --reader-active: light-dark(#006e84,#f7ea54);
-    --reader-contrast: light-dark(white,#191b20);
-    --reader-control: light-dark(#eaf0fa,#282d37);
-    --reader-wash: linear-gradient(to bottom,light-dark(transparent,rgb(2 11 31 / .75)) 12%,var(--reader-bg) 98%);
+    --reader-bg: light-dark(#f4f4f4,#000);
+    --reader-paper: light-dark(#fff,#111);
+    --reader-ink: light-dark(#0a0a0a,#f5f5f5);
+    --reader-muted: light-dark(#474747,#c4c4c4);
+    --reader-link: light-dark(#0a0a0a,#f5f5f5);
+    --reader-control: light-dark(#ebebeb,#1b1b1b);
+    --reader-line: light-dark(#e2e2e2,#2a2a2a);
   }
 }
-.reading-surface, .content:has(.reader), .sheet:has(.reader) .sheet-body {
-  color: var(--reader-ink);
-  background: var(--reader-bg);
-  background-image: var(--reader-wash), url('/reading-sky.svg'), var(--reader-sky);
-  background-position: top center;
-  background-size: 100% clamp(22rem,55vw,33rem);
-  background-repeat: no-repeat;
-}
+.reading-surface, .content:has(.reader), .sheet:has(.reader) .sheet-body { color: var(--reader-ink); background: var(--reader-bg); }
 .reader {
   display: grid;
   align-content: start;
@@ -78,25 +66,15 @@
   grid-template-columns: minmax(0,1fr) auto;
   align-items: center;
   gap: clamp(.6rem, 4cqw, 1.5rem);
-  background: var(--reader-paper);
 }
-.reader .reader-heading.reader-help { grid-template-columns: auto minmax(0,1fr); }
-.reader-mascot { width: clamp(54px, 20cqw, 90px); height: auto; object-fit: contain; }
-.reader .reader-heading .reader-kicker {
-  color: var(--reader-link);
-  text-transform: uppercase;
-  font-size: .675rem;
-  letter-spacing: .11em;
-  font-weight: 825;
-  line-height: 1.35;
-}
+.reader .reader-heading .reader-kicker { font-size: .85rem; font-weight: 640; line-height: 1.35; }
 .reader .reader-heading .reader-title {
   display: block;
   font-size: clamp(1.35rem, 4.8cqw, 1.75rem);
   font-weight: 770;
   line-height: 1.2;
   letter-spacing: -.04em;
-  margin-block: .63rem .42rem;
+  margin-block: .3rem .35rem;
   color: var(--reader-ink);
   text-wrap: balance;
 }
@@ -108,10 +86,6 @@
   letter-spacing: -.04em;
   font-weight: 820;
   gap: .38rem;
-}
-.reading-surface .reader-brand svg { color: #000; }
-@media (prefers-color-scheme: dark) {
-  .reading-surface .reader-brand svg { color: #f6f7fa; }
 }
 .reader-tabs {
   display: grid;
@@ -171,6 +145,23 @@
 }
 .reader .reader-index button { display: block; width: 100%; }
 .reader-index[open] { padding-bottom: .75rem; margin-block: 0; }
+.reader .reader-card p strong { color: var(--reader-ink); font-weight: 720; }
+.reader-topic { display: grid; gap: .6rem; }
+.reader-topic > h2 { padding-inline: .6rem; font-size: 1rem; font-weight: 720; line-height: 1.35; }
+.reader .reader-answers { gap: 0; padding: 0; overflow: hidden; }
+.reader-answers details { padding-inline: clamp(15px,4.15cqw,26px); }
+.reader-answers details + details { border-block-start: 1px solid var(--reader-line); }
+.reader-answers details[open] { padding-block-end: 1.1rem; }
+.reader-answers details > * + p, .reader-answers .reader-action { margin-block-start: .7rem; }
+.reader-answers summary + p { margin-block-start: 0; }
+.reader-answers summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 56px; padding-block: .8rem; cursor: pointer; list-style: none; }
+.reader-answers summary::-webkit-details-marker { display: none; }
+.reader-answers summary::after {
+  content: ''; flex: none; width: .5rem; height: .5rem; margin-inline-end: .2rem;
+  border: solid var(--reader-muted); border-width: 0 2px 2px 0; transform: translateY(-.12rem) rotate(45deg);
+}
+.reader-answers [open] > summary::after { transform: translateY(.12rem) rotate(225deg); }
+.reader-answers h3 { margin: 0; font-size: 1rem; font-weight: 680; line-height: 1.35; }
 .reader a, .reader :is(.reader-end,.reader-index) button {
   color: var(--reader-link);
   text-decoration: underline;
@@ -190,7 +181,7 @@
 @container (max-width: 16rem) {
   .reader .reader-tabs { grid-template-columns: minmax(0,1fr); }
   .reader .reader-heading { grid-template-columns: minmax(0,1fr); }
-  .reader .reader-brand, .reader-mascot { display: none; }
+  .reader .reader-brand { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .reader .reader-tabs :is(button,a), .reader .reader-action { transition: none; }
@@ -202,4 +193,6 @@
   .reader-tabs, .reader-index, .reader-end :is(a,button), .reader .reader-action { display: none; }
   .reader { display: block; }
   .reader .reader-card { break-inside: avoid; }
+  .reader-answers { overflow: visible; }
+  .reader-answers ::details-content { content-visibility: visible; block-size: auto; }
 }

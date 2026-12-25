@@ -37,7 +37,7 @@ function AriesChoice({account, allowHelp, setAllowHelp}: {account: User | null; 
     <ul className="toggle-list"><li><span>AI answers in chat</span><Toggle label="AI answers in chat" checked={allowHelp}
       disabled={!account || !ready} onChange={setAllowHelp}/></li></ul>
     <p className="fine-print">{!account ? 'Sign in to your own workspace to use this.' : ready
-      ? 'Off until you allow it, and asked again after a reload or when you switch accounts.' : 'Not available right now. Aries still helps with what it can do on this device.'}</p>
+      ? 'Off until you allow it. You can turn it off here at any time.' : 'Not available right now. Aries still helps with what it can do on this device.'}</p>
     <dl className="facts">
       <div><dt>What is sent</dt><dd>What you type to Aries, the recent messages of that chat, your currency and today’s date</dd></div>
       <div><dt>What is never sent</dt><dd>Your client list, saved invoices and bank details</dd></div>
