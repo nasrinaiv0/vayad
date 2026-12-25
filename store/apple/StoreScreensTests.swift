@@ -20,7 +20,7 @@ import XCTest
     private struct Reader: InvoiceReading {
         let isReady = true
         func read(_ text: String) async throws -> RawInvoice {
-            RawInvoice(client: "Maria", items: [.init(description: "design", quantity: "3", unit: "hours", price: "1,500")])
+            RawInvoice(client: "Dirk", items: [.init(description: "design", quantity: "3", unit: "hours", price: "1,500")])
         }
     }
 
@@ -49,7 +49,7 @@ import XCTest
         await account.refreshNotices()
         guard case .ready = account.owed.state, case .ready = account.notices.state else { return XCTFail("The made-up figures did not load") }
         draft = DraftStore(grant: grant, chats: ChatStore(reader: Reader()))
-        draft.senderName = "Luna & Co."
+        draft.senderName = "NasrinAI Software Development"
     }
 
     override func tearDown() async throws {
@@ -92,17 +92,17 @@ import XCTest
 
     /// The same steps as in the chat: the sentence, the reading, then the invoice.
     private func writeTheInvoice() async throws {
-        draft.chats.send("Invoice Maria 3 hours of design at 1,500, due in 14 days")
+        draft.chats.send("Invoice Dirk 3 hours of design at 1,500, due in 14 days")
         var idea: InvoiceIdea?
         for _ in 0..<50 where idea == nil {
             try await Task.sleep(for: .milliseconds(100))
             if case .reviewInvoice(let found) = draft.chats.current.messages.last?.action { idea = found }
         }
         draft.fill(try XCTUnwrap(idea, "No invoice to review"))
-        draft.clientName = "Maria Santos"
-        draft.lines[0].description = "Brand design"
-        draft.lines += [DraftLine(description: "Social media kit", quantity: "1", unit: "set", unitPrice: "3500.00"),
-                        DraftLine(description: "Business cards", quantity: "2", unit: "boxes", unitPrice: "1000.00")]
+        draft.clientName = "Dirk"
+        draft.lines[0].description = "Web design"
+        draft.lines += [DraftLine(description: "Landing page", quantity: "1", unit: "set", unitPrice: "3500.00"),
+                        DraftLine(description: "Website care", quantity: "2", unit: "months", unitPrice: "1000.00")]
         // The reminder dates in world.py count from an invoice with these terms.
         XCTAssertEqual(draft.termsDays, 14)
     }

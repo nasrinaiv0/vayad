@@ -48,7 +48,7 @@ export const CUES = {
   // The plane comes to the fox, lands with the film's title, and leads the way down.
   arrive: 3, land: 4.8, dive: 6.4,
   // It becomes the Send button. The message is typed, sent, and writes the sheet.
-  dock: 7.8, type: 7.8, letter: .036, send: 9.6, hit: 10.2, check: 12.6,
+  dock: 7.8, type: 7.8, letter: .042, send: 9.6, hit: 10.2, check: 12.6,
   // The sheet changes its look twice. The logo joins the first.
   calm: 15.3, logo: 16.8, bold: 19.2,
   // The logo's dot leaves the paper and opens the app. The sheet drops into its folder, and the camera moves in.
@@ -90,8 +90,8 @@ export const MAP_WIRES: readonly MapWire[] = [
   {joins: false, top: 337, bend: 346.9, end: 357, shows: 26.85, run: [{from: 33, to: 33.6, side: 1}, {from: 34.8, to: 35.4, side: -1}]},
 ];
 
-/** A made-up invoice. film.spec.ts checks that Vayad really reads the message this way. */
+/** A made-up invoice with the owner's sample names. film.spec.ts checks that Vayad really reads the message this way. */
 export const EXAMPLE = {
-  message: 'New invoice for Mira Studio, 3 sessions at 4,500',
-  sender: 'Luna & Co.', client: 'Mira Studio', item: 'Services', detail: '3 sessions × 4,500.00', total: '13,500.00',
+  message: 'New invoice for Dirk, 3 sessions at 4,500',
+  sender: 'NasrinAI Software Development', client: 'Dirk', item: 'Services', detail: '3 sessions × 4,500.00', total: '13,500.00',
 } as const;

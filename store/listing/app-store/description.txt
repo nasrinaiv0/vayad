@@ -7,7 +7,7 @@ WITH EVERY ACCOUNT
 • Save a PDF
 
 WITH VAYAD PREMIUM
-• Type one line, such as "Invoice Maria 3 hours of design at 1,500, due in 14 days", and check the draft it makes
+• Type one line, such as "Invoice Dirk 3 hours of design at 1,500, due in 14 days", and check the draft it makes
 • See what is due and overdue on your Home page
 • Open a client to see their estimates, the payments you recorded and their history
 • Get a list of what is late or due soon

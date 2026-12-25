@@ -8,7 +8,7 @@ WITH EVERY ACCOUNT
 • Save a PDF
 
 WITH VAYAD PREMIUM
-• Type one line, such as "Invoice Maria Santos for brand design, 3 hours x 1500", and check the draft that Aries, Vayad's assistant, makes
+• Type one line, such as "Invoice Dirk for web design, 3 hours x 1500", and check the draft that Aries, Vayad's assistant, makes
 • Pick from eight more invoice designs
 • Open a client to see what is collected, due and overdue, with their estimates and history
 • Get a list of what is late or due soon

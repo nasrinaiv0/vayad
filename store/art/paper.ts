@@ -5,13 +5,14 @@ export const INK = '#0a0a0a', SUN = '#f2ea4e', SUN_SHADE = '#d9d034', SNOW = '#f
 /** The invoice printed on the sheet, 1000 wide. The lower part stays visible on the finished dart. */
 export const INVOICE = `
 <g font-family="Nunito" fill="${INK}">
-  <circle cx="-372" cy="138" r="48"/><path d="M-386 116a30 30 0 1 0 36 40a26 26 0 0 1-36-40Z" fill="${SUN}"/>
-  <text x="-300" y="153" font-size="46" font-weight="900" letter-spacing="-1">Luna &amp; Co.</text>
+  <circle cx="-372" cy="138" r="48"/><path d="M-390 160V120L-364 160V136" fill="none" stroke="${SUN}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="-354" cy="118" r="7.5" fill="${SUN}"/>
+  <text x="-300" y="139" font-size="50" font-weight="900" letter-spacing="-1">NasrinAI</text>
+  <text x="-300" y="176" font-size="29" font-weight="700" fill="#4a4a4a">Software Development</text>
   <text x="424" y="153" font-size="40" font-weight="700" text-anchor="end" fill="#6b6b6b">Invoice</text>
   <text x="-424" y="318" font-size="32" font-weight="600" fill="#6b6b6b">Bill to</text>
-  <text x="-424" y="392" font-size="66" font-weight="900" letter-spacing="-2">Maria Santos</text>
+  <text x="-424" y="392" font-size="66" font-weight="900" letter-spacing="-2">Dirk</text>
   <path d="M-424 486H424" stroke="${INK}" stroke-width="5"/>
-  <text x="-424" y="578" font-size="42" font-weight="800">Brand design</text>
+  <text x="-424" y="578" font-size="42" font-weight="800">Web design</text>
   <text x="-424" y="630" font-size="32" font-weight="600" fill="#6b6b6b">3 hours at ₱1,500.00</text>
   <text x="424" y="578" font-size="42" font-weight="800" text-anchor="end">₱4,500.00</text>
   <path d="M-424 700H424" stroke="#d9d9d9" stroke-width="3"/>

@@ -12,7 +12,7 @@ const DEVICES = {
 } as const;
 
 async function open(page: Page) {
-  const session = await prepare(page, true, 'Luna & Co.');
+  const session = await prepare(page, true, 'NasrinAI Software Development');
   await page.context().route('**/api/v1/personal/**', route => {
     const reply = world[new URL(route.request().url()).pathname];
     return reply ? route.fulfill({json: reply}) : route.fulfill({status: 404, json: {detail: 'Not in the made-up business'}});
@@ -54,12 +54,12 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(device, () =>
   test('an invoice wears a premium design', async ({page}) => {
     await open(page);
     await page.evaluate(([owner, design]) => {
-      localStorage.setItem('vayad.profile.' + owner, JSON.stringify({use: 'business', name: 'Luna & Co.', category: 'design', design}));
-      localStorage.setItem('vayad.draft.' + owner, JSON.stringify({currency: 'PHP', clientName: 'Maria Santos', issueDate: new Date().toISOString().slice(0, 10), termsDays: 14,
+      localStorage.setItem('vayad.profile.' + owner, JSON.stringify({use: 'business', name: 'NasrinAI Software Development', category: 'technology', design}));
+      localStorage.setItem('vayad.draft.' + owner, JSON.stringify({currency: 'PHP', clientName: 'Dirk', issueDate: new Date().toISOString().slice(0, 10), termsDays: 14,
         notes: 'Thank you for working with us.', lines: [
-          {description: 'Brand design', quantity: '3', unit: 'hr', unit_price: '1500.00', discount_percent: '0', tax_percent: '0', tax_inclusive: false},
-          {description: 'Social media kit', quantity: '1', unit: 'set', unit_price: '3500.00', discount_percent: '0', tax_percent: '0', tax_inclusive: false},
-          {description: 'Business cards', quantity: '2', unit: 'box', unit_price: '1000.00', discount_percent: '0', tax_percent: '0', tax_inclusive: false}]}));
+          {description: 'Web design', quantity: '3', unit: 'hr', unit_price: '1500.00', discount_percent: '0', tax_percent: '0', tax_inclusive: false},
+          {description: 'Landing page', quantity: '1', unit: 'set', unit_price: '3500.00', discount_percent: '0', tax_percent: '0', tax_inclusive: false},
+          {description: 'Website care', quantity: '2', unit: 'mo', unit_price: '1000.00', discount_percent: '0', tax_percent: '0', tax_inclusive: false}]}));
     }, [identity(1), designs.find(design => design.name === 'Imperial Navy')] as const);
     await page.goto('/#invoices/new');
     await page.reload();
@@ -82,7 +82,7 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(device, () =>
     await open(page);
     const composer = page.locator('#composer-input');
     await composer.click();
-    await composer.fill('Invoice Maria Santos for brand design, 3 hours x 1500');
+    await composer.fill('Invoice Dirk for web design, 3 hours x 1500');
     await page.getByRole('button', {name: 'Send'}).click();
     const chat = page.getByRole('dialog', {name: 'Chat with Aries'});
     await expect(chat.locator('.proposal')).toContainText('4,500.00');

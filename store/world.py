@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RIVER, MARIA, KAPE, HAVEN = (f"cc000000-0000-4000-8000-00000000000{n}" for n in range(1, 5))
+RIVER, DIRK, KAPE, HAVEN = (f"cc000000-0000-4000-8000-00000000000{n}" for n in range(1, 5))
 
 INVOICE_TERMS = 14  # Days from the invoice to its due date
 RULE_DIGEST = "0c48ca8d15bef73309fc08fb25b71139fe2d6fc2fa1591e40f7b2f1c7efbfbfb"
@@ -66,10 +66,10 @@ def replies(today: date) -> dict[str, object]:
         "/api/v1/personal/receivables": {
             "money": [{"currency": "PHP", "due": "30900.00", "overdue": "4500.00", "due_count": 4, "overdue_count": 1}],
             "clients": [owes(RIVER, "River Lane Studio", "6000.00", "4500.00"), owes(HAVEN, "Haven Interiors", "12400.00"),
-                        owes(MARIA, "Maria Santos", "10000.00"), owes(KAPE, "Kape Norte", "2500.00")]},
+                        owes(DIRK, "Dirk", "10000.00"), owes(KAPE, "Kape Norte", "2500.00")]},
         "/api/v1/personal/receivables/alerts": {
             "alerts": [alert(102, "overdue", RIVER, "River Lane Studio", "4500.00", -5),
-                       alert(104, "due_today", MARIA, "Maria Santos", "10000.00", 0),
+                       alert(104, "due_today", DIRK, "Dirk", "10000.00", 0),
                        alert(105, "due_soon", KAPE, "Kape Norte", "2500.00", 2)], "more": 0},
         "/api/v1/personal/summary": {
             "starts_at": at(-30), "as_of": at(0), "personal_client_count": 4,
@@ -92,7 +92,7 @@ def replies(today: date) -> dict[str, object]:
         "/rest/v1/workspace_clients": [
             {"id": HAVEN, "name": "Haven Interiors", "email": "hello@haven.example"},
             {"id": KAPE, "name": "Kape Norte", "email": "orders@kapenorte.example"},
-            {"id": MARIA, "name": "Maria Santos", "email": "maria@example.com"},
+            {"id": DIRK, "name": "Dirk", "email": "dirk@example.com"},
             {"id": RIVER, "name": "River Lane Studio", "email": "accounts@riverlane.example"}],
     }
 
