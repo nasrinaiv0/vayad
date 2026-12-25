@@ -51,4 +51,10 @@ wait_for_screen signin >/dev/null || gate=$?
 adb exec-out screencap -p > artifacts/android/android-signin.png
 test -s artifacts/android/android-signin.png
 if ((gate)); then exit "$gate"; fi
-echo "$ANDROID_EMULATOR_PACKAGE emulator, offline welcome to read-only templates to sign-in passed" >> artifacts/android/toolchain.txt
+# The phone's Back returns to the welcome page. Pressed again, it puts Vayad in the background, still running.
+adb shell input keyevent KEYCODE_BACK
+wait_for_screen welcome >/dev/null
+adb shell input keyevent KEYCODE_BACK
+timeout 30s bash -c 'until adb shell dumpsys activity activities | grep -F topResumedActivity= | grep -qvF com.nasrinai.vayad; do sleep 1; done'
+adb shell pidof com.nasrinai.vayad.debug >/dev/null
+echo "$ANDROID_EMULATOR_PACKAGE emulator, offline welcome to read-only templates to sign-in and Back passed" >> artifacts/android/toolchain.txt

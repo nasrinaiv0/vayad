@@ -240,8 +240,10 @@ test('only a verified account can start a draft and logging out protects every r
   await tab.goto('http://127.0.0.1:4174/#invoices/new');
   await tab.getByText('Skip for now').click();
   await expect(tab.locator('.app-header')).toBeVisible();
+  await page.getByRole('banner').getByRole('button',{name:/^Back to/}).click();
   await page.locator('.profile').click();
   await page.getByRole('button',{name:'Log out'}).click();
+  await page.getByRole('button',{name:'Log out and clear'}).click();
   for(const view of [page,tab]) {
     await expect(view.getByLabel('Email address')).toBeEditable();
     await expect(view.locator('.bill-to,.app-header')).toHaveCount(0);

@@ -5,6 +5,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 
@@ -14,6 +15,27 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SecureSessionPlugin.class);
         registerPlugin(InvoicePdfPlugin.class);
         super.onCreate(savedInstanceState);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                goBack();
+            }
+        });
+    }
+
+    /** The page closes what is open or goes back one step. With nothing left to close, Vayad goes to the background. */
+    private void goBack() {
+        if (bridge == null) {
+            moveTaskToBack(true);
+            return;
+        }
+        WebView view = bridge.getWebView();
+        view.evaluateJavascript("window.vayadBack ? window.vayadBack() : null", answer -> {
+            if ("true".equals(answer)) return;
+            // A policy or help document has no Vayad page around it, so it returns to the page that opened it.
+            if ("null".equals(answer) && view.canGoBack()) view.goBack();
+            else moveTaskToBack(true);
+        });
     }
 
     @Override

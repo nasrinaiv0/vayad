@@ -4,8 +4,9 @@ import {Avatar, EmptyState, ErrorState, Icon} from '../../../components/ui/primi
 import {DetailSkeleton} from '../../../components/ui/Skeletons';
 import {useToast} from '../../../components/ui/Toast';
 import {useSubscription} from '../../../lib/entitlement';
-import {backLabel, goBack, type Route} from '../../../lib/router';
-import {BackButton} from '../../../components/ui/PageBar';
+import {useLargeTitle} from '../../../lib/pageTitle';
+import type {Route} from '../../../lib/router';
+import {BarAction} from '../../../components/ui/PageBar';
 import {useWorkspaceData} from '../../../lib/workspace';
 import {ContactDialog} from '../ContactDialog';
 import {ClientDesignRow} from './ClientDesignRow';
@@ -26,20 +27,18 @@ export function ClientPage({owner, id, onOpen, onInvoiceClient}: {
   const {state, reload, show} = useClient(owner, id, !paid ? 'device' : capabilities?.complete_drafts_configured ? 'profile' : 'contact');
   const [settings, setSettings] = useState(false);
   const toast = useToast();
+  const heading = useLargeTitle(state.status === 'ready' ? state.contact.name : '');
   const back = () => onOpen({view: 'clients'});
   if (state.status === 'loading') return <DetailSkeleton label="Loading client"/>;
   if (state.status === 'error') return <ErrorState message="This client could not be loaded." onRetry={reload}/>;
-  if (state.status === 'missing') return <EmptyState level={1} title="Client not found" action={<button type="button" className="button secondary" onClick={back}>Back to clients</button>}>
+  if (state.status === 'missing') return <EmptyState level={1} title="Client not found" action={<button type="button" className="button secondary" onClick={back}>See all clients</button>}>
     They may have been deleted, or belong to another account.</EmptyState>;
   const {contact, profile} = state;
   return <section className="client-page" aria-labelledby="client-name">
-    <div className="client-bar">
-      <BackButton label={backLabel({view: 'clients'})} onClick={() => goBack({view: 'clients'})}/>
-      <button type="button" className="icon-button soft" aria-label="Client settings" title="Client settings" aria-haspopup="dialog" onClick={() => setSettings(true)}><Icon as={Settings2} size={20}/></button>
-    </div>
+    <BarAction><button type="button" className="icon-button" aria-label="Client settings" title="Client settings" aria-haspopup="dialog" onClick={() => setSettings(true)}><Icon as={Settings2} size={20}/></button></BarAction>
     <header className="client-card">
       <Avatar name={contact.name} size="lg"/>
-      <h1 id="client-name" dir="auto">{contact.name}</h1>
+      <h1 id="client-name" dir="auto" ref={heading}>{contact.name}</h1>
       {contact.email ? <a href={'mailto:' + contact.email}><Icon as={Mail} size={15}/><span>{contact.email}</span></a>
         : <button type="button" className="link-button" onClick={() => setSettings(true)}>Add an email address</button>}
       <button type="button" className="button primary" onClick={() => onInvoiceClient({...contact, design: profile?.design ?? null})}><Icon as={Plus} size={18}/>New invoice</button>

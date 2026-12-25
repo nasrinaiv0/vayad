@@ -14,7 +14,7 @@ import './styles/views.css';
 import './styles/motion.css';
 import {App} from './app/App';
 import {ToastProvider} from './components/ui/Toast';
-import {useVaultBlocked} from './utils/android';
+import {android, useVaultBlocked} from './utils/android';
 import {fixtureWorkspace} from './utils/supabase/client';
 import {Boot} from './features/intro/Intro';
 import {Landing} from './features/landing/Landing';
@@ -24,7 +24,9 @@ import {SignInFeedback} from './features/account/SignInCelebration';
 import type {WorkspaceChoice} from './features/account/AccountDialog';
 import {clearDraft, demoDraftOwner, DraftProvider} from './lib/draft';
 import {clearProfile, ProfileProvider} from './lib/profile';
+import {followBarColour, useBarColour} from './lib/barColour';
 import {useApplyPreferences} from './lib/preferences';
+import {phoneBack} from './lib/phoneBack';
 import {isLocalHash, navigate, parseRoute, useHash} from './lib/router';
 import {useWorkspaceData, WorkspaceDataProvider} from './lib/workspace';
 import {captureMailReturn} from './features/mail/mailReturn';
@@ -60,6 +62,7 @@ function Root() {
     finally { setSigningOut(false); }
   }
   useApplyPreferences();
+  useBarColour();
   const identity = useWorkspaceIdentity();
   const vaultBlocked = useVaultBlocked();
   const {user, challengeFor, resolved, unavailable} = vaultBlocked
@@ -162,6 +165,9 @@ captureMailReturn();
 const payDate = /^#pay-date\/([A-Za-z0-9_-]{43})$/;
 const link = payDate.exec(window.location.hash)?.[1];
 window.addEventListener('hashchange', () => { if (!!link !== payDate.test(window.location.hash)) window.location.reload(); });
+
+window.vayadBack = phoneBack;
+if (android) followBarColour();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');

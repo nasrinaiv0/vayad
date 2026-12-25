@@ -18,7 +18,7 @@
   left:50%; top:0; translate:-50% -50%;
   transform:translate(20cqw,15cqh) rotate(1deg);
 }
-.fox-glider { filter:drop-shadow(0 3px 2px #85440026); }
+.fox-glider { filter:drop-shadow(0 3px 2px #00000022); }
 .fox-trace { display:none; }
 @media (prefers-reduced-motion:no-preference) {
   :root:not([data-motion=reduce]) .fox-footfall {

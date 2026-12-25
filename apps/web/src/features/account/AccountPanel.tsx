@@ -1,5 +1,5 @@
 import type {User} from '@supabase/supabase-js';
-import {ChevronRight, Crown, LogOut, ShieldCheck, UserRound, UserPlus} from 'lucide-react';
+import {ChevronRight, CreditCard, LogOut, ShieldCheck, UserRound, UserPlus} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon} from '../../components/ui/primitives';
 import type {Route} from '../../lib/router';
@@ -28,7 +28,7 @@ export function AccountPanel({user,paid,busy,message,open,logout,close}:Props) {
         <button type="button" disabled={busy} onClick={()=>open({view:'settings',section:'mfa'})}><Icon as={ShieldCheck}/>Security</button>
       </div>
       <button type="button" className="account-plan" onClick={()=>open({view:'premium'})} disabled={busy}>
-        <Icon as={Crown} size={20}/><span>{paid ? 'Your plan' : 'Compare plans'}</span>{paid && <Icon as={ChevronRight} size={17}/>}
+        <Icon as={CreditCard} size={20}/><span>{paid ? 'Your plan' : 'Compare plans'}</span>{paid && <Icon as={ChevronRight} size={17}/>}
       </button>
       {paid && <button type="button" className="account-plan" disabled={busy} onClick={logout}>
         <Icon as={UserPlus}/><span>Use another account</span><Icon as={ChevronRight} size={17}/>

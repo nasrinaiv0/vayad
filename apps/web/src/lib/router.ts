@@ -71,6 +71,13 @@ export function routeHash(route: Route): string {
   }
 }
 
+const PAGE_NAME: Record<Exclude<Route['view'], 'start'>, string> = {
+  signin: 'Sign in', home: 'Home', invoices: 'Invoices', 'invoice-editor': 'New invoice', invoice: 'Invoice', templates: 'Templates',
+  automation: 'Automation', clients: 'Clients', client: 'Client', settings: 'Settings', help: 'Help', welcome: 'Set up', premium: 'Plans',
+};
+/** The name in the browser's tab and history. It never holds a client's name or an invoice number. */
+export const pageName = (route: Route): string => route.view === 'start' ? 'Vayad · Invoicing, minus the fuss' : PAGE_NAME[route.view] + ' · Vayad';
+
 /** Dock tab owning a route. Settings and Help keep the tab they were opened from. */
 export function tabFor(route: Route, previous: Tab): Tab {
   switch (route.view) {

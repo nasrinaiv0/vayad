@@ -1,4 +1,15 @@
 /* ---- Home ------------------------------------------------------------------------------------- */
+/* Read across, then down, so two columns keep the same order as one. */
+.home-cards { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.home-cards > .quick-start { margin-top: 0; align-content: start; gap: 4px; }
+.home-cards > .card:not(.welcome) { align-content: start; padding: 8px 16px 12px; }
+.home-cards :is(.section-header, .total-head) { min-height: 44px; margin: 0; }
+.home-cards > .quick-start > h2 { display: flex; align-items: center; min-height: 44px; margin: 0; }
+.home-cards .row:has(.row-end) { grid-template-columns: auto minmax(0, 1fr) auto; }
+@media (min-width: 900px) {
+  .home-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .home-cards > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 .home-grid { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
 .total { display: grid; align-content: start; gap: 0; padding: 14px 16px 10px; }
 .total .trend { height: 40px; margin-top: 6px; }
@@ -128,30 +139,20 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 .grouped-note { grid-column: 2; grid-row: 2; color: var(--muted); font-size: 0.75rem; }
 .grouped-row:not(:has(.grouped-icon)) .grouped-note { grid-column: auto; grid-row: auto; }
 .grouped-row > .badge, .grouped-row > .toggle-wrap { grid-column: 3; grid-row: 1 / span 2; }
-.back-header { display: flex; align-items: center; gap: 2px; margin-inline-start: -10px; }
-.back-header h1 { font-size: 1.4rem; }
-.back-button {
-  display: inline-flex; align-items: center; gap: 1px; flex: none; min-height: var(--control); padding: 0 12px 0 4px;
-  border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text);
-  font-size: .9375rem; font-weight: var(--weight-action); transition: transform var(--dur-fast) var(--ease-spring);
-}
-.back-button:active:not(:disabled) { transform: scale(.97); }
-.back-button:disabled { opacity: .45; }
-.back-button svg:dir(rtl) { transform: scaleX(-1); }
-.page-back { margin-inline-start: -6px; }
 
 /* ---- Full-screen Settings ------------------------------------------------------------------------ */
-/* The app header, composer and dock are hidden (App). The title row keeps its place at the top while the
-   page scrolls beneath it; settings.css holds its layout and shell.css its blur. */
+/* The app header, composer and dock are hidden (App). The bar keeps its place at the top while the page scrolls
+   beneath it. shell.css gives it the size and look of the app header, whatever the page adds. */
 .bottom[hidden] { display: none; }
 .content.full-screen { padding-block-end: env(safe-area-inset-bottom); }
 .full-screen .settings-header { display: contents; }
-.full-screen .settings .back-header {
+#root .full-screen .back-header {
   --bar-bleed: var(--gutter);
-  position: relative; z-index: 4; margin-inline: calc(-1 * var(--bar-bleed));
-  padding: max(var(--space-3), env(safe-area-inset-top)) var(--bar-bleed) var(--space-3) calc(var(--bar-bleed) - 10px);
-  background: var(--canvas);
+  position: sticky; top: 0; z-index: 4; margin-inline: calc(-1 * var(--bar-bleed));
+  padding: env(safe-area-inset-top) var(--bar-bleed) 0 calc(var(--bar-bleed) - 8px);
 }
+.full-screen .back-header { background: var(--canvas); }
+:root[data-glass='on'] .full-screen .back-header { background: transparent; isolation: isolate; }
 .panel-body { max-width: 720px; display: grid; gap: 12px; }
 .settings-wide .panel-body { max-width: none; }
 .panel-card { display: grid; gap: 12px; }
@@ -189,9 +190,6 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 .email-pending { width: 9rem; height: 1rem; margin-block: .15rem; }
 .email-pages { display: grid; gap: 10px; }
 .email-page { display: block; width: 100%; height: auto; min-height: 0; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); }
-/* The invoice is taller than the sheet, so sending stays in reach while it scrolls. */
-.sheet:has(.email-pages) .sheet-foot { position: sticky; bottom: 0; margin: 0 -18px -20px; padding: 12px 18px max(16px, env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--hairline); }
-@media (min-width: 600px) { .sheet:has(.email-pages) .sheet-foot { margin: 0 -24px -24px; padding-inline: 24px; } }
 .email-page.skeleton { aspect-ratio: 210 / 297; }
 .email-unready { display: grid; gap: 10px; justify-items: start; margin-top: 8px; }
 .email-sent { align-items: center; font-size: 1rem; overflow-wrap: anywhere; }
@@ -224,7 +222,12 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .proposal-line { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-top: 6px; font-size: 0.8125rem; color: var(--text-2); }
 .proposal-line strong { font-size: 1.25rem; color: var(--text); }
 
-.search-results { display: grid; gap: 8px; min-height: 120px; }
+.search { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* One height for the sheet, so the field stays put while the results change. */
+dialog.sheet:has(.search) { height: 680px; }
+.search-results { display: grid; align-content: start; gap: 8px; }
+.search-results .row:has(.row-end) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.search-note { padding: 12px 4px; color: var(--muted); font-size: .9375rem; }
 .result-group { font-size: var(--label-size); letter-spacing: .01em; color: var(--muted); margin: 6px 0 2px; font-weight: 600; }
 
 /* ---- Template library harmonisation ------------------------------------------------------------------ */
@@ -292,7 +295,6 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .line-total-row { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-2); }
 .line-total-row span { color: var(--muted); font-size: 0.875rem; }
 .line-total-row strong { font-size: 1.125rem; }
-.sheet-foot { padding-top: 4px; }
 .editor .summary { padding: 12px 16px; }
 
 /* ---- Clients ---------------------------------------------------------------------------------------- */
@@ -311,7 +313,7 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .grouped-row { min-height: 50px; padding: 6px 16px; }
 @media (max-width: 599px) { .grouped-note { display: none; } .grouped-row { min-height: 48px; } }
 
-/* Home "Get started": three next steps below the welcome card, entering in sequence. */
+/* Home's shortcuts, entering in sequence. */
 .quick-start { display: grid; gap: 10px; margin-top: 16px; }
 .quick-start-list { margin: 0; padding: 4px; list-style: none; }
 .quick-start-list li { animation: rise-in 420ms var(--ease-out) calc(120ms + var(--i, 0) * 60ms) both; }
@@ -323,6 +325,7 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .quick-start-row:hover { background: var(--surface-2); }
 .quick-start-row:active { transform: scale(.985); }
 .quick-start-icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent-text); }
+.quick-start-row > svg { flex: none; color: var(--muted); }
 .quick-start-row .row-main { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .quick-start-row .row-main strong { font-size: 0.9375rem; }
 .quick-start-row .row-main small { color: var(--muted); font-size: 0.8125rem; }
@@ -448,8 +451,8 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .invoices .row-end { text-align: end; }
 .invoices .row-end small { white-space: nowrap; }
 @media (max-width: 479px) {
-  .invoices .row:has(.row-end) { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
-  .invoices .row:has(.row-end) .row-icon { display: none; }
+  .invoices .row:has(.row-end), .invoices .list-card .row:has(.row-icon) { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .invoices .row:has(.row-end) .row-icon, .invoices .list-card .row-icon { display: none; }
   .invoices .list-card { padding-inline: 12px; }
   .invoices .row-menu > .icon-button { margin-inline-end: -8px; }
   .invoices .menu button { padding-inline: 6px; gap: 4px; }

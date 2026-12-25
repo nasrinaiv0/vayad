@@ -4,7 +4,7 @@ import {useLayoutEffect} from 'react';
  * Pages scroll beneath the header and the bottom bar. This keeps the bars' live height in a CSS variable on
  * `target`, so a page can start and end clear of them, including while the composer grows or text is enlarged.
  */
-export function useBarInset(name: '--top-h' | '--bottom-h', bars: ReadonlyArray<HTMLElement | null>, target: HTMLElement | null = null): void {
+export function useBarInset(name: '--top-h' | '--bottom-h' | '--error-h', bars: ReadonlyArray<HTMLElement | null>, target: HTMLElement | null = null): void {
   const [first = null, second = null] = bars;
   useLayoutEffect(() => {
     const shown = [first, second].filter(bar => bar !== null);

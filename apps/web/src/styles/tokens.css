@@ -28,6 +28,8 @@
   --gutter: clamp(16px, 4vw, 40px);
   --content-max: 1360px;
   --control: 44px;
+  /* The bar at the top of every page, without the safe area. */
+  --bar: 56px;
   /* Sibling surfaces separate by colour. Only inputs and data dividers need a hairline.
      Browsers snap borders to device pixels, so use translucent colours for those strokes. */
   --line: 0.25px;
@@ -66,7 +68,7 @@
   /* A sheet over the page and what lies on it: in the dark, higher means lighter. */
   --sheet: var(--canvas); --sheet-raised: var(--surface); --sheet-glass: var(--glass-tint);
   --shadow-float: 0 1px 2px rgba(0, 0, 0, .05), 0 10px 28px rgba(0, 0, 0, .08);
-  --shadow-sheet: 0 24px 64px rgba(0, 0, 0, .22);
+  --shadow-sheet: 0 12px 40px rgba(0, 0, 0, .14);
   --scrim: rgba(0, 0, 0, .36);
   --paper-ink: #1d2433;
   --paper-accent: #4c6a92;
@@ -91,8 +93,8 @@
     --glass-veil: rgba(0, 0, 0, .34);
     --glass-tint: rgba(17, 17, 17, .8);
     --sheet: var(--surface); --sheet-raised: #1e1e1e; --sheet-glass: rgba(38, 38, 38, .8);
-    --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 28px 72px rgba(0, 0, 0, .6);
-    --scrim: rgba(0, 0, 0, .58);
+    --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 0 0 1px var(--hairline);
+    --scrim: rgba(0, 0, 0, .72);
   }
 }
 
@@ -111,13 +113,14 @@
   --glass-veil: rgba(0, 0, 0, .34);
   --glass-tint: rgba(17, 17, 17, .8);
   --sheet: var(--surface); --sheet-raised: #1e1e1e; --sheet-glass: rgba(38, 38, 38, .8);
-  --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 28px 72px rgba(0, 0, 0, .6);
-  --scrim: rgba(0, 0, 0, .58);
+  --shadow-float: 0 10px 30px rgba(0, 0, 0, .45); --shadow-sheet: 0 0 0 1px var(--hairline);
+  --scrim: rgba(0, 0, 0, .72);
 }
 
 @media (max-aspect-ratio: 1/2) and (max-width: 500px), (min-aspect-ratio: 2/1) and (max-height: 500px) {
   :root { font-size: clamp(87.5%, 75% + .55vmin, 92%); }
 }
+@media (max-height: 520px) { :root { --bar: 52px; } }
 :root[data-text-size='large'] { font-size: 112.5%; }
 :root[data-text-size='larger'] { font-size: 125%; }
 :root[data-density='compact'] { --space-3: 8px; --space-4: 12px; --space-5: 18px; --space-6: 24px; }
@@ -125,4 +128,8 @@
 
 @media (prefers-contrast: more) {
   :root { --hairline: rgba(0, 0, 0, .3); --hairline-strong: rgba(0, 0, 0, .5); --muted: #3a3a3a; --toggle-on: #248a3d; --toggle-off: rgba(60, 60, 67, .62); }
+  :root[data-theme='dark'] { --hairline: rgba(255, 255, 255, .4); --hairline-strong: rgba(255, 255, 255, .65); --muted: #d0d0d4; --toggle-off: rgba(235, 235, 245, .6); }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --hairline: rgba(255, 255, 255, .4); --hairline-strong: rgba(255, 255, 255, .65); --muted: #d0d0d4; --toggle-off: rgba(235, 235, 245, .6); }
 }

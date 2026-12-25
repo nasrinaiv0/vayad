@@ -1,8 +1,5 @@
 .client-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 640px; margin-inline: auto; }
-.client-bar { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
-.client-bar .back-button { margin-inline-start: -6px; }
 .client-design > svg:dir(rtl) { transform: scaleX(-1); }
-.client-bar .icon-button { width: 44px; height: 44px; background: var(--surface); }
 
 /* Who they are, and the one thing to do next */
 .client-card { display: grid; justify-items: center; gap: 4px; padding: 0 12px 8px; text-align: center; }

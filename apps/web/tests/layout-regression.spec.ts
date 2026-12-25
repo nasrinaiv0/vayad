@@ -137,6 +137,33 @@ test('compact portrait keeps 44px targets, readable dock text and no motion unde
   expect(header.every(h => h >= 44)).toBe(true);
 });
 
+test('a request for more contrast strengthens the lines and quiet text of both themes', async ({page}) => {
+  await page.goto('/#home');
+  const token = (name: string) => page.evaluate(n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+  await page.emulateMedia({colorScheme: 'light', contrast: 'more'});
+  await expect.poll(() => token('--muted')).toBe('#3a3a3a');
+  await page.emulateMedia({colorScheme: 'dark', contrast: 'more'});
+  await expect.poll(() => token('--muted')).toBe('#d0d0d4');
+  // The same when dark was chosen in Settings on a light device.
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await page.emulateMedia({colorScheme: 'light', contrast: 'more'});
+  await expect.poll(() => token('--hairline-strong')).toBe('rgba(255, 255, 255, .65)');
+});
+
+test('fingers get 44px on the period choice and the button that clears a search', async ({browser}) => {
+  const page = await browser.newPage({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
+  await page.goto('/#home');
+  const height = (target: ReturnType<typeof page.locator>) => target.evaluate(el => el.getBoundingClientRect().height);
+  expect(await height(page.locator('.period select').first())).toBeGreaterThanOrEqual(44);
+  await page.goto('/#invoices');
+  const search = page.getByRole('searchbox', {name: 'Search invoices'});
+  await search.fill('Atlas');
+  expect(await height(page.locator('.search-field .clear'))).toBeGreaterThanOrEqual(44);
+  await search.clear();
+  expect(await search.evaluate(el => getComputedStyle(el, '::placeholder').opacity)).toBe('1');
+  await page.close();
+});
+
 test('short landscape allows all fields and navigation to be reached', async ({page}) => {
   await page.setViewportSize({width: 667, height: 375});
   await page.goto('/#invoices/new');
@@ -145,6 +172,31 @@ test('short landscape allows all fields and navigation to be reached', async ({p
   await page.getByRole('button', {name: 'Home', exact: true}).click();
   await expect(page.getByText('Total collected').first()).toBeVisible();
   expect(await noHorizontalOverflow(page)).toBeTruthy();
+});
+
+test('sideways, Back and the five tabs stay on screen while the message bar waits at the end of the page', async ({page}) => {
+  await page.setViewportSize({width: 667, height: 375});
+  await page.goto('/#invoices');
+  await page.goto('/#invoices/new');
+  const back = page.getByRole('button', {name: 'Back to Invoices'});
+  const tabs = page.getByRole('navigation', {name: 'Primary'}).getByRole('button');
+  const composer = page.locator('.composer');
+  await expect(composer).not.toBeInViewport();
+  for (const top of [0, 200, 9999]) {
+    await page.evaluate(y => window.scrollTo(0, y), top);
+    await expect(back).toBeInViewport({ratio: 1});
+    await expect(tabs).toHaveCount(5);
+    for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ratio: 1});
+  }
+  await expect(composer).toBeInViewport({ratio: 1});
+  const review = await page.getByRole('button', {name: /^Review/}).boundingBox();
+  const bar = await composer.boundingBox();
+  if (!review || !bar) throw new Error('Expected both on the page.');
+  expect(review.y + review.height).toBeLessThanOrEqual(bar.y);
+  // As at 400% zoom on a laptop, where pinned bars would leave no room for the page.
+  await page.setViewportSize({width: 400, height: 300});
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect(back).not.toBeInViewport();
 });
 
 test('the active dock pill is flat frost without a graphics chip and solid without transparency', async ({page}) => {

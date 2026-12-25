@@ -1,7 +1,7 @@
 .draft-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .draft-summary .total-head { flex-wrap: wrap; }
 .draft-summary .period select { min-height: var(--control); }
-.draft-summary .link-button { justify-self: start; }
+.summary-wait .skel-body { display: grid; gap: 10px; padding-block: 12px 8px; }
 .draft-summary dl > div {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
   gap: 4px 16px; padding-block: 10px;
