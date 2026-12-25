@@ -245,10 +245,22 @@ test.describe('without motion',()=>{
     await page.setViewportSize({width:320,height:640});
     await open(page);
     await add(page,'Add a step between Due today and 7 days overdue','Check a condition');
+    // The longest names in the narrowest card stay whole words.
+    for(const [day,channel] of [[/^3 days before/,'messenger'],[/^Due today/,'whatsapp'],[/^7 days overdue/,'instagram']] as const){
+      await workflow(page).getByRole('button',{name:day}).click();
+      await sheet(page).getByLabel('Send with').selectOption(channel);
+      await sheet(page).getByRole('button',{name:'Save changes'}).click();
+    }
+    await expect(page.locator('.map-does')).toHaveText(['Messenger','WhatsApp','Instagram']);
     for(const size of ['100%','150%']){
       await page.evaluate(value=>{document.documentElement.style.fontSize=value;},size);
       await expect.poll(()=>page.locator('main').evaluate(el=>[el,...el.querySelectorAll<HTMLElement>('.flow-canvas, .map-controls, .map-step, .map-branch, .map-outcome, .plan-details')]
         .filter(node=>node.scrollWidth>node.clientWidth+1).map(node=>node.className))).toEqual([]);
+      expect(await page.locator('.map-does').evaluateAll(names=>names.map(name=>{
+        const text=document.createRange();
+        text.selectNodeContents(name);
+        return text.getClientRects().length;
+      }))).toEqual([1,1,1]);
     }
   });
 
