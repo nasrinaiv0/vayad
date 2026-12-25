@@ -11,7 +11,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Start Apple Deletion */
+        get: operations["startAppleDeletion"];
         put?: never;
         /** Confirm Apple Deletion */
         post: operations["confirmAppleDeletion"];
@@ -1241,6 +1242,12 @@ export interface components {
         };
         /** AppleConfirmation */
         AppleConfirmation: {
+            /**
+             * Client
+             * @default app
+             * @enum {string}
+             */
+            client: "app" | "web";
             /** Code */
             code: string;
             /**
@@ -1257,6 +1264,14 @@ export interface components {
              * @constant
              */
             status: "confirmed";
+        };
+        /**
+         * AppleStart
+         * @description Apple's page for this person. The browser adds its own state before it goes there.
+         */
+        AppleStart: {
+            /** Url */
+            url: string;
         };
         /** ApprovedRevision */
         ApprovedRevision: {
@@ -4052,6 +4067,53 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    startAppleDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppleStart"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal owner session with required MFA is required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Disconnecting Apple is not set up on this deployment */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
     confirmAppleDeletion: {
         parameters: {
             query?: never;

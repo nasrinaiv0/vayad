@@ -189,7 +189,7 @@ def test_invoices_of_a_business_are_kept_only_by_decision(world: World, capsys: 
 def test_apple_is_disconnected_first(world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
     assert world.db.report is not None
     world.db.report["apple_grant"] = True
-    world.db.grant = APPLE.seal(UUID(REQUEST), "apple.secret")
+    world.db.grant = APPLE.seal(UUID(REQUEST), "app", "apple.secret")
     world.status = 500
     assert run(capsys, "--carry-out")[0] == 1 and world.db.erased == [] and world.db.grant is not None
     monkeypatch.setattr(delete_account, "apple_deletion_setup", lambda: None)

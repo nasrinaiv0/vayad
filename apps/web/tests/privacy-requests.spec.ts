@@ -133,3 +133,58 @@ for (const [width, height, scheme] of [[320, 640, 'light'], [1440, 900, 'dark']]
     }
   });
 }
+
+/* This file plays Apple's own page. The server checks the code (services/api/tests/test_apple_deletion.py). */
+const APPLE = 'https://appleid.apple.com/auth/authorize';
+
+async function openWithApple(page: Page, setUp = true) {
+  const apple = {sent: [] as unknown[], status: 200};
+  const user = {id: identity(1), email: 'person1@example.test', role: 'authenticated', aud: 'authenticated', app_metadata: {provider: 'apple', providers: ['apple']}, user_metadata: {}};
+  await page.route('**/auth/v1/user', route => route.fulfill({json: user}));
+  await page.route('**/api/v1/account/deletion/apple', route => {
+    if (route.request().method() === 'GET') return setUp ? route.fulfill({json: {url: APPLE + '?client_id=com.nasrinai.vayad.web'}}) : route.fulfill({status: 503, json: {detail: 'off'}});
+    apple.sent.push(route.request().postDataJSON());
+    return route.fulfill({status: apple.status, json: apple.status === 200 ? {status: 'confirmed'} : {detail: 'private detail'}});
+  });
+  await open(page, 'delete', [row(1, 'account_deletion', 'received')]);
+  return apple;
+}
+/** Apple's page sends the browser back, through the API, with this answer. */
+const appleAnswers = (page: Page, answer: (state: string) => string) => page.route(APPLE + '*', route => {
+  const state = new URL(route.request().url()).searchParams.get('state') ?? '';
+  return route.fulfill({status: 303, headers: {location: `http://127.0.0.1:4174/?${answer(state)}#settings/delete`}});
+});
+
+test('someone who signs in with Apple confirms there, and the code leaves the address', async ({page}) => {
+  const apple = await openWithApple(page);
+  await appleAnswers(page, state => `apple_code=c0de.value&apple_state=${state}`);
+  await page.getByRole('button', {name: 'Confirm with Apple'}).click();
+  await expect(page.getByText('Apple confirmed. We will remove Vayad from your Apple Account when we delete your account.')).toBeVisible();
+  expect(apple.sent).toEqual([{request_id: identity(1), code: 'c0de.value', client: 'web'}]);
+  expect(page.url()).toBe('http://127.0.0.1:4174/#settings/delete');
+  await expect(page.getByRole('button', {name: 'Confirm with Apple'})).toHaveCount(0);
+  await page.goBack();
+  expect(page.url()).not.toContain('apple_code');
+});
+
+for (const [name, answer, status, says] of [
+  ['an answer this tab didn’t ask for is not used', () => 'apple_code=c0de.value&apple_state=' + 'x'.repeat(43), 200, 'Apple didn’t confirm. Try again.'],
+  ['stopping at Apple is fine', () => 'apple_result=denied', 200, 'You stopped before Apple confirmed.'],
+  ['another Apple Account is refused', (state: string) => `apple_code=c0de.value&apple_state=${state}`, 409, 'That is another Apple Account.'],
+  ['a failure is told without details', (state: string) => `apple_code=c0de.value&apple_state=${state}`, 502, 'Apple didn’t confirm. Try again.'],
+] as const) test(name, async ({page}) => {
+  const apple = await openWithApple(page);
+  apple.status = status;
+  await appleAnswers(page, answer);
+  await page.getByRole('button', {name: 'Confirm with Apple'}).click();
+  await expect(page.getByText(says, {exact: false})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Confirm with Apple'})).toBeEnabled();
+  expect(apple.sent).toHaveLength(status === 200 ? 0 : 1);
+  expect(page.url()).toBe('http://127.0.0.1:4174/#settings/delete');
+});
+
+test('while Vayad can’t disconnect Apple, the page says how to do it by hand', async ({page}) => {
+  await openWithApple(page, false);
+  await expect(page.getByRole('link', {name: 'your Apple Account'})).toHaveAttribute('href', 'https://account.apple.com');
+  await expect(page.getByRole('button', {name: 'Confirm with Apple'})).toHaveCount(0);
+});

@@ -183,6 +183,12 @@ connection above, and the server secrets `VAYAD_APPLE_TEAM_ID`,
 `VAYAD_APPLE_KEY_ID`, `VAYAD_APPLE_PRIVATE_KEY` (the Sign in with Apple key) and
 `VAYAD_APPLE_GRANT_KEY` (32 random bytes, base64url). Losing the grant key makes
 stored tokens unreadable, so finish open deletions before replacing it.
+People who sign in with Apple in a browser confirm on the deletion page. That also
+needs `VAYAD_PUBLIC_ORIGIN` and one more return URL on the Services ID
+`com.nasrinai.vayad.web` in the Apple developer account:
+`https://vayad.nasrinai.com/api/v1/account/deletion/apple/callback`. Vayad keeps with
+each token whether the app or the browser asked for it, because Apple revokes a token
+only for the one that asked.
 
 ### Personal Home summary ★
 

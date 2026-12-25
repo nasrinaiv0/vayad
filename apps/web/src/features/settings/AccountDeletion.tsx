@@ -1,13 +1,17 @@
 import {useEffect, useRef, useState, type RefObject} from 'react';
+import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../../components/ui/Dialog';
+import {AppleStep} from './AppleStep';
 import {EmailUs, RequestBadge, RequestProgress} from './RequestStatus';
 import {isOpen, type PrivacyRecord, type PrivacyRequest} from './privacyRequestData';
 import type {PrivacyActions} from './usePrivacyRequests';
 
+const usesApple = ({app_metadata: {provider, providers}}: User) => provider === 'apple' || (Array.isArray(providers) && providers.includes('apple'));
 type Actions = Pick<PrivacyActions, 'busy' | 'send' | 'cancel'>;
 
 /** Asking for deletion, or where that request stands. Vayad never says an account is gone while it still exists. */
-export function AccountDeletion({record, email, busy, send, cancel}: {record: PrivacyRecord; email: string | undefined} & Actions) {
+export function AccountDeletion({record, user, busy, send, cancel}: {record: PrivacyRecord; user: User} & Actions) {
+  const {email} = user;
   const [confirming, setConfirming] = useState(false);
   const [changed, setChanged] = useState(false);
   const open = record.requests.find(request => request.kind === 'account_deletion' && isOpen(request));
@@ -19,6 +23,7 @@ export function AccountDeletion({record, email, busy, send, cancel}: {record: Pr
 
   return <>
     {open && <OpenDeletion key={open.id} request={open} email={email} busy={busy} focus={changed} onCancel={() => void act(cancel(open.id))}/>}
+    {open && usesApple(user) && <AppleStep key={'apple-' + open.id} owner={user.id} request={open.id}/>}
     <section className="card panel-card" aria-label="About deleting your account">
       <h2>What we delete</h2>
       <p>Your sign-in, drafts, clients, recorded payments, designs, business details, connected mailboxes and follow-ups. We also remove Vayad’s access to your Google mailbox.</p>

@@ -48,10 +48,10 @@ function Requests({user, deletionOnly}: {user: User; deletionOnly: boolean}) {
     <p className="fine-print">You can also <EmailUs>email us</EmailUs>.</p>
   </div>;
   const {record} = state;
-  const View = deletionOnly ? AccountDeletion : AskUs;
+  const actions = {record, busy, send, cancel};
   return <div className="privacy-requests panel-stack">
     <p role="status" className="request-message">{message}</p>
-    <View record={record} email={user.email} busy={busy} send={send} cancel={cancel}/>
+    {deletionOnly ? <AccountDeletion user={user} {...actions}/> : <AskUs email={user.email} {...actions}/>}
     {!deletionOnly && !record.available && <p className="card panel-card">Requests are closed in the app right now. <EmailUs>Email us</EmailUs> and we will handle it there.</p>}
   </div>;
 }

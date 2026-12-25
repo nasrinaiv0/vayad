@@ -55,7 +55,7 @@ def prepare(db: psycopg.Connection[tuple[object, ...]]) -> None:
     db.execute("insert into vayad_private.personal_mailboxes(id, owner_id, provider, address, credential) values (%s, %s, 'gmail', %s, %s)",
                (BOX, OWNER, STUDIO, seal(keys, MailboxBinding(OWNER, BOX, "gmail", STUDIO), access)))
     db.execute("insert into public.privacy_requests(id, requester_id, kind) values (%s, %s, 'account_deletion')", (REQUEST, OWNER))
-    db.execute("insert into vayad_private.apple_deletion_grants(request_id, envelope) values (%s, %s)", (REQUEST, apple.seal(REQUEST, "apple.key")))
+    db.execute("insert into vayad_private.apple_deletion_grants(request_id, envelope) values (%s, %s)", (REQUEST, apple.seal(REQUEST, "web", "apple.key")))
     db.execute("update public.privacy_requests set status = 'in_review' where id = %s", (REQUEST,))
 
 

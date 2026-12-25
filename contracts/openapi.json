@@ -218,6 +218,15 @@
       "AppleConfirmation": {
         "additionalProperties": false,
         "properties": {
+          "client": {
+            "default": "app",
+            "enum": [
+              "app",
+              "web"
+            ],
+            "title": "Client",
+            "type": "string"
+          },
           "code": {
             "maxLength": 2048,
             "minLength": 1,
@@ -249,6 +258,21 @@
           }
         },
         "title": "AppleConfirmed",
+        "type": "object"
+      },
+      "AppleStart": {
+        "additionalProperties": false,
+        "description": "Apple's page for this person. The browser adds its own state before it goes there.",
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "AppleStart",
         "type": "object"
       },
       "ApprovedRevision": {
@@ -7270,6 +7294,52 @@
   "openapi": "3.1.0",
   "paths": {
     "/api/v1/account/deletion/apple": {
+      "get": {
+        "operationId": "startAppleDeletion",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppleStart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Disconnecting Apple is not set up on this deployment"
+          }
+        },
+        "summary": "Start Apple Deletion"
+      },
       "post": {
         "operationId": "confirmAppleDeletion",
         "requestBody": {
