@@ -1,0 +1,111 @@
+/* The reminder plan, in the shapes of the Automation page: rounded cards, one line and a plus. Its places and times
+   come from scenes.ts. The light runs down the line and stands still at each circle, the circle fills from the point
+   it touches, the icon settles in, and only then the light leaves. */
+.film-plan { position: absolute; inset: 0; --grey: #3d3d3d; --card: #1c1c1c; }
+.film-plan i { display: block; }
+
+/* From the preview button to the plus, and from there to the step the plus adds. */
+.plan-line { position: absolute; left: calc(var(--x) * 1em - .11em); top: calc(var(--pill) * 1em); width: .22em; height: calc((var(--from) - var(--pill)) * 1em); background: var(--grey); transform-origin: 50% 0; }
+.plan-more { top: calc(var(--from) * 1em); height: calc((var(--to) - var(--from)) * 1em); opacity: 0; }
+
+.plan-preview {
+  position: absolute; z-index: 3; left: calc(var(--x) * 100% / 36); top: calc(var(--pill) * 100% / 42); translate: -50% -50%; display: flex; align-items: center; gap: .45em; height: 2.3em; padding: 0 1em 0 .8em;
+  border-radius: 1.2em; background: #2b2b2b; color: var(--lit); font-size: 1.35em; font-weight: 680;
+}
+.plan-preview svg { width: 1em; height: 1em; color: var(--lemon); }
+
+.plan-stop { position: absolute; left: calc(var(--x) * 1em); top: calc(var(--y) * 1em); }
+.plan-node { position: absolute; z-index: 2; left: calc(var(--r) * -1em); top: calc(var(--r) * -1em); display: grid; place-items: center; width: calc(var(--r) * 2em); height: calc(var(--r) * 2em); color: #1c1a03; }
+.plan-ring, .plan-fill { position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%; }
+.plan-ring { border: .26em solid #7a7a7a; background: var(--stage); }
+/* Half a pixel more than its ring, so no grey edge shows beside the colour. */
+.plan-fill { inset: -.5px; background: var(--lemon); }
+.plan-icon { position: relative; display: grid; }
+.plan-icon svg { width: 1.9em; height: 1.9em; stroke-width: 2.3; }
+.plan-icon .film-tick { width: 2.3em; height: 2.3em; stroke-width: 2.8; }
+
+/* The line behind the light, and the light. Both end where they touch the circle. */
+.plan-lit { position: absolute; left: -.11em; bottom: calc(var(--r) * 1em); width: .22em; height: calc((var(--gap) - 2 * var(--r)) * 1em); background: var(--lemon); transform-origin: 50% 0; }
+.plan-light { position: absolute; z-index: 1; left: calc(var(--light) * -1em); top: calc(var(--light) * -1em); width: calc(var(--light) * 2em); height: calc(var(--light) * 2em); border-radius: 50%; background: var(--lemon); }
+
+.film-plan .plan-card {
+  position: absolute; left: calc(var(--r) * 1em + 1.1em); top: 0; box-sizing: border-box; width: 15.2em; margin: 0; padding: .8em 1.2em; border-radius: 1.3em; background: var(--card); translate: 0 -50%;
+  line-height: 1.25; white-space: nowrap;
+}
+.plan-card b { display: block; font-size: 1.6em; font-weight: 700; letter-spacing: -.012em; }
+.plan-card small { display: grid; font-size: 1.22em; font-weight: 520; color: var(--soft); }
+.plan-card small > span { grid-area: 1 / 1; }
+
+/* The payment's card fills from its circle too. */
+.film-plan .plan-paid { background: var(--lemon); color: #1c1a03; }
+.plan-paid small { color: inherit; }
+
+/* The payment came first, so the step after it is not needed any more: its circle shrinks to a dot. */
+[data-stop='after'] .plan-ring { transform: scale(.44); }
+.plan-stop .plan-dropped { position: relative; width: max-content; opacity: .62; }
+.plan-dropped::after { content: ''; position: absolute; left: 0; right: 0; top: 54%; height: .1em; border-radius: .1em; background: currentColor; transform-origin: 0 50%; }
+.plan-dropped + small > span:first-child { opacity: 0; }
+
+.plan-plus { position: absolute; z-index: 3; left: calc((var(--x) - var(--r)) * 1em); top: calc((var(--to) - var(--r)) * 1em); display: grid; place-items: center; width: calc(var(--r) * 2em); height: calc(var(--r) * 2em); border-radius: 50%; background: #333; color: var(--lit); opacity: 0; }
+.plan-plus svg { width: 2.1em; height: 2.1em; }
+.plan-tap { position: absolute; inset: 0; border-radius: 50%; background: #fff; }
+.plan-light, .plan-done { opacity: 0; }
+.plan-done { position: absolute; inset: 0; border: .2em solid var(--lemon); border-radius: 50%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion=reduce]) .film:not([data-still]) .film-plan {
+    --run-ease: cubic-bezier(.5, 0, .12, 1); --spring: cubic-bezier(.34, 1.56, .64, 1); --glide: cubic-bezier(.45, 0, .1, 1);
+
+    /* Setting up: the line is drawn past two steps, and the plus at its end is pressed and becomes the third. */
+    & .plan-line { animation: plan-down 900ms var(--ease-out) var(--line-at) backwards; }
+    & .plan-preview { animation: plan-open 460ms var(--spring) var(--line-at) backwards, plan-press 320ms ease var(--preview-at); }
+    & .plan-node { animation: plan-open 460ms var(--spring) var(--show-at) backwards; }
+    & .plan-card { animation: plan-slide 520ms var(--ease-out) calc(var(--show-at) + .08s) backwards; }
+    & .plan-plus { animation: plan-open 420ms var(--spring) var(--plus-at) both, plan-press 320ms ease var(--press-at), plan-glide 700ms var(--glide) var(--grow-at) backwards, plan-close 260ms ease calc(var(--grow-at) + .6s) forwards; opacity: 1; }
+    & .plan-tap { animation: plan-tap 480ms ease-out var(--press-at) both; }
+    & .plan-more { opacity: 1; animation: plan-down 700ms var(--glide) var(--grow-at) backwards, plan-withdraw 460ms ease-in var(--cancel-at) forwards; }
+
+    /* The preview: the light runs, stands still at a circle, fills it, and leaves once the icon has settled. */
+    & .plan-lit { animation: plan-down var(--run) var(--run-ease) var(--leave-at) backwards; }
+    & .plan-light { animation: plan-run var(--run) var(--run-ease) var(--leave-at) both, plan-sink var(--fill) ease-in var(--hit-at) forwards; }
+    & .plan-fill { animation: plan-fill var(--fill) cubic-bezier(.4, 0, .3, 1) var(--hit-at) backwards; }
+    & .plan-icon { animation: plan-settle 420ms var(--spring) calc(var(--hit-at) + var(--settle)) backwards; }
+    & .plan-stop:has(.plan-fill) {
+      & .plan-node { animation: plan-open 460ms var(--spring) var(--show-at) backwards, plan-land 560ms ease var(--hit-at); }
+      & .plan-card > * { animation: plan-bright 360ms ease calc(var(--hit-at) + .12s) backwards; }
+    }
+
+    /* The end: the payment's tick is drawn, one ring opens around it, and the step after it is dropped. */
+    & .plan-done { animation: plan-done 820ms var(--ease-out) calc(var(--hit-at) + .3s) both; }
+    & .plan-paid { animation: plan-sweep 520ms var(--glide) calc(var(--hit-at) + .22s) backwards; }
+    & [data-stop='after'] .plan-ring { animation: plan-shrink 460ms var(--ease-out) calc(var(--cancel-at) + .3s) backwards; }
+    & .plan-dropped::after { animation: plan-strike 420ms var(--glide) calc(var(--cancel-at) + .3s) backwards; }
+    & .plan-dropped + small > span:first-child { animation: plan-dismiss 220ms ease calc(var(--cancel-at) + .3s) backwards; }
+    & .plan-cancelled { animation: plan-appear 300ms ease calc(var(--cancel-at) + .46s) backwards; }
+  }
+}
+/* Two movements of one part use different properties, so both can run on the graphics chip at the same time. */
+@keyframes plan-down { from { transform: scaleY(0); } }
+@keyframes plan-open { from { opacity: 0; scale: .3; } to { opacity: 1; scale: 1; } }
+@keyframes plan-press { 40% { transform: scale(.84); } }
+@keyframes plan-tap { from { opacity: .5; scale: .7; } to { opacity: 0; scale: 1.7; } }
+@keyframes plan-glide { from { translate: 0 calc((var(--from) - var(--to)) * 1em); } }
+@keyframes plan-close { to { opacity: 0; scale: .7; } }
+@keyframes plan-slide { from { opacity: 0; transform: translateX(-1.6em); } }
+@keyframes plan-run {
+  0% { opacity: 0; transform: translateY(calc((var(--r) - var(--light) - var(--gap)) * 1em)); }
+  2% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(calc((.15 - var(--r) - var(--light)) * 1em)); }
+}
+@keyframes plan-sink { to { translate: 0 calc((var(--r) + var(--light) - .15) * 1em); } }
+@keyframes plan-fill { from { clip-path: circle(0% at 50% 0%); } to { clip-path: circle(102% at 50% 0%); } }
+@keyframes plan-land { 22% { transform: scale(.95); } 62% { transform: scale(1.1); } }
+@keyframes plan-settle { from { opacity: 0; transform: scale(.3) rotate(-24deg); } }
+@keyframes plan-bright { from { opacity: .5; } }
+@keyframes plan-done { from { opacity: .9; scale: 1; } to { opacity: 0; scale: 2; } }
+@keyframes plan-sweep { from { clip-path: inset(0 100% 0 0 round 1.3em); } to { clip-path: inset(0 round 1.3em); } }
+@keyframes plan-withdraw { from { clip-path: inset(0); } to { clip-path: inset(100% 0 0 0); } }
+@keyframes plan-shrink { from { transform: none; } }
+@keyframes plan-strike { from { transform: scaleX(0); } }
+@keyframes plan-dismiss { from { opacity: .62; } }
+@keyframes plan-appear { from { opacity: 0; } }

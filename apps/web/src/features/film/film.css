@@ -1,20 +1,20 @@
-/* Vayad's introduction. The house lights go down on a black stage, and one sheet of paper stays in shot from the
+/* Vayad's introduction. The house lights go down on a flat black stage, and one sheet of paper stays in shot from the
    first scene to the last. Only transform, opacity and clip-path move. Every element is drawn in its final place, and
-   the motion block at the end adds the way it gets there, so reduced motion shows finished, still scenes. */
+   the motion block at the end adds the way it gets there. So reduced motion, and someone who steps through a paused
+   film (data-still), see finished scenes. The sheet is in leaf.css and the reminder plan in plan.css. */
 .film {
   --stage: #000; --lit: #f5f5f5; --soft: #bdbdbd; --lemon: #f2ea4e;
   position: fixed; inset: 0; z-index: 60; box-sizing: border-box; overflow: hidden; overflow: clip; color-scheme: dark; isolation: isolate;
   display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); row-gap: clamp(8px, 1.8dvh, 20px);
   padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-  background: var(--canvas); color: var(--lit); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  background: var(--stage); color: var(--lit); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
+/* A phone colours its status bar, and what shows when the page is pulled down, from the page itself. */
+html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving])) { background: #000; }
 .film-wait { position: fixed; inset: 0; z-index: 60; }
-.film-house {
-  position: absolute; inset: 0; z-index: -1;
-  background: radial-gradient(58% 42% at 50% 40%, rgb(255 255 255 / .1), transparent) var(--stage);
-}
+.film-house { position: absolute; inset: 0; z-index: -1; background: var(--stage); }
 
-/* The picture's shadows stay behind the words and controls. */
+/* A picture on the move stays behind the words and controls. */
 .film-top, .film-copy, .film-controls { position: relative; z-index: 1; }
 .film-top { display: grid; gap: 4px; justify-items: end; }
 .film-progress { display: flex; gap: 5px; width: 100%; margin: 0; padding: 0; list-style: none; }
@@ -25,59 +25,36 @@
 .film button:focus-visible { outline: 2px solid var(--lemon); outline-offset: 2px; }
 .film-skip { min-height: 44px; margin-right: -12px; padding: 0 12px; border-radius: 22px; background: none; font-size: var(--action-size); color: var(--soft); }
 
-.film-copy { justify-self: center; text-align: center; max-width: 30rem; }
+/* Every scene's words keep their room, so the picture has the same size from the first scene to the last. */
+.film-copy { display: grid; justify-self: center; text-align: center; max-width: 30rem; }
+.film-words { grid-area: 1 / 1; }
+.film-words[aria-hidden] { visibility: hidden; }
 .film-copy h1 { margin: 0; font-size: clamp(1.75rem, min(8.6vw, 5.2dvh), 3.6rem); font-weight: 720; line-height: 1.08; letter-spacing: -.034em; text-wrap: balance; }
 .film-copy p { margin: .5em auto 0; max-width: 34ch; min-height: 2lh; font-size: clamp(.95rem, 2dvh, 1.125rem); line-height: 1.45; color: var(--soft); text-wrap: pretty; }
 .film-tag { display: inline-block; margin-right: .55em; padding: 0 .6em; border-radius: 99px; background: var(--lemon); color: #1c1a03; font-size: .78em; font-weight: 700; line-height: 1.7; vertical-align: .06em; }
 
 .film-controls { display: flex; gap: 10px; width: 100%; max-width: 440px; justify-self: center; }
 .film-round { display: grid; place-items: center; flex: none; width: 52px; height: 52px; padding: 0; border-radius: 50%; background: rgb(255 255 255 / .13); transition: transform var(--dur) var(--ease-spring), opacity var(--dur); }
+/* A solid loudspeaker beside the solid pause and play. */
+.film-sound svg path:first-child { fill: currentColor; }
 .film-round:disabled { opacity: .38; cursor: default; }
-.film-next { flex: 1; min-height: 52px; padding: 0 28px; border-radius: 26px; background: var(--lemon); color: #1c1a03; font-size: 1.0625rem; font-weight: 700; transition: transform var(--dur) var(--ease-spring); }
+.film-next { flex: 1; min-width: 0; min-height: 52px; padding: 0 12px; border-radius: 26px; background: var(--lemon); color: #1c1a03; font-size: 1.0625rem; font-weight: 700; transition: transform var(--dur) var(--ease-spring); }
 .film :is(.film-round, .film-next):active:not(:disabled) { transform: scale(.97); }
 
 /* ---- The stage: 36 by 42 units, as large as the space allows ------------------------------------------- */
 .film-view { container-type: size; display: grid; place-items: center; min-height: 0; margin-inline: -20px; }
 .film-set { position: relative; font-size: min(calc(100cqw / 36), calc(100cqh / 42)); width: 36em; height: 42em; perspective: 95em; perspective-origin: 50% 42%; pointer-events: none; }
-.film-camera, .film-dolly { position: absolute; inset: 0; transform-style: preserve-3d; }
+.film-drift, .film-camera, .film-props { position: absolute; inset: 0; }
+.film-drift, .film-camera { transform-style: preserve-3d; }
+.film-props[data-gone] { display: none; }
+/* The sheet rises in front of the fox and covers it. */
+.film-props[data-of='open'] { z-index: -1; }
 .film-sheet, .film-fold { position: absolute; left: 7.5em; top: 6em; width: 21em; height: 28em; }
-.film-sheet { filter: drop-shadow(0 1.6em 1.8em rgb(0 0 0 / .6)); }
-.film[data-scene='open'] .film-camera { transform: translate3d(0, 44em, -14em) rotateX(48deg); opacity: 0; }
+/* The sheet waits on the floor. */
+.film[data-scene='open'] .film-camera { transform: translate3d(0, 26em, -70em) rotateX(68deg); opacity: 0; }
 .film[data-scene='write'] .film-camera { transform: translate3d(0, -3.2em, 16em) rotateX(7deg) rotateY(-9deg) rotateZ(.6deg); }
 .film[data-scene='style'] .film-camera { transform: translate3d(0, .5em, 20em) rotateX(5deg) rotateY(15deg) rotateZ(-1.2deg); }
-.film[data-scene='plan'] .film-camera { transform: translate3d(-8.2em, 0, -8em) rotateX(4deg) rotateY(36deg); }
-
-/* ---- The sheet ------------------------------------------------------------------------------------------ */
-.leaf {
-  position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border-radius: .7em; background: #fff; color: #161616;
-  font-family: var(--font-sans); font-variant-numeric: tabular-nums; line-height: 1.25; backface-visibility: hidden;
-}
-.leaf > div { display: flex; align-items: center; justify-content: space-between; margin: 0 1.5em; }
-.leaf small { display: block; font-size: .92em; color: #6a6a6a; font-weight: 520; }
-.leaf b { font-weight: 700; }
-.leaf .leaf-head { margin: 0; padding: 1.7em 1.5em 1.3em; font-weight: 760; letter-spacing: -.02em; }
-.leaf-head span { font-size: 1.05em; font-weight: 600; }
-.leaf-head .leaf-sender { display: flex; align-items: center; gap: .4em; font-size: 1.5em; font-weight: 780; }
-/* A crescent for the made-up "Luna & Co." */
-.leaf-logo { width: 1.25em; height: 1.25em; border-radius: 50%; background: radial-gradient(circle at 72% 34%, transparent 47%, currentColor 49%); }
-.leaf .leaf-to { display: block; padding: 1em 0 1.6em; }
-.leaf-to b { font-size: 1.3em; }
-.leaf-row { padding: 1em 0; border-top: 1px solid #e4e4e4; font-size: 1.05em; }
-.leaf-row > span { font-weight: 650; }
-.leaf .leaf-total { margin: .4em 1.5em 2.4em; padding: .9em 1em; border-radius: .6em; background: #f1f1f1; font-size: 1.15em; font-weight: 700; }
-.leaf-total b { font-size: 1.12em; }
-.leaf-rule { display: block; width: 58%; height: .42em; margin: .7em 1.5em 0; border-radius: 1em; background: #e6e6e6; }
-.leaf-rule + .leaf-rule { width: 38%; }
-.leaf-calm { background: #fdfcf3; }
-.leaf-calm .leaf-head { flex-direction: column-reverse; gap: .2em; padding-top: 2em; color: #4d4900; }
-.leaf-calm .leaf-to { text-align: center; }
-.leaf-calm .leaf-row { border-color: #dedbb6; }
-.leaf-calm .leaf-total { background: none; border-radius: 0; border-top: 2px solid #4d4900; }
-.leaf-calm::after { content: ''; position: absolute; inset: .7em; border: 1px solid #cfcb8c; border-radius: .3em; }
-.leaf-bold .leaf-head { background: #111; color: var(--lemon); padding-block: 2.1em; }
-.leaf-bold .leaf-total { background: var(--lemon); }
-/* Later looks lie on top of earlier ones. Before the third scene only the first can be seen. */
-.film:is([data-scene='open'], [data-scene='write']) :is(.leaf-calm, .leaf-bold) { opacity: 0; }
+.film[data-scene='plan'] .film-camera { transform: translate3d(-14.35em, .8em, -34em) rotateX(4deg) rotateY(39deg); }
 
 /* ---- Scene pieces --------------------------------------------------------------------------------------- */
 .film-fox { position: absolute; left: 3.5em; top: 11.5em; width: 29em; height: 29em; object-fit: contain; }
@@ -86,32 +63,26 @@
 
 .film-bar {
   position: absolute; left: 1.5em; right: 1.5em; bottom: .4em; display: flex; align-items: center; gap: 1em; min-height: 5.2em; box-sizing: border-box; padding: .8em .8em .8em 1.7em;
-  border-radius: 2.6em; background: #1d1d1d; color: var(--lit); box-shadow: 0 0 0 1px rgb(255 255 255 / .1), 0 1.6em 3em rgb(0 0 0 / .6);
+  border-radius: 2.6em; background: #1d1d1d; color: var(--lit); box-shadow: 0 0 0 1px rgb(255 255 255 / .1);
 }
 .film-typed { flex: 1; font-size: 1.42em; line-height: 1.32; white-space: pre-wrap; }
 .film-send { display: grid; place-items: center; width: 3.6em; height: 3.6em; border-radius: 50%; background: var(--lemon); color: #1c1a03; }
 .film-send :is(.dispatch, svg) { width: 2.3em; height: 2.3em; }
 
-.film-plan { position: absolute; left: 20.4em; top: 7em; width: 15em; height: 28em; }
-.plan-line { position: absolute; left: 1.45em; top: 1.8em; width: .2em; height: 22em; border-radius: 1em; background: rgb(255 255 255 / .28); }
-.plan-dot { position: absolute; z-index: 1; left: .75em; top: 1em; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--lemon); box-shadow: 0 0 1.6em .3em rgb(242 234 78 / .5); transform: translateY(22em); }
-.plan-stop { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 1.1em; }
-.plan-stop:nth-of-type(2) { top: 11em; }
-.plan-stop:nth-of-type(3) { top: 22em; }
-.plan-stop i { position: relative; z-index: 2; display: grid; place-items: center; box-sizing: border-box; width: 3.1em; height: 3.1em; flex: none; border: .28em solid #8a8a8a; border-radius: 50%; background: #000; transform: scale(.55); }
-.plan-stop.plan-end i { border-color: var(--lemon); background: var(--lemon); color: #1c1a03; transform: none; }
-.plan-stop svg { width: 1.9em; height: 1.9em; }
-.plan-stop p { margin: 0; font-size: 1.75em; font-weight: 700; line-height: 1.2; letter-spacing: -.015em; }
-.plan-stop small { display: block; font-size: .7em; font-weight: 520; letter-spacing: 0; color: var(--soft); }
-
+/* The money arrives: a stamp on the sheet itself, so it turns with the paper. */
+.film-paid { position: absolute; right: 1.4em; bottom: 1.9em; display: flex; align-items: center; gap: .3em; padding: .28em .75em .28em .55em; border-radius: 2em; background: #111; color: var(--lemon); font-size: 1.7em; font-weight: 760; }
+.film-tick { flex: none; width: 1.1em; height: 1.1em; }
 .film-pdf { position: absolute; z-index: 1; left: 14.2em; top: 1.6em; display: flex; align-items: center; gap: .35em; padding: .3em .8em; border-radius: 2em; background: rgb(255 255 255 / .14); font-size: 1.5em; font-weight: 700; }
-.film-pdf svg { width: 1.1em; height: 1.1em; color: var(--lemon); }
+.film-pdf svg { color: var(--lemon); }
 .film-flight { position: absolute; inset: 0; transform-style: preserve-3d; }
+.film[data-scene='plan'] .film-flight { opacity: 0; }
 .film-fold { transform-style: preserve-3d; }
 .fold-half { position: absolute; top: 0; left: 0; width: 50%; height: 100%; transform-origin: 100% 50%; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+/* The left half reaches a hair under the right one, so the uncut sheet shows no line. */
+.fold-half:first-child { width: calc(50% + 2px); transform-origin: calc(100% - 2px) 50%; }
 .fold-half + .fold-half { left: 50%; transform-origin: 0 50%; }
-.fold-half > .leaf { inset: 0 auto 0 0; width: 200%; backface-visibility: visible; }
-.fold-half + .fold-half > .leaf { left: -100%; }
+.fold-half > .leaf { inset: 0 auto 0 0; width: 21em; backface-visibility: visible; }
+.fold-half + .fold-half > .leaf { left: -10.5em; }
 /* The shade each wing takes as it folds: white above, Vayad's yellow below. */
 .fold-half::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; }
 .fold-half + .fold-half::after { background: #e3d838; }
@@ -128,7 +99,6 @@
   .film-copy h1 { font-size: clamp(1.7rem, min(5vw, 11dvh), 4.6rem); }
   .film-copy p { margin-inline: 0; }
   .film-controls { grid-area: 4 / 1; justify-self: start; max-width: 340px; margin-top: clamp(4px, 2dvh, 20px); }
-  .film-house { background: radial-gradient(40% 56% at 72% 50%, rgb(255 255 255 / .1), transparent) var(--stage); }
 }
 @media (max-height: 520px) { .film { row-gap: 4px; padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); } .film-round, .film-next { height: 46px; min-height: 46px; } .film-round { width: 46px; } }
 
@@ -140,7 +110,7 @@
 
 /* Without motion there is nothing to pause, so stepping back takes its place, and scenes change with a short fade. */
 .film-pause { display: none; }
-.film-set, .film-copy > div { animation: film-cut 220ms ease; }
+.film-set, .film-words:not([aria-hidden]) { animation: film-cut 220ms ease; }
 .film:is([data-scene='write'], [data-scene='plan']) .film-set { animation-name: film-cut-next; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -148,24 +118,39 @@
     & .film-pause { display: grid; }
     /* Reachable by keyboard and screen reader; a tap on the left or a swipe does the same. */
     & .film-back:not(:focus-visible) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    &[data-held] :is(.film-dolly, .film-progress, .film-set, .film-copy) :is(*, *::after) { animation-play-state: paused; }
-
-    & :is(.film-set, .film-copy > div) { animation: none; }
-    & .film-camera { transition: transform 1150ms cubic-bezier(.3, .9, .24, 1), opacity 500ms ease; }
-
+    /* The page's own colour stays under the opening circle until the stage covers it. */
+    &::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--canvas); opacity: 0; animation: film-ground 900ms step-end backwards; }
     & .film-house { animation: house-lights 900ms cubic-bezier(.6, 0, .2, 1) backwards; }
-    & .film-progress i { animation: film-time var(--take) linear both; }
     & :is(.film-skip, .film-controls) { animation: film-fade 500ms ease 500ms backwards; }
-    & .film-copy h1 { animation: film-title 760ms var(--ease-out) 160ms backwards; }
-    & .film-copy p { animation: film-rise 620ms var(--ease-out) 340ms backwards; }
-    & .film-dolly { animation: film-dolly 7s linear both; }
+    &[data-leaving]::before { content: none; }
+    &[data-leaving] { opacity: 1; background: transparent; transition: none; animation: iris-out 620ms cubic-bezier(.6, 0, .2, 1) both; }
+  }
+  :root:not([data-motion=reduce]) .film:not([data-still]) {
+    &[data-held] :is(.film-progress, .film-set, .film-copy) :is(*, *::after) { animation-play-state: paused; }
+
+    /* The camera never stands still: under its moves from scene to scene runs one slow turn from the first to the last. */
+    & .film-set { animation: none; }
+    & .film-drift { animation: film-drift 36s linear both; }
+    & .film-camera { transition: transform 1250ms cubic-bezier(.38, .04, .12, 1), opacity 260ms ease; }
+    & .film-progress i { animation: film-time var(--take) linear both; }
+
+    & .film-words { animation: none; }
+    & .film-words[data-gone] { visibility: visible; animation: film-out 160ms ease both; }
+    & .film-words:not([aria-hidden]) h1 { animation: film-title 760ms var(--ease-out) 200ms backwards; }
+    & .film-words:not([aria-hidden]) p { animation: film-rise 620ms var(--ease-out) 360ms backwards; }
+
+    /* What stood beside the sheet leaves the way the camera moves. */
+    & .film-props[data-gone] { display: block; animation: props-down 420ms cubic-bezier(.5, 0, .9, .5) both; }
+    & .film-props[data-gone][data-of='open'] { animation: props-back 520ms cubic-bezier(.4, 0, .6, 1) both; }
+    & .film-props[data-gone][data-of='plan'] { animation-name: props-aside; }
+    & .film-props[data-gone][data-of='share'] { animation: film-out 160ms ease both; }
 
     /* 1. The fox steps into the light and Vayad's plane flies in to join it. */
     & .film-fox { transform-origin: 50% 100%; animation: fox-enter 900ms var(--ease-spring) 380ms backwards, fox-breathe 3.4s ease-in-out 1.3s infinite; }
     & .film-plane-in { animation: plane-enter 1700ms cubic-bezier(.3, .7, .2, 1) 500ms backwards; }
 
     /* 2. The message is typed, sent, and arrives on the sheet as an invoice. */
-    &[data-scene='write'] .film-bar { animation: bar-enter 620ms var(--ease-out) 260ms backwards; }
+    & .film-bar { animation: bar-enter 620ms var(--ease-out) 420ms backwards; }
     & .film-typed span { animation: film-letter 1ms linear backwards; }
     & .film-send { animation: send-press 460ms var(--ease-spring) 2650ms; }
     & .film-send .dispatch { animation: send-away 1200ms linear 2850ms; }
@@ -180,25 +165,21 @@
     &[data-scene='style'] .leaf-bold { animation: look-across 980ms cubic-bezier(.65, 0, .25, 1) 3000ms backwards; }
     &[data-scene='style'] .leaf-bold .leaf-logo { animation: logo-pop 620ms var(--ease-spring) 3500ms backwards; }
 
-    /* 4. A light runs down the plan, passes the reminder and stops when it is paid. */
-    & .plan-line { transform-origin: 50% 0; animation: line-down 900ms var(--ease-out) 380ms backwards; }
-    & .plan-stop { animation: film-rise 560ms var(--ease-out) backwards; animation-delay: 520ms; }
-    & .plan-stop:nth-of-type(2) { animation-delay: 720ms; }
-    & .plan-stop:nth-of-type(3) { animation-delay: 920ms; }
-    & .plan-dot { animation: dot-run 3s cubic-bezier(.7, 0, .3, 1) 1200ms both; }
-    & .plan-end i { animation: plan-done 520ms var(--ease-spring) 4050ms backwards; }
+    /* 4. The money arrives on the sheet. The plan beside it moves in plan.css. */
+    & .film-paid { animation: paid-stamp 460ms cubic-bezier(.34, 1.4, .64, 1) backwards; }
 
     /* 5. The sheet folds along its middle and flies away as the plane. */
-    & .film-pdf { animation: film-rise 520ms var(--ease-out) 500ms backwards, film-out 260ms ease 1700ms forwards; }
-    & .film-flight { animation: flight 1900ms cubic-bezier(.62, 0, .7, .5) 2950ms both; }
-    & .film-fold { animation: fold-body 1250ms cubic-bezier(.6, 0, .2, 1) 1800ms both; }
-    & .fold-half { animation: fold-left 1250ms cubic-bezier(.6, 0, .2, 1) 1800ms both; }
-    & .fold-half + .fold-half { animation-name: fold-right; }
-    & .fold-half::after { animation: fold-shade 900ms ease 2050ms both; }
-
-    &[data-leaving] { opacity: 1; background: transparent; transition: none; animation: iris-out 620ms cubic-bezier(.6, 0, .2, 1) both; }
+    & .film-pdf { animation: film-rise 520ms var(--ease-out) 600ms backwards, film-out 260ms ease 1700ms forwards; }
+    &[data-scene='share'] {
+      & .film-flight { animation: flight 1900ms cubic-bezier(.62, 0, .7, .5) 2950ms both; }
+      & .film-fold { animation: fold-body 1250ms cubic-bezier(.6, 0, .2, 1) 1800ms both; }
+      & .fold-half { animation: fold-left 1250ms cubic-bezier(.6, 0, .2, 1) 1800ms both; }
+      & .fold-half + .fold-half { animation-name: fold-right; }
+      & .fold-half::after { animation: fold-shade 900ms ease 2050ms both; }
+    }
   }
 }
+@keyframes film-ground { from { opacity: 1; } }
 @keyframes house-lights { from { clip-path: circle(0% at 50% 48%); } to { clip-path: circle(125% at 50% 48%); } }
 @keyframes iris-out { from { clip-path: circle(125% at 50% 42%); } to { clip-path: circle(0% at 50% 42%); } }
 @keyframes film-time { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -209,9 +190,12 @@
 @keyframes film-out { to { opacity: 0; } }
 @keyframes film-title { from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(.42em); } to { opacity: 1; clip-path: inset(-10% -10% -20% -10%); transform: none; } }
 @keyframes film-rise { from { opacity: 0; transform: translateY(14px); } }
-@keyframes film-dolly { from { transform: scale(.985); } to { transform: scale(1.045); } }
+@keyframes film-drift { from { transform: rotateX(1.2deg) rotateY(-2.6deg); } to { transform: translateZ(2em) rotateX(-1deg) rotateY(3deg); } }
+@keyframes props-back { 45% { opacity: 1; } to { opacity: 0; transform: translateY(1em) scale(.88); } }
+@keyframes props-down { to { opacity: 0; transform: translateY(6em) scale(.94); } }
+@keyframes props-aside { to { opacity: 0; transform: translateX(6em); } }
 @keyframes fox-enter { from { opacity: 0; transform: translateY(9em) scale(.86); } }
-@keyframes fox-breathe { 50% { transform: rotate(-1.6deg) translateY(-.35em); } }
+@keyframes fox-breathe { 50% { rotate: -1.6deg; translate: 0 -.35em; } }
 @keyframes plane-enter {
   0% { opacity: 0; transform: translate(-22em, 26em) rotate(-18deg) scale(.34); }
   18% { opacity: 1; }
@@ -230,9 +214,7 @@
 @keyframes ink-in { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0); } }
 @keyframes look-across { from { clip-path: polygon(0 0, 0 0, -30% 100%, -30% 100%); } to { clip-path: polygon(0 0, 130% 0, 100% 100%, 0 100%); } }
 @keyframes logo-pop { from { transform: scale(0) rotate(-120deg); } }
-@keyframes line-down { from { transform: scaleY(0); } }
-@keyframes dot-run { 0% { opacity: 0; transform: translateY(0); } 8% { opacity: 1; } 42%, 56% { transform: translateY(11em); } 100% { opacity: 1; transform: translateY(22em); } }
-@keyframes plan-done { from { transform: scale(.4); background: #000; } 60% { transform: scale(1.18); } }
+@keyframes paid-stamp { from { opacity: 0; transform: scale(1.9) rotate(-10deg); } }
 @keyframes fold-body { to { transform: rotateX(24deg) rotateZ(42deg) scale(.58); } }
 @keyframes fold-left { to { clip-path: polygon(100% 0, 100% 0, 100% 88%, 10% 100%); transform: rotateY(18deg); } }
 @keyframes fold-right { to { clip-path: polygon(0 0, 0 0, 86% 100%, 0 88%); transform: rotateY(30deg); } }
