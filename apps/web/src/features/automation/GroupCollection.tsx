@@ -7,7 +7,7 @@ import {Badge, ErrorState, Icon, SwitchRow, Toggle} from '../../components/ui/pr
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {usePlanRequest} from '../../lib/planRequest';
 import {useWorkspaceData} from '../../lib/workspace';
-import {ACTIONS, COLLECTION_TIMING as timing, describeCondition} from './ruleModel';
+import {ACTIONS, dateLabel, describeCondition} from './ruleModel';
 import {isCollectionRule} from './ruleValidation';
 import {ZONES} from './AutomationStudio';
 import {PreviewPanels, SCENARIOS, useWorkflowPreview, type Outcome, type Scenario} from './WorkflowPreview';
@@ -151,7 +151,7 @@ function Editor({template,member,sandbox,businesses,switchBusiness}:{
     const step = rule.steps[i]!;
     const action = step.clauses?.[0]?.then ?? step.otherwise;
     return {title:step.name.trim() || 'Step '+(i+1),kind:'send',index:i,icon:Mail,
-      hint:timing[i]+' · '+step.schedule.local_time+' · '+ACTIONS.find(a=>a.value===action)?.label};
+      hint:dateLabel(step.schedule)+' · '+step.schedule.local_time+' · '+ACTIONS.find(a=>a.value===action)?.label};
   };
   const testPath = (path:Outcome) => {
     if(path==='outstanding') edit(send(3));
@@ -327,7 +327,7 @@ function NodeEditor({item,draft,source,member,close,save,testUnpaid}:{
         {(item.kind==='send' || item.kind==='schedule') && step && <>
           <label className="field">Reminder name<input required maxLength={80} pattern=".*\S.*" value={step.name} onChange={e=>setStep({name:e.target.value})}/></label>
           {item.kind==='send' && <>
-            <p>{timing[index]} · {rule.timezone}. Full payment stops reminders.</p>
+            <p>{dateLabel(step.schedule)} · {rule.timezone}. Full payment stops reminders.</p>
             <label className="field">Local time<input required type="time" value={step.schedule.local_time} onChange={e=>setStep({schedule:{...step.schedule,local_time:e.target.value}})}/></label>
           </>}
           {step.clauses?.map((clause,n)=><label className="field" key={n}>{describeCondition(clause.when)}

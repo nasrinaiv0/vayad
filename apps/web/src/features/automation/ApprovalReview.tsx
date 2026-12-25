@@ -5,7 +5,8 @@ import {Icon} from '../../components/ui/primitives';
 import {ApiError} from '../../lib/api';
 import {clientLabels,isApproval,loadOptions,missingScope,workflows,type Approval,type Choice,type Membership,
   type Options,type Workflow,type groupRequest} from './collection';
-import {COLLECTION_TIMING,describeCondition,labelFor} from './ruleModel';
+import {channelLabel} from './channels';
+import {dateLabel,describeCondition,labelFor} from './ruleModel';
 import {useOperation} from './useOperation';
 
 function ApprovalSchedule({rule}:{rule:Workflow['rule']}) {
@@ -25,8 +26,8 @@ function ApprovalSchedule({rule}:{rule:Workflow['rule']}) {
           <details>
             <summary>
               <time>{step.schedule.local_time}</time>
-              <span>{COLLECTION_TIMING[index]}<small>{clauses.length?labelFor(clauses[0]!.then):otherwise}
-                {clauses.length>1 && ' +'+(clauses.length-1)}</small></span>
+              <span>{dateLabel(step.schedule)}<small>{clauses.length?labelFor(clauses[0]!.then):otherwise}
+                {clauses.length>1 && ' +'+(clauses.length-1)}{step.channel && ' · '+channelLabel(step.channel)}</small></span>
               <Icon as={ChevronDown} size={16}/>
             </summary>
             <div>

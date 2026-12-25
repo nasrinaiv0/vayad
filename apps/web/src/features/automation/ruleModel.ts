@@ -6,8 +6,11 @@ export type RuleInput = components['schemas']['RuleDefinition-Input'];
 type Condition = NonNullable<RuleInput['steps'][number]['clauses']>[number]['when'];
 export type Action = components['schemas']['SimulatedStep']['action'];
 export type Anchor = components['schemas']['Schedule']['anchor'];
-export const COLLECTION_TIMING = ['3 days before','On the due date','7 days after','30 days after'] as const;
-export const RULE_LIMITS = {steps:12, clauses:6, checks:24} as const;
+export type Step = RuleInput['steps'][number];
+export type Clause = NonNullable<Step['clauses']>[number];
+export type {Condition};
+/** The service's own limits (services/api/automation.py). It rejects a longer rule. */
+export const RULE_LIMITS = {steps:12, clauses:6, checks:96} as const;
 
 export const ACTIONS: ReadonlyArray<{value: Action; label: string}> = [
   {value: 'send_invoice', label: 'Send the invoice'}, {value: 'send_reminder', label: 'Send a reminder'},
@@ -17,6 +20,13 @@ export const ACTIONS: ReadonlyArray<{value: Action; label: string}> = [
 ];
 
 const LARGE_BALANCE = 1_000_000;
+/** What the built-in plan checks before a message: money is owed and nobody answered. */
+export const OPEN: Condition = {all: [{fact: 'payment_status', any_of: ['unpaid', 'partially_paid']},
+  {fact: 'reply_observed', equals: false}, {fact: 'disputed', equals: false},
+  {fact: 'payment_pending', equals: false}, {fact: 'proof_pending', equals: false}]};
+/** The answers that hold a reminder until a person has looked at them. */
+export const ANSWERED: Condition = {any: [{fact: 'reply_observed', equals: true}, {fact: 'disputed', equals: true},
+  {fact: 'payment_pending', equals: true}, {fact: 'proof_pending', equals: true}]};
 export const PRESETS: ReadonlyArray<{id:string; label:string; condition:Condition}> = [
   {id: 'unpaid', label: 'Money is still owed', condition: {all: [{fact: 'payment_status', any_of: ['unpaid', 'partially_paid']}, {fact: 'recipient_valid', equals: true}]}},
   {id: 'disputed', label: 'A payment is disputed', condition: {fact: 'disputed', equals: true}},
@@ -25,6 +35,8 @@ export const PRESETS: ReadonlyArray<{id:string; label:string; condition:Conditio
   {id: 'reply', label: 'The client replied', condition: {fact: 'reply_observed', equals: true}},
   {id: 'proof', label: 'Proof needs a check', condition: {fact: 'proof_pending', equals: true}},
   {id: 'extension', label: 'The client needs more time', condition: {fact: 'extension_requested', equals: true}},
+  {id: 'open', label: 'Money is owed and nobody answered', condition: OPEN},
+  {id: 'answered', label: 'The client answered or paid something to check', condition: ANSWERED},
   {id: 'large', label: 'Large balance', condition: {fact: 'outstanding_minor', op: 'gt', value: LARGE_BALANCE}},
 ];
 
@@ -36,14 +48,10 @@ function canonical(value: unknown): string {
 
 // Keep the short description tied to the *whole* saved condition. If the
 // checks change, describe each test in order instead of claiming the default.
-const collectionCondition=canonical({all:[
-  {fact:'payment_status',any_of:['unpaid','partially_paid']},
-  {fact:'reply_observed',equals:false},{fact:'disputed',equals:false},
-  {fact:'payment_pending',equals:false},{fact:'proof_pending',equals:false},
-]});
+export const sameCondition=(a:Condition,b:Condition)=>canonical(a)===canonical(b);
 export function describeCondition(condition: Condition):string {
   const key=canonical(condition);
-  if(key===collectionCondition)return 'Money is still owed, with no reply, dispute, pending payment or proof to check';
+  if(key===canonical(OPEN))return 'Money is still owed, with no reply, dispute, pending payment or proof to check';
   const preset=PRESETS.find(p=>canonical(p.condition)===key);
   // Group approvals may cover more than one currency. Show the actual
   // comparison in ledger units, including when it coincides with a preset.
@@ -126,6 +134,24 @@ export function dayLabel(step:StepModel) {
   const count=Math.abs(step.offset);
   const date=step.anchor==='approval'?'approval':step.anchor==='due_date'?'the due date':'the issue date';
   return (count ? count+(count===1?' day ':' days ')+(step.offset<0?'before ':'after '):'On ')+date;
+}
+
+/** When a step runs, in the short words the map uses. */
+export function whenLabel({anchor,offset_days:days}:Step['schedule']) {
+  const size=Math.abs(days);
+  const count=size+(size===1?' day':' days');
+  if(anchor==='due_date')return days===0?'Due today':days<0?count+' before':count+' overdue';
+  const date=anchor==='issue_date'?'issue':'approval';
+  return days===0?'On '+(date==='issue'?'the issue date':'approval'):count+(days<0?' before ':' after ')+date;
+}
+
+/** The same date as a sentence, for sheets and approvals. */
+export function dateLabel({anchor,offset_days:days}:Step['schedule']) {
+  const size=Math.abs(days);
+  const date=anchor==='approval'?'approval':anchor==='due_date'?'the due date':'the issue date';
+  if(!days)return 'On '+date;
+  const count=size+(size===1?' day ':' days ')+(days<0?'before':'after');
+  return anchor==='due_date'?count:count+' '+date;
 }
 
 export function branchLabel(branch:string) {
