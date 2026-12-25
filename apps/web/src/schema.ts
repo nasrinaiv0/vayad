@@ -628,7 +628,7 @@ export interface paths {
         put?: never;
         /**
          * Disconnect
-         * @description Delete the stored access. Doing it twice is fine.
+         * @description Delete the stored access, then withdraw it at the provider if that can be done from here. Doing it twice is fine.
          */
         post: operations["disconnectMailbox"];
         delete?: never;
@@ -2025,6 +2025,18 @@ export interface components {
              * @enum {string}
              */
             source: "openrouter" | "built_in";
+        };
+        /** Disconnected */
+        Disconnected: {
+            /** Items */
+            items: components["schemas"]["MailboxView"][];
+            /** Providers */
+            providers: components["schemas"]["MailboxOption"][];
+            /**
+             * Withdrawn
+             * @description True when the provider confirmed that Vayad's access ended. Otherwise the person removes Vayad, or the app password, there.
+             */
+            withdrawn: boolean;
         };
         /**
          * DraftCatalogTemplate
@@ -6068,7 +6080,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Mailboxes"];
+                    "application/json": components["schemas"]["Disconnected"];
                 };
             };
             /** @description Verified session required */

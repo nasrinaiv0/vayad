@@ -44,6 +44,7 @@ class Tables:
         self.calls: list[str] = []
         self.failure: Exception | None = None
         self.open = 0
+        self.elsewhere: set[str] = set()
 
     @contextmanager
     def connect(self, *_: object, **__: object) -> Iterator[Tables]:
@@ -109,6 +110,9 @@ class Tables:
 
     def remove_mailbox(self, box: UUID) -> tuple[bool]:
         return (self.boxes.pop(box, None) is not None,)
+
+    def mailbox_held_elsewhere(self, address: str) -> tuple[bool]:
+        return (address in self.elsewhere,)
 
     def claim_mailbox_send(self, digest: bytes) -> tuple[str]:
         if digest in self.claims:

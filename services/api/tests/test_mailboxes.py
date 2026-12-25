@@ -13,9 +13,11 @@ from fastapi.testclient import TestClient
 
 from services.api import mailbox_store, mailboxes, main
 from services.api.auth import VerifiedPrincipal, checked_identity
+from services.api.google_revocation import GOOGLE_REVOKE_URL
 from services.api.mail import GMAIL_SCOPES
 from services.api.mailbox_smtp import SignInRefused, Unreachable
 from services.api.mailbox_vault import MailboxBinding, OAuthAccess, PasswordAccess, unseal
+from services.api.provider_http import ProviderTransportError
 from services.api.tests.mailbox_fixtures import ENV, SUBJECT, Tables, person
 from services.api.tests.test_mail_connections import id_token
 
@@ -34,6 +36,8 @@ class World:
             "access_token": "fresh-access", "refresh_token": "fresh-refresh", "expires_in": 3600, "token_type": "Bearer",
             "scope": " ".join(GMAIL_SCOPES), "id_token": id_token(exp=int((datetime.now(UTC) + timedelta(hours=1)).timestamp()))}
         self.exchanges: list[dict[str, list[str]]] = []
+        self.revoked: list[str] = []
+        self.revoke_status = 200
         self.http = TestClient(main.app, base_url="https://localhost")
 
     def check(self, access: PasswordAccess) -> None:
@@ -44,6 +48,11 @@ class World:
 
     def post(self, url: str, *, headers: dict[str, str], body: bytes) -> tuple[int, dict[str, str], bytes]:
         assert self.tables.open == 0
+        if url == GOOGLE_REVOKE_URL:
+            if self.revoke_status == 0:
+                raise ProviderTransportError("secret host")
+            self.revoked.append(parse_qs(body.decode())["token"][0])
+            return self.revoke_status, {}, b""
         self.exchanges.append(parse_qs(body.decode()))
         return 200, {}, json.dumps(self.tokens).encode()
 
@@ -150,8 +159,54 @@ def test_wider_access_than_sending_is_refused(world: World) -> None:
 
 def test_disconnecting_deletes_the_access(world: World) -> None:
     box = world.call("/password", YAHOO)[1]
-    assert world.call(f"/{box['id']}/disconnect", {}) == (200, {"providers": world.call("")[1]["providers"], "items": []})
+    assert world.call(f"/{box['id']}/disconnect", {}) == (200, {"providers": world.call("")[1]["providers"], "items": [], "withdrawn": False})
     assert world.tables.boxes == {} and world.call(f"/{box['id']}/disconnect", {})[0] == 200
+    assert world.revoked == []  # an app password can only be deleted at the mail service
+
+
+def connect_gmail(world: World) -> dict[str, Any]:
+    started = world.call("/gmail/authorize", {})[1]["authorization_url"]
+    [state] = parse_qs(urlsplit(started).query)["state"]
+    status, box = world.call("/gmail/complete", {"code": "fixture-code", "state": state})
+    assert status == 200
+    return dict(box)
+
+
+def test_disconnecting_gmail_withdraws_the_access_at_google_too(world: World) -> None:
+    box = connect_gmail(world)
+    status, reply = world.call(f"/{box['id']}/disconnect", {})
+    assert status == 200 and reply["withdrawn"] is True and reply["items"] == [] and world.revoked == ["fresh-refresh"]
+    # Repeated: nothing is left to withdraw, and Vayad doesn't claim that it did.
+    assert world.call(f"/{box['id']}/disconnect", {})[1]["withdrawn"] is False and world.revoked == ["fresh-refresh"]
+
+
+def test_connecting_again_never_withdraws_the_new_access(world: World) -> None:
+    connect_gmail(world)
+    connect_gmail(world)
+    assert world.revoked == [] and len(world.tables.boxes) == 1
+
+
+def test_a_mailbox_something_else_uses_is_only_deleted_here(world: World) -> None:
+    box = connect_gmail(world)
+    world.tables.elsewhere = {box["address"]}
+    assert world.call(f"/{box['id']}/disconnect", {})[1]["withdrawn"] is False
+    assert world.revoked == [] and world.tables.boxes == {}
+
+
+@pytest.mark.parametrize("answer", [0, 500, 429])
+def test_google_not_answering_never_stops_a_disconnect(world: World, answer: int, caplog: pytest.LogCaptureFixture) -> None:
+    box = connect_gmail(world)
+    world.revoke_status = answer
+    status, reply = world.call(f"/{box['id']}/disconnect", {})
+    assert status == 200 and reply["withdrawn"] is False and reply["items"] == [] and world.tables.boxes == {}
+    assert "secret" not in caplog.text and "fresh-refresh" not in caplog.text
+
+
+def test_access_that_cannot_be_opened_is_still_deleted(world: World) -> None:
+    box = connect_gmail(world)
+    world.tables.boxes[UUID(box["id"])]["credential"] = b"\x01" * 64
+    status, reply = world.call(f"/{box['id']}/disconnect", {})
+    assert status == 200 and reply["withdrawn"] is False and world.revoked == [] and world.tables.boxes == {}
 
 
 def test_without_premium_a_person_can_still_see_and_disconnect(world: World) -> None:

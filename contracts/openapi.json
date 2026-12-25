@@ -2250,6 +2250,37 @@
         "title": "DesignSet",
         "type": "object"
       },
+      "Disconnected": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MailboxView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/MailboxOption"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "withdrawn": {
+            "description": "True when the provider confirmed that Vayad's access ended. Otherwise the person removes Vayad, or the app password, there.",
+            "title": "Withdrawn",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "providers",
+          "items",
+          "withdrawn"
+        ],
+        "title": "Disconnected",
+        "type": "object"
+      },
       "DraftCatalogTemplate": {
         "additionalProperties": false,
         "description": "Only the catalog identity and page orientation belong to a saved draft.",
@@ -8908,7 +8939,7 @@
     },
     "/api/v1/mailboxes/{mailbox_id}/disconnect": {
       "post": {
-        "description": "Delete the stored access. Doing it twice is fine.",
+        "description": "Delete the stored access, then withdraw it at the provider if that can be done from here. Doing it twice is fine.",
         "operationId": "disconnectMailbox",
         "parameters": [
           {
@@ -8927,7 +8958,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Mailboxes"
+                  "$ref": "#/components/schemas/Disconnected"
                 }
               }
             },
