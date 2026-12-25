@@ -109,8 +109,17 @@ struct NoticesButton: View {
     let open: () -> Void
 
     var body: some View {
+        // From iOS 26 toolbars draw every symbol in one colour, which turned the badge inside the symbol black.
+        if #available(iOS 26.0, macOS 26.0, *) {
+            button("bell").badge(news)
+        } else {
+            button(news > 0 ? "bell.badge" : "bell")
+        }
+    }
+
+    private func button(_ symbol: String) -> some View {
         Button(action: open) {
-            Label("Notifications", systemImage: news > 0 ? "bell.badge" : "bell")
+            Label("Notifications", systemImage: symbol)
                 .symbolRenderingMode(.multicolor)
                 .contentTransition(.symbolEffect(.replace))
         }

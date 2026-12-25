@@ -77,18 +77,22 @@ import XCTest
         let grant = AccountService.Grant(access_token: "test", expiresAt: Date().addingTimeInterval(300),
                                          user: .init(id: UUID(), email: nil, factors: nil))
         await notices.load(grant, premium: true)
-        let home = NavigationStack {
-            List { OwedSection(state: .ready(report), retry: {}) }.navigationTitle("Home").toolbar {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    NoticesButton(news: notices.news) {}
-                    Button {} label: { Label("Settings", systemImage: "gearshape.fill").symbolRenderingMode(.hierarchical) }
+        /// Built again for each picture, so the badge follows what has been seen.
+        func home() -> some View {
+            NavigationStack {
+                List { OwedSection(state: .ready(report), retry: {}) }.navigationTitle("Home").toolbar {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        NoticesButton(news: notices.news) {}
+                        Button {} label: { Label("Settings", systemImage: "gearshape.fill").symbolRenderingMode(.hierarchical) }
+                    }
                 }
             }
         }
-        try await picture("bell", home)
+        XCTAssertEqual(notices.news, 3)
+        try await picture("bell", home())
         try await picture("notices", NavigationStack { NoticesView(notices: notices, retry: {}) })
         XCTAssertEqual(notices.news, 0, "Opening the list clears the badge")
-        try await picture("bell-seen-dark", dark: true, home)
+        try await picture("bell-seen-dark", dark: true, home())
         let clear = NoticeStore(defaults: defaults, fetch: { _ in Data(#"{"alerts":[],"more":0}"#.utf8) })
         await clear.load(grant, premium: true)
         try await picture("notices-clear", NavigationStack { NoticesView(notices: clear, retry: {}) })
