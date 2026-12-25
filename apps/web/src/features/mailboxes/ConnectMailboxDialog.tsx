@@ -24,12 +24,15 @@ const WAY: Record<MailboxProvider, string> = {
 };
 
 /** Choose a provider, then connect it: one sheet, one action at a time. `again` reconnects a mailbox that stopped working. */
-export function ConnectMailboxDialog({owner, providers, again, start, onClose, onConnected}: {
-  owner: string; providers: MailboxList['providers']; again?: Mailbox | undefined; start?: MailboxProvider | undefined; onClose: () => void; onConnected: (box: Mailbox) => void;
+export function ConnectMailboxDialog({owner, providers, again, start, onBack, onClose, onConnected}: {
+  owner: string; providers: MailboxList['providers']; again?: Mailbox | undefined; start?: MailboxProvider | undefined;
+  /** Where a sheet that opened this one goes back to. */
+  onBack?: (() => void) | undefined; onClose: () => void; onConnected: (box: Mailbox) => void;
 }) {
   const [step, setStep] = useState<Step>(() => again ? stepFor(again.provider, again.address) : start ? stepFor(start) : {at: 'choose'});
-  if (step.at === 'sign-in') return <SignInStep owner={owner} provider={step.provider} onClose={onClose}/>;
-  if (step.at === 'password') return <PasswordStep owner={owner} provider={step.provider} initial={step.address} onClose={onClose} onConnected={onConnected}/>;
+  const back = onBack ?? (again || start ? undefined : () => setStep({at: 'choose'}));
+  if (step.at === 'sign-in') return <SignInStep owner={owner} provider={step.provider} onBack={back} onClose={onClose}/>;
+  if (step.at === 'password') return <PasswordStep owner={owner} provider={step.provider} initial={step.address} onBack={back} onClose={onClose} onConnected={onConnected}/>;
   return <Dialog open size="sm" title="Connect a mailbox" description="Your clients get invoices from your own address." onClose={onClose}>
     <ul className="card grouped mail-list">{providers.map(({id, available}) => <li key={id} className="grouped-row-wrap">
       <button type="button" className="grouped-row" disabled={!available} onClick={() => setStep(stepFor(id))}>
@@ -38,7 +41,7 @@ export function ConnectMailboxDialog({owner, providers, again, start, onClose, o
   </Dialog>;
 }
 
-function SignInStep({owner, provider, onClose}: {owner: string; provider: OAuthProvider; onClose: () => void}) {
+function SignInStep({owner, provider, onBack, onClose}: {owner: string; provider: OAuthProvider; onBack: (() => void) | undefined; onClose: () => void}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const company = provider === 'gmail' ? 'Google' : 'Microsoft';
@@ -54,7 +57,7 @@ function SignInStep({owner, provider, onClose}: {owner: string; provider: OAuthP
     setBusy(false);
   }
 
-  return <Dialog open size="sm" title={'Connect ' + MAILBOX_NAME[provider]} busy={busy} onClose={onClose}
+  return <Dialog open size="sm" title={'Connect ' + MAILBOX_NAME[provider]} busy={busy} onBack={onBack} onClose={onClose}
     description={`You’ll sign in on ${company}’s page, then come back here.`}
     footer={<button type="button" className="button primary block" data-autofocus disabled={busy} onClick={() => void proceed()}>{busy ? 'Opening…' : 'Continue to ' + company}</button>}>
     <ul className="mail-promises">
@@ -74,8 +77,8 @@ const HELP: Record<PasswordProvider, string> = {
 const PORTS = [{value: '465', label: '465'}, {value: '587', label: '587'}] as const;
 type Problem = {field: 'address' | 'password' | 'host' | 'form'; text: string};
 
-function PasswordStep({owner, provider, initial, onClose, onConnected}: {
-  owner: string; provider: PasswordProvider; initial: string; onClose: () => void; onConnected: (box: Mailbox) => void;
+function PasswordStep({owner, provider, initial, onBack, onClose, onConnected}: {
+  owner: string; provider: PasswordProvider; initial: string; onBack: (() => void) | undefined; onClose: () => void; onConnected: (box: Mailbox) => void;
 }) {
   const id = useId();
   const [address, setAddress] = useState(initial);
@@ -111,7 +114,7 @@ function PasswordStep({owner, provider, initial, onClose, onConnected}: {
   const described = (field: Problem['field']) => problem?.field === field ? {'aria-invalid': true, 'aria-describedby': id + 'problem'} : {};
   const note = (field: Problem['field']) => problem?.field === field && <p id={id + 'problem'} role="alert" className="field-error">{problem.text}</p>;
 
-  return <Dialog open size="sm" title={other ? 'Connect another mailbox' : 'Connect ' + MAILBOX_NAME[provider]} busy={busy} onClose={onClose}
+  return <Dialog open size="sm" title={other ? 'Connect another mailbox' : 'Connect ' + MAILBOX_NAME[provider]} busy={busy} onBack={onBack} onClose={onClose}
     footer={<>
       {problem?.field === 'form' && <p role="alert" className="inline-error">{problem.text}</p>}
       <button type="submit" form={id} className="button primary block" disabled={busy}>{busy ? 'Checking…' : 'Connect'}</button></>}>

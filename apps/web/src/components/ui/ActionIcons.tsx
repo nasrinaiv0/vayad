@@ -1,8 +1,8 @@
 import type {ComponentType, ReactElement} from 'react';
 import {
-  Archive, ArchiveRestore, CalendarClock, ClipboardPaste, Clock, Crown, Download, FileSpreadsheet, FileText, FolderOpen,
+  Archive, ArchiveRestore, CalendarClock, ClipboardPaste, Clock, Download, FileSpreadsheet, FileText, FolderOpen,
   GitBranch, History, Layers, LayoutGrid, Lock, LockKeyhole, LogOut, Mail, Palette, Pencil, Plus, Printer,
-  Search, Send, Settings, Share2, Shield, ShieldCheck, Smartphone, Sparkles, Trash, User, UserPlus,
+  Search, Send, Settings, Share2, Shield, ShieldCheck, Smartphone, Trash, User, UserPlus,
   UserRound, Users, Wallet, Workflow,
 } from 'lucide-react';
 import type {LucideProps} from 'lucide-react';
@@ -40,10 +40,6 @@ const artwork = new Map<IconType, ReactElement>([
     <circle {...tint} cx="9" cy="7" r="4"/>
     <path {...tint} d="M2.2 18.7c0-3.2 3.1-5.2 6.8-5.2s6.8 2 6.8 5.2q0 2.2-3 2.2H5.2q-3 0-3-2.2Z"/>
     <path d="M18.8 6.7v6.4M15.6 9.9H22" strokeWidth="2"/>
-  </>],
-  [Crown, <>
-    <path {...tint} d="M5.1 16.8 2.4 6.9q-.4-1.7 1.1-.8l4.6 3.1 3-5.4q.9-1.5 1.8 0l3 5.4 4.6-3.1q1.5-.9 1.1.8l-2.7 9.9Z"/>
-    <path d="M6.2 20.5h11.6" strokeWidth="2"/>
   </>],
   [Download, <>
     <path d="M12 2.8v12m-4.8-4.6L12 15l4.8-4.8" strokeWidth="2"/>
@@ -99,10 +95,6 @@ const artwork = new Map<IconType, ReactElement>([
   [Wallet, <>
     <path {...tint} d="M3 8V7q0-2.1 2.8-2.8l8-1.7q3-.6 3 2.2v2M3 8q0-1.3 2-1.3h12q4 0 4 4v6q0 4-4 4H7q-4 0-4-4Z"/>
     <path d="M21 11.3h-4.1a2.4 2.4 0 0 0 0 4.8H21"/>
-  </>],
-  [Sparkles, <>
-    <path {...tint} d="M10.3 4.4q1.7 7.3 8.1 8.7-6.4 1.4-8.1 8.7-1.5-7.3-8.1-8.7 6.6-1.4 8.1-8.7Z"/>
-    <path d="M18.5 2.5v5.6m-2.8-2.8h5.6"/>
   </>],
   [Search, <>
     <circle cx="10.5" cy="10.5" r="7.6" {...tint}/>

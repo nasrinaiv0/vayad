@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -38,7 +39,7 @@ def test_market_review_and_policy_drafts_do_not_enable_regulated_actions() -> No
         response = client.get(f"/api/v1/settings/policies/{key}")
         assert response.status_code == 200
         policy = response.json()
-        assert policy["status"] == "published" and policy["version"] == "2026-12-24.1"
+        assert policy["status"] == "published" and policy["version"] == "2026-12-26.1"
         assert all(section["body"] for section in policy["sections"])
     assert client.get("/api/v1/settings/policies/unsupported").status_code == 422
 
@@ -73,8 +74,15 @@ def test_review_policies_disclose_actual_draft_and_provider_boundaries() -> None
     privacy = sections("privacy-policy")
     terms = sections("terms-of-service")
     retention = sections("retention")
-    assert "fixed, generic help topic" in privacy["Assistant and AI providers"]
-    assert "does not send your typed message" in privacy["Assistant and AI providers"]
+    ai = privacy["Assistant and AI providers"]
+    # What a chat sends, where it goes, what stays out and how to stop: a reader must find all four.
+    for fact in ("off until you allow them", "up to 12 messages", "today’s date", "OpenRouter", "What you type yourself",
+                 "does not add your name, email address, client list", "turn AI answers off at any time"):
+        assert fact in ai
+    assert "not a person" in ai and "not a person" in terms["Suggestions and AI"]
+    assert "You check it, choose the person and send it yourself" in terms["Messages in other apps"]
+    assert "does not send on these apps by itself" in privacy["Messages in other apps"]
+    assert "read on your device and is not sent to us" in privacy["Drafts, client records and profiles"]
     assert "Browser print" in privacy["PDF export and sharing"]
     assert "provisional" in privacy["Personal dashboard"]
     assert "no payment is collected" in terms["Plans and charges"]
@@ -88,6 +96,30 @@ def test_review_policies_disclose_actual_draft_and_provider_boundaries() -> None
     assert "does not issue official invoices" in terms["Drafts and calculations"]
     assert "[OWNER" not in str([privacy, terms, retention]) and "[LEGAL" not in str([privacy, terms, retention])
     assert "no promise of immediate backup erasure" in retention["Backups and signed-out devices"]
+
+
+def test_policies_keep_one_promise_on_time_and_name_where_to_complain() -> None:
+    """The privacy team counts 30 calendar days. A page that says anything else would break that promise."""
+    client = TestClient(app, base_url="http://localhost")
+
+    def text(document: str) -> str:
+        return "\n".join(row["body"] for row in client.get("/api/v1/settings/policies/" + document).json()["sections"])
+
+    published = json.loads((Path(__file__).resolve().parents[3] / "contracts/policies/documents.json").read_text("utf-8"))
+    everything = json.dumps(published, ensure_ascii=False)
+    assert "working days" not in everything
+    assert "within 30 days" in text("privacy-policy")
+    for document in ("delete-account", "support"):
+        assert "within 30 days" in json.dumps(published[document], ensure_ascii=False)
+    assert published["delete-account"]["version"] == published["privacy-policy"]["version"]
+    rights = next(row["body"] for row in published["privacy-policy"]["sections"] if row["heading"] == "Rights where you live")
+    places = [paragraph.split(":")[0] for paragraph in rights.split("\n\n") if ": " in paragraph]
+    assert places == [
+        "Philippines", "European Union, EEA and Switzerland", "United Kingdom", "California", "Other US states", "Brazil",
+        "Canada", "Australia and New Zealand", "Singapore", "Everywhere else",
+    ]
+    for promise in ("certified", "guarantee compliance", "fully compliant"):
+        assert promise not in everything.lower()
 
 
 def test_revision_is_validated_and_not_taken_from_request() -> None:
@@ -107,7 +139,7 @@ def test_public_operator_and_privacy_channels_are_present_in_every_policy() -> N
     client = TestClient(app, base_url="http://localhost")
     for document in ("terms-of-service", "privacy-policy", "retention"):
         notice = client.get(f"/api/v1/settings/policies/{document}").json()
-        assert notice["version"] == "2026-12-24.1" and notice["status"] == "published"
+        assert notice["version"] == "2026-12-26.1" and notice["status"] == "published"
         text = "\n".join(section["body"] for section in notice["sections"])
         for contact in ("NasrinAI", "support@nasrinai.com", "Nasrin Abubakar", "dpo@nasrinai.com"):
             assert contact in text

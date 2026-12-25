@@ -48,7 +48,7 @@ test('verified authenticators protect sign-in and can be managed in Settings', a
 
   await page.goto('/#settings/mfa');
   await signIn();
-  await expect(page.getByText('New enrollments are unavailable', {exact: false})).toBeVisible();
+  await expect(page.getByText('Two-factor setup isn’t available right now.', {exact: false})).toBeVisible();
   policyReady = true;
   await page.reload();
   await page.getByRole('button', {name: 'Add authenticator'}).click();

@@ -64,13 +64,17 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await page.goto('/#invoices');
   await expect(page.getByRole('heading',{name:'Invoices',exact:true})).toBeVisible();
   await expect(page.getByRole('radio',{name:'Archived'})).toHaveCount(0);
-  for(const target of ['automation','help','settings/automation','settings/ai','settings/sync','settings/business','settings/recurring','settings/automation-history','settings/report','settings/status','settings/branding','settings/connected','settings/backup']){
+  for(const target of ['automation','settings/automation','settings/ai','settings/sync','settings/business','settings/recurring','settings/automation-history','settings/methods','settings/terms-policies','settings/branding','settings/connected','settings/backup']){
     await page.goto('/#'+target);
     const compare=page.getByRole('button',{name:'Compare plans',exact:true});
     await expect(compare).toBeVisible();
     await expect(compare.locator('svg')).toHaveCount(0);
     await expect(page.locator('.studio,.flow-path,.ob-form,.account-actions')).toHaveCount(0);
   }
+  // Help answers everyone, whatever the plan.
+  await page.goto('/#help');
+  await expect(page.getByRole('heading',{name:/Help/}).first()).toBeVisible();
+  await expect(page.getByRole('button',{name:'Compare plans',exact:true})).toHaveCount(0);
   await page.goto('/#clients');
   await page.getByRole('button',{name:'Add client'}).first().click();
   await page.getByLabel('Client name').fill('Local contact');
@@ -435,21 +439,26 @@ test('the old support shortcut opens sign-in, and public help links only to a pr
   await page.goto('/#local/settings/contact');
   await expect(page.getByLabel('Email address')).toBeEditable();
   await page.goto('/support');
+  await page.locator('summary', {hasText: 'How do I use a template?'}).click();
   await page.getByRole('link', {name:'Browse templates'}).click();
   await expect(page).toHaveURL(/#templates$/);
   await expect(page.locator('.app-header,.bill-to')).toHaveCount(0);
   expect(requests).toEqual([]);
 });
 
-test('Free accounts can reach public support without enabling subscription tools', async ({page}) => {
+// Owner request, 25 December 2026: help, a report and the service status are open to Free accounts.
+test('Free accounts can read help, report a problem and see the service status', async ({page}) => {
   const {login, requests} = await prepare(page);
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#settings/contact');
   await expect(page.getByRole('heading', {name:'Contact support', exact:true})).toBeFocused();
   await expect(page.getByRole('link', {name:'support@nasrinai.com'})).toHaveAttribute('href', 'mailto:support@nasrinai.com');
-  await expect(page.getByRole('link', {name:'Open Help Center'})).toHaveAttribute('href', '/support');
-  await expect(page.locator('#sec-title-report, #sec-title-status')).toHaveCount(0);
+  await expect(page.getByRole('link', {name:'Email this report'})).toHaveAttribute('href', /^mailto:support@nasrinai\.com\?subject=/);
+  await expect(page.getByRole('region', {name:'Service status'})).toContainText('Working');
+  await page.getByRole('button', {name:'Open Help Center'}).click();
+  await expect(page.getByRole('heading', {level:1, name:'Help Center'})).toBeVisible();
+  await expect(page.getByText('Where do I start?')).toBeVisible();
   await expect(page.getByRole('button', {name:'Compare plans'})).toHaveCount(0);
   expect(requests).toEqual([]);
 });
@@ -461,7 +470,7 @@ test('Free grouped Settings keep cloud, provider and backup tools gated', async 
   for (const id of ['data', 'invoice-defaults', 'help-about']) {
     await page.goto('/#settings/' + id);
     await expect(page.locator('.panel-body')).toBeVisible();
-    await expect(page.locator('#sec-title-backup, #sec-title-sync, #sec-title-report, #sec-title-status, #sec-title-branding, #sec-title-methods')).toHaveCount(0);
+    await expect(page.locator('#sec-title-backup, #sec-title-sync, #sec-title-branding')).toHaveCount(0);
   }
   await page.goto('/#settings/theme');
   await expect(page.getByRole('switch', {name:'Local weather'})).toBeVisible();
@@ -475,7 +484,7 @@ test('personal settings do not offer switches limited to the demo dashboard',asy
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#settings/notifications');
-  await expect(page.getByText('Push alerts are unavailable.')).toBeVisible();
+  await expect(page.getByText('Email and push alerts aren’t available yet.', {exact: false})).toBeVisible();
   await expect(page.getByRole('switch')).toHaveCount(0);
   await page.goto('/#settings/invoice-defaults');
   await expect(page.getByRole('heading',{name:'Invoice defaults'})).toBeVisible();
@@ -509,6 +518,7 @@ test('a signed-in reader opening the public templates link stays in their own wo
   await page.getByText('Skip for now').click();
   await expect(page.getByRole('navigation',{name:'Primary'})).toBeVisible();
   await page.goto('/support');
+  await page.locator('summary', {hasText: 'How do I use a template?'}).click();
   await page.getByRole('link',{name:'Browse templates'}).click();
   await expect(page).toHaveURL(/#templates$/);
   await expect(page.getByRole('heading',{name:'Templates',exact:true}).first()).toBeVisible();
@@ -562,7 +572,7 @@ test('a cleared account session cannot download a stale draft backup',async({pag
   page.on('download',d=>downloaded.push(d.suggestedFilename()));
   await page.context().clearCookies();
   await backup.click();
-  await expect(page.getByText('Could not save this draft. Check your session and destination.')).toBeVisible({timeout:3500});
+  await expect(page.getByText('The draft wasn’t saved. Check that you are signed in, then try again.')).toBeVisible({timeout:3500});
   expect(downloaded).toHaveLength(0);
 });
 
@@ -704,4 +714,25 @@ test('a Free account can delete a client saved on this device',async({page})=>{
   await page.reload();
   await expect(page.getByRole('button',{name:'Client to keep'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Client to delete'})).toHaveCount(0);
+});
+
+test('after Premium ends, a draft with payment methods still downloads, without them', async ({page}) => {
+  const {login} = await prepare(page);
+  const key = 'vayad.draft.' + identity(1);
+  await page.evaluate(k => localStorage.setItem(k, JSON.stringify({
+    currency: 'PHP', clientName: 'Previous client', issueDate: '2026-12-01', termsDays: 30, notes: '',
+    lines: [{description: 'Editing', quantity: '2', unit_price: '30.00'}],
+    snapshot: {payment_methods: [{name: 'GCash', details: 'Luna Studio\n0917 555 0142', code: null}], presentation: {sender_label: 'Sender', tagline: ''}},
+  })), key);
+  await page.route('**/templates/*/draft.pdf*', r => r.fulfill({contentType: 'application/pdf', body: '%PDF-1.4\ncontent\n%%EOF'}));
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.bill-to')).toContainText('Previous client');
+  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  const pdf = page.waitForRequest('**/templates/*/draft.pdf*');
+  await page.getByRole('dialog', {name: 'Review draft'}).getByRole('button', {name: 'Download draft PDF'}).click();
+  // The service refuses a draft with payment methods from an account without Premium.
+  expect((await pdf).postDataJSON().payment_methods ?? null).toBeNull();
+  expect(await page.evaluate(k => localStorage.getItem(k), key)).toContain('GCash');
 });

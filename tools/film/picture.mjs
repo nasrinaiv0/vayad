@@ -1,6 +1,7 @@
 // Draws the introduction's picture for the iPhone app, which plays it behind its own words and controls:
 //   npm run dev -- --port 4180        (the website without demo data)
 //   PW_CHROMIUM_PATH=… node tools/film/picture.mjs http://localhost:4180/ SOUND.wav OUT.mp4 [workers]
+// When only the sound changes, put it beside the finished picture with ffmpeg's `-c:v copy` instead.
 // Every frame is the website's own stage, held at one moment, so both apps show the same film. The picture is wider and
 // higher than the stage, because what flies past leaves it: 72 by 84 of the stage's units, with the stage in the middle.
 import {fork, spawnSync} from 'node:child_process';
@@ -57,7 +58,7 @@ await Promise.all(Array.from({length: parts}, (_, part) => new Promise((done, fa
 })));
 // A frame that is complete every half second lets the app jump. The colours are marked as what they are, so black stays black.
 const {status} = spawnSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', join(folder, '%05d.jpg'), '-i', sound,
-  '-vf', 'scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p', '-c:v', 'libx265', '-preset', 'medium', '-crf', '23', '-tag:v', 'hvc1',
+  '-vf', 'scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int+full_chroma_inp,format=yuv420p', '-c:v', 'libx265', '-preset', 'medium', '-crf', '23', '-tag:v', 'hvc1',
   '-x265-params', 'log-level=error:keyint=30:min-keyint=30:colorprim=bt709:transfer=iec61966-2-1:colormatrix=bt709:range=limited',
   '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-colorspace', 'bt709', '-color_range', 'tv',
   '-c:a', 'aac', '-b:a', '128k', '-t', String(LENGTH), '-map_metadata', '-1', '-movflags', '+faststart', out], {stdio: 'inherit'});

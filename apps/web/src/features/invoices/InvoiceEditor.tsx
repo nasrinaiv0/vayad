@@ -84,9 +84,10 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const {state: profileState} = useProfile();
   const profile = personalBranding && profileState.status === 'ready' ? profileState.profile : null;
   const {template,locked} = catalogTemplateFor(draft,paid);
-  const baseFields = draft.snapshot ?? startingFields({profile, sellerName, premium, logo: personalBranding ? profile?.logo || draftLogo || null : null});
+  const kept = draft.snapshot ?? startingFields({profile, sellerName, premium, logo: personalBranding ? profile?.logo || draftLogo || null : null});
   // Apply the current plan to this review and download. Keep the original
   // snapshot intact so a later upgrade can recover its design.
+  const baseFields: SnapshotFields = !premium && kept.payment_methods ? {...kept, payment_methods: null} : kept;
   const presentation = baseFields.presentation;
   const sourceFields: SnapshotFields = presentation && (locked || (!premium && presentation.design))
     ? {...baseFields, presentation: {...presentation, design: null, background: null, catalog_template: null}} : baseFields;

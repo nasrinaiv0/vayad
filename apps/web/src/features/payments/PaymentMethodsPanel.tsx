@@ -49,6 +49,6 @@ function Locked({onOpen}: {onOpen: (route: Route) => void}) {
     <p className="payment-locked-title"><Icon as={LockKeyhole} size={18}/><strong>QR codes and more ways to pay</strong></p>
     <p>With Premium, an invoice can show up to {MAX_METHODS} payment methods, each with its own QR code. On Free, you can write how to pay you in the notes.</p>
     <p>Had Premium before? The methods you saved come back with it.</p>
-    <button type="button" className="button secondary" onClick={() => onOpen({view: 'premium'})}>See plans</button>
+    <button type="button" className="button secondary" onClick={() => onOpen({view: 'premium'})}>Compare plans</button>
   </section>;
 }

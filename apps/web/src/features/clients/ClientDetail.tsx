@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {BadgeCheck, CircleDot, FileText, Mail, Plus, ShieldQuestionMark, Wallet} from 'lucide-react';
+import {CircleCheck, CircleDot, FileText, Mail, Plus, ShieldQuestionMark, Wallet} from 'lucide-react';
 import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, Segmented, StatusChip, type IconType} from '../../components/ui/primitives';
 import {formatDate, formatInstant, formatMinor, activityText} from '../../lib/format';
 import {useLargeTitle} from '../../lib/pageTitle';
@@ -19,7 +19,7 @@ function activityIcon(kind: string): IconType {
   if (kind.startsWith('email')) return Mail;
   if (kind.endsWith('unverified') || kind.includes('proof')) return ShieldQuestionMark;
   if (kind.startsWith('automation')) return CircleDot;
-  return BadgeCheck;
+  return CircleCheck;
 }
 
 type ClientActions = {onOpen: (route: Route) => void; onInvoiceClient: (name: string) => void};

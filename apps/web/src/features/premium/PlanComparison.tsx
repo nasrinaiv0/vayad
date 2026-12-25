@@ -10,7 +10,7 @@ const ROWS: readonly (readonly [string, string, string])[] = [
   ['Aries AI', '—', 'Included'],
   ['Business profile', '—', 'Included'],
   ['Invoice archive', '—', 'Included'],
-  ['Support', 'Email', 'Email & in-app'],
+  ['Help', 'Guides & email', 'Guides & email'],
 ];
 
 export function PlanComparison({period}: {period: string}) {

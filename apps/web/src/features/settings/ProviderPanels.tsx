@@ -1,12 +1,11 @@
 import {Suspense, lazy, useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {Badge} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {getJson, hasFields, isArrayOf, isObject} from '../../lib/api';
 import type {Route} from '../../lib/router';
 import {isCapabilities} from '../../lib/workspace';
 import type {components} from '../../schema';
-import {Block, Info} from './SettingsParts';
+import {Info} from './SettingsParts';
 
 const MailProviderList = lazy(() => import('../mail/MailProviderList').then(m => ({default: m.MailProviderList})));
 const MyMailboxes = lazy(() => import('../mailboxes/MyMailboxes').then(m => ({default: m.MyMailboxes})));
@@ -67,15 +66,7 @@ export function Connected({user, onOpen, onSignIn}: {user: User | null; onOpen: 
       <h2 id="connected-business">Business reminders</h2>
       <Suspense fallback={<PanelSkeleton label="Loading business email" rows={2}/>}><MailProviderList owner={user?.id ?? null} available={available} onOpen={onOpen}/></Suspense>
     </section>}
-    <Block anchor="methods" title="Payment methods">
-      {state.data ? <>
-        <ul className="card grouped">{providers.filter(provider => provider.kind === 'payment').map(provider => <li key={provider.id} className="grouped-row">
-          <span className="grouped-label">{PROVIDERS[provider.id]}</span>
-          <Badge>Unavailable</Badge>
-        </li>)}</ul>
-        <p className="fine-print">Vayad doesn’t collect payments. Keep card and bank credentials out of invoices.</p>
-      </> : <PanelSkeleton label="Checking payment availability" rows={2}/>}
-    </Block>
+    {state.data && !state.data.capabilities.payments_live && <p className="fine-print">Vayad doesn’t collect payments. Clients pay you directly, the way your invoice says.</p>}
   </div>;
 }
 
@@ -88,22 +79,23 @@ export function EmailProvider({provider, user, onSignIn, onOpen}: {provider: 'gm
     <MailProviderPage provider={provider} owner={user?.id ?? null} available={available} onSignIn={onSignIn} onOpen={onOpen}/></Suspense>;
 }
 
-
 export function ServiceStatus() {
   const {state, retry} = useSettingsStatus();
   if (state.failed) return <StatusUnavailable retry={retry}/>;
   if (!state.data) return <PanelSkeleton label="Checking service status" rows={3}/>;
-  const {capabilities, automation_mode: automation} = state.data;
+  const {capabilities, ai_setup: ai, automation_mode: automation} = state.data;
+  const email = capabilities.email_live || capabilities.invoice_email_configured || capabilities.mailboxes_configured;
   return <div className="panel-stack"><Info rows={[
-    ['Vayad service', capabilities.mode === 'draft-only' ? 'Operational · draft-only' : 'Operational'],
-    ['Invoice issuance', capabilities.issuance ? 'Enabled' : 'Off'],
-    ['Email sending', capabilities.email_live || capabilities.invoice_email_configured || capabilities.mailboxes_configured ? 'Enabled' : 'Off'],
-    ['Payments', capabilities.payments_live ? 'Enabled' : 'Off'],
-    ['Automation', automation === 'preview-only' ? 'Preview and dry run' : automation],
-  ]}/><button type="button" className="button secondary" onClick={retry}>Check again</button></div>;
+    ['Vayad service', 'Working'],
+    ['Aries AI', ai.help ? 'On' : 'Off'],
+    ['Email to clients', email ? 'On' : 'Off'],
+    ['Automation', automation === 'preview-only' ? 'Preview only' : automation],
+    ['Payments', capabilities.payments_live ? 'On' : 'Off'],
+    ['Official invoices', capabilities.issuance ? 'On' : 'Off'],
+  ]}/><div><button type="button" className="button secondary" onClick={retry}>Check again</button></div></div>;
 }
 
 export function StatusUnavailable({retry}: {retry: () => void}) {
-  return <div className="card panel-card"><p role="alert">Vayad could not verify service availability.</p>
+  return <div className="card panel-card"><p role="alert">Vayad couldn’t check its services. Your work is safe.</p>
     <div><button type="button" className="button secondary" onClick={retry}>Try again</button></div></div>;
 }

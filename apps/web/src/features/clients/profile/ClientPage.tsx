@@ -48,7 +48,7 @@ export function ClientPage({owner, id, onOpen, onInvoiceClient}: {
       <ClientDesignRow owner={owner} client={contact} design={profile.design} onSaved={reload}/>
       <ClientRecords owner={owner} profile={profile} onChange={show}/>
     </> : <div className="card"><EmptyState level={2} small title={paid ? 'History isn’t available yet' : 'See what they paid and owe'}
-        action={paid ? undefined : <button type="button" className="button secondary" onClick={() => onOpen({view: 'premium'})}>See plans</button>}>
+        action={paid ? undefined : <button type="button" className="button secondary" onClick={() => onOpen({view: 'premium'})}>Compare plans</button>}>
         {paid ? 'Payments and activity appear here once complete draft storage is on.' : 'Premium keeps each client’s estimates, payments and own invoice design.'}</EmptyState></div>}
     {settings && <ContactDialog owner={owner} paid={paid} contact={contact} onClose={() => setSettings(false)}
       onSaved={() => { setSettings(false); reload(); toast('Client saved', 'success'); }}

@@ -61,7 +61,7 @@ test('only preset questions with consent can reach the model, never a draft', as
   await expect(dialog.getByText(/can’t answer that offline/)).toBeVisible();
   await page.keyboard.press('Escape');
   await page.goto('/#settings/ai');
-  const choice=page.getByRole('switch',{name:'Allow generic AI help'});
+  const choice=page.getByRole('switch',{name:'AI answers in chat'});
   await expect(choice).toBeChecked();
   await choice.click();
   await page.goto('/#home');

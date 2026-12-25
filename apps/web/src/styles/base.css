@@ -18,6 +18,7 @@ body {
 #root:has(> main.full-screen .settings) > .offline {
   position: fixed; z-index: 40; inset-inline: 0; margin-inline: auto; width: max-content; max-width: calc(100% - 24px);
   bottom: calc(12px + env(safe-area-inset-bottom)); pointer-events: none;
+  background: color-mix(in srgb, var(--warning) 14%, var(--surface));
 }
 #root > .toasts { grid-row: 3; }
 #root > .signin-celebration { grid-row: 4; }

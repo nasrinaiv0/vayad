@@ -1,5 +1,5 @@
 import {useMemo, useRef, useState, type ReactNode} from 'react';
-import {ClipboardPaste, Download, FileSpreadsheet, Plus, Sparkles} from 'lucide-react';
+import {ClipboardPaste, Download, FileSearch, FileSpreadsheet, Plus} from 'lucide-react';
 import {Dialog} from '../../../components/ui/Dialog';
 import {FoxChase} from '../../../components/ui/FoxChase';
 import {Icon, SwitchRow} from '../../../components/ui/primitives';
@@ -151,7 +151,7 @@ function Review({stage, currency, room, back, onClose, onImport, current, replac
         {count ? `Add ${count} ${count === 1 ? 'item' : 'items'}` : 'Nothing to add'}</button></div>}>
     <div className="form-stack">
       {paid && whole.lines.length > 0 && <button type="button" className="nasrin-card" onClick={() => setAnalyzing(true)}>
-        <span className="nasrin-icon"><Icon as={Sparkles} size={18}/></span>
+        <span className="nasrin-icon"><Icon as={FileSearch} size={18}/></span>
         <span className="nasrin-text"><strong>Analyze with NasrinAI</strong>
           <small>Find the client, currency and dates, check the totals and draft the whole invoice.</small></span>
       </button>}

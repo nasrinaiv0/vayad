@@ -174,6 +174,7 @@ for(const offline of [false,true]) {
 
 test('the public support link and the old template bookmark allow previews only',async({page})=>{
   await page.goto('/support');
+  await page.locator('summary', {hasText: 'How do I use a template?'}).click();
   await page.getByRole('link',{name:'Browse templates'}).click();
   await expect(page).toHaveURL(/#templates$/);
   for(const hash of ['#templates','#local/templates']){

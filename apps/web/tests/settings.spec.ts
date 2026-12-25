@@ -1,5 +1,7 @@
 import {completeEmailSignIn} from './helpers';
 import {test, expect} from '@playwright/test';
+import documents from '../../../contracts/policies/documents.json' with {type: 'json'};
+import {updatedOn} from '../src/components/ui/readingText';
 
 test('Philippines and policy panels distinguish review from approved availability', async ({page}) => {
   await page.goto('/#settings/region');
@@ -10,10 +12,11 @@ test('Philippines and policy panels distinguish review from approved availabilit
     {id: 'terms-of-service', heading: 'Governing law and limits'},
     {id: 'privacy-policy', heading: 'Download and privacy requests'},
     {id: 'retention', heading: 'Retention and deletion decisions'},
-  ]) {
+  ] as const) {
+    const {version} = documents[id];
     await page.goto('/#settings/' + id);
-    await expect(page.getByText('Updated 23 December 2026', {exact: true})).toBeVisible();
-    await expect(page.getByText('Version 2026-12-24.1')).toBeVisible();
+    await expect(page.getByText(updatedOn(version), {exact: true})).toBeVisible();
+    await expect(page.getByText('Version ' + version)).toBeVisible();
     await expect(page.getByRole('heading', {name: heading, exact: true})).toBeVisible();
   }
 });
@@ -110,16 +113,18 @@ test('service and connection settings distinguish unavailable providers from a f
     else await route.continue();
   });
   await page.goto('/#settings/connected');
-  await expect(page.getByRole('alert')).toHaveText('Vayad could not verify service availability.');
+  await expect(page.getByRole('alert')).toHaveText('Vayad couldn’t check its services. Your work is safe.');
   await expect(page.getByText('Gmail', {exact: true})).toHaveCount(0);
   fail = false;
   await page.getByRole('button', {name: 'Try again'}).click();
-  // Signed out, email explains what signing in unlocks; payment providers are unavailable.
+  // Signed out, email explains what signing in unlocks. Payment collection is off.
   await expect(page.getByRole('region', {name: 'Email'}).getByRole('button', {name: /Gmail.*Not set up yet/})).toBeVisible();
-  await expect(page.getByRole('listitem').filter({hasText: 'PayMongo'})).toContainText('Unavailable');
+  await expect(page.getByText('Vayad doesn’t collect payments.', {exact: false})).toBeVisible();
   await page.goto('/#settings/status');
-  await expect(page.getByText('Operational · draft-only')).toBeVisible();
-  await expect(page.getByText('Preview and dry run')).toBeVisible();
+  const status = page.getByRole('region', {name: 'Service status'});
+  for (const [name, state] of [['Vayad service', 'Working'], ['Automation', 'Preview only'], ['Payments', 'Off'], ['Official invoices', 'Off']] as const) {
+    await expect(status.locator('dl > div').filter({hasText: name})).toHaveText(name + state);
+  }
 });
 
 test('invoice history preferences control the history and survive reload', async ({page}) => {

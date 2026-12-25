@@ -65,7 +65,7 @@ export function SearchDialog({owner, savedDrafts, onClose, data, onOpen, onOpenD
   const match = (...values: string[]) => !term || values.some(v => v.toLocaleLowerCase().includes(term));
   const actions: Result[] = [
     ...(dirty ? [{key: 'a-resume', group: 'Actions', label: 'Continue your draft', detail: 'Resume editing', icon: FilePen, opens: {view: 'invoice-editor'} as const}] : []),
-    ...ACTIONS.filter(a => paid || !['a-reminders', 'a-help'].includes(a.key)), ...(data ? BALANCES : []),
+    ...ACTIONS.filter(a => paid || a.key !== 'a-reminders'), ...(data ? BALANCES : []),
   ];
   const own: Result[] = state.status !== 'ready' ? [] : [
     ...state.clients.map((c): Result => ({key: 'c-' + c.id, group: 'Clients', label: c.name, detail: c.email || 'No email', icon: Users, person: true, opens: {view: 'client', id: c.id}})),

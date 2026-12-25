@@ -1,5 +1,6 @@
 import {test, expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import {updatedOn} from '../src/components/ui/readingText';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:320,height:568}});
 
@@ -16,12 +17,19 @@ test('public policies, deletion and support work without script, provider, login
     await expect(page.locator('main')).toContainText('NasrinAI');
     await expect(page.locator('a[href="mailto:support@nasrinai.com"]').first()).toBeVisible();
     await expect(page.locator('script')).toHaveCount(0);
-    if(path!=='support') {
-      const mark=page.locator('.reader-brand svg');
-      await expect(mark).toBeVisible();
-      await expect(mark).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-      await expect(mark.locator('rect')).toHaveCount(0);
-      await expect(mark.locator('path').first()).toHaveCSS('fill', 'rgb(209, 185, 57)');
+    const mark=page.locator('.reader-brand svg');
+    await expect(mark).toBeVisible();
+    await expect(mark).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(mark.locator('rect')).toHaveCount(0);
+    await expect(mark.locator('path').first()).toHaveCSS('fill', 'rgb(209, 185, 57)');
+    // One flat surface in light and dark, like the app: no drawn sky behind the words.
+    await expect(page.locator('body')).toHaveCSS('background-image','none');
+    if(path==='support') {
+      const answer=page.locator('details').filter({hasText:'How do I use a template?'});
+      await expect(answer.getByRole('link',{name:'Browse templates'})).toBeHidden();
+      await answer.locator('summary').click();
+      await expect(answer.getByRole('link',{name:'Browse templates'})).toHaveAttribute('href','/#templates');
+      expect(await page.getByRole('heading',{level:2}).allTextContents()).toEqual(['Start','Invoices','Payments','Templates','Automation','Aries','Account & privacy']);
     }
     if(path==='delete-account'){
       await expect(page.locator('a[href="/#settings/delete"]')).toBeVisible();
@@ -44,7 +52,7 @@ test('the public notice matches the API version and all five pages support keybo
     if(id) {
       const document=await (await request.get('/api/v1/settings/policies/'+id)).json();
       await expect(page.locator('main')).toContainText(document.version);
-      await expect(page.locator('main')).toContainText('Updated 23 December 2026');
+      await expect(page.locator('main')).toContainText(updatedOn(document.version));
       for(const part of document.sections)await expect(page.locator('main')).toContainText(part.body);
     }
     await page.addStyleTag({content:'html {font-size:150%!important}'});

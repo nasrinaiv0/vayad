@@ -75,7 +75,7 @@ test('date format changes every rendered date and survives reload', async ({page
 
 test('notification switches control the bell and Home, and unavailable channels are not switchable', async ({page}) => {
   await page.goto('/#settings/notifications');
-  await expect(page.getByText('Push alerts are unavailable.')).toBeVisible();
+  await expect(page.getByRole('listitem').filter({hasText: 'Push notifications'})).toContainText('Not available yet');
   await expect(page.getByRole('switch', {name: 'Push notifications'})).toHaveCount(0);
   const overdue = page.getByRole('switch', {name: 'Overdue'});
   await expect(overdue).toHaveAttribute('aria-checked', 'true');

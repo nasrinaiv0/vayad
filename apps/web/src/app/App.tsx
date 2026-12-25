@@ -311,7 +311,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   useSignInRedirectNotice();
   if (starting) return <Boot/>;
   if (playing) return <Intro onDone={done}/>;
-  const fullScreen = publicPage || (route.view === 'help' && paid) || route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
+  const fullScreen = publicPage || route.view === 'help' || route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
 
   const parent = innerParent(route);
 
@@ -338,7 +338,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       : <Clients onInvoiceClient={name => invoiceClient({name})} demoActive={false} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
     case 'settings': view = <Settings recurringSourceId={recurringSourceId} allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}
       exitTo={TAB_ROUTE[tab]} onSignIn={() => setAccount('signin')}/>; break;
-    case 'help': view = !paid ? locked('Support') : <Help onOpen={open}/>; break;
+    case 'help': view = <Help onOpen={open}/>; break;
     case 'welcome': view = <FilmGate active={newcomer}>{!paid ? <DeviceSetup onClose={()=>goBack(beforeWelcome.current)}
       onStart={()=>navigate({view:'invoice-editor'},{replace:true})}/> : <Onboarding user={user} onDone={() => goBack(beforeWelcome.current)}/>}</FilmGate>; break;
     case 'premium': view = <Premium onClose={() => goBack(beforePremium.current)} onOpen={open}/>; break;
