@@ -13,6 +13,13 @@
 - The Android run stopped because its keys were not saved yet.
 - *Not checked.* A successful signing and upload with Apple, and a bundle signed with the owner's key.
 
+**25 December 2026 — release of #57 and #53, approved by the owner.** No database update for either.
+
+- *#57, app build fixes.* Merged as `3d9162d`, live as `dpl_7RA42avpLnBoUQWAPsAbyW2zmuAz`. The first iPad check failed because the simulator needed over four minutes to start the app. The one repeat passed.
+- *#53, iPhone widgets, Siri and bell.* Merged as `5575b7d`, live as `dpl_D3BU7TcAgxPyxz6hLZ8u1nwRVo65`. The merge gave exactly the files that passed every check at `34e2374`. The live site serves policy version `2026-12-24.1`, which a lawyer still has to check. The deployment to go back to is `dpl_7RA42avpLnBoUQWAPsAbyW2zmuAz`.
+- *Android.* The owner's upload key works. The first signed bundle is `Vayad-android-103.aab`. Nobody has uploaded it to Google Play or installed it yet.
+- *iPhone.* App Store Connect accepted the key, but Apple refused a new certificate: `You already have a current Distribution certificate or a pending certificate request`. Nothing was uploaded. The owner either lets Apple sign, without `APPLE_CERTIFICATE_KEY`, or revokes an old certificate that no app needs.
+
 **25 December 2026 — release of #56, approved by the owner.** The app builds. Merged as `09e9f37`, live as `dpl_9pHDBVDEGhC9QXRTsggT2oSX1CUA`, no database update. The live health and capability answers named that commit. The deployment to go back to is `dpl_2c1VtGbAuhhvpzX4siE7NbeyANAn` (#55).
 
 **24 December 2026 — owner decision.** A merge to `main` now goes live by itself: `vercel.json` deploys `main` to production and no other branch. Apply a pull request's database updates to the live database before merging it. Steps: [how a merge goes live](controlled-release.md#how-a-merge-goes-live).
