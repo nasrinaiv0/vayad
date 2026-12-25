@@ -1,37 +1,36 @@
-import {memo, type CSSProperties, type Ref} from 'react';
-import {BrandMark} from '../components/ui/BrandMark';
+import {memo, type Ref} from 'react';
 import {EdgeBlur} from '../components/ui/EdgeBlur';
 import {Glide} from '../components/ui/Glide';
 import {BackButton, PassedTitle} from '../components/ui/PageBar';
 import {BellSoft, SearchSoft, SettingsSoft} from '../components/ui/SoftIcons';
-import {avatarHue, initials} from '../lib/format';
+import {AccountFace, Welcome} from './Greeter';
 
 export interface Identity {
   title: string;
   subtitle: string;
+  /** What to call the person or the business in the greeting. Empty when Vayad doesn't know a name. */
+  name: string;
   brand: boolean;
   synced: boolean;
 }
 
-/** The bar of a main page: the account, the page's title once it has scrolled away, and the three global tools. */
-export const Header = memo(function Header({title, subtitle, brand, synced, news, onAccount, onSearch, onNotifications, onSettings, measure}: Identity & {
+/** The bar of a main page: the account with a greeting, the page's title once it has scrolled away, and the three global tools. */
+export const Header = memo(function Header({title, subtitle, name, brand, synced, news, today, onAccount, onSearch, onNotifications, onSettings, measure}: Identity & {
   onAccount: () => void;
   /** Pages scroll beneath the header, so the app reserves its live height. */
   measure: Ref<HTMLElement>;
   /** Notifications that this account hasn't seen on this device. */
   news: number;
+  /** What matters today, in a few words. Empty while Vayad doesn't know. */
+  today: string;
   onSearch: () => void; onNotifications: () => void; onSettings: () => void;
 }) {
-  const label = title.includes('@') || title.length > 20 ? 'Vayad' : title;
   return <header className="app-header" ref={measure}>
     <EdgeBlur/>
     <button type="button" className="profile" onClick={onAccount} aria-haspopup="dialog"
       aria-label={`${title}, ${subtitle}. Switch account`}>
-      <span className={brand ? 'profile-avatar brand' : 'profile-avatar'} aria-hidden="true" style={{'--hue': avatarHue(title)} as CSSProperties}>
-        {brand ? <BrandMark size={34}/> : <span>{initials(title)}</span>}
-        {synced && <span className="profile-dot"/>}
-      </span>
-      <span className="profile-label"><strong>{label}</strong><small>{subtitle}</small></span>
+      <AccountFace brand={brand} synced={synced}/>
+      <Welcome name={name} subtitle={subtitle} today={today}/>
     </button>
     <PassedTitle/>
     <div className="header-actions">

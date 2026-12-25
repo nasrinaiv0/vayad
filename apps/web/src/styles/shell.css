@@ -43,7 +43,8 @@
 .profile-avatar svg { transition: transform .32s var(--ease-spring); }
 .profile:hover svg { transform: translate(2px,-2px) rotate(5deg); }
 .profile-dot { position: absolute; inset-inline-end: 1px; bottom: 1px; width: 11px; height: 11px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 2.5px var(--surface); }
-.profile-label { display: grid; line-height: 1.24; overflow-wrap: anywhere; }
+.profile-label { display: grid; min-width: 0; line-height: 1.24; transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
+.profile-label > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile-label strong { font-size: 1.08rem; font-weight: 725; letter-spacing: -.026em; }
 .profile-label small { color: var(--muted); font-size: .81rem; }
 /* Search, Notifications and Settings share one capsule on every screen (owner's reference, 24 December). */
@@ -58,11 +59,17 @@
 }
 .header-bell[data-news='true']::after { transform: none; }
 @media (max-width: 639px) {
-  .app-header .profile-label { display: none; }
-  /* The capsule reaches past the middle of a phone, so the title takes the middle of what is left. */
-  .app-header:not(.inner) { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .profile { gap: 6px; }
+  /* The capsule reaches past the middle of a phone. So the greeting and the page's title share the room beside the
+     account, and the title takes the greeting's place once the page has scrolled past it. */
+  .app-header:not(.inner) { grid-template-columns: minmax(0, 1fr) auto; }
+  .app-header:not(.inner) > :is(.profile, .passed-title) { grid-area: 1 / 1; }
+  .app-header:not(.inner) > .passed-title { margin-inline-start: 52px; pointer-events: none; }
+  .app-header:has(> .passed-title[data-shown='true']) .profile-label { opacity: 0; transform: translateY(-6px); }
+  .profile { gap: 9px; max-width: 100%; }
+  .profile-label strong { font-size: 1.0625rem; }
 }
+
+@media (max-width: 359px) { .header-actions .icon-button { width: 44px; } }
 
 .icon-button {
   display: inline-grid; place-items: center; min-width: var(--control); min-height: var(--control);

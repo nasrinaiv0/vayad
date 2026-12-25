@@ -5,6 +5,7 @@ import {WifiOff} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
 import {EdgeBlur} from '../components/ui/EdgeBlur';
 import {useGlassScene} from '../components/ui/glass';
+import {firstName} from '../lib/greeting';
 import {haptic} from '../lib/motion';
 import {useProfile} from '../lib/profile';
 import {useToast} from '../components/ui/Toast';
@@ -274,9 +275,9 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   const profileName = typeof user?.user_metadata.display_name === 'string' ? user.user_metadata.display_name.trim() : '';
   const identity: Identity = demoActive
-    ? {title: data?.workspace_name ?? 'Horizon', subtitle: 'Business workspace', brand: false, synced: false}
-    : user ? {title: profileName || user.email || 'Personal', subtitle: paid ? 'Personal workspace' : 'Free · This device', brand: false, synced: paid}
-    : {title: 'Vayad', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
+    ? {title: data?.workspace_name ?? 'Horizon', name: data?.workspace_name ?? 'Horizon', subtitle: 'Business workspace', brand: false, synced: false}
+    : user ? {title: profileName || user.email || 'Personal', name: firstName(profileName, user.user_metadata.full_name, user.user_metadata.name), subtitle: paid ? 'Personal workspace' : 'Free · This device', brand: false, synced: paid}
+    : {title: 'Vayad', name: '', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
 
   const canDesign = capabilities?.ai_designs_configured === true;
   function openChat(request: ChatRequest) {
@@ -347,7 +348,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
     {!fullScreen && (parent
       ? <InnerHeader label={backLabel(parent)} onBack={leavePage} slot={setActionSlot} measure={setTopBar}/>
-      : <Header {...identity} news={notices.news} measure={setTopBar} onAccount={showAccount} onSearch={showSearch} onNotifications={showNotices} onSettings={showSettings}/>)}
+      : <Header {...identity} news={notices.news} today={notices.today} measure={setTopBar} onAccount={showAccount} onSearch={showSearch} onNotifications={showNotices} onSettings={showSettings}/>)}
     {!online && <div className="offline" role="status" ref={setOfflineBar}><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
     <main id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       {paid && (route.view === 'automation' || (route.view === 'settings' && previousView() === 'automation')) &&

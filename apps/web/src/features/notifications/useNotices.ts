@@ -46,6 +46,8 @@ export interface Notices {
   seen: ReadonlySet<string>;
   /** How many the account hasn't looked at yet. */
   news: number;
+  /** The payments to look at today in a few words, or that there are none. Empty unless Vayad has really looked. */
+  today: string;
   markSeen: () => void;
   reload: () => void;
 }
@@ -88,7 +90,13 @@ export function useNotices({device, owner, followUps, sample}: {
     writeSeen(device, next);
   }, [items, seen, device, assertCurrent]);
 
+  const looked = on && (sample !== null || owed?.status === 'ready'), beyond = owed?.status === 'ready' && owed.data.more > 0 ? '+' : '';
+  const count = (group: Notice['group']) => items.filter(notice => notice.group === group).length;
+  const late = count('Overdue'), soon = count('Due soon');
+  // A switch of the bell that is off hides payments, so then nothing is said about there being none.
+  const clear = overdueAlerts && paymentReminders ? 'All caught up' : '';
   return {
+    today: !looked ? '' : late ? `${late}${beyond} overdue` : soon ? `${soon}${beyond} due soon` : clear,
     status: !on ? 'off' : owed?.status ?? 'ready',
     items, seen, markSeen,
     more: on && owed?.status === 'ready' ? owed.data.more : 0,
