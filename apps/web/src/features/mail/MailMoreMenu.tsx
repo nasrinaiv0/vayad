@@ -1,6 +1,7 @@
 import {useEffect, useId, useRef, useState} from 'react';
 import {Ellipsis} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
+import {Glide} from '../../components/ui/Glide';
 import {Icon} from '../../components/ui/primitives';
 import type {Membership} from '../automation/collection';
 import {disconnectMailbox, mailError, PROVIDER_HOST, PROVIDER_NAME, type MailProvider, type Mailbox} from './mailApi';
@@ -44,6 +45,7 @@ export function MailMoreMenu({provider, member, boxes, onReload, onNotice}: {
       <button type="button" role="menuitem" onClick={() => { setOpen(false); onReload(); }}>Refresh</button>
       <button type="button" role="menuitem" className="danger" disabled={!boxes.length} onClick={() => { setOpen(false); setConfirming(true); }}>
         Disconnect all accounts</button>
+      <Glide to="pointed"/>
     </div>}
     {confirming && <Dialog open size="sm" busy={busy} onClose={() => setConfirming(false)} title={`Disconnect all ${PROVIDER_NAME[provider]} accounts?`}
       description={`${boxes.length} account${boxes.length === 1 ? '' : 's'} in ${member.name}. Vayad deletes its stored access. Workflows using them stop sending.`}>

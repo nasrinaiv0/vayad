@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {documents, ReadingTitle, ReadingBody} from '../../components/ui/Reading';
 import {Dialog} from '../../components/ui/Dialog';
 import './policies.css';
+import {Glide} from '../../components/ui/Glide';
 import {Badge, ErrorState} from '../../components/ui/primitives';
 import {getJson, isArrayOf, isObject} from '../../lib/api';
 import type {components} from '../../schema';
@@ -58,6 +59,7 @@ export function Policy({id, onSelect}: {id: PolicyId; onSelect: (next: PolicyId)
           event.currentTarget.closest('.settings-scroll, .sheet-content')?.scrollTo(0, 0);
           onSelect(next);
         }}>{labels[next]}</button>)}
+      <Glide to="chosen"/>
     </nav>
     <details className="reader-index policy-index" key={id}><summary ref={indexTitle}>On this page</summary>
       {doc.sections.map((section, index) => <button type="button" key={index} onClick={() => {

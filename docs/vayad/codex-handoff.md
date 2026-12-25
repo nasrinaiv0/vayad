@@ -16,6 +16,17 @@
 - *What it may say.* Only what works today. Reminders carry a Premium tag, and nothing mentions sending, collecting or automatic emails while those are off. `film.spec.ts` checks that the example message really becomes that draft. Change the words in `scenes.ts` and `IntroScene.swift` together: `tests/test_introduction.py` compares them.
 - *iPhone and iPad.* A native version in `IntroFilm.swift`, `IntroStage.swift` and `IntroPieces.swift`. Its second scene shows the invoice form, because the app on `main` cannot turn a message into a filled-in draft. #53 can, on devices with Apple Intelligence; when #53 is brought up to date, show the message there only when `DeviceReader` is ready.
 
+**24 December 2026 — gliding highlight (not live).** The owner asked for a pill glide on buttons where it fits. No database or API change.
+
+- *One piece.* `components/ui/Glide.tsx`, `glide.css` and `lib/glide.ts`. Put `<Glide to="pointed"/>` or `<Glide to="chosen"/>` last inside a group of buttons and set `--glide` to the colour. Only `clip-path` and `opacity` move, so the pill can change size without losing its round corners.
+- *Pointed at.* The header capsule, the chat sheet's capsules and the pop-up menus. The pill follows the mouse or keyboard focus. A lifted finger leaves nothing behind.
+- *Chosen.* Every `Segmented` control, theme, policy tabs, payment days, pay dates, the three AI designs, and business or personal use. The pill exists only while it moves; at rest the chosen button wears its own colour. It replaces `.segmented-thumb`, which was switched off wherever tabs wrapped onto two rows.
+- *Changed looks.* Payment days, the AI designs, and business or personal use now share one track instead of separate boxes. The other groups look the same at rest.
+- *Policy tabs in Settings* no longer rebuild the page when you switch (`viewKey` in `App.tsx`).
+- *Left alone.* The dock already glides and was not to change. Single buttons, lists and design tiles have nothing to slide between. The iPhone app uses Apple's own controls.
+- Reduced motion switches the slide off. High contrast outlines the choice instead.
+- Checks: `glide.spec.ts`, and the first test in `template-designer.spec.ts`.
+
 **24 December 2026 — header and notifications (not live).** The owner sent a picture of one glass capsule holding an open magnifying glass, an outline bell and a solid gear, and asked for notifications.
 
 - *Header.* Search, Notifications and Settings share one capsule at every width (`.header-actions` in `shell.css`), with a 1px edge. `SearchSoft` is an open lens again and `BellSoft` is new. `SettingsSoft` keeps its six wide teeth. The wide search box on tablets and computers is gone; Ctrl or ⌘ and K still opens search. The dock is unchanged.

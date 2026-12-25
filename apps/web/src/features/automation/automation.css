@@ -83,10 +83,9 @@
   .automation-head .button-row { gap:0; }
   .flow-title h2 { font-size:.95rem; }
 }
-:is(.flow-preview, .studio) .segmented { display: flex; flex-wrap: wrap; border-radius: 16px; }
+:is(.flow-preview, .studio) .segmented { --glide: var(--surface); display: flex; flex-wrap: wrap; border-radius: 16px; }
 :is(.flow-preview, .studio) .segmented button { flex: 1 1 auto; border-radius: 14px; min-height: 44px; padding-block: 6px; }
-:is(.flow-preview, .studio) .segmented-thumb { display: none; }
-:is(.flow-preview, .studio) .segmented button[aria-checked=true] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px var(--hairline-strong); }
+:is(.flow-preview, .studio) .segmented button[aria-checked=true] { color: var(--text); box-shadow: 0 1px 3px var(--hairline-strong); }
 .node-fields, .scope-list { display: grid; gap: 14px; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 .node-fields label:not(.field) { display: flex; align-items: center; gap: 10px; min-height: 44px; overflow-wrap: anywhere; }
 .node-fields input[type=checkbox] {

@@ -119,6 +119,7 @@
   padding: 4px;
   gap: 3px;
   border-radius: var(--radius-md, 1rem);
+  --glide: var(--reader-active);
 }
 .reader .reader-tabs :is(button,a), .reader .reader-action {
   display: flex;
@@ -145,6 +146,8 @@
   color: var(--reader-contrast);
   background-color: var(--reader-active);
 }
+/* In the app these are buttons with a gliding pill, so their background never fades. */
+.reader .reader-tabs button { transition: color var(--dur-slow, .28s) var(--ease-spring, ease); }
 .reader .reader-action { margin-top: .3rem; padding: .82rem 1rem; }
 .reader .reader-index {
   margin-block: -8px;

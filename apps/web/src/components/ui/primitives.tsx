@@ -1,5 +1,6 @@
 import {useId, type KeyboardEvent, type CSSProperties, type ReactNode} from 'react';
 import {Search, X} from 'lucide-react';
+import {Glide} from './Glide';
 import {Icon, type IconType} from './ActionIcons';
 import {avatarHue, initials} from '../../lib/format';
 import {STATUS_LABEL, type InvoiceStatus} from '../../lib/workspace';
@@ -119,9 +120,9 @@ export function Segmented<T extends string>({label, options, value, onChange, di
   // An alternate scenario can be selected outside this group. Keep its
   // first radio keyboard-accessible without implying it is selected.
   const index = options.findIndex(option => option.value === value);
-  return <div className="segmented" role="radiogroup" onKeyDown={moveRadio} aria-label={label} style={{'--count': options.length, '--index': Math.max(0, index)} as CSSProperties}>
-    {index >= 0 && <span className="segmented-thumb" aria-hidden="true"/>}
+  return <div className="segmented" role="radiogroup" onKeyDown={moveRadio} aria-label={label} style={{'--count': options.length} as CSSProperties}>
     {options.map((option,i) => <button type="button" role="radio" disabled={disabled} tabIndex={i === Math.max(0, index) ? 0 : -1} key={option.value} aria-checked={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>)}
+    <Glide to="chosen"/>
   </div>;
 }
 

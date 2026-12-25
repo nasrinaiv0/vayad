@@ -25,10 +25,10 @@
 .profile-label strong { font-size: 1.08rem; font-weight: 725; letter-spacing: -.026em; }
 .profile-label small { color: var(--muted); font-size: .81rem; }
 /* Search, Notifications and Settings share one capsule on every screen (owner's reference, 24 December). */
-.header-actions { display: flex; flex: none; border-radius: var(--radius-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline); }
+.header-actions { display: flex; flex: none; border-radius: var(--radius-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline);
+  --glide: var(--glide-soft); --glide-gap: 3px; }
 .header-actions .icon-button { width: 48px; height: 44px; }
 .header-actions .icon-button:hover:not(:disabled) { background: transparent; }
-.header-actions .icon-button:active:not(:disabled) { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .header-bell { position: relative; }
 .header-bell::after {
   content: ''; position: absolute; top: 8px; inset-inline-end: 9px; width: 8px; height: 8px; border-radius: 50%;
@@ -144,7 +144,7 @@
 .quick-menu {
   position: relative; margin: 0 0 8px; padding: 4px; display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr)); gap: 4px;
-  background: var(--surface); --round: var(--radius-lg); border-radius: var(--round); box-shadow: var(--shadow-sheet);
+  background: var(--surface); --glide: var(--surface-2); --round: var(--radius-lg); border-radius: var(--round); box-shadow: var(--shadow-sheet);
   transform-origin: bottom left; animation: menu-rise var(--dur-slow) var(--ease-spring) both;
 }
 @keyframes menu-rise { from { opacity: 0; transform: translateY(8px) scale(.94); } }
@@ -152,7 +152,6 @@
   display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 4px 6px; border: 0; border-radius: var(--radius-md);
   background: transparent; text-align: start; font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere;
 }
-.quick-menu button:hover:not(:disabled), .quick-menu button:focus-visible { background: var(--surface-2); }
 .quick-icon { flex: none; width: 32px; height: 32px; border-radius: var(--radius-sm); display: grid; place-items: center; background: var(--surface-2); }
 
 /* ---- Dock: soft filled icons, sliding pill, tactile motion --------------------------------------- */

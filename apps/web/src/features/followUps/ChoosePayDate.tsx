@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useId, useState, type FormEvent} from 'react';
 import type {components} from '../../schema';
 import {BrandMark} from '../../components/ui/BrandMark';
+import {Glide} from '../../components/ui/Glide';
 import {EmptyState, moveRadio} from '../../components/ui/primitives';
 import {ApiError, hasFields, isAbort, isInt, isString, nullable, postJson, type Guard} from '../../lib/api';
 import {formatDate} from '../../lib/format';
@@ -90,6 +91,7 @@ function Choice({token, data, onSaved}: {token: string; data: PayDate; onSaved: 
             onClick={() => { setOther(false); setPicked(option.value); setError(''); }}><span>{option.label}</span><small>{formatDate(option.value)}</small></button>;
         })}
         <button type="button" role="radio" aria-checked={other} tabIndex={other ? 0 : -1} disabled={busy} onClick={() => { setOther(true); setError(''); }}><span>Another date</span></button>
+        <Glide to="chosen"/>
       </div>
       {other && <label className="field"><span className="field-label">Date</span>
         <input type="date" min={data.earliest} max={data.latest} value={picked} readOnly={busy} onChange={event => { setPicked(event.target.value); setError(''); }}/></label>}

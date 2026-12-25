@@ -2,6 +2,7 @@ import {useEffect, useRef, useState, type ReactNode, type RefObject} from 'react
 import {FileText, History, LayoutGrid, Menu, MessageCircle, Palette, Sparkles, SquarePen, Trash2} from 'lucide-react';
 import {EdgeBlur} from '../../components/ui/EdgeBlur';
 import {PLAIN_GLASS, useGlass} from '../../components/ui/glass';
+import {Glide} from '../../components/ui/Glide';
 import {Icon, type IconType} from '../../components/ui/primitives';
 import {useSheetDrag} from './useSheetDrag';
 
@@ -27,11 +28,13 @@ export function ChatHeader({title, history, sheet, measure, menu, onNew, onHisto
     <EdgeBlur/>
     <span className="chat-tools" ref={start}>
       <button ref={button} type="button" className="icon-button" aria-label="Menu" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(on => !on)}><Icon as={Menu} size={21}/></button>
+      <Glide to="pointed"/>
     </span>
     <button type="button" className="chat-handle" onClick={onClose} {...drag}><i aria-hidden="true"/><span><span className="visually-hidden">Close chat: </span>{title}</span></button>
     <span className="chat-tools" ref={end}>
       <button type="button" className="icon-button" aria-label="New chat" onClick={onNew}><Icon as={SquarePen} size={20}/></button>
       <button type="button" className="icon-button" aria-label={history ? 'Back to chat' : 'Chat history'} onClick={onHistory}><Icon as={history ? MessageCircle : History} size={20}/></button>
+      <Glide to="pointed"/>
     </span>
     {open && <ChatMenu actions={menu} onClose={close}/>}
   </header>;
@@ -71,5 +74,6 @@ function ChatMenu({actions, onClose}: {actions: MenuActions; onClose: (focus?: b
     {help && <button type="button" role="menuitemcheckbox" aria-checked={help.on} onClick={() => help.set(!help.on)}>
       <Icon as={Sparkles} size={19}/>AI help<span className="toggle-look" data-on={help.on} aria-hidden="true"/></button>}
     {onDelete && item('Delete this chat', Trash2, onDelete, undefined, true)}
+    <Glide to="pointed"/>
   </div>;
 }
