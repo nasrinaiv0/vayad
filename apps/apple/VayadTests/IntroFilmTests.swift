@@ -1,77 +1,123 @@
+import AVFoundation
 import XCTest
 @testable import Vayad
 
 final class IntroFilmTests: XCTestCase {
-    private let start = Date(timeIntervalSinceReferenceDate: 0)
-    private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }
-
-    func testTheClockHoldsAndCarriesOnFromTheSameMoment() {
-        var clock = IntroClock(now: start)
-        XCTAssertEqual(clock.time(at: at(1.5)), 1.5, accuracy: 0.001)
-        clock.hold(at: at(1.5))
-        XCTAssertTrue(clock.held)
-        XCTAssertEqual(clock.time(at: at(60)), 1.5, accuracy: 0.001)
-        clock.resume(at: at(60))
-        XCTAssertEqual(clock.time(at: at(61)), 2.5, accuracy: 0.001)
-        XCTAssertEqual(clock.time(at: at(600)), IntroScene.open.seconds, accuracy: 0.001, "A scene never runs past its end")
+    func testTheFilmPlaysThroughEveryScene() {
+        var shot = IntroShot()
+        shot.go(to: .write)
+        XCTAssertEqual(shot.mode, .waiting, "Nothing moves before someone starts it")
+        XCTAssertEqual(shot.scene, .open)
+        shot.start()
+        XCTAssertEqual(shot.mode, .playing)
+        for scene in IntroScene.allCases {
+            shot.reach(scene.start + 0.01)
+            XCTAssertEqual(shot.scene, scene)
+            XCTAssertEqual(shot.mode, .playing)
+        }
+        shot.reach(3)
+        XCTAssertEqual(shot.scene, .share, "The film never plays backwards")
     }
 
-    func testMovingStartsTheSceneAgainAndKeepsAHold() {
-        var clock = IntroClock(now: start)
-        clock.show(.write, at: at(2))
-        XCTAssertEqual(clock.scene, .write)
-        XCTAssertEqual(clock.from, .open)
-        XCTAssertEqual(clock.time(at: at(3)), 1, accuracy: 0.001)
-        clock.hold(at: at(3))
-        clock.show(.style, at: at(4))
-        XCTAssertTrue(clock.held)
-        XCTAssertEqual(clock.time(at: at(9)), 0, accuracy: 0.001)
+    func testNextAndBackWindThePlayingFilm() {
+        var shot = IntroShot()
+        shot.start()
+        shot.go(to: .write)
+        XCTAssertEqual(shot.mode, .winding)
+        shot.reach(20)
+        XCTAssertEqual(shot.scene, .write, "What flies past on the way is not the scene that is on")
+        shot.arrive()
+        XCTAssertEqual(shot.mode, .playing)
+        shot.go(to: .open)
+        shot.pause()
+        XCTAssertEqual(shot.mode, .held)
+        shot.arrive()
+        XCTAssertEqual(shot.mode, .held, "A pause on the way stays a pause")
     }
 
-    func testScenesRunInOrder() {
+    func testAPausedFilmStepsFromPictureToPicture() {
+        var shot = IntroShot()
+        shot.start()
+        shot.pause()
+        shot.play()
+        XCTAssertEqual(shot.mode, .playing, "It carries on from the same moment")
+        shot.pause()
+        shot.go(to: .write)
+        XCTAssertEqual(shot.mode, .still)
+        shot.play()
+        XCTAssertEqual(shot.mode, .winding, "A finished scene starts again")
+        XCTAssertEqual(shot.scene, .write)
+    }
+
+    func testWithoutMotionTheFilmNeverMovesByItself() {
+        var shot = IntroShot()
+        shot.allow(motion: false)
+        XCTAssertEqual(shot.mode, .still)
+        shot.play()
+        shot.start()
+        shot.go(to: .write)
+        XCTAssertEqual(shot.mode, .still)
+        XCTAssertEqual(shot.scene, .write)
+        var other = IntroShot()
+        other.start()
+        other.allow(motion: false)
+        XCTAssertEqual(other.mode, .still, "A screen reader that is turned on stops the film")
+        other.allow(motion: true)
+        XCTAssertEqual(other.mode, .still, "It doesn't start again by itself")
+    }
+
+    func testScenesFollowEachOther() {
         XCTAssertEqual(IntroScene.allCases, [.open, .write, .style, .plan, .share])
         XCTAssertNil(IntroScene.open.previous)
         XCTAssertNil(IntroScene.share.next)
-        XCTAssertEqual(IntroScene.write.next, .style)
+        XCTAssertEqual(IntroScene.share.end, IntroScene.length)
+        for scene in IntroScene.allCases {
+            XCTAssertEqual(IntroScene.at(scene.start), scene)
+            XCTAssertEqual(IntroScene.at(scene.end - 0.001), scene)
+            XCTAssert((scene.start..<scene.end).contains(scene.still))
+            XCTAssertFalse(scene.text.contains(scene.title), "The paragraph doesn't repeat its title")
+        }
+        XCTAssertEqual(IntroScene.at(-1), .open)
+        XCTAssertEqual(IntroScene.at(99), .share)
+    }
+
+    func testEveryWordAppearsAsItIsSpoken() throws {
+        for scene in IntroScene.allCases {
+            for line in scene.said {
+                let begins = try XCTUnwrap(IntroCaption.shown(line.kind, at: line.at))
+                XCTAssertEqual(begins.words.map(\.text).joined(separator: " "), line.text)
+                XCTAssertGreaterThan(begins.words[0].opacity, 0)
+                if begins.words.count > 2 { XCTAssertEqual(begins.words[begins.words.count - 1].opacity, 0) }
+                XCTAssertNil(IntroCaption.shown(line.kind, at: line.at - 0.11).flatMap { $0.words.map(\.text).joined(separator: " ") == line.text ? $0 : nil })
+            }
+        }
+        XCTAssertNil(IntroCaption.shown(.title, at: 0.5), "Nothing is written before the narrator speaks")
+        XCTAssertNil(IntroCaption.shown(.line, at: 24.2), "A new title clears the line")
+        XCTAssertNotNil(IntroCaption.shown(.title, at: 45.5), "The last words stay until the film closes")
+    }
+
+    func testOnlyThePlanCarriesThePremiumTag() {
+        XCTAssertEqual(IntroCaption.shown(.line, at: 27)?.premium, true)
+        XCTAssertEqual(IntroCaption.shown(.line, at: 23.5)?.premium, false)
+        XCTAssertEqual(IntroCaption.shown(.line, at: 17)?.premium, false)
         XCTAssertEqual(IntroScene.allCases.filter(\.premium), [.plan])
     }
 
-    /// The sheet is 21 by 28 units, seven and a half across and six down a stage of 36 by 42.
-    func testTheCameraKeepsTheWholeSheetOnTheStage() {
-        for scene in [IntroScene.write, .style, .plan, .share] {
-            let lens = IntroLens(pose: scene.camera)
-            for (x, y) in [(0.0, 0.0), (21, 0), (0, 28), (21, 28)] {
-                let point = lens.project(x, y)
-                XCTAssert((-1.0...37).contains(point.x + 7.5) && (0.0...42).contains(point.y + 6), "\(scene) \(x),\(y) at \(point)")
-            }
-        }
+    func testAJumpLeavesAndArrivesSoftly() {
+        XCTAssertEqual(IntroReel.ease(0), 0)
+        XCTAssertEqual(IntroReel.ease(0.5), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(IntroReel.ease(1), 1)
+        XCTAssertLessThan(IntroReel.ease(0.1), 0.01)
     }
 
-    func testAFlatPoseLeavesTheSheetWhereItIs() {
-        let point = IntroLens(pose: IntroPose()).project(3, 25)
-        XCTAssertEqual(point.x, 3, accuracy: 0.0001)
-        XCTAssertEqual(point.y, 25, accuracy: 0.0001)
-    }
-
-    func testBothWingsMeetAlongTheFoldAllTheWay() {
-        for step in 0...20 {
-            let share = IntroShare(time: Double(step) / 20 * IntroScene.share.seconds)
-            let left = IntroLens(pose: share.body, hinge: share.left, flight: share.flight)
-            let right = IntroLens(pose: share.body, hinge: share.right, flight: share.flight)
-            for y in [0.0, 14, 28] {
-                XCTAssertEqual(left.project(10.5, y).x, right.project(10.5, y).x, accuracy: 0.0001)
-                XCTAssertEqual(left.project(10.5, y).y, right.project(10.5, y).y, accuracy: 0.0001)
-            }
-        }
-        let gone = IntroShare(time: IntroScene.share.seconds)
-        XCTAssertGreaterThan(IntroLens(pose: gone.body, hinge: gone.left, flight: gone.flight).project(10.5, 14).x, 24, "The plane leaves the stage")
-    }
-
-    func testMotionStaysBetweenItsEnds() {
-        XCTAssertEqual(IntroMotion.ramp(0.2, from: 0.5, for: 1), 0)
-        XCTAssertEqual(IntroMotion.ramp(9, from: 0.5, for: 1), 1)
-        XCTAssertEqual(IntroMotion.out(1), 1, accuracy: 0.0001)
-        XCTAssertEqual(IntroMotion.track(0.5, [(0, 2), (1, 4)]), 3, accuracy: 0.0001)
-        XCTAssertEqual(IntroMotion.track(7, [(0, 2), (1, 4)]), 4)
+    func testTheFileHasTheWholeFilmAndItsSound() async throws {
+        let file = await IntroReel.file
+        let film = AVURLAsset(url: try XCTUnwrap(file))
+        let length = try await film.load(.duration).seconds
+        XCTAssertEqual(length, IntroScene.length, accuracy: 0.1)
+        let tracks = try await film.load(.tracks)
+        XCTAssertEqual(Set(tracks.map(\.mediaType)), [.video, .audio])
+        let size = try await XCTUnwrap(tracks.first { $0.mediaType == .video }).load(.naturalSize)
+        XCTAssertEqual(size.width / size.height, 72.0 / 84, accuracy: 0.001)
     }
 }

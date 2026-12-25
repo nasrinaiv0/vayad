@@ -15,7 +15,7 @@ SCREENS = {
     "PhoneScreensTests/testNotificationScreens": (
         "phone-bell-seen-dark", "phone-bell", "phone-notices-clear", "phone-notices"),
     "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview": ("phone-review", "phone-filled"),
-    "IntroScreensTests/testIntroductionScenes": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
+    "IntroScreensTests/testEverySceneHasItsPictureAndWords": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }
 
 

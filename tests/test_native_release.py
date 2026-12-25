@@ -299,7 +299,7 @@ class NativeReleaseTests(unittest.TestCase):
                         {"testIdentifier": "PhoneScreensTests/testPhoneScreens()", "attachments": captures[7:13]},
                         {"testIdentifier": "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview()", "attachments": captures[13:15]},
                         {"testIdentifier": "PhoneScreensTests/testNotificationScreens()", "attachments": captures[15:19]},
-                        {"testIdentifier": "IntroScreensTests/testIntroductionScenes()", "attachments": captures[19:]},
+                        {"testIdentifier": "IntroScreensTests/testEverySceneHasItsPictureAndWords()", "attachments": captures[19:]},
                         {"testIdentifier": "AnotherTest", "attachments": captures}]
             (folder / "manifest.json").write_text(json.dumps(manifest))
             reader.collect(folder, "iphone")

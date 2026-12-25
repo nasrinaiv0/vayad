@@ -32,15 +32,6 @@ targets:
         buildPhase: resources
       - path: ../../contracts/markets/LICENSE-UNICODE.txt
         buildPhase: resources
-      # The introduction's voice, the same recordings as the website. The second scene has its own words and file.
-      - path: ../../public/film/open.m4a
-        buildPhase: resources
-      - path: ../../public/film/style.m4a
-        buildPhase: resources
-      - path: ../../public/film/plan.m4a
-        buildPhase: resources
-      - path: ../../public/film/share.m4a
-        buildPhase: resources
     info:
       path: Vayad/Info.plist
       properties:

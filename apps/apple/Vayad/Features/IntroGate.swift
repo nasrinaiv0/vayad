@@ -1,24 +1,5 @@
 import SwiftUI
 
-/// The lights go down on a black stage.
-struct IntroHouse: View {
-    let still: Bool
-    @State private var dark = false
-
-    var body: some View {
-        ZStack {
-            #if os(iOS)
-            Color(uiColor: .systemBackground)
-            #else
-            Color(nsColor: .windowBackgroundColor)
-            #endif
-            IntroIris(open: dark || still ? 1 : 0).fill(.black)
-        }
-        .ignoresSafeArea()
-        .onAppear { withAnimation(.timingCurve(0.6, 0, 0.2, 1, duration: 0.9)) { dark = true } }
-    }
-}
-
 /// A circle that covers its whole space when open.
 private struct IntroIris: Shape {
     var open: CGFloat
