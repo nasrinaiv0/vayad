@@ -62,8 +62,8 @@ struct ReminderTrial: Equatable, Sendable {
 /// A local, editable copy of the four group-collection occurrences.
 /// Scheduling, quiet hours, settlement and all action decisions stay on the server.
 struct ReminderPlan: Sendable, Equatable {
-    enum Route: String, Decodable, Sendable { case paid, review, outstanding }
-    enum Action: String, Decodable, Sendable {
+    enum Route: String, Codable, Sendable { case paid, review, outstanding }
+    enum Action: String, Codable, CaseIterable, Sendable {
         case invoice = "send_invoice", reminder = "send_reminder"
         case due = "send_due_notice", finalNotice = "send_final_notice"
         case notify = "notify_owner", review = "request_review", note = "record_activity", stop

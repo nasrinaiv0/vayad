@@ -47,3 +47,26 @@ extension JSONValue: Codable {
         }
     }
 }
+
+extension JSONValue {
+    private struct Name: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    /// The fields of an object that one of the app's own types doesn't know.
+    static func fields(of decoder: any Decoder, except known: [some CodingKey]) throws -> [String: JSONValue] {
+        let record = try decoder.container(keyedBy: Name.self)
+        let names = Set(known.map(\.stringValue))
+        let others = record.allKeys.filter { !names.contains($0.stringValue) }
+        return Dictionary(uniqueKeysWithValues: try others.map { ($0.stringValue, try record.decode(JSONValue.self, forKey: $0)) })
+    }
+
+    /// Writes them back beside the fields that the type writes itself.
+    static func write(_ fields: [String: JSONValue], to encoder: any Encoder) throws {
+        var record = encoder.container(keyedBy: Name.self)
+        for (name, value) in fields { try record.encode(value, forKey: Name(stringValue: name)) }
+    }
+}
