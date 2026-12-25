@@ -1,4 +1,7 @@
-"""Optional Aries help using static topics and shared, durable provider admission."""
+"""Optional Aries help using static topics and shared, durable provider admission.
+
+Older app versions still ask these. The chat is in assistant_chat.py and shares this router.
+"""
 import json
 import logging
 import os
@@ -9,8 +12,11 @@ from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from .assistant_cards import PRINTABLE, DraftIdea, Strict
+from .assistant_chat import router as chat_router
+from .assistant_provider import configured
 from .auth import principal
 from .designs import (
     OPENROUTER_URL,
@@ -22,32 +28,16 @@ from .designs import (
     reserve_design_attempt,
 )
 
+__all__ = ["configured", "router"]
 log = logging.getLogger(__name__)
 
-PRINTABLE = r"^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]*$"
-LINE = r"^[^\x00-\x1f\x7f]*$"
-QUANTITY = r"^(0|[1-9][0-9]{0,5})(\.[0-9]{1,3})?$"
-PRICE = r"^(0|[1-9][0-9]{0,8})(\.[0-9]{1,4})?$"
 TIMEOUT_S = 12.0
-
-
-class Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 class AssistantRequest(Strict):
     message: Annotated[str, Field(min_length=1, max_length=500, pattern=PRINTABLE)]
     currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
     today: date
-
-
-class DraftIdea(Strict):
-    kind: Literal["draft"]
-    client: Annotated[str, Field(max_length=120, pattern=LINE)]
-    description: Annotated[str, Field(min_length=1, max_length=120, pattern=LINE)]
-    quantity: Annotated[str, Field(pattern=QUANTITY)]
-    unit: Annotated[str, Field(max_length=16, pattern=LINE)]
-    unit_price: Annotated[str, Field(pattern=PRICE)]
 
 
 class NavigateIdea(Strict):
@@ -99,21 +89,6 @@ Drafts are editable. Never claim an invoice has been created, issued, sent or pa
 transport: Post = _default_post
 
 
-def configured(env: dict[str, str] | None = None) -> bool:
-    settings = os.environ if env is None else env
-    if (
-        settings.get("VAYAD_ARIES_HELP_ENABLED") != "1"
-        or not settings.get("VAYAD_OPENROUTER_API_KEY", "").strip()
-        or not settings.get("VAYAD_DESIGN_QUOTA_DATABASE_URL", "").strip()
-    ):
-        return False
-    try:
-        configured_models(settings.get("VAYAD_OPENROUTER_MODELS", ""))
-    except ValueError:
-        return False
-    return True
-
-
 def propose(topic: HelpTopic, *, key: str, models: tuple[str, ...],
             post: Post = _default_post) -> AssistantReply:
     if not models or models != configured_models(",".join(models)):
@@ -139,6 +114,7 @@ def propose(topic: HelpTopic, *, key: str, models: tuple[str, ...],
 
 
 router = APIRouter()
+router.include_router(chat_router)
 
 
 @router.post("/api/v1/assistant/propose", operation_id="proposeAssistantAction", responses={

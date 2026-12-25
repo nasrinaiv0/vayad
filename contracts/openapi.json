@@ -609,6 +609,114 @@
         "title": "Catalog",
         "type": "object"
       },
+      "ChatAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "card": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "design": "#/components/schemas/DesignCard",
+                    "draft": "#/components/schemas/DraftIdea",
+                    "page": "#/components/schemas/PageCard",
+                    "reminders": "#/components/schemas/RemindersCard",
+                    "terms": "#/components/schemas/TermsCard"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/DraftIdea"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TermsCard"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DesignCard"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RemindersCard"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PageCard"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card"
+          },
+          "nothing_done": {
+            "title": "Nothing Done",
+            "type": "boolean"
+          },
+          "source": {
+            "const": "model",
+            "default": "model",
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "card",
+          "nothing_done"
+        ],
+        "title": "ChatAnswer",
+        "type": "object"
+      },
+      "ChatQuestion": {
+        "additionalProperties": false,
+        "description": "The end of one chat and three facts that shape the answer. Never a client list, an invoice or a bank detail.",
+        "properties": {
+          "can": {
+            "items": {
+              "enum": [
+                "design",
+                "reminders"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Can",
+            "type": "array"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Messages",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "messages",
+          "currency",
+          "today",
+          "can"
+        ],
+        "title": "ChatQuestion",
+        "type": "object"
+      },
       "Clause-Input": {
         "additionalProperties": false,
         "properties": {
@@ -2200,6 +2308,30 @@
           "category"
         ],
         "title": "DesignBrief",
+        "type": "object"
+      },
+      "DesignCard": {
+        "additionalProperties": false,
+        "description": "A look the person can send to the design service. Nothing goes there before they press the button.",
+        "properties": {
+          "description": {
+            "maxLength": 240,
+            "minLength": 3,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Description",
+            "type": "string"
+          },
+          "kind": {
+            "const": "design",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "description"
+        ],
+        "title": "DesignCard",
         "type": "object"
       },
       "DesignCollection": {
@@ -5095,6 +5227,32 @@
         "title": "OwingClient",
         "type": "object"
       },
+      "PageCard": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "page",
+            "title": "Kind",
+            "type": "string"
+          },
+          "page": {
+            "enum": [
+              "invoices",
+              "clients",
+              "templates",
+              "automation"
+            ],
+            "title": "Page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "page"
+        ],
+        "title": "PageCard",
+        "type": "object"
+      },
       "Palette": {
         "additionalProperties": false,
         "properties": {
@@ -6148,6 +6306,58 @@
         "title": "RecurringRunExportRecord",
         "type": "object"
       },
+      "ReminderStep": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "when": {
+            "enum": [
+              "before",
+              "on",
+              "after"
+            ],
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "when",
+          "days"
+        ],
+        "title": "ReminderStep",
+        "type": "object"
+      },
+      "RemindersCard": {
+        "additionalProperties": false,
+        "description": "A suggestion to look at. Automation opens, and nothing is scheduled from here.",
+        "properties": {
+          "kind": {
+            "const": "reminders",
+            "title": "Kind",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ReminderStep"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "steps"
+        ],
+        "title": "RemindersCard",
+        "type": "object"
+      },
       "RuleDefinition-Input": {
         "additionalProperties": false,
         "properties": {
@@ -7044,6 +7254,183 @@
         "title": "TemplateSpec",
         "type": "object"
       },
+      "TermsAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/TermsOption"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Options",
+            "type": "array"
+          },
+          "source": {
+            "const": "model",
+            "default": "model",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "title": "TermsAnswer",
+        "type": "object"
+      },
+      "TermsBrief": {
+        "additionalProperties": false,
+        "description": "Choices only. There is no field for free text, so nothing private can be in it.",
+        "properties": {
+          "business": {
+            "enum": [
+              "consulting",
+              "creative",
+              "hospitality",
+              "wellness",
+              "legal",
+              "retail",
+              "interiors",
+              "food",
+              "construction",
+              "health",
+              "technology",
+              "education",
+              "events",
+              "logistics",
+              "personal",
+              "other"
+            ],
+            "title": "Business",
+            "type": "string"
+          },
+          "country": {
+            "pattern": "^[A-Z]{2}$",
+            "title": "Country",
+            "type": "string"
+          },
+          "deposit": {
+            "enum": [
+              "none",
+              "quarter",
+              "half",
+              "full"
+            ],
+            "title": "Deposit",
+            "type": "string"
+          },
+          "subjects": {
+            "items": {
+              "enum": [
+                "late_payment",
+                "changes",
+                "refunds",
+                "delivery",
+                "ownership"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Subjects",
+            "type": "array"
+          },
+          "tone": {
+            "enum": [
+              "friendly",
+              "plain",
+              "formal"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "business",
+          "country",
+          "deposit",
+          "subjects",
+          "tone"
+        ],
+        "title": "TermsBrief",
+        "type": "object"
+      },
+      "TermsCard": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "terms",
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/TermsOption"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "options"
+        ],
+        "title": "TermsCard",
+        "type": "object"
+      },
+      "TermsOption": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "text"
+        ],
+        "title": "TermsOption",
+        "type": "object"
+      },
+      "Turn": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "enum": [
+              "person",
+              "aries"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 1500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "text"
+        ],
+        "title": "Turn",
+        "type": "object"
+      },
       "Typography": {
         "additionalProperties": false,
         "properties": {
@@ -7272,6 +7659,47 @@
         "summary": "Confirm Apple Deletion"
       }
     },
+    "/api/v1/assistant/chat": {
+      "post": {
+        "description": "Answer the last message. Nothing is created, sent or stored by this call.",
+        "operationId": "askAries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified signed-in session is required"
+          },
+          "422": {
+            "description": "The request is not valid, or a message holds a private detail"
+          },
+          "429": {
+            "description": "The AI service has reached its limit"
+          },
+          "503": {
+            "description": "Aries AI is unavailable. What works on the device still does"
+          }
+        },
+        "summary": "Chat"
+      }
+    },
     "/api/v1/assistant/propose": {
       "post": {
         "description": "Propose one reviewable action. Nothing is created, sent or recorded by this call.",
@@ -7318,6 +7746,47 @@
           }
         },
         "summary": "Propose Action"
+      }
+    },
+    "/api/v1/assistant/terms": {
+      "post": {
+        "description": "Up to three general texts to choose from. The person edits the one they use.",
+        "operationId": "writeTerms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermsBrief"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified signed-in session is required"
+          },
+          "422": {
+            "description": "The request is not valid, or a message holds a private detail"
+          },
+          "429": {
+            "description": "The AI service has reached its limit"
+          },
+          "503": {
+            "description": "Aries AI is unavailable. What works on the device still does"
+          }
+        },
+        "summary": "Terms"
       }
     },
     "/api/v1/automation/clients/{client_id}/collection-profile": {
