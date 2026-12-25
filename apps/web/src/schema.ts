@@ -894,6 +894,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/personal/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["listMessagePlans"];
+        put?: never;
+        /**
+         * Start
+         * @description Asking twice with the same ID is safe.
+         */
+        post: operations["startMessagePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/messages/{plan_id}/steps/{position}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle
+         * @description The person says what they did with a message. Older ones that were never sent are closed with it.
+         */
+        post: operations["settleMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/messages/{plan_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change */
+        post: operations["changeMessagePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/personal/receivables": {
         parameters: {
             query?: never;
@@ -2851,6 +2909,43 @@ export interface components {
             /** Simulation */
             simulation?: components["schemas"]["SimulatedStep"][] | null;
         };
+        /** MessagePlan */
+        MessagePlan: {
+            /** Balance */
+            balance: string;
+            client: components["schemas"]["Reach"] | null;
+            /** Currency */
+            currency: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Estimate Id
+             * Format: uuid
+             */
+            estimate_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string | null;
+            /**
+             * Ready
+             * @description The position of the message that is ready to send now.
+             */
+            ready: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "paused" | "finished" | "paid" | "archived" | "opted_out";
+            /** Steps */
+            steps: components["schemas"]["PlannedMessage"][];
+        };
         /** MonthPoint */
         MonthPoint: {
             /** Collected Minor */
@@ -2899,6 +2994,41 @@ export interface components {
             /** @description The email that was just sent, unchanged. It is recognized, not stored. */
             email: components["schemas"]["EmailRequest"];
             plan: components["schemas"]["FollowUpPlan"];
+        };
+        /** NewMessage */
+        NewMessage: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
+            /**
+             * Send On
+             * Format: date
+             */
+            send_on: string;
+            /**
+             * Words
+             * @description What the person writes. The amount, due date and payment details are added when it is sent.
+             */
+            words: string;
+        };
+        /** NewMessagePlan */
+        NewMessagePlan: {
+            /**
+             * Estimate Id
+             * Format: uuid
+             */
+            estimate_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Steps */
+            steps: components["schemas"]["NewMessage"][];
+            /** Time Zone */
+            time_zone: string;
         };
         /** NewPayment */
         NewPayment: {
@@ -3154,6 +3284,30 @@ export interface components {
              */
             starts_at: string;
         };
+        /** PlannedMessage */
+        PlannedMessage: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
+            /** Position */
+            position: number;
+            /**
+             * Send On
+             * Format: date
+             */
+            send_on: string;
+            /** Settled At */
+            settled_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "sent" | "skipped";
+            /** Words */
+            words: string;
+        };
         /** PlannedReminder */
         PlannedReminder: {
             /**
@@ -3331,6 +3485,33 @@ export interface components {
             line_totals: string[];
             /** Subtotal */
             subtotal: string;
+        };
+        /**
+         * Reach
+         * @description How this client can be reached. Empty means unknown.
+         */
+        Reach: {
+            /** Channel */
+            channel: ("email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms") | "";
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Instagram */
+            instagram: string;
+            /** Messenger */
+            messenger: string;
+            /** Name */
+            name: string;
+            /** Opted Out */
+            opted_out: boolean;
+            /** Phone */
+            phone: string;
+            /** Telegram */
+            telegram: string;
         };
         /** ReadingAcceptance */
         ReadingAcceptance: {
@@ -3617,6 +3798,19 @@ export interface components {
             capabilities: components["schemas"]["Capabilities"];
             /** Providers */
             providers: components["schemas"]["SettingsProvider"][];
+        };
+        /** SettledMessage */
+        SettledMessage: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
+            /**
+             * Sent
+             * @description True when the person says they sent it, false when they skip it.
+             */
+            sent: boolean;
         };
         /**
          * Shape
@@ -6908,6 +7102,328 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listMessagePlans: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePlan"][];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The plan or estimate is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The estimate already has a plan, or nothing is left to pay */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    startMessagePlan: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMessagePlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePlan"][];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The plan or estimate is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The estimate already has a plan, or nothing is left to pay */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    settleMessage: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path: {
+                plan_id: string;
+                position: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettledMessage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePlan"][];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The plan or estimate is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The estimate already has a plan, or nothing is left to pay */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    changeMessagePlan: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path: {
+                plan_id: string;
+                action: "pause" | "continue" | "remove";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePlan"][];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The plan or estimate is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The estimate already has a plan, or nothing is left to pay */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
             };
         };
     };

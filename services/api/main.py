@@ -53,6 +53,9 @@ from .mail_connections import configured_providers
 from .mail_connections import router as mail_connections_router
 from .mailboxes import mailboxes_configured
 from .mailboxes import router as mailboxes_router
+from .message_plans import MAX_PLAN_REQUEST_BYTES
+from .message_plans import PATH as MESSAGE_PLANS_PATH
+from .message_plans import router as message_plans_router
 from .payment_portal import configured as portal_configured
 from .payment_portal import router as payment_portal_router
 from .personal_drafts import (
@@ -155,6 +158,7 @@ class BoundedRequests:
         path = scope["path"]
         limit = (MAX_EMAIL_REQUEST_BYTES if path in EMAIL_PATHS or path == FOLLOW_UPS_PATH else
                  MAX_CLIENT_REQUEST_BYTES if path.startswith(f"{CLIENTS_PATH}/") else
+                 MAX_PLAN_REQUEST_BYTES if path == MESSAGE_PLANS_PATH else
                  MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
                  or DRAFT_PDF_PATH.fullmatch(path) else 16_384)
         # A full 100-line calculation can carry 200 Unicode characters per
@@ -194,6 +198,7 @@ app.include_router(recurring_runtime_router)
 app.include_router(records_router)
 app.include_router(client_profiles_router)
 app.include_router(receivables_router)
+app.include_router(message_plans_router)
 app.include_router(collection_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(group_workflow_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(summary_router, dependencies=[Depends(auth.require_subscription)])

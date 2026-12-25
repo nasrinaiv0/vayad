@@ -4489,6 +4489,100 @@
         "title": "MatchForecast",
         "type": "object"
       },
+      "MessagePlan": {
+        "additionalProperties": false,
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "string"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reach"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "estimate_id": {
+            "format": "uuid",
+            "title": "Estimate Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "ready": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The position of the message that is ready to send now.",
+            "title": "Ready"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "paused",
+              "finished",
+              "paid",
+              "archived",
+              "opted_out"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedMessage"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "estimate_id",
+          "number",
+          "client",
+          "currency",
+          "balance",
+          "due_date",
+          "state",
+          "ready",
+          "steps"
+        ],
+        "title": "MessagePlan",
+        "type": "object"
+      },
       "MonthPoint": {
         "additionalProperties": false,
         "properties": {
@@ -4603,6 +4697,83 @@
           "plan"
         ],
         "title": "NewFollowUp",
+        "type": "object"
+      },
+      "NewMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "whatsapp",
+              "messenger",
+              "instagram",
+              "viber",
+              "telegram",
+              "line",
+              "sms"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "send_on": {
+            "format": "date",
+            "title": "Send On",
+            "type": "string"
+          },
+          "words": {
+            "description": "What the person writes. The amount, due date and payment details are added when it is sent.",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$",
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "send_on",
+          "channel",
+          "words"
+        ],
+        "title": "NewMessage",
+        "type": "object"
+      },
+      "NewMessagePlan": {
+        "additionalProperties": false,
+        "properties": {
+          "estimate_id": {
+            "format": "uuid",
+            "title": "Estimate Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/NewMessage"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          },
+          "time_zone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "estimate_id",
+          "time_zone",
+          "steps"
+        ],
+        "title": "NewMessagePlan",
         "type": "object"
       },
       "NewPayment": {
@@ -5319,6 +5490,69 @@
         "title": "PersonalSummary",
         "type": "object"
       },
+      "PlannedMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "whatsapp",
+              "messenger",
+              "instagram",
+              "viber",
+              "telegram",
+              "line",
+              "sms"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "send_on": {
+            "format": "date",
+            "title": "Send On",
+            "type": "string"
+          },
+          "settled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled At"
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "sent",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "send_on",
+          "channel",
+          "words",
+          "status",
+          "settled_at"
+        ],
+        "title": "PlannedMessage",
+        "type": "object"
+      },
       "PlannedReminder": {
         "additionalProperties": false,
         "properties": {
@@ -5673,6 +5907,80 @@
           "kind"
         ],
         "title": "QuoteResult",
+        "type": "object"
+      },
+      "Reach": {
+        "additionalProperties": false,
+        "description": "How this client can be reached. Empty means unknown.",
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "email",
+                  "whatsapp",
+                  "messenger",
+                  "instagram",
+                  "viber",
+                  "telegram",
+                  "line",
+                  "sms"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "",
+                "type": "string"
+              }
+            ],
+            "title": "Channel"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "instagram": {
+            "title": "Instagram",
+            "type": "string"
+          },
+          "messenger": {
+            "title": "Messenger",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "opted_out": {
+            "title": "Opted Out",
+            "type": "boolean"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "telegram": {
+            "title": "Telegram",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "phone",
+          "messenger",
+          "instagram",
+          "telegram",
+          "channel",
+          "opted_out"
+        ],
+        "title": "Reach",
         "type": "object"
       },
       "ReadingAcceptance": {
@@ -6276,6 +6584,36 @@
           "providers"
         ],
         "title": "SettingsStatus",
+        "type": "object"
+      },
+      "SettledMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "whatsapp",
+              "messenger",
+              "instagram",
+              "viber",
+              "telegram",
+              "line",
+              "sms"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "sent": {
+            "description": "True when the person says they sent it, false when they skip it.",
+            "title": "Sent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channel",
+          "sent"
+        ],
+        "title": "SettledMessage",
         "type": "object"
       },
       "Shape": {
@@ -9616,6 +9954,453 @@
           }
         },
         "summary": "Save"
+      }
+    },
+    "/api/v1/personal/messages": {
+      "get": {
+        "operationId": "listMessagePlans",
+        "parameters": [
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MessagePlan"
+                  },
+                  "title": "Response Listmessageplans",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The plan or estimate is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The estimate already has a plan, or nothing is left to pay"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Read"
+      },
+      "post": {
+        "description": "Asking twice with the same ID is safe.",
+        "operationId": "startMessagePlan",
+        "parameters": [
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMessagePlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MessagePlan"
+                  },
+                  "title": "Response Startmessageplan",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The plan or estimate is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The estimate already has a plan, or nothing is left to pay"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Start"
+      }
+    },
+    "/api/v1/personal/messages/{plan_id}/steps/{position}": {
+      "post": {
+        "description": "The person says what they did with a message. Older ones that were never sent are closed with it.",
+        "operationId": "settleMessage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "position",
+            "required": true,
+            "schema": {
+              "title": "Position",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettledMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MessagePlan"
+                  },
+                  "title": "Response Settlemessage",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The plan or estimate is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The estimate already has a plan, or nothing is left to pay"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Settle"
+      }
+    },
+    "/api/v1/personal/messages/{plan_id}/{action}": {
+      "post": {
+        "operationId": "changeMessagePlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "pause",
+                "continue",
+                "remove"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MessagePlan"
+                  },
+                  "title": "Response Changemessageplan",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The plan or estimate is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The estimate already has a plan, or nothing is left to pay"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Change"
       }
     },
     "/api/v1/personal/receivables": {
