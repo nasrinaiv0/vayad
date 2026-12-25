@@ -297,7 +297,7 @@ financial actions require their separate release approvals.
 1. Resolve superseded branch dependencies without replaying previously deployed SQL. Obtain exact-head green CI and the owner's approval for each candidate before marking it ready and merging.
 2. After deployment approval, promote the reviewed candidate and confirm the expected aliases and commit.
 3. Use two authorized test accounts to check sign-in, MFA, revoked access, private drafts and clients, sample PDFs and settings.
-4. Run `apple-verify` on approved macOS CI. After signing approval, produce and check the IPA with `apple-ios-archive`. TestFlight and App Review follow separate authorization and approved privacy disclosures.
+4. Run `apple-verify` on approved macOS CI. Since 25 December 2026 GitHub Actions builds the store apps: a merge that changes the iPhone app uploads it to TestFlight, and the Android AAB is a download. See [app builds](app-builds.md). App Review and a Google Play release follow separate authorization and approved privacy disclosures.
 
 ## 6. Monitoring and incidents
 

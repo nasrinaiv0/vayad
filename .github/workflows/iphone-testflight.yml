@@ -1,0 +1,81 @@
+# Sends the iPhone and iPad app to TestFlight when a merge changes it, or from the Run workflow button.
+# Setup and the keys it needs: docs/vayad/app-builds.md. The store keys belong to the app-stores environment.
+name: iPhone app to TestFlight
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/apple/**'
+      - '!apps/apple/VayadTests/**'
+      - '!apps/apple/VayadPublicTests/**'
+      - '!apps/apple/README.md'
+      - 'contracts/policies/**'
+      - 'contracts/markets/**'
+      - 'public/logo/**'
+      - 'tools/prepare-branding.py'
+      - 'tools/app_release.py'
+      - '.github/workflows/iphone-testflight.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+# One upload at a time. A newer merge waits, and only the newest one that waits is built.
+concurrency:
+  group: iphone-testflight
+  cancel-in-progress: false
+jobs:
+  # Macs are scarce. Ask Apple whether the key works before waiting for one.
+  ready:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: app-stores
+    outputs:
+      ready: ${{ steps.keys.outputs.ready }}
+      team: ${{ steps.keys.outputs.team }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - id: keys
+        name: Check the App Store Connect key
+        run: python3 -m tools.app_release iphone-ready
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+  testflight:
+    needs: ready
+    if: needs.ready.outputs.ready == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    environment: app-stores
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      VAYAD_API_BASE_URL: https://vayad.nasrinai.com
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Prepare assets and the Xcode project
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          test "$(xcrun --sdk iphoneos --show-sdk-version)" = 27.2
+          python3 tools/prepare-branding.py
+          python3 apps/apple/scripts/import_app_icon.py
+          bash apps/apple/scripts/generate_project.sh
+          bash tools/site-key.sh VAYAD_AUTH_KEY
+      - name: Build the app
+        run: |
+          set -euo pipefail
+          number="$((100 + GITHUB_RUN_NUMBER)).$GITHUB_RUN_ATTEMPT"
+          bash apps/apple/scripts/archive.sh "$number"
+          echo "BUILD=$number" >> "$GITHUB_ENV"
+      - name: Sign, check and upload to TestFlight
+        run: bash apps/apple/scripts/testflight.sh
+        env:
+          APPLE_TEAM_ID: ${{ needs.ready.outputs.team }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      - run: echo "Build $BUILD was uploaded. Apple usually needs a few minutes before it shows in TestFlight." >> "$GITHUB_STEP_SUMMARY"

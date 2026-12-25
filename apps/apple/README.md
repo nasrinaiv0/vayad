@@ -22,10 +22,14 @@ An approved account build uses `VAYAD_API_BASE_URL=https://vayad.nasrinai.com`. 
 ## Widgets, Siri and Apple Intelligence
 
 - `VayadWidgets` shows one small file that the app writes to the App Group `group.com.nasrinai.vayad`. It has no sign-in and makes no requests. The file has counts and a time, and amounts only after **Settings › Widgets & Siri › Show amounts**. Figures change when Vayad is open.
-- Before a signed build, in Apple Developer: create that App Group, add it to the App ID `com.nasrinai.vayad`, create the App ID `com.nasrinai.vayad.widgets` with the same group, and make a new App Store profile for each. Signing fails until then.
+- The TestFlight build in GitHub Actions gets its profiles from Apple by itself. Before a signed build with Codemagic, in Apple Developer: create that App Group, add it to the App ID `com.nasrinai.vayad`, create the App ID `com.nasrinai.vayad.widgets` with the same group, and make a new App Store profile for each. Signing fails until then.
 - Siri actions are in `Features/VayadIntents.swift`. They need an unlocked phone and cannot save, send or issue anything.
 - A billing sentence is read by Apple's on-device model on iOS 26 or later. `InvoiceIdea.grounded` drops every value that is not in the typed text. Without the model, Vayad opens the normal form.
 - The simulator checks are unsigned, so they have no Keychain item and no App Group. Try Face ID, the widgets, Siri and Apple's model on a real iPhone.
+
+## TestFlight
+
+GitHub Actions signs the app and uploads it to TestFlight after a merge that changes it. See [app builds](../../docs/vayad/app-builds.md). The Codemagic workflows below stay as a manual alternative.
 
 ## Connect the repository to Codemagic
 
