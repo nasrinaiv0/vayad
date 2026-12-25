@@ -144,28 +144,44 @@ recovery. Retain deleted-identifier records with the account to prevent stale
 replays. An authorized backup restoration must preserve subsequent deletions
 by reconciling deleted identifiers against the restoration snapshot before use.
 
-With the approved privacy reviewer role, move an account deletion request to
-`in_review` and call `vayad_private.account_deletion_preflight(request_id)`.
-Verify the requester, retention and legal holds with the assigned operator.
-Resolve workspaces that would lose their owner and route retained financial
-approvals to qualified review. After authorizing the individual request,
-revoke sessions and verify the preflight reports zero active sessions.
-Before removing the Auth identity, disconnect Sign in with Apple:
-`uv run --locked python -m tools.disconnect_apple REQUEST_ID`. It uses the
-privacy reviewer role, asks Apple to revoke access and then erases the stored
-token. Run it again after any failure. If nothing is stored, the person removes
-Vayad in their Apple Account settings.
-Perform the reviewed Auth operation separately. The request can become
-`completed` only after its Auth identity has been removed. Confirm retained
-records, Auth, provider revocations and the approved communication channel.
+### Delete an account
+
+[20261225110000_privacy_cases.sql](../../supabase/migrations/20261225110000_privacy_cases.sql)
+must be applied first. One request is carried out like this:
+
+1. In the console, open the request and start the review. Compare the account with
+   the person who asked. Hold the request, with a reason and a date, if anything is open.
+2. Look: `uv run --locked python -m tools.delete_account REQUEST_ID --live`. It changes
+   nothing. It lists what goes, what stays and why, and what stops the deletion.
+3. Delete: the same command with `--carry-out`, then type the words it shows. It
+   withdraws Apple's and Google's access first. Everything in the database, with the
+   sign-in account, goes in one transaction: all of it, or nothing.
+4. If it stops or fails, fix what it names and run it again. A second run after it
+   worked changes nothing.
+5. In the console, write to the person, say what is left for them to do (the command
+   lists it), and choose **Mark as told**. That removes their address. It is removed
+   after 90 days in any case.
+
+A business with other members needs another owner before the deletion. A business with
+issued invoices and no other member stops it too: `--keep-business-records` keeps that
+business without the person. Ask for tax advice before you choose.
+
+The command needs `VAYAD_PRIVACY_DATABASE_URL`, for a login that can assume only
+`vayad_privacy_reviewer`, and the server's `VAYAD_APPLE_*` and `VAYAD_MAIL_CREDENTIAL_*`
+settings when that access is stored. Keep that login off the web server. Create it once,
+with the owner's approval: `create role vayad_privacy_login login noinherit`, set its
+password with `\password`, then
+`grant vayad_privacy_reviewer to vayad_privacy_login with inherit false, set true`.
+Rehearse with a test account before the first real request.
+
+After restoring a backup, run the command again for every deletion completed since that
+backup. The request numbers and dates stay for this. Note them before you restore.
 
 Apple disconnection stays off until all of these are in place: the reviewed
 [grant SQL](../../supabase/proposals/apple-deletion-grant.sql), the draft
 connection above, and the server secrets `VAYAD_APPLE_TEAM_ID`,
 `VAYAD_APPLE_KEY_ID`, `VAYAD_APPLE_PRIVATE_KEY` (the Sign in with Apple key) and
-`VAYAD_APPLE_GRANT_KEY` (32 random bytes, base64url). The disconnect command also
-needs `VAYAD_PRIVACY_DATABASE_URL`, for a login that can assume only
-`vayad_privacy_reviewer`. Keep it off the web server. Losing the grant key makes
+`VAYAD_APPLE_GRANT_KEY` (32 random bytes, base64url). Losing the grant key makes
 stored tokens unreadable, so finish open deletions before replacing it.
 
 ### Personal Home summary ★

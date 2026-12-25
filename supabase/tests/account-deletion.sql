@@ -201,12 +201,13 @@ declare
   report jsonb := vayad_private.deletion_report('eb000000-0000-4000-8000-000000000001');
   mailbox record;
 begin
-  if report->'stops' <> '{}' or report->>'email' <> 'person-1@example.test' or not (report->>'apple')::boolean or (report->>'usage_records')::int <> 2
-    or report#>>'{removes,invoice_drafts}' <> '2' or report#>>'{removes,vayad_private.personal_mailboxes}' <> '1' then
+  if (report->'stops', report->>'email', report->>'apple', report->>'usage_records', report#>>'{removes,public.invoice_drafts}',
+      report#>>'{removes,vayad_private.personal_mailboxes}', report#>>'{unlinks,public.privacy_requests.requester_id}')
+    is distinct from ('{}'::jsonb, 'person-1@example.test', 'true', '2', '2', '1', '2') then
     raise exception 'Unexpected report: %', report;
   end if;
   select * into strict mailbox from vayad_private.deletion_mailboxes('eb000000-0000-4000-8000-000000000001');
-  if not mailbox.held_elsewhere or mailbox.address <> 'studio-1@example.test' then
+  if (mailbox.held_elsewhere, mailbox.address) is distinct from (true, 'studio-1@example.test') then
     raise exception 'A business still uses this mailbox, and nothing said so';
   end if;
   if vayad_private.deletion_report('eb000000-0000-4000-8000-000000000012') is not null then

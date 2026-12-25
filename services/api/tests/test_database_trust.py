@@ -12,7 +12,7 @@ from services.api.database import DATABASE_CA, connection_fault
 # Published by Supabase as prod-ca-2021.crt.
 SUPABASE_ROOT = "807025ad50d4ed219d2c9c7d299c004f824eb00cf7f65afef607d07b72e6cafa"
 # Other tools connect only to disposable local databases.
-SOURCES = (*Path("services/api").glob("*.py"), Path("tools/disconnect_apple.py"))
+SOURCES = (*Path("services/api").glob("*.py"), Path("tools/privacy_database.py"))
 
 
 def test_database_certificate_authority_is_the_published_one() -> None:

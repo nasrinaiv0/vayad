@@ -193,6 +193,13 @@ jobs:
           uv run --locked python -m tools.verify_personal_mailboxes "dbname=vayad_snapshot_rehearsal" \
             "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_job password=$password" \
             "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_clock password=$password"
+          # One account deletion with the operator's own command. Apple and Google are stand-ins.
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal \
+            -c "create role privacy_job login noinherit password '$password'" \
+            -c "grant vayad_privacy_reviewer to privacy_job with inherit false, set true"
+          uv run --locked python -m tools.verify_account_deletion \
+            "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_clock password=$password" \
+            "postgresql://privacy_job:$password@127.0.0.1/vayad_snapshot_rehearsal"
       - name: Two workers race for the same job queue (SKIP LOCKED)
         run: sudo -u postgres bash supabase/tests/automation-race.sh -d vayad_isolation
       - name: Verify concurrent recurring draft workers cannot duplicate an occurrence
