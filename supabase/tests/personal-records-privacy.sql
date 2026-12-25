@@ -6,7 +6,6 @@ do $$ begin
     'vayad_private.delete_complete_draft(uuid,uuid,text,uuid)', 'execute')
     or has_function_privilege('anon',
       'vayad_private.export_personal_page(uuid,uuid,text,text,uuid)', 'execute')
-    or has_function_privilege('vayad_draft_api', 'vayad_private.account_deletion_preflight(uuid)', 'execute')
     or has_table_privilege('vayad_draft_api', 'vayad_private.deleted_draft_revisions', 'select') then
     raise exception 'Privacy routines or deleted identifiers are available to an unrelated role';
   end if;
@@ -74,34 +73,4 @@ begin
 end $$;
 reset role;
 
-insert into auth.users(id) values ('97000000-0000-4000-8000-000000000001');
-insert into auth.sessions(id,user_id,aal) values
-  ('97000000-0000-4000-8000-000000000002','97000000-0000-4000-8000-000000000001','aal1');
-insert into public.privacy_requests(id,requester_id,kind) values
-  ('97000000-0000-4000-8000-000000000003','97000000-0000-4000-8000-000000000001','account_deletion');
-set local role vayad_privacy_reviewer;
-update public.privacy_requests set status = 'in_review' where id = '97000000-0000-4000-8000-000000000003';
-do $$
-declare request constant uuid := '97000000-0000-4000-8000-000000000003';
-begin
-  if (select active_sessions from vayad_private.account_deletion_preflight(request)) is distinct from 1 then
-    raise exception 'Reviewer failed to identify an active account session';
-  end if;
-  begin
-    update public.privacy_requests set status = 'completed' where id = request;
-    raise exception 'Reviewer could complete a still-live account';
-  exception when check_violation then null; end;
-end $$;
-reset role;
--- Simulate the authorized Auth operation for this fictional identity only.
-delete from auth.sessions where user_id = '97000000-0000-4000-8000-000000000001';
-delete from auth.users where id = '97000000-0000-4000-8000-000000000001';
-set local role vayad_privacy_reviewer;
-update public.privacy_requests set status = 'completed' where id = '97000000-0000-4000-8000-000000000003';
-do $$ begin
-  if not exists (select from public.privacy_requests
-    where id = '97000000-0000-4000-8000-000000000003' and requester_id is null and status = 'completed') then
-    raise exception 'Verified account deletion did not complete';
-  end if;
-end $$;
 rollback;

@@ -30,10 +30,10 @@ select
                       to_regprocedure('vayad_private.export_client_records()'))
         and a.grantee <> p.proowner and (a.grantee <> 'authenticated'::regrole or a.is_grantable)
     )
-    -- The two parts it joins: drafts and clients, then recorded payments and default designs.
+    -- The two parts it joins: drafts and clients, then everything else a person gave Vayad.
     and 2 = (select count(*) from pg_proc p join (values
         ('vayad_private.export_verified_personal_records()','c178aed66a8f44232cd0441324c5f7ab4092bb8a920ba9dcf95b7030b3003543'),
-        ('vayad_private.export_client_records()','49614cdc6f805360ecaabb41fb524e4b0215115992113af7af00b610e3b34de7')
+        ('vayad_private.export_client_records()','cba5d1b8cb16fc259e633a99fafb63932f1f05ec626d1d3ed22f0df366cca665')
       ) part(signature,body) on p.oid=to_regprocedure(part.signature)
       where p.prolang=(select oid from pg_language where lanname='plpgsql')
         and p.provolatile='s' and p.proconfig=array['search_path=""']

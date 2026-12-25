@@ -1,4 +1,5 @@
 -- ISOLATED PROPOSAL. Apply after complete-draft-storage and settings-session-assurance.
+-- Handling a deletion request is in 20261225110000_privacy_cases.sql.
 begin;
 
 create index invoice_drafts_owner_id on public.invoice_drafts(owner_id, id);
@@ -62,47 +63,5 @@ revoke all on function vayad_private.export_personal_page(uuid, uuid, text, text
   from public, anon, authenticated;
 grant execute on function vayad_private.export_personal_page(uuid, uuid, text, text, uuid)
   to vayad_draft_api;
-
--- Only the approved reviewer can check a request accepted for processing.
--- Report blockers without touching Auth users, credentials or financial rows.
-grant usage on schema vayad_private to vayad_privacy_reviewer;
-create function vayad_private.account_deletion_preflight(p_request uuid)
-returns table(requester_id uuid, active_sessions bigint, created_workspaces bigint,
-              sole_owner_workspaces bigint, approved_rule_versions bigint)
-language sql stable security definer set search_path = '' as $$
-  select r.requester_id,
-    (select count(*) from auth.sessions s where s.user_id = r.requester_id
-       and (s.not_after is null or s.not_after > statement_timestamp())),
-    (select count(*) from public.workspaces w where w.created_by = r.requester_id),
-    (select count(*) from public.workspace_members m where m.user_id = r.requester_id and m.role = 'owner'
-       and not exists (select from public.workspace_members other
-         where other.workspace_id = m.workspace_id and other.user_id <> m.user_id and other.role = 'owner')),
-    (select count(*) from public.automation_rule_versions v where v.approved_by = r.requester_id)
-  from public.privacy_requests r
-  where r.id = p_request and r.kind = 'account_deletion' and r.status = 'in_review'
-    and r.requester_id is not null
-$$;
-revoke all on function vayad_private.account_deletion_preflight(uuid)
-  from public, anon, authenticated, vayad_draft_api;
-grant execute on function vayad_private.account_deletion_preflight(uuid) to vayad_privacy_reviewer;
-
--- The existing foreign key clears requester_id only when the identity is removed.
--- A rejected, deferred or still-live account may be closed or held for review.
-create or replace function vayad_private.transition_privacy_request() returns trigger
-language plpgsql security invoker set search_path = '' as $$
-begin
-  if new.status = old.status then
-    return new;
-  end if;
-  if new.kind = 'account_deletion' and new.status = 'completed' and old.requester_id is not null then
-    raise exception 'Verify identity removal before completing account deletion' using errcode = '23514';
-  end if;
-  if (old.status = 'received' and new.status in ('in_review', 'cancelled'))
-    or (old.status = 'in_review' and new.status in ('completed', 'closed')) then
-    new.updated_at := statement_timestamp();
-    return new;
-  end if;
-  raise exception 'Invalid privacy request transition' using errcode = '23514';
-end $$;
 
 commit;
