@@ -5,8 +5,12 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 
+#: Kosovo has no ISO 3166 code. XK is the user-assigned one that CLDR, the European Union and banks use.
+ALSO = {"3166-1": [{"alpha_2": "XK", "name": "Kosovo"}], "639-2": []}
+
+
 def code_names(iso_dir: Path, iso: str, names_file: Path, kind: str) -> list[dict[str, str]]:
-    entries = json.loads((iso_dir / f"iso_{iso}.json").read_text(encoding="utf-8"))[iso]
+    entries = json.loads((iso_dir / f"iso_{iso}.json").read_text(encoding="utf-8"))[iso] + ALSO[iso]
     cldr = json.loads(names_file.read_text(encoding="utf-8"))
     names = cldr["main"]["en"]["localeDisplayNames"][kind]
     # ISO 639-2 includes the two-letter Bihari macrolanguage code, which this CLDR

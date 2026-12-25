@@ -8,7 +8,7 @@ The owner, 25 December 2026: "make vayad available translated to all languages a
 
 ## What a person gets
 1. **Language.** One list, each language in its own name, the device's language first. Languages with a translation change the whole app. Bisaya is listed as "Cebuano (Bisaya)" and found under both names. A language without a translation is not offered as an app language. It stays available as a format for dates and numbers.
-2. **Country.** Every country and territory, no cut-off, the ones used before and the device's on top, search by name in the app's language, English, or code. Kosovo is added. Choosing a country shows what Vayad would set with it (currency, date order, first weekday, paper size) and one button, "Use these". Nothing changes silently, and saved drafts keep their currency.
+2. **Country.** Every country and territory, no cut-off, the ones used before and the device's on top, search by name in the app's language, English, or code. Kosovo is added. Choosing a country shows what Vayad would set with it (currency, date order and, when it has a translation, the language) and one button, "Use these". Nothing changes silently, and saved drafts keep their currency.
 3. **An honest line per country.** Vayad makes drafts and estimates everywhere. Official tax invoices are not available yet, in any country, and the page says so for the chosen one.
 
 ## Rules
@@ -30,4 +30,4 @@ Every text is collected with the place it appears. A translator works from that 
 1. Text tools, the pickers and the country data, while the redesign is still being built.
 2. The redesign is finished first, because translating text that still changes means doing it twice.
 3. All texts are wrapped and collected, then translated: first Cebuano, Filipino, Spanish, Portuguese (Brazil), French, German, Italian, Dutch, Polish, Russian, Ukrainian, Turkish, Arabic, Persian, Urdu, Hindi, Bengali, Indonesian, Malay, Vietnamese, Thai, Chinese (simplified and traditional), Japanese and Korean. After these, every further language whose translation passes the same checks.
-4. Invoice labels in the client's language, on the screen, in the email and in the PDF. The PDF needs a font for each script, so it comes last.
+4. Invoice labels in the client's language, on the screen, in the email and in the PDF. The PDF needs a font for each script, so it comes last. US Letter paper belongs to the same step: today every PDF is A4.

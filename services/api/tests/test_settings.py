@@ -1,6 +1,9 @@
+import json
+
 from fastapi.testclient import TestClient
 
 from services.api.main import app
+from services.api.market_data import CATALOG, CATALOG_PATH, MINOR_UNITS
 
 
 def test_settings_status_reports_runtime_capabilities_without_connection_data() -> None:
@@ -45,7 +48,7 @@ def test_market_catalog_separates_locale_choices_and_available_capabilities() ->
     response = client.get("/api/v1/settings/catalog")
     assert response.status_code == 200
     data = response.json()
-    assert len({row["code"] for row in data["countries"]}) == 249
+    assert len({row["code"] for row in data["countries"]}) == 250
     assert len({row["code"] for row in data["languages"]}) == 184
     assert data["ui_translation_languages"] == ["en"]
     currencies = {row["code"]: row for row in data["currencies"]}
@@ -110,3 +113,20 @@ def test_public_operator_and_privacy_channels_are_present_in_every_policy() -> N
             assert contact in text
         assert "postal contact" not in text.lower(), "The owner does not publish a physical address"
         assert "MOVO" not in text.upper()
+
+
+def test_every_country_suggests_real_money_a_date_order_and_languages() -> None:
+    regions = json.loads((CATALOG_PATH.parent / "regions.json").read_text(encoding="utf-8"))
+    assert list(regions) == [row["code"] for row in CATALOG["countries"]]
+    for country, region in regions.items():
+        assert set(region) == {"currencies", "dates", "languages", "calling"}, country
+        assert region["dates"] in {"dmy", "mdy", "ymd"}, country
+        assert set(region["currencies"]) <= set(MINOR_UNITS), country
+        assert region["calling"] is None or region["calling"].isdecimal(), country
+    # Nobody lives there for good.
+    assert [c for c in regions if not regions[c]["currencies"]] == ["AQ"]
+    assert [c for c in regions if not regions[c]["languages"]] == ["AQ", "HM"]
+    # A few that a wrong rule would get wrong: the only one without its own file, own money next to the dollar, thin data.
+    assert (regions["US"]["dates"], regions["PH"]["dates"], regions["MT"]["dates"], regions["JP"]["dates"]) == ("mdy", "mdy", "dmy", "ymd")
+    assert (regions["HT"]["currencies"][0], regions["PA"]["currencies"][0], regions["XK"]["currencies"][0]) == ("HTG", "PAB", "EUR")
+    assert {"en", "fil", "ceb"} <= set(regions["PH"]["languages"])
