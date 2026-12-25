@@ -66,6 +66,21 @@ test('the sample workspace lists its overdue invoices behind the bell', async ({
 test.describe('signed in', () => {
   test.use({baseURL: PAID, viewport: {width: 390, height: 844}});
 
+  test('the page keeps its size while the notifications open for the first time', async ({page}) => {
+    await signIn(page, [alert(1, 'overdue')]);
+    const main = page.getByRole('main');
+    await expect(page.getByRole('heading', {level: 1, name: 'Home'})).toBeVisible();
+    const resting = await main.boundingBox();
+    let arrive: () => void = () => {};
+    const held = new Promise<void>(resolve => { arrive = resolve; });
+    await page.route('**/*NotificationsSheet*.js', async route => { await held; await route.continue(); });
+    await bell(page).click();
+    await expect(page.getByText('Opening…')).toBeVisible();
+    expect(await main.boundingBox()).toEqual(resting);
+    arrive();
+    await expect(sheet(page)).toBeVisible();
+  });
+
   test('the bell says what is new, the list opens the client, and seen alerts stay seen', async ({page}) => {
     const world = await signIn(page, [alert(7, 'overdue'), alert(8, 'due_today', {client_id: null, client_name: null, currency: 'USD', balance: '70.00'}), alert(9, 'due_soon', {due_date: '2026-12-31'})]);
     await expect(bell(page)).toHaveAccessibleName('Notifications, 3 new');

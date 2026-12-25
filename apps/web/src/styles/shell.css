@@ -304,7 +304,9 @@
 }
 
 .dock:dir(rtl) { --travel: -100%; }
-.dialog-wait { justify-self: center; padding: 8px 12px; color: var(--text-2); }
+/* Floats where the dialog will open. In the page's grid it would add a column and squeeze the page. */
+.dialog-wait { position: fixed; z-index: 40; inset: 0; margin: auto; width: max-content; height: max-content; padding: 8px 14px;
+  border-radius: var(--radius-pill); background: var(--surface); color: var(--text-2); pointer-events: none; }
 @media (max-width: 439px) {
   .quick-menu { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .quick-menu .quick-icon { display: none; }
