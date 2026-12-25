@@ -147,6 +147,31 @@ test('short landscape allows all fields and navigation to be reached', async ({p
   expect(await noHorizontalOverflow(page)).toBeTruthy();
 });
 
+test('sideways, Back and the five tabs stay on screen while the message bar waits at the end of the page', async ({page}) => {
+  await page.setViewportSize({width: 667, height: 375});
+  await page.goto('/#invoices');
+  await page.goto('/#invoices/new');
+  const back = page.getByRole('button', {name: 'Back to Invoices'});
+  const tabs = page.getByRole('navigation', {name: 'Primary'}).getByRole('button');
+  const composer = page.locator('.composer');
+  await expect(composer).not.toBeInViewport();
+  for (const top of [0, 200, 9999]) {
+    await page.evaluate(y => window.scrollTo(0, y), top);
+    await expect(back).toBeInViewport({ratio: 1});
+    await expect(tabs).toHaveCount(5);
+    for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ratio: 1});
+  }
+  await expect(composer).toBeInViewport({ratio: 1});
+  const review = await page.getByRole('button', {name: /^Review/}).boundingBox();
+  const bar = await composer.boundingBox();
+  if (!review || !bar) throw new Error('Expected both on the page.');
+  expect(review.y + review.height).toBeLessThanOrEqual(bar.y);
+  // As at 400% zoom on a laptop, where pinned bars would leave no room for the page.
+  await page.setViewportSize({width: 400, height: 300});
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect(back).not.toBeInViewport();
+});
+
 test('the active dock pill is flat frost without a graphics chip and solid without transparency', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   const cdp = await page.context().newCDPSession(page);
