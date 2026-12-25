@@ -3,6 +3,7 @@ import {Search, X} from 'lucide-react';
 import {Glide} from './Glide';
 import {Icon, type IconType} from './ActionIcons';
 import {avatarHue, initials} from '../../lib/format';
+import {useLargeTitle} from '../../lib/pageTitle';
 import {STATUS_LABEL, type InvoiceStatus} from '../../lib/workspace';
 
 export {Icon, type IconType};
@@ -69,10 +70,12 @@ export function ErrorState({message, onRetry}: {message: string; onRetry: () => 
   </div>;
 }
 
+/** The large title of a page. The bar above shows a small copy once this one has scrolled away. */
 export function PageHeader({title, subtitle, action, meta}: {title: string; subtitle?: ReactNode; action?: ReactNode; meta?: ReactNode}) {
+  const heading = useLargeTitle(title);
   return <div className="page-header">
     <div className="page-title">
-      <h1>{title}</h1>
+      <h1 ref={heading}>{title}</h1>
       {(subtitle || meta) && <div className="page-sub">{subtitle && <p>{subtitle}</p>}{meta}</div>}
     </div>
     {action && <div className="page-action">{action}</div>}

@@ -1,13 +1,35 @@
 /* Header, content frame, composer and dock: one shared shell on every device. */
+/* One bar on every page: the same height, and the title in the middle for as long as both sides leave room. */
+.app-header, .back-header {
+  display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr); grid-auto-flow: column; grid-auto-columns: auto;
+  align-items: center; column-gap: var(--space-2); min-height: calc(var(--bar) + env(safe-area-inset-top)); padding-block: env(safe-area-inset-top) 0;
+}
 .app-header {
   /* Full width, so its blur reaches both edges; the padding keeps the controls on the page's column. */
   --side: max(var(--gutter), calc((100% - var(--content-max)) / 2));
   position: relative; width: 100%;
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
-  padding: max(10px, env(safe-area-inset-top)) max(var(--side), env(safe-area-inset-right)) 6px max(var(--side), env(safe-area-inset-left));
+  padding-inline: max(var(--side), env(safe-area-inset-left)) max(var(--side), env(safe-area-inset-right));
 }
+/* The arrow of Back stands on the page's edge, not its hit area. */
+.app-header.inner > .back-button { margin-inline-start: -8px; }
+.back-button {
+  display: inline-flex; align-items: center; gap: 1px; justify-self: start; min-height: 44px; padding: 0 12px 0 4px;
+  border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text);
+  font-size: .9375rem; font-weight: var(--weight-action); transition: transform var(--dur-fast) var(--ease-spring);
+}
+.back-button:active:not(:disabled) { transform: scale(.97); }
+.back-button:disabled { opacity: .45; }
+.back-button svg:dir(rtl) { transform: scaleX(-1); }
+.passed-title, #root .back-header h1 { font-size: 1.0625rem; font-weight: var(--weight-heading); letter-spacing: -.012em; line-height: 1.2; text-align: center; }
+/* It keeps its place while hidden, so nothing moves when the large title passes beneath the bar. */
+.passed-title {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transform: translateY(6px);
+  transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out);
+}
+.passed-title[data-shown='true'] { opacity: 1; transform: none; }
+.bar-action { justify-self: end; display: flex; margin-inline-end: -8px; }
 .profile {
-  position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px;
+  position: relative; display: flex; align-items: center; justify-self: start; gap: 10px; min-width: 0; min-height: 44px;
   padding: 0; border: 0; border-radius: var(--radius-md); text-align: start;
   background: transparent; transition: transform var(--dur-fast) var(--ease-spring);
 }
@@ -25,7 +47,7 @@
 .profile-label strong { font-size: 1.08rem; font-weight: 725; letter-spacing: -.026em; }
 .profile-label small { color: var(--muted); font-size: .81rem; }
 /* Search, Notifications and Settings share one capsule on every screen (owner's reference, 24 December). */
-.header-actions { display: flex; flex: none; border-radius: var(--radius-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline);
+.header-actions { display: flex; justify-self: end; border-radius: var(--radius-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline);
   --glide: var(--glide-soft); --glide-gap: 3px; }
 .header-actions .icon-button { width: 48px; height: 44px; }
 .header-actions .icon-button:hover:not(:disabled) { background: transparent; }
@@ -37,10 +59,10 @@
 .header-bell[data-news='true']::after { transform: none; }
 @media (max-width: 639px) {
   .app-header .profile-label { display: none; }
+  /* The capsule reaches past the middle of a phone, so the title takes the middle of what is left. */
+  .app-header:not(.inner) { grid-template-columns: auto minmax(0, 1fr) auto; }
   .profile { gap: 6px; }
 }
-@media (min-width: 640px) { .app-header { padding-block: max(16px,env(safe-area-inset-top)) 8px; } }
-@media (min-width: 1024px) { .app-header { padding-block: max(22px,env(safe-area-inset-top)) 14px; } }
 
 .icon-button {
   display: inline-grid; place-items: center; min-width: var(--control); min-height: var(--control);
@@ -252,8 +274,10 @@
   .bottom > .edge-blur i:nth-child(4) { --blur: 6px; }
   :root[data-glass='on'] .edge-blur::after {
     content: ''; position: absolute; inset: 0;
-    background: linear-gradient(to var(--towards), transparent, var(--glass-veil) 84px);
+    background: linear-gradient(to var(--towards), transparent, var(--glass-veil) var(--veil-at, 84px));
   }
+  /* The bars above carry a title, so it stays readable over the brightest or darkest thing that passes. */
+  :root[data-glass='on'] :is(.app-header, .back-header) > .edge-blur { --veil-at: 40px; --glass-veil: color-mix(in srgb, var(--canvas) 74%, transparent); }
   :root[data-glass='on'] .app-header { isolation: isolate; }
   :root[data-glass='on'] .header-actions {
     background: color-mix(in srgb, var(--surface) 76%, transparent);

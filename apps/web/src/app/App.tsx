@@ -12,13 +12,17 @@ import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../components/ui/Dialog';
 import {blankDraft, useDraft, type Draft} from '../lib/draft';
 import {usePreferences} from '../lib/preferences';
-import {goBack, previousView, navigate, parseRoute, routeHash, tabFor, TABS, useHash, type Route, type Tab} from '../lib/router';
+import {backLabel, goBack, previousView, navigate, parseRoute, routeHash, tabFor, TABS, useHash, type Route, type Tab} from '../lib/router';
 import {useWorkspaceData} from '../lib/workspace';
 import {Boot, Intro, useIntro} from '../features/intro/Intro';
 import {LoadBoundary} from '../components/ui/LoadBoundary';
 import {useBarInset} from '../lib/useBarInset';
 import {useKeyboardInset} from '../lib/useKeyboardInset';
-import {Composer, Dock, Header, type Identity, type QuickAction} from '../shell/Shell';
+import {ActionSlotProvider} from '../components/ui/PageBar';
+import {useStable} from '../lib/useStable';
+import {Composer, type QuickAction} from '../shell/Composer';
+import {Dock} from '../shell/Dock';
+import {Header, InnerHeader, type Identity} from '../shell/Header';
 import {Landing} from '../features/landing/Landing';
 import {FilmGate} from '../features/film/FilmGate';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
@@ -56,6 +60,12 @@ const Onboarding = lazy(() => import('../features/onboarding/Onboarding').then(m
 const DesignGallery = lazy(() => import('../features/templates/DesignGallery').then(m => ({default: m.DesignGallery})));
 
 const TAB_ROUTE: Record<Tab, Route> = {Home: {view: 'home'}, Invoices: {view: 'invoices'}, Templates: {view: 'templates'}, Automation: {view: 'automation'}, Clients: {view: 'clients'}};
+
+/** Pages inside a main page. They keep the bottom bar; Back takes the place of the account and the three tools. */
+function innerParent(route: Route): Route | null {
+  if (route.view === 'client') return {view: 'clients'};
+  return route.view === 'invoice' || route.view === 'invoice-editor' ? {view: 'invoices'} : null;
+}
 
 function subscribeOnline(onChange: () => void) {
   window.addEventListener('online', onChange);
@@ -145,6 +155,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const [bottomBar, setBottomBar] = useState<HTMLDivElement | null>(null);
   const [topBar, setTopBar] = useState<HTMLElement | null>(null);
   const [offlineBar, setOfflineBar] = useState<HTMLDivElement | null>(null);
+  const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null);
   useBarInset('--bottom-h', [bottomBar]);
   useBarInset('--top-h', [topBar, offlineBar]);
   const tab = tabFor(route, lastTab.current);
@@ -271,6 +282,16 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     else setAccount('signin');
   }
 
+  // The bars keep the same handlers, so typing in the editor never draws them again.
+  const showAccount = useStable(() => setAccount('switch'));
+  const showSearch = useStable(() => setSearchOpen(true));
+  const showNotices = useStable(() => setNoticesOpen(true));
+  const showSettings = useStable(() => open({view: 'settings', section: null}));
+  const leavePage = useStable(() => goBack(innerParent(route) ?? {view: 'home'}));
+  const ask = useStable((text: string) => openChat({id: newId(), kind: 'message', text}));
+  const startSomething = useStable(quick);
+  const selectTab = useStable((next: Tab) => { haptic(); open(TAB_ROUTE[next]); });
+
   // Settings and onboarding are full-screen pages (owner direction): no app header, composer or
   // dock; their own pinned title row carries the way back.
   useFirstRunOnboarding(user, route, () => { setNewcomer(true); open({view: 'welcome'}); });
@@ -278,6 +299,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   if (starting) return <Boot/>;
   if (playing) return <Intro onDone={done}/>;
   const fullScreen = publicPage || (route.view === 'help' && paid) || route.view === 'settings' || route.view === 'welcome' || route.view === 'premium';
+
+  const parent = innerParent(route);
 
   const locked = (title:string) => <PlanRequired title={title} onCompare={()=>open({view:'premium'})}/>;
   let view;
@@ -309,8 +332,9 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   return <>
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
-    {!fullScreen && <Header measure={setTopBar} identity={identity} news={notices.news}
-      onAccount={() => setAccount('switch')} onSearch={() => setSearchOpen(true)} onNotifications={() => setNoticesOpen(true)} onSettings={() => open({view: 'settings', section: null})}/>}
+    {!fullScreen && (parent
+      ? <InnerHeader label={backLabel(parent)} onBack={leavePage} slot={setActionSlot} measure={setTopBar}/>
+      : <Header {...identity} news={notices.news} measure={setTopBar} onAccount={showAccount} onSearch={showSearch} onNotifications={showNotices} onSettings={showSettings}/>)}
     {!online && <div className="offline" role="status" ref={setOfflineBar}><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
     <main id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       {paid && (route.view === 'automation' || (route.view === 'settings' && previousView() === 'automation')) &&
@@ -319,13 +343,13 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
             <Automation owner={demoActive ? null : user?.id ?? null} onOpen={open}/>
           </Suspense></LoadBoundary></div>
         </Activity>}
-      {(route.view !== 'automation' || !paid) && <div className="view" key={viewKey(route)}><LoadBoundary area={route.view} kind="view"><Suspense fallback={<RouteSkeleton/>}>{view}</Suspense></LoadBoundary></div>}
+      {(route.view !== 'automation' || !paid) && <div className="view" key={viewKey(route)}><LoadBoundary area={route.view} kind="view"><Suspense fallback={<RouteSkeleton/>}><ActionSlotProvider value={actionSlot}>{view}</ActionSlotProvider></Suspense></LoadBoundary></div>}
     </main>
     {/* Kept mounted while hidden so text typed in the composer survives a visit to Settings. */}
     <div className="bottom" ref={setBottomBar} hidden={fullScreen} inert={fullScreen}>
       <EdgeBlur/>
-      {paid && <Composer demoActive={demoActive} canDesign={canDesign} onSubmit={text => openChat({id: newId(), kind: 'message', text})} onQuick={quick}/>}
-      <Dock active={tab} onSelect={next => { haptic(); open(TAB_ROUTE[next]); }}/>
+      {paid && <Composer demoActive={demoActive} canDesign={canDesign} onSubmit={ask} onQuick={startSomething}/>}
+      <Dock active={tab} onSelect={selectTab}/>
     </div>
 
     <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setNoticesOpen(false); setAccount('closed'); setChatOpen(false); }}>

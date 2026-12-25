@@ -28,6 +28,8 @@
   --gutter: clamp(16px, 4vw, 40px);
   --content-max: 1360px;
   --control: 44px;
+  /* The bar at the top of every page, without the safe area. */
+  --bar: 56px;
   /* Sibling surfaces separate by colour. Only inputs and data dividers need a hairline.
      Browsers snap borders to device pixels, so use translucent colours for those strokes. */
   --line: 0.25px;
@@ -118,6 +120,7 @@
 @media (max-aspect-ratio: 1/2) and (max-width: 500px), (min-aspect-ratio: 2/1) and (max-height: 500px) {
   :root { font-size: clamp(87.5%, 75% + .55vmin, 92%); }
 }
+@media (max-height: 520px) { :root { --bar: 52px; } }
 :root[data-text-size='large'] { font-size: 112.5%; }
 :root[data-text-size='larger'] { font-size: 125%; }
 :root[data-density='compact'] { --space-3: 8px; --space-4: 12px; --space-5: 18px; --space-6: 24px; }

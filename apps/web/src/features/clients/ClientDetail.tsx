@@ -2,8 +2,8 @@ import {useState} from 'react';
 import {BadgeCheck, CircleDot, FileText, Mail, Plus, ShieldQuestionMark, Wallet} from 'lucide-react';
 import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, Segmented, StatusChip, type IconType} from '../../components/ui/primitives';
 import {formatDate, formatInstant, formatMinor, activityText} from '../../lib/format';
-import {backLabel, goBack, type Route} from '../../lib/router';
-import {BackButton} from '../../components/ui/PageBar';
+import {useLargeTitle} from '../../lib/pageTitle';
+import type {Route} from '../../lib/router';
 import {useWorkspaceData, type DemoClient, type DemoWorkspace} from '../../lib/workspace';
 import {MonthAxis, TrendChart} from '../home/TrendChart';
 import {InvoiceRow} from '../invoices/InvoiceRow';
@@ -25,19 +25,18 @@ function activityIcon(kind: string): IconType {
 type ClientActions = {onOpen: (route: Route) => void; onInvoiceClient: (name: string) => void};
 
 export function ClientSummary({client, currency, compact = false, onOpen, onInvoiceClient}: ClientActions & {client: DemoClient; currency: string; compact?: boolean}) {
+  const heading = useLargeTitle(client.name);
   return <div className="client-summary">
     <div className="client-hero">
       <Avatar name={client.name} size="lg"/>
       <div>
-        {compact ? <h2>{client.name}</h2> : <h1>{client.name}</h1>}
+        {compact ? <h2>{client.name}</h2> : <h1 ref={heading}>{client.name}</h1>}
         <p>Business customer · Since {formatDate(client.since)}{compact ? '' : ' · '}{!compact && <FictionalLabel/>}</p>
         <p className={client.outstanding_minor > 0 ? 'tone-warning' : 'tone-positive'}>{client.outstanding_minor > 0 ? 'Balance outstanding' : 'Active customer · settled'}</p>
       </div>
     </div>
     <div className="client-actions">
-      {compact
-        ? <button type="button" className="button secondary small" onClick={() => onOpen({view: 'client', id: client.id})}>Open client</button>
-        : <BackButton label={backLabel({view: 'clients'})} onClick={() => goBack({view: 'clients'})}/>}
+      {compact && <button type="button" className="button secondary small" onClick={() => onOpen({view: 'client', id: client.id})}>Open client</button>}
       <button type="button" className="button primary small" aria-label={'New invoice for ' + client.name} onClick={() => onInvoiceClient(client.name)}>
         <Icon as={Plus} size={16}/>New invoice
       </button>
@@ -65,7 +64,7 @@ export function ClientDetail({id, demoActive, onOpen, onInvoiceClient}: ClientAc
   if (demoActive && state.status === 'error') return <ErrorState message={state.message} onRetry={retry}/>;
   const client = demoActive && state.status === 'ready' ? state.data.clients.find(c => c.id === id) : undefined;
   if (state.status !== 'ready' || !client) {
-    return <EmptyState level={1} title="Client not found" action={<button type="button" className="button secondary" onClick={() => onOpen({view: 'clients'})}>Back to clients</button>}>
+    return <EmptyState level={1} title="Client not found" action={<button type="button" className="button secondary" onClick={() => onOpen({view: 'clients'})}>See all clients</button>}>
       This client may belong to another workspace.
     </EmptyState>;
   }

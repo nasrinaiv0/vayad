@@ -128,30 +128,20 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 .grouped-note { grid-column: 2; grid-row: 2; color: var(--muted); font-size: 0.75rem; }
 .grouped-row:not(:has(.grouped-icon)) .grouped-note { grid-column: auto; grid-row: auto; }
 .grouped-row > .badge, .grouped-row > .toggle-wrap { grid-column: 3; grid-row: 1 / span 2; }
-.back-header { display: flex; align-items: center; gap: 2px; margin-inline-start: -10px; }
-.back-header h1 { font-size: 1.4rem; }
-.back-button {
-  display: inline-flex; align-items: center; gap: 1px; flex: none; min-height: var(--control); padding: 0 12px 0 4px;
-  border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text);
-  font-size: .9375rem; font-weight: var(--weight-action); transition: transform var(--dur-fast) var(--ease-spring);
-}
-.back-button:active:not(:disabled) { transform: scale(.97); }
-.back-button:disabled { opacity: .45; }
-.back-button svg:dir(rtl) { transform: scaleX(-1); }
-.page-back { margin-inline-start: -6px; }
 
 /* ---- Full-screen Settings ------------------------------------------------------------------------ */
-/* The app header, composer and dock are hidden (App). The title row keeps its place at the top while the
-   page scrolls beneath it; settings.css holds its layout and shell.css its blur. */
+/* The app header, composer and dock are hidden (App). The bar keeps its place at the top while the page scrolls
+   beneath it. shell.css gives it the size and look of the app header, whatever the page adds. */
 .bottom[hidden] { display: none; }
 .content.full-screen { padding-block-end: env(safe-area-inset-bottom); }
 .full-screen .settings-header { display: contents; }
-.full-screen .settings .back-header {
+#root .full-screen .back-header {
   --bar-bleed: var(--gutter);
-  position: relative; z-index: 4; margin-inline: calc(-1 * var(--bar-bleed));
-  padding: max(var(--space-3), env(safe-area-inset-top)) var(--bar-bleed) var(--space-3) calc(var(--bar-bleed) - 10px);
-  background: var(--canvas);
+  position: sticky; top: 0; z-index: 4; margin-inline: calc(-1 * var(--bar-bleed));
+  padding: env(safe-area-inset-top) var(--bar-bleed) 0 calc(var(--bar-bleed) - 8px);
 }
+.full-screen .back-header { background: var(--canvas); }
+:root[data-glass='on'] .full-screen .back-header { background: transparent; isolation: isolate; }
 .panel-body { max-width: 720px; display: grid; gap: 12px; }
 .settings-wide .panel-body { max-width: none; }
 .panel-card { display: grid; gap: 12px; }
