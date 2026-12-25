@@ -62,18 +62,9 @@ database. This is not permission to change hosted SQL. See the
 | 5 | [20261214043848_cx13_collection_enrollment.sql](../../supabase/migrations/20261214043848_cx13_collection_enrollment.sql) |
 | 6 | [20261214043850_cx13_group_collection_discovery.sql](../../supabase/migrations/20261214043850_cx13_group_collection_discovery.sql) |
 
-The full disposable CI restore rehearses the remaining proposals separately:
-
-| Order | Unpromoted proposal |
-| --- | --- |
-| 1 | [settings-session-assurance](../../supabase/proposals/settings-session-assurance.sql) |
-| 2 | [personal-records-privacy](../../supabase/proposals/personal-records-privacy.sql) |
-| 3 | [personal-summary](../../supabase/proposals/personal-summary.sql) |
-| 4 | [mail-oauth-state](../../supabase/proposals/mail-oauth-state.sql) |
-| 5 | [mail-credential-vault](../../supabase/proposals/mail-credential-vault.sql) |
-| 6 | [payment-portal](../../supabase/proposals/payment-portal.sql) |
-| 7 | [group-collection-sandbox-settlement](../../supabase/proposals/group-collection-sandbox-settlement.sql) |
-| 8 | [mail-connections](../../supabase/proposals/mail-connections.sql) |
+The full disposable CI restore rehearses the remaining proposals separately. Their
+order, what each needs, how to check it and how to go back are in
+[the list of proposals](../../supabase/proposals/README.md).
 
 The mail credentials proposal SHA-256 is
 `f25a1579db8bdd95ddf132f4974b33bd0475cdf1cbf94ef5dd8db85955c7bc1c`.
