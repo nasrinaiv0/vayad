@@ -85,7 +85,7 @@ test('notification switches control the bell and Home, and unavailable channels 
   await expect(overdue).toBeDisabled();
   await page.getByRole('switch', {name: 'In-app notifications'}).click();
   await page.getByRole('button', {name: 'Back to settings'}).click();
-  await page.getByRole('button', {name: 'Close settings'}).click();
+  await page.getByRole('button', {name: /^Back to (home|invoices|clients|templates|automation)/}).click();
   await expect(page.getByRole('heading', {name: 'Follow-ups'})).toBeVisible();
   await expect(page.getByText('Overdue invoices', {exact: true})).toHaveCount(0);
 });

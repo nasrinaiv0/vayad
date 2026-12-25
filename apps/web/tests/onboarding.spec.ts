@@ -105,7 +105,7 @@ test('email sign-in leads into business onboarding; only category and colours re
 
   await page.getByLabel('Client 1 name').fill('Rivermere Holdings');
   await page.getByRole('button', {name: 'Save clients'}).click();
-  expect(sent.clients).toEqual([expect.objectContaining({name: 'Rivermere Holdings', email: ''})]);
+  await expect.poll(() => sent.clients).toEqual([expect.objectContaining({name: 'Rivermere Holdings', email: ''})]);
 
   const designs = page.getByRole('radiogroup', {name: 'Invoice designs'}).getByRole('radio');
   await expect(designs).toHaveCount(3);
@@ -169,7 +169,7 @@ test('guests can set up a personal profile and design from Settings', async ({pa
   expect(stored.design?.name).toBeTruthy();
 });
 
-test('every design keeps the invoice title clear of its header band', async ({page}) => {
+test('every design keeps the logo, title, tables and total in the same places', async ({page}) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await page.goto('/#welcome');
   await page.getByRole('radio', {name: /For a business/}).click();
@@ -182,6 +182,7 @@ test('every design keeps the invoice title clear of its header band', async ({pa
   const cards = page.locator('.design-card article.pi');
   const names = () => cards.evaluateAll(list => list.map(card => card.getAttribute('aria-label')).join('|'));
   let previous = '';
+  let places: Array<{part: string; x: number; y: number}> | null = null;
   for (let round = 0; round < 4; round++) {
     await expect(cards).toHaveCount(3);
     // "More styles" leaves the old three cards up until the next set arrives; wait for the swap so the
@@ -192,12 +193,20 @@ test('every design keeps the invoice title clear of its header band', async ({pa
     await settled(page);
     for (const card of await cards.all()) {
       const name = await card.getAttribute('aria-label');
-      const clearance = await card.evaluate(article => {
+      // Owner direction, 25 December 2026: QR code, business details, quantities and amounts never move.
+      const found = await card.evaluate(article => {
         const box = article.getBoundingClientRect();
-        const title = article.querySelector('.pi-title h2')!.getBoundingClientRect();
-        return {banded: article.classList.contains('pi-banded'), top: (title.top - box.top) / box.width * 210};
+        return ['.pi-brand', '.pi-title', '.pi-facts', '.pi-items', '.pi-qr', '.pi-totals', '.pi-notes'].map(part => {
+          const {left, right, top} = article.querySelector(part)!.getBoundingClientRect();
+          return {part, x: ((part === '.pi-title' ? right : left) - box.left) / box.width * 100, y: (top - box.top) / box.width * 100};
+        });
       });
-      if (clearance.banded) expect(clearance.top, `${name} title starts below the band (mm)`).toBeGreaterThanOrEqual(52);
+      places ??= found;
+      // A display typeface may change a line's height a little; a block may never move by 1% of the page.
+      found.forEach(({part, x, y}, i) => {
+        expect(Math.abs(x - (places?.[i]?.x ?? NaN)), `${name}: ${part} across`).toBeLessThan(.5);
+        expect(Math.abs(y - (places?.[i]?.y ?? NaN)), `${name}: ${part} down`).toBeLessThan(1);
+      });
       seen.add(name ?? '');
     }
     await page.getByRole('button', {name: 'More styles'}).click();

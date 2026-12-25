@@ -1,4 +1,5 @@
-import {navigate} from '../../lib/router';
+import {backLabel, goBack, navigate} from '../../lib/router';
+import {BackButton} from '../../components/ui/PageBar';
 import type {SendNumber} from './useDraftEmail';
 import {DispatchMark} from '../../components/ui/DispatchMark';
 import {catalogTemplateFor} from '../../lib/catalogTemplate';
@@ -135,6 +136,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   }
 
   return <section className="editor" aria-labelledby="editor-title">
+    <div className="page-back"><BackButton label={backLabel({view: 'invoices'})} onClick={() => goBack({view: 'invoices'})}/></div>
     <PageHeader title={draft.cloud ? "Saved draft" : "New invoice"} subtitle={<span role="status" className="draft-save-state">
       {saveState === 'saved' ? <DispatchMark mode="fold"/> : saveState === 'saving' ? <DispatchMark mode="plane"/> : null}
       Draft · {saveState === 'saving' ? 'Saving…' : saveState === 'unavailable' ? 'Not saved on this device' : 'Changes saved locally'}</span>}/>

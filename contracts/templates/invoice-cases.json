@@ -1,0 +1,328 @@
+{
+ "about": "One set of cases for the browser (scan.ts, brand.ts) and the service (payment_methods.py, designs.py). Names, numbers and links are made up.",
+ "pay_codes": [
+  {
+   "code": "00020101021127480012com.p2pqrpay0111ABCDPHMMXXX041309175550142005204601653036085802PH5907LUNA CO6006MANILA630445C6",
+   "ok": true,
+   "why": "merchant code, right checksum"
+  },
+  {
+   "code": "00020101021127480012com.p2pqrpay0111ABCDPHMMXXX0413091755501420052046016530360854071500.005802PH5907LUNA CO6006MANILA6304D619",
+   "ok": true,
+   "why": "merchant code with an amount"
+  },
+  {
+   "code": "00020101021127480012com.p2pqrpay0111ABCDPHMMXXX041309175550142005204601653036085802PH5907LUNA CO6006MANILA63040000",
+   "ok": false,
+   "why": "wrong checksum"
+  },
+  {
+   "code": "00020101021127480012com.p2pqrpay0111ABCDPHMMXXX041309175550142005204601653036085802PH5907LUNA CX6006MANILA630445C6",
+   "ok": false,
+   "why": "changed after the checksum"
+  },
+  {
+   "code": "https://pay.example.com/luna",
+   "ok": true,
+   "why": "secure link"
+  },
+  {
+   "code": "HTTPS://pay.example.com/luna",
+   "ok": false,
+   "why": "link is stored in one spelling"
+  },
+  {
+   "code": "http://pay.example.com/luna",
+   "ok": false,
+   "why": "not secure"
+  },
+  {
+   "code": "https://name@pay.example.com",
+   "ok": false,
+   "why": "hides the real site"
+  },
+  {
+   "code": "https://localhost/pay",
+   "ok": false,
+   "why": "not a public site"
+  },
+  {
+   "code": "https://pay.example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "ok": true,
+   "why": "longest link"
+  },
+  {
+   "code": "https://pay.example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "ok": false,
+   "why": "too long"
+  },
+  {
+   "code": "https://pay.example.com/luna paid",
+   "ok": false,
+   "why": "words after the link"
+  },
+  {
+   "code": "https://раy.example.com",
+   "ok": false,
+   "why": "look-alike letters"
+  },
+  {
+   "code": "upi://pay?pa=luna@example&pn=Luna",
+   "ok": true,
+   "why": "UPI"
+  },
+  {
+   "code": "upi://mandate?pa=luna@example",
+   "ok": false,
+   "why": "asks for a mandate, not a payment"
+  },
+  {
+   "code": "BCD\n002\n1\nSCT\n\nLuna Studio\nDE89370400440532013000\nEUR12.30",
+   "ok": true,
+   "why": "European bank transfer"
+  },
+  {
+   "code": "javascript:alert(1)",
+   "ok": false,
+   "why": "not a payment"
+  },
+  {
+   "code": "WIFI:S:Luna;;",
+   "ok": false,
+   "why": "not a payment"
+  },
+  {
+   "code": "0917 555 0142",
+   "ok": false,
+   "why": "a number is not a code"
+  },
+  {
+   "code": "",
+   "ok": false,
+   "why": "empty"
+  },
+  {
+   "code": " 00020101021127480012com.p2pqrpay0111ABCDPHMMXXX041309175550142005204601653036085802PH5907LUNA CO6006MANILA630445C6",
+   "ok": true,
+   "stored": "00020101021127480012com.p2pqrpay0111ABCDPHMMXXX041309175550142005204601653036085802PH5907LUNA CO6006MANILA630445C6",
+   "why": "spaces around it are removed"
+  }
+ ],
+ "scan_targets": [
+  {
+   "payment": "Bank: BPI\nPay online: https://pay.example.com/luna.",
+   "website": "luna.example",
+   "code": "https://pay.example.com/luna",
+   "label": "Scan to pay"
+  },
+  {
+   "payment": "Bank: BPI",
+   "website": "luna.example",
+   "code": "https://luna.example",
+   "label": "Scan to visit us"
+  },
+  {
+   "payment": "",
+   "website": "https://luna.example/shop",
+   "code": "https://luna.example/shop",
+   "label": "Scan to visit us"
+  },
+  {
+   "payment": "Pay at http://pay.example.com",
+   "website": "",
+   "code": null,
+   "label": null
+  },
+  {
+   "payment": "",
+   "website": "ask for our site",
+   "code": null,
+   "label": null
+  },
+  {
+   "payment": "https://a@pay.example.com",
+   "website": "",
+   "code": null,
+   "label": null
+  },
+  {
+   "payment": "(https://pay.example.com/a?b=1&c=2)",
+   "website": "",
+   "code": "https://pay.example.com/a?b=1&c=2",
+   "label": "Scan to pay"
+  }
+ ],
+ "method_texts": [
+  {
+   "methods": [
+    {
+     "name": "GCash",
+     "details": "Luna & Co.\n0917 555 0142",
+     "code": "00020101021127480012com.p2pqrpay0111ABCDPHMMXXX041309175550142005204601653036085802PH5907LUNA CO6006MANILA630445C6"
+    }
+   ],
+   "text": "GCash\nLuna & Co.\n0917 555 0142"
+  },
+  {
+   "methods": [
+    {
+     "name": "BPI",
+     "details": " Account no. 1234 "
+    },
+    {
+     "name": "Card",
+     "details": "",
+     "code": "https://pay.example.com/luna"
+    }
+   ],
+   "text": "BPI\nAccount no. 1234\n\nCard\nhttps://pay.example.com/luna"
+  },
+  {
+   "methods": [
+    {
+     "name": "Card",
+     "details": "https://pay.example.com/luna",
+     "code": "https://pay.example.com/luna"
+    }
+   ],
+   "text": "Card\nhttps://pay.example.com/luna"
+  },
+  {
+   "methods": [
+    {
+     "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "details": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "code": "https://pay.example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+     "name": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "details": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "code": "https://pay.example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"
+    },
+    {
+     "name": "cccccccccccccccccccccccccccccccccccccccc",
+     "details": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "code": "https://pay.example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac"
+    }
+   ],
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nhttps://pay.example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n\ncccccccccccccccccccccccccccccccccccccccc\ncccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  }
+ ],
+ "brands": [
+  {
+   "design": "imperial",
+   "colours": [
+    "#0B4F6C",
+    "#F4A23C"
+   ],
+   "palette": {
+    "ink": "#111827",
+    "paper": "#FBFAF7",
+    "primary": "#0B4F6C",
+    "secondary": "#326B84",
+    "metal": "#F4A23C",
+    "metal_light": "#FAD19E"
+   }
+  },
+  {
+   "design": "emerald",
+   "colours": [
+    "#A3123A",
+    "#262626",
+    "#8E8E8E"
+   ],
+   "palette": {
+    "ink": "#102019",
+    "paper": "#FBF9F3",
+    "primary": "#A3123A",
+    "secondary": "#B2385A",
+    "metal": "#B48A3C",
+    "metal_light": "#F1D9A0"
+   }
+  },
+  {
+   "design": "noir",
+   "colours": [],
+   "palette": {
+    "ink": "#111111",
+    "paper": "#FBF8F1",
+    "primary": "#121212",
+    "secondary": "#2B2B2B",
+    "metal": "#C9A14A",
+    "metal_light": "#F1D58B"
+   }
+  },
+  {
+   "design": "azure",
+   "colours": [
+    "#F2EA4E"
+   ],
+   "palette": {
+    "ink": "#0E1726",
+    "paper": "#F8FAFD",
+    "primary": "#0B2A4A",
+    "secondary": "#1F4F82",
+    "metal": "#F2EA4E",
+    "metal_light": "#F9F5A7"
+   }
+  },
+  {
+   "design": "plum",
+   "colours": [
+    "#1F7A4D"
+   ],
+   "palette": {
+    "ink": "#1D1426",
+    "paper": "#FDFBFF",
+    "primary": "#1F7A4D",
+    "secondary": "#438F69",
+    "metal": "#C2A06A",
+    "metal_light": "#F2DFB4"
+   }
+  },
+  {
+   "design": "minimal",
+   "colours": [
+    "#111111"
+   ],
+   "palette": {
+    "ink": "#161616",
+    "paper": "#FFFFFF",
+    "primary": "#111111",
+    "secondary": "#373737",
+    "metal": "#B08D57",
+    "metal_light": "#E9D3A8"
+   }
+  },
+  {
+   "design": "burgundy",
+   "colours": [
+    "#E4572E",
+    "#17BEBB"
+   ],
+   "palette": {
+    "ink": "#1F0E12",
+    "paper": "#FCF8F3",
+    "primary": "#0C625F",
+    "secondary": "#337B79",
+    "metal": "#17BEBB",
+    "metal_light": "#8BDFDD"
+   }
+  },
+  {
+   "design": "terracotta",
+   "colours": [
+    "#D9D9D9",
+    "#BFBFBF"
+   ],
+   "palette": {
+    "ink": "#25160F",
+    "paper": "#FFFAF5",
+    "primary": "#6E331A",
+    "secondary": "#9A4D2A",
+    "metal": "#C9925E",
+    "metal_light": "#F3D2AD"
+   }
+  }
+ ]
+}

@@ -1,11 +1,12 @@
 import {FoxChase} from '../../components/ui/FoxChase';
 import {useState} from 'react';
-import {Bot, CalendarClock, Check, Palette, ShieldCheck, X} from 'lucide-react';
+import {Bot, CalendarClock, Check, Palette, ShieldCheck} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import type {TemplateSpec} from '../design/spec';
 import {Bone} from '../../components/ui/Skeletons';
 import {Icon, type IconType} from '../../components/ui/primitives';
-import type {Route} from '../../lib/router';
+import {backLabel, type Route} from '../../lib/router';
+import {BackButton} from '../../components/ui/PageBar';
 import {useDesignPreview, useDesignCollection} from '../design/collection';
 import {PremiumInvoice} from '../design/PremiumInvoice';
 import {PlanGlass, PremiumLight} from './PremiumLight';
@@ -33,7 +34,7 @@ export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route:
     <header className="premium-hero">
       <PremiumLight/>
       <div className="premium-stage">
-        <button type="button" className="icon-button premium-close" aria-label="Close" onClick={onClose}><Icon as={X} size={20}/></button>
+        <BackButton label={backLabel({view: 'home'})} onClick={onClose}/>
         <FoxChase key={plan} moment="plan"/>
       </div>
       <h1 id="premium-title">Vayad <span>Premium</span></h1>

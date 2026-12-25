@@ -46,7 +46,7 @@ for (const [width, height] of [[390, 844], [834, 1194], [1440, 1024]] as const) 
     await expect(page.getByRole('heading', {name: 'Settings', level: 1})).toBeVisible();
 
     await scrollToEnd(page);
-    await pinnedTop(page, 'Close settings');
+    await pinnedTop(page, 'Back to invoices');
     await expect(page.getByRole('heading', {name: 'Settings', level: 1})).toBeInViewport();
     expect(await noHorizontalOverflow(page)).toBeTruthy();
 
@@ -57,7 +57,7 @@ for (const [width, height] of [[390, 844], [834, 1194], [1440, 1024]] as const) 
     await page.getByRole('button', {name: 'Back to settings'}).click();
     await expect(page).toHaveURL(/#settings$/);
 
-    await page.getByRole('button', {name: 'Close settings'}).click();
+    await page.getByRole('button', {name: /^Back to (home|invoices|clients|templates|automation)/}).click();
     await expect(page).toHaveURL(/#invoices$/);
     await chromeShown(page);
   });
@@ -69,7 +69,7 @@ test('composer text survives a trip through settings', async ({page}) => {
   await page.locator('#composer-input').fill('Remind Atlas Hotel');
   await page.getByRole('banner').getByRole('button', {name: 'Settings'}).click();
   await chromeHidden(page);
-  await page.getByRole('button', {name: 'Close settings'}).click();
+  await page.getByRole('button', {name: /^Back to (home|invoices|clients|templates|automation)/}).click();
   await expect(page.locator('#composer-input')).toHaveValue('Remind Atlas Hotel');
 });
 

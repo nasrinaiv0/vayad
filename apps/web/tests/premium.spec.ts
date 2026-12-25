@@ -30,7 +30,7 @@ test('premium opens from Plan & Usage, compares plans and cannot start a purchas
   await expect(page.getByText('No payment is taken.', {exact: false})).toBeVisible();
   // No invented social proof.
   await expect(page.locator('body')).not.toContainText(/★|\bstars?\b|\brated\b|customer reviews|best .*app/i);
-  await page.getByRole('button', {name: 'Close'}).click();
+  await page.getByRole('button', {name: 'Back to settings'}).click();
   await expect(page).toHaveURL(/#settings\/plan$/);
 });
 

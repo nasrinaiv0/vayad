@@ -1,5 +1,12 @@
 # Vayad implementation queue
 
+**25 December 2026 — One Vayad redesign, in progress on #58.** The owner asked for easier navigation, a better header, an automation builder, premium invoices with the logo blended in, up to three payment methods, Aries as one assistant, softer settings, complete legal documents, more message channels and an iPhone app that follows Android. The contract for all of it: [design](../superpowers/specs/2026-12-25-one-vayad-design.md).
+
+- *Premium invoices.* The browser (`PremiumInvoice.tsx`, `Artwork.tsx`, `Payment.tsx`) and the PDF (`design_pdf.py`, `design_art.py`) draw one layout: every block has the same place on all eight designs, the total is twice the size of the item amounts, and the logo is 13 to 15% of the page width. Its colours and shape become part of the artwork, without a plate behind it. `contracts/templates/premium-art.json` holds the artwork for both.
+- *Payment methods.* A profile and a draft hold up to three: name, details and an optional QR code, stacked in one column. Rules in `services/api/payment_methods.py` and `features/design/scan.ts`, checked against the same cases in `contracts/templates/invoice-cases.json`. They need Premium on the server. A draft without them keeps exactly the bytes it had.
+- *Terms and policies.* `policies`, up to 1000 characters, in the profile and the draft. Printed on Standard and Premium.
+- *Back.* `PageBar` and `BackButton` replace every other way back, and `navigate()` records where each inner page was opened from.
+
 **25 December 2026 — released.** #55 merged as `bd95582`, approved by the owner. Vercel deployed it by itself as `dpl_2c1VtGbAuhhvpzX4siE7NbeyANAn`; the fallback is `dpl_FnV4W3ZQSqxfExiXRxh3GpTegdMJ`. `verify` and every other check passed at `597fbe3` except the iPhone and iPad jobs, which never got a Mac. `release_check.py` passed on the live site. Nothing changed for customers.
 
 **25 December 2026 — app builds in GitHub Actions.** The owner asked for an IPA that uploads itself to TestFlight and an AAB to download. Setup and use: [app builds](app-builds.md).

@@ -5,7 +5,7 @@ test('back returns to the initiating workflow without adding a Settings loop',as
   await page.goto('/#home');
   await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:'Automation'}).click();
   await page.getByRole('button',{name:'Recurring invoices'}).click();
-  const back = page.locator('.settings-back');
+  const back = page.locator('.back-header .back-button');
   await back.hover();
   await expect(back).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await back.click();
@@ -18,7 +18,7 @@ test('plan policy returns to the plan comparison, including after refresh',async
   await page.goto('/#premium');
   await page.getByRole('button',{name:'Privacy',exact:true}).click();
   await page.reload();
-  await page.locator('.settings-back').click();
+  await page.locator('.back-header .back-button').click();
   await expect(page).toHaveURL(/#premium$/);
   await expect(page.getByRole('table',{name:'Compare plans'})).toContainText('Free');
 });
@@ -72,7 +72,7 @@ test('opening recurring invoices and returning preserves a custom workflow in pr
   await page.getByRole('radio',{name:'Custom rules'}).click();
   await page.getByLabel('Workflow name').fill('Overdue follow-up');
   await page.getByRole('button',{name:'Recurring invoices'}).click();
-  await page.locator('.settings-back').click();
+  await page.locator('.back-header .back-button').click();
   await expect(page.getByLabel('Workflow name')).toHaveValue('Overdue follow-up');
 });
 

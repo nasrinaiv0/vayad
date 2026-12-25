@@ -39,10 +39,12 @@ test('standard and premium estimates paginate without printing editor controls',
     await expect(paper.getByText('Final fictional note')).toBeVisible();
     await expect(paper.getByText(/Net 30 days/)).toBeVisible();
     await expect(paper.getByText('Subtotal before tax', {exact: true})).toBeVisible();
-    await expect(paper.getByText('$1,400.00', {exact: true})).toBeVisible();
+    // A premium page prints amounts exactly as its PDF does, whatever number style the app uses.
+    const currency = template === 'premium' ? 'USD ' : '$';
+    await expect(paper.getByText(currency + '1,400.00', {exact: true})).toBeVisible();
     await expect(paper.getByText('Tax (included where marked)', {exact: true})).toBeVisible();
-    await expect(paper.getByText('$24.00', {exact: true})).toBeVisible();
-    await expect(paper.getByText(/price includes tax/i)).toBeVisible();
+    await expect(paper.getByText(currency + '24.00', {exact: true})).toBeVisible();
+    await expect(paper.getByText(template === 'premium' ? /12% tax included/ : /price includes tax/i)).toBeVisible();
     await expect(paper.getByRole('heading', {name: /^estimate$/i})).toBeVisible();
     await expect(paper.getByText('Total due', {exact: true})).toHaveCount(0);
     await expect(page.getByRole('button', {name: 'Review & finalize'})).toBeHidden();

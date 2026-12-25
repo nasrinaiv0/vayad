@@ -12,10 +12,12 @@ from PIL import Image
 
 from services.api import design_pdf
 from services.api.auth import VerifiedPrincipal, principal
+from services.api.design_art import U
 from services.api.design_backgrounds import WEBP_PREFIX, prepare
 from services.api.designs import BUILT_IN, TemplateSpec
 from services.api.draft_snapshots import DraftContent
 from services.api.main import app
+from services.api.payment_methods import PaymentMethod, methods_text
 from services.api.pdf_document import FONT_FILE, UnsupportedPdf
 from services.api.svg_path import parse_path
 
@@ -69,8 +71,8 @@ def test_the_page_holds_every_field_with_exact_totals(words: list[str]) -> None:
     spec = BUILT_IN["emerald"]
     design_pdf.render_design(content(spec), spec)
     for expected in ("EST-22", "Dec 1, 2026", "Dec 31, 2026", "First street\nSecond floor", "Tax ID SYNTHETIC-1", "accounts@example.test",
-                     "Service 2", "per hour, 20% discount, 12% tax added", "62.50", "112.00", "250.00", "50.00", "24.00", "PHP 224.00",
-                     "Use the reference above.", "Project: <b>Harbor</b>", "Reference PO-9", "Thank you for the visit.",
+                     "Service 2", "per hour, 20% discount, 12% tax added", "62.50", "112.00", "PHP 250.00", "PHP 50.00", "PHP 24.00", "PHP 224.00",
+                     "Use the reference above.", "Project: <b>Harbor</b>", "Reference", "PO-9", "Thank you for the visit.",
                      "Payment is due net 30 days from the invoice date.", "Draft, not a tax invoice", design_pdf.NOTICE):
         assert expected in words, expected
 
@@ -154,18 +156,80 @@ def test_bundled_fonts_keep_their_licence() -> None:
         assert (folder / f"{name}.ttf").is_file() and name.split("-")[0] in notice
 
 
-@pytest.mark.parametrize("ornament", ["ribbon", "geometric", "none"])
-def test_a_centred_tagline_never_runs_off_an_angled_header(ornament: str) -> None:
-    spec = BUILT_IN["imperial"].model_copy(update={"ornament": ornament})
+def boxes(key: str, **changes: object) -> dict[str, tuple[float, float, float]]:
+    """Where some words sit on the page: left, right and height, in thousandths of the page width."""
+    page = pdfium.PdfDocument(design_pdf.render_design(content(BUILT_IN[key], **changes), BUILT_IN[key]))[0]
+    text, width = page.get_textpage(), page.get_width()
+    found = {}
+    words = text.get_text_range()
+    for word in ("EST-22", "Rivermere", "Dec 1, 2026", "Service 1", "Service 2", "62.50", "112.00", "250.00", "PHP 224.00", "Card", "NOTES", "Notes"):
+        if (start := words.find(word)) >= 0:
+            first, last = text.get_charbox(start, loose=True), text.get_charbox(start + len(word) - 1, loose=True)
+            found[word.title()] = (first[0] / width * 1000, last[2] / width * 1000, (first[3] - first[1]) / width * 1000)
+            found[word.title() + " line"] = (first[1] / width * 1000, 0, 0)
+    return found
+
+
+METHOD = [{"name": "Card", "details": "Luna & Co.", "code": "https://pay.example.com/luna"}]
+
+
+def test_every_design_keeps_the_same_places() -> None:
+    """Owner direction, 25 December 2026: QR code, business details, quantities and amounts never move."""
+    reference = boxes("imperial", payment_methods=METHOD)
+    assert len(reference) >= 20
+    for key in BUILT_IN:
+        for word, place in boxes(key, payment_methods=METHOD).items():
+            # The business and client names use the design's own display font, so only their start is compared.
+            assert place[0] == pytest.approx(reference[word][0], abs=12 if word.startswith(("Est", "Rivermere")) else 1.5), (key, word)
+
+
+def test_the_total_is_twice_the_size_of_an_item_amount(monkeypatch: pytest.MonkeyPatch) -> None:
+    sizes: dict[str, float] = {}
+    run = design_pdf.Type.run
+
+    def record(self: design_pdf.Type, text: str, preferred: str, size: float, tracking: float = 0) -> design_pdf.Run:
+        sizes[text] = size
+        return run(self, text, preferred, size, tracking)
+    monkeypatch.setattr(design_pdf.Type, "run", record)
+    for key in BUILT_IN:
+        design_pdf.render_design(content(BUILT_IN[key]), BUILT_IN[key])
+        assert sizes["PHP 224.00"] == pytest.approx(2 * design_pdf.AMOUNT * U)
+
+
+@pytest.mark.parametrize(("size", "share"), [((200, 200), .13), ((240, 60), .15), ((230, 200), .1495)])
+def test_the_logo_takes_a_tenth_to_a_seventh_of_the_page(size: tuple[int, int], share: float) -> None:
+    picture = BytesIO()
+    Image.new("RGB", size, "#334455").save(picture, "PNG")
+    spec = BUILT_IN["azure"]
     draft = body(spec)
-    draft["presentation"]["tagline"] = "Quiet interiors for large homes"  # type: ignore[index]
+    draft["presentation"]["logo_png"] = "data:image/png;base64," + b64encode(picture.getvalue()).decode()  # type: ignore[index]
     page = pdfium.PdfDocument(design_pdf.render_design(DraftContent.model_validate_json(json.dumps(draft)), spec))[0]
-    text = page.get_textpage()
-    start = text.get_text_range().index("QUIET INTERIORS FOR LARGE HOMES")
-    _, bottom, right, _ = text.get_charbox(start + 30)
-    picture = page.render(scale=2).to_pil().convert("RGB")
-    ground = picture.getpixel((round(right * 2) + 3, round((page.get_height() - bottom) * 2)))
-    assert sum(ground) < 380, f"the last letter ends on {ground}"
+    widths = [right - left for left, _, right, _ in (item.get_bounds() for item in page.get_objects(filter=[3]))]
+    assert min(widths) / page.get_width() == pytest.approx(share, abs=.002)
+
+
+def test_three_codes_print_with_their_names(words: list[str]) -> None:
+    spec = BUILT_IN["plum"]
+    methods = [{"name": name, "details": "Luna & Co.", "code": f"https://pay.example.com/{name}"} for name in ("one", "two", "three")]
+    draft = content(spec, payment_methods=methods, payment_instructions="")
+    assert pages(design_pdf.render_design(draft, spec)) == 1
+    assert {"one", "two", "three"} <= set(words)
+    # Different words beside the methods are kept; the text copy of the methods is not printed twice.
+    words.clear()
+    design_pdf.render_design(content(spec, payment_methods=methods, payment_instructions="Pay in cash on Monday."), spec)
+    assert "Pay in cash on Monday." in words
+    words.clear()
+    copied = methods_text([PaymentMethod.model_validate(m) for m in methods])
+    design_pdf.render_design(content(spec, payment_methods=methods, payment_instructions=copied), spec)
+    assert copied not in words
+
+
+def test_long_numbers_shrink_and_never_disappear(words: list[str]) -> None:
+    spec = BUILT_IN["noir"]
+    draft = body(spec, draft_number="EST-" + "2026" * 19)
+    draft["invoice"]["currency"] = "IDR"  # type: ignore[index]
+    draft["invoice"]["items"] = [{"description": "Building", "unit": "", "quantity": "999", "unit_price": "9999999"}] * 40  # type: ignore[index]
+    assert pages(design_pdf.render_design(DraftContent.model_validate_json(json.dumps(draft)), spec)) >= 2
 
 
 @pytest.mark.parametrize("key", list(BUILT_IN))

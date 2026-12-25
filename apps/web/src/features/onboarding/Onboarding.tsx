@@ -1,7 +1,6 @@
 import {useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {ChevronLeft, X} from 'lucide-react';
-import {Icon} from '../../components/ui/primitives';
+import {BackButton} from '../../components/ui/PageBar';
 import {useToast} from '../../components/ui/Toast';
 import {usePlanRequest} from '../../lib/planRequest';
 import {draftLogoBlob, prepareDraftLogo, useDraftLogoUrl} from '../../lib/draftLogo';
@@ -163,7 +162,7 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
 
   return <section className="onboarding" data-step={step} aria-labelledby="onboarding-title">
     <div className="ob-bar">
-      <button type="button" className="icon-button settings-back" disabled={busy} aria-label={index > 0 && step !== 'done' ? 'Back' : 'Close'} onClick={back}><Icon as={index > 0 && step !== 'done' ? ChevronLeft : X} size={23}/></button>
+      <BackButton disabled={busy} label={index > 0 && step !== 'done' ? 'Back' : 'Back to Vayad'} onClick={back}/>
       <SetupProgress step={Math.min(index + 1, flow.length - 1)} count={flow.length - 1}/>
       {step === 'use' && <button type="button" className="ob-skip" onClick={onDone}>Skip for now</button>}
     </div>

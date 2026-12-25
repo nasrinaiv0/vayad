@@ -177,27 +177,62 @@ def _luminance(hex_colour: str) -> float:
     return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
 
+def contrast(a: str, b: str) -> float:
+    low, high = sorted((_luminance(a), _luminance(b)))
+    return (high + 0.05) / (low + 0.05)
+
+
 def _mix(hex_colour: str, toward: str, amount: float) -> str:
     a = [int(hex_colour[i:i + 2], 16) for i in (1, 3, 5)]
     b = [int(toward[i:i + 2], 16) for i in (1, 3, 5)]
-    return "#" + "".join(f"{round(x + (y - x) * amount):02X}" for x, y in zip(a, b, strict=True))
+    # Halves round up, as in the browser.
+    return "#" + "".join(f"{int(x + (y - x) * amount + 0.5):02X}" for x, y in zip(a, b, strict=True))
 
 
-def _brand(spec: TemplateSpec, hints: list[str]) -> TemplateSpec:
-    """Adopt the logo's darkest usable colour for the bands; white text must stay readable."""
-    dark = [h.upper() for h in hints if _luminance(h) <= 0.18]
-    if not dark:
-        return spec
-    primary = min(dark, key=_luminance)
-    palette = spec.palette.model_copy(update={"primary": primary, "secondary": _mix(primary, "#FFFFFF", 0.16)})
-    return spec.model_copy(update={"palette": palette})
+DARK, DEEP, READABLE_DARKENED, VIVID, APART = 0.18, 0.1, 0.45, 0.35, 2.2
+
+
+def _vividness(hex_colour: str) -> float:
+    channels = [int(hex_colour[i:i + 2], 16) for i in (1, 3, 5)]
+    return 0 if max(channels) < 64 else (max(channels) - min(channels)) / max(channels)
+
+
+def brand(spec: TemplateSpec, hints: list[str]) -> TemplateSpec:
+    """The design in the logo's own colours: a dark one fills the bands and the most vivid other one draws
+    the lines. A colour that would leave text unreadable is not used. Same rule as `brandDesign` in brand.ts."""
+    own = [h.upper() for h in hints]
+    vivid = sorted((h for h in own if _vividness(h) >= VIVID), key=_vividness, reverse=True)
+    dark = [h for h in own if _luminance(h) <= DARK]
+    # The first dark colour that isn't a grey, so a red and black logo gives a red design.
+    primary = next((h for h in dark if h in vivid), min(dark, key=_luminance, default=None))
+    if primary is None and vivid and _luminance(vivid[0]) <= READABLE_DARKENED:
+        primary = vivid[0]
+        while _luminance(primary) > DEEP:
+            primary = _mix(primary, "#000000", 0.08)
+    accent = next((h for h in vivid if contrast(h, primary or spec.palette.primary) >= APART), None)
+    changes: dict[str, str] = {}
+    if primary:
+        changes |= {"primary": primary, "secondary": _mix(primary, "#FFFFFF", 0.16)}
+    if accent:
+        changes |= {"metal": accent, "metal_light": _mix(accent, "#FFFFFF", 0.5)}
+    return spec.model_copy(update={"palette": spec.palette.model_copy(update=changes)}) if changes else spec
+
+
+def heading_ink(palette: Palette) -> str:
+    """Headings in the band colour when that reads on the paper, otherwise in the text colour."""
+    return palette.primary if contrast(palette.primary, palette.paper) >= 4.5 else palette.ink
+
+
+def rule_ink(palette: Palette) -> str:
+    """Rules in the design's metal. A metal as pale as the paper would disappear."""
+    return palette.metal if contrast(palette.metal, palette.paper) >= 1.5 else heading_ink(palette)
 
 
 def built_in(brief: DesignBrief) -> list[TemplateSpec]:
     order = list(STYLE_SETS.get(brief.style, PREFERENCE[brief.category]))
     order += [k for k in PREFERENCE[brief.category] if k not in order]
     order += [k for k in BUILT_IN if k not in order]
-    return [_brand(BUILT_IN[k], brief.palette_hint) for k in order[:brief.count]]
+    return [brand(BUILT_IN[k], brief.palette_hint) for k in order[:brief.count]]
 
 
 # ---- OpenRouter -----------------------------------------------------------------------------------

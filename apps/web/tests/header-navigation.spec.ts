@@ -22,7 +22,7 @@ test('header search and settings remain reachable at 320px and remember the sele
   // Settings is full screen (no app header); its back buttons lead back to the header.
   await expect(page.getByRole('banner')).toHaveCount(0);
   await page.getByRole('button', {name: 'Back to settings'}).click();
-  await page.getByRole('button', {name: 'Close settings'}).click();
+  await page.getByRole('button', {name: /^Back to (home|invoices|clients|templates|automation)/}).click();
   expect(await header.evaluate(el => el.getBoundingClientRect().right <= innerWidth)).toBe(true);
 });
 

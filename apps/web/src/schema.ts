@@ -1996,10 +1996,20 @@ export interface components {
             /** Payment Instructions */
             payment_instructions?: string | null;
             /**
+             * Payment Methods
+             * @description Up to three ways to pay, printed with their QR codes on premium designs.
+             */
+            payment_methods?: components["schemas"]["PaymentMethod"][] | null;
+            /**
              * Payment Terms Days
              * @enum {integer}
              */
             payment_terms_days: 0 | 7 | 14 | 30 | 60;
+            /**
+             * Policies
+             * @description The owner's own terms and policies, such as late payment, changes or refunds.
+             */
+            policies?: string | null;
             presentation?: components["schemas"]["DraftPresentation"] | null;
             /**
              * Previous Draft Id
@@ -3079,6 +3089,24 @@ export interface components {
         PayDateLink: {
             /** Token */
             token: string;
+        };
+        /**
+         * PaymentMethod
+         * @description One way to pay, such as a wallet or a bank account.
+         */
+        PaymentMethod: {
+            /**
+             * Code
+             * @description The text inside the owner's payment QR code.
+             */
+            code?: string | null;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+            /** Name */
+            name: string;
         };
         /** PersonalCurrencySummary */
         PersonalCurrencySummary: {

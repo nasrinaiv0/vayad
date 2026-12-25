@@ -99,7 +99,7 @@ test('account deletion queues a review, with cancellation and no automatic delet
   await expect(page.getByText('Request cancelled.', {exact: true})).toBeVisible();
   await expect(page.getByText('The privacy request service is currently closed to new requests.')).toBeVisible();
   await page.getByRole('button', {name: 'Back to settings'}).click(); // Settings is full screen
-  await page.getByRole('button', {name: 'Close settings'}).click();
+  await page.getByRole('button', {name: /^Back to (home|invoices|clients|templates|automation)/}).click();
   await expect(page.getByRole('button', {name: /studio@example\.test.*Switch account/})).toBeVisible();
 });
 
@@ -128,7 +128,7 @@ test('invoice history preferences control the history and survive reload', async
   await page.getByRole('switch', {name: 'Show outstanding balances'}).click();
   await expect(page.getByRole('switch', {name: 'Show outstanding balances'})).toHaveAttribute('aria-checked', 'false');
   await page.getByRole('button', {name: 'Back to settings'}).click();
-  await page.getByRole('button', {name: 'Close settings'}).click(); // Settings is full screen
+  await page.getByRole('button', {name: /^Back to (home|invoices|clients|templates|automation)/}).click(); // Settings is full screen
   await page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Invoices'}).click();
   await expect(page.getByLabel('Invoice date range')).toHaveValue('30');
   await expect(page.locator('.row-end small')).toHaveCount(0);

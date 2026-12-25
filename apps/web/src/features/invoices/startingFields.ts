@@ -1,4 +1,4 @@
-import type {BusinessProfile} from '../../lib/profile';
+import {paymentText, type BusinessProfile} from '../../lib/profile';
 import {emptyParty, type SnapshotFields} from '../../lib/snapshotFields';
 import type {components} from '../../schema';
 
@@ -14,10 +14,9 @@ export function startingFields({profile, sellerName, logo, premium}: {
     presentation: {sender_label: profile?.name || sellerName, tagline: profile?.tagline ?? '',
       logo_png: logo, design: premium ? profile?.design ?? null : null,
       ...(premium && profile?.design && profile.background ? {background: profile.background} : {})},
-    payment_instructions: profile ? [
-      profile.bankName && 'Bank: ' + profile.bankName, profile.accountName && 'Account name: ' + profile.accountName,
-      profile.accountNumber && 'Account no.: ' + profile.accountNumber,
-    ].filter(Boolean).join('\n') || null : null,
+    payment_instructions: profile && paymentText(profile, premium) || null,
+    policies: profile?.policies || null,
+    ...(premium && profile?.paymentMethods.length ? {payment_methods: profile.paymentMethods} : {}),
   };
 }
 

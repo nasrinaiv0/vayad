@@ -59,7 +59,7 @@ test('verified authenticators protect sign-in and can be managed in Settings', a
   await expect(page.getByText(fixtureKey, {exact: true})).toHaveCount(0);
   // Settings is full screen: leave it to reach the profile button.
   await page.getByRole('button', {name: 'Back to settings'}).click();
-  await page.getByRole('button', {name: 'Close settings'}).click();
+  await page.getByRole('button', {name: /^Back to (home|invoices|clients|templates|automation)/}).click();
   await page.getByRole('button', {name: /studio@example\.test.*Switch account/}).click();
   await page.getByRole('button', {name: 'Log out'}).click();
 

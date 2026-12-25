@@ -1,8 +1,9 @@
 import {useState} from 'react';
-import {ArrowLeft, BadgeCheck, CircleDot, FileText, Mail, Plus, ShieldQuestionMark, Wallet} from 'lucide-react';
+import {BadgeCheck, CircleDot, FileText, Mail, Plus, ShieldQuestionMark, Wallet} from 'lucide-react';
 import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, Segmented, StatusChip, type IconType} from '../../components/ui/primitives';
 import {formatDate, formatInstant, formatMinor, activityText} from '../../lib/format';
-import type {Route} from '../../lib/router';
+import {backLabel, goBack, type Route} from '../../lib/router';
+import {BackButton} from '../../components/ui/PageBar';
 import {useWorkspaceData, type DemoClient, type DemoWorkspace} from '../../lib/workspace';
 import {MonthAxis, TrendChart} from '../home/TrendChart';
 import {InvoiceRow} from '../invoices/InvoiceRow';
@@ -36,7 +37,7 @@ export function ClientSummary({client, currency, compact = false, onOpen, onInvo
     <div className="client-actions">
       {compact
         ? <button type="button" className="button secondary small" onClick={() => onOpen({view: 'client', id: client.id})}>Open client</button>
-        : <button type="button" className="link-button" onClick={() => onOpen({view: 'clients'})}><Icon as={ArrowLeft} size={18}/>Back to clients</button>}
+        : <BackButton label={backLabel({view: 'clients'})} onClick={() => goBack({view: 'clients'})}/>}
       <button type="button" className="button primary small" aria-label={'New invoice for ' + client.name} onClick={() => onInvoiceClient(client.name)}>
         <Icon as={Plus} size={16}/>New invoice
       </button>

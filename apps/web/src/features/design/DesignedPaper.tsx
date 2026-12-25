@@ -2,17 +2,24 @@ import {usePremiumDesigns, useSubscription} from '../../lib/entitlement';
 import {lazy, Suspense} from 'react';
 import {termsLabel, type Draft} from '../../lib/draft';
 import {catalogTemplateFor} from '../../lib/catalogTemplate';
-import {formatDate, formatDecimal} from '../../lib/format';
 import {useDraftLogoUrl} from '../../lib/draftLogo';
-import {categorySubtitle, useProfile} from '../../lib/profile';
+import {categorySubtitle, paymentText, useProfile} from '../../lib/profile';
 import {InvoicePaper, type PaperProps} from '../invoices/InvoicePaper';
 import {useBackgroundUrl} from './background';
 import type {PremiumContent} from './PremiumInvoice';
+import {printedAmount, printedDay, printedTotal} from './printed';
 
 const PremiumInvoice = lazy(() => import('./PremiumInvoice').then(m => ({default: m.PremiumInvoice})));
-/** Calendar dates as printed on invoices, e.g. "Dec 7, 2026" (a date, not an instant: no time zone shift). */
-const money = (currency: string, value: string | null) => value === null || value === '' ? null : formatDecimal(currency, value);
-const nonZero = (currency: string, value: string | null) => value && Number(value) !== 0 ? money(currency, value) : null;
+const nonZero = (currency: string, value: string | null) => Number(value) ? printedTotal(currency, value) : null;
+
+/** The unit, discount and tax of one line, in the words the PDF prints (`items` in design_pdf.py). */
+function lineDetail(line: Draft['lines'][number] | undefined, currency: string): string {
+  if (!line) return '';
+  const discount = line.discount_amount !== undefined ? 'Fixed discount ' + (printedAmount(currency, line.discount_amount) ?? '')
+    : Number(line.discount_percent) ? line.discount_percent + '% discount' : '';
+  const tax = Number(line.tax_percent) || line.tax_inclusive ? `${line.tax_percent}% tax ${line.tax_inclusive ? 'included' : 'added'}` : '';
+  return [line.unit ? 'per ' + line.unit : '', discount, tax].filter(Boolean).join(', ');
+}
 
 /** A draft's explicit catalog choice takes precedence over the default business design. */
 export function DesignedPaper({source: draft, branded, ...paper}: PaperProps & {source: Draft; branded: boolean}) {
@@ -48,19 +55,18 @@ export function DesignedPaper({source: draft, branded, ...paper}: PaperProps & {
       email: party?.email ?? currentProfile?.email ?? '', phone: party?.phone ?? currentProfile?.phone ?? '',
       address: party?.address ?? currentProfile?.address ?? '', website: party?.website ?? currentProfile?.website ?? '',
       taxId: party?.tax_id ?? currentProfile?.taxId ?? '',
-      logo: capturedLogo ?? paper.logo ?? null, bankName: currentProfile?.bankName ?? '',
-      accountName: currentProfile?.accountName ?? '', accountNumber: currentProfile?.accountNumber ?? '',
+      logo: capturedLogo ?? paper.logo ?? null, payment: currentProfile ? paymentText(currentProfile, true) : '', methods: currentProfile?.paymentMethods ?? [],
     },
     fields: snapshot ?? null, client: paper.client, number,
-    issueDate: paper.issueDate ? formatDate(paper.issueDate) : null, dueDate: paper.dueDate ? formatDate(paper.dueDate) : null,
+    issueDate: paper.issueDate ? printedDay(paper.issueDate) : null, dueDate: paper.dueDate ? printedDay(paper.dueDate) : null,
     terms, currency: paper.currency,
     lines: paper.lines.map((line, i) => ({
-      description: line.description, detail: [draft.lines[i]?.unit ? `per ${draft.lines[i]?.unit}` : '', draft.lines[i]?.tax_inclusive ? 'Price includes tax' : ''].filter(Boolean).join(' · '),
-      quantity: draft.lines[i]?.quantity ?? '', unitPrice: money(paper.currency, draft.lines[i]?.unit_price ?? '') ?? '',
-      amount: money(paper.currency, line.amount) ?? '—',
+      description: line.description, detail: lineDetail(draft.lines[i], paper.currency),
+      quantity: draft.lines[i]?.quantity ?? '', unitPrice: printedAmount(paper.currency, draft.lines[i]?.unit_price ?? '') ?? '',
+      amount: printedAmount(paper.currency, line.amount) ?? '—',
     })),
-    subtotal: money(paper.currency, paper.subtotal), discount: nonZero(paper.currency, paper.discount),
-    beforeTax: money(paper.currency, paper.beforeTax ?? null), tax: nonZero(paper.currency, paper.tax), total: money(paper.currency, paper.total), notes: draft.notes, draft: paper.draft,
+    subtotal: printedTotal(paper.currency, paper.subtotal), discount: nonZero(paper.currency, paper.discount),
+    beforeTax: printedTotal(paper.currency, paper.beforeTax ?? null), tax: nonZero(paper.currency, paper.tax), total: printedTotal(paper.currency, paper.total), notes: draft.notes, draft: paper.draft,
   };
   return <Suspense fallback={standard}><PremiumInvoice design={design} content={content} background={background}/></Suspense>;
 }

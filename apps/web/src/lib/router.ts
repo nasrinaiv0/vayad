@@ -103,14 +103,23 @@ export function navigate(route: Route, options: {replace?: boolean; retainOrigin
     const from = options.retainOrigin ? previousView() : undefined;
     window.history.replaceState(from ? {vayadFrom:from, destination:hash} : null, '', hash);
   } else {
-    const fromList = route.view === 'invoice' && parseRoute(window.location.hash).view === 'invoices';
-    const secondary = route.view === 'settings' || route.view === 'help' || route.view === 'welcome' || route.view === 'premium';
     // Only record a route kind, never identifiers, query text or invoice contents.
     const source = parseRoute(window.location.hash);
-    const state = secondary ? {vayadFrom: source.view, destination: hash} : fromList ? {fromInvoices:true} : null;
-    window.history.pushState(state, '', hash);
+    window.history.pushState(INNER.has(route.view) ? {vayadFrom: source.view, destination: hash} : null, '', hash);
   }
   window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+/** Pages inside another page. Each one shows Back and returns to where it was opened from. */
+const INNER: ReadonlySet<Route['view']> = new Set(['invoice-editor', 'invoice', 'client', 'settings', 'help', 'welcome', 'premium']);
+
+const VIEW_NAME: Record<Route['view'], string> = {
+  home: 'home', start: 'Vayad', signin: 'sign in', automation: 'automation', invoices: 'invoices', 'invoice-editor': 'your invoice', invoice: 'the invoice',
+  templates: 'templates', clients: 'clients', client: 'the client', settings: 'settings', help: 'help', welcome: 'setup', premium: 'premium',
+};
+/** What Back says to a screen reader: the page it was opened from, or the page it falls back to. */
+export function backLabel(fallback: Route): `Back to ${string}` {
+  return `Back to ${VIEW_NAME[previousView() ?? fallback.view]}`;
 }
 
 /** A direct link has no known in-app predecessor. Never send it to another site. */

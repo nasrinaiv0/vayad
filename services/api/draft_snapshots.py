@@ -18,6 +18,7 @@ from .designs import TemplateSpec
 from .domain import DraftQuote, StrictModel
 from .invoicing import InvoiceDraftInput, InvoiceTotals, OptionalText, compute_totals
 from .market_data import MINOR_UNITS
+from .payment_methods import MAX_METHODS, PaymentMethod
 
 MAX_TEXT_BYTES = 65_536
 MAX_LOGO_CHARS = 400_000  # existing prepared browser logo limit, including the prefix
@@ -129,6 +130,12 @@ class DraftContent(StrictModel):
     draft_number: Reference | None = Field(default=None, exclude_if=is_missing)
     reference: Reference | None = Field(default=None, exclude_if=is_missing)
     payment_instructions: OptionalText | None = Field(default=None, exclude_if=is_missing)
+    payment_methods: Annotated[list[PaymentMethod], Field(min_length=1, max_length=MAX_METHODS)] | None = Field(
+        default=None, exclude_if=is_missing,
+        description="Up to three ways to pay, printed with their QR codes on premium designs.")
+    policies: OptionalText | None = Field(
+        default=None, exclude_if=is_missing,
+        description="The owner's own terms and policies, such as late payment, changes or refunds.")
     presentation: DraftPresentation | None = Field(default=None, exclude_if=is_missing)
     previous_draft_id: Annotated[UUID, Strict(False)] | None = Field(
         default=None, exclude_if=is_missing,

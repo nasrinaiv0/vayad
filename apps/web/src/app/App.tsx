@@ -300,7 +300,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       : user && privateStorageConfigured ? <ClientPage key={user.id + route.id} owner={user.id} id={route.id} onInvoiceClient={invoiceClient} onOpen={open}/>
       : <Clients onInvoiceClient={name => invoiceClient({name})} demoActive={false} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
     case 'settings': view = <Settings recurringSourceId={recurringSourceId} allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}
-      onExit={() => goBack(TAB_ROUTE[tab])} onSignIn={() => setAccount('signin')}/>; break;
+      exitTo={TAB_ROUTE[tab]} onSignIn={() => setAccount('signin')}/>; break;
     case 'help': view = !paid ? locked('Support') : <Help onOpen={open}/>; break;
     case 'welcome': view = <FilmGate active={newcomer}>{!paid ? <DeviceSetup onClose={()=>goBack(beforeWelcome.current)}
       onStart={()=>navigate({view:'invoice-editor'},{replace:true})}/> : <Onboarding user={user} onDone={() => goBack(beforeWelcome.current)}/>}</FilmGate>; break;

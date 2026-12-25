@@ -1,8 +1,9 @@
 import {useState} from 'react';
-import {ArrowLeft, Ban, CalendarClock, CircleCheck, CircleDot, Hourglass, Printer, Share2} from 'lucide-react';
+import {Ban, CalendarClock, CircleCheck, CircleDot, Hourglass, Printer, Share2} from 'lucide-react';
 import {EmptyState, ErrorState, FictionalLabel, Icon, PageHeader, StatusChip, type IconType} from '../../components/ui/primitives';
 import {formatDate, formatDecimal, formatInstant, formatMinor, minorToDecimal} from '../../lib/format';
-import type {Route} from '../../lib/router';
+import {backLabel, goBack, type Route} from '../../lib/router';
+import {BackButton} from '../../components/ui/PageBar';
 import {STATUS_LABEL, useWorkspaceData, type DemoInvoice} from '../../lib/workspace';
 import {useDocumentPrint, ShareDialog} from '../share/ShareDialog';
 import {useShareAccess} from '../share/shareAccess';
@@ -55,10 +56,7 @@ export function InvoiceDetail({id, demoActive, onOpen}: {id: string; demoActive:
   const data = state.data;
   const delivery = invoice.delivery === 'provider_accepted' ? 'Accepted by email provider' : invoice.delivery === 'none' ? 'Not sent' : invoice.delivery === 'bounced' ? 'Bounced' : 'Unknown';
   return <section className="detail" aria-labelledby="detail-title">
-    <button type="button" className="link-button invoice-back"
-      onClick={() => window.history.state?.fromInvoices ? window.history.back() : onOpen({view: 'invoices'})}>
-      <Icon as={ArrowLeft} size={18}/>Back to invoices
-    </button>
+    <div className="page-back"><BackButton label={backLabel({view: 'invoices'})} onClick={() => goBack({view: 'invoices'})}/></div>
     <PageHeader title={invoice.number} subtitle={<>{invoice.client_name} · {invoice.lifecycle === 'draft' ? 'Draft' : 'Finalized'}</>} meta={<FictionalLabel/>}/>
     <h2 id="detail-title" className="visually-hidden">Invoice {invoice.number}</h2>
     <div className="detail-grid">

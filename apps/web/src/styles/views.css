@@ -130,10 +130,15 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 .grouped-row > .badge, .grouped-row > .toggle-wrap { grid-column: 3; grid-row: 1 / span 2; }
 .back-header { display: flex; align-items: center; gap: 2px; margin-inline-start: -10px; }
 .back-header h1 { font-size: 1.4rem; }
-.icon-button.settings-back, .icon-button.settings-back:hover:not(:disabled),
-.button.ghost:has(.lucide-chevron-left), .link-button:has(.lucide-arrow-left) {
-  color: var(--accent-text); background: transparent; box-shadow: none;
+.back-button {
+  display: inline-flex; align-items: center; gap: 1px; flex: none; min-height: var(--control); padding: 0 12px 0 4px;
+  border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text);
+  font-size: .9375rem; font-weight: var(--weight-action); transition: transform var(--dur-fast) var(--ease-spring);
 }
+.back-button:active:not(:disabled) { transform: scale(.97); }
+.back-button:disabled { opacity: .45; }
+.back-button svg:dir(rtl) { transform: scaleX(-1); }
+.page-back { margin-inline-start: -6px; }
 
 /* ---- Full-screen Settings ------------------------------------------------------------------------ */
 /* The app header, composer and dock are hidden (App). The title row keeps its place at the top while the
@@ -389,7 +394,7 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 .home .welcome-copy .button-row { gap: 16px; align-items: center; }
 .quick-start-row .row-main small { white-space: normal; }
 .home .section-header { align-items: center; }
-.home .link-button, .invoice-back { min-height: 44px; }
+.home .link-button { min-height: 44px; }
 @container kpis (max-width: 460px) {
   .home button.kpi.with-icon {
     display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; gap: 4px 6px;

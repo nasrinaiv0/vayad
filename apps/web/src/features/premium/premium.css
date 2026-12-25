@@ -53,11 +53,10 @@
   100% { transform: translateX(-20%); opacity: .25; }
 }
 .premium-stage {
-  width: min(100%, 990px); display: grid; grid-template-columns: 44px 1fr 44px; align-items: start;
+  width: min(100%, 990px); display: grid; grid-template-columns: 84px 1fr 84px; align-items: start;
   min-width: 0; margin-bottom: 6px;
 }
-.premium-hero .premium-close { width: 44px; height: 44px; color: #fff; background: #ffffff18; }
-.premium-hero .premium-close:hover { background: #ffffff30; }
+.premium-stage .back-button { justify-self: start; }
 .premium-hero :focus-visible, .premium-plan:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 4px; }
 .premium-stage .premium-aries {
   justify-self: center; width: clamp(84px, 14dvh, 130px);

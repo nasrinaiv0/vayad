@@ -1,10 +1,11 @@
 import {useState} from 'react';
-import {ChevronLeft, Mail, Plus, Settings2} from 'lucide-react';
+import {Mail, Plus, Settings2} from 'lucide-react';
 import {Avatar, EmptyState, ErrorState, Icon} from '../../../components/ui/primitives';
 import {DetailSkeleton} from '../../../components/ui/Skeletons';
 import {useToast} from '../../../components/ui/Toast';
 import {useSubscription} from '../../../lib/entitlement';
-import type {Route} from '../../../lib/router';
+import {backLabel, goBack, type Route} from '../../../lib/router';
+import {BackButton} from '../../../components/ui/PageBar';
 import {useWorkspaceData} from '../../../lib/workspace';
 import {ContactDialog} from '../ContactDialog';
 import {ClientDesignRow} from './ClientDesignRow';
@@ -33,7 +34,7 @@ export function ClientPage({owner, id, onOpen, onInvoiceClient}: {
   const {contact, profile} = state;
   return <section className="client-page" aria-labelledby="client-name">
     <div className="client-bar">
-      <button type="button" className="link-button" onClick={back}><Icon as={ChevronLeft} size={20}/>Clients</button>
+      <BackButton label={backLabel({view: 'clients'})} onClick={() => goBack({view: 'clients'})}/>
       <button type="button" className="icon-button soft" aria-label="Client settings" title="Client settings" aria-haspopup="dialog" onClick={() => setSettings(true)}><Icon as={Settings2} size={20}/></button>
     </div>
     <header className="client-card">

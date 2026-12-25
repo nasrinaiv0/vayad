@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {ChevronLeft, X} from 'lucide-react';
+import {BackButton} from '../../components/ui/PageBar';
 import {Glide} from '../../components/ui/Glide';
 import {Icon} from '../../components/ui/primitives';
 import {FoxChase} from '../../components/ui/FoxChase';
@@ -35,7 +35,7 @@ export function DeviceSetup({onClose, onStart}:{onClose:()=>void;onStart:()=>voi
   }
   return <section className="onboarding device-setup" data-step={step} aria-labelledby="onboarding-title">
     <div className="ob-bar">
-      <button type="button" className="icon-button settings-back" aria-label={index?'Back':'Close'} onClick={()=>index?setIndex(index-1):onClose()}><Icon as={index?ChevronLeft:X} size={23}/></button>
+      <BackButton label={index ? 'Back' : 'Back to Vayad'} onClick={()=>index?setIndex(index-1):onClose()}/>
       <SetupProgress step={Math.min(index+1,3)} count={3}/>
       {!index && <button type="button" className="ob-skip" onClick={onClose}>Skip for now</button>}
     </div>

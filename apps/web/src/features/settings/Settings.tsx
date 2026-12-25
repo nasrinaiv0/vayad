@@ -1,13 +1,13 @@
-import {BackHeader} from './BackHeader';
+import {BackButton, PageBar} from '../../components/ui/PageBar';
 import {requiresSubscription,useSubscription} from '../../lib/entitlement';
 import {PlanRequired} from '../device/DeviceWorkspace';
 import {deviceSlot} from '../account/deviceAccounts';
 import {signOut} from '../account/privateWorkspace';
-import {goBack, navigate, previousView} from '../../lib/router';
+import {backLabel, goBack, navigate, previousView} from '../../lib/router';
 import {Dialog} from '../../components/ui/Dialog';
 import {lazy, Suspense, useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {ChevronLeft, CircleHelp, Smartphone, KeyRound, UserX, Sparkles, Building, Gauge} from 'lucide-react';
+import {CircleHelp, Smartphone, KeyRound, UserX, Sparkles, Building, Gauge} from 'lucide-react';
 import {EmptyState, Icon, SearchField, Toggle} from '../../components/ui/primitives';
 import {usePreferences} from '../../lib/preferences';
 import type {Route} from '../../lib/router';
@@ -45,10 +45,12 @@ const groupId = (title: string) => 'settings-' + title.toLowerCase().replace(/[^
 
 type HelpPreferences = {allowHelp:boolean;setAllowHelp:(state:boolean)=>void};
 
-export function Settings({allowHelp, setAllowHelp, section, user, demoActive, draftOwner, recurringSourceId, onOpen, onExit, onSignIn}: HelpPreferences & {
+export function Settings({allowHelp, setAllowHelp, section, user, demoActive, draftOwner, recurringSourceId, onOpen, exitTo, onSignIn}: HelpPreferences & {
   section: string | null; user: User | null; demoActive: boolean; draftOwner: string;
   recurringSourceId?: string | undefined;
-  onOpen: (route: Route) => void; onExit: () => void; onSignIn: () => void;
+  onOpen: (route: Route) => void;
+  /** The main page Settings was opened over, for a direct link without a page to go back to. */
+  exitTo: Route; onSignIn: () => void;
 }) {
   const [query, setQuery] = useState('');
   const paid = useSubscription();
@@ -66,15 +68,13 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
   }, [anchor, panel]);
   const parent = panel ? PANEL_PARENT[panel] : undefined;
   const source = previousView();
-  const backLabel = source && source !== 'settings' ? 'Back to ' + source.replace('-', ' ')
-    : parent ? 'Back to ' + PANEL_TITLE[parent] : 'Back to settings';
   if (panel) {
     return <section className={'settings' + (panel === 'automation' ? ' settings-wide' : '')} aria-labelledby="panel-title">
-      <BackHeader>
-        <BackButton label={backLabel} onClick={() => goBack({view: 'settings', section: parent ?? null})}/>
+      <PageBar>
+        <BackButton label={parent && (!source || source === 'settings') ? `Back to ${PANEL_TITLE[parent]}` : backLabel({view: 'settings', section: null})} onClick={() => goBack({view: 'settings', section: parent ?? null})}/>
         {/* Provider pages carry their name in a hero card, like the app's other detail pages. */}
         <h1 id="panel-title" className={parent ? 'visually-hidden' : undefined}>{PANEL_TITLE[panel]}</h1>
-      </BackHeader>
+      </PageBar>
       <div className="settings-scroll" tabIndex={0}>
         <div className="panel-body">{!paid && (requiresSubscription(requested) || requiresSubscription(panel))
           ? <PlanRequired title={requested ? PANEL_TITLE[requested] : 'Premium'} onCompare={()=>onOpen({view:'premium'})}/>
@@ -94,7 +94,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
   })})).filter(group => group.rows.length);
   const showConsole = ownsVayad && 'owner console accounts access ai requests'.includes(term);
   return <section className="settings settings-index" aria-labelledby="settings-title">
-    <BackHeader><BackButton label="Close settings" onClick={onExit}/><h1 id="settings-title">Settings</h1>
+    <PageBar><BackButton label={backLabel(exitTo)} onClick={() => goBack(exitTo)}/><h1 id="settings-title">Settings</h1>
       <span className="workspace-mode">{demoActive ? 'Demo' : paid ? 'Premium' : 'Free'}</span>
       <button type="button" className="icon-button" aria-label="Help" onClick={() => {
         setQuery('');
@@ -103,7 +103,7 @@ export function Settings({allowHelp, setAllowHelp, section, user, demoActive, dr
           target?.focus({preventScroll:true});
           target?.scrollIntoView({block:'center'});
         });
-      }}><Icon as={CircleHelp} size={20}/></button></BackHeader>
+      }}><Icon as={CircleHelp} size={20}/></button></PageBar>
     <div className="settings-scroll" tabIndex={0}>
       <div className="settings-header">
         <SearchField label="Search settings" value={query} onChange={setQuery} placeholder="Search settings"/>
@@ -138,10 +138,6 @@ function useOwnsVayad(userId: string | undefined): boolean {
     return () => controller.abort();
   }, [userId]);
   return userId !== undefined && owner === userId;
-}
-
-function BackButton({label, onClick}: {label: string; onClick: () => void}) {
-  return <button type="button" className="icon-button settings-back" aria-label={label} onClick={onClick}><Icon as={ChevronLeft} size={23}/></button>;
 }
 
 function SettingItem({row, onOpen, summary = false}: {row: SettingRow; onOpen: (route: Route) => void; summary?: boolean}) {

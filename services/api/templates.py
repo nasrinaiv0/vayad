@@ -230,7 +230,7 @@ def complete_document(entry: Source, draft: DraftContent, orientation: Orientati
         if draft.sender and draft.sender.name == label:
             label = ""
         seller = "\n".join(filter(None, (label, seller, presentation.tagline)))
-    sections = [("Terms", invoice.terms), ("Notes", invoice.notes),
+    sections = [("Terms", invoice.terms), ("Terms & policies", draft.policies or ""), ("Notes", invoice.notes),
                 ("Payment instructions", draft.payment_instructions or "")]
     sections.extend((draft.custom_fields or {}).items())
     amounts = [
@@ -296,11 +296,10 @@ def render_draft(draft: DraftContent, user: VerifiedPrincipal | None, entry: Sou
         if saved.id != entry.id or saved.orientation != orientation:
             raise HTTPException(422, "Use the design and orientation shown in the draft")
     design = draft.presentation.design if draft.presentation else None
-    if design:
-        if user is None or not user.premium:
-            raise HTTPException(403, "Active premium subscription required")
-        if entry.id != STANDARD_ID or orientation != "portrait":
-            raise HTTPException(422, "Use the design and orientation shown in the draft")
+    if (design or draft.payment_methods) and (user is None or not user.premium):
+        raise HTTPException(403, "Active premium subscription required")
+    if design and (entry.id != STANDARD_ID or orientation != "portrait"):
+        raise HTTPException(422, "Use the design and orientation shown in the draft")
     try:
         if design:
             return render_design(draft, design, repeatable=repeatable)
