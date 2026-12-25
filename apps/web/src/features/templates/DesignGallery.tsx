@@ -10,7 +10,7 @@ import {useToast} from '../../components/ui/Toast';
 import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {usePremiumDesigns} from '../../lib/entitlement';
 import {useWorkspaceData} from '../../lib/workspace';
-import {useDesignPreview, useDesignCollection} from '../design/collection';
+import {useBrandColours, useDesignPreview, useDesignCollection} from '../design/collection';
 import {PremiumInvoice, type PremiumContent} from '../design/PremiumInvoice';
 import type {TemplateSpec} from '../design/spec';
 import {useApplyDesign} from '../design/useApplyDesign';
@@ -41,6 +41,7 @@ export function DesignGallery({onNewInvoice, onUnlock, onSetup, onDesign}: {
 }) {
   const premium = usePremiumDesigns();
   const preview = useDesignPreview();
+  const colours = useBrandColours();
   const {capabilities} = useWorkspaceData();
   const applyDesign = useApplyDesign();
   const toast = useToast();
@@ -51,7 +52,7 @@ export function DesignGallery({onNewInvoice, onUnlock, onSetup, onDesign}: {
     else toast(result.message, result.status === 'applied' ? 'success' : 'info');
   }
 
-  return <Gallery preview={preview} onNewInvoice={onNewInvoice} onUnlock={onUnlock} apply={premium ? apply : null} lead={onDesign &&
+  return <Gallery preview={preview} colours={colours} onNewInvoice={onNewInvoice} onUnlock={onUnlock} apply={premium ? apply : null} lead={onDesign &&
     <div className="designs-create">
       <span className="designs-create-mark" aria-hidden="true"><AriesGlyph size={22}/></span>
       <p><strong>Design your own</strong> <span>Describe a look. Aries draws the template{capabilities?.ai_backgrounds_configured ? ' and its background' : ''}.</span></p>
@@ -75,12 +76,12 @@ export function PublicTemplates() {
   </main>;
 }
 
-function Gallery({preview,onNewInvoice,onUnlock,apply,previewOnly = false,lead}: {
-  preview:PremiumContent; onNewInvoice:()=>void; onUnlock:()=>void;
+function Gallery({preview,colours,onNewInvoice,onUnlock,apply,previewOnly = false,lead}: {
+  preview:PremiumContent; colours?:readonly string[] | undefined; onNewInvoice:()=>void; onUnlock:()=>void;
   apply:((design:TemplateSpec)=>Promise<void>) | null; previewOnly?:boolean; lead?:ReactNode;
 }) {
   const [attempt, setAttempt] = useState(0);
-  const collection = useDesignCollection(attempt);
+  const collection = useDesignCollection(attempt, colours);
   const [selected, setSelected] = useState<Selected | null>(null);
   const count = collection.status === 'ready' ? collection.designs.length : 0;
   const premium = apply !== null;

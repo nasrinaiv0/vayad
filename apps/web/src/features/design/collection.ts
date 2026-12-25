@@ -30,11 +30,15 @@ async function loadCollection(signal: AbortSignal) {
   return result;
 }
 
-/** The built-in Vayad premium collection in the business's logo colours (public previews, no AI call). */
-export function useDesignCollection(attempt = 0): Collection {
+/** The colours read from the business's own logo. Signed-in pages only. */
+export function useBrandColours(): readonly string[] | undefined {
+  const {state} = useProfile();
+  return state.status === 'ready' ? state.profile?.brandColours : undefined;
+}
+
+/** The built-in Vayad premium collection, in the business's colours when they are given. Works before sign-in, without a profile. */
+export function useDesignCollection(attempt = 0, colours?: readonly string[]): Collection {
   const [state, setState] = useState<Collection>({status: 'loading'});
-  const {state: saved} = useProfile();
-  const colours = saved.status === 'ready' ? saved.profile?.brandColours : undefined;
   useEffect(() => {
     const controller = new AbortController();
     setState({status: 'loading'});
