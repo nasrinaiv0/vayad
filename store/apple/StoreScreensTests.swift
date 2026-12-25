@@ -58,60 +58,80 @@ import XCTest
     }
 
     func testStoreScreens() async throws {
+        try await writeTheInvoice()
+        // A widget opens a locked app in this order: the request, the lock, then the app.
+        // Pictures that need a request come first and share one window: a closed window can still take the next request.
+        AppRouter.shared.open(.newInvoice)
+        let window = try show(ready(Unlocking { self.app }))
+        try await shoot("invoice-after-unlock", window, needsSheet: true)
+        AppRouter.shared.open(.client("River Lane Studio"))
+        try await shoot("client", window, needs: "/api/v1/personal/clients/")
+        AppRouter.shared.open(.newInvoice)
+        try await Task.sleep(for: .seconds(2.5))
+        try Self.scrollToEnd(XCTUnwrap(window.rootViewController?.presentedViewController?.view))
+        try await shoot("invoice", window, needsSheet: true)
+        close(window)
+
         try await photograph("home", app)
         try await photograph("home-dark", dark: true, app)
         try await photograph("designs", app) { window in try Self.select(tab: 2, in: window) }
+        try await photograph("automation", app, needs: "/api/v1/automation/preview") { window in try Self.select(tab: 3, in: window) }
         try await photograph("notices", app.sheet(isPresented: .constant(true)) {
             NavigationStack { NoticesView(notices: self.account.notices, retry: {}) }
         })
-        AppRouter.shared.open(.client("River Lane Studio"))
-        try await photograph("client", app)
         try await photograph("widget-settings", app.sheet(isPresented: .constant(true)) {
             NavigationStack { WidgetSettingsView(owed: self.account.owed, premium: true) }
         })
         try await photograph("widgets", WidgetBoard(report: account.owed.state))
-
-        draft.chats.send("Invoice Maria 3 hours of design at 1,500, due in 14 days")
         let chat = ChatSheet(onNewInvoice: {}, onTemplates: {}).environment(draft).environment(account)
         try await photograph("chat", app.sheet(isPresented: .constant(true)) { chat })
-        guard case .reviewInvoice(let idea) = draft.chats.current.messages.last?.action else { return XCTFail("No invoice to review") }
-        draft.fill(idea)
+    }
+
+    /// The same steps as in the chat: the sentence, the reading, then the invoice.
+    private func writeTheInvoice() async throws {
+        draft.chats.send("Invoice Maria 3 hours of design at 1,500, due in 14 days")
+        var idea: InvoiceIdea?
+        for _ in 0..<50 where idea == nil {
+            try await Task.sleep(for: .milliseconds(100))
+            if case .reviewInvoice(let found) = draft.chats.current.messages.last?.action { idea = found }
+        }
+        draft.fill(try XCTUnwrap(idea, "No invoice to review"))
         draft.clientName = "Maria Santos"
         draft.lines[0].description = "Brand design"
         draft.lines += [DraftLine(description: "Social media kit", quantity: "1", unit: "set", unitPrice: "3500.00"),
                         DraftLine(description: "Business cards", quantity: "2", unit: "boxes", unitPrice: "1000.00")]
         // The reminder dates in world.py count from an invoice with these terms.
         XCTAssertEqual(draft.termsDays, 14)
-        try await photograph("automation", app) { window in try Self.select(tab: 3, in: window) }
-
-        // A widget opens a locked app in this order: the request, the lock, then the app.
-        AppRouter.shared.open(.newInvoice)
-        try await photograph("invoice-after-unlock", Unlocking { self.app }, needsSheet: true)
-        try await photograph("invoice", app, needsSheet: true) { window in
-            AppRouter.shared.open(.newInvoice)
-            try await Task.sleep(for: .seconds(2.5))
-            try Self.scrollToEnd(XCTUnwrap(window.rootViewController?.presentedViewController?.view))
-        }
     }
 
     /// The whole app, signed in: the same view that the app shows after Face ID.
-    private var app: some View { RootView().environment(draft).environment(account).environment(DeviceAppLock()) }
+    private var app: some View { ready(RootView()) }
+    private func ready(_ view: some View) -> some View { view.environment(draft).environment(account).environment(DeviceAppLock()) }
+
+    /// A picture in a window of its own.
+    private func photograph(_ name: String, dark: Bool = false, _ view: some View, needs path: String? = nil,
+                            arrange: (UIWindow) throws -> Void = { _ in }) async throws {
+        let window = try show(ready(view))
+        defer { close(window) }
+        window.overrideUserInterfaceStyle = dark ? .dark : .light
+        try await Task.sleep(for: .seconds(1.5))
+        try arrange(window)
+        try await shoot(name, window, needs: path)
+    }
+
+    private func close(_ window: UIWindow) {
+        window.rootViewController?.dismiss(animated: false)
+        window.rootViewController = nil
+        window.isHidden = true
+    }
 
     /// Only the simulator's own screenshot has the status bar and the system's glass, so the script takes the picture.
-    private func photograph(_ name: String, dark: Bool = false, _ view: some View, needsSheet: Bool = false,
-                            arrange: (UIWindow) async throws -> Void = { _ in }) async throws {
-        let window = try show(view.environment(account).environment(draft).environment(DeviceAppLock()))
-        window.overrideUserInterfaceStyle = dark ? .dark : .light
-        defer {
-            // A window left behind keeps listening, and takes the next request meant for the app.
-            window.rootViewController?.dismiss(animated: false)
-            window.rootViewController = nil
-            window.isHidden = true
-        }
-        try await Task.sleep(for: .seconds(1.5))
-        try await arrange(window)
-        try await Task.sleep(for: .seconds(2.5))
+    /// `path` is a request that only the right screen makes.
+    private func shoot(_ name: String, _ window: UIWindow, needs path: String? = nil, needsSheet: Bool = false) async throws {
+        if let path { for _ in 0..<80 where !Replies.wasAsked(for: path) { try await Task.sleep(for: .milliseconds(250)) } }
+        try await Task.sleep(for: .seconds(4))
         if needsSheet { XCTAssertNotNil(window.rootViewController?.presentedViewController, "\(name) shows no form") }
+        if let path { XCTAssertTrue(Replies.wasAsked(for: path), "\(name) shows another screen") }
         try Data().write(to: folder.appending(path: name + ".ready"))
         let taken = folder.appending(path: name + ".taken")
         // A busy Mac can need minutes for one picture. Going on without it would photograph the wrong screen.
@@ -176,6 +196,10 @@ private struct WidgetBoard: View {
 /// Answers every request inside the test. Nothing reaches a network.
 private final class Replies: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) private static var world: [String: Data] = [:]
+    nonisolated(unsafe) private static var asked: Set<String> = []
+    private static let lock = NSLock()
+
+    static func wasAsked(for path: String) -> Bool { lock.withLock { asked.contains { $0.hasPrefix(path) } } }
 
     static func answerEverything(from file: URL) throws {
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
@@ -196,6 +220,7 @@ private final class Replies: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
     override func startLoading() {
         guard let url = request.url else { return }
+        Self.lock.withLock { _ = Self.asked.insert(url.path) }
         let body = Self.world[url.path]
         if body == nil { print("No made-up reply for \(url.path)") }
         let response = HTTPURLResponse(url: url, statusCode: body == nil ? 404 : 200, httpVersion: nil,
