@@ -70,6 +70,14 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(device, () =>
     await save(page, 'preview');
   });
 
+  test('the reminder plan', async ({page}) => {
+    await open(page);
+    await page.goto('/#automation');
+    await expect(page.getByRole('group', {name: 'Invoice workflow'})).toBeVisible();
+    await expect(page.locator('#group-preview')).toBeVisible();
+    await save(page, 'automation');
+  });
+
   test('a sentence becomes an invoice', async ({page}) => {
     await open(page);
     const composer = page.locator('#composer-input');

@@ -3,9 +3,11 @@ import type {Artwork} from './headers.ts';
 import {FOLDS, INK, MIST, paper, SNOW, SUN} from './paper.ts';
 import {picture, ROOT} from './render.ts';
 
-/** Real app screens on flat colour, with one invoice that folds itself up from the first picture to the last. */
-/** `low` puts the caption under the screen, for screens whose story is at the bottom. */
-interface Panel { screen: string; caption: [string, string]; premium: boolean; look: keyof typeof LOOKS; low?: boolean }
+/**
+ * Real app screens on flat colour, with one invoice that folds itself up from the first picture to the last.
+ * `low` puts the caption under the screen, for screens whose story is at the bottom.
+ */
+interface Panel { screen: string; caption: [string, string]; note?: string; look: keyof typeof LOOKS; low?: boolean }
 interface Series {
   folder: string; captures: string; panels: Panel[];
   /** The size everything is laid out at, and the exact sizes the store takes. */
@@ -20,11 +22,11 @@ const LOOKS = {
   ink: {background: INK, ink: SNOW, edge: 'rgb(255 255 255 / .22)'},
 } as const;
 
-function panel(series: Series, {screen, caption, premium, look, low = false}: Panel, at: number): string {
+function panel(series: Series, {screen, caption, note, look, low = false}: Panel, at: number): string {
   const {ink, edge} = LOOKS[look], {text, width, height} = series, frame = series.screen;
   const top = low ? text.low : text.y, place = low ? `bottom:${height - frame.low}px` : `top:${frame.y}px`;
   return `<h1 style="position:absolute;left:${text.x}px;top:${top}px;font-size:${text.size}px;line-height:1.02;font-weight:900;letter-spacing:-.04em;color:${ink}">${caption.join('<br>')}</h1>
-    ${premium ? `<p style="position:absolute;left:${text.x + text.size * 0.04}px;top:${top + text.size * 2.22}px;font-size:${text.size * 0.33}px;font-weight:700;color:${ink};opacity:.72">With Vayad Premium</p>` : ''}
+    ${note ? `<p style="position:absolute;left:${text.x + text.size * 0.04}px;top:${top + text.size * 2.22}px;font-size:${text.size * 0.33}px;font-weight:700;color:${ink};opacity:.72">${note}</p>` : ''}
     <img src="${picture(`store/build/${series.captures}${screen}.png`)}" style="position:absolute;left:${frame.x}px;${place};width:${frame.width}px;border-radius:${frame.radius}px;box-shadow:0 0 0 ${width / 660}px ${edge}">
     <svg class="art" viewBox="${at * width} 0 ${width} ${height}">${series.papers}</svg>`;
 }
@@ -37,29 +39,34 @@ function artworks(series: Series): Artwork[] {
   })));
 }
 
+const PREMIUM = 'With Vayad Premium';
+/** Vayad doesn't send reminders yet, so the picture says so outside the screen too. */
+const REMINDERS: Panel = {screen: 'automation', caption: ['Plan your', 'reminders.'], note: 'Preview only, with Vayad Premium', look: 'sun'};
 const APPLE: Panel[] = [
-  {screen: 'chat', caption: ['Type one line.', 'Get an invoice.'], premium: true, look: 'sun', low: true},
-  {screen: 'invoice', caption: ['Check the total.', 'Save the PDF.'], premium: false, look: 'mist'},
-  {screen: 'home', caption: ['See who', 'owes you.'], premium: true, look: 'ink'},
-  {screen: 'client', caption: ['Every client', 'on one page.'], premium: true, look: 'sun'},
-  {screen: 'notices', caption: ['Know what’s', 'due today.'], premium: true, look: 'mist'},
-  {screen: 'widget-settings', caption: ['Add a widget.', 'Or ask Siri.'], premium: true, look: 'sun'},
-  {screen: 'home-dark', caption: ['Easy on', 'the eyes.'], premium: true, look: 'ink'},
+  {screen: 'chat', caption: ['Type one line.', 'Get an invoice.'], note: PREMIUM, look: 'sun', low: true},
+  {screen: 'invoice', caption: ['Check the total.', 'Save the PDF.'], look: 'mist'},
+  {screen: 'home', caption: ['See who', 'owes you.'], note: PREMIUM, look: 'ink'},
+  REMINDERS,
+  {screen: 'client', caption: ['Every client', 'on one page.'], note: PREMIUM, look: 'mist'},
+  {screen: 'notices', caption: ['Know what’s', 'due today.'], note: PREMIUM, look: 'ink'},
+  {screen: 'widget-settings', caption: ['Add a widget.', 'Or ask Siri.'], note: PREMIUM, look: 'sun'},
+  {screen: 'home-dark', caption: ['Easy on', 'the eyes.'], note: PREMIUM, look: 'ink'},
 ];
 const PLAY: Panel[] = [
-  {screen: 'chat', caption: ['Type one line.', 'Get an invoice.'], premium: true, look: 'sun'},
-  {screen: 'invoice', caption: ['Every total,', 'worked out.'], premium: false, look: 'mist'},
-  {screen: 'preview', caption: ['Dressed for', 'the client.'], premium: true, look: 'ink'},
-  {screen: 'client', caption: ['Every client', 'on one page.'], premium: true, look: 'sun'},
-  {screen: 'designs', caption: ['Nine designs', 'to pick from.'], premium: true, look: 'mist'},
-  {screen: 'client-dark', caption: ['Easy on', 'the eyes.'], premium: true, look: 'ink'},
+  {screen: 'chat', caption: ['Type one line.', 'Get an invoice.'], note: PREMIUM, look: 'sun'},
+  {screen: 'invoice', caption: ['Every total,', 'worked out.'], look: 'mist'},
+  {screen: 'preview', caption: ['Dressed for', 'the client.'], note: PREMIUM, look: 'ink'},
+  REMINDERS,
+  {screen: 'client', caption: ['Every client', 'on one page.'], note: PREMIUM, look: 'mist'},
+  {screen: 'designs', caption: ['Nine designs', 'to pick from.'], note: PREMIUM, look: 'sun'},
+  {screen: 'client-dark', caption: ['Easy on', 'the eyes.'], note: PREMIUM, look: 'ink'},
 ];
 
 interface Spot { y: number; size: number; /** How far left of the seam, so the paper stays off the next caption. */ back: number }
 
 /** The folds, one at each seam. `gap` is one picture's width. The first can fly elsewhere. */
 function story(gap: number, spot: Spot, first: Spot = spot): string {
-  const steps = [FOLDS.flat, FOLDS.lifting, FOLDS.house, FOLDS.narrowing, FOLDS.dart, FOLDS.plane];
+  const steps = [FOLDS.flat, FOLDS.lifting, FOLDS.house, FOLDS.narrowing, FOLDS.dart, FOLDS.rising, FOLDS.plane];
   return steps.map((fold, at) => {
     const {y, size, back} = at ? spot : first;
     return paper(gap * (at + 1) - back, y - at * size * 0.06, fold, {turn: 18 + at * 5, lean: 34 + at * 3, roll: -10 - at, size}, 'close');

@@ -30,11 +30,11 @@ PICTURES = {
 }
 # Folder, size of each picture, and how many there are.
 SETS = {
-    "app-store/iphone/6.9-inch": (Picture(1320, 2868), 7),
-    "app-store/iphone/6.3-inch": (Picture(1206, 2622), 7),
-    "app-store/ipad": (Picture(2064, 2752), 7),
-    "google-play/phone": (Picture(1440, 2560), 6),
-    "google-play/tablet": (Picture(2560, 1440), 6),
+    "app-store/iphone/6.9-inch": (Picture(1320, 2868), 8),
+    "app-store/iphone/6.3-inch": (Picture(1206, 2622), 8),
+    "app-store/ipad": (Picture(2064, 2752), 8),
+    "google-play/phone": (Picture(1440, 2560), 7),
+    "google-play/tablet": (Picture(2560, 1440), 7),
 }
 LENGTHS = {
     "app-store/name": 30,

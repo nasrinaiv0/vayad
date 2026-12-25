@@ -80,6 +80,10 @@ import XCTest
         draft.lines[0].description = "Brand design"
         draft.lines += [DraftLine(description: "Social media kit", quantity: "1", unit: "set", unitPrice: "3500.00"),
                         DraftLine(description: "Business cards", quantity: "2", unit: "boxes", unitPrice: "1000.00")]
+        // The reminder dates in world.py count from an invoice with these terms.
+        XCTAssertEqual(draft.termsDays, 14)
+        try await photograph("automation", app) { window in try Self.select(tab: 3, in: window) }
+
         // A widget opens a locked app in this order: the request, the lock, then the app.
         AppRouter.shared.open(.newInvoice)
         try await photograph("invoice-after-unlock", Unlocking { self.app }, needsSheet: true)

@@ -10,6 +10,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RIVER, MARIA, KAPE, HAVEN = (f"cc000000-0000-4000-8000-00000000000{n}" for n in range(1, 5))
 
+INVOICE_TERMS = 14  # Days from the invoice to its due date
+RULE_DIGEST = "0c48ca8d15bef73309fc08fb25b71139fe2d6fc2fa1591e40f7b2f1c7efbfbfb"
+
 
 def estimate(n: int) -> str:
     return f"cd000000-0000-4000-8000-{n:012d}"
@@ -38,6 +41,25 @@ def replies(today: date) -> dict[str, object]:
         return {"kind": kind, "at": at(when), "label": f"EST-{n}", "currency": "PHP" if amount else None, "amount": amount,
                 "paid_on": day(when) if paid else None, "payment_id": estimate(900 + n) if paid else None}
 
+    def step(name: str, offset: int, then: str) -> dict[str, object]:
+        unpaid = {"all": [{"fact": "payment_status", "any_of": ["unpaid", "partially_paid"]},
+                          *({"fact": fact, "equals": False} for fact in
+                            ("reply_observed", "disputed", "payment_pending", "proof_pending"))]}
+        late = {"profile_checkpoint": offset} if offset > 0 else {}
+        return {"name": name, "schedule": {"anchor": "due_date", "offset_days": offset, "local_time": "09:00"},
+                "clauses": [{"when": unpaid, "then": then}], "otherwise": "record_activity", **late}
+
+    # The same plan and dates that Vayad's service works out. test_store_world.py compares them.
+    steps = [step("Courtesy reminder", -3, "send_invoice"), step("Collection attempt 1", 0, "send_due_notice"),
+             step("Collection attempt 2", 7, "send_reminder"), step("Collection attempt 3", 30, "send_final_notice")]
+    rule = {"name": "Group Invoice Collection", "timezone": "Asia/Manila", "steps": steps,
+            "policy": {"max_sends": 4, "min_spacing_hours": 20, "quiet_hours": None, "business_days_only": False,
+                       "missed_run_grace_hours": 6, "acknowledge_payment": False, "include_owner_email": True,
+                       "include_owner_phone": False, "include_payment_link": True}}
+    dates = [day(INVOICE_TERMS + offset) for offset in (-3, 0, 7, 30)]
+    schedule = [{"step_index": at, "step_name": each["name"], "local": f"{when}T09:00:00+08:00",
+                 "utc": f"{when}T01:00:00+00:00", "note": ""} for at, (each, when) in enumerate(zip(steps, dates, strict=True))]
+
     collection = json.loads((ROOT / "contracts/templates/premium-collection.json").read_text())
     return {
         "/api/v1/capabilities": {"verified_identity": True, "premium_designs": True},
@@ -64,6 +86,8 @@ def replies(today: date) -> dict[str, object]:
             "total": "10000.00", "kind": "provisional",
             "lines": [{"gross": amount, "discount": "0.00", "net": amount, "tax": "0.00", "total": amount}
                       for amount in ("4500.00", "3500.00", "2000.00")]},
+        "/api/v1/automation/group-collection/template": rule,
+        "/api/v1/automation/preview": {"digest": RULE_DIGEST, "occurrences": schedule},
         "/api/v1/designs/collection": {"designs": list(collection.values())},
         "/rest/v1/workspace_clients": [
             {"id": HAVEN, "name": "Haven Interiors", "email": "hello@haven.example"},
