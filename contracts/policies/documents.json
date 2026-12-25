@@ -281,50 +281,62 @@
         "title": "Vayad support",
         "sections": [
             {
+                "topic": "Start",
                 "heading": "Where do I start?",
                 "body": "Sign in, open Invoices and start a draft. Add your client, an item, the quantity and the price. Check the due date, currency and total before you download the PDF."
             },
             {
+                "topic": "Templates",
                 "heading": "How do I use a template?",
                 "body": "Choose Browse templates to preview a design. To start an invoice, sign in and choose Standard. Standard is included with Free. Premium designs require a subscription. Previewing a design leaves your draft and plan unchanged."
             },
             {
+                "topic": "Automation",
                 "heading": "How do I schedule a reminder?",
                 "body": "On the web and Android, open Automation with Premium to preview the schedule, template and client. In the native Apple app, open Settings and choose Reminder preview. A preview never sends an email. A recurring draft, where available, creates a copy for review. Pause the schedule to stop future copies."
             },
             {
+                "topic": "Automation",
                 "heading": "How do automatic follow-ups work?",
                 "body": "Where they are available, open Automation with Premium and choose Turn on follow-ups. Then email an invoice from that mailbox and choose Follow up. You can turn off any date and change every message before you start.\n\nBefore each reminder, Vayad checks for new emails from that client. It pauses if they say they paid, ask a question, disagree or ask you to stop. If they ask for more time, it reminds them every 7 days, up to four times. It understands English and Filipino, and pauses for other languages.\n\nIf a follow-up is paused, read the client’s email first, then choose Continue or Remove. Vayad cannot see payments, so remove a follow-up when you are paid."
             },
             {
+                "topic": "Payments",
                 "heading": "Can I issue an invoice or collect a payment?",
                 "body": "Vayad currently prepares estimates. Drafts have no official invoice number. A PDF, payment instruction or preview is not evidence of payment."
             },
             {
+                "topic": "Invoices",
                 "heading": "How are totals calculated?",
                 "body": "Vayad calculates your estimate after you sign in. Review quantities, prices, discounts and taxes for each item. Amounts are rounded half up to the currency’s precision."
             },
             {
+                "topic": "Invoices",
                 "heading": "Where is my draft?",
                 "body": "Sign in with the same account and check Invoices. Look in the archive if your plan includes it. Save a copy before signing out.\n\nOlder drafts created without signing in cannot be opened in an account. The web and Android apps keep those records separate until cleared. Older Apple versions discarded temporary drafts when you left the workspace."
             },
             {
+                "topic": "Start",
                 "heading": "How do I sign in?",
                 "body": "Enter your email and use the latest code. Check your spam folder if it has not arrived. The Android app uses email codes. Other devices may also offer Apple or Google. If you enabled two-factor authentication, enter your authenticator code when prompted. Never share a code with support.\n\nOn iPhone and iPad with a passcode, Vayad keeps you signed in and opens with Face ID, Touch ID or your passcode. Sign out to remove it."
             },
             {
+                "topic": "Aries",
                 "heading": "What can Aries see?",
                 "body": "Built-in suggestions can work on your device. On iPhones and iPads with Apple Intelligence, Aries can fill in an invoice from one sentence, and what you type is read on your device. Check it before you use it. With your permission, supported AI help sends a preset question and leaves out your typed message, client names, invoices and amounts. Review AI preferences in Settings where available."
             },
             {
+                "topic": "Account & privacy",
                 "heading": "How can I export or remove data?",
                 "body": "On the web and Android, open Settings, then Data & storage. In the native Apple app, use Data on this device to clear the open draft. Delete saved files separately.\n\nTo request a copy, correction or deletion, open Privacy & security. If you cannot sign in, email dpo@nasrinai.com."
             },
             {
+                "topic": "Start",
                 "heading": "How do widgets and Siri work on iPhone?",
                 "body": "Touch and hold the Home Screen, add a widget and choose Vayad. Owed to you shows how many estimates are due and overdue. Amounts stay hidden until you open Settings, then Widgets & Siri, and turn on Show amounts. The figures update when you open Vayad.\n\nYou can also say “New invoice in Vayad”, “Who owes me in Vayad?” or “Open a client in Vayad”. The owed figures need Premium."
             },
             {
+                "topic": "Account & privacy",
                 "heading": "How do I contact support?",
                 "body": "Email NasrinAI at support@nasrinai.com with the device, app version and steps that led to the problem. Omit passwords, codes, bank details, invoices and client information."
             }

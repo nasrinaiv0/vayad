@@ -37,18 +37,16 @@ async function signedIn(page: Page, {available = true, items = [] as unknown[]} 
   await completeEmailSignIn(page);
 }
 
-test('signed out, Connected Accounts lists providers and a provider page explains why to sign in', async ({page}) => {
+test('signed out, Connected accounts lists providers and a provider page explains why to sign in', async ({page}) => {
   await page.goto('/#settings/connected');
   const email = page.getByRole('region', {name: 'Email'});
   await expect(email.getByRole('button', {name: /Gmail/})).toBeVisible();
-  const payments = page.getByRole('region', {name: 'Payment methods'});
-  await expect(payments.getByRole('listitem')).toHaveCount(2);
-  await expect(payments.getByText('Unavailable',{exact:true})).toHaveCount(2);
+  await expect(page.getByText('Vayad doesn’t collect payments.', {exact: false})).toBeVisible();
   await email.getByRole('button', {name: /Gmail/}).click();
   await expect(page).toHaveURL(/#settings\/email-gmail$/);
   await expect(page.getByRole('heading', {name: 'Connect Gmail'})).toBeVisible();
   await expect(page.getByRole('region', {name: 'Permissions'})).toContainText('Read, search or delete mail');
-  await page.getByRole('button', {name: 'Back to Connected Accounts'}).click();
+  await page.getByRole('button', {name: 'Back to connected accounts'}).click();
   await expect(page).toHaveURL(/#settings\/connected$/);
 });
 

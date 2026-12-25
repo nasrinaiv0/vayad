@@ -110,16 +110,18 @@ test('service and connection settings distinguish unavailable providers from a f
     else await route.continue();
   });
   await page.goto('/#settings/connected');
-  await expect(page.getByRole('alert')).toHaveText('Vayad could not verify service availability.');
+  await expect(page.getByRole('alert')).toHaveText('Vayad couldn’t check its services. Your work is safe.');
   await expect(page.getByText('Gmail', {exact: true})).toHaveCount(0);
   fail = false;
   await page.getByRole('button', {name: 'Try again'}).click();
-  // Signed out, email explains what signing in unlocks; payment providers are unavailable.
+  // Signed out, email explains what signing in unlocks. Payment collection is off.
   await expect(page.getByRole('region', {name: 'Email'}).getByRole('button', {name: /Gmail.*Not set up yet/})).toBeVisible();
-  await expect(page.getByRole('listitem').filter({hasText: 'PayMongo'})).toContainText('Unavailable');
+  await expect(page.getByText('Vayad doesn’t collect payments.', {exact: false})).toBeVisible();
   await page.goto('/#settings/status');
-  await expect(page.getByText('Operational · draft-only')).toBeVisible();
-  await expect(page.getByText('Preview and dry run')).toBeVisible();
+  const status = page.getByRole('region', {name: 'Service status'});
+  for (const [name, state] of [['Vayad service', 'Working'], ['Automation', 'Preview only'], ['Payments', 'Off'], ['Official invoices', 'Off']] as const) {
+    await expect(status.locator('dl > div').filter({hasText: name})).toHaveText(name + state);
+  }
 });
 
 test('invoice history preferences control the history and survive reload', async ({page}) => {
