@@ -7,6 +7,7 @@ import {usePreferences} from '../../lib/preferences';
 import {FilmStage} from './FilmStage';
 import {SCENES, type Scene} from './scenes';
 import {rememberFilm} from './seen';
+import {useBlackBar} from './useBlackBar';
 import {useFilm} from './useFilm';
 import {useNarration} from './useNarration';
 import './film.css';
@@ -22,6 +23,7 @@ function Words({of: scene}: {of: Scene}) {
 /** Vayad's introduction: five short scenes on a dark stage, played once for someone new. */
 export default function Film({leaving, onEnd}: {leaving: boolean; onEnd: () => void}) {
   useEffect(rememberFilm, []);
+  useBlackBar(!leaving);
   const {index, from, still, last, paused, hidden, next, back, press, play, pause} = useFilm(onEnd);
   const scene = SCENES[index] ?? SCENES[0], before = SCENES[from] ?? SCENES[0];
   const [prefs] = usePreferences();

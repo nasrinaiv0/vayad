@@ -154,6 +154,20 @@ test('the stage is flat and only moves what a phone can move at full speed', asy
   }
 });
 
+test('the page and the phone\'s status bar are black for as long as the film is on', async ({page}) => {
+  await page.emulateMedia({colorScheme: 'light'});
+  await page.goto(PUBLIC);
+  const colours = () => page.evaluate(() => ({
+    bar: [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(tag => tag.content),
+    page: [document.documentElement, document.body].map(part => getComputedStyle(part).backgroundColor),
+  }));
+  await expect(title(page, SCENES[0].title)).toBeVisible();
+  expect(await colours()).toEqual({bar: ['#000000', '#000000'], page: ['rgb(0, 0, 0)', 'rgb(0, 0, 0)']});
+  await page.getByRole('button', {name: 'Skip'}).click();
+  await expect(film(page)).toHaveCount(0);
+  expect(await colours()).toEqual({bar: ['#f4f4f4', '#000000'], page: ['rgb(244, 244, 244)', 'rgb(244, 244, 244)']});
+});
+
 test('reduced motion shows still scenes that only move when asked', async ({page}) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto(PUBLIC);
@@ -171,6 +185,19 @@ test('reduced motion shows still scenes that only move when asked', async ({page
   }
   await page.getByRole('button', {name: 'Get started'}).click();
   await expect(welcome(page)).toBeVisible();
+});
+
+test('the film opens with its fox, and a fox that never comes doesn\'t hold it up', async ({page, context}) => {
+  await page.route('**/fox/welcome.webp', async route => { await new Promise(done => setTimeout(done, 600)); await route.continue(); });
+  await page.goto(PUBLIC);
+  await film(page).waitFor();
+  expect(await page.locator('img.film-fox').evaluate(fox => fox instanceof HTMLImageElement && fox.complete && fox.naturalWidth > 0)).toBe(true);
+
+  const slow = await context.newPage();
+  await slow.addInitScript(() => localStorage.removeItem('vayad.film.seen'));
+  await slow.route('**/fox/welcome.webp', () => undefined);
+  await slow.goto(PUBLIC, {waitUntil: 'commit'});
+  await expect(title(slow, SCENES[0].title)).toBeVisible();
 });
 
 test('a sign-in link, a switched-off startup animation or a failed download never waits for the film', async ({page, context}) => {

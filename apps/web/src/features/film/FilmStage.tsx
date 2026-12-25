@@ -1,5 +1,6 @@
 import {BrandMark} from '../../components/ui/BrandMark';
 import {DispatchMark} from '../../components/ui/DispatchMark';
+import {FOX} from './fox';
 import {Leaf, Tick} from './Leaf';
 import {ReminderPlan} from './ReminderPlan';
 import {EXAMPLE, PLAN, type SceneId} from './scenes';
@@ -14,7 +15,7 @@ function MessageBar() {
 
 function FoxAndPlane() {
   return <>
-    <img className="film-fox" src="/fox/welcome.webp" width="640" height="640" alt="" decoding="async"/>
+    <img className="film-fox" src={FOX} width="640" height="640" alt="" decoding="sync"/>
     <span className="film-plane-in"><BrandMark size={96}/></span>
   </>;
 }

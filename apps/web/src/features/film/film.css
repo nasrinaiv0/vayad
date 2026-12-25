@@ -7,8 +7,10 @@
   position: fixed; inset: 0; z-index: 60; box-sizing: border-box; overflow: hidden; overflow: clip; color-scheme: dark; isolation: isolate;
   display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); row-gap: clamp(8px, 1.8dvh, 20px);
   padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-  background: var(--canvas); color: var(--lit); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  background: var(--stage); color: var(--lit); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
+/* A phone colours its status bar, and what shows when the page is pulled down, from the page itself. */
+html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving])) { background: #000; }
 .film-wait { position: fixed; inset: 0; z-index: 60; }
 .film-house { position: absolute; inset: 0; z-index: -1; background: var(--stage); }
 
@@ -116,8 +118,11 @@
     & .film-pause { display: grid; }
     /* Reachable by keyboard and screen reader; a tap on the left or a swipe does the same. */
     & .film-back:not(:focus-visible) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    /* The page's own colour stays under the opening circle until the stage covers it. */
+    &::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--canvas); opacity: 0; animation: film-ground 900ms step-end backwards; }
     & .film-house { animation: house-lights 900ms cubic-bezier(.6, 0, .2, 1) backwards; }
     & :is(.film-skip, .film-controls) { animation: film-fade 500ms ease 500ms backwards; }
+    &[data-leaving]::before { content: none; }
     &[data-leaving] { opacity: 1; background: transparent; transition: none; animation: iris-out 620ms cubic-bezier(.6, 0, .2, 1) both; }
   }
   :root:not([data-motion=reduce]) .film:not([data-still]) {
@@ -174,6 +179,7 @@
     }
   }
 }
+@keyframes film-ground { from { opacity: 1; } }
 @keyframes house-lights { from { clip-path: circle(0% at 50% 48%); } to { clip-path: circle(125% at 50% 48%); } }
 @keyframes iris-out { from { clip-path: circle(125% at 50% 42%); } to { clip-path: circle(0% at 50% 42%); } }
 @keyframes film-time { from { transform: scaleX(0); } to { transform: scaleX(1); } }
