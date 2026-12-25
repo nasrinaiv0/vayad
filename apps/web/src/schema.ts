@@ -22,6 +22,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assistant/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat
+         * @description Answer the last message. Nothing is created, sent or stored by this call.
+         */
+        post: operations["askAries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assistant/propose": {
         parameters: {
             query?: never;
@@ -36,6 +56,43 @@ export interface paths {
          * @description Propose one reviewable action. Nothing is created, sent or recorded by this call.
          */
         post: operations["proposeAssistantAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report */
+        post: operations["reportAiAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Terms
+         * @description Up to three general texts to choose from. The person edits the one they use.
+         */
+        post: operations["writeTerms"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1193,6 +1250,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AiReport */
+        AiReport: {
+            /**
+             * Answer
+             * @description What Aries wrote, as the person sees it
+             */
+            answer: string;
+            /**
+             * Feature
+             * @enum {string}
+             */
+            feature: "chat" | "terms" | "design" | "background";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "offensive" | "unsafe" | "wrong" | "other";
+        };
         /**
          * AiSetup
          * @description What the server is set up to run, before the owner's own switches.
@@ -1476,6 +1556,38 @@ export interface components {
             channel: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
             /** Ready */
             ready: boolean;
+        };
+        /** ChatAnswer */
+        ChatAnswer: {
+            /** Card */
+            card: (components["schemas"]["DraftIdea"] | components["schemas"]["TermsCard"] | components["schemas"]["DesignCard"] | components["schemas"]["RemindersCard"] | components["schemas"]["PageCard"]) | null;
+            /** Nothing Done */
+            nothing_done: boolean;
+            /**
+             * Source
+             * @default model
+             * @constant
+             */
+            source: "model";
+            /** Text */
+            text: string;
+        };
+        /**
+         * ChatQuestion
+         * @description The end of one chat and three facts that shape the answer. Never a client list, an invoice or a bank detail.
+         */
+        ChatQuestion: {
+            /** Can */
+            can: ("design" | "reminders")[];
+            /** Currency */
+            currency: string;
+            /** Messages */
+            messages: components["schemas"]["Turn"][];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
         /** Clause */
         "Clause-Input": {
@@ -2033,6 +2145,19 @@ export interface components {
              * @default false
              */
             use_ai: boolean;
+        };
+        /**
+         * DesignCard
+         * @description A look the person can send to the design service. Nothing goes there before they press the button.
+         */
+        DesignCard: {
+            /** Description */
+            description: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "design";
         };
         /** DesignCollection */
         DesignCollection: {
@@ -2722,7 +2847,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            section: "account" | "archived_drafts" | "client_designs" | "client_details" | "follow_ups" | "mailboxes" | "message_plans" | "recorded_payments" | "terms_accepted";
+            section: "account" | "ai_reports" | "archived_drafts" | "client_designs" | "client_details" | "follow_ups" | "mailboxes" | "message_plans" | "recorded_payments" | "terms_accepted";
         };
         /** LegacyDraft */
         LegacyDraft: {
@@ -3204,6 +3329,19 @@ export interface components {
             /** Overdue */
             overdue: string;
         };
+        /** PageCard */
+        PageCard: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "page";
+            /**
+             * Page
+             * @enum {string}
+             */
+            page: "invoices" | "clients" | "templates" | "automation";
+        };
         /** Palette */
         Palette: {
             /** Ink */
@@ -3323,7 +3461,7 @@ export interface components {
              * Section
              * @enum {string}
              */
-            section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "terms_accepted" | "account";
+            section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "ai_reports" | "terms_accepted" | "account";
             /**
              * Version
              * @default 2
@@ -3679,6 +3817,37 @@ export interface components {
             section: "recurring_runs";
             /** Timezone */
             timezone: string;
+        };
+        /** ReminderStep */
+        ReminderStep: {
+            /** Days */
+            days: number;
+            /**
+             * When
+             * @enum {string}
+             */
+            when: "before" | "on" | "after";
+        };
+        /**
+         * RemindersCard
+         * @description A suggestion to look at. Automation opens, and nothing is scheduled from here.
+         */
+        RemindersCard: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "reminders";
+            /** Steps */
+            steps: components["schemas"]["ReminderStep"][];
+        };
+        /** ReportSaved */
+        ReportSaved: {
+            /**
+             * Saved
+             * @constant
+             */
+            saved: true;
         };
         /** RuleDefinition */
         "RuleDefinition-Input": {
@@ -4068,6 +4237,69 @@ export interface components {
              */
             version: 1;
         };
+        /** TermsAnswer */
+        TermsAnswer: {
+            /** Options */
+            options: components["schemas"]["TermsOption"][];
+            /**
+             * Source
+             * @default model
+             * @constant
+             */
+            source: "model";
+        };
+        /**
+         * TermsBrief
+         * @description Choices only. There is no field for free text, so nothing private can be in it.
+         */
+        TermsBrief: {
+            /**
+             * Business
+             * @enum {string}
+             */
+            business: "consulting" | "creative" | "hospitality" | "wellness" | "legal" | "retail" | "interiors" | "food" | "construction" | "health" | "technology" | "education" | "events" | "logistics" | "personal" | "other";
+            /** Country */
+            country: string;
+            /**
+             * Deposit
+             * @enum {string}
+             */
+            deposit: "none" | "quarter" | "half" | "full";
+            /** Subjects */
+            subjects: ("late_payment" | "changes" | "refunds" | "delivery" | "ownership")[];
+            /**
+             * Tone
+             * @enum {string}
+             */
+            tone: "friendly" | "plain" | "formal";
+        };
+        /** TermsCard */
+        TermsCard: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "terms";
+            /** Options */
+            options: components["schemas"]["TermsOption"][];
+        };
+        /** TermsOption */
+        TermsOption: {
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** Turn */
+        Turn: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "person" | "aries";
+            /** Text */
+            text: string;
+        };
         /** Typography */
         Typography: {
             /**
@@ -4254,6 +4486,58 @@ export interface operations {
             };
         };
     };
+    askAries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAnswer"];
+                };
+            };
+            /** @description A verified signed-in session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid, or a message holds a private detail */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The AI service has reached its limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Aries AI is unavailable. What works on the device still does */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     proposeAssistantAction: {
         parameters: {
             query?: never;
@@ -4300,6 +4584,112 @@ export interface operations {
                 content?: never;
             };
             /** @description The assistant is unavailable; use the on-device suggestions */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reportAiAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSaved"];
+                };
+            };
+            /** @description A verified signed-in session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many reports in one day */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The report was not saved */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    writeTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermsBrief"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermsAnswer"];
+                };
+            };
+            /** @description A verified signed-in session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid, or a message holds a private detail */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The AI service has reached its limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Aries AI is unavailable. What works on the device still does */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -7700,7 +8090,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "terms_accepted" | "account";
+                section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "ai_reports" | "terms_accepted" | "account";
             };
             cookie?: never;
         };

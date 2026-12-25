@@ -30,8 +30,8 @@ export const HOLD_REASONS = {identity: 'Checking who they are', handover: 'A bus
 export const AI_NAMES: Record<AiFeature, string> = {designs: 'AI template designs', help: 'Aries help', backgrounds: 'AI page backgrounds'};
 
 const isBool = (value: unknown) => typeof value === 'boolean';
-const isWhen = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value));
-const keyOf = (names: object) => (value: unknown) => typeof value === 'string' && Object.hasOwn(names, value);
+export const isWhen = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value));
+export const keyOf = (names: object) => (value: unknown) => typeof value === 'string' && Object.hasOwn(names, value);
 
 const isAccount = (v: unknown): v is Account => hasFields(v, {
   id: isUuid, email: nullable(isString), joined: nullable(isWhen), last_seen: nullable(isWhen), until: nullable(isWhen), owner: isBool});
@@ -52,7 +52,7 @@ export class ConsoleError extends Error {
   }
 }
 
-async function call(owner: string, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
+export async function call(owner: string, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
   if (!workspace) throw new ConsoleError('Account services are unavailable in this build.', 'failed');
   const token = await assertPersonalSession(owner, signal);
   const reply: {data: unknown; error: {code?: string} | null} = await workspace.rpc(name, args)

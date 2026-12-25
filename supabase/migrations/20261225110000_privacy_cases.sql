@@ -295,6 +295,9 @@ begin
   when 'terms_accepted' then return query
     select t.id, jsonb_build_object('id', t.id, 'version', t.version, 'platform', t.platform, 'accepted_at', t.accepted_at)
     from vayad_private.terms_acceptances t where t.owner_id = p_owner;
+  when 'ai_reports' then return query  -- a report has a number, and pages need an identifier
+    select md5('ai report ' || r.id)::uuid, jsonb_build_object('feature', r.feature, 'reason', r.reason, 'note', r.note, 'answer', r.answer, 'reported_at', r.reported_at)
+    from vayad_private.ai_reports r where r.owner_id = p_owner;
   when 'message_plans' then
     -- These tables arrive with the next migration, so an installation may not have them yet.
     if to_regclass('vayad_private.message_plans') is not null then return query
@@ -323,7 +326,7 @@ begin
   return (select jsonb_object_agg(section, coalesce((select jsonb_agg(e.record order by e.id)
         from vayad_private.personal_extras(person, section) e), '[]'::jsonb))
       from unnest(array['recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups',
-        'message_plans', 'terms_accepted']) section)
+        'message_plans', 'ai_reports', 'terms_accepted']) section)
     || (select e.record from vayad_private.personal_extras(person, 'account') e);
 end $$;
 create function vayad_private.follow_up_record(f vayad_private.follow_ups) returns jsonb

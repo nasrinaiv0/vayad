@@ -1,20 +1,28 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {EdgeBlur} from '../../components/ui/EdgeBlur';
-import {DispatchMark} from '../../components/ui/DispatchMark';
-import {PLAIN_GLASS, useGlass} from '../../components/ui/glass';
-import {useMessageField} from '../../components/ui/useMessageField';
+import {FileText, LayoutGrid, Palette, Pencil, ScrollText, Trash2} from 'lucide-react';
+import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {useModalDialog} from '../../components/ui/useModalDialog';
 import type {DraftCurrency} from '../../lib/draft';
+import {useMediaQuery} from '../../lib/media';
 import {useProfile} from '../../lib/profile';
 import {useBarInset} from '../../lib/useBarInset';
+import {useWorkspaceData} from '../../lib/workspace';
+import {TermsPicker} from '../terms/TermsPicker';
+import type {CardActions, ChatActions} from './AnswerCard';
+import {ChatBar} from './ChatBar';
+import {ChatDialogs, type AskAbout} from './ChatDialogs';
 import {ChatHeader} from './ChatHeader';
-import {ChatHistory} from './ChatHistory';
-import {ChatMessages, ChatWelcome, DesignNotice, type ChatActions} from './ChatMessages';
-import {chatTitle, MAX_LOOK, type ChatRequest} from './model';
+import {ChatList} from './ChatList';
+import {ChatMessages} from './ChatMessages';
+import {ChatWelcome} from './ChatWelcome';
+import type {MenuItem} from '../../components/ui/MenuButton';
+import {chatTitle, type ChatRequest} from './model';
 import {useAries} from './useAries';
 import {useChatScroll} from './useChatScroll';
 import {useChats} from './useChats';
+import {useClientNames} from './useClientNames';
+import {useInvoiceTerms} from './useInvoiceTerms';
 import './chat.css';
 
 export interface ChatSheetProps {
@@ -25,6 +33,9 @@ export interface ChatSheetProps {
   onInvoice: () => void; actions: ChatActions;
 }
 
+/** Wide enough for the list of chats beside the conversation. */
+const TWO_PANES = '(min-width: 900px)';
+
 /** The conversation with Aries, in one large sheet that always fits the space above the keyboard. */
 export function ChatSheet({owner, open, request, onClose, currency, knownClients, canDesign, backgrounds, liveOwner, allowHelp, setAllowHelp, onInvoice, actions}: ChatSheetProps) {
   const {ref, handleClose} = useModalDialog(open, onClose);
@@ -34,15 +45,24 @@ export function ChatSheet({owner, open, request, onClose, currency, knownClients
   const [foot, setFoot] = useState<HTMLElement | null>(null);
   useBarInset('--top-h', [head], dialog);
   useBarInset('--bottom-h', [foot], dialog);
-  const [history, setHistory] = useState(false);
+
+  const wide = useMediaQuery(TWO_PANES);
+  /** The person's own choice; until they make one, the list shows wherever there is room for it. */
+  const [list, setList] = useState<boolean | null>(null);
+  const listed = list ?? wide;
+  const [about, setAbout] = useState<AskAbout | null>(null);
+  const [choosingTerms, setChoosingTerms] = useState(false);
+
   const {state} = useProfile();
+  const {owner: account} = useWorkspaceData();
+  const ownClients = useClientNames(account);
   const chats = useChats(owner);
   const {chat} = chats;
-  const aries = useAries({chats, currency, knownClients, canDesign, liveOwner, allowHelp, profile: state.status === 'ready' ? state.profile : null});
+  const aries = useAries({chats, currency, knownClients: knownClients.length ? knownClients : ownClients, canDesign, liveOwner, allowHelp, setAllowHelp,
+    profile: state.status === 'ready' ? state.profile : null});
+  const [terms, setTerms] = useInvoiceTerms();
   const working = aries.working(chat);
   const design = chat.mode === 'design' && canDesign;
-  const {empty, submit, field, ref: input} = useMessageField(text => aries.send(chat, text), {blocked: working !== null, ...(design ? {limit: MAX_LOOK} : {})});
-  const bar = useGlass(PLAIN_GLASS);
   const log = useChatScroll(chat, working !== null, foot);
 
   // Each request from the app is carried out once.
@@ -50,7 +70,7 @@ export function ChatSheet({owner, open, request, onClose, currency, knownClients
   useEffect(() => {
     if (!request || handled.current === request.id) return;
     handled.current = request.id;
-    setHistory(false);
+    setList(null);
     const last = chats.refresh();
     if (request.kind === 'design') chats.start('design');
     // Text from the message bar never continues a design chat, where it would go to the design service.
@@ -58,42 +78,51 @@ export function ChatSheet({owner, open, request, onClose, currency, knownClients
   });
 
   const close = () => ref.current?.close();
-  const start = (mode: 'general' | 'design') => {
-    chats.start(mode);
-    setHistory(false);
-    if (matchMedia('(pointer: fine)').matches) input.current?.focus();
+  /** On a phone the list covers the conversation, so choosing a chat brings the conversation back. */
+  const showChat = () => {
+    if (wide) return;
+    setList(null);
+    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>('.chat-log')?.focus());
   };
+  const start = (mode: 'general' | 'design') => { chats.start(mode); showChat(); };
   const leave = (act: () => void) => () => { onClose(); act(); };
+
+  const written = chat.messages.length > 0;
+  const menu: MenuItem[] = [
+    {label: 'New invoice', icon: FileText, act: leave(onInvoice)},
+    {label: 'Terms and policies', icon: ScrollText, act: () => setChoosingTerms(true)},
+    ...(canDesign ? [{label: 'Design a template', icon: Palette, act: () => start('design')}] : []),
+    {label: 'Browse templates', icon: LayoutGrid, act: leave(() => actions.onNavigate('templates'))},
+    ...(liveOwner ? [{label: 'AI answers', icon: AriesGlyph, on: allowHelp, act: () => { if (allowHelp) setAllowHelp(false); else setAbout({kind: 'ai'}); }}] : []),
+    ...(written ? [{label: 'Rename this chat', icon: Pencil, act: () => setAbout({kind: 'rename', chat})},
+      {label: 'Delete this chat', icon: Trash2, act: () => setAbout({kind: 'delete', chat}), danger: true}] : []),
+  ];
+  const cardActions: CardActions = {
+    onDraft: proposal => leave(() => actions.onDraft(proposal))(), onNavigate: target => leave(() => actions.onNavigate(target))(),
+    onUnlock: leave(actions.onUnlock), onSetup: leave(actions.onSetup),
+    onTerms: text => leave(() => setTerms(text))(), onDesign: look => aries.design(chat, look),
+  };
 
   return createPortal(<dialog className="chat-sheet" aria-label="Chat with Aries" ref={mount}
     onClose={event => { if (event.target === event.currentTarget) handleClose(); }}
     onClick={event => { if (event.target === event.currentTarget) close(); }}>
-    <div className="chat-surface">
-      <div className="chat-log" ref={log} tabIndex={-1}>
-        {history ? <ChatHistory chats={chats.saved} current={chat.id} onOpen={one => { chats.select(one); setHistory(false); }} onClear={() => chats.remove(chats.saved.map(one => one.id))}/>
-          : chat.messages.length ? <div className="chat-messages" role="log" aria-label="Messages">
-            <ChatMessages key={chat.id} chat={chat} chats={chats} aries={aries} backgrounds={backgrounds}
-              help={liveOwner && !allowHelp ? {allow: () => setAllowHelp(true)} : null}
-              actions={{onDraft: proposal => leave(() => actions.onDraft(proposal))(), onNavigate: target => leave(() => actions.onNavigate(target))(), onUnlock: leave(actions.onUnlock), onSetup: leave(actions.onSetup)}}/>
+    <div className="chat-surface" data-beside={wide && listed}>
+      {listed && <ChatList chats={chats.saved} current={chat.id} onOpen={one => { chats.select(one); showChat(); }} onAsk={setAbout}
+        onBack={wide ? null : showChat} onClose={close}/>}
+      <div className="chat-main" hidden={listed && !wide}>
+        <div className="chat-log" ref={log} tabIndex={-1}>
+          {written ? <div className="chat-messages" role="log" aria-label="Messages">
+            <ChatMessages key={chat.id} account={account} chat={chat} chats={chats} aries={aries} backgrounds={backgrounds} actions={cardActions}/>
           </div>
-          : <ChatWelcome chat={chat} onDesign={canDesign ? () => start('design') : null} onAsk={text => aries.send(chat, text)}/>}
-      </div>
-      <ChatHeader title={history ? 'History' : chatTitle(chat)} history={history} sheet={ref} measure={setHead} onClose={close}
-        onNew={() => start(chat.mode)} onHistory={() => setHistory(on => !on)}
-        menu={{
-          onDesign: canDesign ? () => start('design') : null, onInvoice: leave(onInvoice), onTemplates: leave(() => actions.onNavigate('templates')),
-          help: liveOwner ? {on: allowHelp, set: setAllowHelp} : null,
-          onDelete: chat.messages.length ? () => { chats.remove([chat.id]); setHistory(false); } : null,
-        }}/>
-      <div className="chat-foot" ref={setFoot} hidden={history}>
-        <EdgeBlur/>
-        <form ref={bar} className="chat-bar" onSubmit={submit} aria-label="Message Aries">
-          <textarea {...field} className="chat-field" data-autofocus={typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches ? '' : undefined}
-            aria-label="Message" placeholder={design ? 'Colors, mood or what to change…' : 'Ask Aries…'}/>
-          <button type="submit" className="composer-round composer-send" aria-label="Send" disabled={empty || working !== null}><DispatchMark mode="plane"/></button>
-        </form>
-        {design && <DesignNotice/>}
+            : <ChatWelcome design={design} ai={liveOwner !== null} onDesign={canDesign ? () => start('design') : null}
+              onTerms={() => setChoosingTerms(true)} onAsk={text => aries.send(chat, text)}/>}
+        </div>
+        <ChatHeader title={chatTitle(chat)} wide={wide} listed={listed} sheet={ref} measure={setHead} menu={menu} onClose={close}
+          onNew={() => start(chat.mode)} onHistory={() => setList(!listed)}/>
+        <ChatBar chat={chat.id} design={design} working={working !== null} measure={setFoot} onSend={text => aries.send(chat, text)} onStop={() => aries.stop(chat)}/>
       </div>
     </div>
+    <ChatDialogs about={about} chats={chats} onAllow={() => setAllowHelp(true)} onClose={() => setAbout(null)}/>
+    <TermsPicker open={choosingTerms} onClose={() => setChoosingTerms(false)} value={terms} onUse={cardActions.onTerms} onUnlock={cardActions.onUnlock}/>
   </dialog>, document.body);
 }

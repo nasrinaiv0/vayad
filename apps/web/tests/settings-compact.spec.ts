@@ -32,7 +32,7 @@ test('Settings lists every section and setting in one order, each with a line th
   for(const name of ['Recurring invoices','Automated reminders','Automation history']){
     await expect(page.getByRole('button',{name,exact:true})).toBeVisible();
   }
-  await expect(page.getByRole('switch',{name:'AI answers in chat'})).toBeVisible();
+  await expect(page.getByRole('switch',{name:'AI answers'})).toBeVisible();
   await page.getByRole('button',{name:'Back to settings'}).click();
   await index.getByRole('button',{name:'Privacy & security',exact:true}).click();
   await expect(page.getByRole('button',{name:'Delete account',exact:true})).toBeVisible();

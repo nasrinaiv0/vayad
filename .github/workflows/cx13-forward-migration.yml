@@ -82,6 +82,7 @@ jobs:
           sql vayad_snapshot_rehearsal supabase/migrations/20261223210000_automatic_follow_ups.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261223230000_client_profiles.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261224120000_open_estimates.sql
+          sql vayad_snapshot_rehearsal supabase/migrations/20261225090000_ai_reports.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261225100000_extended_collection_plans.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261225110000_privacy_cases.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261225113000_daily_recurring_worker.sql
@@ -100,6 +101,7 @@ jobs:
             sql "$db" supabase/tests/automatic-follow-ups.sql
             sql "$db" supabase/tests/client-profiles.sql
             sql "$db" supabase/tests/open-estimates.sql
+            sql "$db" supabase/tests/ai-reports.sql
             sql "$db" supabase/tests/message-reminders.sql
             sql "$db" supabase/tests/extended-collection-plans.sql
             sql "$db" supabase/tests/privacy-cases.sql

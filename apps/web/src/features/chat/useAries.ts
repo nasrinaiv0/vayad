@@ -1,145 +1,144 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useState} from 'react';
 import {isAbort} from '../../lib/api';
 import type {DraftCurrency} from '../../lib/draft';
 import {usePlanRequest} from '../../lib/planRequest';
 import type {BusinessProfile} from '../../lib/profile';
-import {isDesignSet, type TemplateSpec} from '../design/spec';
-import {describeProblem, designBrief, isBackgroundReply, NO_BACKGROUND, type Background} from './designRequests';
-import {askAries, failureOf, helpTopic, type LiveFailure} from './liveAssistant';
-import {newId, refineLook, type Chat, type Message} from './model';
-import {NAVIGATE_LABEL, parseRequest, type NavigateTarget} from './proposal';
+import {isDesignSet} from '../design/spec';
+import {answerHere, type DeviceAnswer} from './deviceAnswers';
+import {describeProblem, designBrief, messageOf} from './designRequests';
+import {askAries, failureOf} from './liveAssistant';
+import {newId, refineLook, type Chat, type Message, type Retry} from './model';
+import {hasPrivateDetails, PRIVATE_DETAILS} from './privateDetails';
+import {parseRequest} from './proposal';
 import type {Chats} from './useChats';
+import {usePictures} from './usePictures';
+import {useRuns, type Working} from './useRuns';
 
-const FALLBACK_NOTE: Record<LiveFailure, string> = {
-  session: 'Sign in again to use Aries AI. Here is the on-device suggestion.',
-  limit: 'The AI service has reached its limit. Here is the on-device suggestion.',
-  unavailable: 'Aries AI is unavailable right now. Here is the on-device suggestion.',
-};
 const ASK_LOOK = 'What should your invoice look like? Tell me the colors, mood or pattern.';
-const unknown = (canDesign: boolean) => `I can’t answer that offline yet. Ask me to ${canDesign ? 'design a template, ' : ''}draft an invoice or find a client.`;
-const messageOf = (error: unknown, fallback: string) => error instanceof Error && error.message ? error.message : fallback;
-const device = (text: string): Message => ({id: newId(), kind: 'text', text, source: 'device'});
-const link = (target: NavigateTarget, label: string): Message => ({id: newId(), kind: 'text', text: 'I can take you there.', source: 'device', link: {target, label}});
+const problem = (text: string, retry: Retry = null): Message => ({id: newId(), kind: 'problem', text, retry});
+const onDevice = ({text, card}: Omit<DeviceAnswer, 'clear'>, note?: string): Message =>
+  ({id: newId(), kind: 'text', text, source: 'device', ...(card ? {card} : {}), ...(note ? {note} : {})});
 
-export type Working = 'thinking' | 'designing';
+/** The last thing the person wrote, and the chat up to it. */
+function lastAsked(messages: readonly Message[]): {text: string; until: readonly Message[]} | null {
+  const at = messages.map(message => message.kind).lastIndexOf('person');
+  const asked = messages[at];
+  return asked?.kind === 'person' ? {text: asked.text, until: messages.slice(0, at + 1)} : null;
+}
 
 /**
- * Answers a message. Anything about an invoice, a client or a page is worked out on this device. Text leaves it in two
- * cases only: a preset help question after the person allowed that, and a look described in a design chat.
+ * Answers a message. A simple invoice, a page or ready-made wording is worked out on this device. Text leaves it in
+ * two cases only: to Aries AI after the person allowed that, and a look described in a design chat.
  */
-export function useAries({chats, currency, knownClients, canDesign, liveOwner, allowHelp, profile}: {
+export function useAries({chats, currency, knownClients, canDesign, liveOwner, allowHelp, setAllowHelp, profile}: {
   chats: Chats; currency: DraftCurrency; knownClients: readonly string[]; canDesign: boolean;
-  liveOwner: string | null; allowHelp: boolean; profile: BusinessProfile | null;
+  liveOwner: string | null; allowHelp: boolean; setAllowHelp: (allowed: boolean) => void; profile: BusinessProfile | null;
 }) {
   const request = usePlanRequest();
-  const [working, setWorking] = useState<Readonly<Record<string, Working>>>({});
-  // Pictures are large, so they last for this visit and are not stored with the chat.
-  const [pictures, setPictures] = useState<Readonly<Record<string, Background>>>({});
-  const [remaining, setRemaining] = useState<number | null>(null);
-  const running = useRef(new Set<AbortController>());
-  useEffect(() => {
-    const active = running.current;
-    return () => { active.forEach(one => one.abort()); active.clear(); };
-  }, []);
-
-  /** Closing the sheet or opening another chat lets a request finish; leaving the account ends it. */
-  const run = useCallback(async (chat: Chat, kind: Working, work: (signal: AbortSignal) => Promise<void>) => {
-    const controller = new AbortController();
-    running.current.add(controller);
-    setWorking(all => ({...all, [chat.id]: kind}));
-    try { await work(controller.signal); } finally {
-      running.current.delete(controller);
-      if (!controller.signal.aborted) setWorking(({[chat.id]: _done, ...rest}) => rest);
-    }
-  }, []);
+  const runs = useRuns();
+  const pictures = usePictures(profile, runs);
+  /** The person said "Not now" to the question about AI. It isn't asked again unless they ask for it. */
+  const [later, setLater] = useState(false);
+  const [reopened, setReopened] = useState<string | null>(null);
+  const {working, run} = runs;
 
   function design(chat: Chat, look: string) {
-    if (working[chat.id]) return;
-    void run(chat, 'designing', async signal => {
+    void run(chat.id, 'designing', async signal => {
       try {
         const set = await request('/api/v1/designs/generate', isDesignSet, signal, designBrief(look, profile));
         if (!signal.aborted) chats.add(chat, {id: newId(), kind: 'designs', look, set, index: 0}, {mode: 'design', look});
       } catch (error) {
         // A declined description is forgotten, so the next message starts from the last look that worked.
-        if (!signal.aborted && !isAbort(error)) chats.add(chat, {id: newId(), kind: 'problem', text: messageOf(error, 'Designs are unavailable. Try again.'), retry: look}, {mode: 'design'});
+        if (!signal.aborted && !isAbort(error)) chats.add(chat, problem(messageOf(error, 'Designs are unavailable. Try again.'), {look}), {mode: 'design'});
       }
     });
   }
 
-  function help(chat: Chat, [question, answer]: readonly [string, string], allowed = allowHelp) {
-    if (!liveOwner || !allowed) { chats.add(chat, device(answer)); return; }
-    void run(chat, 'thinking', async signal => {
+  /** Sends the end of this chat to Aries AI. If that fails, what this device can answer takes over. */
+  function ask(chat: Chat, messages: readonly Message[], text: string) {
+    if (!liveOwner) return;
+    void run(chat.id, 'thinking', async signal => {
       try {
-        const reply = await askAries(liveOwner, question, currency, signal);
-        if (!signal.aborted) chats.add(chat, {id: newId(), kind: 'text', text: reply.text, source: 'model'});
+        const {text: answer, card, nothingDone} = await askAries(liveOwner, messages, {currency, canDesign}, signal);
+        if (!signal.aborted) chats.add(chat, {id: newId(), kind: 'text', text: answer, source: 'model', ...(card ? {card} : {}), ...(nothingDone ? {nothingDone} : {})});
       } catch (error) {
-        if (!signal.aborted && !isAbort(error)) chats.add(chat, {id: newId(), kind: 'text', text: answer, source: 'device', note: FALLBACK_NOTE[failureOf(error)]});
+        if (signal.aborted || isAbort(error)) return;
+        const here = answerHere(text, {currency, knownClients}), reason = failureOf(error);
+        chats.add(chat, here.card ? onDevice(here, reason + ' This comes from your device.') : problem(reason, 'ask'));
       }
     });
   }
 
-  function send(chat: Chat, text: string) {
-    if (working[chat.id]) return;
-    chats.say(chat, text);
-    const topic = helpTopic(text);
-    if (topic) { help(chat, topic); return; }
+  function describe(chat: Chat, look: string) {
+    const wrong = describeProblem(look);
+    if (wrong) chats.add(chat, problem(wrong));
+    else if (look.length < 3) chats.add(chat, onDevice({text: ASK_LOOK}), {mode: 'design'});
+    else if (chat.mode === 'design') design(chat, look);
+    else chats.add(chat, onDevice({text: 'I can design that.', card: {kind: 'design', look}}));
+  }
+
+  /** `messages` ends with the text to answer. `allowed` is passed when the person just said yes. */
+  function respond(chat: Chat, messages: readonly Message[], text: string, allowed = allowHelp) {
     const parsed = parseRequest(text, knownClients);
     // A price or one of the person's own clients means a real invoice, which is drafted here even in a design chat.
     const invoice = parsed.kind === 'draft' && (Number(parsed.unitPrice) > 0 || knownClients.includes(parsed.client));
     if (chat.mode === 'design' && canDesign && !invoice) {
       const fresh = parsed.kind === 'design' && parsed.description.length > 2;
-      const look = refineLook(fresh ? '' : chat.look, fresh ? parsed.description : text);
-      const problem = describeProblem(look);
-      if (problem) chats.add(chat, {id: newId(), kind: 'problem', text: problem, retry: null});
-      else if (look.length < 3) chats.add(chat, device(ASK_LOOK));
-      else design(chat, look);
+      describe(chat, refineLook(fresh ? '' : chat.look, fresh ? parsed.description : text));
       return;
     }
-    switch (parsed.kind) {
-      case 'draft': chats.add(chat, {id: newId(), kind: 'draft', proposal: parsed, currency, declined: false}); return;
-      case 'design': {
-        const problem = describeProblem(parsed.description);
-        if (!canDesign) chats.add(chat, link('templates', NAVIGATE_LABEL.templates));
-        else if (problem) chats.add(chat, {id: newId(), kind: 'problem', text: problem, retry: null});
-        else if (parsed.description.length < 3) chats.add(chat, device(ASK_LOOK), {mode: 'design'});
-        else chats.add(chat, {id: newId(), kind: 'offer', look: parsed.description});
-        return;
-      }
-      case 'navigate': chats.add(chat, link(parsed.target, parsed.label)); return;
-      case 'unknown': chats.add(chat, device(unknown(canDesign)));
+    if (parsed.kind === 'design') {
+      if (canDesign) describe(chat, parsed.description);
+      else chats.add(chat, onDevice({text: 'I can take you there.', card: {kind: 'page', page: 'templates'}}));
+      return;
     }
+    const here = answerHere(text, {currency, knownClients});
+    if (here.clear || !liveOwner) chats.add(chat, onDevice(here));
+    else if (!allowed) { if (later) chats.add(chat, onDevice(here)); } // Without an answer the question about AI shows.
+    else if (hasPrivateDetails(text)) chats.add(chat, problem(PRIVATE_DETAILS));
+    else ask(chat, messages, text);
   }
 
-  const pictureKey = (message: string, index: number) => `${message}:${index}`;
-  /** One picture per template: each is lightened for that template's own colours. Every request counts, so each waits for its button. */
-  async function paint(message: string, index: number, spec: TemplateSpec, look: string) {
-    const key = pictureKey(message, index), before = pictures[key] ?? NO_BACKGROUND;
-    if (before.status === 'loading') return;
-    const put = (next: Background) => setPictures(all => ({...all, [key]: next}));
-    const controller = new AbortController();
-    running.current.add(controller);
-    put({status: 'loading'});
-    try {
-      const reply = await request('/api/v1/designs/background', isBackgroundReply, controller.signal,
-        {category: designBrief(look, profile).category, description: look, palette: spec.palette});
-      if (controller.signal.aborted) return;
-      setRemaining(reply.remaining ?? null);
-      put({status: 'ready', image: reply.image});
-    } catch (error) {
-      if (!controller.signal.aborted && !isAbort(error)) put({status: 'error', message: messageOf(error, 'The background could not be made. Try again.')});
-    } finally { running.current.delete(controller); }
+  function send(chat: Chat, text: string) {
+    if (working[chat.id]) return;
+    chats.say(chat, text);
+    respond(chat, [...chat.messages, {id: newId(), kind: 'person', text}], text);
+  }
+  function askAgain(chat: Chat, allowed = allowHelp) {
+    const last = lastAsked(chat.messages);
+    if (last && !working[chat.id]) respond(chat, last.until, last.text, allowed);
   }
 
+  /** The person's last message has no answer yet: AI needs their choice, or the app closed while it was working. */
+  const waiting = (chat: Chat) => !working[chat.id] && chat.messages.at(-1)?.kind === 'person';
+  const mayAsk = (chat: Chat) => !!liveOwner && !allowHelp && !(chat.mode === 'design' && canDesign);
   return {
+    pictures, send, design, askAgain,
     working: (chat: Chat): Working | null => working[chat.id] ?? null,
-    send, design, paint, remaining,
-    /** The person just allowed AI help for the preset question they asked. */
-    askAgain(chat: Chat, question: string) {
-      const topic = helpTopic(question);
-      if (topic && !working[chat.id]) help(chat, topic, true);
+    stop(chat: Chat) {
+      const kind = working[chat.id];
+      runs.stop(chat.id);
+      if (kind) chats.add(chat, kind === 'thinking' ? problem('Stopped.', 'ask') : problem('Stopped. Nothing was changed.'));
     },
-    picture: (message: string, index: number): Background => pictures[pictureKey(message, index)] ?? NO_BACKGROUND,
-    erase: (message: string, index: number) => setPictures(({[pictureKey(message, index)]: _gone, ...rest}) => rest),
+    consent: {
+      asking: (chat: Chat) => mayAsk(chat) && (waiting(chat) || reopened === chat.id),
+      /** Someone who said not now can still change their mind under an answer from this device. */
+      offered: (chat: Chat) => mayAsk(chat) && later,
+      open: (chat: Chat) => setReopened(chat.id),
+      allow(chat: Chat) {
+        setReopened(null);
+        setAllowHelp(true);
+        askAgain(chat, true);
+      },
+      later(chat: Chat) {
+        setLater(true);
+        setReopened(null);
+        const last = waiting(chat) ? lastAsked(chat.messages) : null;
+        if (last) chats.add(chat, onDevice(answerHere(last.text, {currency, knownClients})));
+      },
+    },
+    /** The app closed while this message was being answered. */
+    unanswered: (chat: Chat) => !mayAsk(chat) && waiting(chat),
   };
 }
 export type Aries = ReturnType<typeof useAries>;

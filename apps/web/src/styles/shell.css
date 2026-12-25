@@ -302,15 +302,15 @@
     -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
   }
   /* Plain frost until the drawn glass has its first frame, or where the GPU can't draw it. */
-  :root[data-glass='on'] :is(.composer, .quick-menu, .chat-bar, .chat-tools, .chat-menu):not([data-lg-shown]) {
+  :root[data-glass='on'] :is(.composer, .quick-menu, .chat-bar, .chat-tools):not([data-lg-shown]) {
     background: color-mix(in srgb, var(--surface) 76%, transparent);
     -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
   }
-  :root[data-glass='on'] :is(.chat-bar, .chat-tools, .chat-menu):not([data-lg-shown]) { background: color-mix(in srgb, var(--sheet-raised) 76%, transparent); }
+  :root[data-glass='on'] :is(.chat-bar, .chat-tools):not([data-lg-shown]) { background: color-mix(in srgb, var(--sheet-raised) 76%, transparent); }
   /* No strokes: the picture is stretched until the rim the engine draws falls outside the bar, then clipped at
      the bar's own edge. The engine leaves 8px around the element; see PLAIN_GLASS. */
-  :root[data-glass='on'] :is(.composer, .quick-menu, .chat-bar, .chat-tools, .chat-menu)[data-lg-shown] { background: var(--glass-tint); }
-  :is(.composer, .quick-menu, .chat-bar, .chat-tools, .chat-menu) > canvas[data-lg-canvas] {
+  :root[data-glass='on'] :is(.composer, .quick-menu, .chat-bar, .chat-tools)[data-lg-shown] { background: var(--glass-tint); }
+  :is(.composer, .quick-menu, .chat-bar, .chat-tools) > canvas[data-lg-canvas] {
     left: -11px !important; top: -11px !important; width: calc(100% + 22px) !important; height: calc(100% + 22px) !important;
     clip-path: inset(11px round var(--round));
   }

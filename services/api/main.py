@@ -20,6 +20,7 @@ from . import auth
 from .apple_deletion import router as apple_deletion_router
 from .assistant import configured as assistant_configured
 from .assistant import router as assistant_router
+from .assistant_report import router as assistant_report_router
 from .automation import RuleDefinition, example_rule, group_collection_rule
 from .client_profiles import CLIENTS_PATH, MAX_CLIENT_REQUEST_BYTES
 from .client_profiles import router as client_profiles_router
@@ -444,6 +445,7 @@ app.include_router(router)
 app.include_router(designs_router)
 app.include_router(design_backgrounds_router)
 app.include_router(assistant_router, dependencies=[Depends(auth.require_subscription)])
+app.include_router(assistant_report_router)
 app.include_router(invoice_email_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(settings_policy_router)
 app.include_router(personal_drafts_router)

@@ -696,3 +696,16 @@ dialog.sheet { margin-block: auto; bottom: var(--keyboard-inset, 0px); max-heigh
   background:var(--surface); box-shadow:0 5px 25px #0002;
   border-radius:24px; padding:6px 18px 6px 4px;
 }
+
+/* A short menu that opens from a round button (MenuButton). Its place comes from the page it is on. */
+.small-menu {
+  --round: var(--radius-lg); --glide: var(--surface-2); position: absolute; z-index: 3; top: calc(100% - 2px); inset-inline-start: 12px; display: grid; min-width: 236px; padding: 6px;
+  border-radius: var(--round); background: var(--sheet-raised); box-shadow: var(--shadow-sheet); transform-origin: top left; animation: small-menu-in var(--dur) var(--ease-spring);
+}
+@keyframes small-menu-in { from { opacity: 0; transform: translateY(-6px) scale(.95); } }
+.small-menu button {
+  display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: none;
+  color: var(--text); font-size: .95rem; font-weight: 550; text-align: start;
+}
+.small-menu .danger { color: var(--danger); }
+@media (forced-colors: active) { .small-menu { border: 1px solid ButtonText; } }

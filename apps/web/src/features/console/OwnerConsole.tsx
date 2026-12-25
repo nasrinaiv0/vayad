@@ -7,6 +7,7 @@ import {workspace} from '../../utils/supabase/client';
 import {ConsoleAccounts} from './ConsoleAccounts';
 import {ConsoleAi} from './ConsoleAi';
 import {ConsoleHistory} from './ConsoleHistory';
+import {ConsoleReports} from './ConsoleReports';
 import {ConsoleRequests} from './ConsoleRequests';
 import {isWaiting} from './consoleData';
 import {useConsole} from './useConsole';
@@ -41,7 +42,7 @@ function Console({owner, onTwoFactor}: {owner: string; onTwoFactor: () => void})
       {value: 'requests', label: waiting ? `Privacy (${waiting})` : 'Privacy'}, {value: 'history', label: 'History'}]}/>
     <p role="status" className="console-status">{message}</p>
     {tab === 'accounts' && <ConsoleAccounts accounts={data.accounts} search={search} onSearch={setSearch} busy={busy} save={save}/>}
-    {tab === 'ai' && <ConsoleAi ai={data.ai} busy={busy} save={save}/>}
+    {tab === 'ai' && <><ConsoleAi ai={data.ai} busy={busy} save={save}/><ConsoleReports owner={owner}/></>}
     {tab === 'requests' && <ConsoleRequests requests={data.requests} busy={busy} save={save}/>}
     {tab === 'history' && <ConsoleHistory entries={data.history}/>}
   </div>;

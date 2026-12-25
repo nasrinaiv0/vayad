@@ -34,16 +34,16 @@ function AriesChoice({account, allowHelp, setAllowHelp}: {account: User | null; 
   const ready = capabilities?.ai_assistant === true;
   return <section className="card panel-card" aria-label="What Aries may send">
     <p>Aries is an AI assistant. It drafts, suggests and explains. It never sends, issues, pays or deletes anything for you.</p>
-    <ul className="toggle-list"><li><span>AI answers in chat</span><Toggle label="AI answers in chat" checked={allowHelp}
+    <ul className="toggle-list"><li><span>AI answers</span><Toggle label="AI answers" checked={allowHelp}
       disabled={!account || !ready} onChange={setAllowHelp}/></li></ul>
     <p className="fine-print">{!account ? 'Sign in to your own workspace to use this.' : ready
-      ? 'Off until you allow it. You can turn it off here at any time.' : 'Not available right now. Aries still helps with what it can do on this device.'}</p>
+      ? 'Off until you allow it. Your choice stays with this account on this device until you turn it off or sign out.' : 'Not available right now. Aries still helps with what it can do on this device.'}</p>
     <dl className="facts">
       <div><dt>What is sent</dt><dd>What you type to Aries, the recent messages of that chat, your currency and today’s date</dd></div>
       <div><dt>What is never sent</dt><dd>Your client list, saved invoices and bank details</dd></div>
       <div><dt>Who receives it</dt><dd>An AI provider, through OpenRouter. We ask it to keep no copy.</dd></div>
     </dl>
-    <p className="fine-print">Template designs and page backgrounds are separate. They send the look you describe, your business category and your colours, and only when you choose Create designs or Add a background.</p>
+    <p className="fine-print">Template designs and page backgrounds are separate. They send the look you describe, your business category and your colours, and only when you choose See designs or Add a background.</p>
   </section>;
 }
 

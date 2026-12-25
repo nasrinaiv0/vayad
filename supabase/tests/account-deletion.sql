@@ -70,6 +70,7 @@ begin
     insert into vayad_private.follow_up_settings(owner_id, paused) values (p, true);
     insert into vayad_private.terms_acceptances(owner_id, version, platform) values (p, '2026-12-24.1', 'web');
     insert into vayad_private.design_generation_attempts(subject_digest, reserved_at) values (sha256(uuid_send(p)), now());
+    insert into vayad_private.ai_reports(owner_id, feature, reason, answer) values (p, 'chat', 'wrong', 'An answer');
     insert into vayad_private.background_uses(attempt_id, subject_digest, used_at) values (gen_random_uuid(), sha256(uuid_send(p)), now());
     insert into vayad_private.console_history(actor_id, subject_id, action, detail) values (pg_temp.person(8), p, 'access_given', '2027-12-25');
     if to_regclass('vayad_private.message_plans') is not null then
@@ -114,7 +115,7 @@ declare
     'vayad_private.recorded_payments', 'recorded_payments', 'vayad_private.client_designs', 'client_designs', 'vayad_private.personal_mailboxes', 'mailboxes',
     'vayad_private.follow_ups', 'follow_ups', 'vayad_private.follow_up_steps', 'follow_ups', 'vayad_private.follow_up_settings', 'follow_ups_paused',
     'vayad_private.message_plans', 'message_plans', 'vayad_private.message_steps', 'message_plans',
-    'vayad_private.terms_acceptances', 'terms_accepted', 'vayad_private.subscription_entitlements', 'plan');
+    'vayad_private.ai_reports', 'ai_reports', 'vayad_private.terms_acceptances', 'terms_accepted', 'vayad_private.subscription_entitlements', 'plan');
   reasons constant jsonb := jsonb_build_object(
     'vayad_private.client_estimates', 'Worked out from the drafts, which are included',
     'vayad_private.deleted_draft_revisions', 'Only the numbers of deleted drafts, so that an old device cannot bring them back',
@@ -178,7 +179,7 @@ begin
   mine := public.export_personal_records();
   reset role;
   foreach part in array array['recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups',
-    'message_plans', 'terms_accepted'] loop
+    'message_plans', 'ai_reports', 'terms_accepted'] loop
     select coalesce(jsonb_agg(payload->'record' order by record_id), '[]') into pages
       from vayad_private.export_personal_page(pg_temp.person(1), pg_temp.person(1), 'aal1', part, null) where payload->>'section' = part;
     perform pg_temp.must(pages = mine->part, 'The pages and the direct download differ in ' || part);

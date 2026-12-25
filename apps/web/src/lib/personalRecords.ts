@@ -36,7 +36,7 @@ type Page = components['schemas']['PersonalRecordsPage'];
 /** Every part of the direct download. The list is a record, so a part the server adds can't be forgotten here. */
 const sections = Object.keys({
   drafts: 0, clients: 0, recurring_drafts: 0, recurring_runs: 0, privacy_requests: 0, business_profile: 0, recorded_payments: 0,
-  client_designs: 0, client_details: 0, archived_drafts: 0, mailboxes: 0, follow_ups: 0, message_plans: 0, terms_accepted: 0, account: 0,
+  client_designs: 0, client_details: 0, archived_drafts: 0, mailboxes: 0, follow_ups: 0, message_plans: 0, ai_reports: 0, terms_accepted: 0, account: 0,
 } satisfies Record<Page['section'], 0>) as Page['section'][];
 
 export async function collectPersonalRecords(owner: string, signal: AbortSignal) {

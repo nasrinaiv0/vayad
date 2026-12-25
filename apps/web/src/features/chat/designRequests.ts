@@ -24,3 +24,5 @@ export const NO_BACKGROUND: Background = {status: 'none'};
 type BackgroundReply = components['schemas']['BackgroundImage'];
 export const isBackgroundReply: Guard<BackgroundReply> = (v): v is BackgroundReply => isObject(v) && isBackground(v.image)
   && (v.remaining === undefined || v.remaining === null || isInt(v.remaining));
+
+export const messageOf = (error: unknown, fallback: string): string => error instanceof Error && error.message ? error.message : fallback;

@@ -33,6 +33,7 @@ import {clientFields, startingFields} from '../features/invoices/startingFields'
 import {snapshotFields} from '../lib/snapshotFields';
 import type {InvoicedClient} from '../features/clients/profile/ClientPage';
 import type {InvoiceListPosition} from '../features/invoices/InvoiceList';
+import {useAiConsent} from '../features/chat/consent';
 import {newId, type ChatRequest} from '../features/chat/model';
 import type {DraftProposal} from '../features/chat/proposal';
 import {RouteSkeleton} from '../components/ui/Skeletons';
@@ -171,8 +172,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const premium = usePremiumDesigns();
   const toast = useToast();
   const [prefs] = usePreferences();
-  // Consent ends when the account, workspace or page session changes.
-  const [allowHelp,setAllowHelp] = useState(false);
+  const [allowHelp, setAllowHelp] = useAiConsent(user?.id ?? null);
   const helpAvailable = paid && !!user && !demoActive && capabilities?.ai_assistant === true;
   const [searchOpen, setSearchOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);

@@ -20,8 +20,8 @@ OPEN = {
     "/api/v1/mail/oauth/{provider}/callback", "/api/v1/account/deletion/apple/callback",
     # The scheduler's own secret is the key.
     "/api/v1/automation/internal/follow-ups", "/api/v1/automation/internal/recurring-drafts",
-    # Asks for the session itself.
-    "/api/v1/assistant/propose",
+    # They ask for the session themselves.
+    "/api/v1/assistant/propose", "/api/v1/assistant/chat", "/api/v1/assistant/terms", "/api/v1/assistant/report",
     # Invented records, and only on a developer's own computer.
     "/api/v1/demo/workspace",
 }

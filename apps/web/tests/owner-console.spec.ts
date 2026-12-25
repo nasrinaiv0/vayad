@@ -18,6 +18,8 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
     requests: requests.map(item => ({...item})), ai: {designs: true, help: true, backgrounds: false, daily_limit: null, used: 4}, history: [] as object[],
   };
   const fail = {code: ''};
+  const reports = [{id: 2, at: '2026-12-24T08:00:00Z', feature: 'chat', reason: 'unsafe', note: 'This is not legal here', answer: 'Send the client a threat.\nThen wait.'},
+    {id: 1, at: '2026-12-23T08:00:00Z', feature: 'terms', reason: 'wrong', note: '', answer: 'Deposit first'}];
   const session = await prepare(page);
   const user = {id: identity(1), email: 'person1@example.test', role: 'authenticated', aud: 'authenticated', app_metadata: {}, user_metadata: {}};
   const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: user.id, aal, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
@@ -33,6 +35,7 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
       return route.fulfill({json: {...store, accounts: {...store.accounts, rows: store.accounts.rows.filter(row => row.email.includes(term))}}});
     }
     if (name === 'console_requests') return route.fulfill({json: store.requests});
+    if (name === 'console_ai_reports') return route.fulfill({json: reports});
     if (fail.code) return route.fulfill({status: 400, json: {code: fail.code, message: 'private database detail'}});
     if (name === 'console_set_access') {
       const row = store.accounts.rows.find(item => item.id === body.p_account);
@@ -204,3 +207,16 @@ for (const [name, width, height, theme] of [['phone', 320, 640, 'light'], ['desk
     }
   });
 }
+
+test('the owner reads what people reported about AI, and never who did', async ({page}) => {
+  await signIn(page, 'open');
+  await open(page);
+  await page.getByRole('radio', {name: 'AI'}).click();
+  const reports = page.getByRole('region', {name: 'Reported answers'});
+  await expect(reports.getByRole('listitem')).toHaveText([/^Harmful or unsafe\s*Chat answer/, /^Wrong or misleading\s*Terms/]);
+  await reports.getByRole('button', {name: /^Harmful/}).click();
+  const dialog = page.getByRole('dialog', {name: 'Harmful or unsafe'});
+  await expect(dialog).toContainText('Send the client a threat.');
+  await expect(dialog).toContainText('This is not legal here');
+  await expect(dialog).not.toContainText('@');
+});
