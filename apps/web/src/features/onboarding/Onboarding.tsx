@@ -162,7 +162,7 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
 
   return <section className="onboarding" data-step={step} aria-labelledby="onboarding-title">
     <div className="ob-bar">
-      <BackButton disabled={busy} label={index > 0 && step !== 'done' ? 'Back' : 'Back to Vayad'} onClick={back}/>
+      <BackButton disabled={busy} label="Back" onClick={back}/>
       <SetupProgress step={Math.min(index + 1, flow.length - 1)} count={flow.length - 1}/>
       {step === 'use' && <button type="button" className="ob-skip" onClick={onDone}>Skip for now</button>}
     </div>
