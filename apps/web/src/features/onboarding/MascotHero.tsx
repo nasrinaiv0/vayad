@@ -29,7 +29,6 @@ export function MascotHero({mood, replay, celebrate}: {mood: Mood; replay: numbe
   }
   return <div ref={stage} className={'ob-hero' + (celebrate ? ' celebrating' : '')} aria-hidden="true" onPointerMove={tilt} onPointerLeave={reset}>
     {celebrate && <Celebration/>}
-    <span className="ob-hero-glow"/>
     <div className="ob-hero-mascot">
       {mood === 'welcome' || celebrate
         ? <div className="aries ob-chase"><FoxChase moment="setup"/></div>

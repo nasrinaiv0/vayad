@@ -57,7 +57,8 @@ export function DesignedPaper({source: draft, branded, ...paper}: PaperProps & {
       taxId: party?.tax_id ?? currentProfile?.taxId ?? '',
       logo: capturedLogo ?? paper.logo ?? null, payment: currentProfile ? paymentText(currentProfile, true) : '', methods: currentProfile?.paymentMethods ?? [],
     },
-    fields: snapshot ?? null, client: paper.client, number,
+    // Terms print as soon as the owner has some, before the draft captures its own copy.
+    fields: snapshot ?? {...paper.fields, policies: paper.fields?.policies ?? (currentProfile?.policies || null)}, client: paper.client, number,
     issueDate: paper.issueDate ? printedDay(paper.issueDate) : null, dueDate: paper.dueDate ? printedDay(paper.dueDate) : null,
     terms, currency: paper.currency,
     lines: paper.lines.map((line, i) => ({

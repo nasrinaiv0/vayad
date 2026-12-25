@@ -277,7 +277,6 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await page.getByLabel('Your name').fill('River Lane');
   await page.getByRole('button',{name:'Continue'}).click();
   await page.getByRole('combobox',{name:'Currency',exact:true}).selectOption('JPY');
-  await page.getByRole('button',{name:'Continue'}).click();
   await page.getByRole('button',{name:'14 days'}).click();
   await page.getByRole('button',{name:'Finish setup'}).click();
   await expect(page.getByText(/current draft stays unchanged/)).toHaveCount(0);
@@ -292,7 +291,6 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await page.goto('/#welcome');
   await page.getByRole('button',{name:'Continue'}).click();
   await page.getByRole('combobox',{name:'Currency',exact:true}).selectOption('EUR');
-  await page.getByRole('button',{name:'Continue'}).click();
   await page.getByRole('button',{name:'Finish setup'}).click();
   await expect(page.getByText(/current draft stays unchanged/)).toBeVisible();
   await page.getByRole('button',{name:'Start invoicing'}).click();

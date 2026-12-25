@@ -1,11 +1,13 @@
 import {useState, type FormEvent, type ReactNode} from 'react';
-import {ArrowDown, Building, Check, ImagePlus, Plus, Trash, Type, UserRound} from 'lucide-react';
+import {ArrowDown, Building, Check, ImagePlus, Trash, Type, UserRound} from 'lucide-react';
 import {Glide} from '../../components/ui/Glide';
 import {Icon} from '../../components/ui/primitives';
 import {usePremiumDesigns} from '../../lib/entitlement';
 import {BUSINESS_TYPES, CATEGORIES, type BusinessProfile, type UseType} from '../../lib/profile';
 import {BankFields} from '../payments/BankFields';
 import {PaymentMethods} from '../payments/PaymentMethods';
+import {TermsPicker} from '../terms/TermsPicker';
+import {More} from './More';
 
 /** Steps that collect fields share one form id, so the floating Continue button submits them. */
 export const FORM_ID = 'onboarding-form';
@@ -68,69 +70,43 @@ export function IdentityStep({profile, set, logoUrl, message, onLogo, onRemoveLo
 export function ContactStep({profile, set, onNext}: {profile: BusinessProfile; set: Set; onNext: () => void}) {
   const business = profile.use === 'business';
   return <>
-    <StepHeading title="How clients reach you" lead="Shown on every invoice so clients can contact you and pay on time."/>
+    <StepHeading title="How clients reach you" lead="Optional. Shown on every invoice."/>
     <Form onNext={onNext}>
       <div className="ob-pair">
         <label className="field"><span className="field-label">Email</span><input type="email" maxLength={254} autoComplete="email" value={profile.email} onChange={e => set('email', e.target.value)}/></label>
         <label className="field"><span className="field-label">Contact number</span><input type="tel" maxLength={32} autoComplete="tel" value={profile.phone} onChange={e => set('phone', e.target.value)}/></label>
       </div>
       <label className="field"><span className="field-label">{business ? 'Business address' : 'Address'}</span><textarea rows={2} maxLength={240} autoComplete="street-address" value={profile.address} onChange={e => set('address', e.target.value)}/></label>
+      <More title="Website, tax number and tagline" filled={[profile.website, profile.taxId, profile.tagline].some(Boolean)}>
+        <div className="ob-pair">
+          <label className="field"><span className="field-label">Website</span><input type="url" maxLength={120} value={profile.website} onChange={e => set('website', e.target.value)} placeholder="https://"/></label>
+          <label className="field"><span className="field-label">Tax number (TIN)</span><input maxLength={32} value={profile.taxId} onChange={e => set('taxId', e.target.value)}/></label>
+        </div>
+        <label className="field"><span className="field-label">Tagline</span><input maxLength={60} value={profile.tagline} onChange={e => set('tagline', e.target.value)} placeholder="Strategy · Operations · Growth"/></label>
+      </More>
     </Form>
   </>;
 }
 
-export function DetailsStep({profile, set, onNext}: {profile: BusinessProfile; set: Set; onNext: () => void}) {
-  return <>
-    <StepHeading title="A few finishing touches" lead="All optional. Add them now or later from Settings."/>
-    <Form onNext={onNext}>
-      <label className="field"><span className="field-label">Tagline <small>optional</small></span><input maxLength={60} value={profile.tagline} onChange={e => set('tagline', e.target.value)} placeholder="Strategy · Operations · Growth"/></label>
-      <div className="ob-pair">
-        <label className="field"><span className="field-label">Website <small>optional</small></span><input type="url" maxLength={120} value={profile.website} onChange={e => set('website', e.target.value)} placeholder="https://"/></label>
-        <label className="field"><span className="field-label">TIN <small>optional</small></span><input maxLength={32} value={profile.taxId} onChange={e => set('taxId', e.target.value)}/></label>
-      </div>
-    </Form>
-  </>;
-}
-
-/** Bank details belong to every plan. Payment methods with QR codes come with Premium. */
+/** Bank details belong to every plan. Payment methods with QR codes come with Premium. The owner's terms print under both. */
 export function PaymentStep({profile, set, onNext}: {profile: BusinessProfile; set: Set; onNext: () => void}) {
   const premium = usePremiumDesigns();
+  const [picking, setPicking] = useState(false);
   const bank = <BankFields profile={profile} onChange={set}/>;
   return <>
     <StepHeading title="How clients pay you" lead={premium ? 'Optional. Up to three ways, printed on every invoice.' : 'Optional. Printed on every invoice.'}/>
     <Form onNext={onNext}>
       {premium ? <>
         <PaymentMethods profile={profile} onChange={methods => set('paymentMethods', methods)}/>
-        <details className="payment-more"><summary>Bank details</summary>
-          <div><p className="field-hint">Printed while you have no payment methods.</p>{bank}</div></details>
-      </> : <>{bank}<p className="field-hint">Premium adds QR codes and up to three ways to pay. You can add them later in Settings.</p></>}
+        <More title="Bank details" filled={!profile.paymentMethods.length && [profile.bankName, profile.accountName, profile.accountNumber].some(Boolean)}>
+          <p className="field-hint">Printed while you have no payment methods.</p>{bank}</More>
+      </> : <>{bank}<p className="field-hint">Premium adds QR codes and more ways to pay.</p></>}
+      <More title="Terms and policies" filled={profile.policies !== ''}>
+        <label className="field"><span className="field-label">Your wording</span>
+          <textarea rows={3} maxLength={1000} value={profile.policies} placeholder="Late payment, changes, refunds" onChange={e => set('policies', e.target.value)}/></label>
+        <button type="button" className="button secondary ob-add" onClick={() => setPicking(true)}>Choose ready-made terms</button>
+      </More>
     </Form>
-  </>;
-}
-
-export interface ClientRow { id: string; name: string; email: string; saved?: boolean }
-/** Keep one ID per row, including when the server response is lost and the user retries. */
-export const newClient = ():ClientRow => ({id:crypto.randomUUID(), name:'', email:''});
-export const MAX_CLIENT_ROWS = 3;
-
-export function ClientsStep({signedIn, rows, setRows, message, onNext, onSkip, busy}: {
-  signedIn:boolean; rows:ClientRow[]; setRows:(update:(rows:ClientRow[]) => ClientRow[]) => void;
-  message:string; onNext:()=>void; onSkip:()=>void; busy:boolean;
-}) {
-  const edit = (id:string, patch:Partial<ClientRow>) => setRows(all => all.map(r => r.id === id ? {...r,...patch} : r));
-  return <>
-    <StepHeading title="Add your clients" lead={signedIn ? 'Add the people you bill most. You can add more later.' : 'Sign in to keep clients across devices. You can add them later.'}/>
-    <Form onNext={onNext}>
-      {signedIn && <ul className="client-rows">{rows.map((c,i) => <li key={c.id}>
-        <input aria-label={`Client ${i + 1} name`} placeholder={`Client ${i + 1} name`} maxLength={120}
-          disabled={busy || c.saved} required={!!c.email.trim()} pattern=".*\S.*" value={c.name} onChange={e => edit(c.id, {name:e.target.value})}/>
-        <input aria-label={`Client ${i + 1} email`} placeholder="Email (optional)" type="email" maxLength={254}
-          disabled={busy || c.saved} value={c.email} onChange={e => edit(c.id, {email:e.target.value})}/>
-      </li>)}</ul>}
-      {rows.some(row => row.saved) && <p className="fine-print">You can edit saved contacts in Clients.</p>}
-      {signedIn && rows.length < MAX_CLIENT_ROWS && <button type="button" disabled={busy} className="button ghost ob-add"
-        onClick={() => { const row = newClient(); setRows(all => [...all,row]); }}><Icon as={Plus} size={18}/>Add another</button>}
-      {message && <p role="alert" className="field-error">{message} <button type="button" className="link-button" disabled={busy} onClick={onSkip}>Add clients later</button></p>}
-    </Form>
+    <TermsPicker open={picking} onClose={() => setPicking(false)} value={profile.policies} onUse={text => set('policies', text)}/>
   </>;
 }

@@ -46,5 +46,3 @@
 /* Setup shows the methods on the page itself, not in a card. */
 .onboarding :is(.payment-card, .payment-bank) { background: var(--surface); }
 .onboarding .payment-bank .button { background: var(--surface-2); }
-.payment-more > summary { min-height: 44px; align-content: center; color: var(--text-2); font-size: 0.875rem; font-weight: var(--weight-action); cursor: pointer; }
-.payment-more > div { display: grid; gap: var(--space-3); padding-block: var(--space-1) var(--space-2); }

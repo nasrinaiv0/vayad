@@ -104,11 +104,10 @@ test('a narrated personal walkthrough advances only on the real actions',async (
   await expect(page.locator('html')).toHaveAttribute('data-spoken',/name/i);
   await page.getByLabel('Your name').fill('Workspace owner');
   await page.getByRole('button',{name:'Use name'}).click();
-  for(const step of ['contact','payment','clients']){
+  for(const step of ['contact','payment','design']){
     await next.click();
     await expect(page.locator('.onboarding')).toHaveAttribute('data-step',step);
   }
-  await page.getByRole('button',{name:'Choose later'}).click();
   await page.getByRole('button',{name:'Use this design'}).click();
   await expect(page.locator('html')).toHaveAttribute('data-spoken',/Start invoicing/);
   await page.getByRole('button',{name:'Start invoicing'}).click();
@@ -169,37 +168,34 @@ test('an unreachable identity service keeps private data locked with a usable ex
   await expect(page.getByLabel('Email address')).toBeVisible();
 });
 
-test('setup validates clients, retries without duplicating them, and can continue after a save error',async ({page})=>{
+test('clients are added on their own page: validated, retried without duplicates, and kept after an error',async ({page})=>{
   await login(page);
-  await page.getByRole('radio',{name:/personal use/}).click();
-  const next=page.getByRole('button',{name:'Continue',exact:true});
-  await next.click();
-  await page.getByLabel('Your name').fill('Workspace owner');
-  await page.getByRole('button',{name:'Use name'}).click();
-  for(let n=0;n<3;n++) await next.click();
+  await page.getByText('Skip for now').click();
   let writes=0;
   const ids:string[]=[];
   await page.route('**/rest/v1/workspace_clients*', r=>{
     if(r.request().method()!=='POST') return r.fulfill({json:[]});
     writes++;
-    ids.push(r.request().postDataJSON()[0].id);
+    ids.push((r.request().postDataJSON() as {id:string}).id);
     return r.fulfill({status:503,json:{message:'Unavailable'}});
   });
-  await page.getByLabel('Client 1 name').fill('New client');
-  await page.getByLabel('Client 1 email').fill('incorrect');
-  const save=page.getByRole('button',{name:'Save clients'});
+  await page.goto('/#clients');
+  await page.getByRole('button',{name:'Add client'}).first().click();
+  const sheet=page.getByRole('dialog',{name:'Add client'});
+  await sheet.getByLabel('Client name').fill('New client');
+  await sheet.getByLabel('Email address').fill('incorrect');
+  const save=sheet.getByRole('button',{name:'Save client'});
   await save.click();
-  await expect(page.getByLabel('Client 1 email')).toBeFocused();
+  await expect(sheet.getByLabel('Email address')).toBeFocused();
   expect(writes).toBe(0);
-  await page.getByLabel('Client 1 email').fill('client@example.test');
+  await sheet.getByLabel('Email address').fill('client@example.test');
   await save.click();
-  await expect(page.getByRole('alert')).toContainText('could not be saved');
+  await expect(sheet.getByRole('alert')).toContainText('Could not save');
   await save.click();
-  await expect(page.getByRole('alert')).toContainText('could not be saved');
-  expect(writes).toBeGreaterThanOrEqual(2);
+  await expect.poll(()=>writes).toBeGreaterThanOrEqual(2);
+  await expect(sheet.getByRole('alert')).toContainText('Could not save');
   expect(new Set(ids).size).toBe(1);
-  await page.getByRole('button',{name:'Add clients later'}).click();
-  await expect(page.getByRole('button',{name:'Use this design'})).toBeVisible();
+  await expect(sheet.getByLabel('Client name')).toHaveValue('New client');
 });
 
 test('a successful retry and logout do not replay a previous provider denial', async ({page})=>{
