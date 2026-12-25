@@ -80,10 +80,12 @@
 @keyframes shimmer { to { transform: translateX(100%); } }
 /* ---- Toasts and offline banner ------------------------------------------------------------------- */
 .toasts {
-  display: grid; gap: 4px; justify-self: center; justify-items: center; width: min(92vw, 540px);
+  display: grid; justify-self: center; justify-items: center; width: min(92vw, 540px);
   max-height: 30dvh; overflow: auto; pointer-events: none;
 }
-.toasts > div { display: grid; justify-items: center; }
+.toasts > div { display: grid; gap: 4px; justify-items: center; }
+/* Only between messages: with nothing to say, this takes no room at all. */
+.toasts > :not(:empty) + :not(:empty) { margin-top: 4px; }
 /* Over an open sheet, near the top of the screen, so the sheet itself doesn't move. */
 dialog > .toasts { position: fixed; z-index: 5; top: calc(8px + env(safe-area-inset-top)); inset-inline: 0; margin-inline: auto; }
 .toast {
