@@ -3,7 +3,7 @@ import {Dialog} from '../../components/ui/Dialog';
 import {Icon, type IconType} from '../../components/ui/primitives';
 import {answerAction, insertStep, type Plan, type StepKind} from './planModel';
 import type {AddPlace} from './CollectionMap';
-import {whenLabel, type Action, type Step} from './ruleModel';
+import {runsOn, type Action, type Step} from './ruleModel';
 
 const KINDS: ReadonlyArray<{kind: StepKind; label: string; hint: string; icon: IconType}> = [
   {kind: 'reminder', label: 'Reminder', hint: 'A message, only while money is owed', icon: MailClock},
@@ -31,13 +31,12 @@ export function StepChooser({plan, place, onAdd, close}: {plan: Plan; place: num
   const usual = options.find(({kind}) => kind === 'wait')!;
   const same = (day: Step['schedule'] | undefined) => day?.offset_days === usual.day?.offset_days;
   return <Dialog open size="sm" title="Add a step" onClose={close}
-    {...(usual.day ? {description: `Runs ${lower(whenLabel(usual.day))} at ${usual.day.local_time}. You can change the day afterwards.`} : {})}>
+    {...(usual.day ? {description: `${runsOn(usual.day)} at ${usual.day.local_time}. You can change this afterwards.`} : {})}>
     {options.every(({problem}) => problem) ? <p className="plan-stuck" role="alert">{usual.problem}</p>
       : <div className="step-choices">{options.map(({kind, label, hint, icon, problem, day}) =>
-        <Choice key={kind} icon={icon} label={label} disabled={!!problem} hint={problem || (day && !same(day) ? `${hint}. Runs ${lower(whenLabel(day))}` : hint)} onClick={() => onAdd(kind)}/>)}</div>}
+        <Choice key={kind} icon={icon} label={label} disabled={!!problem} hint={problem || (day && !same(day) ? `${hint}. ${runsOn(day)}` : hint)} onClick={() => onAdd(kind)}/>)}</div>}
   </Dialog>;
 }
-const lower = (text: string) => text === 'Due today' ? 'on the due date' : text.replace(/^On /, 'on ');
 
 const ANSWERS: ReadonlyArray<{action: Action; label: string; hint: string; icon: IconType}> = [
   {action: 'notify_owner', label: 'Tell me', hint: 'A note for you at the next step', icon: BellRing},

@@ -183,6 +183,16 @@ test('lines meet the middle of every box with rounded right angles',()=>{
   expect(new Set(between.slice(0,2).map(w=>w.d.split('V').at(-1))).size).toBe(1);
 });
 
+test('a box one pixel beside its line still gets a straight line',()=>{
+  // The page rounds the place of a box, so the middle card can seem to stand a pixel off.
+  const card=(x:number,y:number):Box=>({x,y,w:100,h:50}),shift=(id:string,from:string[],to:string[])=>({id,stage:1,from,to});
+  const boxes=new Map([['up',card(100,0)],['a',card(0,100)],['b',card(101,100)],['c',card(200,100)],['down',card(100,200)],['row',card(1,300)],['mid',card(99,300)],['far',card(200,300)]]);
+  const drawn=(from:string[],to:string[])=>layoutWires([shift('x',from,to)],[],boxes).map(wire=>wire.d);
+  expect(drawn(['up'],['a','b','c'])[1]).toBe('M150 50V100');
+  expect(drawn(['a','b','c'],['down'])[1]).toBe('M150 150V200');
+  expect(drawn(['a','b','c'],['row','mid','far']).filter(line=>/^M[0-9.]+ [0-9.]+V[0-9.]+$/.test(line))).toHaveLength(2);
+});
+
 test('the map grows with its widest row and still fits when asked',()=>{
   expect(mapColumns({dates:[0,0,0],people:3,after:[0]})).toBe(3);
   expect(mapColumns({dates:[0,3,0,0],people:3,after:[0]})).toBe(6);

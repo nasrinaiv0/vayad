@@ -122,7 +122,12 @@ export function branchLabel(branch:string) {
 
 /** The whole moment in one sentence: "Runs 7 days after the due date at 09:00, Asia/Manila time." */
 export function runsLabel(schedule:Step['schedule'],timezone:string) {
+  return runsOn(schedule)+' at '+schedule.local_time+', '+timezone+' time.';
+}
+
+/** "Runs 7 days after the due date" */
+export function runsOn(schedule:Step['schedule']) {
   const day=dateLabel(schedule);
   const full=schedule.anchor==='due_date' && schedule.offset_days?day+' the due date':day;
-  return 'Runs '+full.replace(/^On/,'on')+' at '+schedule.local_time+', '+timezone+' time.';
+  return 'Runs '+full.replace(/^On/,'on');
 }

@@ -30,18 +30,22 @@ export function shoulder(from: Point, to: Point): string {
   return `M${from.x} ${from.y}H${to.x - Math.sign(to.x - from.x) * turn}Q${to.x} ${from.y} ${to.x} ${from.y + turn}V${to.y}`;
 }
 
+/** The page rounds the place of every box. One that stands a pixel beside its line keeps the line straight. */
+const near = (point: Point, line: Point): Point => Math.abs(point.x - line.x) < 2 ? {x: line.x, y: point.y} : point;
+
 function linkWires({id, stage, from, to}: Link, boxes: ReadonlyMap<string, Box>): Wire[] {
   const above = from.flatMap(name => boxes.get(name) ?? []), below = to.flatMap(name => boxes.get(name) ?? []);
   if (!above.length || !below.length) return [];
   const start = Math.max(...above.map(box => bottom(box).y)), end = Math.min(...below.map(box => top(box).y));
   const wire = (index: number, d: string, part = ''): Wire => ({id: `${id}${part}-${index}`, stage, index, d});
   const middle = half((start + end) / 2);
-  if (above.length === 1) return below.map((box, i) => wire(i, elbow(bottom(above[0]!), top(box), middle)));
-  if (below.length === 1) return above.map((box, i) => wire(i, elbow(bottom(box), top(below[0]!), middle)));
+  const [first] = above.map(bottom), [last] = below.map(top);
+  if (above.length === 1) return below.map((box, i) => wire(i, elbow(first!, near(top(box), first!), middle)));
+  if (below.length === 1) return above.map((box, i) => wire(i, elbow(near(bottom(box), last!), last!, middle)));
   const spread = [...above, ...below].map(box => box.x + box.w / 2);
   const trunk = {x: half((Math.min(...spread) + Math.max(...spread)) / 2), y: middle};
-  return [...above.map((box, i) => wire(i, elbow(bottom(box), trunk, half((start + middle) / 2)), '-in')),
-    ...below.map((box, i) => ({...wire(i, elbow(trunk, top(box), half((middle + end) / 2)), '-out'), stage: stage + 1}))];
+  return [...above.map((box, i) => wire(i, elbow(near(bottom(box), trunk), trunk, half((start + middle) / 2)), '-in')),
+    ...below.map((box, i) => ({...wire(i, elbow(trunk, near(top(box), trunk), half((middle + end) / 2)), '-out'), stage: stage + 1}))];
 }
 
 export function layoutWires(links: readonly Link[], stubs: readonly Stub[], boxes: ReadonlyMap<string, Box>): Wire[] {
