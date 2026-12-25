@@ -13,6 +13,7 @@ async function open(page: Page, paid = true) {
   const session = await prepare(page, paid);
   const sent: unknown[] = [];
   await page.context().route('**/api/v1/assistant/terms', route => { sent.push(route.request().postDataJSON()); return route.fulfill({json: {source: 'model', options: OPTIONS}}); });
+  await page.context().route('**/api/v1/assistant/report', route => route.fulfill({json: {saved: true}}));
   await session.login();
   await page.getByText('Skip for now').click();
   await page.goto('/#home');
@@ -61,6 +62,13 @@ test('Aries writes terms from three choices, only after Allow', async ({page}) =
   await expect(picker(page).getByRole('listitem')).toHaveCount(2);
   await expect(picker(page).getByText('Written by AI. Check it before you use it.')).toBeVisible();
   expect(sent).toEqual([{business: 'other', country: 'PH', deposit: 'quarter', subjects: ['late_payment', 'changes', 'refunds'], tone: 'formal'}]);
+  await picker(page).getByRole('button', {name: 'Report this wording'}).click();
+  const report = page.getByRole('dialog', {name: 'Report this wording'});
+  await report.getByRole('radio', {name: 'Harmful or unsafe'}).check();
+  const request = page.waitForRequest('**/api/v1/assistant/report');
+  await report.getByRole('button', {name: 'Send report'}).click();
+  expect((await request).postDataJSON()).toEqual({feature: 'terms', reason: 'unsafe', note: '', answer: OPTIONS.map(({title, text}) => title + '\n' + text).join('\n\n')});
+  await page.getByRole('dialog', {name: 'Report sent'}).getByRole('button', {name: 'Done'}).click();
   await picker(page).getByRole('button', {name: 'Back'}).click();
   await picker(page).getByRole('button', {name: 'Write my terms'}).click(); // allowed once is allowed
   await picker(page).getByRole('button', {name: 'Use this: Warm and short'}).click();

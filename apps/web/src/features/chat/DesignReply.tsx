@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {ImagePlus, LockKeyhole, RefreshCw, Trash2} from 'lucide-react';
+import {Ellipsis, Flag, ImagePlus, LockKeyhole, RefreshCw, Trash2} from 'lucide-react';
 import {Glide} from '../../components/ui/Glide';
 import {Icon} from '../../components/ui/primitives';
 import {usePremiumDesigns} from '../../lib/entitlement';
@@ -8,15 +8,17 @@ import {useDesignPreview} from '../design/collection';
 import {PremiumInvoice} from '../design/PremiumInvoice';
 import {useApplyDesign} from '../design/useApplyDesign';
 import {MONTHLY_BACKGROUNDS} from './designRequests';
+import {MenuButton, type MenuItem} from './MenuButton';
 import type {Message} from './model';
+import {designInWords, type AiAnswer} from './aiReport';
 import type {Pictures} from './usePictures';
 
 type Applying = {status: 'idle'} | {status: 'saving'} | {status: 'done' | 'refused'; message: string};
 
 /** Three templates made from a description: look at one, add a background, make it the invoice design. */
-export function DesignReply({message, pictures, backgrounds, onChoose, onUnlock, onSetup}: {
+export function DesignReply({message, pictures, backgrounds, onChoose, onReport, onUnlock, onSetup}: {
   message: Extract<Message, {kind: 'designs'}>; pictures: Pictures; backgrounds: boolean;
-  onChoose: (index: number) => void; onUnlock: () => void; onSetup: () => void;
+  onReport: ((answer: AiAnswer) => void) | null; onChoose: (index: number) => void; onUnlock: () => void; onSetup: () => void;
 }) {
   const {id, set, index, look} = message;
   const premium = usePremiumDesigns();
@@ -39,6 +41,10 @@ export function DesignReply({message, pictures, backgrounds, onChoose, onUnlock,
       else setApplying({status: result.status === 'applied' ? 'done' : 'refused', message: result.message});
     } catch { setApplying({status: 'refused', message: 'The design couldn’t be saved. Try again.'}); }
   }
+  const reports: MenuItem[] = onReport ? [
+    ...(set.source === 'openrouter' ? [{label: 'Report this design', icon: Flag, act: () => onReport({feature: 'design', words: designInWords(design, look)})}] : []),
+    ...(image ? [{label: 'Report this background', icon: Flag, act: () => onReport({feature: 'background', words: designInWords(design, look)})}] : []),
+  ] : [];
   const choose = (next: number) => { setApplying({status: 'idle'}); onChoose(next); };
 
   return <div className="design-reply">
@@ -60,11 +66,13 @@ export function DesignReply({message, pictures, backgrounds, onChoose, onUnlock,
         <Icon as={image ? RefreshCw : ImagePlus} size={18}/>{painting ? 'Painting background…' : image ? 'Try another background' : 'Add a background'}</button>}
       {image && <button type="button" className="icon-button" aria-label="Remove background" onClick={() => { setApplying({status: 'idle'}); pictures.erase(id, index); }}><Icon as={Trash2} size={18}/></button>}
     </div>
+    {image && <p className="answer-note">This background was made with AI.</p>}
     {background.status === 'error' && <p role="alert" className="field-error">{background.message}</p>}
     {applying.status === 'refused' && <p role="alert" className="field-error">{applying.message}</p>}
     <p role="status" className={applying.status === 'done' ? 'chat-done' : 'visually-hidden'}>{applying.status === 'done' ? applying.message + '.' : background.status === 'ready' ? 'Background added' : ''}</p>
     {premium && backgrounds && <p className="fine-print">{pictures.remaining === null
       ? `You can make ${MONTHLY_BACKGROUNDS} AI backgrounds a month. Each try that makes one counts.`
       : `${pictures.remaining} of ${MONTHLY_BACKGROUNDS} AI backgrounds left this month.`}</p>}
+    {reports.length > 0 && <div className="answer-more"><MenuButton label="More for this design" icon={Ellipsis} className="answer-menu" items={reports}/></div>}
   </div>;
 }

@@ -18,6 +18,7 @@
 .write-terms .field-label { font-size: .9375rem; font-weight: 600; color: var(--text); }
 .write-terms > h3 { font-size: 1.1rem; font-weight: 650; letter-spacing: 0; }
 .write-terms > .answer-note { margin: 0; }
+.write-terms > .link-button { justify-self: start; min-height: 44px; }
 .terms-subjects { display: flex; flex-wrap: wrap; gap: 8px; }
 .terms-subjects .chip { min-height: 44px; }
 .terms-working { display: grid; justify-items: center; gap: 16px; padding: 28px 0 16px; }

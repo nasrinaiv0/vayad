@@ -17,6 +17,7 @@ from pydantic import Field
 from .assistant_cards import PRINTABLE, DraftIdea, Strict
 from .assistant_chat import router as chat_router
 from .assistant_provider import configured
+from .assistant_report import router as report_router
 from .auth import principal
 from .designs import (
     OPENROUTER_URL,
@@ -115,6 +116,7 @@ def propose(topic: HelpTopic, *, key: str, models: tuple[str, ...],
 
 router = APIRouter()
 router.include_router(chat_router)
+router.include_router(report_router)
 
 
 @router.post("/api/v1/assistant/propose", operation_id="proposeAssistantAction", responses={

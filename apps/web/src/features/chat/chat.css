@@ -92,7 +92,7 @@
   white-space: pre-line; overflow-wrap: anywhere;
 }
 .chat-answer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; overflow-wrap: anywhere; }
-.chat-answer > * { margin: 0; }
+.chat-answer > :not(.answer-more) { margin: 0; }
 .answer-text { display: grid; gap: 10px; }
 .answer-text p { white-space: pre-line; }
 .answer-text ul { display: grid; gap: 6px; padding-inline-start: 18px; list-style: disc; }
@@ -100,8 +100,9 @@
 .answer-page { justify-self: start; }
 /* A step away from both the sheet and the cards, in light and in dark. */
 .chat-log .button.secondary:not(:hover) { background: color-mix(in srgb, var(--text) 9%, var(--sheet-raised)); }
-.chat-answer > .icon-button { justify-self: start; margin: -8px 0 -8px -12px; color: var(--muted); }
-.chat-answer > .icon-button:is(:hover, [aria-expanded=true]) { color: var(--text); }
+.answer-more { position: relative; justify-self: start; margin: -8px 0 -8px -12px; }
+.answer-more > .icon-button { color: var(--muted); }
+.answer-more > .icon-button:is(:hover, [aria-expanded=true]) { color: var(--text); }
 
 /* ---- One card for everything an answer suggests ----------------------------------------------------- */
 .answer-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 460px; padding: 16px; border-radius: var(--radius-lg); background: var(--sheet-raised); }
@@ -203,4 +204,4 @@
 .chat-list > .fine-print { margin: 4px 14px 0; text-align: start; }
 .chat-list > .link-button { justify-self: start; min-height: 44px; margin-inline-start: 14px; color: var(--danger); }
 .row-actions { top: calc(100% - 8px); inset-inline: auto 4px; min-width: 168px; transform-origin: top right; }
-.answer-menu { top: auto; bottom: 36px; inset-inline-start: 0; min-width: 184px; transform-origin: bottom left; }
+.answer-menu { top: auto; bottom: 100%; inset-inline-start: 12px; width: max-content; min-width: 184px; transform-origin: bottom left; }

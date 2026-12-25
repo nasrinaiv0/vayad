@@ -145,6 +145,28 @@ test('the message bar never continues a design chat', async ({page}) => {
   expect(sent.briefs).toHaveLength(1);
 });
 
+test('a design and its background made by AI can be reported', async ({page}) => {
+  await studio(page);
+  const reports: Record<string, unknown>[] = [];
+  await page.route('**/api/v1/assistant/report', route => { reports.push(route.request().postDataJSON() as Record<string, unknown>); return route.fulfill({json: {saved: true}}); });
+  await create(page, 'Quiet green invoice');
+  const report = async (item: string, title: string) => {
+    await aries(page).getByRole('button', {name: 'More for this design'}).click();
+    await aries(page).getByRole('menuitem', {name: item}).click();
+    const dialog = page.getByRole('dialog', {name: title});
+    await dialog.getByRole('radio', {name: 'Rude or hateful'}).check();
+    await dialog.getByRole('button', {name: 'Send report'}).click();
+    await page.getByRole('dialog', {name: 'Report sent'}).getByRole('button', {name: 'Done'}).click();
+  };
+  await report('Report this design', 'Report this design');
+  await aries(page).getByRole('button', {name: 'Add a background'}).click();
+  await expect(aries(page).getByText('This background was made with AI.')).toBeVisible();
+  await report('Report this background', 'Report this background');
+  expect(reports.map(({feature, reason}) => [feature, reason])).toEqual([['design', 'offensive'], ['background', 'offensive']]);
+  for (const {answer} of reports) expect(answer).toMatch(/^\S.*\nAsked for: Quiet green invoice\nLayout: \w+\nColors: #/);
+  expect(JSON.stringify(reports)).not.toMatch(/Altavera|altavera|555|Private Bank|base64/);
+});
+
 test('a failed background leaves the template usable, and the provider limit is explained', async ({page}) => {
   await studio(page, {source: 'built_in'});
   await create(page, 'Soft blue watercolor');

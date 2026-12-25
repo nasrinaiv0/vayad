@@ -1,6 +1,53 @@
 {
   "components": {
     "schemas": {
+      "AiReport": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "description": "What Aries wrote, as the person sees it",
+            "maxLength": 4000,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Answer",
+            "type": "string"
+          },
+          "feature": {
+            "enum": [
+              "chat",
+              "terms",
+              "design",
+              "background"
+            ],
+            "title": "Feature",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "offensive",
+              "unsafe",
+              "wrong",
+              "other"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "feature",
+          "reason",
+          "answer"
+        ],
+        "title": "AiReport",
+        "type": "object"
+      },
       "AiSetup": {
         "additionalProperties": false,
         "description": "What the server is set up to run, before the owner's own switches.",
@@ -6358,6 +6405,21 @@
         "title": "RemindersCard",
         "type": "object"
       },
+      "ReportSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "saved": {
+            "const": true,
+            "title": "Saved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "saved"
+        ],
+        "title": "ReportSaved",
+        "type": "object"
+      },
       "RuleDefinition-Input": {
         "additionalProperties": false,
         "properties": {
@@ -7746,6 +7808,53 @@
           }
         },
         "summary": "Propose Action"
+      }
+    },
+    "/api/v1/assistant/report": {
+      "post": {
+        "operationId": "reportAiAnswer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified signed-in session is required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many reports in one day"
+          },
+          "503": {
+            "description": "The report was not saved"
+          }
+        },
+        "summary": "Report"
       }
     },
     "/api/v1/assistant/terms": {

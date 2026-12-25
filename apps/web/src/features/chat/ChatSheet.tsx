@@ -112,7 +112,7 @@ export function ChatSheet({owner, open, request, onClose, currency, knownClients
       <div className="chat-main" hidden={listed && !wide}>
         <div className="chat-log" ref={log} tabIndex={-1}>
           {written ? <div className="chat-messages" role="log" aria-label="Messages">
-            <ChatMessages key={chat.id} chat={chat} chats={chats} aries={aries} backgrounds={backgrounds} actions={cardActions}/>
+            <ChatMessages key={chat.id} account={account} chat={chat} chats={chats} aries={aries} backgrounds={backgrounds} actions={cardActions}/>
           </div>
             : <ChatWelcome design={design} ai={liveOwner !== null} onDesign={canDesign ? () => start('design') : null}
               onTerms={() => setChoosingTerms(true)} onAsk={text => aries.send(chat, text)}/>}

@@ -7,9 +7,10 @@ import {useProfile} from '../../lib/profile';
 import {Consent, CONSENT_TITLE, Working, WrittenByAi} from '../chat/AriesParts';
 import {useAiConsent} from '../chat/consent';
 import {failureOf} from '../chat/liveAssistant';
+import {ReportAnswer} from '../chat/ReportAnswer';
 import type {TermsText} from './terms';
 import {TermsOptions} from './TermsOptions';
-import {writeTerms, type TermsBrief} from './writeTerms';
+import {writeTerms, type TermsBrief} from './termsRequest';
 
 const DEPOSITS: ReadonlyArray<{value: TermsBrief['deposit']; label: string}> =
   [{value: 'none', label: 'Nothing'}, {value: 'quarter', label: '25%'}, {value: 'half', label: '50%'}, {value: 'full', label: 'All of it'}];
@@ -27,6 +28,7 @@ export function WriteTerms({owner, value, onUse, onBack}: {owner: string; value:
   const [allowed, setAllowed] = useAiConsent(owner);
   const [choices, setChoices] = useState<Choices>({deposit: 'half', subjects: ['late_payment', 'changes'], tone: 'friendly'});
   const [step, setStep] = useState<Step>({name: 'choose'});
+  const [reporting, setReporting] = useState(false);
   const request = useRef<AbortController | null>(null);
   const section = useRef<HTMLElement>(null);
   useEffect(() => () => request.current?.abort(), []);
@@ -75,6 +77,9 @@ export function WriteTerms({owner, value, onUse, onBack}: {owner: string; value:
       <WrittenByAi/>
       <TermsOptions options={step.options} value={value} onUse={onUse}/>
       <p className="answer-note">General wording, not legal advice. You can edit it after you add it.</p>
+      <button type="button" className="link-button" onClick={() => setReporting(true)}>Report this wording</button>
+      {reporting && <ReportAnswer owner={owner} onClose={() => setReporting(false)}
+        answer={{feature: 'terms', words: step.options.map(({title, text}) => `${title}\n${text}`).join('\n\n')}}/>}
     </>}
   </section>;
 }

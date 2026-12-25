@@ -61,6 +61,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assistant/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report */
+        post: operations["reportAiAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assistant/terms": {
         parameters: {
             query?: never;
@@ -1232,6 +1249,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AiReport */
+        AiReport: {
+            /**
+             * Answer
+             * @description What Aries wrote, as the person sees it
+             */
+            answer: string;
+            /**
+             * Feature
+             * @enum {string}
+             */
+            feature: "chat" | "terms" | "design" | "background";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "offensive" | "unsafe" | "wrong" | "other";
+        };
         /**
          * AiSetup
          * @description What the server is set up to run, before the owner's own switches.
@@ -3715,6 +3755,14 @@ export interface components {
             /** Steps */
             steps: components["schemas"]["ReminderStep"][];
         };
+        /** ReportSaved */
+        ReportSaved: {
+            /**
+             * Saved
+             * @constant
+             */
+            saved: true;
+        };
         /** RuleDefinition */
         "RuleDefinition-Input": {
             /** Name */
@@ -4388,6 +4436,60 @@ export interface operations {
                 content?: never;
             };
             /** @description The assistant is unavailable; use the on-device suggestions */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reportAiAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSaved"];
+                };
+            };
+            /** @description A verified signed-in session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many reports in one day */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The report was not saved */
             503: {
                 headers: {
                     [name: string]: unknown;

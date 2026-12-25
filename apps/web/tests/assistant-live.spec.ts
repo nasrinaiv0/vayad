@@ -194,6 +194,45 @@ test('every kind of suggestion has one button, and a claim that something was do
   await expect(page).toHaveURL(/#automation$/);
 });
 
+test('an answer written by AI can be reported, with the answer itself', async ({page}) => {
+  await chatting(page);
+  const reports: unknown[] = [];
+  let works = false;
+  await page.route('**/api/v1/assistant/report', route => {
+    reports.push(route.request().postDataJSON());
+    return works ? route.fulfill({json: {saved: true}}) : route.fulfill({status: 503, json: {detail: 'down'}});
+  });
+  const dialog = await ask(page, 'What should I charge for a logo?');
+  await dialog.getByRole('button', {name: 'Allow', exact: true}).click();
+  await expect(dialog.getByText('Start with your costs')).toBeVisible();
+  const more = dialog.getByRole('button', {name: 'More for this answer'});
+  await more.press('Enter');
+  await dialog.getByRole('menuitem', {name: 'Report this'}).press('Enter');
+
+  const report = page.getByRole('dialog', {name: 'Report this answer'});
+  await expect(report.getByText('We send this answer with your report. We delete both after 180 days.')).toBeVisible();
+  await expect(report.getByRole('button', {name: 'Send report'})).toBeDisabled(); // a reason comes first
+  await report.getByRole('radio', {name: 'Wrong or misleading'}).check();
+  await report.getByRole('textbox', {name: 'Anything to add? (optional)'}).fill(' Too low for a logo ');
+  await report.getByRole('button', {name: 'Send report'}).click();
+  await expect(report.getByRole('alert')).toContainText('Your report wasn’t sent. Try again. You can also write to support@nasrinai.com.');
+  works = true;
+  await report.getByRole('button', {name: 'Send report'}).click();
+  const thanks = page.getByRole('dialog', {name: 'Report sent'});
+  await expect(thanks.getByRole('status')).toHaveText('Thank you. We read every report.');
+  await expect(thanks.getByRole('button', {name: 'Done'})).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(thanks).toHaveCount(0);
+  await expect(more).toBeFocused();
+  const sent = {feature: 'chat', reason: 'wrong', note: 'Too low for a logo', answer: 'Start with your costs, then add your time.'};
+  expect(reports).toEqual([sent, sent]);
+
+  // What this device wrote is no AI answer.
+  await say(dialog, 'Create a consulting invoice for Horizon Studio, 3 hours x 1500');
+  await expect(dialog.getByRole('region', {name: 'Invoice draft'})).toBeVisible();
+  await expect(more).toHaveCount(1);
+});
+
 test('signed out, nothing is sent to the AI service', async ({page}) => {
   await liveWorkspace(page);
   let called = false;
