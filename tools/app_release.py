@@ -3,7 +3,8 @@
     python3 -m tools.app_release iphone-ready      can this key upload Vayad to TestFlight?
     python3 -m tools.app_release android-ready     does the upload key open?
     python3 -m tools.app_release apple-key         the App Store Connect key as a clean file
-    python3 -m tools.app_release options export    export options for Xcode ("export" or "upload")
+    python3 -m tools.app_release options export    export options for Xcode ("export" or "upload"),
+                                                   with a folder of profiles for Vayad's own certificate
 
 The keys arrive as environment variables from GitHub's encrypted secrets. Nothing here prints one.
 Only the Python that comes with GitHub's runners is used. docs/vayad/app-builds.md explains the setup.
@@ -55,11 +56,11 @@ def keys(names: tuple[str, ...]) -> dict[str, str] | None:
     return None
 
 
-def private_key(pasted: str) -> str:
+def private_key(pasted: str, name: str = APPLE[2]) -> str:
     """A key pasted on a phone can lose its line breaks. Put them back."""
     found = re.fullmatch(r"\s*-----BEGIN PRIVATE KEY-----([A-Za-z0-9+/=\s]+)-----END PRIVATE KEY-----\s*", pasted)
     if not found:
-        raise SystemExit("APP_STORE_CONNECT_PRIVATE_KEY must hold the whole .p8 file, with its BEGIN and END lines.")
+        raise SystemExit(f"{name} must hold the whole key file, with its BEGIN and END lines. {GUIDE}")
     body = "".join(found[1].split())
     lines = [body[start:start + 64] for start in range(0, len(body), 64)]
     return "\n".join(["-----BEGIN PRIVATE KEY-----", *lines, "-----END PRIVATE KEY-----", ""])
@@ -92,17 +93,28 @@ def token(apple: Mapping[str, str], now: int) -> str:
     return f"{text}.{pack(numbers)}"
 
 
-def ask(path: str, bearer: str) -> Json:
-    request = urllib.request.Request(API + path, headers={"Authorization": f"Bearer {bearer}"})
+def details(error: urllib.error.HTTPError) -> str:
+    """What Apple says is wrong, in its own words."""
+    try:
+        return " ".join(item["detail"] for item in json.load(error)["errors"])
+    except (ValueError, KeyError, TypeError):
+        return "Apple gave no reason."
+
+
+def ask(path: str, bearer: str, body: Json | None = None, method: str = "GET") -> Json:
+    request = urllib.request.Request(API + path, method=method, data=None if body is None else json.dumps(body).encode(),
+                                     headers={"Authorization": f"Bearer {bearer}", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(request, timeout=30) as reply:
-            found: Json = json.load(reply)
+            found: Json = json.loads(reply.read() or b"{}")
             return found
     except urllib.error.HTTPError as error:
+        said = details(error)
         error.close()
         reason = {
             401: "Apple didn’t accept the key. Check the Issuer ID, the Key ID and the .p8 file.",
             403: "Apple refused the key. It needs the Admin role, and the account may have an agreement to accept.",
+            409: f"Apple refused to make {path.split('/')[0]}: {said}",
         }.get(error.code, f"App Store Connect answered {error.code}. Try again later.")
         raise SystemExit(f"{reason} {GUIDE}") from None
     except OSError:
@@ -146,13 +158,18 @@ def android_ready() -> None:
     print("The upload key opens.")
 
 
-def export_options(destination: str, team: str) -> bytes:
+def export_options(destination: str, team: str, profiles: Path | None = None) -> bytes:
     if destination not in ("export", "upload") or not re.fullmatch(r"[A-Z0-9]{10}", team):
         raise SystemExit("Choose export or upload, and set APPLE_TEAM_ID to the 10-character Team ID.")
-    return plistlib.dumps({
+    options: Json = {
         "method": "app-store-connect", "destination": destination, "teamID": team, "signingStyle": "automatic",
         "uploadSymbols": True, "manageAppVersionAndBuildNumber": False,
-    })
+    }
+    if profiles is not None:
+        names = sorted(file.stem for file in profiles.glob("*.mobileprovision"))
+        options |= {"signingStyle": "manual", "signingCertificate": "Apple Distribution",
+                    "provisioningProfiles": {name: f"Vayad GitHub {name}" for name in names}}
+    return plistlib.dumps(options)
 
 
 def main(arguments: list[str]) -> None:
@@ -162,8 +179,9 @@ def main(arguments: list[str]) -> None:
         android_ready()
     elif arguments == ["apple-key"]:
         sys.stdout.write(private_key(os.environ.get("APP_STORE_CONNECT_PRIVATE_KEY", "")))
-    elif len(arguments) == 2 and arguments[0] == "options":
-        sys.stdout.buffer.write(export_options(arguments[1], os.environ.get("APPLE_TEAM_ID", "")))
+    elif len(arguments) in (2, 3) and arguments[0] == "options":
+        profiles = Path(arguments[2]) if arguments[2:] else None
+        sys.stdout.buffer.write(export_options(arguments[1], os.environ.get("APPLE_TEAM_ID", ""), profiles))
     else:
         raise SystemExit(__doc__)
 

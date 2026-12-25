@@ -8,6 +8,8 @@ on:
       - 'tools/prepare-branding.py'
       - 'tools/mobile_auth.py'
       - 'tools/mac_checks.py'
+      - 'tools/app_release.py'
+      - 'tools/apple_signing.py'
       - 'tests/test_mobile_access.py'
       - 'tools/export-app-icons.mjs'
       - 'public/logo/**'
@@ -91,6 +93,7 @@ jobs:
         run: |
           set -euo pipefail
           bash apps/apple/scripts/archive.sh 1
+          bash apps/apple/scripts/try-signing.sh apps/apple/build/Vayad.xcarchive/Products/Applications/Vayad.app | tee -a apps/apple/build/toolchain.txt
           xcodebuild -help | sed -n '/exportOptionsPlist/,$p' >> apps/apple/build/toolchain.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
