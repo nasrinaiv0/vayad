@@ -75,7 +75,10 @@ import XCTest
         try await photograph("home", app)
         try await photograph("home-dark", dark: true, app)
         try await photograph("designs", app) { window in try Self.select(tab: 2, in: window) }
-        try await photograph("automation", app, needs: "/api/v1/automation/preview") { window in try Self.select(tab: 3, in: window) }
+        // Vayad asks for the dates only while it is in front, and a window made by a test never says so.
+        try await photograph("automation", app.environment(\.scenePhase, .active), needs: "/api/v1/automation/preview") { window in
+            try Self.select(tab: 3, in: window)
+        }
         try await photograph("notices", app.sheet(isPresented: .constant(true)) {
             NavigationStack { NoticesView(notices: self.account.notices, retry: {}) }
         })
