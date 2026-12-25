@@ -9,9 +9,12 @@ export type Working = 'thinking' | 'designing';
 export function useRuns() {
   const [working, setWorking] = useState<Readonly<Record<string, Working>>>({});
   const running = useRef(new Map<string, AbortController>());
+  const here = useRef(false);
   useEffect(() => {
     const active = running.current;
-    return () => { active.forEach(one => one.abort()); active.clear(); };
+    here.current = true;
+    // React's development mode leaves and comes back at once, which must not end a request that just started.
+    return () => { here.current = false; queueMicrotask(() => { if (!here.current) { active.forEach(one => one.abort()); active.clear(); } }); };
   }, []);
 
   const run = useCallback(async (key: string, kind: Working, work: (signal: AbortSignal) => Promise<void>) => {
