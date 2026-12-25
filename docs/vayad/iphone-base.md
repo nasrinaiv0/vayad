@@ -1,6 +1,6 @@
 # The base of the iPhone and iPad app
 
-Four parts of the app are built on the files below. Read this first, then change only the files of your own part. The iPhone app has the same names, order, icons and features as the Android app, drawn with Apple's own controls.
+Four parts of the app are built on the files below. Read this first, then change only the files of your own part. The iPhone app follows the Android app in its names, order, icons and features, with Apple's own controls.
 
 ## What is there
 
