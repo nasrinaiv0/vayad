@@ -16,6 +16,14 @@
 - *What it may say.* Only what works today. Reminders carry a Premium tag, and nothing mentions sending, collecting or automatic emails while those are off. `film.spec.ts` checks that the example message really becomes that draft. Change the words in `scenes.ts` and `IntroScene.swift` together: `tests/test_introduction.py` compares them.
 - *iPhone and iPad.* A native version in `IntroFilm.swift`, `IntroStage.swift` and `IntroPieces.swift`. Its second scene shows the invoice form, because the app on `main` cannot turn a message into a filled-in draft. #53 can, on devices with Apple Intelligence; when #53 is brought up to date, show the message there only when `DeviceReader` is ready.
 
+**25 December 2026 — iPhone and iPad checks in GitHub Actions.** The owner asked why these checks keep needing someone to fix them. The Swift tests were not the cause.
+
+- *Cause.* `xcode-27` is GitHub's only label with Xcode 27.2, and GitHub is short of those Macs. It drops a job that gets no machine within 15 minutes, with no steps and no machine name. That happened to 58 of 110 Mac jobs between 22 and 25 December, and others [report the same](https://github.com/actions/runner-images/issues/15291). `macos-26` stops at Xcode 26.6, so changing the label does not help.
+- *Fewer Macs.* The reminder check runs on Linux. `tools/mac_checks.py plan` skips a Mac when exactly the same Apple files passed on this commit or one before it in the last 6 days, and links to that pass in the run's summary. `INPUTS` in that file lists what counts as an Apple file. Together these would have saved 57 of the last 128 requests.
+- *Asking again.* `mac-retry.yml` runs after Mobile verification and asks again, up to 12 tries, only for jobs that never got a Mac. It stops when any test really failed, the pull request has a newer commit or it was closed. **It works only from `main`**, because GitHub runs `workflow_run` files from there. It holds `actions: write`, never checks out the pull request and uses no secret.
+- *Reading the result.* A skipped `apple` job means "same files, passed earlier", not a new pass. Open **macs** in the run to see which one.
+- Checks: `tests/test_mac_checks.py`. The rules were also replayed on six real runs. The retry itself cannot be tried before it is on `main`.
+
 **24 December 2026 — gliding highlight (not live).** The owner asked for a pill glide on buttons where it fits. No database or API change.
 
 - *One piece.* `components/ui/Glide.tsx`, `glide.css` and `lib/glide.ts`. Put `<Glide to="pointed"/>` or `<Glide to="chosen"/>` last inside a group of buttons and set `--glide` to the colour. Only `clip-path` and `opacity` move, so the pill can change size without losing its round corners.
