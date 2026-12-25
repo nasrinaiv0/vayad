@@ -102,6 +102,19 @@ test('the plain bar and its icons stay until the drawn glass is on the page', as
   expect(await page.evaluate(() => [...new Set((window as unknown as {gaps: string[]}).gaps)])).toEqual([]);
 });
 
+test('someone who saves data keeps the plain frost and never downloads the glass engine', async ({page}) => {
+  const engine: string[] = [];
+  page.on('request', request => { if (/liquid-glass/.test(request.url())) engine.push(request.url()); });
+  await graphicsChip(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {value: {saveData: true}}));
+  await transparency(page, 'no-preference');
+  await page.goto('/#invoices');
+  await page.locator('.row-item').first().waitFor();
+  await page.waitForTimeout(3500);  // Longer than the engine is ever put off.
+  expect(engine).toEqual([]);
+  await expect.poll(() => backdrop(page, '.composer')).toBe('blur(18px) saturate(1.4)');
+});
+
 test('without a graphics chip the page keeps its plain frost and loads no glass engine', async ({page}) => {
   const engine: string[] = [];
   page.on('request', request => { if (/liquid-glass/.test(request.url())) engine.push(request.url()); });

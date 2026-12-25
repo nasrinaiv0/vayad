@@ -37,7 +37,8 @@ import type {DraftProposal} from '../features/chat/proposal';
 import {RouteSkeleton} from '../components/ui/Skeletons';
 
 import {useNotices} from '../features/notifications/useNotices';
-const Home = lazy(() => import('../features/home/Home').then(m => ({default:m.Home})));
+const loadHome = () => import('../features/home/Home').then(m => ({default: m.Home}));
+const Home = lazy(loadHome);
 
 // Less-visited, heavier views load on demand to keep the first paint small.
 const ClientDetail = lazy(() => import('../features/clients/ClientDetail').then(m => ({default: m.ClientDetail})));
@@ -189,6 +190,9 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const starting = !hash && !user && (state.status === 'loading' || !identityResolved);
   // Someone who arrives on the public page has already seen Vayad: no intro when they enter the app.
   const {playing, done} = useIntro(!publicPage && !starting, publicPage);
+  // Home's code arrives while the opening animation plays, so Home is there the moment it ends.
+  const homeNext = playing && paid && route.view === 'home';
+  useEffect(() => { if (homeNext) loadHome().catch(() => undefined); }, [homeNext]);
 
   // Move focus to the new view only when the route actually changes (not on mount or StrictMode re-runs).
   const pageHash = hash.split('?')[0];

@@ -63,6 +63,27 @@ function hasGraphicsChip(): boolean {
   return !SOFTWARE.test(String(name));
 }
 
+/** Waits until the first screen is loaded and the browser has nothing better to do. Returns what calls it off. */
+function whenIdle(start: () => void): () => void {
+  let idle = 0, timer = 0;
+  const wait = () => {
+    if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(start, {timeout: 3000});
+    else timer = window.setTimeout(start, 1200);
+  };
+  if (document.readyState === 'complete') wait();
+  else window.addEventListener('load', wait, {once: true});
+  return () => {
+    window.removeEventListener('load', wait);
+    window.clearTimeout(timer);
+    if (idle) window.cancelIdleCallback(idle);
+  };
+}
+/** Someone who asked the browser to save data keeps the plain frost: the engine is a 90 KB extra. */
+function savesData(): boolean {
+  const {connection}: Navigator & {connection?: {saveData?: boolean}} = navigator;
+  return connection?.saveData === true;
+}
+
 /** Mounted once by the app: starts the scene when glass is wanted and frees the GPU when it isn't. */
 export function useGlassScene() {
   const [{glassClarity, theme}] = usePreferences();
@@ -72,16 +93,20 @@ export function useGlassScene() {
   latest.current = look;
 
   useEffect(() => {
-    if (!on || !hasGraphicsChip()) return undefined;
+    if (!on || savesData()) return undefined;
     let live = true;
-    // The engine is a separate download, so the first screen never waits for it.
-    void import('@moerat/liquid-glass').then(engine => {
-      if (!live) return;
-      drawing = {engine, scene: engine.createGlassScene({root: document.body, ...latest.current})};
-      for (const [element, {options, attach}] of [...surfaces]) connect(element, options, attach);
-    }, () => undefined);  // Offline or blocked: the plain frost stays.
+    // The engine is a separate download, so it never competes with the first screen.
+    const cancel = whenIdle(() => {
+      if (!hasGraphicsChip()) return;
+      void import('@moerat/liquid-glass').then(engine => {
+        if (!live) return;
+        drawing = {engine, scene: engine.createGlassScene({root: document.body, ...latest.current})};
+        for (const [element, {options, attach}] of [...surfaces]) connect(element, options, attach);
+      }, () => undefined);  // Offline or blocked: the plain frost stays.
+    });
     return () => {
       live = false;
+      cancel();
       surfaces.forEach(surface => { surface.remove?.(); surface.remove = null; });
       drawing?.scene.destroy();
       drawing = null;

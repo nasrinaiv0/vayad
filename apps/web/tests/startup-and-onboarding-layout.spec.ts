@@ -212,6 +212,19 @@ test('Aries renders once wherever it appears (no duplicate still image under the
   expect(visible).toBe(1);
 });
 
+test('the code of Home arrives while the opening animation plays', async ({page}) => {
+  await withIntro(page);
+  // Home may only start once the cover is there, so the request itself says whether it was.
+  let covered: boolean | null = null;
+  await page.route('**/features/home/Home.tsx*', async route => {
+    covered ??= await page.locator('.intro').isVisible();
+    await route.continue();
+  });
+  await page.goto('/#home', {waitUntil: 'domcontentloaded'});
+  await expect(page.getByRole('heading', {name: 'Home', level: 1})).toBeVisible();
+  expect(covered).toBe(true);
+});
+
 for (const input of ['tap', 'keyboard']) {
   test('startup cover accepts one '+input+' before the scene loads', async ({page}) => {
     await withIntro(page);
