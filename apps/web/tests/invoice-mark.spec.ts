@@ -64,7 +64,7 @@ test('an invoice without a logo or name asks for one before the review, and prin
 
 test('designs print the name as the mark, never a letter in a box', async ({page}) => {
   await page.goto('/#templates');
-  const paper = page.locator('.design-frame .pi').first();
+  const paper = page.locator('.carousel-frame .pi').first();
   await expect(paper).toBeVisible();
   await expect(paper.locator('.pi-logo')).toHaveCount(0);
   await expect(paper.locator('.pi-wordmark')).toHaveText(/\w/);

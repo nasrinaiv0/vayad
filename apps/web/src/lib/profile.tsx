@@ -143,6 +143,11 @@ export function ProfileProvider({owner, user, children, available=true}: {owner:
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }
 
+/** The saved profile, or null while there is none. Also for the pages people see before they sign in. */
+export function useSavedProfile(): BusinessProfile | null {
+  const state = useContext(ProfileContext)?.state;
+  return state?.status === 'ready' ? state.profile : null;
+}
 export function useProfile(): ProfileContextValue {
   const value = useContext(ProfileContext);
   if (!value) throw new Error('useProfile must be used inside ProfileProvider');

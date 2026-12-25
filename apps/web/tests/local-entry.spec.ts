@@ -146,23 +146,22 @@ for(const offline of [false,true]) {
     await arrive(page);
     await action(page,'Browse templates').click();
     await expect(page.getByRole('heading',{name:'Templates',exact:true})).toBeVisible();
-    await expect(page.locator('.bottom,.app-header,.bill-to,.designs-plan')).toHaveCount(0);
+    await expect(page.locator('.bottom,.app-header,.bill-to')).toHaveCount(0);
     const back=action(page,'Back to Vayad');
     await expect(back).toHaveCSS('border-top-width','0px');
     await expect(back).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
     expect(await back.evaluate(el=>el.clientHeight)).toBeGreaterThanOrEqual(44);
-    if(offline)await expect(page.getByText('Premium previews are unavailable.')).toBeVisible();
+    if(offline)await expect(page.getByText('More designs couldn’t load.')).toBeVisible();
     else {
-      const locked=page.locator('.design-tile[data-locked=true]').first();
-      await expect(locked.locator('.premium-seal')).toBeVisible();
-      await locked.click();
+      await action(page,'Next design').click();
+      await expect(page.locator('.carousel-caption p')).toHaveText('Imperial Navy2 of 9 · Premium');
+      await expect(page.locator('.carousel-caption p svg')).toBeVisible();
       await expect(action(page,'Sign in to see plans')).toBeVisible();
-      await page.keyboard.press('Escape');
+      await action(page,'Previous design').click();
     }
-    await page.getByRole('button',{name:/Standard Included/}).click();
-    const modal=page.getByRole('dialog',{name:'Standard'});
-    await expect(modal.getByRole('button',{name:'Create an invoice'})).toHaveCount(0);
-    await modal.getByRole('button',{name:'Sign in to use Standard'}).click();
+    await expect(action(page,'New invoice')).toHaveCount(0);
+    await expect(page.locator('.carousel')).not.toContainText('In use');
+    await action(page,'Sign in to use this').click();
     await expect(page.getByLabel('Email address')).toBeEditable();
     await page.goBack();
     await expect(page.getByRole('heading',{name:'Templates',exact:true})).toBeVisible();
@@ -179,7 +178,7 @@ test('the public support link and the old template bookmark allow previews only'
   await expect(page).toHaveURL(/#templates$/);
   for(const hash of ['#templates','#local/templates']){
     await page.goto('/'+hash);
-    await expect(page.getByRole('button',{name:/Standard Included/})).toBeVisible();
+    await expect(action(page,'Sign in to use this')).toBeVisible();
     await expect(page.locator('.bottom,.app-header,.bill-to')).toHaveCount(0);
     for(const width of [320,390,834,1440]){
       await page.setViewportSize({width,height:746});
@@ -265,9 +264,10 @@ test('installed Android previews all eight locked designs without a service or a
   });
   await arrive(page);
   await action(page,'Browse templates').click();
+  await action(page,'See all').click();
   const tiles=page.locator('.design-tile[data-locked=true]');
   await expect(tiles).toHaveCount(8);
-  await expect(tiles.locator('.premium-seal')).toHaveCount(8);
+  await expect(tiles.locator('.design-state')).toHaveText(Array.from({length:8},()=>'Premium locked'));
   await expect(tiles.first()).toContainText('Imperial Navy');
   await expect(tiles.last()).toContainText('Minimal Luxe');
   await tiles.first().click();
