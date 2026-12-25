@@ -50,7 +50,7 @@ struct MessageBar<Accessory: View>: View {
             Image(systemName: "paperplane.fill").font(.body.weight(.medium))
                 .padding(7)
                 .frame(minWidth: 34, minHeight: 34)
-                .background(inactive ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.tint), in: Circle())
+                .background(inactive ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(Look.accent), in: Circle())
                 .foregroundStyle(inactive ? Color.secondary : Color.black)
                 .scaleEffect(inactive && !reduceMotion ? 0.94 : 1)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: inactive)
