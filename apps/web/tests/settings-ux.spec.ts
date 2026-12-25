@@ -3,23 +3,27 @@ import {expect, test} from '@playwright/test';
 /* Regressions from the owner's settings and onboarding review (8 Dec 2026). */
 test.use({viewport: {width: 390, height: 844}});
 
-test('automation studio controls stay inside their cards on a phone', async ({page}) => {
+test('the controls of every automation step stay inside its sheet on a phone', async ({page}) => {
   await page.goto('/#settings/automation');
-  await expect(page.getByRole('combobox', {name: 'Step 1 before or after'})).toBeVisible();
-  for (const summary of await page.locator('.step-summary').all()) {
-    if (await summary.getAttribute('aria-expanded') !== 'true') await summary.click();
-    const escaping = await page.evaluate(() => [...document.querySelectorAll('.step-fields:not([hidden]) :is(select,input)')].filter(control => {
-    const card = control.closest('.step')!.getBoundingClientRect();
-    const box = control.getBoundingClientRect();
-    return box.right > card.right + 0.5 || box.left < card.left - 0.5;
-  }).map(control => control.getAttribute('aria-label')));
-    expect(escaping).toEqual([]);
+  const cards = page.locator('.map-step, [data-outcome=outstanding]');
+  await expect(cards).toHaveCount(4);
+  for (const card of await cards.all()) {
+    await card.click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByLabel('Before or after')).toBeVisible();
+    expect(await sheet.evaluate(el => [...el.querySelectorAll('select,input')].filter(control => {
+      const box = control.getBoundingClientRect(), frame = el.getBoundingClientRect();
+      return box.right > frame.right - 12 || box.left < frame.left + 12;
+    }).map(control => control.getAttribute('aria-label')))).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
   }
 });
 
 test('selects reserve space for their chevron so long values are never hidden under it', async ({page}) => {
   await page.goto('/#settings/automation');
-  const select = page.getByRole('combobox', {name: 'Step 1 condition 1'});
+  await page.getByRole('button', {name: /^Due today/}).click();
+  const select = page.getByRole('combobox', {name: 'Check 1', exact: true});
   const style = await select.evaluate(el => ({appearance: getComputedStyle(el).appearance, end: parseFloat(getComputedStyle(el).paddingInlineEnd),
     overflow: getComputedStyle(el).textOverflow, chevron: getComputedStyle(el).backgroundImage.includes('linear-gradient')}));
   expect(style).toEqual({appearance: 'none', end: 38, overflow: 'ellipsis', chevron: true});

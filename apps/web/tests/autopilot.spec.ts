@@ -52,15 +52,15 @@ test('overview figures come from the API, not the design mock-ups', async ({page
 test('automation studio previews the 3-days-before schedule and dry-runs safely', async ({page}) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto('/#settings/automation');
-  const preview = page.getByRole('region', {name: 'Schedule preview'}).or(page.locator('section[aria-labelledby="preview-title"]'));
-  await expect(preview.getByText('Send invoice')).toBeVisible();
+  const preview = page.locator('section[aria-labelledby="group-schedule"]');
+  await expect(preview.getByText('Courtesy reminder').first()).toBeVisible();
+  await preview.getByText('Advanced').click();
   await preview.getByLabel('Approval time (UTC)').fill('2027-01-01T09:00');
   await preview.getByLabel('Issue date').fill('2027-01-06');
   await preview.getByLabel('Due date').fill('2027-01-20');
-  await expect(preview.getByText('Send invoice')).toBeVisible();
-  await expect(preview).toContainText(/17 JanSend invoice3 days before dueSun 09:00/);
+  await expect(preview).toContainText(/17 JanCourtesy reminder3 days before dueSun 09:00/);
   await expect(preview).toContainText('2027-01-17 01:00 UTC');
-  const dryRun = page.locator('section[aria-labelledby="sim-title"]');
+  const dryRun = page.locator('section[aria-labelledby="group-test"]');
   await dryRun.getByRole('radio', {name: 'Paid', exact: true}).click();
   await expect(dryRun.getByText('Would send')).toHaveCount(0);
   await dryRun.getByRole('radio', {name: 'Unpaid', exact: true}).click();
@@ -68,9 +68,13 @@ test('automation studio previews the 3-days-before schedule and dry-runs safely'
   await preview.getByLabel('Approval time (UTC)').fill('2027-01-19T00:00');
   await expect(dryRun.getByText(/missed run/)).toHaveCount(1);
   await preview.getByLabel('Approval time (UTC)').fill('2027-01-01T09:00');
-  await page.getByLabel('Step 1 days').fill('5');
-  await expect(preview).toContainText(/15 JanSend invoice5 days before dueFri 09:00/);
-  await expect(page.getByRole('button', {name: 'Approve & enable'}).last()).toBeDisabled();
+  await page.getByRole('button', {name: /^3 days before/}).click();
+  await page.getByLabel('Days', {exact: true}).fill('5');
+  await page.getByRole('button', {name: 'Save changes'}).click();
+  await expect(preview).toContainText(/15 JanCourtesy reminder5 days before dueFri 09:00/);
+  // Nothing can be switched on from a preview, so no button pretends to.
+  await expect(page.getByRole('button', {name: /Approve|enable/i})).toHaveCount(0);
+  await expect(page.getByText('Preview only. Vayad doesn’t send reminders yet.')).toBeVisible();
   expect((await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
 });
 

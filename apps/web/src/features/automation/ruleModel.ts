@@ -75,22 +75,6 @@ export function describeCondition(condition: Condition):string {
 export const ANCHORS: readonly Anchor[] = ['due_date', 'issue_date', 'approval'];
 export const toAnchor = (v: string, fallback: Anchor): Anchor => ANCHORS.find(a => a === v) ?? fallback;
 export const toAction = (v: string, fallback: Action): Action => ACTIONS.find(a => a.value === v)?.value ?? fallback;
-export function presetFor(condition: Condition) {
-  const preset = PRESETS.find(p => canonical(p.condition) === canonical(condition));
-  if (!preset) throw new Error('Unsupported condition');
-  return preset.id;
-}
-
-export interface ClauseModel { key: number; preset: (typeof PRESETS)[number]['id']; then: Action }
-export interface StepModel { key: number; name: string; anchor: Anchor; offset: number; time: string; clauses: ClauseModel[]; otherwise: Action }
-
-
-export function conditionFor(id:string) {
-  const preset=PRESETS.find(p=>p.id===id);
-  if(!preset) throw new Error('Unsupported condition');
-  return preset;
-}
-
 // A short label can represent more than one check. Count the underlying
 // facts using the same shape as the rule submitted to the service.
 export function checkCount(condition:Condition):number {
@@ -105,36 +89,11 @@ export function remainingChecks(rule:RuleInput) {
     .reduce((count,c)=>count+checkCount(c.when),0);
 }
 
-// The server resolves time zone, weekday and quiet hour adjustments. Exact
-// duplicates can be explained immediately, beside the fields being edited.
-export function sameTimeAs(steps:StepModel[],index:number) {
-  const step=steps[index]!;
-  return steps.findIndex((other,i)=>index!==i && other.anchor===step.anchor &&
-    other.offset===step.offset && other.time===step.time);
-}
-
-export function nextReminderDay(steps:StepModel[]) {
-  const days=steps.filter(s=>s.anchor==='due_date').map(s=>s.offset);
-  const next=Math.max(0,...days)+7;
-  if(next<=120)return next;
-  // The last reminder is already near day 120. Find an unused week
-  // instead of clamping every new step to the same date.
-  let day=7;
-  while(days.includes(day))day+=7;
-  return day;
-}
-
-export function conditionLabel(id:string,currency:string) {
-  return id==='large'?'More than '+formatMinor(currency,LARGE_BALANCE)+' is due':conditionFor(id).label;
+export function conditionLabel({id,label}:(typeof PRESETS)[number],currency:string) {
+  return id==='large'?'More than '+formatMinor(currency,LARGE_BALANCE)+' is due':label;
 }
 
 export const labelFor = (value:Action) => ACTIONS.find(a=>a.value===value)!.label;
-
-export function dayLabel(step:StepModel) {
-  const count=Math.abs(step.offset);
-  const date=step.anchor==='approval'?'approval':step.anchor==='due_date'?'the due date':'the issue date';
-  return (count ? count+(count===1?' day ':' days ')+(step.offset<0?'before ':'after '):'On ')+date;
-}
 
 /** When a step runs, in the short words the map uses. */
 export function whenLabel({anchor,offset_days:days}:Step['schedule']) {
@@ -159,4 +118,11 @@ export function branchLabel(branch:string) {
   if(branch==='else')return 'No match';
   const match=/^else-if-([1-5])$/.exec(branch);
   return match?'Condition '+(Number(match[1])+1):'Result';
+}
+
+/** The whole moment in one sentence: "Runs 7 days after the due date at 09:00, Asia/Manila time." */
+export function runsLabel(schedule:Step['schedule'],timezone:string) {
+  const day=dateLabel(schedule);
+  const full=schedule.anchor==='due_date' && schedule.offset_days?day+' the due date':day;
+  return 'Runs '+full.replace(/^On/,'on')+' at '+schedule.local_time+', '+timezone+' time.';
 }

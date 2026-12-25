@@ -76,7 +76,7 @@ test.describe('chosen', () => {
   test('tabs slide, also when they wrap onto two rows', async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/#automation');
-    const kinds = page.getByRole('radiogroup', {name: 'Workflow type'});
+    const kinds = page.getByRole('radiogroup', {name: 'Test scenario'});
     await slides(page, kinds, kinds.getByRole('radio').last());
     await page.goto('/#clients');
     await page.locator('main .row').first().click();
@@ -104,7 +104,7 @@ test.describe('chosen', () => {
   test('the pill is right in right-to-left layouts', async ({page}) => {
     await page.goto('/#automation');
     await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
-    const kinds = page.getByRole('radiogroup', {name: 'Workflow type'});
+    const kinds = page.getByRole('radiogroup', {name: 'Test scenario'});
     await slides(page, kinds, kinds.getByRole('radio').last());
   });
 
@@ -119,7 +119,7 @@ test.describe('chosen', () => {
   test('with reduced motion nothing slides and the choice still shows', async ({page}) => {
     await page.emulateMedia({reducedMotion: 'reduce'});
     await page.goto('/#automation');
-    const kinds = page.getByRole('radiogroup', {name: 'Workflow type'}), next = kinds.getByRole('radio').last();
+    const kinds = page.getByRole('radiogroup', {name: 'Test scenario'}), next = kinds.getByRole('radio').last();
     await next.click();
     expect(await state(kinds, next)).toMatchObject({seen: 0, moving: false});
     await expect(kinds).not.toHaveAttribute('data-gliding');
@@ -129,7 +129,7 @@ test.describe('chosen', () => {
   test('high contrast outlines the choice instead', async ({page}) => {
     await page.emulateMedia({forcedColors: 'active'});
     await page.goto('/#automation');
-    const kinds = page.getByRole('radiogroup', {name: 'Workflow type'}), next = kinds.getByRole('radio').last();
+    const kinds = page.getByRole('radiogroup', {name: 'Test scenario'}), next = kinds.getByRole('radio').last();
     await next.click();
     await expect(next).toHaveCSS('outline-style', 'solid');
     await expect(layer(kinds)).toBeHidden();

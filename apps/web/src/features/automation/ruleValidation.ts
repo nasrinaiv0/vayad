@@ -59,9 +59,6 @@ function isDefinition(v:unknown):v is RuleInput {
       s.clauses.every(c=>isObject(c) && action(c.then) && valid(c.when)))));
 }
 
-export const isCustomRule = (v:unknown):v is RuleInput =>
-  isDefinition(v) && v.steps.every(s=>s.profile_checkpoint==null);
-
 // The same shape the service asks of every Group Collection. How many steps there are, and when, is
 // up to the owner. The client's page needs one check on day 7 and one on day 30.
 export const isCollectionRule = (v:unknown):v is RuleInput =>

@@ -34,3 +34,9 @@ export function starterOf(rule: RuleInput, starters: readonly Starter[]): Starte
     s.clauses ?? [], s.otherwise, s.channel ?? 'email']), value.policy?.max_sends]);
   return starters.find(starter => shape(starter.rule) === shape(rule));
 }
+
+/** The steps of a ready-made flow. The owner's own name, time zone and other choices stay as they are. */
+export function withStarter(rule: RuleInput, {rule: ready}: Starter, starters: readonly Starter[]): RuleInput {
+  const own = !starters.some(starter => starter.rule.name === rule.name);
+  return {...rule, name: own ? rule.name : ready.name, steps: ready.steps, policy: {...rule.policy!, max_sends: ready.policy?.max_sends ?? 5}};
+}
