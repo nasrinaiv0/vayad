@@ -873,7 +873,8 @@ test('alternate scenarios leave the common choices reachable by keyboard',async(
   const alternate=page.getByLabel('Other situations').first();
   await alternate.selectOption('disputed');
   const choices=page.getByRole('radiogroup',{name:'Test scenario'}).first();
-  await expect(choices.locator('[aria-checked=true],.segmented-thumb')).toHaveCount(0);
+  await expect(choices.locator('[aria-checked=true]')).toHaveCount(0);
+  await expect(choices.locator('.glide')).toHaveCSS('opacity','0');
   await alternate.focus();
   await page.keyboard.press('Shift+Tab');
   await expect(choices.getByRole('radio',{name:'Unpaid',exact:true})).toBeFocused();

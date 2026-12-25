@@ -1,0 +1,15 @@
+/* The gliding pill. Only clip-path and opacity move; see lib/glide.ts. */
+:where(:has(> .glide)) { position: relative; isolation: isolate; }
+/* On a capsule of icons: a light tint, firmer under a press. */
+:has(> .glide) { --glide-soft: color-mix(in srgb, var(--text) 7%, transparent); }
+:has(> .glide):has(> button:active) { --glide-soft: color-mix(in srgb, var(--text) 13%, transparent); }
+.glide { position: absolute; z-index: -1; inset: 0; pointer-events: none; opacity: 0; background: var(--glide); }
+.glide[data-to='pointed'] { transition: clip-path var(--dur-slow) var(--ease-spring), opacity var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.glide[data-to='chosen'] { transition: clip-path var(--dur-slow) var(--ease-spring); }
+.glide[data-on], [data-gliding] > .glide { opacity: 1; }
+/* The pill carries the colour while it moves; the chosen button takes it back on landing, without a fade. */
+[data-gliding] > button:is([aria-checked='true'], [aria-pressed='true'], [aria-current]) { background-color: transparent !important; box-shadow: none !important; }
+@media (forced-colors: active) {
+  .glide { display: none; }
+  :has(> .glide[data-to='chosen']) > button:is([aria-checked='true'], [aria-pressed='true'], [aria-current]) { outline: 2px solid Highlight !important; outline-offset: -2px; } /* also after a click, which hides focus outlines */
+}

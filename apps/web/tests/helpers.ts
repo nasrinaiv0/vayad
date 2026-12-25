@@ -1,4 +1,4 @@
-import {expect, type Page} from '@playwright/test';
+import {expect, type Locator, type Page} from '@playwright/test';
 
 /** Opens a line editor dialog and fills the given fields, then closes it. */
 export async function editLine(page: Page, n: number, values: {description?: string; quantity?: string; unit_price?: string}) {
@@ -54,4 +54,44 @@ export async function answerSender(page: Page, name = 'River Lane') {
   await ask.getByLabel('Business name or your name').fill(name);
   await ask.getByRole('button', {name: 'Continue'}).click();
   await expect(ask).toBeHidden();
+}
+
+/** The pill that slides between the buttons of a group (components/ui/Glide.tsx). */
+export const slow = (page: Page, time = '6s') => page.evaluate(value => document.documentElement.style.setProperty('--dur-slow', value), time);
+export const layer = (group: Locator) => group.locator(':scope > .glide');
+
+/** What the pill shows right now, and how far its middle is from the button's. */
+export async function state(group: Locator, button: Locator) {
+  return group.evaluate((element, target) => {
+    const glide = element.querySelector(':scope > .glide');
+    if (!glide || !target) throw new Error('No pill to look at');
+    const style = getComputedStyle(glide), box = glide.getBoundingClientRect(), at = target.getBoundingClientRect();
+    // inset(top right bottom left round radius), with CSS's own shorthand
+    const sides = style.clipPath.replace(/ round.*/, '').match(/-?[\d.]+(?=px)/g)?.map(Number) ?? [];
+    const top = sides[0] ?? 0, right = sides[1] ?? top, bottom = sides[2] ?? top, left = sides[3] ?? right;
+    const across = [box.left + left, box.right - right] as const, down = [box.top + top, box.bottom - bottom] as const;
+    return {
+      seen: Number(style.opacity), fill: style.backgroundColor,
+      moving: glide.getAnimations().some(animation => animation instanceof CSSTransition && animation.transitionProperty === 'clip-path'),
+      off: Math.round(Math.max(Math.abs(across[0] + across[1] - at.left - at.right), Math.abs(down[0] + down[1] - at.top - at.bottom)) / 2),
+      spare: Math.min(across[0] - at.left, at.right - across[1], down[0] - at.top, at.bottom - down[1]),
+    };
+  }, await button.elementHandle());
+}
+
+/** Presses `next` and checks the slide, then that the button takes over the pill's colour when it lands. */
+export async function slides(page: Page, group: Locator, next: Locator) {
+  await expect(layer(group)).toHaveCSS('opacity', '0');
+  await slow(page);
+  await next.click();
+  const flight = await state(group, next);
+  expect(flight).toMatchObject({seen: 1, moving: true});
+  expect(flight.off).toBeGreaterThan(8);
+  await expect(next).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await layer(group).evaluate(element => element.getAnimations().forEach(animation => animation.finish()));
+  await expect(layer(group)).toHaveCSS('opacity', '0');
+  const landed = await state(group, next);
+  expect(landed.off).toBe(0);
+  await expect(next).toHaveCSS('background-color', landed.fill);
+  await slow(page, '280ms');
 }

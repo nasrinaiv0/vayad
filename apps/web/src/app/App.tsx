@@ -63,6 +63,12 @@ function subscribeOnline(onChange: () => void) {
   return () => { window.removeEventListener('online', onChange); window.removeEventListener('offline', onChange); };
 }
 
+/** A new key opens a new page. The three policies are tabs of one page, so moving between them keeps it. */
+function viewKey(route: Route): string {
+  if (route.view !== 'settings') return route.view + ('id' in route ? route.id : '');
+  const section = route.section ?? '';
+  return 'settings' + (['terms-of-service', 'privacy-policy', 'retention'].includes(section) ? 'policies' : section);
+}
 function focusContent() {
   requestAnimationFrame(() => {
     const main = document.getElementById('content');
@@ -313,7 +319,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
             <Automation owner={demoActive ? null : user?.id ?? null} onOpen={open}/>
           </Suspense></LoadBoundary></div>
         </Activity>}
-      {(route.view !== 'automation' || !paid) && <div className="view" key={route.view + ('id' in route ? route.id : '') + (route.view === 'settings' ? route.section ?? '' : '')}><LoadBoundary area={route.view} kind="view"><Suspense fallback={<RouteSkeleton/>}>{view}</Suspense></LoadBoundary></div>}
+      {(route.view !== 'automation' || !paid) && <div className="view" key={viewKey(route)}><LoadBoundary area={route.view} kind="view"><Suspense fallback={<RouteSkeleton/>}>{view}</Suspense></LoadBoundary></div>}
     </main>
     {/* Kept mounted while hidden so text typed in the composer survives a visit to Settings. */}
     <div className="bottom" ref={setBottomBar} hidden={fullScreen} inert={fullScreen}>

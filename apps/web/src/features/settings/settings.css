@@ -112,15 +112,14 @@
 }
 .settings-block .choice-head .choice-title { font-size: .9375rem; }
 
-.theme-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.theme-cards { --glide: var(--selected-surface); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .theme-card {
   display: grid; gap: var(--space-2); justify-items: stretch; padding: 6px 6px 8px; min-height: var(--control);
-  border: 0; border-radius: var(--radius-md); background: var(--surface); color: var(--text-2);
-  transition: background-color var(--dur) var(--ease-out), transform var(--dur) var(--ease-out);
+  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-2);
 }
 .theme-card:hover { background: var(--surface-2); }
 .theme-card:active { transform: scale(.98); }
-.theme-card.selected { color: var(--text); background: var(--selected-surface); }
+.theme-card.selected { color: var(--text); background: var(--glide); }
 .theme-art { display: grid; place-items: center; block-size: 44px; border-radius: var(--radius-sm); border: 0; }
 .theme-art-light { background: #f6f6f4; color: #1a1a1a; }
 .theme-art-dark { background: #161616; color: #f2f2f2; }

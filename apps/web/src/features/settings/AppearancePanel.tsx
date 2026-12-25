@@ -1,5 +1,6 @@
 import {WeatherSetting} from '../weather/Weather';
 import {Monitor, Moon, Sun, Check, RotateCcw} from 'lucide-react';
+import {Glide} from '../../components/ui/Glide';
 import {Icon, moveRadio, Toggle, type IconType} from '../../components/ui/primitives';
 import {formatDate, formatMinor} from '../../lib/format';
 import {PREFERENCE_DEFAULTS, usePreferences, type Corners, type Density, type DisplayFont, type TextSize, type Theme, type Preferences} from '../../lib/preferences';
@@ -32,6 +33,7 @@ function ThemeCards() {
       <span className={'theme-art theme-art-' + theme.value} aria-hidden="true"><Icon as={theme.icon} size={20}/></span>
       <span className="theme-card-label">{theme.label}{prefs.theme === theme.value && <Icon as={Check} size={14}/>}</span>
     </button>)}
+    <Glide to="chosen"/>
   </div>;
 }
 

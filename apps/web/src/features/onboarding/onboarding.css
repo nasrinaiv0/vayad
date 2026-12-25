@@ -81,16 +81,15 @@
 .ob-continue:active:not(:disabled) { transform: scale(.97); }
 
 /* Use step: two selectable cards. */
-.use-choices { display: grid; gap: var(--space-3); }
+.use-choices { --glide: var(--selected-surface); display: grid; padding: 4px; border-radius: calc(var(--radius-lg) + 4px); background: var(--surface); }
 @media (min-width: 600px) { .use-choices { grid-template-columns: 1fr 1fr; } }
 .use-choice {
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3); padding: var(--space-4);
-  text-align: start; border: 0; border-radius: var(--radius-lg); background: var(--surface); color: var(--text); cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur) var(--ease-out);
+  text-align: start; border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--text); cursor: pointer;
 }
 .use-choice:hover { background: var(--surface-2); }
 .use-choice:active { transform: scale(.98); }
-.use-choice[aria-checked='true'] { background: var(--selected-surface); }
+.use-choice[aria-checked='true'] { background: var(--glide); }
 .use-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: var(--surface-2); color: var(--accent-text); }
 .use-text { display: grid; gap: 2px; padding-inline-end: 16px; overflow-wrap: anywhere; }
 .use-text strong { font-size: 1.0625rem; }
@@ -293,7 +292,13 @@
 .device-setup { grid-template-rows:auto minmax(100px,1fr) minmax(0, max-content) auto; }
 .device-setup .fox-chase { align-self:center; height:min(88%,29dvh); max-height:250px; width:min(100%,480px); }
 .device-setup .ob-stage { max-width:440px; padding-bottom:20px; }
-.terms-pick { display:grid; gap:8px; grid-template-columns:1fr 1fr; }
+.terms-pick { --glide:var(--accent); display:grid; grid-template-columns:1fr 1fr; padding:4px; border-radius:var(--radius-lg); background:var(--surface-2); }
+.terms-pick button {
+  min-height:48px; padding:0 12px; border:0; border-radius:calc(var(--radius-lg) - 4px); background:transparent; color:var(--text);
+  font-size:var(--action-size); font-weight:var(--weight-action); font-variant-numeric:tabular-nums;
+}
+.terms-pick button:active { transform:scale(.98); }
+.terms-pick button[aria-pressed=true] { background:var(--glide); color:var(--on-accent); }
 @media (max-height:540px) {
   .device-setup {grid-template-rows:auto 0 minmax(0,1fr) auto;}
   .device-setup .fox-chase { display:none; }

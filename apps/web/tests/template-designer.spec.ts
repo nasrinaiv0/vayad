@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {AxeBuilder} from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
-import {completeEmailSignIn, noHorizontalOverflow} from './helpers';
+import {completeEmailSignIn, noHorizontalOverflow, slides} from './helpers';
 
 const uid = '11111111-1111-4111-8111-111111111111';
 const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: uid, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
@@ -80,7 +80,7 @@ test('Design opens a chat where a described template and its background become t
   expect(JSON.stringify([sent.briefs, sent.backgrounds])).not.toMatch(/Altavera|altavera|555|Private Bank/);
 
   // A background belongs to one template.
-  await options(page).nth(1).click();
+  await slides(page, aries(page).getByRole('group', {name: 'Designs', exact: true}), options(page).nth(1));
   await expect(picture).toHaveCount(0);
   await options(page).nth(0).click();
   await expect(picture).toBeVisible();
