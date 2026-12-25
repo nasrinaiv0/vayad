@@ -83,11 +83,12 @@
     & .plan-cancelled { animation: plan-appear 300ms ease calc(var(--cancel-at) + .46s) backwards; }
   }
 }
+/* Two movements of one part use different properties, so both can run on the graphics chip at the same time. */
 @keyframes plan-down { from { transform: scaleY(0); } }
 @keyframes plan-open { from { opacity: 0; scale: .3; } to { opacity: 1; scale: 1; } }
-@keyframes plan-press { 40% { scale: .84; } }
+@keyframes plan-press { 40% { transform: scale(.84); } }
 @keyframes plan-tap { from { opacity: .5; scale: .7; } to { opacity: 0; scale: 1.7; } }
-@keyframes plan-glide { from { transform: translateY(calc((var(--from) - var(--to)) * 1em)); } }
+@keyframes plan-glide { from { translate: 0 calc((var(--from) - var(--to)) * 1em); } }
 @keyframes plan-close { to { opacity: 0; scale: .7; } }
 @keyframes plan-slide { from { opacity: 0; transform: translateX(-1.6em); } }
 @keyframes plan-run {
@@ -95,9 +96,9 @@
   2% { opacity: 1; }
   100% { opacity: 1; transform: translateY(calc((.15 - var(--r) - var(--light)) * 1em)); }
 }
-@keyframes plan-sink { to { opacity: 1; transform: none; } }
+@keyframes plan-sink { to { translate: 0 calc((var(--r) + var(--light) - .15) * 1em); } }
 @keyframes plan-fill { from { clip-path: circle(0% at 50% 0%); } to { clip-path: circle(102% at 50% 0%); } }
-@keyframes plan-land { 22% { scale: .95; } 62% { scale: 1.1; } }
+@keyframes plan-land { 22% { transform: scale(.95); } 62% { transform: scale(1.1); } }
 @keyframes plan-settle { from { opacity: 0; transform: scale(.3) rotate(-24deg); } }
 @keyframes plan-bright { from { opacity: .5; } }
 @keyframes plan-done { from { opacity: .9; scale: 1; } to { opacity: 0; scale: 2; } }

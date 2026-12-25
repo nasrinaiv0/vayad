@@ -189,7 +189,7 @@
 @keyframes props-down { to { opacity: 0; transform: translateY(6em) scale(.94); } }
 @keyframes props-aside { to { opacity: 0; transform: translateX(6em); } }
 @keyframes fox-enter { from { opacity: 0; transform: translateY(9em) scale(.86); } }
-@keyframes fox-breathe { 50% { transform: rotate(-1.6deg) translateY(-.35em); } }
+@keyframes fox-breathe { 50% { rotate: -1.6deg; translate: 0 -.35em; } }
 @keyframes plane-enter {
   0% { opacity: 0; transform: translate(-22em, 26em) rotate(-18deg) scale(.34); }
   18% { opacity: 1; }
