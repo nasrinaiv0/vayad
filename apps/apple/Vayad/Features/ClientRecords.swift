@@ -156,12 +156,7 @@ private struct EventRow: View {
     }
 }
 
-extension ClientProfile.Estimate {
-    /// Something is left to pay, so a payment can be recorded.
-    var isOpen: Bool { [.due, .partly_paid, .overdue].contains(state) }
-}
-
-private extension ClientProfile.Estimate.State {
+extension ClientProfile.Estimate.State {
     var label: LocalizedStringKey {
         switch self {
         case .due: "Due"

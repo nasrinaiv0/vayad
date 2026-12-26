@@ -25,6 +25,10 @@ final class MessageDesk {
                 && $0.currency == estimate.currency && $0.balance == estimate.balance
         }
     }
+    /// The list of invoices knows the first copy too.
+    func plan(for invoice: ListedInvoice, of client: UUID) -> MessagePlan? {
+        open.first { $0.estimate_id == invoice.root_id } ?? plan(for: invoice.estimate, of: client)
+    }
     func plan(_ id: UUID) -> MessagePlan? { plans.first { $0.id == id } }
 
     func load(_ service: AccountService, _ grant: AccountService.Grant) async {

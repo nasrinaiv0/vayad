@@ -4,7 +4,7 @@ import LocalAuthentication
 import XCTest
 @testable import Vayad
 
-/// The invoice pages with made-up drafts. The answers come from this file, so nothing is requested.
+/// The invoice pages with made-up invoices. The answers come from this file, so nothing is requested.
 @MainActor final class InvoiceScreensTests: XCTestCase {
     /// Holds a sign-in for this test only.
     private final class Pocket: SessionVault, @unchecked Sendable {
@@ -37,19 +37,25 @@ import XCTest
                  "lines":[{"gross":"36000.00","discount":"0.00","net":"36000.00","tax":"4320.00","total":"40320.00"},
                           {"gross":"12000.00","discount":"0.00","net":"12000.00","tax":"1440.00","total":"13440.00"}]}
                 """#)
-        case "/rest/v1/invoice_draft_snapshots":
-            if query.hasPrefix("select=previous_draft_id") { return .init(body: "[]") }
-            if query.hasPrefix("select=draft_id&") { return .init(body: "[" + ids.dropLast().map { "{\"draft_id\":\"\($0)\"}" }.joined(separator: ",") + "]") }
-            return .init(body: """
-                [{"draft_id":"\(ids[0])","client":"Dirk","number":"INV-0042","total":"53760.00","due":"2027-01-24"},
-                 {"draft_id":"\(ids[1])","client":"River Lane Studio","number":"INV-0041","total":"6000.00","due":"2027-01-08"},
-                 {"draft_id":"\(ids[2])","client":"Harbor Café","number":null,"total":"18500.00","due":"2027-01-02"}]
-                """)
-        case "/rest/v1/invoice_drafts":
-            let rows = zip(ids, ["25", "22", "19", "02"]).map { id, day in
-                "{\"id\":\"\(id)\",\"currency\":\"PHP\",\"created_at\":\"2026-12-\(day)T08:00:00Z\",\"items\":[{\"quantity\":\"1\",\"unit_price\":\"5.00\"}],\"archive\":null}"
+        case "/api/v1/personal/invoices":
+            if query.contains("state=paid") { return .init(body: #"{"invoices":[],"next":null}"#) }
+            // The days follow today, so the pictures say the same words every day.
+            func row(_ place: Int, _ client: String, _ number: String, _ total: String, left: String, in days: Int, _ state: String) -> String {
+                let due = Dates.adding(days, to: Dates.today())
+                return """
+                    {"id":"\(ids[place])","root_id":"\(ids[place])","number":\(number),"client_id":"\(ids[place])","client_name":"\(client)",
+                     "issue_date":"\(Dates.adding(-30, to: due))","due_date":"\(due)","currency":"PHP","total":"\(total)","balance":"\(left)","state":"\(state)",
+                     "saved_at":"2026-12-25T08:00:00Z"}
+                    """
             }
-            return .init(body: "[" + rows.joined(separator: ",") + "]")
+            return .init(body: #"{"next":null,"invoices":["# + [
+                row(0, "Dirk", "\"INV-0104\"", "53760.00", left: "53760.00", in: 30, "due"),
+                row(1, "River Lane Studio", "\"INV-0103\"", "6000.00", left: "2000.00", in: 1, "partly_paid"),
+                row(2, "Harbor Café", "\"INV-0102\"", "18500.00", left: "18500.00", in: -3, "overdue"),
+                row(3, "Luna Studio", "null", "9000.00", left: "0.00", in: -12, "paid"),
+            ].joined(separator: ",") + "]}")
+        case "/rest/v1/invoice_drafts":
+            return .init(body: "[{\"id\":\"\(ids[3])\",\"currency\":\"PHP\",\"created_at\":\"2026-08-02T08:00:00Z\",\"items\":[{\"quantity\":\"1\",\"unit_price\":\"5.00\"}],\"archive\":null}]")
         case "/api/v1/templates/VAY-001/draft.pdf": return .init(body: paper, type: "application/pdf")
         default: return .init(status: 404, body: "{}")
         }
@@ -101,7 +107,7 @@ import XCTest
                        DraftLine(description: "Care plan, 3 months", quantity: "3", unit: "month", unitPrice: "4000.00", taxPercent: "12")]
     }
 
-    func testTheListOfDrafts() async throws {
+    func testTheListOfInvoices() async throws {
         let paid = try await account(paid: true)
         let draft = try XCTUnwrap(paid.draft)
         defer { paid.logout() }
@@ -109,12 +115,16 @@ import XCTest
         try await picture("list", list())
         fill(draft)
         try await picture("list-dark", dark: true, list())
+        try await picture("list-large", list().dynamicTypeSize(.accessibility2))
 
         let free = try await account(paid: false)
         let own = try XCTUnwrap(free.draft)
         defer { free.logout() }
+        func device() -> some View { NavigationStack { InvoicesView {} }.environment(free).environment(own) }
+        try await picture("list-free-new", device())
         fill(own)
-        try await picture("list-free", NavigationStack { InvoicesView {} }.environment(free).environment(own))
+        try await picture("list-free", device())
+        try await picture("list-free-dark", dark: true, device())
     }
 
     func testTheEditorAndItsPages() async throws {
