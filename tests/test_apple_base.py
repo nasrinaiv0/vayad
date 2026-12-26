@@ -42,7 +42,8 @@ class AppleBaseTests(unittest.TestCase):
             "InvoiceNumber.swift": "What the service answers. It is only compared.",
         }
         inside = r'(?:[^"\\]|\\\((?:[^()"]|\([^()]*\))*\)|\\[^(])*'
-        sentence = re.compile(rf'(?<!localized: )"([A-Z]{inside} {inside}[.?!…])"')
+        # The words after a status are the service's own. They are only compared.
+        sentence = re.compile(rf'(?<!localized: )(?<!\.server\(\d\d\d, )"([A-Z]{inside} {inside}[.?!…])"')
         plain = re.compile(r"^( *)(?:[a-z@].*)?(?:var \w+: String\??|func .*-> String\??) \{(?:.*\}$|\n(?:.*\n)*?\1\})", re.MULTILINE)
         found = []
         for source in sorted(path for part in ("Vayad", "Shared", "VayadWidgets") for path in (APPLE / part).rglob("*.swift") if path.name not in kept):
