@@ -157,7 +157,8 @@
 .occurrences li > .timeline-body { flex:1 1 4.5rem; }
 .occurrences li > :is(.badge, .occurrence-time) { margin-inline-start:auto; }
 .occurrences li:not(:last-child)::before { left:auto; inset-inline-start:calc(var(--leaf) / 2 - .25px); top:calc(var(--leaf) + 10px); bottom:-6px; }
-.date-leaf { display:grid; flex:none; justify-items:center; align-content:center; width:var(--leaf); height:calc(var(--leaf) + 2px); border-radius:13px; background:var(--surface-2); line-height:1.1; }
+/* Over the line that joins the days, which begins higher up when the words take three lines. */
+.date-leaf { position:relative; display:grid; flex:none; justify-items:center; align-content:center; width:var(--leaf); height:calc(var(--leaf) + 2px); border-radius:13px; background:var(--surface-2); line-height:1.1; }
 .date-leaf b { font-size:1.08rem; font-weight:var(--weight-display); font-variant-numeric:tabular-nums; }
 .date-leaf small { font-size:var(--caption-size); font-weight:600; color:var(--text-2); }
 /* The next one to go out carries the accent; the rest stay quiet. */
