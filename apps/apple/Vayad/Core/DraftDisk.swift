@@ -72,6 +72,9 @@ struct DraftDisk: Sendable {
     }
     func write(_ plan: SavedPlan, owner: UUID) throws { try put(plan, in: planFile(owner)) }
 
+    /// There is a file, also while nobody has opened the account yet.
+    var holdsSomething: Bool { (try? FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty) == false }
+
     /// One person is signed in at a time. Whatever someone else left behind goes.
     func eraseAll(except owner: UUID? = nil) {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []

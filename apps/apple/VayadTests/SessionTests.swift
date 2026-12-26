@@ -141,6 +141,26 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         XCTAssertNil(account.draft)
     }
 
+    /// The buttons on the locked page sign out, and that clears this device. Nobody can tell yet what the file holds.
+    func testALockedAccountSaysThatSomethingWouldBeLost() async throws {
+        DraftDisk.standard.eraseAll()
+        ChatDisk.standard.eraseAll()
+        keep()
+        let fresh = grant("fresh", refresh: "second")
+        XCTAssertTrue(try account(renew: { _ in fresh }).deviceOnly.isEmpty, "Nothing is here, so nobody has to be asked")
+        try DraftDisk.standard.write(DeviceDraft(name: "Dirk Studio"), owner: person)
+        let account = try account(renew: { _ in fresh })
+        XCTAssertNil(account.draft)
+        XCTAssertTrue(account.deviceOnly.isLocked)
+        await account.resume()
+        XCTAssertFalse(account.deviceOnly.isLocked)
+        XCTAssertEqual(account.deviceOnly.lines, [], "Premium keeps the name in the account")
+        account.draft?.clientName = "River Lane"
+        XCTAssertEqual(account.deviceOnly.lines, ["Your open invoice"])
+        account.signOut()
+        XCTAssertTrue(account.deviceOnly.isEmpty)
+    }
+
     func testItRenewsByItselfWhileOpen() async throws {
         keep()
         let short = grant("short", lasts: 2), later = grant("later", refresh: "third")

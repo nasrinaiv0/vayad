@@ -20,7 +20,7 @@ struct UnlockView: View {
                 Button { open() } label: { Text(account.busy ? "Opening…" : "Open Vayad").frame(maxWidth: .infinity) }
                     .buttonStyle(.vayadPrimary).disabled(account.busy)
                 if !account.message.isEmpty { SettingsAnswerLine(answer: SettingsAnswer(words: account.message, isProblem: true)) }
-                Button("Sign in another way") { account.signOut() }
+                LeaveButton("Sign in another way")
                     .buttonStyle(.plain).vayadFont(.callout, .semibold).foregroundStyle(Look.link).frame(minHeight: Look.control).disabled(account.busy)
             }
             .multilineTextAlignment(.center).padding(24)

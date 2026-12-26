@@ -69,6 +69,9 @@ final class SettingsCatalogTests: XCTestCase {
         XCTAssertTrue(paid.warning.hasSuffix("Everything saved to your account stays."))
         XCTAssertTrue(DeviceOnlyRecords(clients: 3).warning.contains("• 3 clients"))
         XCTAssertFalse(DeviceOnlyRecords().warning.contains("can’t get them back"))
+        XCTAssertTrue(DeviceOnlyRecords().isEmpty)
+        XCTAssertFalse(DeviceOnlyRecords(isLocked: true).isEmpty)
+        XCTAssertTrue(DeviceOnlyRecords(isLocked: true).warning.hasSuffix("Open your account first to keep it."))
     }
 
     func testAReportCarriesFactsAboutTheDeviceOnly() throws {

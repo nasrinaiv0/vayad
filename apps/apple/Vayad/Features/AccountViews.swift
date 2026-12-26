@@ -162,28 +162,45 @@ private struct ProfileNameGroup: View {
 
 extension View {
     /// The one question before an account leaves this device. It names what would be lost.
-    func logOutQuestion(isPresented: Binding<Bool>) -> some View { modifier(LogOutQuestion(isPresented: isPresented)) }
+    func logOutQuestion(isPresented: Binding<Bool>, leave: (() -> Void)? = nil) -> some View {
+        modifier(LogOutQuestion(isPresented: isPresented, leave: leave))
+    }
+}
+
+/// Leaves an account that is locked or half open. The question comes only when this device holds work that would go too.
+struct LeaveButton: View {
+    let title: LocalizedStringKey
+    /// Nil signs out.
+    var leave: (() -> Void)?
+    @Environment(NativeAccount.self) private var account
+    @State private var isAsking = false
+
+    init(_ title: LocalizedStringKey, leave: (() -> Void)? = nil) {
+        self.title = title
+        self.leave = leave
+    }
+
+    var body: some View {
+        Button(title) {
+            if !account.deviceOnly.isEmpty { isAsking = true } else if let leave { leave() } else { account.signOut() }
+        }
+        .logOutQuestion(isPresented: $isAsking, leave: leave)
+    }
 }
 
 private struct LogOutQuestion: ViewModifier {
     @Binding var isPresented: Bool
+    let leave: (() -> Void)?
     @Environment(NativeAccount.self) private var account
 
     func body(content: Content) -> some View {
         content.alert("Log out and clear device data?", isPresented: $isPresented) {
             Button("Cancel", role: .cancel) {}
-            if records.openDraft { Button("Open the invoice first") { AppRouter.shared.open(.openInvoice) } }
-            Button("Log out and clear", role: .destructive) { account.signOut() }
+            // A locked account has no editor to open.
+            if account.grant != nil, account.deviceOnly.openDraft { Button("Open the invoice first") { AppRouter.shared.open(.openInvoice) } }
+            Button("Log out and clear", role: .destructive) { if let leave { leave() } else { account.signOut() } }
         } message: {
-            Text(verbatim: records.warning)
+            Text(verbatim: account.deviceOnly.warning)
         }
-    }
-
-    private var records: DeviceOnlyRecords {
-        let draft = account.draft
-        return DeviceOnlyRecords(
-            openDraft: draft?.isSafeToReplace == false, clients: account.contacts.count,
-            nameOrLogo: draft.map { $0.logo != nil || !$0.senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? false,
-            lastNumber: draft?.lastNumber ?? "", chats: draft?.chats.history.isEmpty == false, premium: account.premium)
     }
 }
