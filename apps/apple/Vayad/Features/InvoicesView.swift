@@ -169,8 +169,7 @@ private struct UndoMove: View {
     var body: some View {
         Group {
             if let moved = book.moved {
-                NoteBar(text: moved.toArchive ? String(localized: "Invoice archived. Its schedules stay unchanged.") : String(localized: "Invoice restored."),
-                        icon: moved.toArchive ? .archive : .unarchive, undo: undo) { book.forgetMove() }
+                NoteBar(text: moved.words, icon: moved.toArchive ? .archive : .unarchive, undo: undo) { book.forgetMove() }
                     .id(moved)
                     .padding(.horizontal, 16).padding(.bottom, 8)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))

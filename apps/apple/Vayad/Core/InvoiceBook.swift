@@ -121,6 +121,10 @@ final class InvoiceBook {
     struct Moved: Hashable {
         let invoice: ListedInvoice
         let toArchive: Bool
+
+        var words: String {
+            toArchive ? String(localized: "Invoice archived. Any planned reminders stop, and a repeating schedule goes on.") : String(localized: "Invoice restored.")
+        }
     }
     private struct Read {
         var rows: [ListedInvoice]

@@ -103,7 +103,7 @@ final class InvoiceBookTests: XCTestCase {
         await book.load(service, grant)
         await book.move(try XCTUnwrap(book.rows.first), service, grant)
         XCTAssertTrue(book.rows.isEmpty)
-        XCTAssertEqual(book.moved?.toArchive, true)
+        XCTAssertEqual(book.moved?.words, "Invoice archived. Any planned reminders stop, and a repeating schedule goes on.")
         await book.undo(service, grant)
         XCTAssertEqual(book.rows.map(\.id), [id])
         XCTAssertNil(book.moved)
