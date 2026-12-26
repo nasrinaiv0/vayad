@@ -49,6 +49,14 @@ class AppleWorkTests(unittest.TestCase):
             self.assertIn(f'Text("{words[1] or words[2]}")', swift)
         self.assertIn("InvoiceSchedule(desk: desk", (FEATURES / "EditorView.swift").read_text())
 
+    def test_templates_offer_a_design_of_your_own(self):
+        web = (ROOT / "apps/web/src/features/templates/DesignGallery.tsx").read_text()
+        swift = (FEATURES / "TemplatesView.swift").read_text()
+        title, words, picture = re.search(r"<strong>([^<]+)</strong> <span>([^{]+)\{.*? \? '([^']+)' : ''\}\.</span>", web).groups()
+        for text in [title, f"{words}.", f"{words}{picture}."]:
+            self.assertIn(f'"{text}"', swift)
+        self.assertIn("onDesign: designs)", (ROOT / "apps/apple/Vayad/RootView.swift").read_text())
+
     def test_only_one_place_puts_another_invoice_over_the_open_one(self):
         # It saves the open invoice first, or asks. Setup looks whether anything is open, and Data settings deletes it.
         calls = re.compile(r"draft\.(reset|startBlank|fill|duplicate)\(")

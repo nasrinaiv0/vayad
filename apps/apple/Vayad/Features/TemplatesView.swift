@@ -4,15 +4,17 @@ import SwiftUI
 /// decides who can use them. Before sign-in every button leads to `onOpenDraft`, which asks to sign in.
 struct TemplatesView: View {
     let onOpenDraft: () -> Void
+    /// Opens a chat that draws designs. Nil where the service offers none.
+    var onDesign: (() -> Void)?
     @Environment(NativeAccount.self) private var account
     @State private var shown: DesignChoice.ID?
 
     var body: some View {
         if let draft = account.draft {
-            OwnTemplates(onNewInvoice: onOpenDraft).environment(draft)
+            OwnTemplates(onNewInvoice: onOpenDraft, onDesign: onDesign).environment(draft)
         } else {
             TemplateGallery(collection: PremiumCollection.shown, mine: [], used: nil, content: .sample(seller: ""), premium: false, signedOut: true,
-                            shown: $shown) { _ in onOpenDraft() }
+                            shown: $shown) { _ in onOpenDraft() } own: {}
         }
     }
 }
@@ -25,6 +27,7 @@ private struct WornDesign: Equatable {
 
 private struct OwnTemplates: View {
     let onNewInvoice: () -> Void
+    let onDesign: (() -> Void)?
     @Environment(NativeAccount.self) private var account
     @Environment(DraftStore.self) private var draft
     @State private var shown: DesignChoice.ID?
@@ -89,12 +92,22 @@ private struct OwnTemplates: View {
             TemplateGallery(collection: draft.designs, mine: [current.design, first?.design], used: place(of: current.design), content: sample,
                             background: current.background, premium: account.premium, isBusy: isSaving, shown: $shown) { choice in
                 Task { await use(choice.design) }
-            } customise: { editing = Editing(base: $0) } start: { start = .blank }
+            } customise: { editing = Editing(base: $0) } start: { start = .blank } own: { ownDesign }
                 .onAppear {
                     guard first == nil else { return }
                     first = current
                     shown = place(of: current.design)
                 }
+        }
+    }
+
+    @ViewBuilder private var ownDesign: some View {
+        if let onDesign {
+            VayadRow("Design your own", detail: draft.capabilities?.aiBackgrounds == true ? "Describe a look. Aries draws the template and its background."
+                     : "Describe a look. Aries draws the template.", icon: .aries) {
+                Button("Design", action: onDesign).buttonStyle(.vayadQuiet)
+            }
+            .card().padding(.horizontal, 16)
         }
     }
 
@@ -127,7 +140,7 @@ private struct OwnTemplates: View {
 }
 
 /// The designs one by one, or all at once.
-private struct TemplateGallery: View {
+private struct TemplateGallery<Own: View>: View {
     let collection: [TemplateSpec]
     let mine: [TemplateSpec?]
     let used: DesignChoice.ID?
@@ -140,6 +153,8 @@ private struct TemplateGallery: View {
     let use: (DesignChoice) -> Void
     var customise: ((TemplateSpec) -> Void)?
     var start: (() -> Void)?
+    /// What stands below the designs.
+    @ViewBuilder var own: () -> Own
     @State private var seesAll = false
     @State private var room = CGSize.zero
 
@@ -163,6 +178,7 @@ private struct TemplateGallery: View {
                     DesignCarousel(choices: choices, used: used, content: content, background: background, premium: premium, signedOut: signedOut, room: room,
                                    around: 420, shown: $shown, isBusy: isBusy, use: use, customise: customise, start: start)
                 }
+                own()
             }
             .padding(.vertical, 8)
         }

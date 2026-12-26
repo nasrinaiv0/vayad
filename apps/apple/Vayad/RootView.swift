@@ -271,7 +271,7 @@ struct RootView: View {
             HomeView(onNewInvoice: { begin(.blank) }, onResume: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { show($0) },
                      onOwed: { wanted = $0; show(.invoices) }, onOpenDraft: { begin(.saved($0)) }, onNotices: { pages[tab] = .notices })
         case .invoices: InvoicesView(wanted: $wanted, onEditor: { sheet = .editor }, onDesigns: { show(.templates) })
-        case .templates: TemplatesView(onOpenDraft: { sheet = .editor })
+        case .templates: TemplatesView(onOpenDraft: { sheet = .editor }, onDesign: designs)
         case .automation: ReminderPreviewView()
         case .clients: ClientsView(query: $clientSearch, opensMatch: $opensClient)
         }
