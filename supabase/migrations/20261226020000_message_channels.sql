@@ -177,17 +177,31 @@ language sql stable set search_path = '' as $$
       and g.time_zone not in ('Asia/Kolkata', 'Asia/Calcutta')
 $$;
 
--- Every reminder a client got since a moment, over all ways: from Vayad, sent by the person, and by email.
+-- One person can be saved twice. These are all records of the business with the same phone number, or that agreed with the
+-- same number or chat. The limits and a stop are for the person who gets the messages.
+create function vayad_private.message_same_person(p_client uuid) returns setof uuid
+language sql stable set search_path = '' as $$
+  select p_client
+  union select o.id from public.workspace_clients c join public.workspace_clients o on o.owner_id = c.owner_id and o.workspace_id is null and o.phone = c.phone
+    where c.id = p_client and c.phone <> ''
+  union select x.client_id from vayad_private.message_agreements g
+    join vayad_private.message_agreements x on x.owner_id = g.owner_id and x.channel = g.channel and x.reaches = g.reaches
+    where g.client_id = p_client and g.reaches <> ''
+$$;
+
+-- Every reminder a person got since a moment, over all ways: from Vayad, sent by the person, and by email.
 create function vayad_private.messages_since(p_client uuid, p_since timestamptz) returns bigint
 language sql stable set search_path = '' as $$
-  select (select count(*) from vayad_private.message_sends s where s.client_id = p_client and s.status <> 'refused' and s.claimed_at > p_since)
+  with same as materialized (select vayad_private.message_same_person(p_client) as id)
+  select (select count(*) from vayad_private.message_sends s where s.client_id in (select id from same) and s.status <> 'refused' and s.claimed_at > p_since)
     + (select count(*) from public.workspace_clients c join vayad_private.message_plans m on m.owner_id = c.owner_id
         join vayad_private.message_steps s on s.plan_id = m.id and s.status = 'sent' and s.settled_at > p_since
-        where c.id = p_client and vayad_private.message_plan_client(m.id) = c.id
+        where c.id = p_client and vayad_private.message_plan_client(m.id) in (select id from same)
           and not exists (select from vayad_private.message_sends x where x.plan_id = m.id and x.position = s.position and x.status <> 'refused'))
-    + (select count(*) from public.workspace_clients c join vayad_private.follow_ups f on f.owner_id = c.owner_id and lower(f.client_address) = lower(btrim(c.email))
+    + (select count(distinct (s.follow_up_id, s.send_on)) from public.workspace_clients c
+        join vayad_private.follow_ups f on f.owner_id = c.owner_id and lower(f.client_address) = lower(btrim(c.email))
         join vayad_private.follow_up_steps s on s.follow_up_id = f.id and s.status in ('claimed', 'sent', 'unknown') and s.settled_at > p_since
-        where c.id = p_client)
+        where c.id in (select id from same))
 $$;
 
 -- Whether the person's yes still fits what would be sent. A client who stopped and started again is a reason to look again.
@@ -242,8 +256,8 @@ end $$;
 -- Whether a client themself said no. A new yes to one way ends that, and the other ways each need their own.
 create function vayad_private.message_client_said_no(p_client uuid) returns boolean
 language sql stable set search_path = '' as $$
-  select exists (select from vayad_private.message_agreements g where g.client_id = p_client and g.no_at is not null)
-    and not exists (select from vayad_private.message_agreements g where g.client_id = p_client and g.state = 'agreed')
+  select coalesce(bool_or(g.no_at is not null) and not bool_or(g.state = 'agreed'), false)
+    from vayad_private.message_agreements g where g.client_id in (select vayad_private.message_same_person(p_client))
 $$;
 
 -- Whether the client with this email address wants no reminders: the switch on their card, or their own stop.
@@ -281,14 +295,16 @@ $$;
 -- "p_reply" says that it came from the client's own number or chat, and not from the page, which whoever has the link can use.
 create function vayad_private.stop_message_client(p_client uuid, p_reply boolean) returns void
 language plpgsql set search_path = '' as $$
+declare
+  same constant uuid[] := array(select vayad_private.message_same_person(p_client));
 begin
   update vayad_private.message_agreements g set state = 'stopped', stopped_at = clock_timestamp(), no_at = clock_timestamp(), by_reply = g.by_reply or p_reply,
       start_digest = null, start_until = null, history = vayad_private.message_history(g.history, jsonb_build_object('what', 'stopped', 'by', 'client',
         'how', case when p_reply then 'reply' else 'page' end, 'at', clock_timestamp()))
-    where g.client_id = p_client and (g.state <> 'stopped' or g.no_at is null or (p_reply and not g.by_reply));
-  update public.workspace_clients set opted_out = true where id = p_client and not opted_out;
+    where g.client_id = any(same) and (g.state <> 'stopped' or g.no_at is null or (p_reply and not g.by_reply));
+  update public.workspace_clients set opted_out = true where id = any(same) and not opted_out;
   update vayad_private.follow_ups f set status = 'paused', reason = 'stop' from public.workspace_clients c
-    where c.id = p_client and f.owner_id = c.owner_id and f.status = 'active' and vayad_private.client_said_no(f.owner_id, f.client_address);
+    where c.id = any(same) and f.owner_id = c.owner_id and f.status = 'active' and vayad_private.client_said_no(f.owner_id, f.client_address);
 end $$;
 
 -- A client's yes that takes back their own no, for this way only.
@@ -300,7 +316,7 @@ begin
   update vayad_private.message_agreements set state = 'agreed', reaches = p_reaches, stopped_at = null, no_at = null, by_reply = false, start_digest = null, start_until = null
     where id = p_id returning client_id into client;
   -- They answered from the same place, so their page counts again for the other ways.
-  update vayad_private.message_agreements set by_reply = false where client_id = client and by_reply;
+  update vayad_private.message_agreements set by_reply = false where client_id in (select vayad_private.message_same_person(client)) and by_reply;
   update public.workspace_clients set opted_out = false where id = client and opted_out;
 end $$;
 
@@ -561,8 +577,8 @@ declare
 begin
   select x.* into a from vayad_private.message_approvals x where x.plan_id = p_plan and x.lease = p_lease;
   if not found then return null; end if;
-  -- Two reminders to one client are decided one after the other.
-  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(a.client_id::text, 670127));
+  -- The reminders of one business are decided one after the other, because two of its clients can be the same person.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(a.owner_id::text, 670127));
   -- A payment, a stop, or the person's own "I sent it" that comes in now waits for this decision or is seen by it.
   perform from vayad_private.message_plans m where m.id = p_plan for update;
   perform from public.workspace_clients c where c.id = a.client_id for share;
@@ -844,7 +860,7 @@ declare
 begin
   for fn, name in select p.oid::regprocedure, p.proname::text from pg_catalog.pg_proc p
     where p.pronamespace = 'vayad_private'::regnamespace and p.proname in ('message_plan_client', 'message_facts', 'message_fingerprint', 'message_balance',
-      'message_way', 'messages_since', 'message_approved', 'message_next', 'message_client_said_no', 'client_said_no', 'message_history', 'stop_message_client', 'start_message_agreement', 'message_yes', 'message_account_view', 'list_message_accounts',
+      'message_way', 'message_same_person', 'messages_since', 'message_approved', 'message_next', 'message_client_said_no', 'client_said_no', 'message_history', 'stop_message_client', 'start_message_agreement', 'message_yes', 'message_account_view', 'list_message_accounts',
       'begin_message_check', 'drop_message_account', 'save_message_account', 'forget_message_account', 'message_client_ways', 'read_message_client', 'ask_message_client',
       'read_message_sending', 'approve_message_sending', 'stop_message_sending', 'list_message_sending', 'close_message_plan', 'settle_message_send', 'take_message',
       'decide_message', 'release_message', 'finish_message', 'read_message_agreement', 'agree_messages', 'stop_messages', 'read_message_account',

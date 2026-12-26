@@ -75,7 +75,7 @@ declare
     'read_message_account', 'hear_message'];
   inner_ones constant text[] := array['message_facts', 'message_fingerprint', 'message_way', 'message_next', 'stop_message_client', 'settle_message_send', 'messages_since',
     'message_client_ways', 'clean_expired_records', 'clean_older_records', 'message_balance', 'message_plan_client', 'message_approved', 'close_message_plan', 'client_said_no',
-    'message_client_said_no', 'message_history', 'start_message_agreement', 'message_yes', 'drop_message_account'];
+    'message_same_person', 'message_client_said_no', 'message_history', 'start_message_agreement', 'message_yes', 'drop_message_account'];
   one regprocedure;
   item text;
   who text;
@@ -421,6 +421,37 @@ begin
       raise exception using errcode = 'P0999';
     exception when sqlstate 'P0999' then null; end;
   end loop;
+end $$;
+
+-- A client who is saved twice is one person: the limits and a stop count for the number, not for the record.
+do $$
+declare
+  one constant uuid := pg_temp.person(1);
+  noon constant text := pg_temp.zone(12);
+begin
+  perform pg_temp.quiet();
+  delete from vayad_private.message_agreements;
+  delete from vayad_private.message_accounts where channel = 'telegram';
+  update public.workspace_clients set phone = '+639000000001', opted_out = false where id = pg_temp.thing(1);
+  insert into public.workspace_clients(id, owner_id, name, phone) values (pg_temp.thing(5), one, 'North Studio Manila', '+639000000001'), (pg_temp.thing(6), one, 'East Studio', '+639000000006');
+  for n in 0..2 loop
+    perform pg_temp.ask(1, (array[1, 5, 6])[n + 1], 'sms', 33 + n);
+    perform pg_temp.must(vayad_private.agree_messages(pg_temp.code('page ' || 33 + n), noon, 'v1', null, '{semaphore}') = 'agreed', 'No yes for one of three clients');
+    perform pg_temp.save(1, 90 + n, '80.00', (array['North Studio', 'North Studio Manila', 'East Studio'])[n + 1]);
+    perform pg_temp.plan(1, 95 + n, 90 + n, 'sms', 0);
+    perform pg_temp.must(pg_temp.approve(1, 95 + n, 1) = 'on', 'Not approved for one of three clients');
+  end loop;
+  perform pg_temp.must(pg_temp.turn() is not null and pg_temp.turn() is not null and pg_temp.turn() is null, 'Not one reminder for each of two people');
+  perform pg_temp.must((select count(*) = 2 and count(distinct g.reaches) = 2 from vayad_private.message_sends s join vayad_private.message_agreements g on g.client_id = s.client_id),
+    'Two reminders to one number on one day');
+  perform vayad_private.stop_messages(pg_temp.code('page 33'));
+  perform pg_temp.must((select count(*) from vayad_private.message_agreements where state = 'stopped') = 2
+    and (select count(*) from public.workspace_clients where opted_out) = 2 and (select state = 'agreed' from vayad_private.message_agreements where id = pg_temp.thing(35)), 'A stop on the page left another record open');
+  -- A new record with the same number isn't a way around it.
+  insert into public.workspace_clients(id, owner_id, name, phone) values (pg_temp.thing(7), one, 'North Studio again', '+639000000001');
+  perform pg_temp.must(pg_temp.ask(1, 7, 'sms', 98) like 'stopped%', 'A new record of the same number was asked');
+  raise exception using errcode = 'P0999';
+exception when sqlstate 'P0999' then null;
 end $$;
 
 -- A message that may mean stop pauses that one way. It isn't the client's clear no to everything.
