@@ -1,20 +1,21 @@
 import SwiftUI
 
-/// Automation: the follow-ups that run, and a plan for collecting one invoice, as a map or a list. The plan is a
-/// preview. Nothing in it sends a message, and a business's shared workflows are not part of it.
+/// Automation: the reminders a person sends, the follow-ups that run, and a plan for collecting one invoice, as a map
+/// or a list. The plan is a preview. Nothing in it sends a message, and a business's shared workflows are not part of it.
 struct ReminderPreviewView: View {
     private enum Page: Hashable { case plans, recurring, history }
     @Environment(NativeAccount.self) private var account
     @Environment(DraftStore.self) private var draft
     @State private var page: Page?
     @State private var notice: WorkNotice?
-    /// The service can send follow-ups. Until it says so, the page doesn't mention them.
-    @State private var followsUp = false
+    /// What the service has. Until it says so, the page doesn't mention it.
+    @State private var can: Capabilities?
 
     var body: some View {
         MainPage("Automation", action: { if account.premium { links } }) {
             if account.premium, let grant = account.grant {
-                if followsUp { FollowUpSection { notice = $0 }.id(grant.user.id) }
+                if can?.completeDrafts == true { ReadyToSend { notice = $0 }.id(grant.user.id) }
+                if can?.followUps == true { FollowUpSection { notice = $0 }.id(grant.user.id) }
                 PlanPage(studio: .open(for: grant.user.id, issue: draft.issueDate, due: draft.dueDate), notice: $notice).id(grant.user.id)
             } else {
                 EmptyState("Automation", text: "Preview scheduled invoices and reminders.", button: "Compare plans") { page = .plans }.card()
@@ -22,7 +23,7 @@ struct ReminderPreviewView: View {
         }
         .workNotice($notice)
         .task(id: account.premium) {
-            if account.premium, let grant = account.grant, let now = try? await account.service.capabilities(grant) { followsUp = now.followUps }
+            if account.premium, let grant = account.grant, let now = try? await account.service.capabilities(grant) { can = now }
         }
         .navigationDestination(item: $page) { page in
             switch page {

@@ -11,6 +11,7 @@ enum RoutineWorld {
         case "/rest/v1/rpc/recurring_drafts_worker_available": "true"
         case "/api/v1/follow-ups": followUps
         case "/api/v1/mailboxes": mailboxes
+        case "/api/v1/personal/messages": messages
         default: nil
         }
     }
@@ -44,6 +45,26 @@ enum RoutineWorld {
     {"items":[{"id":"\(id(9))","provider":"gmail","address":"studio@example.com","ready":true,"connected_at":"2026-12-01T01:00:00Z","reads_version":"\(version)"}],
      "providers":[{"id":"gmail","available":true}]}
     """
+
+    // MARK: Reminders the person sends themselves
+
+    static let dirk = """
+    {"id":"cc000000-0000-4000-8000-000000000002","name":"Dirk","email":"dirk@example.com","phone":"+639170000001","messenger":"dirk.v","instagram":"","telegram":"","channel":"whatsapp","opted_out":false}
+    """
+    static let messages = """
+    [\(plan(1, 4, #""EST-104""#, dirk, "running", ready: "2", ["2027-01-11|whatsapp|skipped", "2027-01-14|whatsapp|planned", "2027-01-21|whatsapp|planned"])),
+     \(plan(2, 2, #""EST-102""#, dirk.replacingOccurrences(of: "Dirk", with: "River Lane Studio"), "running", ready: "null", ["2027-01-14|viber|sent", "2027-01-21|viber|planned"])),
+     \(plan(3, 5, #""EST-105""#, dirk.replacingOccurrences(of: "Dirk", with: "Haven Interiors"), "paused", ready: "null", ["2027-01-14|sms|planned"])),
+     \(plan(5, 6, "null", "null", "paid", ready: "null", ["2027-01-14|email|planned"]))]
+    """
+
+    private static func plan(_ n: Int, _ estimate: Int, _ number: String, _ client: String, _ state: String, ready: String, _ steps: [String]) -> String {
+        let lines = steps.enumerated().map { place, step in
+            let parts = step.split(separator: "|"), settled = parts[2] == "planned" ? "null" : #""2027-01-14T01:00:00Z""#
+            return #"{"position":\#(place + 1),"send_on":"\#(parts[0])","channel":"\#(parts[1])","words":"Hi Dirk,\n\nA friendly reminder about this one.","status":"\#(parts[2])","settled_at":\#(settled)}"#
+        }
+        return #"{"id":"\#(id(n))","estimate_id":"\#(draft(estimate))","number":\#(number),"client":\#(client),"currency":"PHP","balance":"10000.00","due_date":"2027-01-14","state":"\#(state)","ready":\#(ready),"steps":[\#(lines.joined(separator: ","))]}"#
+    }
 
     /// One follow-up. `more` names what differs from one that waits.
     static func followUp(_ n: Int, _ client: String, _ label: String, _ amount: String, _ more: String) -> String {

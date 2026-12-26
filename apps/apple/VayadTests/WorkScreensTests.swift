@@ -52,7 +52,7 @@ import XCTest
     }
 
     func testAutomationScreens() async throws {
-        let work = try await WorkWorld()
+        let work = try await WorkWorld(answers: ["/api/v1/personal/messages": "[]"])
         defer { work.close() }
         let page = work.screen(ReminderPreviewView())
         // The first picture shows the light on its way, the second where it ends.
@@ -87,6 +87,28 @@ import XCTest
         let free = try await WorkWorld(premium: false)
         defer { free.close() }
         try await picture("automation-free", free.screen(ReminderPreviewView()))
+    }
+
+    func testMessageScreens() async throws {
+        let work = try await WorkWorld()
+        defer { work.close() }
+        try await picture("messages", after: 3, work.screen(ReminderPreviewView()))
+        try await picture("messages-dark", dark: true, after: 3, work.screen(ReminderPreviewView()))
+        try await picture("messages-large", work.screen(MainPage("Automation") { ReadyToSend { _ in } }).dynamicTypeSize(.accessibility2))
+
+        let grant = try XCTUnwrap(work.account.grant), service = work.account.service, desk = MessageDesk()
+        await desk.load(service, grant)
+        let ready = try XCTUnwrap(desk.ready.first)
+        try await picture("message-plan", work.sheet(MessagePlanSheet(id: ready.id, desk: desk)))
+
+        let id = try XCTUnwrap(UUID(uuidString: WorkWorld.dirk))
+        let card = try await service.card(id, grant: grant), profile = try await service.client(id, grant: grant)
+        let estimate = try XCTUnwrap(profile.estimates.first(where: \.isOpen))
+        let form = work.sheet(ReminderPlanForm(estimate: estimate, client: card, desk: desk) {})
+        try await picture("reminder-form", form)
+        try await picture("reminder-form-dark", dark: true, form)
+        let line = try XCTUnwrap(ReminderDraft(estimate: estimate.id, due: estimate.due_date, client: card.name, app: .messenger).lines.first)
+        try await picture("reminder-line", work.screen(ReminderLinePage(line: line, estimate: estimate, client: card, sender: desk.sender) { _ in }))
     }
 
     func testRoutineScreens() async throws {

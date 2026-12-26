@@ -24,6 +24,9 @@ SCREENS = {
         "work-automation-dark", "work-automation-large", "work-automation-wide", "work-automation-free", "work-automation",
         "work-plan-step", "work-plan-checks-dark", "work-plan-add", "work-plan-flows-dark", "work-plan-details",
         "work-plan-schedule", "work-plan-test-dark"),
+    "WorkScreensTests/testMessageScreens": (
+        "work-messages-dark", "work-messages-large", "work-messages", "work-message-plan",
+        "work-reminder-form-dark", "work-reminder-form", "work-reminder-line"),
     "WorkScreensTests/testRoutineScreens": (
         "work-recurring-dark", "work-recurring", "work-history-new-dark", "work-history",
         "work-follow-ups-dark", "work-follow-ups", "work-follow-up"),

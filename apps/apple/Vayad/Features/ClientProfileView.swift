@@ -70,6 +70,7 @@ struct ClientProfileView: View {
 
     @ViewBuilder private func records(_ profile: ClientProfile) -> some View {
         ClientMoney(profile: profile)
+        if page.knowsWays, profile.estimates.contains(where: \.isOpen) { ClientReminders(profile: profile, client: page.card) { notice = $0 } }
         ClientDesignRow(design: profile.design) { sheet = .design }
         ClientRecords(profile: profile, busy: removing, pay: { sheet = .pay($0) }, remove: { payment in Task { await remove(payment) } })
     }

@@ -1,0 +1,197 @@
+import XCTest
+@testable import Vayad
+
+/// Reminders that a person sends themselves: the text, the link, the plan, and what the app never claims.
+@MainActor final class MessagePlanTests: XCTestCase {
+    private let grant = AccountService.Grant(access_token: "test", expiresAt: Date().addingTimeInterval(600),
+                                             user: .init(id: UUID(), email: nil, factors: nil), refresh_token: "test")
+    private let sender = MessageSender(name: "NasrinAI Software Development", payments: [PaymentMethod(name: "Wallet", details: "0900 000 0001")])
+
+    // MARK: The shared cases
+
+    private struct Cases: Decodable {
+        struct Reminder: Decodable {
+            struct Facts: Decodable { let words, business, label, currency, balance, dueDate: String, payments: [PaymentMethod] }
+            let why: String, reminder: Facts, text: String, short: String
+        }
+        struct Message: Decodable { let text, short, subject: String }
+        struct Way: Decodable {
+            struct Reach: Decodable { let email, phone, messenger, instagram, telegram: String }
+            struct Answer: Decodable {
+                struct Opening: Decodable { let href, text: String, paste, pick: Bool }
+                let opening: Opening?, missing: String?, unavailable: String?
+            }
+            let channel: AutomationRule.Channel, device: String, reach: Reach, way: Answer
+        }
+        let reminders: [Reminder], message: Message, ways: [Way]
+    }
+
+    private func cases() throws -> Cases {
+        let url = try XCTUnwrap(Bundle(for: MessagePlanTests.self).url(forResource: "message-cases", withExtension: "json"))
+        return try JSONDecoder().decode(Cases.self, from: Data(contentsOf: url))
+    }
+
+    func testAClientReadsTheSameAsFromTheWebApp() throws {
+        let cases = try cases()
+        XCTAssertFalse(cases.reminders.isEmpty)
+        for item in cases.reminders {
+            let facts = item.reminder
+            let text = ReminderText(words: facts.words, business: facts.business, label: facts.label, currency: facts.currency,
+                                    balance: facts.balance, dueDate: facts.dueDate, payments: facts.payments)
+            XCTAssertEqual(text.full, item.text, item.why)
+            XCTAssertEqual(text.short(), item.short, item.why)
+            XCTAssertLessThanOrEqual(text.short().utf16.count, ReminderText.viberLimit, item.why)
+        }
+    }
+
+    func testEveryAppOpensLikeInTheWebApp() throws {
+        let cases = try cases()
+        XCTAssertGreaterThan(cases.ways.count, 20)
+        for item in cases.ways {
+            var client = ClientCard(name: "Dirk", email: item.reach.email)
+            (client.phone, client.messenger) = (item.reach.phone, item.reach.messenger)
+            (client.instagram, client.telegram) = (item.reach.instagram, item.reach.telegram)
+            let device = try XCTUnwrap(SendWay.Device(rawValue: item.device)), why = "\(item.channel) on \(item.device)"
+            let way = SendWay(item.channel, to: client, text: cases.message.text, short: cases.message.short, subject: cases.message.subject, on: device)
+            switch way {
+            case .open(let opening):
+                let wanted = try XCTUnwrap(item.way.opening, why)
+                XCTAssertEqual(opening.link.absoluteString, wanted.href, why)
+                XCTAssertEqual(opening.text, wanted.text, why)
+                XCTAssertEqual(opening.paste, wanted.paste, why)
+                XCTAssertEqual(opening.pick, wanted.pick, why)
+            case .missing(let missing): XCTAssertEqual(missing.rawValue, item.way.missing, why)
+            case .phoneOnly: XCTAssertEqual(item.way.unavailable, "phone-only", why)
+            }
+        }
+    }
+
+    // MARK: The plan
+
+    private func draft(due: String = "2027-01-14", today: String = "2026-12-26") -> ReminderDraft {
+        ReminderDraft(estimate: UUID(), due: due, client: "Dirk", app: .whatsapp, today: today)
+    }
+
+    func testReadyMadePlansCountFromTheDueDate() {
+        var plan = draft()
+        XCTAssertEqual(plan.lines.map(\.day), ["2027-01-11", "2027-01-14", "2027-01-21", "2027-02-13"])
+        XCTAssertTrue(plan.lines.allSatisfy { $0.app == .whatsapp && $0.words.hasPrefix("Hi Dirk,") })
+        plan.use(.gentle, in: .viber, today: "2026-12-26")
+        XCTAssertEqual(plan.lines.map(\.day), ["2027-01-14", "2027-01-21", "2027-02-13"])
+        XCTAssertTrue(plan.lines.allSatisfy { $0.app == .viber })
+        plan.use(.firm, in: .sms, today: "2026-12-26")
+        XCTAssertEqual(plan.lines.count, 6)
+        XCTAssertNil(plan.problem(today: "2026-12-26"))
+    }
+
+    func testAnOverdueEstimateStartsToday() {
+        let late = draft(due: "2026-12-01")
+        XCTAssertEqual(late.lines.map(\.day), ["2026-12-26", "2027-01-02", "2027-01-25"])
+        XCTAssertTrue(late.lines[0].words.contains("following up"))
+        // Due tomorrow: three days before is over.
+        XCTAssertEqual(draft(due: "2026-12-27").lines.first?.day, "2026-12-27")
+    }
+
+    func testChecksThePlanBeforeItStarts() {
+        let today = "2026-12-26"
+        var plan = draft()
+        plan.lines[1].day = plan.lines[0].day
+        XCTAssertEqual(plan.problem(today: today), .sameDay)
+        plan = draft()
+        plan.lines[0].words = " \n"
+        XCTAssertEqual(plan.problem(today: today), .empty)
+        plan.lines[0].day = "2026-12-25"
+        XCTAssertEqual(plan.problem(today: today), .past)
+        plan.lines = []
+        XCTAssertEqual(plan.problem(today: today), .nothing)
+        plan.add(today: today)
+        XCTAssertEqual(plan.lines.map(\.day), [today])
+        for _ in 0..<20 { plan.add(today: today) }
+        XCTAssertEqual(plan.lines.count, ReminderDraft.most)
+        XCTAssertNil(plan.problem(today: today))
+    }
+
+    func testAskingTwiceIsTheSamePlanAndAChangeIsAnother() throws {
+        var plan = draft()
+        let first = plan.id
+        XCTAssertEqual(plan.plan().id, first)
+        plan.lines.swapAt(0, 3)
+        plan.lines[0].words = String(repeating: "a", count: 600) + "\u{7}"
+        XCTAssertNotEqual(plan.id, first)
+        let sent = plan.plan(zone: try XCTUnwrap(TimeZone(identifier: "Asia/Manila")))
+        XCTAssertEqual(sent.steps.map(\.send_on), sent.steps.map(\.send_on).sorted())
+        XCTAssertEqual(sent.steps.last?.words.count, ReminderDraft.longest)
+        XCTAssertEqual(sent.time_zone, "Asia/Manila")
+        let json = try JSONSerialization.jsonObject(with: AccountService.json(sent)) as? [String: Any]
+        XCTAssertEqual(json?.keys.sorted(), ["estimate_id", "id", "steps", "time_zone"])
+        XCTAssertEqual((json?["steps"] as? [[String: Any]])?.first?.keys.sorted(), ["channel", "send_on", "words"])
+    }
+
+    // MARK: The list
+
+    private func plans() throws -> [MessagePlan] { try JSONDecoder().decode([MessagePlan].self, from: Data(RoutineWorld.messages.utf8)) }
+
+    func testSaysHowEachPlanIsDoing() throws {
+        let plans = try plans()
+        XCTAssertEqual(plans.map(\.summary), ["Ready to send", "Next reminder Jan 21 · Viber", "Paused", "Paid. Nothing left to send"])
+        XCTAssertEqual(plans[0].name, "Dirk")
+        // An estimate without a number and without a saved client still has a name.
+        XCTAssertEqual(plans[3].name, "Estimate")
+    }
+
+    func testAMessageHoldsTheAmountOfToday() throws {
+        let plan = try plans()[0], step = try XCTUnwrap(plan.readyStep)
+        guard case .open(let opening) = plan.way(step, in: .whatsapp, from: sender, on: .iphone) else { return XCTFail("WhatsApp must open") }
+        XCTAssertEqual(opening.text, "Hi Dirk,\n\nA friendly reminder about this one.\n\nEST-104: PHP 10,000.00, due Jan 14, 2027\n\nWallet\n0900 000 0001\n\nNasrinAI Software Development")
+        XCTAssertTrue(opening.link.absoluteString.hasPrefix("https://wa.me/639170000001?text=Hi%20Dirk"))
+        XCTAssertEqual(plan.way(step, in: .instagram, from: sender, on: .iphone), .missing(.instagram))
+        // Without a saved client the person picks the chat in the other app.
+        guard case .open(let picked) = try plans()[3].way(step, in: .whatsapp, from: sender, on: .iphone) else { return XCTFail("The person picks the chat") }
+        XCTAssertTrue(picked.pick)
+    }
+
+    func testFindsThePlanOfAnEstimateThatWasChangedLater() async throws {
+        let service = ServiceStub.service { seen in .init(body: seen.request.url?.path == "/rest/v1/business_profiles" ? "[]" : RoutineWorld.messages) }
+        let desk = MessageDesk()
+        await desk.load(service, grant)
+        let dirk = try XCTUnwrap(UUID(uuidString: "cc000000-0000-4000-8000-000000000002"))
+        func estimate(_ id: UUID, balance: String = "10000.00") -> ClientProfile.Estimate {
+            .init(id: id, number: "EST-104", due_date: "2027-01-14", currency: "PHP", total: "10000.00", balance: balance, state: .due)
+        }
+        let first = try XCTUnwrap(desk.plans.first)
+        XCTAssertEqual(desk.plan(for: estimate(first.estimate_id), of: dirk)?.id, first.id)
+        // The page shows the newest copy, whose number is another one.
+        XCTAssertEqual(desk.plan(for: estimate(UUID()), of: dirk)?.id, first.id)
+        XCTAssertNil(desk.plan(for: estimate(UUID(), balance: "1.00"), of: dirk))
+        XCTAssertNil(desk.plan(for: estimate(UUID()), of: UUID()))
+    }
+
+    func testCountsAsSentOnlyWhenThePersonSaysSo() async throws {
+        let service = ServiceStub.service { seen in
+            switch (seen.request.httpMethod ?? "", seen.request.url?.path ?? "") {
+            case ("GET", "/api/v1/personal/messages"): .init(body: RoutineWorld.messages)
+            case ("GET", "/rest/v1/business_profiles"): .init(body: #"[{"profile":{"use":"business","name":"NasrinAI Software Development"}}]"#)
+            case (_, let path) where path.hasSuffix("/remove"): .init(status: 404, body: #"{"detail":"These reminders have finished or were removed"}"#)
+            default: .init(body: "[]")
+            }
+        }
+        let desk = MessageDesk()
+        await desk.load(service, grant)
+        XCTAssertEqual(desk.shape, .ready)
+        XCTAssertEqual(desk.sender.name, "NasrinAI Software Development")
+        XCTAssertEqual(desk.ready.map(\.label), ["EST-104"])
+        XCTAssertFalse(ServiceStub.requests.contains { $0.request.httpMethod == "POST" })
+
+        let plan = try XCTUnwrap(desk.ready.first), step = try XCTUnwrap(plan.readyStep)
+        let refused = await desk.change(plan, .remove, service, grant)
+        XCTAssertEqual(refused, "These reminders have finished or were removed")
+        let problem = await desk.settle(step, of: plan, in: .viber, sent: true, service, grant)
+        XCTAssertNil(problem)
+        let last = try XCTUnwrap(ServiceStub.requests.last)
+        XCTAssertEqual(last.request.url?.path, "/api/v1/personal/messages/\(plan.id.uuidString.lowercased())/steps/2")
+        XCTAssertEqual(last.request.url?.query, "today=\(Dates.today())")
+        XCTAssertEqual(last.json?["channel"] as? String, "viber")
+        XCTAssertEqual(last.json?["sent"] as? Bool, true)
+        XCTAssertTrue(desk.plans.isEmpty)
+    }
+}

@@ -38,6 +38,7 @@ private struct OwedCardOnHome: View {
 /// Everyone who owes something, with the way to each client's page.
 struct OwedPage: View {
     let report: Receivables
+    var place = String(localized: "Home")
 
     var body: some View {
         ScrollView {
@@ -56,7 +57,7 @@ struct OwedPage: View {
             .padding(16).frame(maxWidth: 720).frame(maxWidth: .infinity)
         }
         .background(Look.canvas)
-        .innerPage("Owed to you", backTo: "Home")
+        .innerPage("Owed to you", backTo: place)
     }
 
     /// One client can owe in two currencies, so the place in the list tells the rows apart.
