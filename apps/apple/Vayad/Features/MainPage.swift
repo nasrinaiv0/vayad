@@ -4,12 +4,15 @@ import SwiftUI
 /// page, and a small one fades into the bar.
 struct MainPage<Action: View, Content: View>: View {
     private let title: LocalizedStringKey
+    private let subtitle: LocalizedStringKey?
     private let action: () -> Action
     private let content: () -> Content
     @State private var scrolled = false
 
-    init(_ title: LocalizedStringKey, @ViewBuilder action: @escaping () -> Action = { EmptyView() }, @ViewBuilder content: @escaping () -> Content) {
+    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, @ViewBuilder action: @escaping () -> Action = { EmptyView() },
+         @ViewBuilder content: @escaping () -> Content) {
         self.title = title
+        self.subtitle = subtitle
         self.action = action
         self.content = content
     }
@@ -17,7 +20,7 @@ struct MainPage<Action: View, Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Look.gap) {
-                PageHeader(title, action: action)
+                PageHeader(title, subtitle: subtitle, action: action)
                     .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY < 12 } action: { scrolled = $0 }
                 content()
             }
@@ -28,13 +31,24 @@ struct MainPage<Action: View, Content: View>: View {
         .navigationTitle(title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
+        #endif
+        .titleInBar(Text(title), shown: scrolled)
+    }
+}
+
+extension View {
+    /// The small title in the bar. It appears when the large one on the page has scrolled away.
+    func titleInBar(_ title: Text, shown: Bool) -> some View {
+        #if os(iOS)
+        toolbar {
             ToolbarItem(placement: .principal) {
-                Text(title).vayadFont(.headline).opacity(scrolled ? 1 : 0)
-                    .animation(.easeOut(duration: 0.18), value: scrolled)
+                title.vayadFont(.headline).lineLimit(1).opacity(shown ? 1 : 0)
+                    .animation(.easeOut(duration: 0.18), value: shown)
                     .accessibilityHidden(true)
             }
         }
+        #else
+        self
         #endif
     }
 }

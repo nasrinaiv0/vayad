@@ -17,6 +17,9 @@ SCREENS = {
     "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview": ("phone-review", "phone-filled"),
     "WorkScreensTests/testHomeScreens": (
         "work-home-dark", "work-home-large", "work-home-new", "work-home-free-dark", "work-home", "work-owed"),
+    "WorkScreensTests/testClientScreens": (
+        "work-clients-dark", "work-clients-new", "work-clients", "work-client-dark", "work-client-large", "work-client-settings",
+        "work-client-design", "work-client", "work-payment-dark"),
     "IntroScreensTests/testEverySceneHasItsPictureAndWords": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }
 

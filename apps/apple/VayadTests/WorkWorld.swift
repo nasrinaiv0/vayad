@@ -47,8 +47,11 @@ import XCTest
         UserDefaults().removePersistentDomain(forName: suite)
     }
 
-    func screen(_ view: some View) -> some View {
-        NavigationStack { view }.environment(account).environment(draft).environment(\.scenePhase, .active)
+    func screen(_ view: some View) -> some View { sheet(NavigationStack { view }) }
+
+    /// A sheet brings its own title bar.
+    func sheet(_ view: some View) -> some View {
+        view.environment(account).environment(draft).environment(DeviceAppLock()).environment(\.scenePhase, .active)
     }
 
     // MARK: Replies
@@ -59,6 +62,8 @@ import XCTest
         case "/rest/v1/business_profiles": new ? "[]" : #"[{"profile":{"use":"business","name":"NasrinAI Software Development"}}]"#
         case "/rest/v1/invoice_drafts": new ? "[]" : drafts
         case "/rest/v1/invoice_draft_snapshots": query.hasPrefix("select=previous") ? "[]" : words
+        case "/rest/v1/workspace_clients": new ? "[]" : query.contains("&id=eq.") ? "[\(dirkCard)]" : clients
+        case "/api/v1/personal/clients/" + dirk: page
         default: nil
         }
     }
@@ -87,5 +92,21 @@ import XCTest
     private nonisolated static let words = "[" + [("Haven Interiors", "EST-105", "12400.00"), ("Dirk", "EST-104", "10000.00"), ("Kape Norte", "EST-103", "2500.00")]
         .enumerated().map { #"{"draft_id":"\#(draftID($0 + 1))","client":"\#($1.0)","number":"\#($1.1)","total":"\#($1.2)"}"# }
         .joined(separator: ",") + "]"
+
+    private nonisolated static let dirkCard = """
+    {"id":"\(dirk)","name":"Dirk","email":"dirk@example.com","phone":"+639170000001","messenger":"dirk.v","instagram":"","telegram":"dirk_v","channel":"whatsapp","opted_out":false}
+    """
+    private nonisolated static let clients = "[" + [("Dirk", "dirk@example.com"), ("Haven Interiors", "hello@haven.example"), ("Kape Norte", ""), ("River Lane Studio", "hello@example.com")]
+        .enumerated().map { #"{"id":"cc000000-0000-4000-8000-00000000000\#($0 + 2)","name":"\#($1.0)","email":"\#($1.1)"}"# }.joined(separator: ",") + "]"
+    private nonisolated static let page = """
+    {"id":"\(dirk)","name":"Dirk","email":"dirk@example.com","design":null,"estimate_count":3,
+     "money":[{"currency":"PHP","collected":"12500.00","due":"10000.00","overdue":"0.00"}],
+     "estimates":[{"id":"\(draftID(4))","number":"EST-104","issue_date":"\(day(-14))","due_date":"\(day(0))","currency":"PHP","total":"10000.00","balance":"10000.00","state":"due"},
+                  {"id":"\(draftID(6))","number":"EST-098","issue_date":"\(day(-40))","due_date":"\(day(-26))","currency":"PHP","total":"9000.00","balance":"0.00","state":"paid"},
+                  {"id":"\(draftID(7))","number":"EST-091","issue_date":"\(day(-70))","due_date":"\(day(-56))","currency":"PHP","total":"3500.00","balance":"0.00","state":"paid"}],
+     "activity":[{"kind":"payment","at":"\(day(-3))T08:00:00Z","label":"EST-098","currency":"PHP","amount":"9000.00","paid_on":"\(day(-3))","payment_id":"\(draftID(8))"},
+                 {"kind":"reminder","at":"\(day(-5))T01:00:00Z","label":"EST-098"},
+                 {"kind":"saved","at":"\(day(-14))T02:00:00Z","label":"EST-104","currency":"PHP","amount":"10000.00"}]}
+    """
 }
 #endif

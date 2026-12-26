@@ -48,7 +48,10 @@ import XCTest
             MainPage("Home") { OwedSection(state: .ready(report), retry: {}) }
         })
         try await picture("client", NavigationStack {
-            List { ClientRecords(profile: profile) }.navigationTitle(profile.name)
+            MainPage("Clients") {
+                ClientMoney(profile: profile)
+                ClientRecords(profile: profile)
+            }
         })
         let suite = "vayad-pictures." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
