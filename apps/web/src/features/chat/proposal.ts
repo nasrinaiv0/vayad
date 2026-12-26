@@ -1,4 +1,4 @@
-import {MONEY, mentions, NUMBER, plain, readCurrency, readDue} from './sentence';
+import {hideDigits, MONEY, mentions, NUMBER, plain, readCurrency, readDue} from './sentence';
 
 /* Offline, rule-based request parser. It only proposes a draft for review; it never issues,
    sends, records payments or changes anything without the owner's explicit approval. */
@@ -72,15 +72,15 @@ function parties(text: string, knownClients: readonly string[]): {client: string
 /** One line for one client. What the sentence doesn't say, or says in a way that can be read twice, becomes a question. */
 function readDraft(text: string, knownClients: readonly string[], currency: string | null, unclear: boolean): DraftProposal {
   const due = readDue(text), {rest} = due;
-  const line = LINE.exec(rest), {client, work} = parties(rest, knownClients), lead = LEAD.exec(rest)?.[0] ?? '';
-  const single = line ? null : MARKED.exec(rest) ?? AT_THE_END.exec(rest) ?? (lead ? AFTER_NAME.exec(rest.slice(lead.length)) : null);
-  const amount = line ?? (single ? null : AMOUNT.exec(rest));
+  const {client, work} = parties(rest, knownClients), lead = LEAD.exec(rest)?.[0] ?? '', sums = hideDigits(rest, client), line = LINE.exec(sums);
+  const single = line ? null : MARKED.exec(sums) ?? AT_THE_END.exec(sums) ?? (lead ? AFTER_NAME.exec(sums.slice(lead.length)) : null);
+  const amount = line ?? (single ? null : AMOUNT.exec(sums));
   const named = JOB.exec(rest)?.[1], own = named && !EVERY_INVOICE.has(named.toLowerCase()) ? named : undefined;
   const description = bare(amount?.[3]) ?? own ?? bare(work), unit = amount?.[2] ?? '';
   const price = plain(line?.[4] ?? single?.[1] ?? single?.[2] ?? '0');
   const used = /^\d{1,9}(?:\.\d{1,2})?$/.test(price) ? price : '0', priced = Number(used) > 0;
   // A price that is asked for already says that something is open. Any other number that isn't on the invoice is named.
-  const left = priced ? rest.replace((line ?? single)?.[0] ?? '', ' ').match(/(?<![\p{L}\d.,])\d(?:[\d.,]*\d)?/gu) ?? [] : [];
+  const left = priced ? sums.replace((line ?? single)?.[0] ?? '', ' ').match(/(?<![\p{L}\d.,])\d(?:[\d.,]*\d)?/gu) ?? [] : [];
   const unread = left.filter(number => !mentions(client + ' ' + (description ?? ''), number)).slice(0, 3);
   const asks = [...(priced || !(client || description) ? [] : [`What is the price of one for ${description ?? 'the item'}? I left it blank.`]), ...(unclear ? [WHICH_CURRENCY] : []),
     ...(due.unclear ? [WHEN_DUE] : []), ...unread.map(number => `I didn’t use ${number}.`)];

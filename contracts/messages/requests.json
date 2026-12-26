@@ -1,6 +1,6 @@
 {
   "about": "Sentences that Aries reads on the device, on the web and on the iPhone alike. The person's usual currency is PHP. A price of null and a currency of null are asked for or keep the usual one.",
-  "clients": ["Dirk Studio", "River Lane Studio", "Lane", "Art"],
+  "clients": ["Dirk Studio", "River Lane Studio", "Lane", "Art", "Studio 54"],
   "requests": [
     {"text": "Invoice Dirk for web design, 3 hours x 1500", "client": "Dirk", "item": "Web Design", "quantity": "3", "price": "1500", "clear": true},
     {"text": "Invoice Dirk 3 hours of design at 1,500, due in 14 days", "client": "Dirk", "item": "Design", "quantity": "3", "price": "1500", "terms": 14, "clear": true},
@@ -17,6 +17,8 @@
     {"text": "invoice dirk studio for web design, 3 hours x 1500", "client": "Dirk Studio", "item": "Web Design", "quantity": "3", "price": "1500", "clear": true},
     {"text": "invoice river lane studio 2 days x 4000", "client": "River Lane Studio", "item": "Services", "quantity": "2", "price": "4000", "clear": true},
     {"text": "Invoice Dirk for the Lane poster, 1 x 500", "client": "Dirk", "item": "Lane Poster", "quantity": "1", "price": "500", "clear": true},
+    {"text": "Invoice Studio 54 for web design", "client": "Studio 54", "item": "Web Design", "price": null, "clear": false},
+    {"text": "Invoice Studio 54 for web design, 2 days x 4000", "client": "Studio 54", "item": "Web Design", "quantity": "2", "price": "4000", "clear": true},
     {"text": "Start an invoice, 2 days x 4000", "client": "", "item": "Services", "quantity": "2", "price": "4000", "clear": true},
     {"text": "Invoice for Dirk, 3 hours x 1500 and 2 days x 4000", "client": "Dirk", "item": "Services", "quantity": "3", "price": "1500", "clear": false},
     {"text": "Invoice for Dirk, 3 hours x 1.500", "client": "Dirk", "price": null, "clear": false},

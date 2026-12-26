@@ -57,8 +57,15 @@ export function readDue(text: string): {rest: string; days: number | null; uncle
   return {rest: someday ? text.replace(DUE_SOMEDAY, '') : text, days: null, unclear: someday};
 }
 
-/** Whether these words stand in the text. Half a word is not a name: "Art" is not in "Start". */
-export function mentions(text: string, name: string): boolean {
+/** Finds a name as whole words. Half a word is not a name: "Art" is not in "Start". */
+function wordsOf(name: string): RegExp | null {
   const words = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-  return words !== '' && new RegExp(`(?<![\\p{L}\\p{N}])${words}(?![\\p{L}\\p{N}])`, 'iu').test(text);
+  return words === '' ? null : new RegExp(`(?<![\\p{L}\\p{N}])${words}(?![\\p{L}\\p{N}])`, 'iu');
+}
+export const mentions = (text: string, name: string): boolean => wordsOf(name)?.test(text) ?? false;
+
+/** The text without the digits of a name, at the same length. "Studio 54" names no price. */
+export function hideDigits(text: string, name: string): string {
+  const words = wordsOf(name);
+  return words ? text.replace(words, found => found.replace(/\d/g, '_')) : text;
 }

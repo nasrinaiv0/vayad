@@ -232,6 +232,22 @@ import XCTest
                        [.client, .price("Logo")], "Nobody named a price, so the form asks for it")
     }
 
+    func testAnAmountFromAriesAIKeepsTheCurrencyThatWasNamed() async throws {
+        consent().change(to: true, for: person)
+        let draft = try answer("""
+            {"source":"model","text":"Here it is.","nothing_done":true,"card":{"kind":"draft","client":"Dirk","description":"Logo","quantity":"1","unit":"","unit_price":"900"}}
+            """)
+        for (words, currency, asks) in [("I made a logo for Dirk and we agreed on €900, can you write it up?", "EUR", false),
+                                        ("I made a logo for Dirk and we agreed on $900, can you write it up?", "PHP", true)] {
+            let chats = store()
+            chats.send(words, with: reach { draft })
+            try await settled(chats)
+            guard case .invoice(let idea) = answer(chats)?.card else { return XCTFail("No invoice") }
+            XCTAssertEqual(idea.currency, currency, words)
+            XCTAssertEqual(idea.checks, asks ? [.currency] : [], words)
+        }
+    }
+
     func testTheMenuTurnsAIOnAndOffWithoutSendingAnything() async throws {
         let chats = store(), reach = try talking()
         chats.send("Plan reminders", with: reach)

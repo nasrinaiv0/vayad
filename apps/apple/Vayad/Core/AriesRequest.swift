@@ -11,14 +11,32 @@ enum AriesRequest: Equatable, Sendable {
 
     static let longestLook = 240
 
+    /// Stands for any currency sign or code while the parts of a sentence are looked up.
+    private static let money = "¤"
+    private static let number = #"(\d[\d.,]*\d|\d)(?![\d.,]*\d|\s?%|k\b)"#
+    private static let quantity = #"(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d{1,3})?)\s*"#
+    private static let units = #"(hours?|hrs?|h|days?|weeks?|months?|pcs?|pieces?|items?|units?|sessions?|pages?)"#
+    private static let ofWork = #"(?:\b\s*of\s+([\p{L}][\p{L}\- ]{1,60}?))?"#
     /// "3 hours of design at 1,500": the quantity, its unit, the work and the price of one.
-    private static let line = #"(\d+(?:\.\d{1,3})?)\s*(hours?|hrs?|h|days?|weeks?|months?|pcs?|pieces?|items?|units?|sessions?|pages?)?"#
-        + #"(?:\s+of\s+([\p{L}][\p{L}\- ]{1,60}?))?\s*(?:x|×|\bat|@)\s*(?:₱|php|\$|usd|€|eur|£|gbp)?\s*(\d(?:[\d,]*\d)?(?:\.\d{1,2})?)"#
-    private static let marked = #"(?:₱|php|\$|€|£)\s*(\d(?:[\d,]*\d)?(?:\.\d{1,2})?)"#
-    private static let unit = #"\b(hours?|hrs?|days?|weeks?|months?|pcs?|pieces?|items?|units?|sessions?|pages?)\b"#
+    private static let line = quantity + units + "?" + ofWork + #"\s*(?:x|×|\bat\b|@)\s*"# + money + #"?\s*"# + number
+    private static let amount = quantity + units + #"\b"# + ofWork + #"(?=\s*(?:[,.;x×@]|at\b|$))"#
+    private static let marked = money + #"\s*"# + number + "|" + number + #"\s?"# + money
+    /// One number at the end, as in "for the website, 45000".
+    private static let atTheEnd = #"(?:^|[,:=–]|\b(?:for|at|is|total|price)\b)\s*"# + number + #"\s*[.!]?\s*$"#
+    /// Or right after the name, as in "charge Dirk 500 for a poster".
+    private static let afterName = lead + #"\s+"# + number + #"(?=\s*(?:[,.;!]|for\b|$))"#
+    private static let perUnit = #"(?:\bper\s+|/\s?)"# + units + #"\b"#
     /// A name stops at a number, a comma or the next part of the sentence.
-    private static let name = #"([\p{L}][\p{L}\p{N}&'’.\- ]{1,60}?)(?=[,.;:]|\s+\d|\s+(?:at|x|×|for|due)\b|\s*$)"#
-    private static let work = #"\b(?:a|an|the)\s+([\p{L}\- ]{3,40}?)\s+(?:invoice|bill|estimate)\b"#
+    private static let name = #"([\p{L}][\p{L}\p{N}&'’.\- ]{1,60}?)(?=[,.;:!?]|\s+[\d×@"# + money + #"]|\s+(?:at|x|for|due|net|payable|within)\b|\s*$)"#
+    /// "Invoice Dirk …". Words that follow "invoice" without being anyone's name are left out.
+    private static let lead = #"^\s*(?:please\s+)?(?:invoice|bill|charge(?=.*\d))\s+(?:to\s+)?(?!(?:for|to|of|me|us|is|are|it|an?|the|my|our|list|history|status|numbers?|numbering|"#
+        + #"templates?|designs?|layouts?|settings|page|details|totals?|terms|polic(?:y|ies)|reminders?|payments?|drafts?|titles?|logos?|colou?rs?|currency|tax|help|pdf|copy|"#
+        + #"and|or|due|overdue|paid|unpaid)\b)"# + name
+    private static let startsWithInvoice = #"^\s*(?:please\s+)?(?:invoice|bill)\s+for\s+[\p{L}]"#
+    /// When it is due is read by `SentenceNumbers`. Its numbers are no price.
+    private static let due = #"[,;]?\s*\b(?:(?:and|is)\s+)?(?:due|payable|net|within)\b(?:\s+(?:in|within|on|by|at|upon|the|next|of|receipt|today|tomorrow|now|days?|weeks?|months?|"#
+        + #"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|[a-z]+(?=\s+(?:days?|weeks?|months?)\b)|\d[\d./-]*(?:st|nd|rd|th)?)\b)*"#
+    private static let work = #"\b(?:an?|the)\s+([\p{L}\- ]{3,40}?)\s+(?:invoice|bill|estimate)\b"#
     private static let asksForInvoice = #"\b(?:create|make|write|draft|new|prepare|bill)\b"#
     private static let namesInvoice = #"\b(?:invoice|bill|estimate|quote|draft)\b"#
 
@@ -26,16 +44,16 @@ enum AriesRequest: Equatable, Sendable {
     private static let wantsDesign = #"^\s*(?:please\s+)?(?:re)?design\b|\b(?:create|make|build|generate|draw|paint|new|want|need)\b[^.]*\b(?:templates?|backgrounds?|letterhead)\b"#
     private static let beforeLook = #"^\s*(?:please\s+)?(?:(?:can|could) you\s+)?(?:i (?:want|need)\s+)?(?:create|make|build|generate|draw|paint|(?:re)?design)?\s*(?:me\s+)?(?:(?:an?|the|my|new)\b)?\s*"#
 
-    static func read(_ message: String, clients: [String] = [], currencies: [String] = DraftDefaults.currencies,
+    static func read(_ message: String, clients: [String] = [], currencies: [String] = DraftDefaults.currencies, usual: String = "",
                      today: Date = Date(), locale: Locale = .current) -> AriesRequest {
         let text = String(message.replacingOccurrences(of: #"[\x00-\x1f]"#, with: " ", options: .regularExpression).prefix(500))
-        let amount = text.groups(line), price = text.group(marked)
-        if amount == nil, price == nil, text.has(wantsDesign) {
+        let parts = parts(of: text, currencies), isBilling = [line, lead, startsWithInvoice].contains { parts.has($0) }
+        if !isBilling, !parts.has(marked), text.has(wantsDesign) {
             let look = text.replacingOccurrences(of: beforeLook, with: "", options: [.regularExpression, .caseInsensitive])
             return .design(look.trimmed.cut(to: longestLook))
         }
-        if amount != nil || (text.has(namesInvoice) && text.has(asksForInvoice)) {
-            return .invoice(invoice(text, amount, price, clients: clients, currencies: currencies, today: today, locale: locale))
+        if isBilling || (text.has(namesInvoice) && text.has(asksForInvoice)) {
+            return .invoice(invoice(text, parts, clients: clients, currencies: currencies, usual: usual, today: today, locale: locale))
         }
         if text.has(#"\b(?:remind|reminder|automat|follow[- ]?up|schedule)"#) { return .page(.automation) }
         if text.has(#"\b(?:overdue|unpaid|outstanding|invoices?)\b"#) { return .page(.invoices) }
@@ -44,25 +62,59 @@ enum AriesRequest: Equatable, Sendable {
         return .unknown
     }
 
+    /// The sentence with one mark for every currency and without the words about when it is due.
+    private static func parts(of text: String, _ currencies: [String]) -> String {
+        let codes = "(?:" + (InvoiceIdea.everyday + currencies.map { "(?-i:\($0))" }).joined(separator: "|") + ")"
+        return text.replacingOccurrences(of: #"(?<![\p{L}])"# + codes + #"(?=\s?\d)|(?<=\d)(\s?)"# + codes + #"(?![\p{L}])|\p{Sc}"#, with: "$1" + money,
+                                         options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: due, with: "", options: [.regularExpression, .caseInsensitive])
+    }
+
+    /// Who it is for, and the work when the sentence says "for" twice. The person's own clients come first.
+    private static func parties(_ text: String, _ clients: [String]) -> (client: String, isOwn: Bool, work: String?) {
+        let own = clients.filter { !InvoiceIdea.typed($0, in: text).isEmpty }.sorted { $0.count > $1.count }
+        func ownIn(_ words: String) -> String? {
+            own.first { !InvoiceIdea.typed($0, in: words).isEmpty || $0.lowercased().hasPrefix(words.lowercased()) }
+        }
+        let jobs = text.all(#"\bfor\s+"# + name)
+        if let called = text.group(lead) {
+            let known = ownIn(called)
+            return (known ?? called, known != nil, jobs.first)
+        }
+        if let at = jobs.firstIndex(where: { ownIn($0) != nil }), let known = ownIn(jobs[at]) {
+            return (known, true, jobs.enumerated().first { $0.offset != at }?.element)
+        }
+        if let known = own.first { return (known, true, jobs.first) }
+        return (jobs.first ?? "", false, jobs.dropFirst().first)
+    }
+
     /// Everything goes through InvoiceIdea, which only keeps what stands in the message and asks about the rest.
-    private static func invoice(_ text: String, _ amount: [String?]?, _ price: String?, clients: [String], currencies: [String],
+    private static func invoice(_ text: String, _ parts: String, clients: [String], currencies: [String], usual: String,
                                 today: Date, locale: Locale) -> InvoiceIdea {
-        let known = clients.first { !$0.isEmpty && !InvoiceIdea.typed($0, in: text).isEmpty }
-        let called = text.group(#"\bfor\s+"# + name) ?? text.group(#"^\s*(?:please\s+)?(?:invoice|bill|charge)\s+(?!for\b)"# + name)
+        let (client, isOwn, job) = parties(parts, clients)
+        // A number in a client's name is no amount.
+        let shown = InvoiceIdea.typed(client, in: parts), hidden = shown.replacingOccurrences(of: #"\d"#, with: "_", options: .regularExpression)
+        let sums = shown.isEmpty ? parts : parts.replacingOccurrences(of: shown, with: hidden)
+        let whole = sums.groups(line)
+        let single = whole == nil ? sums.groups(marked)?.compactMap { $0 }.first ?? sums.group(atTheEnd) ?? sums.groups(afterName)?.last ?? nil : nil
+        let count = whole ?? (single == nil ? sums.groups(amount) : nil)
         let plain: Set = ["new", "draft", "quick", "simple", "first", "next", "blank"]
-        let job = amount?[2] ?? text.group(work).flatMap { plain.contains($0.lowercased()) ? nil : $0 }
-        let raw = RawInvoice(client: known ?? called ?? "", items: [
-            .init(description: job ?? "", quantity: amount?[0] ?? "", unit: amount?[1] ?? text.group(unit) ?? "", price: amount?[3] ?? price ?? "")])
-        guard var idea = InvoiceIdea.grounded(raw, in: text, currencies: currencies, today: today, locale: locale) else {
+        let named = parts.group(work).flatMap { plain.contains($0.lowercased()) ? nil : $0 }
+        let raw = RawInvoice(client: client, items: [
+            .init(description: (count?[2] ?? named ?? job)?.withoutArticle ?? "", quantity: count?[0] ?? "", unit: count?[1] ?? sums.group(perUnit) ?? "",
+                  price: whole?[3] ?? single ?? "")])
+        guard var idea = InvoiceIdea.grounded(raw, in: text, currencies: currencies, usual: usual, today: today, locale: locale) else {
             return InvoiceIdea(client: "", items: [], currency: nil, termsDays: nil, checks: [.client, .item])
         }
-        idea.client = known ?? idea.client.titled
+        idea.client = isOwn ? client : idea.client.titled
         for index in idea.items.indices {
             if idea.items[index].description.isEmpty {
                 idea.items[index].description = String(localized: "Services")
                 idea.checks.removeAll { $0 == .item }
             } else { idea.items[index].description = idea.items[index].description.titled }
         }
+        let words = ([idea.client] + idea.items.map(\.description)).joined(separator: " ")
+        idea.checks.removeAll { if case .unused(let number) = $0 { !InvoiceIdea.typed(number, in: words).isEmpty } else { false } }
         return idea
     }
 
@@ -111,7 +163,7 @@ struct DeviceAnswer: Equatable, Sendable {
 
     static let usualReminders = ChatCard.reminders([.init(when: .before, days: 3), .init(when: .on, days: 0), .init(when: .after, days: 7)])
     private static var tellMe: String {
-        String(localized: "Tell me who it’s for, what you did and the price. For example: Invoice for Horizon Studio, 3 hours x 1500.")
+        String(localized: "Tell me who it’s for, what you did and the price. For example: Invoice for Dirk, 3 hours x 1500.")
     }
 
     /// The answer to a way to begin, or to a question about Vayad that has one answer.
@@ -197,8 +249,19 @@ private extension String {
         return (1..<match.numberOfRanges).map { Range(match.range(at: $0), in: self).map { String(self[$0]) } }
     }
 
+    /// What the first group of every match holds.
+    func all(_ pattern: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return [] }
+        return regex.matches(in: self, range: NSRange(startIndex..., in: self)).compactMap { Range($0.range(at: 1), in: self).map { String(self[$0]) } }
+    }
+
     /// What the first group of the first match holds.
     func group(_ pattern: String) -> String? { groups(pattern)?.first ?? nil }
+
+    /// "the website" as "website".
+    var withoutArticle: String {
+        replacingOccurrences(of: #"^\s*(?:an?|the|my|our|your|his|her|their|some)\s+"#, with: "", options: [.regularExpression, .caseInsensitive])
+    }
 
     /// "horizon studio" as "Horizon Studio". Capitals that were typed stay.
     var titled: String {

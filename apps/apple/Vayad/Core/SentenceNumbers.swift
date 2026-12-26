@@ -46,9 +46,11 @@ struct SentenceNumbers {
             let next = String(after.drop { $0 == " " }.prefix { $0.isLetter })
 
             if let first = before.firstIndex(where: { ["due", "net", "within", "payable", "terms"].contains($0) }),
-               before[(first + 1)...].allSatisfy({ ["in", "within", "the", "next"].contains($0) }),
-               next.isEmpty || Self.span(next) != nil || Self.joining.contains(next) {
-                setTerms(value, Self.span(next) ?? .day, today: today)
+               before[(first + 1)...].allSatisfy({ ["in", "within", "the", "next", "on", "by"].contains($0) || Self.isMonth($0) }),
+               next.isEmpty || Self.isMonth(next) || Self.span(next) != nil || Self.joining.contains(next) {
+                // "Due 15 January" is a day and not a number of days, so the person says how long.
+                let isDate = Self.isMonth(next) || before[(first + 1)...].contains { ["on", "by"].contains($0) || Self.isMonth($0) }
+                setTerms(isDate ? nil : value, Self.span(next) ?? .day, today: today)
                 continue
             }
             let rest = after.drop { $0 == " " }
@@ -85,6 +87,9 @@ struct SentenceNumbers {
         let plain = text.replacingOccurrences(of: comma ? "." : ",", with: "").replacingOccurrences(of: ",", with: ".")
         return Money.decimal(string: plain, digits: 4)
     }
+
+    private static let months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
+    private static func isMonth(_ word: String) -> Bool { word.count >= 3 && months.contains { $0.hasPrefix(word) } || word == "sept" }
 
     private static func span(_ word: String) -> Calendar.Component? {
         switch word {

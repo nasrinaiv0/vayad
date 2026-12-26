@@ -123,6 +123,8 @@ targets:
         buildPhase: resources
       - path: ../../contracts/templates/logo-lines.json
         buildPhase: resources
+      - path: ../../contracts/messages/requests.json
+        buildPhase: resources
     dependencies:
       - target: Vayad
     settings:
