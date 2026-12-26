@@ -40,6 +40,15 @@ class AppleWorkTests(unittest.TestCase):
         self.assertIn("ResumeCard(draft: draft, open: onResume)", home)
         self.assertIn("AppRouter.shared.open(.openInvoice)", (FEATURES / "AccountViews.swift").read_text())
 
+    def test_a_saved_invoice_offers_its_reminders(self):
+        web = (ROOT / "apps/web/src/features/automation/InvoiceSchedule.tsx").read_text()
+        swift = (FEATURES / "InvoiceSchedule.swift").read_text()
+        for title in ["Reminders", "Recurring invoices"]:
+            words = re.search(rf'title="{title}" sub=(?:"([^"]+)"|\{{[^}}]*\'([^\']+)\'\}})', web)
+            self.assertIn(f'Text("{title}")', swift)
+            self.assertIn(f'Text("{words[1] or words[2]}")', swift)
+        self.assertIn("InvoiceSchedule(desk: desk", (FEATURES / "EditorView.swift").read_text())
+
     def test_only_one_place_puts_another_invoice_over_the_open_one(self):
         # It saves the open invoice first, or asks. Setup looks whether anything is open, and Data settings deletes it.
         calls = re.compile(r"draft\.(reset|startBlank|fill|duplicate)\(")

@@ -73,7 +73,8 @@ struct StartReminders: View {
         case .loading: LoadingRows(label: "Loading your unpaid invoices", count: 4)
         case .failed: ErrorState(message: String(localized: "Your invoices couldn’t be loaded.")) { await load() }
         case .ready where start.offers.isEmpty:
-            EmptyState("Nothing to collect", text: "The clients you chose have no unpaid invoices.", button: "Close", action: close)
+            EmptyState("Nothing to collect", text: start.invoice == nil ? "The clients you chose have no unpaid invoices."
+                       : "This invoice is paid or archived, so it needs no reminders.", button: "Close", action: close)
         case .ready: offers
         }
     }

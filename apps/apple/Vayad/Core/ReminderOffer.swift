@@ -128,6 +128,15 @@ extension AccountService {
 
     /// The unpaid invoices of these clients, the earliest due date first, each with every way to reach the client.
     func openInvoices(of people: OwnPlan.People, grant: Grant) async throws -> [(invoice: ListedInvoice, client: ClientCard?)] {
+        try await openInvoices(grant) { people.includes($0.client_id) }
+    }
+
+    /// One saved invoice, when there is still something to pay.
+    func openInvoice(_ saved: UUID, grant: Grant) async throws -> [(invoice: ListedInvoice, client: ClientCard?)] {
+        try await openInvoices(grant) { $0.id == saved || $0.root_id == saved }
+    }
+
+    private func openInvoices(_ grant: Grant, where isWanted: (ListedInvoice) -> Bool) async throws -> [(invoice: ListedInvoice, client: ClientCard?)] {
         var found: [UUID: ListedInvoice] = [:], after: UUID?
         for _ in 0..<Self.mostPages {
             let page = try await invoices(.due, after: after, grant: grant)
@@ -135,7 +144,7 @@ extension AccountService {
             after = page.next
             if after == nil { break }
         }
-        let wanted = found.values.filter { people.includes($0.client_id) }
+        let wanted = found.values.filter(isWanted)
         let ids = Set(wanted.compactMap(\.client_id)).sorted { $0.uuidString < $1.uuidString }
         let clients = Dictionary(try await cards(ids, grant: grant).map { ($0.id, $0) }) { first, _ in first }
         return wanted.sorted { ($0.due_date, $0.client_name, $0.root_id.uuidString) < ($1.due_date, $1.client_name, $1.root_id.uuidString) }

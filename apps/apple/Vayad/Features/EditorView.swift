@@ -3,11 +3,14 @@ import SwiftUI
 /// The invoice being written, in the order people think of it: who, what, when, how to pay and what else to say.
 /// Every total comes from the service.
 struct EditorView: View {
-    enum Page: Hashable { case client, line(UUID, fresh: Bool), number, title, dates, design, pay, notes, sender, repeats, review }
+    enum Page: Hashable { case client, line(UUID, fresh: Bool), number, title, dates, design, pay, notes, sender, reminders, repeats, review }
 
     @Environment(DraftStore.self) private var draft
+    @Environment(NativeAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
     @State private var page: Page?
+    @State private var desk = MessageDesk()
+    @State private var running: MessagePlan?
     @State private var removed: RemovedLine?
     /// Said once after a client's own design came along.
     @State private var designedFor: String?
@@ -29,6 +32,7 @@ struct EditorView: View {
             EditorItems(open: { page = .line($0, fresh: false) }, add: add, remove: remove)
             Section { TotalParts() }.listRowBackground(Look.surface)
             EditorOptions { page = $0 }
+            InvoiceSchedule(desk: desk, open: { page = $0 }) { running = $0 }
         }
         .scrollContentBackground(.hidden)
         .readingWidth()
@@ -40,6 +44,10 @@ struct EditorView: View {
         #endif
         .sheetClose { dismiss() }
         .navigationDestination(item: $page, destination: destination)
+        .sheet(item: $running) { MessagePlanSheet(id: $0.id, desk: desk).modifier(AppLockPrivacyCover()) }
+        .task(id: draft.saved?.id) {
+            if draft.saved != nil, draft.premium, let grant = account.grant { await desk.load(account.service, grant) }
+        }
         .alert("Who is this invoice from?", isPresented: $asksName) {
             TextField("Business name or your name", text: $name)
             Button("Continue") { continueWithName() }
@@ -60,6 +68,7 @@ struct EditorView: View {
         case .pay: PayPage()
         case .notes: NotesPage()
         case .sender: SenderPage()
+        case .reminders: if let saved = draft.saved { InvoiceReminders(invoice: saved.id, desk: desk) { self.page = nil } }
         case .repeats: RecurringView(source: draft.saved?.id)
         case .review: ReviewView()
         }
@@ -202,10 +211,6 @@ private struct EditorOptions: View {
             row("How to pay", pay, .card, .pay)
             row("Notes and terms", said, .terms, .notes)
             row("Sender and references", from, .person, .sender)
-            // A schedule copies the invoice as the account has it.
-            if draft.saved != nil, draft.premium, draft.capabilities?.completeDrafts == true {
-                row("Repeat this invoice", Text("Vayad makes copies with new dates for you to check"), .repeating, .repeats)
-            }
         }
         .listRowBackground(Look.surface)
     }
