@@ -34,6 +34,25 @@ import XCTest
         XCTAssertEqual(report.upcoming.count, 2)
     }
 
+    func testTheHeaderSaysWhatMattersToday() async throws {
+        let json = json
+        let all = try store { json }
+        XCTAssertEqual(all.today, "", "Vayad has not looked yet")
+        await all.load(grant(person), premium: true)
+        XCTAssertEqual(all.today, "1+ overdue")
+        let calm = try store { Data(#"{"alerts":[],"more":0}"#.utf8) }
+        await calm.load(grant(person), premium: true)
+        XCTAssertEqual(calm.today, "All caught up")
+        let soon = try store {
+            Data(String(decoding: json, as: UTF8.self).replacingOccurrences(of: "\"overdue\"", with: "\"due_soon\"")
+                .replacingOccurrences(of: "\"more\":4", with: "\"more\":0").utf8)
+        }
+        await soon.load(grant(person), premium: true)
+        XCTAssertEqual(soon.today, "3 due soon")
+        await soon.load(grant(person), premium: false)
+        XCTAssertEqual(soon.today, "", "Free has nothing to look at")
+    }
+
     func testTheBadgeClearsOnceSeenAndANewDueDateBringsItBack() async throws {
         let json = json
         let notices = try store { json }

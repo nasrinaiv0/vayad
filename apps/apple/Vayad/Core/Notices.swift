@@ -60,6 +60,15 @@ final class NoticeStore {
     /// How many the person has not seen yet. The bell shows a badge while there are any.
     var news: Int { alerts.count { !seen.contains($0.id) } }
 
+    /// The payments to look at in a few words, or that there are none. Empty unless Vayad has really looked.
+    var today: String {
+        guard case .ready(let report) = state else { return "" }
+        let late = report.overdue.count, soon = report.upcoming.count
+        if late > 0 { return report.more > 0 ? String(localized: "\(late)+ overdue") : String(localized: "\(late) overdue") }
+        if soon > 0 { return report.more > 0 ? String(localized: "\(soon)+ due soon") : String(localized: "\(soon) due soon") }
+        return String(localized: "All caught up")
+    }
+
     func load(_ grant: AccountService.Grant, premium: Bool) async {
         let person = grant.user.id.uuidString
         if owner != person {

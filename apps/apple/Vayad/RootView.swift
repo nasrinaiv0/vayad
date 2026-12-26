@@ -4,6 +4,8 @@ enum AppTab: String, CaseIterable, Identifiable {
     case home, invoices, templates, automation, clients
     var id: Self { self }
     var title: String { rawValue.capitalized }
+    /// How far a page scrolls before its own title is gone. Two of them have Apple's large title, which goes at once.
+    var titleLeavesAfter: CGFloat { self == .invoices || self == .templates ? 4 : 40 }
     /// Native SF Symbols mirroring the web dock: house, two cards, stack, workflow, people.
     var symbol: String {
         switch self {
@@ -21,6 +23,11 @@ enum AppTab: String, CaseIterable, Identifiable {
 struct RootView: View {
     @State private var tab: AppTab = .home
     @State private var selections: [AppTab: Int] = [:]
+    @State private var welcome = Welcome()
+    /// The pages whose title has moved into the bar.
+    @State private var scrolled = Set<AppTab>()
+    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// One sheet at a time. Changing it closes the open one and shows the next.
     private enum Sheet: String, Identifiable {
@@ -43,7 +50,8 @@ struct RootView: View {
             ForEach(AppTab.allCases) { item in
                 NavigationStack {
                     screen(for: item)
-                        .toolbar { toolbar }
+                        .watchesScroll(after: item.titleLeavesAfter) { isPast in title(of: item, isInBar: isPast) }
+                        .toolbar { header(for: item) }
                         .safeAreaInset(edge: .bottom) {
                             if account.premium {
                                 AssistantComposer(onSend: { draft.chats.send($0); sheet = .chat },
@@ -63,6 +71,15 @@ struct RootView: View {
             }
         }
         .onChange(of: router.pending) { go() }
+        .task(id: phase) { if phase == .active { await welcome.keepTime() } }
+        .task { await greet() }
+        // The business's logo stands in the header, and Aries has to know what the service can do.
+        .task(id: account.premium) { await draft.follow(premium: account.premium, service: account.service) }
+        .onChange(of: sheet) { closed, next in
+            // The name can have changed there.
+            guard next == nil, closed == .account || closed == .settings else { return }
+            Task { await greet() }
+        }
         .startsDraft($start) { sheet = .editor }
         .sheet(item: $sheet, onDismiss: { replacement = waiting; waiting = nil }) { sheet in
             screen(for: sheet).modifier(AppLockPrivacyCover())
@@ -154,15 +171,37 @@ struct RootView: View {
         }
     }
 
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            Button { sheet = .account } label: { Label("Your account", systemImage: "person.crop.circle.fill").symbolRenderingMode(.hierarchical) }
+    private func header(for item: AppTab) -> MainHeader {
+        let own = draft.profile.profile?.logo ?? ""
+        return MainHeader(
+            welcome: welcome, today: account.notices.today, news: account.notices.news,
+            face: AccountFace(welcome: welcome, logo: own.isEmpty ? draft.logo?.dataURL ?? "" : own, isSynced: account.premium),
+            isPremium: account.premium, isSmall: isSmall(item), open: open)
+    }
+
+    /// On a phone the title of the page takes the greeting's place. Before iOS 18 nothing says when a page scrolls, so
+    /// there only Home greets.
+    private func isSmall(_ item: AppTab) -> Bool {
+        guard width != .regular else { return false }
+        if #available(iOS 18.0, macOS 15.0, *) { return scrolled.contains(item) }
+        return item != .home
+    }
+
+    private func open(_ place: HeaderPlace) {
+        switch place {
+        case .account: sheet = .account
+        case .search: break
+        case .notifications: sheet = .notices
+        case .settings: sheet = .settings
         }
-        ToolbarItemGroup(placement: .primaryAction) {
-            NoticesButton(news: account.notices.news) { sheet = .notices }
-            #if os(iOS)
-            Button { sheet = .settings } label: { Label("Settings", systemImage: "gearshape.fill").symbolRenderingMode(.hierarchical) }
-            #endif
-        }
+    }
+
+    private func title(of item: AppTab, isInBar: Bool) {
+        if isInBar { scrolled.insert(item) } else { scrolled.remove(item) }
+    }
+
+    private func greet() async {
+        guard let grant = account.grant else { return }
+        await welcome.meet(account.service, grant)
     }
 }

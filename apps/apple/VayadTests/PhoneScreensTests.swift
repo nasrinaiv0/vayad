@@ -86,7 +86,7 @@ import XCTest
                 MainPage("Home") { OwedSection(state: .ready(self.report), retry: {}) }.toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
                         NoticesButton(news: notices.news) {}
-                        Button {} label: { Label("Settings", systemImage: "gearshape.fill").symbolRenderingMode(.hierarchical) }
+                        HeaderTool("Settings", icon: .settings) {}
                     }
                 }
             }

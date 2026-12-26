@@ -103,26 +103,20 @@ private struct NoticeRow: View {
     }
 }
 
-/// Apple's own bell. It gains a red badge while something is new.
+/// The bell of the bar. A red badge counts what is new.
 struct NoticesButton: View {
     let news: Int
     let open: () -> Void
 
     var body: some View {
-        // From iOS 26 toolbars draw every symbol in one colour, which turned the badge inside the symbol black.
+        let bell = HeaderTool("Notifications", icon: .notifications, action: open)
+            .accessibilityValue(news > 0 ? Text("\(news) new") : Text(verbatim: ""))
         if #available(iOS 26.0, macOS 26.0, *) {
-            button("bell").badge(news)
+            bell.badge(news)
         } else {
-            button(news > 0 ? "bell.badge" : "bell")
+            bell.overlay(alignment: .topTrailing) {
+                if news > 0 { Circle().fill(Look.late).frame(width: 9, height: 9).padding(.top, 7).padding(.trailing, 9) }
+            }
         }
-    }
-
-    private func button(_ symbol: String) -> some View {
-        Button(action: open) {
-            Label("Notifications", systemImage: symbol)
-                .symbolRenderingMode(.multicolor)
-                .contentTransition(.symbolEffect(.replace))
-        }
-        .accessibilityValue(news > 0 ? "\(news) new" : "")
     }
 }
