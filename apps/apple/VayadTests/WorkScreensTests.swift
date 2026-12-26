@@ -8,7 +8,7 @@ import XCTest
     private func picture(_ name: String, dark: Bool = false, after seconds: Double = 1.2, _ view: some View) async throws {
         let window = try show(view)
         if dark { window.overrideUserInterfaceStyle = .dark }
-        defer { window.isHidden = true }
+        defer { close(window) }
         try await Task.sleep(for: .seconds(seconds))
         save(window, "work-\(name)")
     }

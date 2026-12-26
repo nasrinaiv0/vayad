@@ -100,13 +100,14 @@ import XCTest
     }
 
     /// `isReady` says when the page has everything. A busy machine can need longer than the pause.
-    private func picture(_ name: String, dark: Bool = false, _ view: some View, isReady: @MainActor () -> Bool = { true }) async throws {
+    private func picture(_ name: String, title: String? = nil, dark: Bool = false, _ view: some View, isReady: @MainActor () -> Bool = { true }) async throws {
         let window = try show(view)
         if dark { window.overrideUserInterfaceStyle = .dark }
         defer { close(window) }
         try await Task.sleep(for: .seconds(1.5))
         for _ in 0..<100 where !isReady() { try await Task.sleep(for: .milliseconds(200)) }
         XCTAssertTrue(isReady(), "\(name) never had everything")
+        if let title { XCTAssertTrue(shows(title, in: window), "\(name) is a picture of another page") }
         save(window, "shell-\(name)")
     }
 
@@ -221,10 +222,10 @@ import XCTest
             AppRouter.shared.open(.notices)
             return try app(account)
         }
-        try await picture("notices", opened(), isReady: isOpen)
+        try await picture("notices", title: "Notifications", opened(), isReady: isOpen)
         XCTAssertNil(AppRouter.shared.pending)
-        try await picture("notices-dark", dark: true, opened(), isReady: isOpen)
-        try await picture("notices-large", opened().environment(\.dynamicTypeSize, .accessibility2), isReady: isOpen)
+        try await picture("notices-dark", title: "Notifications", dark: true, opened(), isReady: isOpen)
+        try await picture("notices-large", title: "Notifications", opened().environment(\.dynamicTypeSize, .accessibility2), isReady: isOpen)
         try await picture("notices-settings", work.screen(NotificationSettings(notices: notices) {}))
         notices.change(.all, to: false)
         try await picture("notices-off", work.screen(NoticesView(notices: notices, retry: {}) { _ in }))

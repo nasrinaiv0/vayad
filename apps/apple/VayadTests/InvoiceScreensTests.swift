@@ -98,7 +98,7 @@ import XCTest
     private func picture(_ name: String, dark: Bool = false, _ view: some View) async throws {
         let window = try show(view)
         if dark { window.overrideUserInterfaceStyle = .dark }
-        defer { window.isHidden = true }
+        defer { close(window) }
         try await Task.sleep(for: .seconds(1.5))
         save(window, "invoice-\(name)")
     }

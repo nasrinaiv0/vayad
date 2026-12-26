@@ -26,6 +26,12 @@ import XCTest
         return window
     }
 
+    /// The page that is open has this title in its bar.
+    func shows(_ title: String, in window: UIWindow) -> Bool {
+        func bars(_ view: UIView) -> [UINavigationBar] { (view as? UINavigationBar).map { [$0] } ?? view.subviews.flatMap(bars) }
+        return bars(window).contains { $0.topItem?.title == title }
+    }
+
     /// A hidden window still listens. Its app would take a request that is meant for the next one.
     func close(_ window: UIWindow) {
         window.isHidden = true
