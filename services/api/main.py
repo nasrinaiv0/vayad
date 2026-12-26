@@ -65,6 +65,7 @@ from .message_connections import router as message_connections_router
 from .message_plans import MAX_PLAN_REQUEST_BYTES
 from .message_plans import PATH as MESSAGE_PLANS_PATH
 from .message_plans import router as message_plans_router
+from .message_runner import router as message_runner_router
 from .payment_portal import configured as portal_configured
 from .payment_portal import router as payment_portal_router
 from .personal_drafts import (
@@ -216,6 +217,7 @@ app.include_router(message_connections_router)
 app.include_router(message_channels_router)
 app.include_router(message_choice_router)
 app.include_router(message_notices_router)
+app.include_router(message_runner_router)
 app.include_router(collection_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(group_workflow_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(summary_router, dependencies=[Depends(auth.require_subscription)])
