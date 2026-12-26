@@ -99,14 +99,11 @@ import XCTest
         return account
     }
 
-    /// `isReady` says when the page has everything. A busy machine can need longer than the pause.
-    private func picture(_ name: String, title: String? = nil, dark: Bool = false, _ view: some View, isReady: @MainActor () -> Bool = { true }) async throws {
+    private func picture(_ name: String, title: String? = nil, dark: Bool = false, _ view: some View) async throws {
         let window = try show(view)
         if dark { window.overrideUserInterfaceStyle = .dark }
         defer { close(window) }
         try await Task.sleep(for: .seconds(1.5))
-        for _ in 0..<100 where !isReady() { try await Task.sleep(for: .milliseconds(200)) }
-        XCTAssertTrue(isReady(), "\(name) never had everything")
         if let title { XCTAssertTrue(shows(title, in: window), "\(name) is a picture of another page") }
         save(window, "shell-\(name)")
     }
@@ -215,17 +212,29 @@ import XCTest
         let account = work.account, notices = account.notices
         account.setupOffered = true
         await work.draft.follow(premium: true, service: account.service)
+        notices.forget()
+        AppRouter.shared.open(.notices)
+
+        // One window for all three: an app that is closing can still take the request that is meant for the next one.
+        let window = try show(app(account))
         /// Only the page itself marks things as seen, so this also says that the app went there.
         func isOpen() -> Bool { !notices.late.isEmpty && notices.reminders.count == 1 && notices.replies.count == 1 && notices.news == 0 }
-        func opened() throws -> some View {
-            notices.forget()
-            AppRouter.shared.open(.notices)
-            return try app(account)
-        }
-        try await picture("notices", title: "Notifications", opened(), isReady: isOpen)
+        try await Task.sleep(for: .seconds(1.5))
+        // A busy machine can need longer than the pause.
+        for _ in 0..<100 where !isOpen() { try await Task.sleep(for: .milliseconds(200)) }
+        XCTAssertTrue(isOpen(), "The page never had everything")
         XCTAssertNil(AppRouter.shared.pending)
-        try await picture("notices-dark", title: "Notifications", dark: true, opened(), isReady: isOpen)
-        try await picture("notices-large", title: "Notifications", opened().environment(\.dynamicTypeSize, .accessibility2), isReady: isOpen)
+        XCTAssertTrue(shows("Notifications", in: window), "This is a picture of another page")
+        save(window, "shell-notices")
+        window.overrideUserInterfaceStyle = .dark
+        try await Task.sleep(for: .seconds(1))
+        save(window, "shell-notices-dark")
+        window.overrideUserInterfaceStyle = .light
+        window.traitOverrides.preferredContentSizeCategory = .accessibilityLarge
+        try await Task.sleep(for: .seconds(1))
+        save(window, "shell-notices-large")
+        close(window)
+
         try await picture("notices-settings", work.screen(NotificationSettings(notices: notices) {}))
         notices.change(.all, to: false)
         try await picture("notices-off", work.screen(NoticesView(notices: notices, retry: {}) { _ in }))

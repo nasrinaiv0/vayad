@@ -122,12 +122,6 @@ import XCTest
         try await shoot(name, window, needs: path)
     }
 
-    private func close(_ window: UIWindow) {
-        window.rootViewController?.dismiss(animated: false)
-        window.rootViewController = nil
-        window.isHidden = true
-    }
-
     /// Only the simulator's own screenshot has the status bar and the system's glass, so the script takes the picture.
     /// `path` is a request that only the right screen makes.
     private func shoot(_ name: String, _ window: UIWindow, needs path: String? = nil, needsSheet: Bool = false) async throws {
