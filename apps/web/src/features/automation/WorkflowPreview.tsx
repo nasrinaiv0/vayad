@@ -129,7 +129,7 @@ export function PreviewPanels({preview,example}:{preview:Preview;example:Example
         {forecast && <p className="fine-print" role="status">{guidance[test.value]}</p>}
       </div>
       {loading && <LoadingRegion label="Running test"><RowsSkeleton rows={2} shape="tile" end={false}/></LoadingRegion>}
-      {error && <p className="fine-print">Check the schedule above before testing this workflow.</p>}
+      {error && <p className="fine-print">Check the schedule above before testing this plan.</p>}
       {forecast && <ul className="sim-list" aria-live="polite">{forecast.simulation.map(r=><li key={r.step_index}>
         <span className="row-main"><strong>{r.step}</strong>
           <small>{r.branch==='stopped'?'Stopped earlier':branchLabel(r.branch)+' · '+labelFor(r.action)}

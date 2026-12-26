@@ -56,6 +56,8 @@ class NewMessagePlan(StrictModel):
     estimate_id: Annotated[UUID, Field(strict=False)]
     time_zone: Annotated[str, Field(min_length=1, max_length=64), AfterValidator(_zone)]
     steps: Annotated[list[NewMessage], Field(min_length=1, max_length=MAX_STEPS), AfterValidator(_apart)]
+    replaces: Annotated[UUID | None, Field(strict=False)] = Field(
+        default=None, description="A plan of the same invoice. The messages it hasn't sent yet are replaced by these.")
 
 
 class SettledMessage(StrictModel):
@@ -141,15 +143,40 @@ REFUSED = {
 }
 
 
+def _rows(db: Database, actor: VerifiedPrincipal) -> list[_Row]:
+    return _ROWS.validate_python(_one(db, "select vayad_private.list_message_plans(%s, %s, %s)", _actor(actor)), strict=False)
+
+
 def _plans(db: Database, actor: VerifiedPrincipal, today: date) -> list[MessagePlan]:
-    rows = _ROWS.validate_python(_one(db, "select vayad_private.list_message_plans(%s, %s, %s)", _actor(actor)), strict=False)
     return [MessagePlan(id=row.id, estimate_id=row.estimate_id, number=row.number, client=row.client, currency=row.currency,
                         balance=str(money(row.balance, row.currency)), due_date=row.due_date, state=row.state(), ready=row.ready(today),
-                        steps=row.steps) for row in rows]
+                        steps=row.steps) for row in _rows(db, actor)]
 
 
 def _stored(steps: Sequence[NewMessage]) -> Jsonb:
     return Jsonb([step.model_dump(mode="json") for step in steps])
+
+
+def _change(db: Database, actor: VerifiedPrincipal, plan_id: UUID, action: Action) -> None:
+    if not _one(db, "select vayad_private.change_message_plan(%s, %s, %s, %s, %s)", (*_actor(actor), plan_id, action)):
+        raise HTTPException(404, "These reminders have finished or were removed")
+
+
+def _take_over(db: Database, actor: VerifiedPrincipal, body: NewMessagePlan) -> bool:
+    """Ends the old plan and says whether it was paused. A plan with sent messages stays in the list as finished."""
+    rows = _rows(db, actor)
+    if any(row.id == body.id for row in rows):
+        return False  # The same request arrived before.
+    old = next((row for row in rows if row.id == body.replaces and row.estimate_id == body.estimate_id and row.status != "finished"), None)
+    if old is None:
+        raise HTTPException(404, "These reminders have finished or were removed")
+    planned = [step for step in old.steps if step.status == "planned"]
+    if planned and len(planned) < len(old.steps):
+        last = planned[-1]
+        _one(db, "select vayad_private.settle_message(%s, %s, %s, %s, %s, %s, %s)", (*_actor(actor), old.id, last.position, last.channel, False))
+    else:
+        _change(db, actor, old.id, "remove")
+    return old.status == "paused"
 
 
 @router.get("", operation_id="listMessagePlans")
@@ -160,10 +187,11 @@ def read(today: Today, actor: PersonalOwner) -> list[MessagePlan]:
 
 @router.post("", operation_id="startMessagePlan")
 def start(body: NewMessagePlan, today: Today, actor: PersonalOwner) -> list[MessagePlan]:
-    """Asking twice with the same ID is safe."""
+    """Asking twice with the same ID is safe. Taking over another plan happens completely or not at all."""
     if not all(today <= step.send_on <= today + timedelta(days=730) for step in body.steps):
         raise HTTPException(422, "Choose days from today on")
     with storage() as db:
+        paused = body.replaces is not None and _take_over(db, actor, body)
         try:
             answer = _one(db, "select vayad_private.start_message_plan(%s, %s, %s, %s, %s, %s, %s)",
                           (*_actor(actor), body.id, body.estimate_id, body.time_zone, _stored(body.steps)))
@@ -171,6 +199,8 @@ def start(body: NewMessagePlan, today: Today, actor: PersonalOwner) -> list[Mess
             raise HTTPException(422, "Check the time zone and the days") from None
         if answer != "saved":
             raise HTTPException(*REFUSED[str(answer)])
+        if paused:
+            _change(db, actor, body.id, "pause")
         return _plans(db, actor, today)
 
 
@@ -188,6 +218,5 @@ def settle(plan_id: UUID, position: int, body: SettledMessage, today: Today, act
 @router.post("/{plan_id}/{action}", operation_id="changeMessagePlan")
 def change(plan_id: UUID, action: Action, today: Today, actor: PersonalOwner) -> list[MessagePlan]:
     with storage() as db:
-        if not _one(db, "select vayad_private.change_message_plan(%s, %s, %s, %s, %s)", (*_actor(actor), plan_id, action)):
-            raise HTTPException(404, "These reminders have finished or were removed")
+        _change(db, actor, plan_id, action)
         return _plans(db, actor, today)

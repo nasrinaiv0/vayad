@@ -10,8 +10,8 @@ const title = (view: ScopeView) => view.kind === 'folders' ? 'Invoice folders' :
   (view.intent === 'groups' ? 'Choose groups' : view.intent === 'all' ? 'All clients' : 'Choose clients');
 
 /** Which invoices the plan looks after: the folders they are in, and who they are for. */
-export function ScopeSheet({view, scope: initial, source, editable, save, close}: {
-  view: ScopeView; scope: Scope; source: ChoiceSource; editable: boolean; save: (scope: Scope) => void; close: () => void;
+export function ScopeSheet({view, scope: initial, source, editable, action = 'Save changes', save, close}: {
+  view: ScopeView; scope: Scope; source: ChoiceSource; editable: boolean; action?: string; save: (scope: Scope) => void; close: () => void;
 }) {
   const [scope, setScope] = useState<Scope>(() => view.kind === 'clients' && view.intent === 'all' && editable ? {...initial, all_clients: true} : initial);
   const select = (patch: Partial<Scope>) => setScope({...scope, ...patch});
@@ -31,7 +31,7 @@ export function ScopeSheet({view, scope: initial, source, editable, save, close}
           <SwitchRow label="All folders" checked={scope.all_folders} onChange={all_folders => select({all_folders})}/>
           {!scope.all_folders && <ScopePicker kind="folders" source={source} selected={scope.folder_ids ?? []} change={folder_ids => select({folder_ids})}/>}
         </> : view.recipient ? <OneRecipient recipient={view.recipient} scope={scope} select={select}/> : <>
-          <p>{view.intent === 'groups' ? 'Select groups to include their clients. Each invoice is counted once.' : 'Choose who to include. Each invoice is counted once.'}</p>
+          <p>{source.whose === 'own' ? 'Choose who gets reminders. You see every invoice before anything starts.' : view.intent === 'groups' ? 'Select groups to include their clients. Each invoice is counted once.' : 'Choose who to include. Each invoice is counted once.'}</p>
           <SwitchRow label={source.whose === 'own' ? 'All my clients' : 'All eligible clients'} checked={scope.all_clients} onChange={all_clients => select({all_clients})}/>
           {!scope.all_clients && kindsFor(source.whose, view.intent).map(kind => {
             const key = kind === 'groups' ? 'client_group_ids' : 'client_ids';
@@ -39,9 +39,9 @@ export function ScopeSheet({view, scope: initial, source, editable, save, close}
           })}
         </>}
       </fieldset>
-      {editable && <><p className="fine-print">This changes the plan only. Nothing is sent.</p>
+      {editable && <>{source.whose !== 'own' && <p className="fine-print">This changes the plan only. Nothing is sent.</p>}
         <div className="button-row stretch"><button type="button" className="button secondary" onClick={close}>Cancel</button>
-          <button type="submit" className="button primary">Save changes</button></div></>}
+          <button type="submit" className="button primary">{action}</button></div></>}
     </form>
   </Dialog>;
 }
@@ -55,11 +55,11 @@ function kindsFor(whose: ChoiceSource['whose'], intent: ClientIntent): ReadonlyA
 function OneRecipient({recipient, scope, select}: {recipient: Recipient; scope: Scope; select: (patch: Partial<Scope>) => void}) {
   const key = recipient.group ? 'client_group_ids' : 'client_ids', included = scope[key] ?? [];
   return <>
-    <p>Choose whether to include this {recipient.group ? 'group' : 'client'} in this workflow.</p>
+    <p>Choose whether to include this {recipient.group ? 'group' : 'client'} in this plan.</p>
     <SwitchRow label={recipient.name} checked={included.includes(recipient.id)}
       onChange={on => select({[key]: on ? [...included, recipient.id] : included.filter(id => id !== recipient.id)})}>
       <bdi>{recipient.name}</bdi>
     </SwitchRow>
-    <p className="fine-print">This only changes this selection. A client can still be included through another group.</p>
+    {(recipient.group || !!scope.client_group_ids?.length) && <p className="fine-print">This only changes this selection. A client can still be included through another group.</p>}
   </>;
 }

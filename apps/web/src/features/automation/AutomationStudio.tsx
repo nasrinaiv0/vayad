@@ -1,6 +1,9 @@
+import {navigate} from '../../lib/router';
+import {useWorkspaceData} from '../../lib/workspace';
 import {GroupCollection} from './GroupCollection';
 
-/** The same builder inside Settings, as a preview. Business plans are opened from the Automation page. */
+/** The same map inside Settings. */
 export function AutomationStudio() {
-  return <div className="studio"><GroupCollection owner={null}/></div>;
+  const {owner} = useWorkspaceData();
+  return <div className="studio"><GroupCollection owner={owner} onOpen={navigate}/></div>;
 }

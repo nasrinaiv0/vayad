@@ -8,6 +8,7 @@ import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from
 import {isDraftLogo} from './draftLogo';
 import {profileKey} from './profile';
 import {chatsKey} from './chatStore';
+import {mapKey} from './reminderMap';
 import {seenKey} from './seenNotices';
 import {currencyDigits, isDraftCurrency, LEGACY_DRAFT_CURRENCIES} from './markets';
 import {isSnapshotFields, snapshotFields, type SnapshotFields} from './snapshotFields';
@@ -159,7 +160,7 @@ export const termsLabel = (days: number) => days === 0 ? 'Due on receipt' : 'Net
  */
 export function deviceRecordsFor(owner: string, openDraft?: Draft): Record<string, string> {
   const records: Record<string, string> = {};
-  for (const key of ['vayad.appearance', 'vayad.preferences', storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), profileKey(owner), chatsKey(owner), seenKey(owner)]) {
+  for (const key of ['vayad.appearance', 'vayad.preferences', storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), profileKey(owner), chatsKey(owner), seenKey(owner), mapKey(owner)]) {
     const value = localStorage.getItem(key);
     if (value !== null) records[key] = value;
   }
@@ -178,6 +179,7 @@ export function clearDraft(owner: string): void {
       localStorage.removeItem(contactsKey(account));
       localStorage.removeItem(chatsKey(account));
       localStorage.removeItem(seenKey(account));
+      localStorage.removeItem(mapKey(account));
     }
   } catch { /* storage unavailable */ }
 }
@@ -353,6 +355,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       localStorage.removeItem(contactsKey(owner));
       localStorage.removeItem(chatsKey(owner));
       localStorage.removeItem(seenKey(owner));
+      localStorage.removeItem(mapKey(owner));
       // A failed write must leave the open draft and pending edits intact.
       window.clearTimeout(timer.current);
       pending.current = null;

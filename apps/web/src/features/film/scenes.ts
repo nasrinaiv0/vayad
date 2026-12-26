@@ -65,29 +65,33 @@ export type Cue = keyof typeof CUES;
  * appears. The light of the test stands still at `hit`, until the circle in the box is full and its icon has rung.
  */
 export const MAP = {width: 361, height: 499, middle: 180.5, reach: 113, side: 106, circle: 14, fill: .4, ring: .3} as const;
-export type MapIcon = 'folder' | 'before' | 'due' | 'overdue' | 'person' | 'group' | 'all' | 'check' | 'paid' | 'review' | 'mail';
-export interface MapBox {icon: MapIcon; label: string; note?: string; column: -1 | 0 | 1; top: number; height: number; width: number; shows: number; hit?: number}
+/** What the map says above itself while nothing runs: its name, whether it is on, and its one main button. */
+export const MAP_HEAD = {name: 'Payment reminders', badge: 'Off', action: 'Start reminders'} as const;
+export type MapIcon = 'folder' | 'before' | 'due' | 'overdue' | 'person' | 'all' | 'check' | 'paid' | 'review' | 'mail';
+/** `column` counts from the middle. Two boxes in a row stand closer to it than the outer ones of three. */
+export interface MapBox {icon: MapIcon; label: string; note?: string; app?: string; column: number; top: number; height: number; width: number; shows: number; hit?: number}
 export const MAP_BOXES: readonly MapBox[] = [
-  {icon: 'folder', label: 'Invoice folders', column: 0, top: 42, height: 47, width: 142, shows: 0},
-  {icon: 'before', label: '3 days before', note: '09:00', column: -1, top: 109, height: 70, width: 106, shows: 26, hit: 29.4},
-  {icon: 'due', label: 'Due today', note: '09:00', column: 0, top: 109, height: 70, width: 106, shows: 26.1, hit: 29.4},
-  {icon: 'overdue', label: '7 days overdue', note: '09:00', column: 1, top: 109, height: 70, width: 106, shows: 27.75, hit: 29.4},
-  {icon: 'person', label: 'Clients', column: -1, top: 218.5, height: 58, width: 106, shows: 26.4, hit: 31.2},
-  {icon: 'group', label: 'Groups', column: 0, top: 218.5, height: 58, width: 106, shows: 26.45, hit: 31.2},
-  {icon: 'all', label: 'All clients', column: 1, top: 218.5, height: 58, width: 106, shows: 26.5, hit: 31.2},
-  {icon: 'check', label: 'Check payment & replies', column: 0, top: 296, height: 41, width: 187, shows: 26.7, hit: 32.4},
-  {icon: 'paid', label: 'Paid in full', note: 'Stop', column: -1, top: 357, height: 94, width: 106, shows: 26.95, hit: 35.4},
-  {icon: 'review', label: 'Needs review', note: 'Hold', column: 0, top: 357, height: 94, width: 106, shows: 27, },
-  {icon: 'mail', label: 'Still due', note: 'Day 30', column: 1, top: 357, height: 94, width: 106, shows: 27.05, hit: 33.6},
+  {icon: 'folder', label: 'Unpaid invoices', column: 0, top: 58, height: 47, width: 142, shows: 0},
+  {icon: 'before', label: '3 days before', note: 'Email', column: -1, top: 125, height: 70, width: 106, shows: 26, hit: 29.4},
+  {icon: 'due', label: 'Due today', note: 'Email', column: 0, top: 125, height: 70, width: 106, shows: 26.1, hit: 29.4},
+  {icon: 'overdue', label: '7 days overdue', note: 'Email', column: 1, top: 125, height: 70, width: 106, shows: 27.75, hit: 29.4},
+  {icon: 'person', label: 'Clients', column: -.75, top: 234.5, height: 58, width: 162.5, shows: 26.4, hit: 31.2},
+  {icon: 'all', label: 'All clients', column: .75, top: 234.5, height: 58, width: 162.5, shows: 26.5, hit: 31.2},
+  {icon: 'check', label: 'Check payment & replies', column: 0, top: 312, height: 41, width: 187, shows: 26.7, hit: 32.4},
+  {icon: 'paid', label: 'Paid in full', note: 'Stop', column: -1, top: 373, height: 114, width: 106, shows: 26.95, hit: 35.4},
+  {icon: 'review', label: 'Needs review', note: 'Hold', column: 0, top: 373, height: 114, width: 106, shows: 27},
+  {icon: 'mail', label: 'Still due', note: 'Day 30', app: 'Email', column: 1, top: 373, height: 114, width: 106, shows: 27.05, hit: 33.6},
 ];
-/** The lines between two rows: from one box to three, or from three to one. `run` is when the light travels them, to one side if it says which. */
-export interface MapWire {joins: boolean; top: number; bend: number; end: number; shows: number; run: readonly {from: number; to: number; side?: -1 | 1}[]}
+/**
+ * The lines between two rows: from one box to several, or from several to one. A `pair` has two boxes and no line in the
+ * middle. `run` is when the light travels them, to one side if it says which. */
+export interface MapWire {joins: boolean; pair?: true; top: number; bend: number; end: number; shows: number; run: readonly {from: number; to: number; side?: -1 | 1}[]}
 export const MAP_WIRES: readonly MapWire[] = [
-  {joins: false, top: 89, bend: 98.6, end: 109, shows: 25.9, run: [{from: 28.8, to: 29.4}]},
-  {joins: true, top: 179, bend: 188.6, end: 198.6, shows: 26.2, run: [{from: 30.3, to: 30.75}]},
-  {joins: false, top: 198.6, bend: 208.7, end: 218.5, shows: 26.35, run: [{from: 30.75, to: 31.2}]},
-  {joins: true, top: 276.5, bend: 286.3, end: 296, shows: 26.6, run: [{from: 31.8, to: 32.4}]},
-  {joins: false, top: 337, bend: 346.9, end: 357, shows: 26.85, run: [{from: 33, to: 33.6, side: 1}, {from: 34.8, to: 35.4, side: -1}]},
+  {joins: false, top: 105, bend: 114.6, end: 125, shows: 25.9, run: [{from: 28.8, to: 29.4}]},
+  {joins: true, top: 195, bend: 204.6, end: 214.6, shows: 26.2, run: [{from: 30.3, to: 30.75}]},
+  {joins: false, pair: true, top: 214.6, bend: 224.7, end: 234.5, shows: 26.35, run: [{from: 30.75, to: 31.2}]},
+  {joins: true, pair: true, top: 292.5, bend: 302.3, end: 312, shows: 26.6, run: [{from: 31.8, to: 32.4}]},
+  {joins: false, top: 353, bend: 362.9, end: 373, shows: 26.85, run: [{from: 33, to: 33.6, side: 1}, {from: 34.8, to: 35.4, side: -1}]},
 ];
 
 /** A made-up invoice with the owner's sample names. film.spec.ts checks that Vayad really reads the message this way. */

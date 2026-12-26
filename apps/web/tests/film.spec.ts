@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
 import {parseRequest} from '../src/features/chat/proposal';
-import {CUES, EXAMPLE, LENGTH, MAP, MAP_BOXES, MAP_WIRES, SCENES, type Scene} from '../src/features/film/scenes';
+import {CUES, EXAMPLE, LENGTH, MAP, MAP_BOXES, MAP_HEAD, MAP_WIRES, SCENES, type Scene} from '../src/features/film/scenes';
+import {ownMap} from './startFixture';
 
 // The other suites switch the startup animation off. These start as a brand-new device.
 test.use({storageState: {cookies: [], origins: []}});
@@ -62,25 +63,26 @@ test('the example in the film is what Vayad really makes from that message', () 
   expect([EXAMPLE.detail, EXAMPLE.total]).toEqual(['3 sessions × 4,500.00', '13,500.00']);
 });
 
-test('the map in the film is the map of the Automation page', async ({page}) => {
-  await page.addInitScript(() => { localStorage.setItem('vayad.film.seen', '1'); localStorage.setItem('vayad.preferences', JSON.stringify({intro: false})); });
-  await page.goto('/#automation');
-  const boxes = page.locator('[data-box]:not([data-box*="plus"]):not([data-box*="after"])');
-  await expect(boxes).toHaveCount(MAP_BOXES.length);
-  const real = await boxes.evaluateAll(all => all.map(box => {
-    const {left, top} = box.getBoundingClientRect();
-    return {words: (box as HTMLElement).innerText.split('\n').slice(0, 2), left, top};
-  }));
-  const words = MAP_BOXES.map(({label, note}) => note ? [label, note] : [label]);
-  // The third line of a real box is for screen readers and says which reminder it is.
-  expect(real.map(box => box.words.map(line => line.trim()).filter(line => !/reminder|attempt/.test(line)))).toEqual(words);
-  // And its boxes stand in the same rows and columns.
-  const rows = (tops: number[]) => tops.map(top => [...new Set(tops)].sort((a, b) => a - b).indexOf(top));
-  expect(rows(real.map(box => Math.round(box.top)))).toEqual(rows(MAP_BOXES.map(box => box.top)));
-  for (const [heading, badge] of [['Group Invoice Collection', 'Preview only']] as const) {
-    await expect(page.getByText(heading, {exact: true}).first()).toBeVisible();
-    await expect(page.getByText(badge, {exact: true}).first()).toBeVisible();
-  }
+test.describe('in an account of one’s own', () => {
+  test.use({baseURL: PUBLIC});
+  test('the map in the film is the map of a person’s own Automation page', async ({page}) => {
+    await page.addInitScript(() => { localStorage.setItem('vayad.film.seen', '1'); localStorage.setItem('vayad.preferences', JSON.stringify({intro: false})); });
+    await ownMap(page);
+    const boxes = page.locator('[data-box]:not([data-box*="plus"]):not([data-box*="after"])');
+    await expect(boxes).toHaveCount(MAP_BOXES.length);
+    const real = await boxes.evaluateAll(all => all.map(box => {
+      const {left, top} = box.getBoundingClientRect();
+      return {words: (box as HTMLElement).innerText.split('\n').map(line => line.trim()).filter(Boolean), left, top};
+    }));
+    expect(real.map(({words}) => words)).toEqual(MAP_BOXES.map(({label, note, app}) => [label, note, app].filter(line => line !== undefined)));
+    // And its boxes stand in the same rows, in the same order.
+    const rows = (tops: number[]) => tops.map(top => [...new Set(tops)].sort((a, b) => a - b).indexOf(top));
+    expect(rows(real.map(box => Math.round(box.top)))).toEqual(rows(MAP_BOXES.map(box => box.top)));
+    const canvas = page.locator('.flow-canvas');
+    await expect(canvas.getByRole('heading', {name: MAP_HEAD.name})).toBeVisible();
+    await expect(canvas.locator('.flow-title .badge')).toHaveText(MAP_HEAD.badge);
+    await expect(canvas.getByRole('button', {name: MAP_HEAD.action})).toBeVisible();
+  });
 });
 
 test('Skip goes straight to the welcome page and is remembered', async ({page}) => {
@@ -282,6 +284,8 @@ test('with reduced motion the film is a row of still pictures that only change w
     await expect(title(page, scene.title)).toBeVisible();
     expect(await moving()).toBe(0);
     expect(await clock(page)).toBeCloseTo(scene.still, 2);
+    // The map has the stage to itself: the page around it has gone, and so has the sheet.
+    if (scene.id === 'plan') for (const gone of ['.app-page', '.film-sheet']) await expect(page.locator(gone)).toHaveCSS('opacity', '0');
   }
   await button(page, 'Previous scene').click();
   await expect(title(page, SCENES[3].title)).toBeVisible();

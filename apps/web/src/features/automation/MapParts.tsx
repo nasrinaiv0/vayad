@@ -30,29 +30,33 @@ export function doesLabel({step, branches}: MapStep, answer: Action | undefined)
   return branches.length || isMessage(action) ? '' : action === 'record_activity' ? 'Check only' : SHORT_ACTION[action];
 }
 
-interface StepProps { item: MapStep; answer: Action | undefined; problem: boolean; onOpen: (index: number) => void }
+interface StepProps { item: MapStep; answer: Action | undefined; problem: boolean; onOpen: (index: number) => void;
+  /** A person sends these themselves, on the day and with the app the card names. No hour is part of it. */
+  own: boolean }
+/** Email is what a step without an app means. */
+const appOf = ({step}: MapStep) => channelLabel(step.channel ?? 'email');
 
-export function StepCard({item, answer, problem, onOpen}: StepProps) {
-  const {icon, tone} = stepLook(item, answer), does = doesLabel(item, answer);
+export function StepCard({item, own, answer, problem, onOpen}: StepProps) {
+  const {icon, tone} = stepLook(item, answer), does = own ? '' : doesLabel(item, answer);
   return <button type="button" className="map-step" data-box={'step-' + item.key} data-tone={tone} data-step={item.key} data-problem={problem || undefined}
     aria-haspopup="dialog" title={item.step.name} onClick={() => onOpen(item.index)}>
     <Icon as={problem ? TriangleExclamationPoint : icon} size={20}/>
     <strong>{whenLabel(item.step.schedule)}</strong>
-    <small>{item.step.schedule.local_time}</small>
+    <small>{own ? appOf(item) : item.step.schedule.local_time}</small>
     {does && <small className="map-does">{does}</small>}
-    <span className="visually-hidden">{item.step.name}{problem && '. Needs a change'}</span>
+    <span className="visually-hidden">{!own && item.step.name}{problem && '. Needs a change'}</span>
   </button>;
 }
 
 /** The day 30 step keeps the place it has on the owner's map: the end of "Still due". */
-export function DueCard({item, answer, problem, active, hint, onOpen}: StepProps & {active: boolean; hint: string | undefined}) {
-  const does = doesLabel(item, answer);
+export function DueCard({item, own, answer, problem, active, hint, onOpen}: StepProps & {active: boolean; hint: string | undefined}) {
+  const does = own ? appOf(item) : doesLabel(item, answer), {offset_days: day} = item.step.schedule;
   return <button type="button" className="map-outcome" data-box={'step-' + item.key} data-step={item.key} data-outcome="outstanding" data-problem={problem || undefined}
     aria-haspopup="dialog" aria-current={active ? 'step' : undefined} title={item.step.name} onClick={() => onOpen(item.index)}>
     <span className="outcome-icon"><Icon as={problem ? TriangleExclamationPoint : MailClock} size={19}/></span><strong>Still due</strong>
-    <small>{hint ?? `Day ${item.step.schedule.offset_days}`}</small>
+    <small>{hint ?? (day > 0 ? `Day ${day}` : whenLabel(item.step.schedule))}</small>
     {does && <small className="map-does">{does}</small>}
-    <span className="visually-hidden">{item.step.name}{problem && '. Needs a change'}</span>
+    <span className="visually-hidden">{!own && item.step.name}{problem && '. Needs a change'}</span>
   </button>;
 }
 

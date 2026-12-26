@@ -17,7 +17,7 @@ export const statusLabel:Record<Entry['status'],string>={
   active:'Active',paused:'Paused',stopped:'Stopped',completed:'Completed',held:'Start held',
 };
 export const holdText:Record<NonNullable<Entry['hold']>,string>={
-  missed_date:'The start date passed before the workflow could begin. No reminders were scheduled.',
+  missed_date:'The start date passed before the plan could begin. No reminders were scheduled.',
   invalid_schedule:'The timing or spacing didn’t work for this invoice. No reminders were scheduled.',
   schedule_review:'This invoice was held for review before reminders could start.',
 };

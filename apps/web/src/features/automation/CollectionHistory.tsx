@@ -22,7 +22,7 @@ function recordedState(step:Step,status:Entry['status']) {
 function HistorySheet({entry,close}:{entry:Entry;close:()=>void}) {
   return <Dialog open title={entry.invoice_number} onClose={close}>
     <div className="record-details">
-      <strong><bdi>{entry.workflow_name.trim() || 'Untitled workflow'}</bdi> · v{entry.revision}</strong>
+      <strong><bdi>{entry.workflow_name.trim() || 'Untitled plan'}</bdi> · v{entry.revision}</strong>
       <p className="fine-print">{statusLabel[entry.status]} · Recorded {moment(entry.recorded_at,entry.timezone)} · {entry.timezone}</p>
       {entry.hold?<p className="record-hold">{holdText[entry.hold]}</p>:<>
         <ol role="list" aria-label="Recorded reminders">
@@ -76,7 +76,7 @@ function HistoryRows({member}:{member:Membership}) {
         aria-haspopup="dialog" disabled={busy} onClick={()=>select(row)}>
         <Icon as={warning?CircleAlert:statusIcon[row.status]} size={19}/>
         <span><strong><bdi>{row.invoice_number}</bdi></strong>
-          <small><bdi>{row.workflow_name.trim() || 'Untitled workflow'}</bdi> · v{row.revision}</small>
+          <small><bdi>{row.workflow_name.trim() || 'Untitled plan'}</bdi> · v{row.revision}</small>
           <small>{moment(row.recorded_at,row.timezone)}</small></span>
         <Badge tone={warning?'warning':'neutral'}>{warning?'Review':statusLabel[row.status]}</Badge>
       </button>;
@@ -127,7 +127,7 @@ export default function CollectionHistory({owner,children}:{owner:string;childre
   },[]);
   return <div className="history-tabs">
     <Segmented label="History type" value={tab} onChange={setTab}
-      options={[{value:'collections',label:'Collections'},{value:'drafts',label:'Recurring drafts'}]}/>
+      options={[{value:'collections',label:'Collections'},{value:'drafts',label:'Recurring invoices'}]}/>
     {visible && (tab==='collections'?<>
       <p className="fine-print">Sandbox records · No live emails are sent.</p>
       <ManagedCollections owner={owner}/>

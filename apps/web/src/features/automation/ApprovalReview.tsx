@@ -106,24 +106,24 @@ export function ApprovalReview({current,member,request,close,resume,writing,writ
   return <Dialog open title={resume?'Resume schedule?':'Approved schedule'} busy={writing} onClose={close}>
     <div className="form-stack">
       {busy && <p role="status">Checking the approved schedule…</p>}
-      {error && <p role="alert">{changed ? <>The saved workflow changed.{' '}
+      {error && <p role="alert">{changed ? <>The saved plan changed.{' '}
         <button type="button" className="link-button" disabled={writing} onClick={refresh}>Check latest version</button>
       </> : <>{error} <button type="button" className="link-button" onClick={()=>void inspect()}>Retry</button></>}</p>}
       {review && rule && !busy && <>
         <div>
-          <strong><bdi>{rule.name.trim() || 'Untitled workflow'}</bdi> · Approved v{review.approval.revision}</strong>
+          <strong><bdi>{rule.name.trim() || 'Untitled plan'}</bdi> · Approved v{review.approval.revision}</strong>
           <p className="fine-print"><bdi>{member.name}</bdi> · {new Intl.DateTimeFormat('en-GB',{
             day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:rule.timezone,
           }).format(new Date(review.approval.approved_at))} · {rule.timezone}</p>
         </div>
         {current.revision!==current.active_revision &&
-          <p>Saved v{current.revision} is a newer draft. It hasn’t been approved.</p>}
+          <p>Saved v{current.revision} is newer. It hasn’t been approved.</p>}
         <p>{current.status==='stopped' ? 'Stopped. This approval is kept for reference.' :
           current.status==='paused' ? 'New collections use this schedule after you resume.' :
           'New collections use this schedule.'}</p>
         <ApprovalDetails definition={review.approval} options={review.options} known={known}/>
         {missing && <p role="alert">A folder, recipient or sender is unavailable.{resume && ' Check access before resuming.'}</p>}
-        {resume && <p><strong>Resume this sandbox workflow?</strong> Earlier versions can resume with their original recipients and rules. Review holds stay in place.</p>}
+        {resume && <p><strong>Resume this sandbox plan?</strong> Earlier versions can resume with their original recipients and rules. Review holds stay in place.</p>}
       </>}
       {writeError && <p role="alert">{writeError}</p>}
       <div className="button-row stretch">

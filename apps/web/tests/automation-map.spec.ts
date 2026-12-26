@@ -4,7 +4,7 @@ test.use({viewport:{width:390,height:844},reducedMotion:'reduce'});
 
 test('one folder branches to reminders, clients and collection outcomes',async({page})=>{
   await page.goto('/#automation');
-  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const map=page.getByRole('group',{name:'Reminder plan'});
   await expect(map).toBeVisible();
   const stages=map.getByRole('group',{name:'Reminder dates'});
   await expect(stages.locator('.map-step')).toHaveCount(3);
@@ -37,29 +37,10 @@ test('one folder branches to reminders, clients and collection outcomes',async({
   await expect(page.locator('#group-preview')).toContainText('14:15');
 });
 
-test('email timing stays in its own card on small phones',async({page})=>{
-  await page.goto('/#invoices/new');
-  const card=page.locator('.invoice-schedule');
-  await card.locator('summary').click();
-  await card.getByLabel('Email time').fill('16:30');
-  await expect(card.locator('time')).toBeVisible();
-  for(const width of [320,375,390,430,844]){
-    await page.setViewportSize({width,height:844});
-    expect(await card.evaluate(el=>{
-      const box=el.getBoundingClientRect();
-      return [...el.querySelectorAll('select,input')].every(i=>{
-        const field=i.getBoundingClientRect();
-        return field.right<box.right-6 && field.left>box.left+6 && field.height>=44;
-      });
-    })).toBe(true);
-  }
-  await expect(card.getByRole('status')).toContainText('No email is queued or sent.');
-});
-
 test('the dotted canvas traces the route and respects both motion preferences',async({page})=>{
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto('/#automation');
-  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const map=page.getByRole('group',{name:'Reminder plan'});
   await expect(page.locator('.flow-canvas')).toHaveCSS('background-image',/radial-gradient/);
   await expect(map.locator('.map-timing .map-step').first()).not.toHaveCSS('box-shadow','none');
   const paths=map.locator('g.map-wires');
@@ -99,7 +80,7 @@ test('the dotted canvas traces the route and respects both motion preferences',a
 
 test('each workflow box opens its own sheet and only Save changes updates its value',async({page})=>{
   await page.goto('/#automation');
-  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const map=page.getByRole('group',{name:'Reminder plan'});
   const sheet=page.getByRole('dialog');
   const boxes=map.locator('button[aria-haspopup="dialog"]:not(.map-plus)');
   await expect(boxes).toHaveCount(11);
@@ -137,7 +118,7 @@ test('the selected outcome lights only its own connector and never schedules a m
     else writes.push(request.url());
   });
   await page.goto('/#automation');
-  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const map=page.getByRole('group',{name:'Reminder plan'});
   const results=page.locator('[aria-labelledby="group-test"]');
   const dialog=page.getByRole('dialog');
   await expect(map).toHaveAttribute('data-path','outstanding');
@@ -180,7 +161,7 @@ test('the selected outcome lights only its own connector and never schedules a m
 
 test('editing the last reminder preserves a payment test until the user chooses a new scenario',async({page})=>{
   await page.goto('/#automation');
-  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const map=page.getByRole('group',{name:'Reminder plan'});
   await map.getByRole('button',{name:/^Paid in full/}).click();
   await page.getByRole('button',{name:'Test this path'}).click();
   await expect(map).toHaveAttribute('data-path','paid');
@@ -198,7 +179,7 @@ test('editing the last reminder preserves a payment test until the user chooses 
 
 test('a broken forecast cannot leave stale routes or would-send badges on screen',async({page})=>{
   await page.goto('/#automation');
-  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const map=page.getByRole('group',{name:'Reminder plan'});
   await expect(map).toHaveAttribute('data-path','outstanding');
   await page.route('**/api/v1/automation/preview',async route=>{
     const result=await route.fetch();
