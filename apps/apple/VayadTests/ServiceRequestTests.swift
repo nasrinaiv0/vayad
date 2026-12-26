@@ -152,4 +152,19 @@ final class ServiceRequestTests: XCTestCase {
             check(error)
         }
     }
+
+    #if canImport(Darwin)
+    /// A page that an earlier test left open may still ask for something.
+    func testALateRequestOfAnEarlierTestStaysOutOfTheNextOne() async throws {
+        let earlier = ServiceStub.service { _ in .init(body: #"{"text":"earlier"}"#) }
+        let now = ServiceStub.service { _ in .init(body: #"{"text":"now"}"#) }
+        let late: Note = try await earlier.vayad(.post, "/api/v1/notes", grant: grant)
+        XCTAssertEqual(late.text, "earlier")
+        XCTAssertTrue(ServiceStub.requests.isEmpty)
+        let own: Note = try await now.vayad(.get, "/api/v1/notes", grant: grant)
+        XCTAssertEqual(own.text, "now")
+        XCTAssertEqual(ServiceStub.requests.map(\.request.httpMethod), ["GET"])
+        XCTAssertEqual(ServiceStub.requests.first?.request.allHTTPHeaderFields?.keys.filter { $0.hasPrefix("X-Test") }, [])
+    }
+    #endif
 }
