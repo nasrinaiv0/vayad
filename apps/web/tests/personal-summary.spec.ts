@@ -15,6 +15,11 @@ const summary = {
 // Playwright discards fetched responses when a test ends, so let a running handler finish first.
 test.afterEach(({page}) => page.unrouteAll({behavior: 'wait'}));
 
+const owed = {clients: [], money: [
+  {currency: 'KWD', due: '9007199254740993.021', due_count: 2, overdue: '0.000', overdue_count: 0},
+  {currency: 'JPY', due: '800', due_count: 1, overdue: '600', overdue_count: 3},
+]};
+
 async function personalHome(page: Page, reply: (route: Route, period: string) => Promise<void>, enabled = true) {
   await page.addInitScript(owner => sessionStorage.setItem('vayad.onboarding.offered.' + owner, '1'), uid);
   await page.route('**/api/v1/capabilities', async route => {
@@ -37,6 +42,7 @@ async function personalHome(page: Page, reply: (route: Route, period: string) =>
     expect(req.headers()['x-vayad-workspace']).toBe('personal');
     return reply(route, new URL(req.url()).searchParams.get('period') ?? '');
   });
+  await page.route('**/api/v1/personal/receivables?*', route => route.fulfill({json: owed}));
   await page.goto('/#home');
   await page.getByRole('button', {name: /Switch account/}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Sign in', exact: true}).click();
@@ -45,22 +51,27 @@ async function personalHome(page: Page, reply: (route: Route, period: string) =>
   await expect(page.getByRole('button', {name: /studio@example\.test.*Switch account/})).toBeVisible();
 }
 
-test('personal Home keeps currencies exact and legacy counts separate, then clears on logout', async ({page}) => {
+test('Home says what is due, late and invoiced, keeps every currency exact, and clears on logout', async ({page}) => {
   await page.setViewportSize({width: 320, height: 680});
   await personalHome(page, (route, period) => route.fulfill({json: period === '30d' ? summary : {...summary, currencies: []}}));
-  const panel = page.getByRole('region', {name: 'Draft totals'});
+  const panel = page.getByRole('region', {name: 'Your money'});
+  await expect(panel.getByRole('button')).toHaveText([/^Due 2 invoices KWD 9,007,199,254,740,993\.021$/, /^Overdue 3 invoices ¥600$/, /^Due 1 invoice ¥800$/]);
   await expect(panel).toContainText('KWD 9,007,199,254,740,993.021');
   await expect(panel).toContainText('¥1,400');
-  await expect(panel).toContainText('2 older drafts');
-  await expect(panel).toContainText('No total');
+  await expect(panel).toContainText('2 older invoices in PHP have no total');
+  await expect(panel).toContainText('1 older invoice in JPY has no total');
   await expect(panel).not.toContainText('₱0');
-  await expect(panel).toContainText('3 clients across your account');
   expect(await noHorizontalOverflow(page)).toBeTruthy();
   expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
-  await page.getByLabel('Draft period').selectOption('7d');
-  await expect(panel).toContainText('No saved drafts in this period.');
-  await expect(panel).not.toContainText('KWD');
-  await page.getByLabel('Draft period').selectOption('30d');
+  await page.getByLabel('Invoiced in').selectOption('7d');
+  await expect(panel).toContainText('Nothing in this period.');
+  await expect(panel).not.toContainText('¥1,400');
+  await page.getByLabel('Invoiced in').selectOption('30d');
+  await expect(panel).toContainText('¥1,400');
+  // An open amount leads to its invoices.
+  await panel.getByRole('button', {name: /^Overdue/}).click();
+  await expect(page).toHaveURL(/#invoices\?status=overdue$/);
+  await page.goto('/#home');
   await expect(panel).toContainText('¥1,400');
   await page.getByRole('button', {name: /Switch account/}).click();
   await page.getByRole('button', {name: 'Log out'}).click();
@@ -88,10 +99,25 @@ test('Home rejects malformed money and offers recovery for unavailable, oversize
   reply = 200;
   await retry.click();
   await expect(retry).toBeVisible();
-  await expect(page.locator('main')).not.toContainText('KWD');
-  await page.getByLabel('Draft period').selectOption('90d');
-  await expect(page.getByRole('alert')).toContainText('limit');
-  await page.getByLabel('Draft period').selectOption('7d');
+  await expect(page.locator('main')).not.toContainText('1.23');
+  await page.getByLabel('Invoiced in').selectOption('90d');
+  await expect(page.getByRole('alert')).toContainText('Choose a shorter period.');
+  await page.getByLabel('Invoiced in').selectOption('7d');
   await page.getByRole('button', {name: 'Sign in again'}).click();
   await expect(page.getByRole('dialog').getByLabel('Email address')).toBeVisible();
+});
+
+test('what clients owe can fail on its own, keeps the rest, and can be tried again', async ({page}) => {
+  await personalHome(page, route => route.fulfill({json: {starts_at: '2026-11-14T02:00:00Z', as_of: '2026-12-14T02:00:00Z', personal_client_count: 1,
+    currencies: [{currency: 'PHP', complete_count: 1, legacy_count: 0, provisional_total: '900.00'}]}}));
+  await page.route('**/api/v1/personal/receivables?*', route => route.fulfill({status: 503}));
+  await page.reload();
+  const panel = page.getByRole('region', {name: 'Your money'});
+  await expect(panel.getByRole('alert')).toContainText('Some amounts couldn’t be loaded.');
+  await expect(panel).toContainText('₱900.00');
+  await expect(panel).not.toContainText('Nothing is due');
+  await page.route('**/api/v1/personal/receivables?*', route => route.fulfill({json: {clients: [], money: []}}));
+  await panel.getByRole('button', {name: 'Try again'}).click();
+  await expect(panel).toContainText('Nothing is due right now.');
+  await expect(panel.getByRole('alert')).toHaveCount(0);
 });

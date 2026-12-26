@@ -4,7 +4,7 @@ import type {LogoMark} from './logoMark';
 import {onColour, type Palette, type Shape, type TemplateSpec} from './spec';
 
 /** Artwork behind the text stays a hint. The server PDF uses the same values. */
-const WATERMARK = 0.12, IN_FIELD = 0.3, GHOST_IN_FIELD = 0.12, GHOST_ON_PAPER = 0.05;
+const WATERMARK = 0.12, IN_FIELD = 0.3, LINES_IN_FIELD = 0.15, LINES_ON_PAPER = 0.09;
 
 function paint(ink: string | undefined, palette: Palette): string {
   const inks: Record<string, string> = palette;
@@ -26,26 +26,26 @@ function Shapes({shapes, zone, palette, box, strength = 1}: {shapes: readonly Sh
   </svg>;
 }
 
-/** The logo's outline in one colour: the ghost picture is white, and the filter tints it. */
-function Ghost({id, href, box, colour, opacity, clip}: {id: string; href: string; box: readonly [number, number, number, number]; colour: string; opacity: number; clip?: string}) {
+/** The logo's lines in one colour: the picture is white, and the filter tints it. */
+function Engraving({id, href, box, colour, opacity, clip}: {id: string; href: string; box: readonly [number, number, number, number]; colour: string; opacity: number; clip?: string}) {
   return <g opacity={opacity} {...(clip ? {clipPath: `url(#${clip})`} : {})}>
     <filter id={id} colorInterpolationFilters="sRGB"><feFlood floodColor={colour}/><feComposite in2="SourceAlpha" operator="in"/></filter>
     <image href={href} x={box[0]} y={box[1]} width={box[2]} height={box[3]} preserveAspectRatio="xMidYMid meet" filter={`url(#${id})`}/>
   </g>;
 }
 
-/** Everything behind the text: the field, its ornament, the logo's faint outline and the foot of the page. */
+/** Everything behind the text: the field, its ornament, the logo's faint lines and the foot of the page. */
 export function Artwork({design, mark, id, plain}: {design: TemplateSpec; mark: LogoMark | null; id: string; plain: boolean}) {
   const p = design.palette, shapes = design.shapes ?? [];
   const field = fieldPath(design), reversed = mark?.light === true;
   const clip = 'f' + id, strength = backdropStrength(design);
   const {width, height, header, footer} = PAGE;
-  const title = field ? onColour(reversed ? p.secondary : p.primary, p) : reversed ? onColour(p.primary, p) : p.primary;
+  const title = onColour(field && reversed ? p.secondary : p.primary, p);
   return <>
     <svg className="pi-art pi-art-page" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
       <Shapes shapes={shapes} zone="watermark" palette={p} box={[46, 107, 118, 118]} strength={WATERMARK * strength}/>
-      {mark?.ghost && strength > 0 && !plain && !shapes.some(s => s.zone === 'watermark') &&
-        <Ghost id={'w' + id} href={mark.ghost} box={[59, 128, 92, 92]} colour={p.primary} opacity={GHOST_ON_PAPER * strength}/>}
+      {mark?.lines && strength > 0 && !plain && !shapes.some(s => s.zone === 'watermark') &&
+        <Engraving id={'w' + id} href={mark.lines} box={[59, 128, 92, 92]} colour={p.primary} opacity={LINES_ON_PAPER * strength}/>}
       {design.layout === 'frame' && <path d={FRAME} fill="none" stroke={p.metal} strokeWidth=".5"/>}
     </svg>
     <svg className="pi-art pi-art-top" viewBox={`0 0 ${width} 64`} aria-hidden="true">
@@ -55,7 +55,8 @@ export function Artwork({design, mark, id, plain}: {design: TemplateSpec; mark: 
       <Shapes shapes={shapes} zone="corner_tl" palette={p} box={[0, 0, 60, 60]} strength={WATERMARK}/>
       <g {...(field ? {clipPath: `url(#${clip})`} : {})}><Shapes shapes={shapes} zone="header" palette={p} box={[122, 0, 88, header]} strength={IN_FIELD}/></g>
       <Layers layers={topLayers(design)} palette={p} clip={clip}/>
-      {mark?.ghost && <Ghost id={'h' + id} href={mark.ghost} box={[146, -4, 72, 72]} colour={title} opacity={field ? GHOST_IN_FIELD : GHOST_ON_PAPER} clip={clip}/>}
+      {/* Without a coloured ground the title stands on clean paper: cut off there, the logo would leave a hard edge. */}
+      {mark?.lines && (field || reversed) && <Engraving id={'h' + id} href={mark.lines} box={[146, -4, 72, 72]} colour={title} opacity={LINES_IN_FIELD} clip={clip}/>}
     </svg>
     <svg className="pi-art pi-art-bottom" viewBox={`0 0 ${width} ${footer}`} aria-hidden="true">
       <Layers layers={bottomLayers(design)} palette={p}/>

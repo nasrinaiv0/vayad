@@ -1,15 +1,17 @@
 """Premium designs printed on the server: same draft, exact totals, whole pages."""
 import json
+import re
 from base64 import b64encode
 from collections.abc import Iterator
 from io import BytesIO
 from math import hypot
+from pathlib import Path
 from typing import get_args
 
 import pypdfium2 as pdfium  # type: ignore[import-untyped]
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageChops, ImageColor, ImageDraw
 
 from services.api import design_art, design_pdf
 from services.api.auth import VerifiedPrincipal, principal
@@ -28,7 +30,7 @@ URL = "/api/v1/templates/VAY-001/draft.pdf"
 
 def body(spec: TemplateSpec, *, items: int = 2, seller: str = "Altavera Studio", **changes: object) -> dict[str, object]:
     return {
-        "client_name": "Rivermere Holdings", "payment_terms_days": 30, "draft_number": "EST-22", "reference": "PO-9",
+        "client_name": "Rivermere Holdings", "payment_terms_days": 30, "draft_number": "INV-22", "reference": "PO-9",
         "sender": {"name": seller, "address": "First street\nSecond floor", "tax_id": "SYNTHETIC-1"},
         "customer": {"name": "Rivermere Holdings", "email": "accounts@example.test"},
         "payment_instructions": "Use the reference above.", "custom_fields": {"Project": "<b>Harbor</b>"},
@@ -80,19 +82,20 @@ def test_customised_artwork_prints_in_every_corner_shape(ornament: str) -> None:
 def test_the_page_holds_every_field_with_exact_totals(words: list[str]) -> None:
     spec = BUILT_IN["emerald"]
     design_pdf.render_design(content(spec), spec)
-    for expected in ("EST-22", "Dec 1, 2026", "Dec 31, 2026", "First street\nSecond floor", "Tax ID SYNTHETIC-1", "accounts@example.test",
+    for expected in ("INV-22", "Dec 1, 2026", "Dec 31, 2026", "First street\nSecond floor", "Tax ID SYNTHETIC-1", "accounts@example.test",
                      "Service 2", "per hour, 20% discount, 12% tax added", "62.50", "112.00", "PHP 250.00", "PHP 50.00", "PHP 24.00", "PHP 224.00",
                      "Use the reference above.", "Project: <b>Harbor</b>", "Reference", "PO-9", "Thank you for the visit.",
-                     "Payment is due net 30 days from the invoice date.", "Draft, not a tax invoice", design_pdf.NOTICE):
+                     "Payment is due net 30 days from the invoice date.", "INVOICE", "Invoice date", "Due date", "Total due"):
         assert expected in words, expected
+    assert not re.search(r"\b(draft|estimate|provisional)\b|not a tax invoice|payment obligation", " ".join(words), re.IGNORECASE)
 
 
-def test_long_drafts_continue_and_every_page_says_draft(words: list[str]) -> None:
+def test_long_invoices_continue_and_every_page_says_which_one(words: list[str]) -> None:
     spec = BUILT_IN["imperial"]
     pdf = design_pdf.render_design(content(spec, items=50), spec)
     assert pages(pdf) >= 3
     assert "Service 50" in words
-    assert words.count(design_pdf.NOTICE) >= pages(pdf)  # the notes, and the head of each later page
+    assert words.count("Invoice INV-22, Altavera Studio") == pages(pdf) - 1  # the head of each later page
     noted = body(spec)
     assert isinstance(noted["invoice"], dict)
     noted["invoice"]["notes"] = "Note line. " * 90
@@ -273,6 +276,73 @@ def test_the_logo_takes_a_tenth_to_a_seventh_of_the_page(size: tuple[int, int], 
     page = pdfium.PdfDocument(design_pdf.render_design(DraftContent.model_validate_json(json.dumps(draft)), spec))[0]
     widths = [right - left for left, _, right, _ in (item.get_bounds() for item in page.get_objects(filter=[3]))]
     assert min(widths) / page.get_width() == pytest.approx(share, abs=.002)
+
+
+LINES = json.loads((Path(__file__).parents[3] / "contracts/templates/logo-lines.json").read_text())
+
+
+def test_a_logo_is_read_as_lines_like_in_the_browser() -> None:
+    picture = Image.new("RGB", (9, 9))
+    picture.putdata([ImageColor.getrgb(dot) for row in LINES["pixels"] for dot in row])
+    assert list(design_art.edges(picture).getdata()) == [value for row in LINES["lines"] for value in row]
+
+
+def solid_logo(size: int = 200) -> str:
+    """A filled badge with a face, on white: the kind of logo whose outline alone is one big block."""
+    picture, data = Image.new("RGB", (size, size), "white"), BytesIO()
+    pen = ImageDraw.Draw(picture)
+    pen.rounded_rectangle((size * .1, size * .1, size * .9, size * .9), size * .2, fill="#165426")
+    pen.rounded_rectangle((size * .25, size * .4, size * .75, size * .6), size * .08, fill="#96201E")
+    picture.save(data, "PNG")
+    return "data:image/png;base64," + b64encode(data.getvalue()).decode()
+
+
+@pytest.mark.parametrize("size", [40, 200])
+def test_the_mark_behind_the_text_is_never_a_filled_block(size: int) -> None:
+    lines = design_art.read_logo(solid_logo(size)).lines
+    assert lines is not None
+    assert 0 < sum(lines.histogram()[128:]) / (lines.width * lines.height) < .2
+    middle = lines.crop((lines.width * 3 // 8, lines.height // 5, lines.width * 5 // 8, lines.height // 4))
+    assert middle.getextrema() == (0, 0), "The body of the badge stays open"
+
+
+def total_box(draft: DraftContent, spec: TemplateSpec) -> tuple[float, float, float, float]:
+    """Where the total stands on the page, in points from the top left."""
+    places: list[tuple[float, float, float, float]] = []
+    draw = design_pdf.Grand.draw
+
+    def record(self: design_pdf.Grand) -> None:
+        x, y = self.canv.absolutePosition(0, 0)
+        places.append((x + 4, design_art.HEIGHT - y - self.height + 2, x + self.width - 2, design_art.HEIGHT - y - 2))
+        draw(self)
+    with pytest.MonkeyPatch.context() as change:
+        change.setattr(design_pdf.Grand, "draw", record)
+        design_pdf.render_design(draft, spec)
+    return places[0]
+
+
+@pytest.mark.parametrize("key", list(BUILT_IN))
+def test_the_mark_keeps_away_from_the_title_and_the_total(key: str) -> None:
+    """Same page with and without the lines. They may only show inside a coloured corner and in the empty paper."""
+    spec = BUILT_IN[key]
+    view = {"sender_label": "Altavera", "tagline": "", "logo_png": solid_logo(), "design": spec.model_dump(mode="json")}
+
+    def shown(change: pytest.MonkeyPatch | None = None) -> Image.Image:
+        if change:
+            change.setattr(design_art.Art, "engraving", lambda *_: None)
+        page = pdfium.PdfDocument(design_pdf.render_design(content(spec, items=5, presentation=view), spec))[0]
+        picture: Image.Image = page.render(scale=2).to_pil().convert("RGB")
+        return picture
+    full = shown()
+    with pytest.MonkeyPatch.context() as change:
+        clean = shown(change)
+    changed = ImageChops.difference(full, clean)
+    assert changed.getbbox(), "The logo is part of the design"
+    header = changed.crop((0, 0, changed.width, round(changed.height * 52 / 297) + 1)).getbbox()
+    assert (header is None) == (spec.header == "none"), "Without a coloured corner the title stands on clean paper"
+    assert not any(changed.convert("L").histogram()[41:]), "Fainter than any text"
+    left, top, right, bottom = total_box(content(spec, items=5, presentation=view), spec)
+    assert changed.crop((left * 2, top * 2, right * 2, bottom * 2)).getbbox() is None, "Nothing runs under the amount"
 
 
 def test_three_codes_print_with_their_names(words: list[str]) -> None:

@@ -78,7 +78,7 @@ class World:
     def send(self, mailbox: UUID | None, path: str = SEND_PATH, **changes: object) -> tuple[int, dict[str, Any]]:
         body: dict[str, object] = {"draft": invoice(SPEC), "mailbox_id": str(mailbox) if mailbox else None}
         if path == SEND_PATH:
-            body |= {"to": "client@example.test", "message": "Hello,\nHere is the estimate. Dziękuję",
+            body |= {"to": "client@example.test", "message": "Hello,\nHere is the invoice. Dziękuję",
                      "send_id": "93000000-0000-4000-8000-000000000001"} | changes
         answer = TestClient(main.app, base_url="https://localhost").post(path, json=body)
         return answer.status_code, answer.json()
@@ -113,7 +113,7 @@ def parts(raw: bytes) -> tuple[EmailMessage, str, str, dict[str, bytes], bytes]:
 def check_mime(raw: bytes) -> str:
     message, html, text, pictures, pdf = parts(raw)
     assert message["From"] == f"Altavera Studio <{ADDRESS}>" and message["To"] == "client@example.test"
-    assert message["Subject"] == "Estimate EST-22 from Altavera Studio" and message["Message-ID"] and message["Date"]
+    assert message["Subject"] == "Invoice INV-22 from Altavera Studio" and message["Message-ID"] and message["Date"]
     assert pdf.startswith(b"%PDF-") and list(pictures) == ["<page-1>"] and 'src="cid:page-1"' in html
     assert "Dziękuję" in html and "Dziękuję" in text and "PHP 224.00" in text and f"reach them at {ADDRESS}" in html
     assert raw.isascii() and all(len(line) <= 998 for line in raw.split(b"\r\n")) and b"\n" not in raw.replace(b"\r\n", b"")
@@ -141,7 +141,7 @@ def test_every_mailbox_sends_the_same_invoice(world: World) -> None:
     assert sent["saveToSentItems"] is True and message["body"] == {"contentType": "HTML", "content": html.replace("\r\n", "\n").rstrip("\n")}
     assert message["toRecipients"] == [{"emailAddress": {"address": "client@example.test"}}]
     pdf, page = message["attachments"]
-    assert pdf["name"] == "estimate-EST-22.pdf" and pdf["isInline"] is False and base64.b64decode(pdf["contentBytes"]).startswith(b"%PDF-")
+    assert pdf["name"] == "invoice-INV-22.pdf" and pdf["isInline"] is False and base64.b64decode(pdf["contentBytes"]).startswith(b"%PDF-")
     assert page["isInline"] is True and page["contentId"] == "page-1" and page["@odata.type"] == "#microsoft.graph.fileAttachment"
 
 
@@ -149,7 +149,7 @@ def test_the_review_names_the_address_it_will_come_from(world: World) -> None:
     status, shown = world.send(world.connect("yahoo"), PREVIEW_PATH)
     shown.pop("pages")
     assert status == 200 and shown == {"sender": "Altavera Studio", "address": ADDRESS, "reply_to": ADDRESS,
-                                       "subject": "Estimate EST-22 from Altavera Studio", "attachment": "estimate-EST-22.pdf"}
+                                       "subject": "Invoice INV-22 from Altavera Studio", "attachment": "invoice-INV-22.pdf"}
     assert world.smtp == [] and world.tables.claims == {}
 
 

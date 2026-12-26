@@ -67,23 +67,26 @@ class AssistantReply(Strict):
 
 
 class HelpTopic(Enum):
-    DRAFT = "Explain how to start an editable invoice draft in Vayad."
+    DRAFT = "Explain how to start a new invoice in Vayad."
     TEMPLATES = "Explain how to preview an invoice template in Vayad."
-    EXPORT = "Explain how to print or save a draft preview as a PDF in Vayad."
+    EXPORT = "Explain how to print an invoice or save it as a PDF in Vayad."
 
 
 HELP_TOPICS: dict[str, HelpTopic] = {
-    "how do i make a draft?": HelpTopic.DRAFT,
+    "how do i make an invoice?": HelpTopic.DRAFT,
+    "how do i make a draft?": HelpTopic.DRAFT,  # installed apps still ask it this way
     "how do i preview a template?": HelpTopic.TEMPLATES,
+    "how do i print an invoice?": HelpTopic.EXPORT,
     "how do i print a draft?": HelpTopic.EXPORT,
 }
 
 SYSTEM_PROMPT = """You are Aries, the help assistant for Vayad.
 Return exactly {"proposal":{"kind":"answer","text":"..."}} with a short plain-text answer.
-Answer only the generic help topic. Use the invoice editor for drafts, the template collection
+Answer only the generic help topic. Use the invoice editor for new invoices, the template collection
 for previews, and the invoice preview's print dialog to print or save a PDF.
 Use at most three sentences. Omit links, tax or legal advice, and customer or payment examples.
-Drafts are editable. Never claim an invoice has been created, issued, sent or paid."""
+An invoice can be changed until it is sent. Say "invoice", never "draft" or "estimate".
+Never claim an invoice has been created, issued, sent or paid."""
 
 
 transport: Post = _default_post

@@ -123,6 +123,7 @@ class ReadyTests(unittest.TestCase):
                 app_release.ask("apps", "TOKEN-VALUE")
             self.assertIn(words, str(stop.exception))
             self.assertNotIn("TOKEN-VALUE", str(stop.exception))
+            self.assertEqual(stop.exception.status, code)
 
     @unittest.skipUnless(shutil.which("keytool") and shutil.which("jarsigner"), "Needs Java")
     def test_the_upload_key_is_made_checked_and_signs_the_bundle(self):
@@ -217,6 +218,14 @@ class WorkflowTests(unittest.TestCase):
                 self.assertEqual("secrets." in block, "environment: app-stores" in block, block.split(":")[0])
                 # Keys are set on single steps, never for a whole job.
                 self.assertNotIn("secrets.", block.split("    steps:\n")[0])
+
+    def test_a_change_to_any_file_the_iphone_app_takes_in_starts_its_build(self):
+        paths = re.findall(r"(?m)^      - '([^!'][^']*)'$", (ROOT / ".github/workflows/iphone-testflight.yml").read_text())
+        app = (ROOT / "apps/apple/project.yml").read_text().split("\n  VayadTests:\n")[0]
+        taken = set(re.findall(r"path: \.\./\.\./(\S+)", app))
+        self.assertTrue(taken)
+        for file in sorted(taken):
+            self.assertTrue(any(file == path or path.endswith("/**") and file.startswith(path[:-2]) for path in paths), file)
 
     def test_the_android_code_is_built_without_the_key(self):
         workflow = (ROOT / ".github/workflows/android-aab.yml").read_text()

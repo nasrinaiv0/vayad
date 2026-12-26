@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {prepare} from './sessionFixture';
-import {answerSender, setDetails} from './helpers';
+import {answerSender, setDetails, backToEditor} from './helpers';
 import {referenceTotals} from './referenceTotals';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
@@ -58,24 +58,24 @@ test('a four-place price and fixed discount reach the API intact and excess prec
   expect((await request).postDataJSON().items[0]).toMatchObject({unit_price:'123456789.1234',discount_amount:'100000000.0001'});
   await expect(line.locator('.line-total-row')).toContainText('23,456,789.1233');
   await line.getByRole('button',{name:'Done'}).click();
-  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  await expect(page.getByText(/require unit prices below/)).toBeVisible();
-  await expect(page.getByRole('button',{name:'Download draft PDF'})).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await expect(page.getByText(/10,000,000 or more can’t be saved/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Download PDF'})).toHaveCount(0);
+  await backToEditor(page);
   await page.getByRole('button',{name:/^Edit line 1:/}).click();
   await price.fill('123456789.12345');
   await expect(price).toHaveValue('123456789.12345');
   await line.getByRole('button',{name:'Done'}).click();
   await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
-  await expect(page.getByRole('button',{name:'Review & finalize'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Review',exact:true})).toBeDisabled();
   await page.getByRole('button',{name:/^Edit line 1:/}).click();
   await price.fill('2000000.0000');
   await line.getByLabel('Quantity 1').fill('100');
   await expect(line.locator('.line-total-row')).toContainText('99,999,999.9999');
   await line.getByRole('button',{name:'Done'}).click();
-  await page.getByRole('button',{name:'Review & finalize'}).click();
-  await expect(page.getByRole('button',{name:'Download draft PDF'})).toBeEnabled();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Download PDF'})).toBeEnabled();
 });
 
 test('a fully discounted subtotal beyond safe integer precision stays exact',async({page})=>{
@@ -106,23 +106,6 @@ test('a configured tax that rounds to zero still shows a monetary value',async({
   await expect(page.locator('dt').filter({hasText:/^Tax$/}).locator('+ dd')).toHaveText('₱0.00');
 });
 
-test('shared line descriptions identify the discount, tax treatment and final line amount',async({page})=>{
-  await page.goto('/');
-  const items=[false,true].map(tax_inclusive=>({description:'Layout',quantity:'1',unit:'',unit_price:'100.00',
-    discount_percent:'10',tax_percent:'12',tax_inclusive}));
-  const totals=referenceTotals({currency:'PHP',items},2);
-  const text=await page.evaluate(async({items,totals,path})=>{
-    const {estimateText}=await import(path);
-    return estimateText({currency:'PHP',lines:items}, {status:'ready',totals});
-  },{items,totals,path:'/apps/web/src/features/invoices/InvoiceEditor.tsx'});
-  expect(text).toContain('Discount PHP 10.00');
-  expect(text).toContain('Tax PHP 10.80');
-  expect(text).toContain('Line total PHP 100.80');
-  expect(text).toContain('Included tax PHP 9.64');
-  expect(text).toContain('Line total PHP 90.00');
-  expect(text).not.toContain(' = ');
-});
-
 test('pasted numbers never become a shorter valid amount',async({page})=>{
   const {login}=await prepare(page);
   await login();
@@ -144,7 +127,7 @@ test('pasted numbers never become a shorter valid amount',async({page})=>{
   await expect(line.getByText(/Number too long/)).toBeVisible();
   await line.getByRole('button',{name:'Done'}).click();
   await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
-  await expect(page.getByRole('button',{name:'Review & finalize'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Review',exact:true})).toBeDisabled();
 });
 
 test('the assistant refuses an inconsistent subtotal for a follow-up',async({page})=>{

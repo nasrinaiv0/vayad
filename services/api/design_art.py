@@ -10,7 +10,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Annotated, Literal, NamedTuple
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageFilter, ImageStat
 from pydantic import Field, TypeAdapter
 from reportlab.lib.colors import Color, HexColor  # type: ignore[import-untyped]
 from reportlab.lib.pagesizes import A4  # type: ignore[import-untyped]
@@ -27,7 +27,7 @@ WIDTH, HEIGHT = A4
 U = WIDTH / 100  # one page-width unit, as `cqi` in premium.css
 MM = WIDTH / 210
 # Artwork behind the text stays a hint. The same values are in Artwork.tsx.
-WATERMARK, IN_FIELD, GHOST_IN_FIELD, GHOST_ON_PAPER = .12, .3, .12, .05
+WATERMARK, IN_FIELD, LINES_IN_FIELD, LINES_ON_PAPER = .12, .3, .15, .09
 
 Place = Callable[[Point], Point]
 Header = Literal["full", "angled", "arched", "none"]
@@ -82,12 +82,14 @@ def from_bottom(point: Point) -> Point:
 # ---- Logo ------------------------------------------------------------------------------------------
 
 OPAQUE, ALIKE, GAIN, LIGHT, FAINT, LONG, TILE = 250, 24, 3, 200, 24, 2.2, 235
+# A logo is drawn as lines at this size, with room around it for the outermost line.
+DRAWN, ROOM, QUIET = 256, 2, 36
 
 
 class LogoMark(NamedTuple):
-    """A logo without empty edges. `ghost` is its shape; a long logo is mostly words, so it has none."""
+    """A logo without empty edges. `lines` is the logo as a fine drawing; a long one is mostly words, so it has none."""
     logo: Image.Image
-    ghost: Image.Image | None
+    lines: Image.Image | None
     light: bool
 
 
@@ -103,8 +105,22 @@ def _backing(image: Image.Image) -> tuple[int, int, int] | None:
     return None
 
 
+def edges(picture: Image.Image) -> Image.Image:
+    """Where neighbouring colours differ. A solid logo is one big block when filled, but always has lines."""
+    apart = ImageChops.difference(picture.filter(ImageFilter.MaxFilter(3)), picture.filter(ImageFilter.MinFilter(3))).split()
+    return ImageChops.lighter(ImageChops.lighter(apart[0], apart[1]), apart[2]).point([max(0, min(255, (v - QUIET) * GAIN)) for v in range(256)])
+
+
+def _engrave(logo: Image.Image, light: bool) -> Image.Image:
+    scale = DRAWN / max(logo.size)
+    size = (max(1, round(logo.width * scale)), max(1, round(logo.height * scale)))
+    ground = Image.new("RGBA", (size[0] + 2 * ROOM, size[1] + 2 * ROOM), (0, 0, 0, 255) if light else (255, 255, 255, 255))
+    ground.alpha_composite(logo.resize(size, Image.Resampling.BILINEAR), (ROOM, ROOM))
+    return edges(ground.convert("RGB"))
+
+
 def read_logo(logo_png: str) -> LogoMark:
-    """The logo's own shape: its transparency, or whatever differs from the colour behind it."""
+    """The logo without what is behind it: its transparency, or whatever differs from the colour around it."""
     with Image.open(BytesIO(b64decode(logo_png[len(PNG_PREFIX):], validate=True))) as source:
         image = source.convert("RGBA")
     alpha, colour, behind = image.getchannel("A"), image.convert("RGB"), _backing(image)
@@ -120,7 +136,8 @@ def read_logo(logo_png: str) -> LogoMark:
     area = seen.point([255 if v >= FAINT else 0 for v in range(256)]).getbbox() or (0, 0, image.width, image.height)
     width, height = area[2] - area[0], area[3] - area[1]
     is_long = width > height * LONG or height > width * LONG * 1.5
-    return LogoMark(image.crop(area), None if is_long else shape.crop(area), light)
+    logo = image.crop(area)
+    return LogoMark(logo, None if is_long else _engrave(logo, light), light)
 
 
 # ---- Drawing ---------------------------------------------------------------------------------------
@@ -186,11 +203,11 @@ class Art:
     def picture(self, image: Image.Image, x: float, y: float, width: float, height: float, anchor: str = "c") -> None:
         self.canvas.drawImage(ImageReader(image), x, y, width, height, mask="auto", preserveAspectRatio=True, anchor=anchor)
 
-    def ghost(self, left: float, top: float, side: float, colour: str, opacity: float) -> None:
-        """The logo's shape in one faint colour, in millimetres from the top left."""
-        if self.mark is None or self.mark.ghost is None:
+    def engraving(self, left: float, top: float, side: float, colour: str, opacity: float) -> None:
+        """The logo's lines in one faint colour, in millimetres from the top left."""
+        if self.mark is None or self.mark.lines is None:
             return
-        shape = self.mark.ghost.point([round(v * opacity) for v in range(256)])
+        shape = self.mark.lines.point([round(v * opacity) for v in range(256)])
         base = HexColor(colour)
         stamp = Image.new("RGBA", shape.size, tuple(round(c * 255) for c in (base.red, base.green, base.blue)))
         stamp.putalpha(shape)
@@ -215,7 +232,7 @@ class Art:
         if strength:
             self.shapes("watermark", 46 * MM, HEIGHT - 107 * MM, 118 * MM, 118 * MM, WATERMARK * strength)
         if strength and not plain and not any(s.zone == "watermark" for s in self.spec.shapes):
-            self.ghost(59, 128, 92, self.palette.primary, GHOST_ON_PAPER * strength)
+            self.engraving(59, 128, 92, self.palette.primary, LINES_ON_PAPER * strength)
         if self.spec.layout == "frame":
             self.path(ARTWORK.frame, from_top, stroke="metal", width=.5 * MM)
         self.layers(ARTWORK.bottom[self.spec.footer], from_bottom)
@@ -236,10 +253,12 @@ class Art:
         self.shapes("header", 122 * MM, HEIGHT, 88 * MM, ARTWORK.header * MM, IN_FIELD)
         canvas.restoreState()
         self.layers(ARTWORK.top[self.spec.ornament][self.spec.header], from_top)
-        canvas.saveState()
-        canvas.clipPath(self.trace(self.field or ARTWORK.reversed, from_top), stroke=0, fill=0)
-        self.ghost(146, -4, 72, self.title_ink, GHOST_IN_FIELD if self.field else GHOST_ON_PAPER)
-        canvas.restoreState()
+        # Without a coloured ground the title stands on clean paper: cut off there, the logo would leave a hard edge.
+        if ground := self.field or (ARTWORK.reversed if self.reversed else ""):
+            canvas.saveState()
+            canvas.clipPath(self.trace(ground, from_top), stroke=0, fill=0)
+            self.engraving(146, -4, 72, self.title_ink, LINES_IN_FIELD)
+            canvas.restoreState()
 
     def logo(self) -> None:
         """Printed straight on the page: a logo saved on white takes the colour of the paper."""

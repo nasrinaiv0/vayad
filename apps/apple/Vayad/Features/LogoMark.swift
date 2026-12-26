@@ -2,12 +2,12 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-/// A logo ready for the page: without empty edges, and with its outline for the faint picture behind the words.
+/// A logo ready for the page: without empty edges, and as a fine drawing for the faint picture behind the words.
 /// The web app (logoMark.ts) and the PDF read a logo with the same numbers.
 struct LogoMark {
     let logo: CGImage
-    /// Only the shape, to be drawn in one colour. A long logo is mostly words and has none.
-    let outline: CGImage?
+    /// The logo's lines, to be drawn in one colour. A long logo is mostly words and has none.
+    let lines: CGImage?
     /// A light logo without its own background needs a dark ground.
     let isLight: Bool
 
@@ -19,7 +19,20 @@ struct LogoMark {
         logo = cut
         isLight = found.isLight
         let isLong = area.width > area.height * 2.2 || area.height > area.width * 3.3
-        outline = isLong ? nil : found.shape?.cropping(to: area)
+        lines = isLong ? nil : Self.engrave(cut, isLight: found.isLight)
+    }
+
+    /// Draws the logo at one size on plain ground, with room around it for the outermost line.
+    private static func engrave(_ logo: CGImage, isLight: Bool) -> CGImage? {
+        let drawn = 256.0, room = 2, scale = drawn / Double(max(logo.width, logo.height))
+        let width = max(1, Int((Double(logo.width) * scale).rounded())), height = max(1, Int((Double(logo.height) * scale).rounded()))
+        guard let page = CGContext(data: nil, width: width + 2 * room, height: height + 2 * room, bitsPerComponent: 8, bytesPerRow: 0,
+                                   space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        page.setFillColor(CGColor(gray: isLight ? 0 : 1, alpha: 1))
+        page.fill(CGRect(x: 0, y: 0, width: page.width, height: page.height))
+        page.interpolationQuality = .medium
+        page.draw(logo, in: CGRect(x: room, y: room, width: width, height: height))
+        return page.makeImage().flatMap(Pixels.init)?.engraved()
     }
 
     /// Reading a logo takes a moment, and every page on the screen shows the same one.
@@ -52,7 +65,6 @@ private struct Pixels {
     struct Found {
         let left, top, right, bottom: Int
         let isLight: Bool
-        let shape: CGImage?
     }
 
     let width, height: Int
@@ -95,12 +107,11 @@ private struct Pixels {
         return nil
     }
 
-    /// The logo's own shape: its transparency, or whatever differs from the colour behind it.
+    /// Where the logo is: its transparency, or whatever differs from the colour behind it.
     func trace() -> Found {
         let behind = ground()
         // A coloured tile keeps its edges. Empty or white space around a logo doesn't count towards its size.
         let isTile = behind.map { min($0.red, $0.green, $0.blue) < 235 } ?? false
-        var shape = [UInt8](repeating: 0, count: width * height * 4)
         var sum = 0.0, count = 0.0
         var left = width, top = height, right = -1, bottom = -1
         for y in 0..<height {
@@ -110,18 +121,19 @@ private struct Pixels {
                     sum += Double(dot.red) * 0.299 + Double(dot.green) * 0.587 + Double(dot.blue) * 0.114
                     count += 1
                 }
-                let ink = (behind.map { min(255, dot.away(from: $0) * 3) } ?? 255) * dot.alpha / 255, start = (y * width + x) * 4
-                for part in 0..<4 { shape[start + part] = UInt8(ink) }
+                let ink = (behind.map { min(255, dot.away(from: $0) * 3) } ?? 255) * dot.alpha / 255
                 guard (isTile ? dot.alpha : ink) >= 24 else { continue }
                 (left, top, right, bottom) = (min(left, x), min(top, y), max(right, x), max(bottom, y))
             }
         }
         if right < 0 { (left, top, right, bottom) = (0, 0, width - 1, height - 1) }
-        return Found(left: left, top: top, right: right, bottom: bottom, isLight: behind == nil && count > 0 && sum / count > 200, shape: image(shape))
+        return Found(left: left, top: top, right: right, bottom: bottom, isLight: behind == nil && count > 0 && sum / count > 200)
     }
 
-    private func image(_ shape: [UInt8]) -> CGImage? {
-        CGDataProvider(data: Data(shape) as CFData).flatMap {
+    /// The lines in white, each as clear as it is strong.
+    func engraved() -> CGImage? {
+        let lines = LogoLines.edges(bytes, width: width, height: height).flatMap { [$0, $0, $0, $0] }
+        return CGDataProvider(data: Data(lines) as CFData).flatMap {
             CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
                     bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: $0, decode: nil,
                     shouldInterpolate: true, intent: .defaultIntent)

@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {prepare} from './sessionFixture';
 
 test.use({viewport:{width:390,height:844}});
-const workflow=(page:Page)=>page.getByRole('group',{name:'Invoice workflow'});
+const workflow=(page:Page)=>page.getByRole('group',{name:'Reminder plan'});
 const plus=(page:Page,name:string)=>workflow(page).getByRole('button',{name,exact:true});
 const sheet=(page:Page)=>page.getByRole('dialog');
 const dates=(page:Page)=>workflow(page).locator('.map-timing .map-step > strong');
@@ -370,7 +370,9 @@ test.describe('signed in',()=>{
     await (await prepare(page,true)).login();
     await page.getByText('Skip for now').click();
     await go('Automation');
-    await add(page,'Add a step between Due today and 7 days overdue','Reminder');
+    // Every step of someone's own plan is a reminder, so there is nothing to choose first.
+    await plus(page,'Add a step between Due today and 7 days overdue').click();
+    await expect(dates(page)).toHaveCount(4);
     await go('Home');
     await go('Automation');
     await expect(dates(page)).toHaveCount(4);

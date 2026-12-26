@@ -1,6 +1,7 @@
+import {invoices, keepBook} from './invoiceBook';
 import {prepare,identity} from './sessionFixture';
 import {expect, test} from '@playwright/test';
-import {answerSender} from './helpers';
+import {answerSender, reviewPage} from './helpers';
 import AxeBuilder from '@axe-core/playwright';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
@@ -79,72 +80,65 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await page.getByRole('button',{name:'Add client'}).first().click();
   await page.getByLabel('Client name').fill('Local contact');
   await page.getByRole('button',{name:'Save client'}).click();
-  await page.getByRole('button',{name:/Local contact/}).click();
+  await expect(page.getByRole('heading',{level:1,name:'Local contact'})).toBeVisible();
   await page.getByRole('button',{name:'New invoice'}).click();
   await expect(page.getByText('Local contact').first()).toBeVisible();
   await expect(page.getByText(/Schedule an email|Schedule a follow-up/)).toHaveCount(0);
-  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  const review=page.getByRole('dialog',{name:'Review draft'});
-  await expect(review.getByRole('button',{name:'Download draft PDF'})).toBeVisible();
-  await expect(review.getByRole('button',{name:/Share|Print|Save private/})).toHaveCount(0);
+  const review=reviewPage(page);
+  await expect(review.getByRole('button',{name:'Download PDF'})).toBeVisible();
+  await expect(review.getByRole('button',{name:/Send|^Save$/})).toHaveCount(0);
   expect(requests).toEqual([]);
 });
 
-test('a paid archive moves a saved draft without changing or deleting the invoice', async ({page})=>{
+test('a paid archive moves an invoice without changing or deleting it', async ({page})=>{
   const {login}=await prepare(page,true);
-  const id='aa000000-0000-4000-8000-000000000001';
-  let archived=false;
-  let rejectOnce=true;
+  const {book,refuse}=await keepBook(page,invoices(1));
+  const [kept]=book;
   let finish!: () => void;
   const pending = new Promise<void>(done=>{finish=done;});
   const writes:string[]=[];
-  await page.route('**/rest/v1/invoice_drafts*',async r=>{
-    const params=new URL(r.request().url()).searchParams;
-    expect(r.request().method()).toBe('GET');
-    expect(params.get('owner_id')).toBe('eq.'+identity(1));
-    if (!params.has('archive')) return r.fulfill({json:[]});
-    expect(params.get('select')).toContain('archive:invoice_draft_archive(');
-    const listed=params.get('archive')===(archived?'not.is.null':'is.null');
-    return r.fulfill({json:listed?[{id,currency:'USD',created_at:'2026-12-14T01:00:00Z',items:[{quantity:'2',unit_price:'12.50'}]}]:[]});
-  });
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices');
+  const more=page.getByRole('button',{name:'More for invoice INV-0101'});
+  const archive=async()=>{await more.click();await page.getByRole('menuitem',{name:'Archive'}).click();};
+  await expect(more).toBeVisible();
+  refuse(true);
+  await archive();
+  await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
+  // The next move happens, but its answer is lost.
   await page.route('**/rest/v1/invoice_draft_archive*',async r=>{
     const req=r.request();
     expect(req.headers().authorization).toMatch(/^Bearer /);
     writes.push(req.method());
-    if (rejectOnce) {rejectOnce=false;return r.fulfill({status:403,json:{message:'Unavailable'}});}
     if (req.method()==='POST') {
-      expect(req.postDataJSON()).toEqual({draft_id:id});
-      archived=true;
+      expect(req.postDataJSON()).toEqual({draft_id:kept!.id});
+      kept!.archived=true;
       await pending;
       return r.abort();
-    } else {
-      const params=new URL(req.url()).searchParams;
-      expect(params.get('draft_id')).toBe('eq.'+id);
-      expect(params.get('owner_id')).toBe('eq.'+identity(1));
-      archived=false;
     }
-    return r.fulfill({json:[{draft_id:id}]});
+    const params=new URL(req.url()).searchParams;
+    expect(params.get('draft_id')).toBe('eq.'+kept!.id);
+    expect(params.get('owner_id')).toBe('eq.'+identity(1));
+    kept!.archived=false;
+    return r.fulfill({json:[{draft_id:kept!.id}]});
   });
-  await login();
-  await page.getByText('Skip for now').click();
-  await page.goto('/#invoices');
-  const archive=page.getByRole('button',{name:/^Archive draft in USD/});
-  await archive.click();
-  await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
-  await archive.click();
-  await expect(page.getByRole('radio',{name:'Archived'})).toBeDisabled();
+  await archive();
+  await expect(page.getByRole('button',{name:/^Haven Coffee/})).toBeDisabled();
   finish();
-  await expect(page.getByText('No saved drafts yet')).toBeVisible();
+  await expect(page.getByText('No invoices yet')).toBeVisible();
   await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
-  await page.getByRole('radio',{name:'Archived'}).click();
-  await expect(page.getByText('USD draft · 1 item')).toBeVisible();
-  await page.getByRole('button',{name:/^Restore draft in USD/}).click();
-  await expect(page.getByText('No archived drafts')).toBeVisible();
-  await page.getByRole('radio',{name:'Active',exact:true}).click();
-  await expect(archive).toBeVisible();
-  expect(writes).toEqual(['POST','POST','DELETE']);
-  expect(archived).toBe(false);
+  await page.getByRole('radio',{name:'Archive'}).click();
+  await expect(page.getByRole('button',{name:/^Haven Coffee/})).toBeVisible();
+  await more.click();
+  await page.getByRole('menuitem',{name:'Restore'}).click();
+  await expect(page.getByText('Nothing in the archive')).toBeVisible();
+  await page.getByRole('radio',{name:'All',exact:true}).click();
+  await expect(more).toBeVisible();
+  expect(writes).toEqual(['POST','DELETE']);
+  expect(kept!.archived).toBe(false);
 });
 
 test('Free can import spreadsheet rows without an AI analysis action', async ({page})=>{
@@ -283,9 +277,9 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await page.getByRole('combobox',{name:'Currency',exact:true}).selectOption('JPY');
   await page.getByRole('button',{name:'14 days'}).click();
   await page.getByRole('button',{name:'Finish setup'}).click();
-  await expect(page.getByText(/current draft stays unchanged/)).toHaveCount(0);
+  await expect(page.getByText(/invoice you started stays as it is/)).toHaveCount(0);
   await page.getByRole('button',{name:'Start invoicing'}).click();
-  await expect(page.getByText(/JPY · Net 14/)).toBeVisible();
+  await expect(page.getByText(/Net 14 days · JPY/)).toBeVisible();
   const headers=(await totals).headers();
   expect(headers.authorization).toMatch(/^Bearer /);
   expect(headers['x-vayad-workspace']).toBe('personal');
@@ -296,9 +290,9 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await page.getByRole('button',{name:'Continue'}).click();
   await page.getByRole('combobox',{name:'Currency',exact:true}).selectOption('EUR');
   await page.getByRole('button',{name:'Finish setup'}).click();
-  await expect(page.getByText(/current draft stays unchanged/)).toBeVisible();
+  await expect(page.getByText(/invoice you started stays as it is/)).toBeVisible();
   await page.getByRole('button',{name:'Start invoicing'}).click();
-  await expect(page.getByText(/JPY · Net 14/)).toBeVisible();
+  await expect(page.getByText(/Net 14 days · JPY/)).toBeVisible();
   await expect(page.getByRole('button',{name:/Edit line 1: Design services/})).toBeVisible();
 });
 
@@ -345,15 +339,16 @@ test('a Free web download celebrates the handoff without claiming that the file 
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
-  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  const review=page.getByRole('dialog',{name:'Review draft'});
+  const review=reviewPage(page);
   const download=page.waitForEvent('download');
-  await review.getByRole('button',{name:'Download draft PDF'}).click();
-  expect((await download).suggestedFilename()).toBe('vayad-draft.pdf');
-  await expect(review.getByRole('status').filter({hasText:'Download started.'})).toBeVisible();
-  await expect(review.locator('.fox-chase[data-moment=success]')).toHaveCount(1);
-  await expect(review).not.toContainText('PDF saved.');
+  await review.getByRole('button',{name:'Download PDF'}).click();
+  expect((await download).suggestedFilename()).toBe('invoice-INV-0001.pdf');
+  const sheet=page.getByRole('dialog',{name:'Your PDF'});
+  await expect(sheet.getByRole('status').filter({hasText:'Download started.'})).toBeVisible();
+  await expect(sheet.locator('.fox-chase[data-moment=success]')).toHaveCount(1);
+  await expect(sheet).not.toContainText('PDF saved.');
 });
 
 test('a Free Android download requires an explicit file selection, including after cancellation',async ({page})=>{
@@ -376,20 +371,22 @@ test('a Free Android download requires an explicit file selection, including aft
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
-  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  const download=page.getByRole('button',{name:'Download draft PDF'});
+  const download=page.getByRole('button',{name:'Download PDF'});
   await expect(download).toBeVisible();
   await download.click();
-  await expect(download).toBeEnabled();
+  const again=page.getByRole('dialog',{name:'Your PDF'}).getByRole('button',{name:'Save',exact:true});
+  await expect(again).toBeEnabled();
   const saved=()=>page.evaluate(()=>(window as unknown as {saved:unknown[]}).saved);
   expect(await saved()).toEqual([]);
   await expect(page.getByText('PDF saved.')).toHaveCount(0);
   await expect(page.getByText('Download started.')).toHaveCount(0);
-  await download.click();
+  await again.click();
   await expect.poll(saved).toEqual([{ticket:'chosen-on-device',base64:Buffer.from(pdf).toString('base64')}]);
   await expect(page.getByText('PDF saved.')).toBeVisible();
-  expect(count).toBe(2);
+  // The page is made once; a second try only opens the file window again.
+  expect(count).toBe(1);
   await expect(page.getByRole('button',{name:/Share invoice/})).toHaveCount(0);
 });
 
@@ -405,9 +402,9 @@ test('logging out while the file picker is open cancels access to the previous d
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
-  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  await page.getByRole('button',{name:'Download draft PDF'}).click();
+  await page.getByRole('button',{name:'Download PDF'}).click();
   await page.waitForFunction(()=> 'selectFile' in window);
   const other=await page.context().newPage();
   await other.goto('http://127.0.0.1:4174/#home');
@@ -501,7 +498,7 @@ test('a signed-in local clearing link cannot erase account records or expose loc
   });
   await page.goto('/#local/settings/data');
   await expect(page.getByRole('heading',{name:'Local data is separate'})).toBeVisible();
-  await expect(page.getByText(/Save your account draft/)).toBeVisible();
+  await expect(page.getByText(/Save your invoice and contacts/)).toBeVisible();
   await expect(page.getByRole('button',{name:'Clear data on this device'})).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('private guest text');
   expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBe('private guest text');
@@ -566,13 +563,13 @@ test('a cleared account session cannot download a stale draft backup',async({pag
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#settings/backup');
-  const backup=page.getByRole('button',{name:'Download draft backup',exact:true});
+  const backup=page.getByRole('button',{name:'Download backup',exact:true});
   await expect(backup).toBeVisible();
   const downloaded:string[]=[];
   page.on('download',d=>downloaded.push(d.suggestedFilename()));
   await page.context().clearCookies();
   await backup.click();
-  await expect(page.getByText('The draft wasn’t saved. Check that you are signed in, then try again.')).toBeVisible({timeout:3500});
+  await expect(page.getByText('The backup wasn’t saved. Check that you are signed in, then try again.')).toBeVisible({timeout:3500});
   expect(downloaded).toHaveLength(0);
 });
 
@@ -589,12 +586,12 @@ test('Free opens an older draft with Standard and keeps its original content for
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
   await expect(page.locator('.bill-to')).toContainText('Previous client');
-  await expect(page.getByText(/Standard replaces the previous design/)).toBeVisible();
-  await page.getByRole('button',{name:'Review & finalize'}).click();
-  const review=page.getByRole('dialog',{name:'Review draft'});
+  await expect(page.getByText(/Your download uses the Standard design/)).toBeVisible();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
+  const review=reviewPage(page);
   await expect(review.locator('.catalog-paper')).toHaveCount(0);
   const pdf=page.waitForRequest('**/templates/*/draft.pdf*');
-  await review.getByRole('button',{name:'Download draft PDF'}).click();
+  await review.getByRole('button',{name:'Download PDF'}).click();
   const request=await pdf;
   expect(request.url()).toMatch(/templates\/VAY-001\/draft\.pdf\?orientation=portrait$/);
   const content=request.postDataJSON();
@@ -610,10 +607,10 @@ test('declined totals keep review locked until the signed service succeeds',asyn
   const totals='**/api/v1/draft/invoice-totals';
   await page.route(totals,route=>route.fulfill({status:503,json:{detail:'Totals unavailable'}}));
   await page.goto('/#invoices/new');
-  const review=page.getByRole('button',{name:'Review & finalize'});
+  const review=page.getByRole('button',{name:'Review',exact:true});
   await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
   await expect(review).toBeDisabled();
-  await expect(page.getByRole('button',{name:'Download draft PDF'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Download PDF'})).toHaveCount(0);
   await page.unroute(totals);
   const retry=page.waitForRequest(totals);
   await page.getByRole('button',{name:'Retry',exact:true}).first().click();
@@ -678,10 +675,10 @@ test('inconsistent totals never reach review, even with a successful response',a
     await route.fulfill({response,json:{...value,total:'99.01'}});
   });
   await page.goto('/#invoices/new');
-  const review=page.getByRole('button',{name:'Review & finalize'});
+  const review=page.getByRole('button',{name:'Review',exact:true});
   await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
   await expect(review).toBeDisabled();
-  await expect(page.getByRole('button',{name:'Download draft PDF'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Download PDF'})).toHaveCount(0);
   await page.unroute(endpoint);
   await page.getByRole('button',{name:'Retry',exact:true}).first().click();
   await expect(review).toBeEnabled();
@@ -698,7 +695,8 @@ test('a Free account can delete a client saved on this device',async({page})=>{
     await expect(page.getByRole('dialog').getByRole('button',{name:'Delete client'})).toHaveCount(0);
     await page.getByLabel('Client name').fill(name);
     await page.getByRole('button',{name:'Save client'}).click();
-    await expect(page.getByRole('button',{name})).toBeVisible();
+    await expect(page.getByRole('heading',{level:1,name})).toBeVisible();
+    await page.goBack();
   }
   await page.getByRole('button',{name:'Client to delete'}).click();
   await expect(page.getByRole('heading',{level:1,name:'Client to delete'})).toBeVisible();
@@ -729,9 +727,9 @@ test('after Premium ends, a draft with payment methods still downloads, without 
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
   await expect(page.locator('.bill-to')).toContainText('Previous client');
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   const pdf = page.waitForRequest('**/templates/*/draft.pdf*');
-  await page.getByRole('dialog', {name: 'Review draft'}).getByRole('button', {name: 'Download draft PDF'}).click();
+  await reviewPage(page).getByRole('button', {name: 'Download PDF'}).click();
   // The service refuses a draft with payment methods from an account without Premium.
   expect((await pdf).postDataJSON().payment_methods ?? null).toBeNull();
   expect(await page.evaluate(k => localStorage.getItem(k), key)).toContain('GCash');

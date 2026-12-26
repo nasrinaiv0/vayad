@@ -11,6 +11,7 @@ on:
       - '!apps/apple/README.md'
       - 'contracts/policies/**'
       - 'contracts/markets/**'
+      - 'contracts/templates/**'
       - 'public/logo/**'
       - 'public/film/**'
       - 'tools/prepare-branding.py'

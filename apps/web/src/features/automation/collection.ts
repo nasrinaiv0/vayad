@@ -251,7 +251,7 @@ export function message(error:unknown):string {
     switch(error.status) {
       case 401: return 'Your session expired. Sign in again to continue.';
       case 403: return 'This workspace or action is unavailable. Check your role and workspace clearance.';
-      case 404: return 'This workflow is no longer available.';
+      case 404: return 'This plan is no longer available.';
       case 409: return 'Another change was saved. Your edits are still here. Review the latest version before saving.';
       // The service names the step and says what to change.
       case 422: return /^(Step \d+ |Keep a check |Leave at least )/.test(error.message)?error.message:

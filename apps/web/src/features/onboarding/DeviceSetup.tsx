@@ -58,7 +58,7 @@ export function DeviceSetup({onClose, onStart}:{onClose:()=>void;onStart:()=>voi
           </div></div>
         {error && <p role="alert">Allow browser storage, then try again.</p>}
       </>}
-      {step==='ready' && <StepHeading title="You’re all set" lead={currency+' · '+terms+' days. '+(dirty?'Your current draft stays unchanged. ':'')+'Download the PDF before you log out.'}/>}
+      {step==='ready' && <StepHeading title="You’re all set" lead={currency+' · '+terms+' days. '+(dirty?'The invoice you started stays as it is. ':'')+'Download the PDF before you log out.'}/>}
     </form>
     <div className="ob-footer">
       <StepGuide step={step} index={index} count={2} needsChoice={false} fallback={false}/>

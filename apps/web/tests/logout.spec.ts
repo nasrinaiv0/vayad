@@ -1,4 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
+import {setClient} from './helpers';
 import {identity, prepare} from './sessionFixture';
 
 test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}});
@@ -13,11 +14,11 @@ async function signIn(page: Page, paid: boolean, keep: boolean) {
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
   if (keep) {
-    await page.locator('.bill-to').click();
-    await page.getByLabel('Bill to').fill('River Lane Studio');
-    await page.getByRole('button', {name: 'Done'}).click();
+    await setClient(page, 'River Lane Studio');
     await expect.poll(() => stored(page, 'draft')).toContain('River Lane Studio');
     await page.evaluate(key => localStorage.setItem(key, JSON.stringify([{id: 'a', name: 'Kape Norte', email: ''}, {id: 'b', name: 'Maria Santos', email: ''}])), 'vayad.contacts.' + identity(1));
+    await page.evaluate(key => localStorage.setItem(key, 'INV-0005'), 'vayad.last-number.' + identity(1));
+    await page.reload();
   }
   await page.goto('/#home');
   await page.getByRole('banner').getByRole('button', {name: /account/i}).click();
@@ -27,7 +28,7 @@ async function signIn(page: Page, paid: boolean, keep: boolean) {
 test('log out names what only this device holds, and changes nothing until the person agrees', async ({page}) => {
   await signIn(page, false, true);
   await panel(page).getByRole('button', {name: 'Log out'}).click();
-  await expect(question(page).getByRole('listitem')).toHaveText(['Your open draft', '2 clients']);
+  await expect(question(page).getByRole('listitem')).toHaveText(['Your open invoice', '2 clients', 'Your invoice numbering, now at INV-0005']);
   await expect(question(page).getByRole('button', {name: 'Cancel'})).toBeFocused();
   await question(page).getByRole('button', {name: 'Cancel'}).click();
   await expect(panel(page)).toBeVisible();
@@ -37,7 +38,7 @@ test('log out names what only this device holds, and changes nothing until the p
   expect(await page.evaluate(() => window.vayadBack!())).toBe(true);
   await expect(panel(page)).toBeVisible();
   await panel(page).getByRole('button', {name: 'Log out'}).click();
-  await question(page).getByRole('button', {name: 'Open the draft first'}).click();
+  await question(page).getByRole('button', {name: 'Open the invoice first'}).click();
   await expect(page).toHaveURL(/#invoices\/new$/);
   await expect(page.locator('.bill-to')).toContainText('River Lane Studio');
 
@@ -53,7 +54,7 @@ test('log out names what only this device holds, and changes nothing until the p
 test('switching to another account asks the same question, and Premium keeps what the account holds', async ({page}) => {
   await signIn(page, true, true);
   await panel(page).getByRole('button', {name: 'Use another account'}).click();
-  await expect(question(page).getByRole('listitem')).toHaveText(['Your open draft']);
+  await expect(question(page).getByRole('listitem')).toHaveText(['Your open invoice']);
   await expect(question(page)).toContainText('Everything saved to your account stays.');
 });
 

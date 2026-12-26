@@ -100,7 +100,7 @@ function detectCurrency(cells: readonly string[], supported: (code: string) => b
   const top = ranked[0]?.[0];
   if (!top) return {code: '', note: ''};
   if (top === '$') return supported('USD') ? {code: 'USD', note: 'The sheet uses “$” without a country, so US dollars is a guess. Check it.'} : {code: '', note: ''};
-  if (!supported(top)) return {code: '', note: `The sheet is in ${top}, which Vayad drafts don’t support yet.`};
+  if (!supported(top)) return {code: '', note: `The sheet is in ${top}, which Vayad doesn’t support yet.`};
   return {code: top, note: ranked.length > 1 ? 'The sheet mixes currencies; the most common one is suggested.' : ''};
 }
 
@@ -142,7 +142,7 @@ export function analyzeSheet(rows: readonly string[][], start: number, lines: re
       const code = value.trim().toUpperCase();
       if (/^[A-Z]{3}$/.test(code)) {
         if (supported(code)) facts.currency = code;
-        else facts.currencyNote = `The sheet is in ${code}, which Vayad drafts don’t support yet.`;
+        else facts.currencyNote = `The sheet is in ${code}, which Vayad doesn’t support yet.`;
       }
     }
   });

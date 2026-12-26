@@ -8,8 +8,8 @@ test('a long sheet keeps its title, Close and buttons in reach while it scrolls'
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto('/#home');
   await page.getByRole('button', {name: 'New invoice'}).click();
-  await page.getByRole('button', {name: /^Invoice details/}).click();
-  const sheet = page.getByRole('dialog', {name: 'Invoice details'});
+  await page.getByRole('button', {name: /^Sender and references/}).click();
+  const sheet = page.getByRole('dialog', {name: 'Sender and references'});
   const close = sheet.getByRole('button', {name: 'Close'});
   const action = sheet.getByRole('button', {name: 'Done'});
   await expect(action).toBeInViewport({ratio: 1});
@@ -18,9 +18,9 @@ test('a long sheet keeps its title, Close and buttons in reach while it scrolls'
   expect(before.width).toBeGreaterThanOrEqual(44);
   expect(before.height).toBeGreaterThanOrEqual(44);
   expect(frame.x + frame.width - before.x - before.width).toBeLessThan(16);
-  await sheet.evaluate(element => element.scrollTo(0, 120));
+  expect(await sheet.evaluate(element => { element.scrollTo(0, 120); return element.scrollTop; }), 'the sheet is long enough to scroll').toBeGreaterThan(40);
   expect((await close.boundingBox())!.y).toBeCloseTo(before.y, 0);
-  await expect(sheet.getByRole('heading', {name: 'Invoice details'}).first()).toBeInViewport();
+  await expect(sheet.getByRole('heading', {name: 'Sender and references'}).first()).toBeInViewport();
   await expect(action).toBeInViewport({ratio: 1});
   await sheet.evaluate(element => element.scrollTo(0, element.scrollHeight));
   await expect(close).toBeInViewport({ratio: 1});

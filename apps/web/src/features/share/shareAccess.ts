@@ -4,6 +4,7 @@ import {ApiError} from '../../lib/api';
 import {useDeviceRecords} from '../../lib/deviceRecords';
 import {DraftReplacedError} from '../../lib/draft';
 import {useWorkspaceData} from '../../lib/workspace';
+import {copyWhenApproved} from './handOver';
 
 /** Browsers let a page open an app or write the clipboard for about five seconds after a tap. */
 const CHECK_TIMEOUT_MS = 4000;
@@ -24,8 +25,16 @@ export async function deliver(action: () => void | Promise<void>, message: strin
   }
 }
 
+/** Copies for an app that can't take a text. When the check refused, the person hears that and not that copying failed. */
+export async function deliverCopy(text: string, approved: Promise<void>, message: string): Promise<void> {
+  try { await deliver(() => copyWhenApproved(text, approved), message); } catch (error) {
+    await approved;
+    throw error;
+  }
+}
+
 function endedMessage(error: unknown, untouched: Untouched): string | null {
-  if (error instanceof DraftReplacedError) return 'This draft changed in another tab. Reload to use the latest version.';
+  if (error instanceof DraftReplacedError) return 'This invoice changed in another tab. Reload to use the latest version.';
   if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return 'Your access changed. ' + untouched;
   return null;
 }

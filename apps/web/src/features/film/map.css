@@ -34,11 +34,9 @@
 
 /* ---- The map ---- */
 .app-map { position: absolute; inset: 0; border-radius: 2.2em; background: #ebebeb radial-gradient(circle, rgb(0 0 0 / .17) .078em, transparent .1em) -.1em -.1em / 1.6em 1.6em; }
-.map-title { position: absolute; left: .8em; top: .92em; font-size: 1.37em; font-weight: 700; letter-spacing: -.01em; line-height: 1.34; }
-.map-badge { position: absolute; right: 1.15em; top: 1.13em; display: grid; place-items: center; width: 7.2em; height: 1.88em; border-radius: 1em; background: var(--lemon); color: #1c1a03; font-size: 1em; font-weight: 550; }
-.map-foot { position: absolute; left: 50%; top: 46.4em; display: flex; align-items: center; gap: .5em; height: 2.5em; padding: 0 1.2em 0 1em; border-radius: 1.3em; background: #fff; color: var(--quiet); translate: -50% 0; }
-.map-foot span { font-size: 1.03em; }
-.map-foot svg { width: 1.4em; height: 1.4em; color: var(--green); }
+.map-title { position: absolute; left: .85em; top: .62em; font-size: 1.37em; font-weight: 700; letter-spacing: -.01em; line-height: 1.34; }
+.map-badge { position: absolute; left: 1.1em; top: 2.95em; padding: 0 .75em; border-radius: 1em; background: #fff; color: var(--quiet); font-size: 1.03em; font-weight: 560; line-height: 1.65; }
+.map-start { position: absolute; right: .9em; top: .65em; padding: 0 1.3em; border-radius: 1.5em; background: var(--lemon); color: #1c1a03; font-size: 1.33em; font-weight: 640; line-height: 2.95; }
 
 .map-box { position: absolute; left: calc(var(--x) * .1em); top: calc(var(--y) * .1em); box-sizing: border-box; width: calc(var(--w) * .1em); height: calc(var(--h) * .1em); border-radius: 1.6em; background: #fff; box-shadow: 0 .2em .4em rgb(0 0 0 / .07); }
 .map-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; text-align: center; border-radius: inherit; isolation: isolate; }
@@ -51,7 +49,7 @@
 .map-face small { font-size: 1.03em; font-weight: 520; line-height: 1.63; color: var(--quiet); }
 [data-box='before'] .map-icon { color: var(--blue); }
 [data-box='overdue'] .map-icon { color: var(--amber); }
-[data-box='person'] .map-icon, [data-box='group'] .map-icon, [data-box='all'] .map-icon { margin: .64em 0 -.16em; }
+[data-box='person'] .map-icon, [data-box='all'] .map-icon { margin: .64em 0 -.16em; }
 :is([data-box='folder'], [data-box='check']) .map-face { flex-direction: row; justify-content: center; }
 :is([data-box='folder'], [data-box='check']) .map-icon { margin: 0 .35em 0 -.5em; }
 :is([data-box='folder'], [data-box='check']) .map-face b { font-size: 1.17em; font-weight: 680; }
@@ -70,7 +68,7 @@
 .map-lit { background: #fff; box-shadow: inset 0 0 0 .15em var(--tone); }
 .map-lit .map-icon { background: var(--tone); color: #fff; }
 .map-lit .map-waves { color: var(--tone); }
-[data-row='outcome'] .map-lit small { background: var(--tone); color: #fff; }
+[data-row='outcome'] .map-lit b + small { background: var(--tone); color: #fff; }
 /* The check has no circle in the middle, so its box fills. */
 .map-wash { position: absolute; inset: 0; border-radius: inherit; background: var(--lemon); }
 [data-box='check'] .map-fill, [data-box='check'] .map-waves { display: none; }
@@ -86,7 +84,7 @@
 .map-run i { left: -.12em; width: .24em; }
 .map-wire em { position: absolute; left: -.6em; top: -.6em; box-sizing: border-box; width: 1.2em; height: 1.2em; border: .2em solid var(--olive); border-radius: 50%; background: var(--lemon); }
 
-.map-plus { position: absolute; left: calc(var(--x) * .1em - 1.2em); top: 8.66em; display: grid; place-items: center; width: 2.4em; height: 2.4em; border-radius: 50%; background: #fff; color: var(--olive); }
+.map-plus { position: absolute; left: calc(var(--x) * .1em - 1.2em); top: 10.26em; display: grid; place-items: center; width: 2.4em; height: 2.4em; border-radius: 50%; background: #fff; color: var(--olive); }
 .map-plus svg { width: 1.5em; height: 1.5em; }
 .map-plus i { position: absolute; inset: 0; border-radius: 50%; background: var(--olive); }
 
@@ -105,7 +103,6 @@
   /* Setting up: a row appears under the line that leads to it. */
   & .map-box:not([data-box='folder']) { animation: box-in 480ms var(--spring) var(--shows) backwards; }
   & [data-box='folder'] { animation: box-gulp 520ms ease var(--file), box-gulp 420ms ease calc(var(--test) - .12s), box-gulp 420ms ease calc(var(--back) - .12s); }
-  & .map-foot { animation: film-in 400ms ease calc(var(--plus) + .1s) backwards; }
   & .map-grey { & svg { animation: arm-splits 460ms var(--travel) var(--shows) backwards; } & i { animation: wire-down 420ms var(--travel) var(--shows) backwards; } }
   & [data-joins] .map-grey svg { animation-name: arm-joins; }
   /* The third reminder's arms come with it. */
@@ -133,7 +130,8 @@
   & .map-box:is([data-box='before'], [data-box='due'], [data-box='overdue'], [data-box='mail']) .map-face:first-of-type { animation: box-rests 420ms ease var(--stops) forwards; }
 }
 
-@keyframes app-open { from { clip-path: circle(0em at 50% 13.1%); } to { clip-path: circle(62em at 50% 13.1%); } }
+/* Out of the light that waits at the folder: film-spark in film.css. */
+@keyframes app-open { from { clip-path: circle(0em at 50% 25.4%); } to { clip-path: circle(62em at 50% 25.4%); } }
 @keyframes app-sink { to { opacity: 0; transform: translateY(5em) scale(.72); } }
 /* The whole page fits the stage: its middle lies 25 points under the middle of the card. */
 @keyframes app-far { from { transform: translateY(-1.27em) scale(.6364); } }

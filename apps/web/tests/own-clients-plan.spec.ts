@@ -20,7 +20,7 @@ async function openPlan(page: Page, own: readonly {id: string; name: string}[] =
 test('someone without a business chooses from their own clients', async ({page}) => {
   const asked = await openPlan(page);
   await page.goto('/#automation');
-  const map = page.getByRole('group', {name: 'Invoice workflow'}), dialog = page.getByRole('dialog');
+  const map = page.getByRole('group', {name: 'Reminder plan'}), dialog = page.getByRole('dialog');
   await expect(map.getByRole('button', {name: 'Unpaid invoices'})).toBeVisible();
   // Groups and folders belong to a business.
   await expect(map.getByRole('button', {name: 'Groups'})).toHaveCount(0);
@@ -47,7 +47,7 @@ test('someone without a business chooses from their own clients', async ({page})
 test('an empty client list says what to do, and all clients can be chosen', async ({page}) => {
   await openPlan(page, []);
   await page.goto('/#automation');
-  const map = page.getByRole('group', {name: 'Invoice workflow'}), dialog = page.getByRole('dialog');
+  const map = page.getByRole('group', {name: 'Reminder plan'}), dialog = page.getByRole('dialog');
   await map.getByRole('button', {name: 'All clients'}).click();
   await expect(dialog.getByLabel('All my clients', {exact: true})).toBeChecked();
   await dialog.getByLabel('All my clients', {exact: true}).uncheck();
@@ -58,6 +58,6 @@ test('an empty client list says what to do, and all clients can be chosen', asyn
 
 test('a visitor is told to sign in', async ({page}) => {
   await page.goto('http://127.0.0.1:4173/#automation');
-  await page.getByRole('group', {name: 'Invoice workflow'}).getByRole('button', {name: 'Choose clients'}).click();
+  await page.getByRole('group', {name: 'Reminder plan'}).getByRole('button', {name: 'Choose clients'}).click();
   await expect(page.getByRole('dialog')).toContainText('Sign in to choose from your own clients.');
 });

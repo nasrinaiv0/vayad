@@ -45,9 +45,9 @@ test('standard and premium estimates paginate without printing editor controls',
     await expect(paper.getByText('Tax (included where marked)', {exact: true})).toBeVisible();
     await expect(paper.getByText(currency + '24.00', {exact: true})).toBeVisible();
     await expect(paper.getByText(template === 'premium' ? /12% tax included/ : /price includes tax/i)).toBeVisible();
-    await expect(paper.getByRole('heading', {name: /^estimate$/i})).toBeVisible();
-    await expect(paper.getByText('Total due', {exact: true})).toHaveCount(0);
-    await expect(page.getByRole('button', {name: 'Review & finalize'})).toBeHidden();
+    await expect(paper.getByRole('heading', {name: 'Invoice', exact: true})).toBeVisible();
+    await expect(paper.getByText('Total due', {exact: true})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Review', exact: true})).toBeHidden();
     const pdf = await page.pdf({format: 'A4', printBackground: true});
     expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)?.length ?? 0).toBeGreaterThan(1);
     await page.emulateMedia({media: 'screen'});

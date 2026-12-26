@@ -52,7 +52,7 @@ test('asking for deletion says what happens first, and the safe choice comes fir
   await expect(page.getByRole('heading', {name: 'Your request'})).toBeFocused();
   await expect(page.getByRole('status').filter({hasText: 'We have your request.'})).toBeAttached();
   await expect(page.getByText('We received it on Dec 25, 2026. We aim to finish by Jan 24, 2099. We will email person1@example.test when it is done.')).toBeVisible();
-  await expect(page.getByText('Reminders and repeating drafts are paused.', {exact: false})).toBeVisible();
+  await expect(page.getByText('Reminders and recurring invoices are paused.', {exact: false})).toBeVisible();
   await expect(page.getByRole('button', {name: 'Request account deletion'})).toHaveCount(0);
 
   await page.getByRole('button', {name: 'Cancel request'}).click();

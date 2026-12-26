@@ -15,16 +15,18 @@ import {useFound} from './useFound';
 type Opens = Route | {draft: string};
 interface Result {
   key: string; group: string; label: string; detail: string; icon: IconType; opens: Opens;
+  /** What else a person may type to find this. Never shown. */
+  words?: string;
   /** A client shows their initial in place of the icon. */
   person?: boolean; amount?: string; status?: DemoWorkspace['invoices'][number]['status'];
 }
 
 const ACTIONS: readonly Result[] = [
-  {key: 'a-new', group: 'Actions', label: 'New invoice', detail: 'Open invoice editor', icon: Plus, opens: {view: 'invoice-editor'}},
-  {key: 'a-list', group: 'Actions', label: 'View invoices', detail: 'Drafts and documents', icon: FileText, opens: {view: 'invoices'}},
+  {key: 'a-new', group: 'Actions', label: 'New invoice', detail: 'Start writing', words: 'create editor draft estimate', icon: Plus, opens: {view: 'invoice-editor'}},
+  {key: 'a-list', group: 'Actions', label: 'View invoices', detail: 'All your invoices', words: 'saved drafts estimates documents archive', icon: FileText, opens: {view: 'invoices'}},
   {key: 'a-templates', group: 'Actions', label: 'Browse invoice templates', detail: 'Templates', icon: LayoutGrid, opens: {view: 'templates'}},
   {key: 'a-clients', group: 'Actions', label: 'Find a client', detail: 'Clients', icon: Users, opens: {view: 'clients'}},
-  {key: 'a-reminders', group: 'Actions', label: 'Automated reminders', detail: 'Payment reminders and follow-ups', icon: AriesGlyph, opens: {view: 'automation'}},
+  {key: 'a-reminders', group: 'Actions', label: 'Automated reminders', detail: 'Payment reminders and follow-ups', words: 'schedule rules if else follow up due date automation', icon: AriesGlyph, opens: {view: 'automation'}},
   {key: 'a-help', group: 'Actions', label: 'Help Center', detail: 'Answers and support', icon: CircleHelp, opens: {view: 'help'}},
 ];
 
@@ -64,16 +66,16 @@ export function SearchDialog({owner, savedDrafts, onClose, data, onOpen, onOpenD
   const {state, retry} = useFound(owner, paid, paid && savedDrafts, typed);
   const match = (...values: string[]) => !term || values.some(v => v.toLocaleLowerCase().includes(term));
   const actions: Result[] = [
-    ...(dirty ? [{key: 'a-resume', group: 'Actions', label: 'Continue your draft', detail: 'Resume editing', icon: FilePen, opens: {view: 'invoice-editor'} as const}] : []),
+    ...(dirty ? [{key: 'a-resume', group: 'Actions', label: 'Continue your invoice', detail: 'Pick up where you stopped', words: 'resume editing draft estimate', icon: FilePen, opens: {view: 'invoice-editor'} as const}] : []),
     ...ACTIONS.filter(a => paid || a.key !== 'a-reminders'), ...(data ? BALANCES : []),
   ];
   const own: Result[] = state.status !== 'ready' ? [] : [
     ...state.clients.map((c): Result => ({key: 'c-' + c.id, group: 'Clients', label: c.name, detail: c.email || 'No email', icon: Users, person: true, opens: {view: 'client', id: c.id}})),
-    ...state.drafts.map((d): Result => ({key: 'd-' + d.id, group: 'Saved drafts', label: d.client || 'No client yet', detail: d.number || 'No number yet', icon: FileText,
+    ...state.drafts.map((d): Result => ({key: 'd-' + d.id, group: 'Invoices', label: d.client || 'No client yet', detail: d.number || 'No number yet', icon: FileText,
       amount: formatDecimal(d.currency, d.total), opens: {draft: d.id}})),
   ];
   const results = [
-    ...own, ...actions.filter(a => match(a.label, a.detail, a.key === 'a-reminders' ? 'schedule rules if else follow up due date automation' : '')),
+    ...own, ...actions.filter(a => match(a.label, a.detail, a.words ?? '')),
     ...(term ? [...(data ? sample(data, match) : []), ...setting(paid, match)] : []),
   ];
   const groups = Array.from(new Set(results.map(r => r.group)));
@@ -121,7 +123,7 @@ export function SearchDialog({owner, savedDrafts, onClose, data, onOpen, onOpenD
     <div className="search" onKeyDown={onKey}>
       <SearchField label="Search Vayad" value={query} onChange={value => { setQuery(value); setFailure(''); }} autoFocus
         placeholder={data || (paid && savedDrafts) ? 'Search clients, invoices, settings…' : 'Search clients and settings…'}/>
-      <p className="visually-hidden" role="status">{opening ? 'Opening the draft…' : term && state.status !== 'loading' && results.length ? results.length + (results.length === 1 ? ' result' : ' results') : ''}</p>
+      <p className="visually-hidden" role="status">{opening ? 'Opening your invoice…' : term && state.status !== 'loading' && results.length ? results.length + (results.length === 1 ? ' result' : ' results') : ''}</p>
       {failure && <p role="alert" className="inline-error">{failure}</p>}
       <div ref={list} className="search-results" aria-busy={state.status === 'loading' || opening}>
         {state.status === 'error' && <p role="alert" className="search-note">Your clients couldn’t be searched. <button type="button" className="link-button" onClick={retry}>Try again</button></p>}

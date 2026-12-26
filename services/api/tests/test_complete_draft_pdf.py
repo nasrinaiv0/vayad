@@ -46,23 +46,35 @@ def test_complete_projection_uses_shared_exact_totals_and_issued_state_is_absent
     content = DraftContent.model_validate_json(json.dumps(draft()))
     result = complete_document(AVAILABLE["VAY-001"], content, "portrait")
     assert result.rows == [
-        ("Λογότυπο\nUnit: hr\nFixed discount\nTax included at 12%", "2", "112",
+        ("Λογότυπο\nUnit: hr\nFixed discount\nTax included at 12%", "2", "112.00",
          "112.00", "12.00", "112.00"),
         ("Document\nDiscount at 20%\nTax at 12%", "2", "62.50", "25.00", "12.00", "112.00"),
     ]
     assert result.totals == [
-        ("Subtotal", "PHP 349.00"), ("Discounts", "PHP 137.00"), ("Before tax", "PHP 200.00"),
-        ("Tax", "PHP 24.00"), ("Draft total", "PHP 224.00"),
+        ("Subtotal", "PHP 349.00"), ("Discount", "-PHP 137.00"), ("Subtotal before tax", "PHP 200.00"),
+        ("Tax (included where marked)", "PHP 24.00"), ("Total due", "PHP 224.00"),
     ]
     assert ("Payment instructions", "Use the reference above.") in result.sections
     assert ("Project", "<b>Проект</b>") in result.sections
     assert result.mark == "Ñandú Studio"  # no logo: the name is the mark
+    # The same words, dates and amounts as on the screen (InvoicePaper.tsx). The terms are printed as the person wrote them.
+    assert result.details == [("Invoice number: EST-22", "Reference: REF-42"), ("Invoice date: Dec 1, 2026", "Due date: Dec 31, 2026"),
+                              ("Currency: PHP", "")]
+    assert (result.title, result.name) == ("Invoice", "Invoice EST-22")
     branded = DraftContent.model_validate_json(json.dumps({
         **draft(), "presentation": {"sender_label": "Ñandú Studio", "tagline": "Synthetic"},
     }))
     assert complete_document(AVAILABLE["VAY-001"], branded, "portrait").seller == (
         "Ñandú Studio\nFirst street\nSecond floor\nSynthetic"
     )
+
+
+def test_the_page_names_only_amounts_that_are_there_and_groups_large_ones() -> None:
+    plain = json.loads(json.dumps(draft()))
+    plain["invoice"]["items"] = [{"description": "Website", "quantity": "1", "unit_price": "128500"}]
+    result = complete_document(AVAILABLE["VAY-001"], DraftContent.model_validate_json(json.dumps(plain)), "portrait")
+    assert result.totals == [("Subtotal", "PHP 128,500.00"), ("Total due", "PHP 128,500.00")]
+    assert result.rows == [("Website", "1", "128,500.00", "0.00", "0.00", "128,500.00")]
 
 
 @pytest.fixture
@@ -103,7 +115,7 @@ def test_complete_pdf_is_private_and_rejects_caller_totals(client: TestClient) -
     result = client.post(URL, json=draft())
     assert result.status_code == 200
     assert result.headers["content-type"] == "application/pdf"
-    assert result.headers["content-disposition"] == 'attachment; filename="vayad-draft.pdf"'
+    assert result.headers["content-disposition"] == 'attachment; filename="invoice-EST-22.pdf"'
     assert "no-store" in result.headers["cache-control"]
     assert result.content.startswith(b"%PDF") and b"/ToUnicode" in result.content
 

@@ -28,7 +28,7 @@ export function PrivacyPanel({user, demoActive, allowHelp, onOpen, onSignIn}: {
         <LinkRow icon={Shield} title="Privacy Policy" sub="What we collect and why" onClick={() => onOpen({view: 'settings', section: 'privacy-policy'})}/>
         <LinkRow icon={UserX} title="Delete account" sub="Ask us to erase your account" danger onClick={() => onOpen({view: 'settings', section: 'delete'})}/>
       </ul>
-      <p className="fine-print">{paid ? 'Your private records open only in your own account. ' : 'Drafts and contacts leave this device when you log out. '}Lock your device with a passcode to protect what is on it.</p>
+      <p className="fine-print">{paid ? 'Your private records open only in your own account. ' : 'Your invoice and contacts leave this device when you log out. '}Lock your device with a passcode to protect what is on it.</p>
     </Block>
   </div>;
 }

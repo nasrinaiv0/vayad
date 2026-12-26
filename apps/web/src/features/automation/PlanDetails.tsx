@@ -35,7 +35,7 @@ export function PlanDetails({rule: initial, connection_id, source, editable, sav
   return <Dialog open size="md" title="Plan details" onClose={close}>
     <form className="form-stack" onSubmit={event => { event.preventDefault(); save({...value, rule: {...rule, name: rule.name.trim()}}); }}>
       <fieldset className="node-fields" disabled={!editable}>
-        <label className="field">Workflow name<input required maxLength={80} pattern=".*\S.*" value={rule.name} onChange={event => setRule({name: event.target.value})}/></label>
+        <label className="field">Plan name<input required maxLength={80} pattern=".*\S.*" value={rule.name} onChange={event => setRule({name: event.target.value})}/></label>
         <label className="field">Time zone<select value={rule.timezone} onChange={event => setRule({timezone: event.target.value})}>
           {Array.from(new Set([...ZONES, rule.timezone])).map(zone => <option key={zone}>{zone}</option>)}</select></label>
         <div className="plan-numbers">
@@ -44,7 +44,7 @@ export function PlanDetails({rule: initial, connection_id, source, editable, sav
           <NumberField label="Hours to catch up a missed step" min={0} max={72} value={policy.missed_run_grace_hours ?? 6} onChange={missed_run_grace_hours => setPolicy({missed_run_grace_hours})}/>
         </div>
         <ul className="toggle-list">{toggles.map(({label, on, set}) => <li key={label}><span>{label}</span><Toggle label={label} checked={on} onChange={set}/></li>)}</ul>
-        {(!!connections.length || !!value.connection_id) && <label className="field">Test sender for this workflow<select value={value.connection_id ?? ''}
+        {(!!connections.length || !!value.connection_id) && <label className="field">Test sender for this plan<select value={value.connection_id ?? ''}
           onChange={event => setValue({...value, connection_id: event.target.value || null})}>
           {value.connection_id && !connections.some(c => c.id === value.connection_id) && <option value={value.connection_id} disabled>Unavailable sender</option>}
           <option value="">No connected sender</option>{connections.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}

@@ -43,7 +43,7 @@ test('clearing cookies blocks navigation and pending device writes without waiti
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#settings/invoice-defaults');
-  await page.getByLabel('Draft sender name').fill('Pending sender');
+  await page.getByLabel('Sender name').fill('Pending sender');
   await page.context().clearCookies();
   await page.getByRole('button',{name:'Save sender name'}).click();
   expect(await page.evaluate(id=>localStorage.getItem('vayad.draft-sender.'+id),identity(1))).toBeNull();
@@ -177,8 +177,9 @@ test('a rejected totals session closes an open editor and blocks pending writes'
   const pending=page.waitForRequest(path);
   await page.goto('/#invoices/new');
   await pending;
-  await page.getByRole('button',{name:/^Invoice details/}).click();
-  await page.getByLabel('Bill to',{exact:true}).fill('Not for another session');
+  await page.locator('.bill-to').click();
+  await page.getByRole('searchbox',{name:'Find or add a client'}).fill('Not for another session');
+  await page.keyboard.press('Enter');
   release();
   await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible({timeout:3500});
   await expect(page.locator('.bill-to,.app-header,[role=dialog]')).toHaveCount(0);
@@ -210,15 +211,15 @@ for (const status of [401,403] as const) {
     const path='**/templates/VAY-001/draft.pdf*';
     await page.route(path,route=>route.fulfill({status,json:{detail:'No access'}}));
     await page.goto('/#invoices/new');
-    await page.getByRole('button',{name:'Review & finalize'}).click();
+    await page.getByRole('button',{name:'Review',exact:true}).click();
     await answerSender(page);
-    await page.getByRole('button',{name:'Download draft PDF'}).click();
+    await page.getByRole('button',{name:'Download PDF'}).click();
     if (status===401) {
       await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible();
       await expect(page.locator('.app-header,.bill-to,[role=dialog]')).toHaveCount(0);
     } else {
       await expect(page.getByText(/Check your account’s access to this design/)).toBeVisible();
-      await expect(page.getByRole('button',{name:'Download draft PDF'})).toBeEnabled();
+      await expect(page.getByRole('button',{name:'Try again'})).toBeEnabled();
     }
   });
 }
@@ -228,7 +229,7 @@ test('a rejected profile read locks the account and explains what signing out cl
   await page.route('**/rest/v1/business_profiles*',r=>r.fulfill({status:401,json:{message:'Sign in again'}}));
   await login();
   await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible();
-  await expect(page.getByText(/clears.*drafts.*contacts/i)).toBeVisible();
+  await expect(page.getByText(/clears.*invoice.*contacts/i)).toBeVisible();
   await expect(page.locator('.app-header,.step-guide,.bill-to')).toHaveCount(0);
   await page.unroute('**/rest/v1/business_profiles*');
   await page.getByRole('button',{name:'Try again'}).click();

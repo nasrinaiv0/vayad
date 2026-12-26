@@ -55,7 +55,7 @@ enum IntroScene: Int, CaseIterable, Identifiable {
         ]
         case .write: [
             IntroLine(.title, "Just say it, like a message.", at: 7.6, until: 9.2),
-            IntroLine(.line, "Aries turns one line into a draft.", at: 9.9, until: 11.9),
+            IntroLine(.line, "Aries turns one line into an invoice.", at: 9.9, until: 12.1),
             IntroLine(.line, "You check it before you use it.", at: 12.3, until: 13.9),
         ]
         case .style: [

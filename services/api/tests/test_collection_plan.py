@@ -80,7 +80,7 @@ def test_email_is_left_out_so_every_approved_rule_keeps_its_bytes() -> None:
 
 
 def test_the_channels_are_the_ones_a_person_can_send_with() -> None:
-    assert get_args(Channel) == get_args(message_plans.Channel)
+    assert get_args(message_plans.NewMessage.model_fields["channel"].annotation) == get_args(Channel)
     assert [channel for channel in get_args(Channel) if channel_ready(channel)] == ["email"]
 
 

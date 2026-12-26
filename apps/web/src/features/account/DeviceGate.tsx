@@ -73,7 +73,7 @@ function StorageFull({retry}:{retry:()=>void}) {
   return <main className="access-retry">
     <Fox pose="working" size={120}/>
     <h1 role="alert">Device storage is full</h1>
-    <p>Free some space on your device, then try again. Keep Vayad’s data to preserve your drafts.</p>
+    <p>Free some space on your device, then try again. Don’t clear Vayad’s data, or you lose the open invoice.</p>
     <button type="button" className="button primary" onClick={retry}>Try again</button>
     <button type="button" className="button ghost" onClick={()=>setConfirm(true)}>Log out</button>
     {confirm && <LogoutDialog onClose={()=>setConfirm(false)}/>}

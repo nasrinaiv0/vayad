@@ -1,6 +1,6 @@
 import {test, expect, type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import {continueSteps, noHorizontalOverflow} from './helpers';
+import {continueSteps, emptyAccount, noHorizontalOverflow, settled} from './helpers';
 
 // Fictional identity and business; Supabase is mocked at the fixture URL used by the test server.
 const SUPABASE = 'https://vayad-fixture.supabase.co';
@@ -16,11 +16,6 @@ async function imagesAllowedByCsp(page: Page) {
     await expect.poll(() => img.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
 }
-/** Finite, time-based entrance animations (step turns, cards dealing in) blend colours mid-flight;
- * wait them out. Infinite loops and scroll-driven animations never finish, so they are skipped. */
-const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations()
-  .filter(a => a.timeline === document.timeline && a.effect?.getComputedTiming().iterations !== Infinity)
-  .map(a => a.finished.catch(() => undefined))));
 const axe = async (page: Page) => {
   await settled(page);
   return new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
@@ -64,6 +59,7 @@ test('email sign-in leads into business onboarding; only category and colours re
     await route.fulfill({response, json: {...(await response.json()), premium_designs: true}});
   });
   const sent: {otp?: unknown; profile?: unknown; brief?: string} = {};
+  await emptyAccount(page);
   await page.route(`${SUPABASE}/**`, async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -230,6 +226,7 @@ test('every design keeps the logo, title, tables and total in the same places', 
 });
 
 test('standalone email sign-in opens onboarding once and returns to the workspace', async ({page}) => {
+  await emptyAccount(page);
   await page.route(SUPABASE + '/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/v1/otp') return route.fulfill({json: {}});

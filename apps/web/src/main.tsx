@@ -16,6 +16,7 @@ import './styles/motion.css';
 import {App} from './app/App';
 import {ToastProvider} from './components/ui/Toast';
 import {android, useVaultBlocked} from './utils/android';
+import {offerSharing} from './utils/androidShare';
 import {fixtureWorkspace} from './utils/supabase/client';
 import {Boot} from './features/intro/Intro';
 import {Landing} from './features/landing/Landing';
@@ -112,7 +113,7 @@ function Root() {
     <p role="alert">{unavailable === 'denied' ? 'Your session needs verification. Sign in again to continue.' :
       'We couldn’t verify your session. Check your connection.'}</p>
     <button className="button primary" disabled={signingOut} onClick={() => location.reload()}>Try again</button>
-    <p>Signing out clears this account’s drafts, contacts, logo and profile on this device. Only records saved online will remain.</p>
+    <p>Signing out clears this account’s invoice, contacts, logo and profile on this device. What you saved online stays.</p>
     {logoutFailed && <p role="alert">Couldn’t sign out. Check your connection and retry.</p>}
     <button className="button ghost" disabled={signingOut} onClick={() => void leaveSession()}>
       {unavailable === 'denied' ? 'Return to sign-in' : 'Log out'}
@@ -124,7 +125,7 @@ function Root() {
   if (user && localData) return <main className="content full-screen">
     <div className="deletion-review panel-stack">
       <h1>Local data is separate</h1>
-      <p>Save your account draft and contacts before logging out. Logging out removes this account’s device copies.</p>
+      <p>Save your invoice and contacts before you log out. Logging out removes this account’s copies on this device.</p>
       <p>After logging out, open the clear local data link on the account deletion page in this browser.</p>
       <button type="button" className="button secondary" onClick={() => navigate({view:'home'}, {replace:true})}>Back to Vayad</button>
     </div>
@@ -169,6 +170,7 @@ window.addEventListener('hashchange', () => { if (!!link !== payDate.test(window
 
 window.vayadBack = phoneBack;
 if (android) followBarColour();
+offerSharing();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');

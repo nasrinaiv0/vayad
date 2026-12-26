@@ -7,10 +7,10 @@ enum PrivacyKind: String, CaseIterable, Identifiable, Decodable, Sendable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .access: "Access my data"
-        case .rectification: "Correct my data"
-        case .erasure: "Erase or restrict data"
-        case .deletion: "Delete my account"
+        case .access: String(localized: "Access my data")
+        case .rectification: String(localized: "Correct my data")
+        case .erasure: String(localized: "Erase or block my data")
+        case .deletion: String(localized: "Delete my account")
         }
     }
 }
@@ -23,9 +23,18 @@ enum PrivacyAction: Sendable {
 
 struct PrivacyRecord: Decodable, Sendable, Identifiable {
     enum Status: String, Decodable, Sendable {
-        case received, completed, closed, cancelled
+        case received, completed, closed, cancelled, withdrawn
         case reviewing = "in_review"
-        var title: String { self == .reviewing ? "In review" : rawValue.capitalized }
+        var title: String {
+            switch self {
+            case .received: String(localized: "Received")
+            case .reviewing: String(localized: "In review")
+            case .completed: String(localized: "Done")
+            case .closed: String(localized: "Closed")
+            case .cancelled: String(localized: "Cancelled")
+            case .withdrawn: String(localized: "Withdrawn")
+            }
+        }
     }
 
     let id: UUID
@@ -35,8 +44,12 @@ struct PrivacyRecord: Decodable, Sendable, Identifiable {
     let created_at: String
     var open: Bool { status == .received || status == .reviewing }
     var date: Date? {
-        (try? Date(created_at, strategy: .iso8601)) ??
-            (try? Date(created_at, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+        Self.moment(created_at)
+    }
+
+    /// The database writes up to six digits after the second, which not every version of iOS reads.
+    static func moment(_ text: String) -> Date? {
+        try? Date(text.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression), strategy: .iso8601)
     }
 
     static func validate(_ data: Data, for action: PrivacyAction, owner: UUID) throws -> [Self] {

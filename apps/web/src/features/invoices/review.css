@@ -1,18 +1,29 @@
-/* The review fits one screen. --room is the sheet's height without its heading, buttons and note. */
-.review { --room: calc(min(88dvh, 100dvh - 24px) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 208px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.review-paper { max-height: max(260px, var(--room)); overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-sm); scrollbar-width: thin; }
-.review-paper:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-/* A designed page keeps its A4 shape, so it narrows until the whole page is visible. */
-.review-paper > .pi { width: min(100%, calc(max(260px, var(--room)) * 210 / 297)); margin-inline: auto; box-shadow: none; border-radius: inherit; }
-.review-paper > .paper { box-shadow: none; }
-.review-actions { display: flex; gap: 8px; }
-.review-actions > * { flex: 1 1 0; min-width: 0; }
-.review-actions .button { padding-inline: 10px; white-space: nowrap; }
-.review-actions .review-print { flex: 0 0 52px; padding-inline: 0; }
-.review-status { color: var(--text-2); font-size: .875rem; line-height: 1.4; text-align: center; text-wrap: balance; }
-.review-status:empty { display: none; }
+/* The review: the page as the client gets it, and the two buttons that act on it. */
+.review-page { outline: none; animation: view-in var(--dur-slow) var(--ease-out) backwards; }
+.review-page .editor-grid { grid-template-columns: minmax(0, 1fr); }
+.review-page .editor-preview { position: static; width: min(100%, 720px); margin-inline: auto; }
+.review-page .editor-preview > .pi { box-shadow: none; border-radius: var(--radius-sm); }
+.review-page .editor-preview > .paper { box-shadow: none; }
+.review-page > .fine-print, .review-limit { text-align: center; text-wrap: balance; }
+.review-page > .panel-card:focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* On a phone the whole designed page fits between the title and the buttons (owner direction). */
+@media (max-width: 639px) and (min-height: 521px) {
+  .review-page .editor-preview > .pi { --room: calc(100dvh - var(--top-h, 64px) - var(--bottom-h, 140px) - 186px); width: min(100%, calc(max(300px, var(--room)) * 210 / 297)); margin-inline: auto; }
+}
+/* A small phone gives the line under the title to the page itself. */
+@media (max-width: 639px) and (max-height: 700px) { .review-page .page-sub { display: none; } }
+.editor-bar.review-bar { display: flex; flex-wrap: wrap; gap: 8px; width: min(100%, 720px); margin: 10px auto 0; padding: 8px; }
+.editor-bar.review-bar > .button { flex: 1 1 0; min-width: 0; padding-inline: 10px; }
+.review-status { flex: 1 0 100%; padding: 4px 10px 0; color: var(--text-2); font-size: .875rem; line-height: 1.4; text-align: center; text-wrap: balance; }
+/* Always on the page, so a screen reader hears the words as they come. */
+.review-status:empty { position: absolute; padding: 0; }
 .review-status[data-saved] { color: var(--positive); }
-.review .fine-print { margin-block: 0; }
-.review-confirm { display: grid; gap: 12px; text-align: center; }
-.review-confirm p { text-wrap: balance; font-size: .925rem; }
-.review-delete { justify-self: center; min-height: 44px; }
+.bar-action { position: relative; }
+.small-menu.review-menu { inset-inline: auto 8px; transform-origin: top right; }
+/* The open menu lies over the note that says the phone is offline, not behind it. */
+:root #root:has(.review-menu) > :is(.offline, .toasts) { z-index: 1; }
+
+@media print {
+  .review-page .editor-preview { display: block; width: auto; margin: 0; }
+  .review-page { animation: none; }
+}

@@ -1,5 +1,6 @@
 import {expect, test} from '@playwright/test';
 import {parseSignInReturn, signInFailure, signInReturnMessage, type ParsedSignInReturn} from '../src/features/account/signInReturn';
+import {emptyAccount} from './helpers';
 
 test.use({baseURL:'http://127.0.0.1:4174'});
 const origin = 'https://vayad.example.test/';
@@ -45,6 +46,7 @@ test('unrelated and successful returns have no warning', () => {
   expect(signInReturnMessage('signed-in')).toBe('');
 });
 test('denied Apple return presents a retryable sign-in screen without provider text', async ({page}, testInfo) => {
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', route => route.fulfill({json:{}}));
   await page.goto('/?error=access_denied&error_description=PRIVATE_SENTINEL&state=synthetic');
   await expect(page).toHaveURL(/\/#signin$/);
@@ -57,6 +59,7 @@ test('denied Apple return presents a retryable sign-in screen without provider t
 
 test('ambiguous callbacks never start an exchange or retain tokens', async ({page}) => {
   let requests = 0;
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', route => {
     if (new URL(route.request().url()).pathname.endsWith('/token')) requests++;
     return route.fulfill({json:{}});

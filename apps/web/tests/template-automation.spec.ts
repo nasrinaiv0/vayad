@@ -1,11 +1,10 @@
 import {expect, test, type Page} from '@playwright/test';
 import type {components} from '../src/schema';
-import {answerSender, completeEmailSignIn, editLine, setDetails} from './helpers';
+import {answerSender, completeEmailSignIn, editLine, setDetails, reviewPage, backToEditor} from './helpers';
 
 type Content = components['schemas']['DraftContent'];
 const owner = '11111111-1111-4111-8111-111111111111';
 const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: owner, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
-const previewPath = '/api/v1/automation/preview';
 test.use({viewport: {width: 1440, height: 960}, timezoneId: 'UTC', reducedMotion: 'reduce'});
 
 async function personalWorkspace(page: Page) {
@@ -17,6 +16,7 @@ async function personalWorkspace(page: Page) {
     const response = await route.fetch();
     await route.fulfill({response, json: {...await response.json(), complete_drafts_configured: true}});
   });
+  await page.route('**/api/v1/personal/invoices/next-number', route => route.fulfill({json: {number: 'INV-0001'}}));
   await page.route('**/api/v1/personal/drafts/*', async route => {
     const request = route.request();
     expect(request.method()).toBe('POST');
@@ -31,7 +31,7 @@ async function personalWorkspace(page: Page) {
   });
   await page.route('**/api/v1/automation/**', async route => {
     const path = new URL(route.request().url()).pathname;
-    if (path === previewPath || route.request().method() === 'GET') return route.continue();
+    if (route.request().method() === 'GET') return route.continue();
     writes.push(path);
     await route.abort();
   });
@@ -69,49 +69,32 @@ async function personalWorkspace(page: Page) {
   return {saves, writes};
 }
 
-// The catalog is retired (owner, 14 December): follow-up timing works on every draft.
-test('any draft reaches the timing preview and the exact saved recurring source', async ({page}) => {
+// The timing preview is gone (owner, 26 December): a saved invoice starts real reminders, or becomes the source of a recurring one.
+test('a saved invoice offers reminders and becomes the exact recurring source', async ({page}) => {
   const {saves, writes} = await personalWorkspace(page);
   await page.goto('/#invoices/new');
   await setDetails(page, {client: 'Sample Studio', currency: 'PHP'});
   await editLine(page, 1, {description: 'Private consultation', quantity: '1', unit_price: '175.00'});
-  const schedule = page.locator('.invoice-schedule');
-  await schedule.locator('summary').click();
-  await expect(schedule.getByRole('button', {name: 'Schedule recurring drafts'})).toHaveCount(0);
-  await schedule.getByLabel('Send on').selectOption('due_date');
-  await schedule.getByLabel('Email time').fill('15:30');
-  const preview = page.waitForResponse(response => response.url().endsWith(previewPath) &&
-    response.request().postDataJSON().rule.timezone === 'Asia/Manila');
-  await schedule.getByLabel('Time zone').selectOption('Asia/Manila');
-  const response = await preview;
-  expect(response.ok()).toBe(true);
-  const payload: components['schemas']['SchedulePreviewRequest'] = response.request().postDataJSON();
-  expect(payload.rule.steps[0]?.schedule).toMatchObject({anchor: 'due_date', local_time: '15:30'});
-  expect(JSON.stringify(payload)).not.toMatch(/Private consultation|Sample Studio/);
-  const result: components['schemas']['SchedulePreview'] = await response.json();
-  const utc = result.occurrences[0]!.utc;
-  expect(Date.parse(utc)).toBe(Date.parse(payload.due_date + 'T15:30:00+08:00'));
-  await expect(schedule.locator('time[datetime]')).toHaveAttribute('datetime', utc);
-  await expect(schedule.getByText('No email is queued or sent.')).toBeVisible();
-  expect(writes).toEqual([]);
+  const after = page.getByRole('list', {name: 'After you send it'});
+  await expect(after).toHaveCount(0);
 
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await answerSender(page);
-  const review = page.getByRole('dialog', {name: 'Review draft'});
-  await review.getByRole('button', {name: 'Save private draft'}).click();
-  await expect(page.getByRole('status').filter({hasText: 'Draft saved to your workspace'})).toBeVisible();
+  const review = reviewPage(page);
+  await review.getByRole('button', {name: 'Save', exact: true}).click();
+  await expect(page.getByRole('status').filter({hasText: 'Invoice saved'})).toBeVisible();
   expect(saves).toHaveLength(1);
   const saved = saves[0]!;
   expect(saved.content.presentation).toMatchObject({design: null});
   expect(saved.content.presentation?.catalog_template ?? null).toBeNull();
-  await page.keyboard.press('Escape');
-  await expect(review).toBeHidden();
-  await schedule.getByRole('button', {name: 'Schedule recurring drafts'}).click();
+  await backToEditor(page);
+  await expect(after.getByRole('button', {name: /^Reminders/})).toContainText('Plan messages until it’s paid');
+  await after.getByRole('button', {name: /^Recurring invoices/}).click();
   await expect(page).toHaveURL(/#settings\/recurring$/);
-  const source = page.getByLabel('Source draft');
+  const source = page.getByLabel('Invoice to repeat');
   await expect(source).toHaveValue(saved.id);
-  await expect(source.locator('option:checked')).toHaveText('From invoice editor');
-  await expect(page.getByText('Only drafts recur. Automatic email is not enabled.')).toBeVisible();
+  await expect(source.locator('option:checked')).toHaveText('The invoice you came from');
+  await expect(page.getByText('You check it and send it yourself.', {exact: false})).toBeVisible();
   await source.selectOption('');
   await expect(page.getByRole('button', {name: 'Save schedule'})).toBeDisabled();
   expect(writes).toEqual([]);

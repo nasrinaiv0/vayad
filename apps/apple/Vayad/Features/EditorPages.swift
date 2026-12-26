@@ -30,6 +30,7 @@ struct DatesPage: View {
 /// Notes, and terms and policies.
 struct NotesPage: View {
     @Environment(DraftStore.self) private var draft
+    @State private var choosesTerms = false
 
     var body: some View {
         @Bindable var draft = draft
@@ -40,10 +41,15 @@ struct NotesPage: View {
             .listRowBackground(Look.surface)
             Section {
                 FieldRow("Terms and policies", text: $draft.fields.policies, prompt: "Such as when payment is due", lines: 4...12)
+                Button { choosesTerms = true } label: { VayadRow("Choose ready-made terms", icon: .fileAdd, opens: true) }.buttonStyle(.plain)
             }
             .listRowBackground(Look.surface)
         }
         .editorPage("Notes and terms")
+        .sheet(isPresented: $choosesTerms) {
+            TermsSheet(text: draft.fields.policies, business: draft.profile.profile?.category ?? .other) { draft.fields.policies = $0 }
+                .modifier(AppLockPrivacyCover())
+        }
     }
 }
 

@@ -41,14 +41,14 @@ def principal(subject: str, session: str) -> VerifiedPrincipal:
                              role="owner", session_id=session, assurance="aal1")
 
 
-def content(notes: str = "Retain notes") -> DraftContent:
+def content(notes: str = "Retain notes", number: str = "INV-SYNTHETIC") -> DraftContent:
     logo = Path("apps/web/tests/fixtures/fictional-logo.png").read_bytes()
     return DraftContent.model_validate({
         "client_name": "Synthetic customer",
         "payment_terms_days": 30,
         "sender": {"name": "Synthetic sender", "tax_id": "TEST-001"},
         "reference": "PO-SYNTHETIC",
-        "draft_number": "DRAFT-SYNTHETIC",
+        "draft_number": number,
         "presentation": {
             "sender_label": "Synthetic billing",
             "logo_png": "data:image/png;base64," + base64.b64encode(logo).decode("ascii"),
@@ -118,7 +118,7 @@ def verify_delete_vs_edit(socket_dir: Path, port: int) -> None:
                 "connect_timeout": 3}
     with psycopg.connect(**conninfo) as db:
         db.execute("set local role vayad_draft_api")
-        save_personal_draft(db, principal=owner, draft_id=root, content=content())
+        save_personal_draft(db, principal=owner, draft_id=root, content=content(number="INV-DELETED"))
     start = Barrier(2, timeout=5)
 
     def edit() -> bool:
@@ -127,7 +127,7 @@ def verify_delete_vs_edit(socket_dir: Path, port: int) -> None:
             start.wait()
             try:
                 save_personal_draft(db, principal=owner, draft_id=child,
-                                    content=content().model_copy(update={"previous_draft_id": root}))
+                                    content=content(number="INV-DELETED").model_copy(update={"previous_draft_id": root}))
             except ForeignKeyViolation:
                 return False
             return True
@@ -150,13 +150,45 @@ def verify_delete_vs_edit(socket_dir: Path, port: int) -> None:
         assert read_personal_draft(db, principal=owner, draft_id=child) is None
 
 
+def verify_one_number_per_invoice(socket_dir: Path, port: int) -> None:
+    """Two devices save different invoices with the same number at the same moment: one of them must choose again."""
+    owner = principal(OWNER, SESSION)
+    first, second = (UUID(int=UUID("93000000-0000-4000-8000-000000000040").int + n) for n in range(2))
+    conninfo = {"dbname": "vayad_snapshot_rehearsal", "host": str(socket_dir), "port": port, "connect_timeout": 3}
+    start = Barrier(2, timeout=5)
+
+    def save(draft_id: UUID) -> str | None:
+        with psycopg.connect(**conninfo) as db:
+            db.execute("set local role vayad_draft_api")
+            start.wait()
+            try:
+                save_personal_draft(db, principal=owner, draft_id=draft_id, content=content(number="TWO-DEVICES-1"))
+            except UniqueViolation as exc:
+                return exc.diag.constraint_name
+            return "saved"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = dict(zip((first, second), pool.map(save, (first, second)), strict=True))
+    assert sorted(map(str, results.values())) == ["invoice_number_used", "saved"], results
+    with psycopg.connect(**conninfo) as db:
+        db.execute("set local role vayad_draft_api")
+        for draft_id, result in results.items():
+            if result == "saved":
+                assert delete_personal_draft(db, principal=owner, draft_id=draft_id) == "deleted"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--socket-dir", type=Path, default=Path("/var/run/postgresql"))
     parser.add_argument("--port", type=int, default=5432)
+    parser.add_argument("--numbers", action="store_true", help="Only two saves of one invoice number, once the database knows that rule")
     args = parser.parse_args()
     if not args.socket_dir.is_absolute() or not 1 <= args.port <= 65535:
         parser.error("Use an absolute local socket directory and a valid port")
+    if args.numbers:
+        verify_one_number_per_invoice(args.socket_dir, args.port)
+        print("Two devices cannot save different invoices with one number.")
+        return
     own, other = principal(OWNER, SESSION), principal(OTHER, OTHER_SESSION)
     with psycopg.connect(dbname="vayad_snapshot_rehearsal", host=str(args.socket_dir),
                          port=args.port, connect_timeout=3) as db:

@@ -1,6 +1,17 @@
 # Legal readiness
 
-Updated 25 December 2026 by Claude Code. The policies are published as version `2026-12-26.1`, dated 26 December 2026. The owner decided on 23 December 2026 to publish them without the "Draft for review" label. No lawyer or accountant has reviewed them, and the `published` status is not evidence of a legal review. The working papers are held by the owner, outside this public repository.
+Updated 26 December 2026 by Claude Code. The policies are published as version `2026-12-26.2`, dated 26 December 2026. The owner decided on 23 December 2026 to publish them without the "Draft for review" label. No lawyer or accountant has reviewed them, and the `published` status is not evidence of a legal review. The working papers are held by the owner, outside this public repository.
+
+## Version 2026-12-26.2
+
+The owner decided on 26 December 2026 that Vayad shows people an invoice, without "draft", "estimate" or a disclaimer on the page. The texts follow:
+
+- **The terms say once what the page no longer says.** Vayad does not register or certify invoices with a tax authority such as the BIR, a title such as "Tax invoice" does not change that, and an invoice from Vayad is not an official receipt or proof of payment. Settings and Help say the same. `test_settings.py` keeps these sentences.
+- **The person's own document.** They choose the title and the number, and a used number is refused. Whether the numbering meets local rules stays with them.
+- **Reminders they planned** wait under Ready to send until they send each one. Vayad still does not send in other apps by itself.
+- **iPhone and iPad:** chats now stay on the device, and saved records can be downloaded there.
+
+**Still to confirm:** an accountant or lawyer should say whether an invoice without a disclaimer needs other words in the countries where Vayad is offered, first of all the Philippines.
 
 ## Version 2026-12-26.1
 

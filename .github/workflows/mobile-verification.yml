@@ -95,7 +95,10 @@ jobs:
           set -euo pipefail
           bash apps/apple/scripts/archive.sh 1
           bash apps/apple/scripts/try-signing.sh apps/apple/build/Vayad.xcarchive/Products/Applications/Vayad.app | tee -a apps/apple/build/toolchain.txt
-          xcodebuild -help | sed -n '/exportOptionsPlist/,$p' >> apps/apple/build/toolchain.txt
+          xcodebuild -help > apps/apple/build/help.txt 2>&1
+          sed -n '/exportOptionsPlist/,$p' apps/apple/build/help.txt >> apps/apple/build/toolchain.txt
+          # tools/apple_signing.py names Vayad's certificate by its fingerprint, so Xcode has to accept one.
+          grep -A 4 'signingCertificate : ' apps/apple/build/help.txt | grep 'SHA-1'
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:

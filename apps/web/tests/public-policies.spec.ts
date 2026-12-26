@@ -1,4 +1,5 @@
 import {test, expect} from '@playwright/test';
+import {emptyAccount, settled} from './helpers';
 import AxeBuilder from '@axe-core/playwright';
 import {updatedOn} from '../src/components/ui/readingText';
 
@@ -57,6 +58,7 @@ test('the public notice matches the API version and all five pages support keybo
     }
     await page.addStyleTag({content:'html {font-size:150%!important}'});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await settled(page);
     const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
     expect(results.violations.map(v=>[v.id,v.nodes[0]?.target])).toEqual([]);
   }
@@ -75,6 +77,7 @@ for (const retry of [false, true]) test('deletion link verifies only an existing
   await page.addInitScript(()=>{
     localStorage.setItem('vayad.accountSlots.v1',JSON.stringify({salt:'fixture',ids:['a'.repeat(64)]}));
   });
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**',route=>{
     const req=route.request(), path=new URL(req.url()).pathname;
     if(path==='/auth/v1/otp') {

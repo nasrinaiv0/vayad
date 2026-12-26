@@ -67,7 +67,7 @@ export function DesignedPaper({source: draft, branded, ...paper}: PaperProps & {
       amount: printedAmount(paper.currency, line.amount) ?? '—',
     })),
     subtotal: printedTotal(paper.currency, paper.subtotal), discount: nonZero(paper.currency, paper.discount),
-    beforeTax: printedTotal(paper.currency, paper.beforeTax ?? null), tax: nonZero(paper.currency, paper.tax), total: printedTotal(paper.currency, paper.total), notes: draft.notes, draft: paper.draft,
+    beforeTax: printedTotal(paper.currency, paper.beforeTax ?? null), tax: nonZero(paper.currency, paper.tax), total: printedTotal(paper.currency, paper.total), notes: draft.notes,
   };
   return <Suspense fallback={standard}><PremiumInvoice design={design} content={content} background={background}/></Suspense>;
 }

@@ -86,11 +86,11 @@ def test_starting_uses_the_email_that_was_sent(send_world: SendWorld) -> None:  
     status, made = call("", request(box, due))
     assert status == 200, made
     assert {k: made[k] for k in ("client", "mailbox", "label", "amount", "due_date", "status", "next_on")} == {
-        "client": "client@example.test", "mailbox": "studio@example.test", "label": "EST-22", "amount": "PHP 224.00",
+        "client": "client@example.test", "mailbox": "studio@example.test", "label": "INV-22", "amount": "PHP 224.00",
         "due_date": str(due), "status": "active", "next_on": str(today() + timedelta(days=7))}
     [row] = send_world.tables.follow_ups.values()
     details = row["details"]
-    assert details["business"] == "Altavera Studio" and details["subject"] == "Estimate EST-22 from Altavera Studio" and details["time_zone"] == ZONE
+    assert details["business"] == "Altavera Studio" and details["subject"] == "Invoice INV-22 from Altavera Studio" and details["time_zone"] == ZONE
     assert f"Message-ID: {details['message_id']}".encode() in send_world.smtp[0][3], "a reminder joins the same conversation"
     assert details["wording"] == {"before": "Text before", "due": "Text due", "after": "Text after", "weekly": "Text weekly", "chosen": "Text chosen"}
     assert [step["kind"] for step in row["steps"]] == ["before", "due", "after"]

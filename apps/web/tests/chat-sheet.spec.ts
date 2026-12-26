@@ -6,7 +6,7 @@ import {noHorizontalOverflow} from './helpers';
 // at the top left and new chat and history at the top right. A large screen shows the list of chats beside the chat.
 const sheet = (page: Page) => page.getByRole('dialog', {name: 'Chat with Aries'});
 const history = (page: Page) => sheet(page).getByRole('region', {name: 'Chat history'});
-const card = (page: Page) => sheet(page).getByRole('region', {name: 'Invoice draft'});
+const card = (page: Page) => sheet(page).getByRole('region', {name: 'Invoice', exact: true});
 const message = (page: Page) => sheet(page).getByRole('textbox', {name: 'Message'});
 async function ask(page: Page, text: string) {
   await page.getByLabel('Ask AI or create an invoice').fill(text);
@@ -64,19 +64,19 @@ test('chats can be searched, renamed and deleted one at a time', async ({page}) 
   await page.goto('/');
   await ask(page, 'Create a consulting invoice for Horizon Studio, 3 hours x 1500');
   await sheet(page).getByRole('button', {name: 'New chat'}).click();
-  await reply(page, 'How do I print a draft?');
+  await reply(page, 'How do I print an invoice?');
   await sheet(page).getByRole('button', {name: 'Chat history'}).click();
   await expect(sheet(page).getByRole('button', {name: 'Back to chat'})).toBeVisible();
 
   // The search also reads what was said, not only the names.
-  await history(page).getByRole('searchbox', {name: 'Search chats'}).fill('save as pdf');
+  await history(page).getByRole('searchbox', {name: 'Search chats'}).fill('menu at the top');
   await expect(history(page).getByRole('listitem')).toHaveCount(1);
-  await expect(history(page).getByRole('listitem')).toContainText('How do I print a draft?');
+  await expect(history(page).getByRole('listitem')).toContainText('How do I print an invoice?');
   await history(page).getByRole('searchbox', {name: 'Search chats'}).fill('nothing like this');
   await expect(history(page).getByText('No chat has these words.')).toBeVisible();
   await history(page).getByRole('button', {name: 'Clear search chats'}).click();
 
-  await history(page).getByRole('button', {name: 'More for How do I print a draft?'}).click();
+  await history(page).getByRole('button', {name: 'More for How do I print an invoice?'}).click();
   await expect(sheet(page).getByRole('menuitem', {name: 'Rename'})).toBeFocused();
   await sheet(page).getByRole('menuitem', {name: 'Rename'}).click();
   const rename = page.getByRole('dialog', {name: 'Rename chat'});
@@ -93,7 +93,7 @@ test('chats can be searched, renamed and deleted one at a time', async ({page}) 
   await expect(history(page).getByRole('listitem')).toHaveCount(1);
   await history(page).getByRole('button', {name: /^Printing/}).click();
   await expect(sheet(page).getByRole('heading', {name: 'Printing'})).toBeVisible();
-  await expect(sheet(page).getByRole('log')).toContainText('Save as PDF');
+  await expect(sheet(page).getByRole('log')).toContainText('Print is in the menu');
 });
 
 test('an unfinished message stays with its chat, also after closing', async ({page}) => {

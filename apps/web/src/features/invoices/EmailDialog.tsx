@@ -41,8 +41,10 @@ function useSenders(): Senders {
 }
 
 /** One confirmed email to one client, with the PDF attached. Vayad reports acceptance, never delivery. */
-export function EmailDialog({draft, fields, number, assertDocument, onClose, onSent, onConnect}: {
+export function EmailDialog({draft, fields, number, assertDocument, onBack, onClose, onSent, onConnect}: {
   draft: Draft; fields: SnapshotFields; number: SendNumber; assertDocument: () => void; onClose: () => void; onSent: () => void; onConnect: () => void;
+  /** Back to the list of apps, when the sheet was opened from there. */
+  onBack?: (() => void) | undefined;
 }) {
   const form = useId();
   const senders = useSenders();
@@ -76,12 +78,12 @@ export function EmailDialog({draft, fields, number, assertDocument, onClose, onS
     <p className="fine-print">Vayad can’t see whether it was delivered or opened. If your client doesn’t get it, check the address and their spam folder.</p>
   </Dialog>;
 
-  if (senders.status === 'none') return <Dialog open onClose={onClose} title="Email to client" size="sm"
+  if (senders.status === 'none') return <Dialog open onClose={onClose} onBack={onBack} title="Email to client" size="sm"
     description="Connect the mailbox you use for work. Your client gets the invoice from your own address."
     footer={<button type="button" className="button primary block" data-autofocus onClick={onConnect}>Connect a mailbox</button>}><></></Dialog>;
 
   const problem = senders.status === 'error' ? senders : preview.status === 'error' ? {message: preview.message, retry: retryPreview} : null;
-  return <Dialog open onClose={onClose} title="Email to client" size="sm" busy={sending}
+  return <Dialog open onClose={onClose} onBack={onBack} title="Email to client" size="sm" busy={sending}
     footer={preview.status === 'ready' && <>
       {(delivery.status === 'error' || delivery.status === 'unconfirmed') && <p role="alert" className="inline-error">{delivery.message}</p>}
       <button type="submit" form={form} className="button primary block" disabled={sending}>
@@ -107,6 +109,6 @@ export function EmailDialog({draft, fields, number, assertDocument, onClose, onS
             : key === 'sender' ? <><span>{preview.envelope.sender}</span>{choices.length > 1 && from?.id ? null : <> <span className="email-address">{preview.envelope.address}</span></>}</> : preview.envelope[key]}</dd></div>)}
       </dl>}
     {!problem && <ClientView pages={preview.status === 'ready' ? preview.envelope.pages : NO_PAGES}/>}
-    <p className="fine-print">Your client sees this in the email and gets the same pages as a PDF. It says this is a draft estimate, not a tax invoice.</p>
+    <p className="fine-print">Your client sees this in the email and gets the same pages as a PDF.</p>
   </Dialog>;
 }

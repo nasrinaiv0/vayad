@@ -83,12 +83,12 @@ test('assistant proposal needs approval and fills the editor only after Use this
   await page.getByLabel('Ask AI or create an invoice').fill('Create a consulting invoice for Horizon Studio. 3 hours × ₱1,500');
   await page.getByRole('button', {name: 'Send'}).click();
   const dialog = page.getByRole('dialog', {name: 'Chat with Aries'});
-  await expect(dialog.getByText('Here is a draft for you to check.')).toBeVisible();
+  await expect(dialog.getByText('Here is your invoice. Check it before you use it.')).toBeVisible();
   await expect(dialog).toContainText('₱4,500.00');
   await expect(page).toHaveURL(/\/$/); // still where the question was asked
-  await dialog.getByRole('button', {name: 'Use this draft'}).click();
+  await dialog.getByRole('button', {name: 'Use this'}).click();
   await expect(page).toHaveURL(/#invoices\/new$/);
-  await expect(page.getByRole('button', {name: /^Invoice details: bill to Horizon Studio/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Bill to Horizon Studio/})).toBeVisible();
   await expect(page.getByTestId('quote-total')).toHaveText('₱4,500.00');
 });
 
@@ -134,5 +134,5 @@ test('without demo fixtures the app shows honest empty states', async ({page}) =
   await expect(page.getByRole('heading', {level: 1, name: /Invoicing, minus the fuss/})).toBeVisible();
   await expect(page.getByText('Total collected')).toHaveCount(0);
   await page.goto('/#invoices');
-  await expect(page.getByText('No issued invoices yet')).toBeVisible();
+  await expect(page.getByText('No invoices yet')).toBeVisible();
 });

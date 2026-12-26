@@ -113,7 +113,7 @@ struct CustomiseDesign: View {
         // Without a picture or a logo there is nothing behind the words.
         if !background.isEmpty || !content.logo.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                PartHeading("Background", detail: background.isEmpty ? String(localized: "A faint outline of your logo") : String(localized: "Your picture"))
+                PartHeading("Background", detail: background.isEmpty ? String(localized: "Faint lines of your logo") : String(localized: "Your picture"))
                 Picker("Background strength", selection: $design.backdrop) {
                     Text("Off").tag(Optional(TemplateSpec.Backdrop.none))
                     Text("Soft").tag(Optional(TemplateSpec.Backdrop.soft))

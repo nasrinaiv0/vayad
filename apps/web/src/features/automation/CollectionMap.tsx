@@ -30,7 +30,7 @@ interface MapProps {
 export function useCollectionMap({plan, scope, options, whose, matchedClient, editable}: Pick<MapProps, 'plan' | 'scope' | 'options' | 'whose' | 'matchedClient' | 'editable'>) {
   const shape = useMemo(() => planShape(plan.rule, plan.keys), [plan]);
   const people = useMemo(() => peopleOn(scope, options, whose, matchedClient), [scope, options, whose, matchedClient]);
-  const {links, stubs} = useMemo(() => mapLinks(shape, people.columns, editable), [shape, people.columns, editable]);
+  const {links, stubs} = useMemo(() => mapLinks(shape, people.columns, editable, editable && whose !== 'own'), [shape, people.columns, editable, whose]);
   const signature = [shape.dates, [shape.due], shape.after].map(row => row.map(({key, branches}) => key + ':' + branches.length).join()).join('/')
     + (shape.answer ? 'a' : '') + (shape.thanks ? 't' : '');
   const view = useMapView({links, stubs, shape: signature});
@@ -51,12 +51,12 @@ function lastHint(last: NonNullable<Results>[number] | undefined): string | unde
 export function CollectionMap({map, scope, options, whose, busy, editable, matchedClient, held, results, problems, on}: Omit<MapProps, 'plan'> & {map: ReturnType<typeof useCollectionMap>}) {
   const {shape, people, view, columns} = map;
   const {dates, due, after} = shape;
-  const path = held ? 'review' : results?.[0]?.path;
-  const card = (item: MapStep) => ({item, answer: shape.answer, problem: problems.has(item.index), onOpen: on.step});
+  const path = held ? 'review' : results?.[0]?.path, own = whose === 'own';
+  const card = (item: MapStep) => ({item, own, answer: shape.answer, problem: problems.has(item.index), onOpen: on.step});
   const folder = folderLabel(scope, options, whose);
   const style = {'--columns': columns, ...(view.zoom === 1 ? {} : {'--view': view.viewWidth + 'px', transform: `scale(${view.zoom})`})} as CSSProperties;
   return <div className="map-view" ref={view.setView} data-large={view.large || undefined}><div className="map-space" style={view.size}>
-    <div role="group" data-path={path} data-dense={columns > 4 || undefined} aria-label="Invoice workflow" className="flow-path collection-map" inert={busy} ref={view.setMap} style={style}>
+    <div role="group" data-path={path} data-dense={columns > 4 || undefined} aria-label="Reminder plan" className="flow-path collection-map" inert={busy} ref={view.setMap} style={style}>
       <MapLines wires={view.wires} shape={shape} people={people} path={path} results={results} matched={matchedClient}/>
       <button type="button" className="map-source" data-box="source" data-flip="" aria-haspopup="dialog" onClick={on.folders}>
         <Icon as={FolderOpen} size={26}/>
@@ -70,14 +70,15 @@ export function CollectionMap({map, scope, options, whose, busy, editable, match
           <Branches item={item} onOpen={on.step}/>
           {editable && i === dates.length - 1 && <MapPlus box="plus-dates" label={`Add a step after ${say(item)}`} onAdd={() => on.add(due.index)}/>}
         </div>)}
+        {editable && !dates.length && <div className="map-first"><MapPlus label={`Add a step before ${say(due)}`} onAdd={() => on.add(due.index)}/></div>}
       </div>
       <MapPeople people={people} scope={scope} whose={whose} matched={matchedClient} onClients={on.clients}/>
       <button className="map-decision" type="button" data-box="check" data-flip="" aria-haspopup="dialog" onClick={on.check}>
         <Icon as={GitBranch} size={19}/>Check payment &amp; replies
       </button>
       <div role="group" aria-label="Collection outcomes" className="map-outcomes" style={{gridTemplateColumns: `1fr 1fr ${columnsOf([widest([due, ...after])])}`}}>
-        <OutcomeColumn path="paid" shape={shape} active={path === 'paid'} editable={editable} on={on}/>
-        <OutcomeColumn path="review" shape={shape} active={path === 'review'} editable={editable} on={on}/>
+        <OutcomeColumn path="paid" shape={shape} active={path === 'paid'} editable={editable && !own} on={on}/>
+        <OutcomeColumn path="review" shape={shape} active={path === 'review'} editable={editable && !own} on={on}/>
         <div className="map-column" data-flip="">
           <DueCard {...card(due)} active={path === 'outstanding'} hint={path === 'outstanding' ? lastHint(results?.find(r => r.step_index === due.index)) : undefined}/>
           <div className="map-chain"><Branches item={due} onOpen={on.step}/>

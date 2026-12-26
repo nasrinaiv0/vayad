@@ -42,13 +42,13 @@ MAX_PDF_PAGES = 60
 
 
 class UnsupportedPdf(ValueError):
-    """The available font or layout cannot represent the whole draft."""
+    """The available font or layout cannot represent the whole invoice."""
 
 
 def check_length(canvas: Canvas) -> None:
     """Stops a draft of nothing but empty lines, which would keep the service busy for seconds."""
     if canvas.getPageNumber() > MAX_PDF_PAGES:
-        raise UnsupportedPdf(f"Shorten this draft to {MAX_PDF_PAGES} pages or fewer")
+        raise UnsupportedPdf(f"Shorten this invoice to {MAX_PDF_PAGES} pages or fewer")
 
 
 class PdfUnavailable(RuntimeError):
@@ -73,6 +73,9 @@ class PdfDocument:
     mark: str = ""
     """The sender's name, printed large when there is no logo."""
     embedded_typeface: bool = False
+    title: str = "Invoice"
+    name: str = "Invoice"
+    """The title with the number, as PDF readers show it."""
 
 
 @cache
@@ -121,7 +124,7 @@ def _render_document(document: PdfDocument, glyphs: frozenset[int] | None, repea
     doc = SimpleDocTemplate(
         output, pagesize=A4 if document.orientation == "portrait" else landscape(A4),
         leftMargin=42, rightMargin=42, topMargin=42, bottomMargin=42,
-        title="Vayad draft invoice", author="Vayad", invariant=int(repeatable),
+        title=document.name, author=document.mark, invariant=int(repeatable),
     )
     accent = colors.HexColor(document.accent)
     pale = colors.HexColor("#F0F3F7")
@@ -138,6 +141,8 @@ def _render_document(document: PdfDocument, glyphs: frozenset[int] | None, repea
     accent_ink = colors.black if sum((accent.red, accent.green, accent.blue)) > 2 else colors.white
     label = ParagraphStyle("label", parent=base, fontName=strong, textColor=accent_ink)
     number = ParagraphStyle("number", parent=base, alignment=2, fontSize=9)
+    # Twice the size of an item's amount, as on the Premium designs.
+    grand = ParagraphStyle("grand", parent=label, alignment=2, fontSize=18, leading=23)
     width = doc.width
 
     def paragraph(text: str, style: ParagraphStyle = base) -> Paragraph:
@@ -151,24 +156,22 @@ def _render_document(document: PdfDocument, glyphs: frozenset[int] | None, repea
                                     ("BOTTOMPADDING", (0, 0), (-1, -1), 9)] + commands))
         return result
 
-    def numeric_paragraph(value: str, cell_width: float) -> Paragraph:
+    def numeric_paragraph(value: str, cell_width: float, style: ParagraphStyle = number) -> Paragraph:
         if glyphs is None:
-            return paragraph(value, number)
-        measured = pdfmetrics.stringWidth(value, font, number.fontSize)
+            return paragraph(value, style)
+        measured = pdfmetrics.stringWidth(value, font, style.fontSize)
         available = cell_width - 13
         if measured <= available:
-            return paragraph(value, number)
-        size = number.fontSize * available / measured
+            return paragraph(value, style)
+        size = style.fontSize * available / measured
         if size < 6:
             raise UnsupportedPdf("Use browser print to show these amounts at a readable size")
-        fitted = ParagraphStyle("fitted-number", parent=number, fontSize=size)
+        fitted = ParagraphStyle("fitted-number", parent=style, fontSize=size)
         return paragraph(value, fitted)
 
     story = []
     if document.layout in ("luxury", "geometric", "sidebar"):
-        story.extend([table([[paragraph("VAYAD  /  " + document.template_name.upper(), label)]],
-                            [width], [("BACKGROUND", (0, 0), (-1, -1), accent)]),
-                      Spacer(1, 18)])
+        story.extend([table([[""]], [width], [("BACKGROUND", (0, 0), (-1, -1), accent)]), Spacer(1, 18)])
     if document.logo_png:
         logo = Image(BytesIO(b64decode(document.logo_png[len(PNG_PREFIX):], validate=True)),
                      width=84, height=44, kind="bound", hAlign="LEFT")
@@ -176,8 +179,7 @@ def _render_document(document: PdfDocument, glyphs: frozenset[int] | None, repea
     elif document.mark:
         story.extend([paragraph(document.mark, ParagraphStyle("mark", parent=heading, fontName=strong, fontSize=18, leading=22)),
                       Spacer(1, 12)])
-    story.extend([paragraph("INVOICE / DRAFT", heading),
-                  paragraph("PROVISIONAL | NOT A TAX INVOICE", small), Spacer(1, 18)])
+    story.extend([paragraph(document.title, heading), Spacer(1, 18)])
     parties = [[paragraph("FROM", small), paragraph("BILL TO", small)],
                [paragraph(document.seller), paragraph(document.customer)]]
     parties.extend([paragraph(left), paragraph(right)] for left, right in document.details)
@@ -196,23 +198,23 @@ def _render_document(document: PdfDocument, glyphs: frozenset[int] | None, repea
                   Spacer(1, 20)])
     totals = [[paragraph(key), paragraph(value, number)] for key, value in document.totals[:-1]]
     last_label, total = document.totals[-1]
-    totals.append([paragraph(last_label, label), paragraph(total, label)])
+    totals.append([paragraph(last_label, label), numeric_paragraph(total, width / 2, grand)])
     story.append(KeepTogether([table(totals, [width / 2, width / 2],
-                                     [("BACKGROUND", (0, -1), (-1, -1), accent)])]))
+                                     [("BACKGROUND", (0, -1), (-1, -1), accent), ("VALIGN", (0, -1), (-1, -1), "MIDDLE")])]))
     for title, text in document.sections:
         story.extend([Spacer(1, 15), paragraph(title, section_heading), paragraph(text)])
-    def draft_footer(canvas: Canvas, _: SimpleDocTemplate) -> None:
+    def footer(canvas: Canvas, _: SimpleDocTemplate) -> None:
         check_length(canvas)
         canvas.saveState()
         canvas.setFont("Helvetica", 8)
         canvas.setFillColor(colors.HexColor("#182333"))
-        canvas.drawString(42, 26, "PROVISIONAL DRAFT - NOT A TAX INVOICE")
+        canvas.drawString(42, 26, f"Page {canvas.getPageNumber()}")
         canvas.restoreState()
 
     try:
-        doc.build(story, onFirstPage=draft_footer, onLaterPages=draft_footer)
+        doc.build(story, onFirstPage=footer, onLaterPages=footer)
     except LayoutError:
-        raise UnsupportedPdf("Use browser print for this draft layout") from None
+        raise UnsupportedPdf("Use browser print for this invoice layout") from None
     if output.tell() > MAX_PDF_BYTES:
-        raise UnsupportedPdf("Use browser print for this draft size")
+        raise UnsupportedPdf("Use browser print for this invoice size")
     return output.getvalue()

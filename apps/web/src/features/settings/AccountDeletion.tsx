@@ -26,7 +26,7 @@ export function AccountDeletion({record, user, busy, send, cancel}: {record: Pri
     {open && usesApple(user) && <AppleStep key={'apple-' + open.id} owner={user.id} request={open.id}/>}
     <section className="card panel-card" aria-label="About deleting your account">
       <h2>What we delete</h2>
-      <p>Your sign-in, drafts, clients, recorded payments, designs, business details, connected mailboxes and follow-ups. We also remove Vayad’s access to your Google mailbox.</p>
+      <p>Your sign-in, saved invoices, clients, recorded payments, designs, business details, connected mailboxes and follow-ups. We also remove Vayad’s access to your Google mailbox.</p>
       <h2>What stays, and why</h2>
       <p>Issued invoices and the records of a business you share, because the law or the other members need them. We take your name off its history where we can. We also keep that you asked and when we did it, without your name.</p>
       <h2>Before you ask</h2>
@@ -37,7 +37,7 @@ export function AccountDeletion({record, user, busy, send, cancel}: {record: Pri
     </section>
     <Dialog open={confirming} onClose={() => setConfirming(false)} busy={busy} title="Delete your account?" size="sm">
       <p>A person checks your request first, so nothing is deleted yet. You can cancel until they start. We aim to finish within 30 days{email ? <> and will email <strong>{email}</strong></> : ' and will email you'}.</p>
-      <p>Reminders and repeating drafts pause now. You can’t get your records back after we delete them.</p>
+      <p>Reminders and recurring invoices pause now. You can’t get your records back after we delete them.</p>
       <div className="button-row stretch">
         <button type="button" className="button secondary" data-autofocus disabled={busy} onClick={() => setConfirming(false)}>Keep my account</button>
         <button type="button" className="button danger" disabled={busy} onClick={() => void act(send('account_deletion'))}>Request deletion</button>
@@ -52,7 +52,7 @@ function OpenDeletion({request, email, busy, focus, onCancel}: {request: Privacy
   return <section className="card panel-card" aria-label="Your deletion request">
     <div className="request-head"><h2 ref={title} tabIndex={-1}>Your request</h2><RequestBadge request={request}/></div>
     <RequestProgress request={request} email={email}/>
-    <p>Reminders and repeating drafts are paused. Everything else works until your account is deleted.</p>
+    <p>Reminders and recurring invoices are paused. Everything else works until your account is deleted.</p>
     {request.status === 'received' && <div><button type="button" className="button secondary" disabled={busy} onClick={onCancel}>Cancel request</button></div>}
   </section>;
 }

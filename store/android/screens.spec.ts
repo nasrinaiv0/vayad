@@ -69,15 +69,15 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(device, () =>
     await page.reload();
     await expect(page.getByTestId('quote-total')).toHaveText('₱10,000.00');
     await save(page, 'invoice');
-    await page.getByRole('button', {name: 'Review & finalize'}).click();
-    await expect(page.getByRole('dialog', {name: 'Review draft'}).locator('article.pi')).toBeVisible();
+    await page.getByRole('button', {name: 'Review', exact: true}).click();
+    await expect(page.getByRole('region', {name: 'Review', exact: true}).locator('article.pi')).toBeVisible();
     await save(page, 'preview');
   });
 
   test('the reminder plan', async ({page}) => {
     await open(page);
     await page.goto('/#automation');
-    await expect(page.getByRole('group', {name: 'Invoice workflow'})).toBeVisible();
+    await expect(page.getByRole('group', {name: 'Reminder plan'})).toBeVisible();
     await expect(page.locator('#group-preview')).toBeVisible();
     await save(page, 'automation');
   });

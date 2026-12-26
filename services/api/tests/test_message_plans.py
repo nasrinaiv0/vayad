@@ -102,6 +102,36 @@ def test_a_person_says_what_they_did(db: Database) -> None:
     assert db.call("POST", f"{PATH}/{PLAN}/pause?today={TODAY}", {}).status_code == 404
 
 
+OLD = "ee000000-0000-4000-8000-000000000009"
+
+
+@pytest.mark.parametrize(("steps", "status", "expected"), [
+    ([step(1, -1), step(2, 6)], "active", [("change_message_plan", OLD, "remove"), ("start_message_plan", PLAN)]),
+    # Closed as skipped, because it was never sent. The older one before it closes with it.
+    ([step(1, -9, "sent"), step(2, -1), step(3, 6)], "active", [("settle_message", OLD, 3, "whatsapp", False), ("start_message_plan", PLAN)]),
+    ([step(1, -1), step(2, 6)], "paused",
+     [("change_message_plan", OLD, "remove"), ("start_message_plan", PLAN), ("change_message_plan", PLAN, "pause")])])
+def test_a_new_plan_takes_over_what_was_not_sent(db: Database, steps: list[dict[str, Any]], status: str, expected: list[tuple[object, ...]]) -> None:
+    db.answers |= {"start_message_plan": "saved", "settle_message": True, "change_message_plan": True, "list_message_plans": [plan(*steps, id=OLD, status=status)]}
+    assert db.call("POST", f"{PATH}?today={TODAY}", new(replaces=OLD)).status_code == 200
+    done = [(name, str(values[0]), *(values[1:] if name != "start_message_plan" else ())) for name, values in db.calls if name != "list_message_plans"]
+    assert done == expected
+
+
+def test_taking_over_twice_changes_nothing_more(db: Database) -> None:
+    db.answers |= {"start_message_plan": "saved", "list_message_plans": [plan(step(1, 0)), plan(step(1, -9, "sent"), id=OLD, status="finished")]}
+    assert db.call("POST", f"{PATH}?today={TODAY}", new(replaces=OLD)).status_code == 200
+    assert [name for name, _ in db.calls] == ["list_message_plans", "start_message_plan", "list_message_plans"]
+
+
+@pytest.mark.parametrize("found", [[], [plan(step(1, -9, "sent"), id=OLD, status="finished")],
+                                   [plan(step(1, 6), id=OLD, estimate_id="cd000000-0000-4000-8000-000000000002")]])
+def test_only_a_running_plan_of_the_same_invoice_is_taken_over(db: Database, found: list[dict[str, Any]]) -> None:
+    db.answers["list_message_plans"] = found
+    assert db.call("POST", f"{PATH}?today={TODAY}", new(replaces=OLD)).status_code == 404
+    assert [name for name, _ in db.calls] == ["list_message_plans"]
+
+
 def test_only_the_signed_in_owner_with_a_plan_can_ask(db: Database, monkeypatch: pytest.MonkeyPatch) -> None:
     for method, path in (("GET", PATH), ("POST", PATH), ("POST", f"{PATH}/{PLAN}/pause"), ("POST", f"{PATH}/{PLAN}/steps/1")):
         assert db.call(method, f"{path}?today={TODAY}", None if method == "GET" else {}, signed="out").status_code == 401, path

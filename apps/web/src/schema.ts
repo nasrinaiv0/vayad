@@ -952,6 +952,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/personal/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listed
+         * @description Newest first. A search looks at the client's name and the invoice number.
+         */
+        get: operations["listInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/invoices/next-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Next Number
+         * @description One more than the highest number written the same way as the newest one. Nothing is reserved until it is saved.
+         */
+        get: operations["readNextInvoiceNumber"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/personal/messages": {
         parameters: {
             query?: never;
@@ -964,7 +1004,7 @@ export interface paths {
         put?: never;
         /**
          * Start
-         * @description Asking twice with the same ID is safe.
+         * @description Asking twice with the same ID is safe. Taking over another plan happens completely or not at all.
          */
         post: operations["startMessagePlan"];
         delete?: never;
@@ -1203,7 +1243,7 @@ export interface paths {
         put?: never;
         /**
          * Draft Pdf
-         * @description Export a provisional PDF from canonical draft content or the legacy simple draft.
+         * @description Export the PDF of a complete invoice, or of the simple form that older apps send.
          */
         post: operations["exportDraftPdf"];
         delete?: never;
@@ -1641,6 +1681,12 @@ export interface components {
             issue_date: string;
             /** Number */
             number: string | null;
+            /**
+             * Root Id
+             * Format: uuid
+             * @description The first revision. Payments and reminders belong to it, whatever the latest revision is.
+             */
+            root_id: string;
             /**
              * State
              * @enum {string}
@@ -2210,6 +2256,11 @@ export interface components {
                 [key: string]: string;
             } | null;
             customer?: components["schemas"]["DraftParty"] | null;
+            /**
+             * Document Title
+             * @description The title printed on the invoice. Without one it is Invoice.
+             */
+            document_title?: string | null;
             /** Draft Number */
             draft_number?: string | null;
             invoice: components["schemas"]["InvoiceDraftInput"];
@@ -2800,6 +2851,16 @@ export interface components {
             /** Unit Price */
             unit_price: string;
         };
+        /** InvoicePage */
+        InvoicePage: {
+            /** Invoices */
+            invoices: components["schemas"]["ListedInvoice"][];
+            /**
+             * Next
+             * @description Ask for the next page with after=
+             */
+            next: string | null;
+        };
         /** InvoiceTotals */
         InvoiceTotals: {
             /** Currency */
@@ -2896,6 +2957,54 @@ export interface components {
              * Format: uuid
              */
             request_id: string;
+        };
+        /**
+         * ListedInvoice
+         * @description `id` is the newest save, the one to open. `root_id` stays the same however often the invoice is saved.
+         */
+        ListedInvoice: {
+            /** Balance */
+            balance: string;
+            /** Client Id */
+            client_id: string | null;
+            /** Client Name */
+            client_name: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Issue Date
+             * Format: date
+             */
+            issue_date: string;
+            /** Number */
+            number: string | null;
+            /**
+             * Root Id
+             * Format: uuid
+             */
+            root_id: string;
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "due" | "partly_paid" | "overdue" | "paid" | "archived" | "nothing_to_pay";
+            /** Total */
+            total: string;
         };
         /** LocaleChoice */
         LocaleChoice: {
@@ -3214,6 +3323,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Replaces
+             * @description A plan of the same invoice. The messages it hasn't sent yet are replaced by these.
+             */
+            replaces?: string | null;
             /** Steps */
             steps: components["schemas"]["NewMessage"][];
             /** Time Zone */
@@ -3238,6 +3352,14 @@ export interface components {
              * Format: date
              */
             paid_on: string;
+        };
+        /** NextInvoiceNumber */
+        NextInvoiceNumber: {
+            /**
+             * Number
+             * @description Empty when the last number has no room left to count on
+             */
+            number: string;
         };
         /** Not */
         "Not-Input": {
@@ -3605,10 +3727,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-26.1
+             * @default 2026-12-26.2
              * @constant
              */
-            version: "2026-12-26.1";
+            version: "2026-12-26.2";
         };
         /** PolicySection */
         PolicySection: {
@@ -7554,7 +7676,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Draft identifier conflicts or the prior revision changed */
+            /** @description The identifier conflicts or the prior revision changed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7640,6 +7762,125 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listInvoices: {
+        parameters: {
+            query: {
+                state?: "all" | "open" | "overdue" | "paid" | "archived";
+                find?: string;
+                /** @description The last invoice of the page before */
+                after?: string | null;
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePage"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The last invoice of the page before is gone */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    readNextInvoiceNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextInvoiceNumber"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
             };
         };
     };

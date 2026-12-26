@@ -1,7 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
 import {parseRequest} from '../src/features/chat/proposal';
-import {CUES, EXAMPLE, LENGTH, MAP, MAP_BOXES, MAP_WIRES, SCENES, type Scene} from '../src/features/film/scenes';
+import {CUES, EXAMPLE, LENGTH, MAP, MAP_BOXES, MAP_HEAD, MAP_WIRES, SCENES, type Scene} from '../src/features/film/scenes';
+import {ownMap} from './startFixture';
+import {emptyAccount} from './helpers';
 
 // The other suites switch the startup animation off. These start as a brand-new device.
 test.use({storageState: {cookies: [], origins: []}});
@@ -16,6 +18,15 @@ const mode = (page: Page, wanted: string) => expect(film(page)).toHaveAttribute(
 const next = (page: Page) => button(page, 'Next').click();
 /** Opens the film and starts it without its sound. film-narration.spec.ts listens to it. */
 async function begin(page: Page) {
+  // The movements as the film itself found them. Asking again later can miss the ones a held film hasn't come to yet.
+  await page.addInitScript(() => {
+    const ask = Element.prototype.getAnimations;
+    Element.prototype.getAnimations = function (options) {
+      const found = ask.call(this, options);
+      if (options?.subtree) Object.assign(window, {listed: found});
+      return found;
+    };
+  });
   await page.goto(PUBLIC);
   await button(page, 'Without sound').click();
   await mode(page, 'playing');
@@ -25,13 +36,14 @@ async function begin(page: Page) {
  * like in timeline.ts: a browser no longer lists a movement that stands still outside its own time.
  */
 async function freeze(page: Page, seconds: number) {
-  await film(page).evaluate((el, at) => {
-    const reel = el as HTMLElement & {motions?: Animation[]};
-    reel.motions ??= el.getAnimations({subtree: true}).filter(motion => {
+  await film(page).evaluate(async (el, at) => {
+    const motions = (Reflect.get(window, 'listed') as Animation[]).filter(motion => {
       const part = motion.effect instanceof KeyframeEffect ? motion.effect.target : null;
-      return part?.closest('[data-clock]') && !part.closest('[data-free]');
+      return part && el.contains(part) && part.closest('[data-clock]') && !part.closest('[data-free]');
     });
-    for (const motion of reel.motions) { motion.playbackRate = 0; motion.currentTime = at * 1000; }
+    for (const motion of motions) { motion.playbackRate = 0; motion.currentTime = at * 1000; }
+    // Measured only once it is drawn: a slow machine still had the moment before in place.
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   }, seconds);
 }
 /** Where the film's own clock stands, from the bar that fills during the whole scene. */
@@ -62,25 +74,26 @@ test('the example in the film is what Vayad really makes from that message', () 
   expect([EXAMPLE.detail, EXAMPLE.total]).toEqual(['3 sessions × 4,500.00', '13,500.00']);
 });
 
-test('the map in the film is the map of the Automation page', async ({page}) => {
-  await page.addInitScript(() => { localStorage.setItem('vayad.film.seen', '1'); localStorage.setItem('vayad.preferences', JSON.stringify({intro: false})); });
-  await page.goto('/#automation');
-  const boxes = page.locator('[data-box]:not([data-box*="plus"]):not([data-box*="after"])');
-  await expect(boxes).toHaveCount(MAP_BOXES.length);
-  const real = await boxes.evaluateAll(all => all.map(box => {
-    const {left, top} = box.getBoundingClientRect();
-    return {words: (box as HTMLElement).innerText.split('\n').slice(0, 2), left, top};
-  }));
-  const words = MAP_BOXES.map(({label, note}) => note ? [label, note] : [label]);
-  // The third line of a real box is for screen readers and says which reminder it is.
-  expect(real.map(box => box.words.map(line => line.trim()).filter(line => !/reminder|attempt/.test(line)))).toEqual(words);
-  // And its boxes stand in the same rows and columns.
-  const rows = (tops: number[]) => tops.map(top => [...new Set(tops)].sort((a, b) => a - b).indexOf(top));
-  expect(rows(real.map(box => Math.round(box.top)))).toEqual(rows(MAP_BOXES.map(box => box.top)));
-  for (const [heading, badge] of [['Group Invoice Collection', 'Preview only']] as const) {
-    await expect(page.getByText(heading, {exact: true}).first()).toBeVisible();
-    await expect(page.getByText(badge, {exact: true}).first()).toBeVisible();
-  }
+test.describe('in an account of one’s own', () => {
+  test.use({baseURL: PUBLIC});
+  test('the map in the film is the map of a person’s own Automation page', async ({page}) => {
+    await page.addInitScript(() => { localStorage.setItem('vayad.film.seen', '1'); localStorage.setItem('vayad.preferences', JSON.stringify({intro: false})); });
+    await ownMap(page);
+    const boxes = page.locator('[data-box]:not([data-box*="plus"]):not([data-box*="after"])');
+    await expect(boxes).toHaveCount(MAP_BOXES.length);
+    const real = await boxes.evaluateAll(all => all.map(box => {
+      const {left, top} = box.getBoundingClientRect();
+      return {words: (box as HTMLElement).innerText.split('\n').map(line => line.trim()).filter(Boolean), left, top};
+    }));
+    expect(real.map(({words}) => words)).toEqual(MAP_BOXES.map(({label, note, app}) => [label, note, app].filter(line => line !== undefined)));
+    // And its boxes stand in the same rows, in the same order.
+    const rows = (tops: number[]) => tops.map(top => [...new Set(tops)].sort((a, b) => a - b).indexOf(top));
+    expect(rows(real.map(box => Math.round(box.top)))).toEqual(rows(MAP_BOXES.map(box => box.top)));
+    const canvas = page.locator('.flow-canvas');
+    await expect(canvas.getByRole('heading', {name: MAP_HEAD.name})).toBeVisible();
+    await expect(canvas.locator('.flow-title .badge')).toHaveText(MAP_HEAD.badge);
+    await expect(canvas.getByRole('button', {name: MAP_HEAD.action})).toBeVisible();
+  });
 });
 
 test('Skip goes straight to the welcome page and is remembered', async ({page}) => {
@@ -282,6 +295,8 @@ test('with reduced motion the film is a row of still pictures that only change w
     await expect(title(page, scene.title)).toBeVisible();
     expect(await moving()).toBe(0);
     expect(await clock(page)).toBeCloseTo(scene.still, 2);
+    // The map has the stage to itself: the page around it has gone, and so has the sheet.
+    if (scene.id === 'plan') for (const gone of ['.app-page', '.film-sheet']) await expect(page.locator(gone)).toHaveCSS('opacity', '0');
   }
   await button(page, 'Previous scene').click();
   await expect(title(page, SCENES[3].title)).toBeVisible();
@@ -337,6 +352,7 @@ for (const [plan, premium] of [['free', false], ['paid', true]] as const) {
       const response = await route.fetch();
       await route.fulfill({response, json: {...await response.json() as object, verified_identity: true, premium_designs: premium}});
     });
+    await emptyAccount(page);
     await page.route('https://vayad-fixture.supabase.co/**', route => {
       const path = new URL(route.request().url()).pathname;
       if (path === '/auth/v1/verify' || path === '/auth/v1/token') return route.fulfill({json: {access_token: token, refresh_token: 'fixture', expires_in: 3600, token_type: 'bearer', user}});

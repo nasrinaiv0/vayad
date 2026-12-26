@@ -290,6 +290,7 @@ final class NativeAccount {
         staysSignedIn = false
         owed.forget()
         notices.forget()
+        AiConsent.shared.forget()
         let token = (activeGrant ?? awaitingPlan ?? pending)?.access_token
         generation = UUID()
         appleLogin = AppleSignInAttempt()

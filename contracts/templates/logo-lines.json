@@ -1,0 +1,25 @@
+{
+  "about": "Every line of a logo is drawn where neighbouring colours differ. The PDF, the browser and the iPhone read this picture the same way.",
+  "pixels": [
+    ["#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF"],
+    ["#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF"],
+    ["#FFFFFF", "#FFFFFF", "#165426", "#165426", "#165426", "#165426", "#165426", "#165426", "#FFFFFF"],
+    ["#FFFFFF", "#FFFFFF", "#165426", "#165426", "#165426", "#165426", "#165426", "#165426", "#FFFFFF"],
+    ["#FFFFFF", "#FFFFFF", "#165426", "#165426", "#165426", "#4A5426", "#165426", "#165426", "#FFFFFF"],
+    ["#FFFFFF", "#FFFFFF", "#165426", "#165426", "#165426", "#1E6830", "#165426", "#165426", "#FFFFFF"],
+    ["#FFFFFF", "#FFFFFF", "#165426", "#165426", "#165426", "#165426", "#165426", "#165426", "#FFFFFF"],
+    ["#FFFFFF", "#FFFFFF", "#165426", "#165426", "#165426", "#165426", "#165426", "#165426", "#FFFFFF"],
+    ["#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF"]
+  ],
+  "lines": [
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 255, 255, 255, 255, 255, 255, 255, 255],
+    [0, 255, 255, 255, 255, 255, 255, 255, 255],
+    [0, 255, 255, 0, 48, 48, 48, 255, 255],
+    [0, 255, 255, 0, 48, 48, 48, 255, 255],
+    [0, 255, 255, 0, 48, 48, 48, 255, 255],
+    [0, 255, 255, 0, 0, 0, 0, 255, 255],
+    [0, 255, 255, 255, 255, 255, 255, 255, 255],
+    [0, 255, 255, 255, 255, 255, 255, 255, 255]
+  ]
+}

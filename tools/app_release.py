@@ -37,6 +37,14 @@ NUMBER = 32  # Bytes in each half of a P-256 signature.
 Json = dict[str, Any]
 
 
+class Refused(SystemExit):
+    """Apple said no. The status tells why: 403 for a missing right, 409 when there is no place left."""
+
+    def __init__(self, text: str, status: int) -> None:
+        super().__init__(text)
+        self.status = status
+
+
 def output(**values: str) -> None:
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as file:
         file.writelines(f"{name}={value}\n" for name, value in values.items())
@@ -116,7 +124,7 @@ def ask(path: str, bearer: str, body: Json | None = None, method: str = "GET") -
             403: "Apple refused the key. It needs the Admin role, and the account may have an agreement to accept.",
             409: f"Apple refused to make {path.split('/')[0]}: {said}",
         }.get(error.code, f"App Store Connect answered {error.code}. Try again later.")
-        raise SystemExit(f"{reason} {GUIDE}") from None
+        raise Refused(f"{reason} {GUIDE}", error.code) from None
     except OSError:
         raise SystemExit("App Store Connect couldn’t be reached. Try again later.") from None
 
@@ -167,7 +175,8 @@ def export_options(destination: str, team: str, profiles: Path | None = None) ->
     }
     if profiles is not None:
         names = sorted(file.stem for file in profiles.glob("*.mobileprovision"))
-        options |= {"signingStyle": "manual", "signingCertificate": "Apple Distribution",
+        # The fingerprint names one certificate, of either kind.
+        options |= {"signingStyle": "manual", "signingCertificate": (profiles / "certificate").read_text(encoding="utf-8"),
                     "provisioningProfiles": {name: f"Vayad GitHub {name}" for name in names}}
     return plistlib.dumps(options)
 

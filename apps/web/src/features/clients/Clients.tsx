@@ -4,6 +4,7 @@ import type {User} from '@supabase/supabase-js';
 import {ChevronRight, Clock, History, Layers, Plus, Users} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, PageHeader, SearchField} from '../../components/ui/primitives';
+import {useToast} from '../../components/ui/Toast';
 import {formatDate, formatMinor} from '../../lib/format';
 import {useMediaQuery, WIDE} from '../../lib/media';
 import {usePreferences} from '../../lib/preferences';
@@ -12,7 +13,8 @@ import {useWorkspaceData, type DemoClient} from '../../lib/workspace';
 import {workspace} from '../../utils/supabase/client';
 import {ClientSummary} from './ClientDetail';
 import {ContactDialog} from './ContactDialog';
-import {isContact, localContacts, type Contact} from './contacts';
+import {cardOf, isContact, localContacts, newCard, type ClientCard} from './contacts';
+import {shownPhone} from './reach';
 import './profile/clientPage.css';
 import {KpisSkeleton, ListSkeleton, LoadingRegion, RowsSkeleton} from '../../components/ui/Skeletons';
 
@@ -88,16 +90,21 @@ function DemoClients({clients, currency, activeCount, onOpen, onInvoiceClient}: 
 
 const PAGE = 25;
 
+/** Where the person was in the list, so coming back from a client returns there. Gone when the page is closed. */
+let left = {owner: '', search: '', page: 0};
+
 function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route) => void}) {
   const paid=useSubscription();
+  const toast = useToast();
   const [activity, setActivity] = useState(false);
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(0);
+  const [contacts, setContacts] = useState<ClientCard[]>([]);
+  const [search, setSearch] = useState(() => left.owner === owner ? left.search : '');
+  const [page, setPage] = useState(() => left.owner === owner ? left.page : 0);
+  useEffect(() => { left = {owner, search, page}; }, [owner, search, page]);
   const [more, setMore] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [editing, setEditing] = useState<Contact | null>(null);
+  const [editing, setEditing] = useState<ClientCard | null>(null);
 
   useEffect(() => {
     if (paid && !workspace) return undefined;
@@ -110,17 +117,17 @@ function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route
           const items=localContacts(owner)
             .filter(c=>c.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
             .sort((a,b)=>a.name.localeCompare(b.name));
-          setContacts(items.slice(first,first+PAGE));
+          setContacts(items.slice(first,first+PAGE).map(cardOf));
           setMore(items.length>first+PAGE);
           setState('ready');
           return;
         }
-        let query = workspace!.from('workspace_clients').select('id,name,email').is('workspace_id', null);
+        let query = workspace!.from('workspace_clients').select('id,name,email,phone').is('workspace_id', null);
         if (search.trim()) query = query.ilike('name', '%' + search.trim().replace(/[\\_%]/g, c => '\\' + c) + '%');
         const {data, error} = await query.order('name').order('id').range(first, first + PAGE).abortSignal(controller.signal);
         if (controller.signal.aborted) return;
         if (error || !Array.isArray(data) || !data.every(isContact)) throw new Error('invalid');
-        setContacts(data.slice(0, PAGE));
+        setContacts(data.slice(0, PAGE).map(cardOf));
         setMore(data.length > PAGE);
         setState('ready');
       } catch {
@@ -132,7 +139,7 @@ function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route
 
   return <section className="clients" aria-labelledby="private-clients">
     <PageHeader title="Clients" subtitle={paid?'Your private client directory':'On this device until you log out'}
-      action={<button type="button" className="button primary" onClick={() => setEditing({id: crypto.randomUUID(), name: '', email: ''})}><Icon as={Plus} size={18}/>Add client</button>}/>
+      action={<button type="button" className="button primary" onClick={() => setEditing(newCard())}><Icon as={Plus} size={18}/>Add client</button>}/>
     <h2 id="private-clients" className="visually-hidden">Private clients</h2>
     <div className="toolbar">
       <SearchField label="Find a client" value={search} onChange={value => { setSearch(value); setPage(0); }} placeholder="Search clients by name"/>
@@ -149,7 +156,7 @@ function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route
         : <ul className="rows">{contacts.map(contact => <li key={contact.id} className="row-item">
           <button type="button" className="row private-client" onClick={() => onOpen({view: 'client', id: contact.id})}>
             <Avatar name={contact.name}/>
-            <span className="row-main"><strong dir="auto">{contact.name}</strong><small>{contact.email || 'No email'}</small></span>
+            <span className="row-main"><strong dir="auto">{contact.name}</strong><small>{contact.email || shownPhone(contact.phone) || 'No email or phone yet'}</small></span>
             <Icon as={ChevronRight} size={18}/>
           </button>
         </li>)}</ul>}
@@ -160,6 +167,6 @@ function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route
       </div>}
     </section>
     {paid && <button className="link-button client-history" type="button" aria-haspopup="dialog" onClick={() => setActivity(true)}><Icon as={History} size={16}/>Business collection history</button>}
-    {editing && <ContactDialog owner={owner} paid={paid} contact={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setSearch(''); setPage(0); setRefresh(n => n + 1); }}/>}
+    {editing && <ContactDialog owner={owner} paid={paid} contact={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); toast('Client added', 'success'); onOpen({view: 'client', id: editing.id}); }}/>}
   </section>;
 }

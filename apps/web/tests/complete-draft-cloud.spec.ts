@@ -1,5 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
-import {completeEmailSignIn, editLine, setDetails} from './helpers';
+import {completeEmailSignIn, editLine, setDetails, backToEditor, fromReviewMenu, reviewPage} from './helpers';
 import type {components} from '../src/schema';
 
 type Complete = components['schemas']['CompleteDraft'];
@@ -28,6 +28,8 @@ test('a complete draft survives a lost response, reload, conflicting revision an
     }});
     if (url.pathname === '/rest/v1/invoice_drafts') {
       expect(url.searchParams.get('owner_id')).toBe('eq.' + uid);
+      // Every record here has its whole invoice, so none is an older one.
+      if (url.searchParams.get('document') === 'is.null') return route.fulfill({json: []});
       const offset = Number(url.searchParams.get('offset') ?? 0);
       const limit = Number(url.searchParams.get('limit') ?? 50);
       const rows = Array.from(snapshots, ([id, record]) => ({
@@ -47,6 +49,11 @@ test('a complete draft survives a lost response, reload, conflicting revision an
     }
     return route.fulfill({json: []});
   });
+  // The service lists the newest save of each invoice, whatever came before it.
+  await page.route('**/api/v1/personal/invoices?*', route => route.fulfill({json: {next: null, invoices: Array.from(snapshots).filter(([, {next_draft_id}]) => !next_draft_id)
+    .map(([id, {snapshot: {content, totals}}]) => ({id, root_id: id, number: content.draft_number ?? null, client_id: null, client_name: content.client_name, issue_date: content.invoice.issue_date,
+      due_date: content.invoice.due_date, currency: content.invoice.currency, total: totals.total, balance: totals.total, state: 'due', saved_at: '2026-12-07T00:00:00Z'})).reverse()}}));
+  await page.route('**/api/v1/personal/invoices/next-number', route => route.fulfill({json: {number: 'INV-0001'}}));
   await page.route('**/api/v1/personal/drafts/*', async route => {
     const request = route.request();
     const id = new URL(request.url()).pathname.split('/').at(-1)!;
@@ -88,10 +95,11 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await page.goto('/#invoices/new');
   await setDetails(page, {client: 'Example Client', currency: 'KWD'});
   await editLine(page, 1, {description: 'Studio session', quantity: '2', unit_price: '50.125'});
-  await page.getByRole('button', {name: /^Invoice details/}).click();
-  const details = page.getByRole('dialog', {name: 'Invoice details'});
-  await details.getByLabel('Notes').fill('The complete note.');
-  await details.getByText('Sender, contacts and references', {exact: true}).click();
+  await page.getByRole('button', {name: 'Notes and terms'}).click();
+  await page.getByRole('textbox', {name: 'Notes'}).fill('The complete note.');
+  await page.getByRole('button', {name: 'Done'}).click();
+  await page.getByRole('button', {name: 'Sender and references'}).click();
+  const details = page.getByRole('dialog', {name: 'Sender and references'});
   await details.getByLabel('Sender name').fill('Example Studio');
   await details.getByRole('group', {name: 'Sender'}).getByLabel('Address').fill('First line\nSecond line');
   await details.getByLabel('Reference', {exact: true}).fill('PO-1');
@@ -108,7 +116,7 @@ test('a complete draft survives a lost response, reload, conflicting revision an
     document.documentElement.dataset.rejectPendingSave = 'true';
   });
   await save(page);
-  const saveButton = page.getByRole('dialog', {name: 'Review draft'}).getByRole('button', {name: 'Save private draft'});
+  const saveButton = reviewPage(page).getByRole('button', {name: 'Save', exact: true});
   const deviceError = page.getByText('Device storage is unavailable. A cloud save cannot safely be retried.', {exact: true});
   await expect(deviceError).toBeVisible();
   await saveButton.click();
@@ -117,12 +125,15 @@ test('a complete draft survives a lost response, reload, conflicting revision an
 
   await page.evaluate(() => delete document.documentElement.dataset.rejectPendingSave);
   await saveButton.click();
-  await expect(page.getByText('Cloud drafts are unavailable right now.', {exact: false})).toBeVisible();
+  await expect(page.getByText('Your invoices can’t be reached right now.', {exact: false})).toBeVisible();
+  // The review has its own address: a reload stays there, and Back still leads to the editor.
   await page.reload();
+  await expect(reviewPage(page)).toBeVisible();
+  await backToEditor(page);
   await editLine(page, 1, {quantity: '3', unit_price: '77.000'});
   await setDetails(page, {currency: 'JPY'});
   await save(page);
-  await expect(page.getByRole('status').filter({hasText: 'Draft saved to your workspace'})).toBeVisible();
+  await expect(page.getByRole('status').filter({hasText: 'Invoice saved'})).toBeVisible();
   expect(saves[0]).toBe(saves[1]);
   const first = snapshots.get(saves[0]!)!;
   const committed = saves[2]!;
@@ -136,22 +147,22 @@ test('a complete draft survives a lost response, reload, conflicting revision an
     invoice: {notes: 'The complete note.', currency: 'KWD', items: [{description: 'Studio session'}]},
   });
 
-  await page.keyboard.press('Escape');
   // Search finds the newest copy by its client and opens it like the list does.
   await page.goto('/#home');
   await page.getByRole('banner').getByRole('button', {name: 'Search', exact: true}).click();
   const search = page.getByRole('dialog', {name: 'Search'});
   await search.getByRole('searchbox', {name: 'Search Vayad'}).fill('example cl');
-  const found = search.getByRole('region', {name: 'Saved drafts'}).getByRole('button');
+  const found = search.getByRole('region', {name: 'Invoices'}).getByRole('button');
   await expect(found).toHaveCount(1);
   await expect(found).toContainText('¥231');
   await found.click();
   await expect(search).toBeHidden();
-  await page.getByRole('button', {name: 'Keep current draft'}).click();
+  // The editor holds the saved invoice without a new edit, so opening it again replaces nothing.
+  await expect(page.getByRole('heading', {name: 'Saved invoice', exact: true})).toBeVisible();
   await page.goto('/#invoices');
+  await expect(page.getByRole('button', {name: /Continue your invoice/})).toHaveCount(0);
   await page.getByRole('button', {name: /^Example Client.*¥231/}).click();
-  await page.getByRole('button', {name: 'Open saved draft', exact: true}).click();
-  await expect(page.getByRole('heading', {name: 'Saved draft', exact: true})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Saved invoice', exact: true})).toBeVisible();
   await expect(page.getByRole('button', {name: /Studio session/})).toBeVisible();
 
   const nextId = '92222222-2222-4222-8222-222222222222';
@@ -161,11 +172,12 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   latest.next_draft_id = nextId;
   await editLine(page, 1, {description: 'Unsaved edit'});
   await save(page);
-  const review = page.getByRole('dialog', {name: 'Review draft'});
-  await expect(review.getByText('Another revision is available.', {exact: false})).toBeVisible();
+  const review = reviewPage(page);
+  await expect(review.getByText('There is a newer version of this invoice.', {exact: false})).toBeVisible();
   await expect(review.getByText('Unsaved edit', {exact: true})).toBeVisible();
-  const loadLatest = review.getByRole('button', {name: 'Review latest revision'});
-  const restore = review.getByRole('button', {name: 'Restore my edits'});
+  const loadLatest = review.getByRole('button', {name: 'See the latest version'});
+  const choice = page.getByRole('dialog', {name: 'Latest version'});
+  const restore = choice.getByRole('button', {name: 'Restore my edits'});
   const local = () => page.evaluate(owner => JSON.parse(localStorage.getItem('vayad.draft.' + owner) ?? 'null'), uid);
   const failedSave = saves.at(-1);
   // A malformed revision cannot overwrite the local draft, even on HTTP 200.
@@ -173,22 +185,22 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   inconsistent.snapshot.totals.lines[0]!.total = '232';
   await page.route('**/api/v1/personal/drafts/' + nextId, route => route.fulfill({json: inconsistent}), {times: 1});
   await loadLatest.click();
-  await expect(review.getByText('Cloud drafts are unavailable right now.', {exact: false})).toBeVisible();
+  await expect(review.getByText('Your invoices can’t be reached right now.', {exact: false})).toBeVisible();
   await expect(restore).toHaveCount(0);
   await expect(review.getByText('Unsaved edit', {exact:true})).toBeVisible();
   expect(await local()).toMatchObject({pendingSave:{id:failedSave},lines:[{description:'Unsaved edit'}]});
   await page.route('**/api/v1/personal/drafts/' + nextId, route => route.fulfill({status: 503}), {times: 1});
   await loadLatest.click();
-  await expect(review.getByText('Cloud drafts are unavailable right now.', {exact: false})).toBeVisible();
-  await expect(saveButton).toBeDisabled();
-  await loadLatest.click();
-  await expect(review.getByText('Reference PO-2')).toBeVisible();
-  await expect(restore).toBeVisible();
+  await expect(review.getByText('Your invoices can’t be reached right now.', {exact: false})).toBeVisible();
   await expect(saveButton).toHaveCount(0);
+  await loadLatest.click();
+  await expect(choice.getByText('Reference PO-2')).toBeVisible();
+  await expect(restore).toBeVisible();
   expect(await local()).toMatchObject({pendingSave: {id: failedSave}, lines: [{description: 'Unsaved edit'}]});
   await restore.click();
-  await expect(review.getByRole('status')).toContainText('Edits restored on this device.');
-  await expect(review.getByRole('status')).toBeFocused();
+  const notice = review.getByRole('status').first();
+  await expect(notice).toContainText('Edits restored on this device.');
+  await expect(notice).toBeFocused();
   await expect(review.getByText('Reference PO-1')).toBeVisible();
   await expect(review.getByText('Unsaved edit', {exact: true})).toBeVisible();
   expect(await local()).toMatchObject({cloud: {id: nextId}, lines: [{description: 'Unsaved edit'}]});
@@ -196,7 +208,7 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   expect(saves).toHaveLength(4);
   expect(next.next_draft_id).toBeNull();
   await saveButton.click();
-  await expect(review.getByRole('status')).toContainText('Draft saved to your workspace');
+  await expect(review.getByRole('status')).toContainText(['Invoice saved']);
   expect(saves).toHaveLength(5);
   const restoredId = saves[4]!;
   expect(restoredId).not.toBe(failedSave);
@@ -207,7 +219,7 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   expect(next.snapshot.content.reference).toBe('PO-2');
 
   // A later conflict can still be resolved by explicitly choosing the saved copy.
-  await page.keyboard.press('Escape');
+  await backToEditor(page);
   const finalId = '93333333-3333-4333-8333-333333333333';
   const final = structuredClone(restored);
   final.snapshot.content = {...final.snapshot.content, reference: 'PO-3', previous_draft_id: restoredId};
@@ -216,20 +228,21 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await editLine(page, 1, {description: 'Discarded edit'});
   await save(page);
   await loadLatest.click();
-  await review.getByRole('button', {name: 'Replace with latest revision'}).click();
-  await expect(review.getByRole('status')).toBeFocused();
+  await choice.getByRole('button', {name: 'Use the latest version'}).click();
+  await expect(notice).toBeFocused();
   await expect(review.getByText('Reference PO-3')).toBeVisible();
   await expect(review.getByText('Discarded edit')).toHaveCount(0);
   await expect(restore).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await backToEditor(page);
   await editLine(page, 1, {unit_price: 'invalid'});
-  await page.getByRole('button', {name: 'Manage saved draft'}).click();
-  await expect(review.getByRole('button', {name: 'Share estimate'})).toBeDisabled();
-  await review.getByRole('button', {name: 'Delete cloud draft'}).click();
-  await expect(review.getByRole('button', {name: 'Keep current draft'})).toBeFocused();
+  await page.getByRole('button', {name: 'Manage saved invoice'}).click();
+  await expect(review.getByRole('button', {name: 'Send'})).toBeDisabled();
+  await fromReviewMenu(page, 'Delete invoice');
+  const confirm = page.getByRole('dialog', {name: 'Delete this invoice?'});
+  await expect(confirm.getByRole('button', {name: 'Keep invoice'})).toBeFocused();
   expect(deleted).toHaveLength(0);
-  await review.getByRole('button', {name: 'Confirm deletion'}).click();
-  await expect(page.getByRole('status').filter({hasText: 'Cloud draft deleted'})).toBeVisible();
+  await confirm.getByRole('button', {name: 'Delete invoice'}).click();
+  await expect(page.getByRole('status').filter({hasText: 'Invoice deleted'})).toBeVisible();
   expect(deleted).toEqual([finalId]);
   expect(await page.evaluate(owner => localStorage.getItem('vayad.draft.' + owner), uid)).toBeNull();
   await page.reload();
@@ -241,22 +254,11 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   older.snapshot.content.invoice.currency = 'USD';
   older.snapshot.content.invoice.items[0]!.unit_price = '77.00';
   snapshots.set(olderId, older);
-  let previous: [string, Complete] | null = null;
-  for (let index = 0; index < 50; index++) {
-    const id = '81111111-1111-4111-8111-' + String(index).padStart(12, '0');
-    const record = structuredClone(latest);
-    record.next_draft_id = null;
-    record.snapshot.content.invoice.items[0]!.description = 'Revision ' + index;
-    record.snapshot.content.previous_draft_id = previous?.[0] ?? null;
-    if (previous) previous[1].next_draft_id = id;
-    snapshots.set(id, record);
-    previous = [id, record];
-  }
   await page.goto('/#invoices');
-  await expect(page.getByRole('button', {name: /^Example Client.*¥231/})).toHaveCount(1);
-  await expect(page.getByRole('button', {name: /^Example Client.*\$100/})).toHaveCount(0);
-  await page.getByRole('button', {name: 'Load older drafts'}).click();
-  await expect(page.getByRole('button', {name: /^Example Client.*\$100/})).toBeVisible();
+  // The invoice that was saved again and again is one row.
+  const saved = page.locator('.invoice-list').getByRole('listitem');
+  await expect(saved).toHaveCount(1);
+  await expect(saved).toContainText('Example Client');
   await page.evaluate(() => {
     const schedule = window.setTimeout;
     Object.defineProperty(window, 'setTimeout', {
@@ -265,15 +267,6 @@ test('a complete draft survives a lost response, reload, conflicting revision an
         schedule(callback, milliseconds === 400 ? 30_000 : milliseconds, ...args),
     });
   });
-  await page.getByRole('radio',{name:'Archived'}).click();
-  // The fixture returns the same revisions in each folder. Opening the previous item
-  // must copy that revision instead of jumping to its more recent successor.
-  const earlier=page.getByRole('button',{name:/Earlier revision/});
-  await expect(earlier).toHaveCount(49);
-  await earlier.first().click();
-  await expect(page.locator('.editor')).toBeVisible();
-  await expect(page.locator('.lines')).toContainText('Revision 48');
-  await expect(page.getByRole('heading',{name:'New invoice'})).toBeVisible();
 
   await page.goto('/#invoices/new');
   await editLine(page, 1, {description: 'Private device edit'});
@@ -284,16 +277,15 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await accounts.getByRole('radio', {name: 'Business'}).click();
   await accounts.getByRole('button', {name: /Horizon/}).click();
   await page.goto('/#invoices/new');
-  const editor = page.getByRole('region', {name: 'Invoice draft'});
-  await expect(editor.getByRole('status').filter({hasText: /^Draft · /})).toBeVisible();
+  const editor = page.getByRole('region', {name: 'Your invoice'});
+  await expect(editor.getByRole('status').filter({hasText: /on this device/})).toBeVisible();
   await expect(page.getByRole('button', {name: /Private device edit/})).toHaveCount(0);
   expect(await page.evaluate(owner => localStorage.getItem('vayad.draft.' + owner), uid)).toContain('Private device edit');
   await page.goto('/#invoices');
-  await expect(page.getByRole('heading', {name: 'Drafts', exact: true})).toHaveCount(0);
-
+  await expect(page.getByRole('radiogroup', {name: 'Show'})).toHaveCount(0);
 });
 
 async function save(page: Page) {
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
-  await page.getByRole('dialog', {name: 'Review draft'}).getByRole('button', {name: 'Save private draft'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
+  await reviewPage(page).getByRole('button', {name: 'Save', exact: true}).click();
 }

@@ -25,7 +25,7 @@ export function useFilm(reel: RefObject<HTMLElement | null>, moves: boolean, onE
   useLayoutEffect(() => {
     if (!reel.current) return undefined;
     clock.current = createTimeline(reel.current);
-    return () => { clock.current?.hold(); clock.current = null; };
+    return () => { clock.current?.release(); clock.current = null; };
   }, [reel]);
   // The clock follows what the film should be doing. While it plays, a new scene is nothing it has to know about.
   const picture = mode === 'still' ? sceneAt(index).still : null;

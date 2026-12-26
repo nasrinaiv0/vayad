@@ -4,9 +4,9 @@ import type {PrivacyRequest} from './consoleData';
 /** A start for the owner's own email. They check it, and add what the deletion command listed for this person. */
 const letter = (request: PrivacyRequest) => `Hello,
 
-Your Vayad account is deleted, as you asked on ${formatDate(request.received)}. Your drafts, clients and other records are deleted with it.
+Your Vayad account is deleted, as you asked on ${formatDate(request.received)}. Your invoices, clients and other records are deleted with it.
 
-We keep the dates of your request, without your name. Issued invoices and the records of a business you shared can stay, because the law or the other members need them.
+We keep the dates of your request, without your name. The records of a business you shared can stay, because the law or the other members need them.
 
 If you pay through the App Store or Google Play, please cancel there too.
 

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from base64 import b64decode
 from dataclasses import dataclass
-from datetime import date
 from decimal import Decimal
 from io import BytesIO
 from typing import NamedTuple
@@ -38,6 +37,7 @@ from .design_art import ARTWORK, HEIGHT, MM, WIDTH, Art, U, on_colour, read_logo
 from .design_backgrounds import WEBP_PREFIX
 from .designs import Palette, TemplateSpec, _mix, backdrop_strength, heading_ink, rule_ink
 from .draft_snapshots import DraftContent, DraftParty
+from .invoice_words import amount_of, day_of, name_of, sums_of, title_lines, title_of
 from .invoicing import InvoiceLineInput, InvoiceTotals, compute_totals
 from .payment_methods import PaymentMethod, ScanTarget, methods_text, scan_target
 from .pdf_document import (
@@ -60,7 +60,7 @@ AMOUNT, TOTAL = 1.5, 3.0
 SUM_WIDTH, SUM_GAP, EDGE = 43 * U, 3 * U, 2 * U  # amounts and the total end on one line, EDGE inside the margin
 QR, QR_GAP = 13 * U, 2 * U
 STACKED_QR, STACK_GAP = 11 * U, 1.8 * U  # two or three codes, one under the other (owner direction)
-NUMBER_WIDTH = 28 * U  # keeps a long estimate number inside the coloured corner
+NUMBER_WIDTH = 28 * U  # keeps a long invoice number inside the coloured corner
 MIN_READABLE = 6.0
 SHORT_TERMS = 40
 SHORT_PAYMENT_LINES, SHORT_PAYMENT_CHARACTERS = 6, 240
@@ -75,7 +75,6 @@ TEXT, STRONG = "VayadText-Regular", "VayadText-Bold"
 DISPLAY = {"cinzel": "VayadCapitals-SemiBold", "playfair": "VayadDisplay-Bold", "nunito": STRONG}
 CLOSING = {"business": "Thank you for your business", "trust": "Thank you for your trust",
            "partnership": "Thank you for your partnership", "choosing": "Thank you for choosing us"}
-NOTICE = "Draft estimate, not a tax invoice, no payment obligation"
 
 
 class Run(NamedTuple):
@@ -202,7 +201,8 @@ class Grand(Flowable):  # type: ignore[misc]
         else:
             canvas.setStrokeColor(HexColor(rule_ink(p)))
             canvas.setLineWidth(.3 * U)
-            canvas.rect(.15 * U, .15 * U, w - .3 * U, h - .3 * U, stroke=1, fill=0)
+            canvas.setFillColor(HexColor(p.paper))  # nothing runs under the amount
+            canvas.rect(.15 * U, .15 * U, w - .3 * U, h - .3 * U, stroke=1, fill=1)
             ink = heading_ink(p)
         canvas.restoreState()
         canvas.setFillColor(HexColor(ink))
@@ -231,22 +231,12 @@ class PinBottom(Flowable):  # type: ignore[misc]
 
 # ---- Page ------------------------------------------------------------------------------------------
 
-def _day(value: date | None) -> str:
-    return "—" if value is None else f"{value:%b} {value.day}, {value.year}"
-
-
 def _terms_note(terms: str) -> str:
     if not terms:
         return "Thank you."
     if terms.lower().startswith("net "):
         return f"Payment is due {terms.lower()} from the invoice date."
     return f"Payment is {terms.lower()}."
-
-
-def _amount(value: str, digits: int) -> str:
-    whole = Decimal(value)
-    exponent = whole.as_tuple().exponent
-    return f"{whole:,.{max(digits, -exponent if isinstance(exponent, int) else 0)}f}"
 
 
 def _contact(party: DraftParty | None) -> list[str]:
@@ -260,7 +250,7 @@ def _details(line: InvoiceLineInput, digits: int) -> str:
     """The unit, discount and tax of one line. `lineDetail` in DesignedPaper.tsx prints the same words."""
     parts = [f"per {line.unit}" if line.unit else ""]
     if line.discount_amount is not None:
-        parts.append("Fixed discount " + _amount(line.discount_amount, digits))
+        parts.append("Fixed discount " + amount_of(line.discount_amount, digits))
     elif Decimal(line.discount_percent):
         parts.append(f"{line.discount_percent}% discount")
     if Decimal(line.tax_percent) or line.tax_inclusive:
@@ -367,7 +357,7 @@ class DesignPage:
         canvas.saveState()
         self.paper(canvas)
         canvas.setFillColor(HexColor(self.heading_ink))
-        self.type.run(NOTICE, STRONG, 1.2 * U).draw(canvas, SIDE, HEIGHT - 10 * MM)
+        self.type.run(f"{name_of(self.draft)}, {self.seller}"[:90], STRONG, 1.2 * U).draw(canvas, SIDE, HEIGHT - 10 * MM)
         page = self.type.run(f"Page {doc.page}", STRONG, 1.2 * U)
         page.draw(canvas, WIDTH - SIDE - page.width, HEIGHT - 10 * MM)
         canvas.setStrokeColor(HexColor(rule_ink(self.palette)))
@@ -423,8 +413,11 @@ class DesignPage:
             fit = next((n for n in range(len(number), 0, -1) if self.type.run(number[:n], STRONG, size).width <= NUMBER_WIDTH), 1)
             rows.append(self.type.run(number[:fit], STRONG, size))
             number = number[fit:]
-        lines = [(self.type.run("ESTIMATE", self.display, 4.2 * U, .04), 1.05, 0.0), *((row, 1.4, .5 * U if i == 0 else 0.0) for i, row in enumerate(rows)),
-                 (self.type.run("Draft, not a tax invoice", TEXT, 1.2 * U), 1.4, .9 * U)]
+        titles, title_size = title_lines(title_of(self.draft))
+        named = [self.type.run(line.upper(), self.display, title_size * U, .04) for line in titles]
+        shrink = min(1, NUMBER_WIDTH / max(run.width for run in named))
+        lines = [*((run._replace(size=run.size * shrink, space=run.space * shrink), 1.05, 0.0) for run in named),
+                 *((row, 1.4, .5 * U if i == 0 else 0.0) for i, row in enumerate(rows))]
         y = HEIGHT - HEAD / 2 + sum(run.size * leading + above for run, leading, above in lines) / 2
         canvas.setFillColor(HexColor(ink))
         for run, leading, above in lines:
@@ -435,7 +428,7 @@ class DesignPage:
 
     def facts(self) -> Table:
         draft, invoice = self.draft, self.draft.invoice
-        entries = [("Estimate date", _day(invoice.issue_date)), ("Proposed due date", _day(invoice.due_date))]
+        entries = [("Invoice date", day_of(invoice.issue_date)), ("Due date", day_of(invoice.due_date))]
         if invoice.terms and len(invoice.terms) <= SHORT_TERMS:
             entries.append(("Terms", invoice.terms))
         if draft.reference:
@@ -467,7 +460,7 @@ class DesignPage:
             if detail := _details(line, digits):
                 words.append(self.text(detail, 1.2, colour=soft))
             rows.append([self.text(str(i), AMOUNT, align=1), words, self.number(line.quantity, room[2]),
-                         self.number(_amount(line.unit_price, digits), room[3]), self.number(_amount(total, digits), room[4])])
+                         self.number(amount_of(line.unit_price, digits), room[3]), self.number(amount_of(total, digits), room[4])])
         first, last = (0, 0), (-1, 0)
         commands: list[tuple] = [("LINEBELOW", (0, 1), (-1, -1), .12 * U, tint(p.ink, .16)),  # type: ignore[type-arg]
                                  ("LEFTPADDING", (0, 0), (-1, -1), pad), ("RIGHTPADDING", (0, 0), (-1, -1), pad),
@@ -514,18 +507,11 @@ class DesignPage:
         return [Spacer(1, .5 * U), self.text(method.name, 1.5, STRONG), *([self.text(method.details)] if method.details else [])]
 
     def total(self, totals: InvoiceTotals, digits: int) -> Table:
-        currency, inclusive = self.draft.invoice.currency, any(line.tax_inclusive for line in self.draft.invoice.items)
-        entries = [("Quoted subtotal" if inclusive else "Subtotal", totals.subtotal)]
-        if Decimal(totals.discount_total):
-            entries.append(("Discount", totals.discount_total))
-        if inclusive:
-            entries.append(("Subtotal before tax", totals.taxable_total))
-        if Decimal(totals.tax_total):
-            entries.append(("Tax (included where marked)" if inclusive else "Tax", totals.tax_total))
-        grand = Grand(self.type.run("Estimate total", STRONG, 1.4 * U),
-                      self.type.run(f"{currency} {_amount(totals.total, digits)}", STRONG, TOTAL * U), self.spec.totals, self.palette)
+        currency = self.draft.invoice.currency
+        grand = Grand(self.type.run("Total due", STRONG, 1.4 * U),
+                      self.type.run(f"{currency} {amount_of(totals.total, digits)}", STRONG, TOTAL * U), self.spec.totals, self.palette)
         side = self.inner - SUM_WIDTH - SUM_GAP
-        return self.table([[self.pay(side), "", [self.fields([(name, f"{currency} {_amount(value, digits)}") for name, value in entries], SUM_WIDTH, EDGE),
+        return self.table([[self.pay(side), "", [self.fields([(name, f"{currency} {amount_of(value, digits)}") for name, value in sums_of(self.draft, totals)], SUM_WIDTH, EDGE),
                                                  Spacer(1, 1 * U), grand]]], [side, SUM_GAP, SUM_WIDTH], [])
 
     def notes(self) -> PinBottom:
@@ -538,7 +524,6 @@ class DesignPage:
         blocks.append(self.label("Notes & terms"))
         for note in filter(None, written):
             blocks += [Spacer(1, .4 * U), self.text(note)]
-        blocks += [Spacer(1, .8 * U), self.text(NOTICE, 1.2, STRONG, colour=self.heading_ink)]
         return PinBottom(self.table([[blocks]], [self.inner], []), blocks)
 
     def story(self) -> list[Flowable]:
@@ -555,14 +540,14 @@ def _render(draft: DraftContent, spec: TemplateSpec, repeatable: bool) -> bytes:
     output = BytesIO()
     def frame(above: float) -> Frame:
         return Frame(SIDE, FOOT, page.inner, HEIGHT - FOOT - above, leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
-    doc = BaseDocTemplate(output, pagesize=A4, title="Vayad draft estimate", author="Vayad", invariant=int(repeatable), pageTemplates=[
+    doc = BaseDocTemplate(output, pagesize=A4, title=name_of(draft), author=page.seller, invariant=int(repeatable), pageTemplates=[
         PageTemplate("first", [frame(HEAD + 3.2 * U)], onPage=page.first), PageTemplate("later", [frame(17 * MM)], onPage=page.later)])
     try:
         doc.build(page.story())
     except LayoutError:
-        raise UnsupportedPdf("Use browser print for this draft layout") from None
+        raise UnsupportedPdf("Use browser print for this invoice layout") from None
     if output.tell() > MAX_PDF_BYTES:
-        raise UnsupportedPdf("Use browser print for this draft size")
+        raise UnsupportedPdf("Use browser print for this invoice size")
     return output.getvalue()
 
 

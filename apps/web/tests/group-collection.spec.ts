@@ -1,6 +1,6 @@
 import {test, expect, type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import {completeEmailSignIn} from './helpers';
+import {completeEmailSignIn, emptyAccount} from './helpers';
 
 const owner='11111111-1111-4111-8111-111111111111';
 const workspace='22222222-2222-4222-8222-222222222222';
@@ -13,6 +13,7 @@ async function setup(page:Page,role:'owner'|'viewer',extended=false,duplicates=f
     const r=await route.fetch();
     await route.fulfill({response:r,json:{...await r.json(),group_collection_sandbox_configured:true}});
   });
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', route=>{
     const {pathname}=new URL(route.request().url());
     if (pathname==='/auth/v1/otp') return route.fulfill({json:{}});
@@ -86,15 +87,15 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
   await expect(page.getByText(/INV-2 ·/)).toBeVisible();
   expect(bodies).toHaveLength(2);
   expect(bodies[1]).toEqual({...bodies[0],all_clients:true,all_folders:true,after:next});
-  await page.getByRole('button',{name:'Save draft',exact:true}).click();
+  await page.getByRole('button',{name:'Save plan',exact:true}).click();
   try {
     await expect(page.getByLabel('Business workspace',{exact:true})).toBeDisabled();
   }finally{finishSaving();}
-  await expect(page.getByText('Draft saved. Approval is separate.')).toBeVisible();
+  await expect(page.getByText('Plan saved. Approval is separate.')).toBeVisible();
   await page.getByRole('button',{name:/^Details/}).click();
-  await page.getByLabel('Workflow name',{exact:true}).fill('My local edit');
+  await page.getByLabel('Plan name',{exact:true}).fill('My local edit');
   await page.getByRole('button',{name:'Save changes'}).click();
-  await page.getByRole('button',{name:'Save draft',exact:true}).click();
+  await page.getByRole('button',{name:'Save plan',exact:true}).click();
   await expect(page.getByText(/Latest saved version/)).toContainText('v2');
   await expect(page.getByRole('heading',{name:'My local edit'})).toBeVisible();
   await page.getByLabel('Business workspace',{exact:true}).selectOption('');
@@ -231,7 +232,7 @@ test('a matched invoice can be inspected and traced without writing or reusing s
   await expect(sheet).toContainText('19 Feb');
   await expect(sheet.getByText('Would send')).toHaveCount(0);
   await sheet.getByRole('button',{name:'Show on map'}).click();
-  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const map=page.getByRole('group',{name:'Reminder plan'});
   await expect(map).toHaveAttribute('data-path','review');
   await expect(map.getByRole('button',{name:/Haven Coffee/})).toHaveAttribute('aria-current','true');
   for(const stage of [3,4]){
@@ -282,7 +283,7 @@ test('a selection through a group traces the actual recipient and clears when th
       }}],next_after:null}});
   });
   await setup(page,'owner',true);
-  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const map=page.getByRole('group',{name:'Reminder plan'});
   const dialog=page.getByRole('dialog');
   for(const [box,item] of [['Invoice folders','All folders'],['Groups','Wholesale']] as const){
     await map.getByRole('button',{name:box,exact:true}).click();
@@ -361,8 +362,8 @@ async function openWorkflow(page:Page,initial:'active'|'draft'|'paused'='active'
     return route.fulfill({json:{...record,rule,connection_id:connection,scope:{all_folders:true,all_clients:false,client_ids:[client],client_group_ids:initial==='draft'?[workspace]:[]}}});
   });
   await setup(page,'owner',true,duplicates);
-  await page.getByLabel('Saved workflow').selectOption(owner);
-  const controls=page.getByRole('region',{name:'Sandbox workflows'});
+  await page.getByLabel('Saved plan').selectOption(owner);
+  const controls=page.getByRole('region',{name:'Sandbox plans'});
   await expect(controls).toContainText('Saved v3');
   return {commands,controls};
 }
@@ -377,7 +378,7 @@ async function approvedSnapshot(page:Page) {
       scope:{all_folders:false,folder_ids:[owner],all_clients:false,client_ids:[next],client_group_ids:[workspace]}}};
 }
 
-test('inspect and resume the approved schedule without substituting a newer draft',async({page})=>{
+test('inspect and resume the approved schedule without substituting a newer version',async({page})=>{
   await page.setViewportSize({width:320,height:640});
   const {commands,controls}=await openWorkflow(page,'paused');
   const snapshot=await approvedSnapshot(page);
@@ -469,7 +470,7 @@ test('the picker, map and approval distinguish same-named clients without displa
   const {commands,controls}=await openWorkflow(page,'paused',true);
   const snapshot=await approvedSnapshot(page);
   await page.route('**/workflows/*/approval',route=>route.fulfill({json:snapshot}));
-  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const map=page.getByRole('group',{name:'Reminder plan'});
   const recipient=map.getByRole('button',{name:/Haven Coffee · 33333333/});
   await expect(recipient).toBeVisible();
   expect(await recipient.locator('.map-client-name').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
@@ -506,7 +507,7 @@ test('refreshing a changed approval leaves unsaved edits with the editor',async(
   const {commands,controls}=await openWorkflow(page);
   const sheet=page.getByRole('dialog');
   await page.getByRole('button',{name:/^Details/}).click();
-  await sheet.getByLabel('Workflow name').fill('Keep this edit');
+  await sheet.getByLabel('Plan name').fill('Keep this edit');
   await sheet.getByRole('button',{name:'Save changes'}).click();
   const snapshot=await approvedSnapshot(page);
   await page.route('**/workflows/*/approval',route=>route.fulfill({json:{...snapshot,revision:4}}));
@@ -516,9 +517,9 @@ test('refreshing a changed approval leaves unsaved edits with the editor',async(
   await controls.getByRole('button',{name:'View approved schedule'}).click();
   await sheet.getByRole('button',{name:'Check latest version'}).click();
   await expect(controls).toContainText('Latest saved version · Revised v4');
-  await expect(controls.getByRole('button',{name:'Keep edits as new draft'})).toBeVisible();
+  await expect(controls.getByRole('button',{name:'Keep edits as new plan'})).toBeVisible();
   await page.getByRole('button',{name:/^Details/}).click();
-  await expect(sheet.getByLabel('Workflow name')).toHaveValue('Keep this edit');
+  await expect(sheet.getByLabel('Plan name')).toHaveValue('Keep this edit');
   expect(commands).toEqual([]);
 });
 
@@ -564,7 +565,7 @@ test('pause and stop protect the approved revision during edits and a failed con
   const {commands,controls}=await openWorkflow(page);
   const dialog=page.getByRole('dialog');
   await page.getByRole('button',{name:/^Details/}).click();
-  await dialog.getByLabel('Workflow name').fill('My unsaved change');
+  await dialog.getByLabel('Plan name').fill('My unsaved change');
   await dialog.getByRole('button',{name:'Save changes'}).click();
   await expect(controls.getByText('Approve sandbox schedule')).toHaveCount(0);
   await controls.getByRole('button',{name:'Pause',exact:true}).click({timeout:8000});
@@ -667,7 +668,7 @@ test('History separates actual collection records from recurring drafts, with fi
   await dialog.getByRole('button',{name:'Close'}).click();
   await page.getByRole('button',{name:'Older collections'}).click();
   await page.getByRole('button',{name:/INV-45/}).click();
-  await expect(dialog).toContainText('Untitled workflow · v2');
+  await expect(dialog).toContainText('Untitled plan · v2');
   await expect(dialog.getByRole('listitem').first()).toContainText('Step 1');
   await expect(dialog).toContainText('Accepted');
   await expect(dialog).toContainText('14:00');
@@ -696,22 +697,22 @@ test('History separates actual collection records from recurring drafts, with fi
   await page.getByRole('button',{name:'Refresh collections'}).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(first).toHaveCount(0);
-  await page.getByRole('radio',{name:'Recurring drafts'}).click();
-  await expect(page.getByText('No recurring drafts yet')).toBeVisible();
+  await page.getByRole('radio',{name:'Recurring invoices'}).click();
+  await expect(page.getByText('No recurring invoices yet')).toBeVisible();
   await page.getByRole('button',{name:/Back to automation/i}).click();
   await expect(page.getByRole('heading',{name:'Automation',exact:true})).toBeVisible();
   await expect(page.getByLabel('Business workspace',{exact:true})).toHaveValue(workspace);
 });
 
-test('viewers can open draft history without reading the manager queue', async ({page})=>{
+test('viewers can open the invoice history without reading the manager queue', async ({page})=>{
   let reads=0;
   await page.route('**/workflows/history**',route=>{reads++;return route.fulfill({status:403});});
   await setup(page,'viewer');
   await page.getByRole('button',{name:'History',exact:true}).click();
   await expect(page.getByText(/business owners and admins/)).toBeVisible();
   await expect(page.getByLabel('History workspace')).toHaveCount(0);
-  await page.getByRole('radio',{name:'Recurring drafts'}).click();
-  await expect(page.getByText('No recurring drafts yet')).toBeVisible();
+  await page.getByRole('radio',{name:'Recurring invoices'}).click();
+  await expect(page.getByText('No recurring invoices yet')).toBeVisible();
   expect(reads).toBe(0);
 });
 
@@ -726,7 +727,7 @@ test('read-only members see verified checkpoint history and no workflow commands
       days_overdue_checkpoint:before?7:30,invoice_number:before?'INV-7':'INV-30',due_date:'2027-01-20',currency:'JPY',original_minor:1500,outstanding_minor:400,prior_delivery_confirmed:false}}]}});
   });
   await setup(page,'viewer');
-  await expect(page.getByRole('button',{name:'Save draft'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Save plan'})).toHaveCount(0);
   await page.getByText('Activity and delivery').click();
   await page.getByRole('button',{name:/Day 7 profile/}).click();
   await page.getByLabel('Business client').selectOption(client);
@@ -749,7 +750,7 @@ test('read-only members see verified checkpoint history and no workflow commands
 test('the map edits real selections and forgets them on workspace change',async({page})=>{
   await page.setViewportSize({width:320,height:700});
   await setup(page,'owner',true);
-  const map=page.getByRole('group',{name:'Invoice workflow'});
+  const map=page.getByRole('group',{name:'Reminder plan'});
   const dialog=page.getByRole('dialog');
   const save=dialog.getByRole('button',{name:'Save changes'});
   await map.getByRole('button',{name:'All clients',exact:true}).click();
@@ -818,7 +819,7 @@ test('a saved schedule must show every recipient and the actual condition before
     return route.fulfill({json:{...summary,rule,connection_id:connection,scope:{all_folders:true,all_clients:false,client_ids:[client,next]}}});
   });
   await setup(page,'owner');
-  await page.getByLabel('Saved workflow').selectOption(owner);
+  await page.getByLabel('Saved plan').selectOption(owner);
   const approve=page.getByRole('button',{name:'Approve sandbox schedule'});
   await expect(approve).toBeDisabled();
   await expect(page.getByText(/Review unavailable selections/)).toBeVisible();
@@ -849,7 +850,7 @@ test('approval cannot reuse a cached client or sender after a failed lookup',asy
     return route.fulfill({json:{...summary,rule,connection_id:connection,scope:{all_folders:true,all_clients:false,client_ids:[client]}}});
   });
   await setup(page,'owner');
-  const selection=page.getByLabel('Saved workflow');
+  const selection=page.getByLabel('Saved plan');
   await expect(selection.locator('option')).toHaveCount(2);
   await page.getByRole('button',{name:/Choose clients/}).click();
   await expect(page.getByLabel('Haven Coffee')).toBeVisible();

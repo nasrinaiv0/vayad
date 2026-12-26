@@ -2,7 +2,7 @@
 from datetime import date
 from html import escape
 
-from .design_pdf import NOTICE, _day
+from .invoice_words import day_of
 from .mailbox_send import OutgoingMail
 
 BUTTON = "Choose when to pay"
@@ -12,8 +12,9 @@ INK, MUTED = "#16191D", "#5B636D"
 def compose_reminder(*, business: str, address: str, to: str, subject: str, message_id: str, label: str, amount: str,
                      due_date: date, words: str, link: str) -> OutgoingMail:
     """Everything a person typed is escaped, and nothing is loaded from the web. The first email had the invoice itself."""
-    name = label if label.lower().startswith("estimate") else f"Estimate {label}"
-    headline = f"{name}: {amount}, due {_day(due_date)}"
+    # Reminders set up before 26 December 2026 may have kept the word "Estimate" where there was no number.
+    name = "Invoice" if label.lower() in ("estimate", "invoice") else label if label.lower().startswith("invoice ") else f"Invoice {label}"
+    headline = f"{name}: {amount}, due {day_of(due_date)}"
     closing = f"Sent automatically for {business} with Vayad. Reply to this email to reach them, or to stop these reminders."
     html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -26,7 +27,7 @@ def compose_reminder(*, business: str, address: str, to: str, subject: str, mess
 <p style="margin:0 0 24px;font-weight:600">{escape(headline)}</p>
 <a href="{escape(link)}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:{INK};color:#FFFFFF;font-weight:600;text-decoration:none">{BUTTON}</a>
 </td></tr></table>
-<p style="margin:0;padding:16px 12px 0;max-width:496px;color:{MUTED};font-size:13px;line-height:19px;word-break:break-word">{escape(NOTICE)}.<br>{escape(closing)}</p>
+<p style="margin:0;padding:16px 12px 0;max-width:496px;color:{MUTED};font-size:13px;line-height:19px;word-break:break-word">{escape(closing)}</p>
 </td></tr></table></body></html>"""
-    text = f"{words}\n\n{headline}\n\n{BUTTON}: {link}\n\n{NOTICE}.\n{closing}\n"
+    text = f"{words}\n\n{headline}\n\n{BUTTON}: {link}\n\n{closing}\n"
     return OutgoingMail(business, address, to, f"Re: {subject}", html, text, [], answers=message_id)

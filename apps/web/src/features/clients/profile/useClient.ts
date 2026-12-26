@@ -1,29 +1,26 @@
 import {useCallback, useEffect, useState} from 'react';
 import {ApiError} from '../../../lib/api';
 import {isUuid} from '../../../lib/personalRecords';
-import {workspace} from '../../../utils/supabase/client';
-import {isContact, localContacts, type Contact} from '../contacts';
+import {readCard} from '../clientCards';
+import type {ClientCard} from '../contacts';
+import {NO_WAYS} from '../reach';
 import {loadClient, type ClientProfile} from './clientProfile';
 
 export type ClientState = {status: 'loading'} | {status: 'error'} | {status: 'missing'}
   /** Without a profile only the contact is known: a Free account, or history that is not switched on yet. */
-  | {status: 'ready'; contact: Contact; profile: ClientProfile | null};
-
-async function cloudContact(id: string, signal: AbortSignal): Promise<Contact | null> {
-  if (!workspace) throw new Error('Client storage unavailable');
-  const {data, error} = await workspace.from('workspace_clients').select('id,name,email').is('workspace_id', null).eq('id', id).limit(1).abortSignal(signal);
-  if (error || !Array.isArray(data) || !data.every(isContact)) throw new Error('Client storage unavailable');
-  return data.find(entry => entry.id === id) ?? null;
-}
+  | {status: 'ready'; contact: ClientCard; profile: ClientProfile | null;
+    /** False when the ways to reach them couldn't be read. */
+    waysKnown: boolean};
 
 async function read(owner: string, id: string, source: 'device' | 'contact' | 'profile', signal: AbortSignal): Promise<ClientState> {
-  if (source === 'profile') {
-    if (!isUuid(id)) return {status: 'missing'};
-    const profile = await loadClient(owner, id, signal);
-    return {status: 'ready', contact: {id: profile.id, name: profile.name, email: profile.email}, profile};
+  if (source !== 'profile') {
+    const contact = await readCard({owner, paid: source === 'contact'}, id, signal);
+    return contact ? {status: 'ready', contact, profile: null, waysKnown: true} : {status: 'missing'};
   }
-  const contact = source === 'device' ? localContacts(owner).find(entry => entry.id === id) ?? null : await cloudContact(id, signal);
-  return contact ? {status: 'ready', contact, profile: null} : {status: 'missing'};
+  if (!isUuid(id)) return {status: 'missing'};
+  // The page still shows their history when only the ways can't be read.
+  const [profile, card] = await Promise.all([loadClient(owner, id, signal), readCard({owner, paid: true}, id, signal).catch(() => undefined)]);
+  return {status: 'ready', contact: {...(card ?? NO_WAYS), id: profile.id, name: profile.name, email: profile.email}, profile, waysKnown: card !== undefined};
 }
 
 export function useClient(owner: string, id: string, source: 'device' | 'contact' | 'profile') {
@@ -40,6 +37,6 @@ export function useClient(owner: string, id: string, source: 'device' | 'contact
   }, [owner, id, source, attempt]);
   const reload = useCallback(() => setAttempt(n => n + 1), []);
   const show = useCallback((profile: ClientProfile) =>
-    setState({status: 'ready', contact: {id: profile.id, name: profile.name, email: profile.email}, profile}), []);
+    setState(old => old.status === 'ready' ? {...old, contact: {...old.contact, name: profile.name, email: profile.email}, profile} : old), []);
   return {state, reload, show};
 }

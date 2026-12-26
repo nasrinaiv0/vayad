@@ -1,12 +1,13 @@
 import {expect, test, type Page} from '@playwright/test';
 import type {components} from '../src/schema';
-import {completeEmailSignIn} from './helpers';
+import {completeEmailSignIn, emptyAccount, fromReviewMenu, reviewPage} from './helpers';
 
 const owner = '11111111-1111-4111-8111-111111111111';
 const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: owner, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
+const PDF_ITEM = 'Save or share the PDF';
 const draftPath = '**/api/v1/templates/*/draft.pdf*';
 
-async function openShare(page: Page, layout: 'catalog' | 'custom' | 'standard' = 'standard') {
+async function openReview(page: Page, layout: 'catalog' | 'custom' | 'standard' = 'standard') {
   const design = layout === 'custom' ? (await (await page.request.post('/api/v1/designs/generate', {data: {
     use: 'business', category: 'consulting', style: 'classic', palette_hint: [], count: 1,
   }})).json() as components['schemas']['DesignSet']).designs[0] : null;
@@ -19,6 +20,7 @@ async function openShare(page: Page, layout: 'catalog' | 'custom' | 'standard' =
         catalog_template: layout === 'catalog' ? {id: 'VAY-090', orientation: 'landscape'} : null}},
     }));
   }, {owner, layout, design});
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/v1/otp') return route.fulfill({json: {}});
@@ -35,11 +37,9 @@ async function openShare(page: Page, layout: 'catalog' | 'custom' | 'standard' =
   await page.getByLabel('Email address').fill('studio@example.test');
   await completeEmailSignIn(page);
   await page.goto('/#invoices/new');
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
-  await page.getByRole('button', {name: 'Share estimate'}).click();
-  const panel = page.getByRole('dialog', {name: 'Share invoice'});
-  await expect(panel.getByRole('button', {name: 'Save as PDF or print'})).toBeVisible();
-  return panel;
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
+  await expect(reviewPage(page)).toBeVisible();
+  return page.getByRole('dialog', {name: 'Your PDF'});
 }
 
 test('an explicit PDF download uses the reviewed draft, current session and selected template', async ({page}) => {
@@ -63,37 +63,44 @@ test('an explicit PDF download uses the reviewed draft, current session and sele
     expect(request.postDataJSON()).not.toHaveProperty('totals');
     await route.fulfill({contentType: 'application/pdf', headers: {'Cache-Control': 'private, no-store'}, body: bytes});
   });
-  const share = await openShare(page, 'catalog');
+  await openReview(page, 'catalog');
   expect(calls).toBe(0);
   const wait = page.waitForEvent('download');
-  await share.getByRole('button', {name: 'Download draft PDF'}).click();
+  await fromReviewMenu(page, PDF_ITEM);
   const download = await wait;
-  expect(download.suggestedFilename()).toBe('vayad-draft.pdf');
+  // The file is named after the invoice's number, so it can be found again.
+  expect(download.suggestedFilename()).toBe('invoice-INV-0001.pdf');
   expect(await download.failure()).toBeNull();
   expect(calls).toBe(1);
 });
 
-test('export errors leave the draft intact, allow retry and keep browser print available', async ({page}) => {
-  const share = await openShare(page);
+test('export errors leave the draft intact and allow another try, and print stays available', async ({page}) => {
+  const sheet = await openReview(page);
   const downloads: string[] = [];
   page.on('download', file => downloads.push(file.suggestedFilename()));
-  for (const [status, contentType, body, hint] of [
+  for (const [index, [status, contentType, body, hint]] of ([
     [503, 'application/json', 'private detail', 'Try again'],
     [422, 'application/json', 'private detail', 'this text or layout'],
     [401, 'application/json', 'private detail', 'Sign in again'],
     [403, 'application/json', 'private detail', 'access to this design'],
     [200, 'text/html', 'private detail', 'Try again'],
     [200, 'application/pdf', 'invalid document', 'Try again'],
-  ] as const) {
+  ] as const).entries()) {
     await page.route(draftPath, route => route.fulfill({status, contentType, body}), {times: 1});
-    await share.getByRole('button', {name: 'Download draft PDF'}).click();
-    await expect(share.getByRole('alert')).toContainText(hint);
-    await expect(share.getByRole('button', {name: 'Download draft PDF'})).toBeEnabled();
-    await expect(share.getByRole('button', {name: 'Save as PDF or print'})).toBeEnabled();
-    await expect(share).not.toContainText('private detail');
+    if (index) await sheet.getByRole('button', {name: 'Try again'}).click();
+    else await fromReviewMenu(page, PDF_ITEM);
+    await expect(sheet.getByRole('alert')).toContainText(hint);
+    await expect(sheet.getByRole('button', {name: 'Try again'})).toBeEnabled();
+    await expect(sheet).not.toContainText('private detail');
   }
-  expect(downloads).toEqual([]);
+  await sheet.getByRole('button', {name: 'Close'}).last().click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole('button', {name: 'More for this invoice'}).click();
+  await expect(page.getByRole('menuitem', {name: 'Print', exact: true})).toBeVisible();
   await page.keyboard.press('Escape');
+  expect(downloads).toEqual([]);
+  await expect(reviewPage(page)).toContainText('Λογότυπο');
+  await fromReviewMenu(page, 'Edit');
   await expect(page.getByRole('button', {name: /Edit line 1: Λογότυπο/})).toBeVisible();
 });
 
@@ -105,16 +112,15 @@ test('a custom design downloads as a PDF of that design', async ({page}) => {
   });
   const sample = await page.request.get('/api/v1/templates/VAY-001/sample.pdf');
   await page.route(draftPath, route => route.fulfill({response: sample}));
-  const panel = await openShare(page, 'custom');
-  const [request, download] = await Promise.all([page.waitForRequest(draftPath), page.waitForEvent('download'),
-    panel.getByRole('button', {name: 'Download draft PDF'}).click()]);
+  await openReview(page, 'custom');
+  const [request, download] = await Promise.all([page.waitForRequest(draftPath), page.waitForEvent('download'), fromReviewMenu(page, PDF_ITEM)]);
   expect(request.url().endsWith('/api/v1/templates/VAY-001/draft.pdf?orientation=portrait')).toBe(true);
   const sent = request.postDataJSON() as {presentation: {design: {palette: unknown}}};
   expect(sent.presentation.design.palette).toBeTruthy();
-  expect(download.suggestedFilename()).toBe('vayad-draft.pdf');
+  expect(download.suggestedFilename()).toBe('invoice-INV-0001.pdf');
 });
 
-test('closing Share cancels an in-flight download before the document arrives', async ({page}) => {
+for (const how of ['Cancel', 'Escape'] as const) test(how + ' stops a PDF that is still being made', async ({page}) => {
   const sample = await page.request.get('/api/v1/templates/VAY-001/sample.pdf');
   expect(sample.ok()).toBe(true);
   let release!: () => void;
@@ -125,16 +131,18 @@ test('closing Share cancels an in-flight download before the document arrives', 
     await held;
     await route.fulfill({response: sample});
   });
-  const share = await openShare(page);
+  const sheet = await openReview(page);
   const started = page.waitForRequest(draftPath);
   const cancelled = page.waitForEvent('requestfailed', request => request.url().includes('/draft.pdf'));
   try {
-    await share.getByRole('button', {name: 'Download draft PDF'}).click();
+    await fromReviewMenu(page, PDF_ITEM);
     await started;
-    await page.keyboard.press('Escape');
-    await expect(share).toHaveCount(0);
+    await expect(sheet.getByRole('progressbar', {name: 'Making your PDF'})).toBeVisible();
+    if (how === 'Cancel') await sheet.getByRole('button', {name: 'Cancel'}).click();
+    else await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
     await cancelled;
   } finally { release(); }
-  await expect(page.getByRole('button', {name: /Edit line 1: Λογότυπο/})).toBeVisible();
+  await expect(reviewPage(page)).toContainText('Λογότυπο');
   expect(files).toEqual([]);
 });

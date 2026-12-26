@@ -43,12 +43,12 @@ async function open(page: Page, {configured = true, ready = {...envelope, pages:
   await fixture.login();
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
-  await page.getByRole('button', {name: 'Share estimate'}).click();
-  return {sent, previews, reply, share: page.getByRole('dialog', {name: 'Share invoice'}), sheet: page.getByRole('dialog', {name: 'Email to client'})};
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
+  await page.getByRole('button', {name: 'Send', exact: true}).click();
+  return {sent, previews, reply, share: page.getByRole('dialog', {name: 'Send', exact: true}), sheet: page.getByRole('dialog', {name: 'Email to client'})};
 }
 
-const start = (page: Page) => page.getByRole('button', {name: 'Email to client'}).click();
+const start = (page: Page) => page.getByRole('dialog', {name: 'Send', exact: true}).getByRole('button', {name: /^Email/}).click();
 const send = (page: Page) => page.getByRole('button', {name: 'Send email'});
 
 test('a reviewed draft is emailed once, after the person confirms it', async ({page}) => {
@@ -56,7 +56,7 @@ test('a reviewed draft is emailed once, after the person confirms it', async ({p
   await start(page);
   for (const value of Object.values(envelope)) await expect(sheet.getByText(value, {exact: true})).toBeVisible();
   await expect(sheet.getByLabel('To')).toHaveValue('accounts@example.test');
-  await expect(sheet).toContainText('not a tax invoice');
+  await expect(sheet).not.toContainText('tax invoice');
   expect(sent).toEqual([]);
   await sheet.getByLabel('Message (optional)').fill('Hello,\nhere it is.');
   await send(page).click();
@@ -69,8 +69,8 @@ test('a reviewed draft is emailed once, after the person confirms it', async ({p
 
   // Done starts a new message; it is a separate, deliberate send.
   await done.getByRole('button', {name: 'Done'}).click();
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
-  await page.getByRole('button', {name: 'Share estimate'}).click();
+  await page.getByRole('dialog', {name: 'Plan reminders?'}).getByRole('button', {name: 'Not now'}).click();
+  await page.getByRole('button', {name: 'Send', exact: true}).click();
   await start(page);
   await send(page).click();
   await expect(done).toBeVisible();
@@ -103,8 +103,7 @@ test('an unknown result can be retried safely, even after the sheet is closed', 
   await send(page).click();
   await expect(sheet.getByRole('alert')).toContainText('won’t be sent twice');
   await sheet.getByRole('button', {name: 'Close'}).click();
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
-  await page.getByRole('button', {name: 'Share estimate'}).click();
+  await page.getByRole('button', {name: 'Send', exact: true}).click();
   await start(page);
   await send(page).click();
   await expect(sheet.getByRole('alert')).toBeVisible();
@@ -156,9 +155,12 @@ test('missing business details are explained before anything can be sent', async
 });
 
 test('without the email service, Email still opens the person’s own mail app', async ({page}) => {
-  const {share} = await open(page, {configured: false});
-  await expect(share.getByRole('button', {name: 'Email', exact: true})).toBeVisible();
-  await expect(share.getByRole('button', {name: 'Email to client'})).toHaveCount(0);
+  const {share, sheet} = await open(page, {configured: false});
+  await page.evaluate(() => { HTMLAnchorElement.prototype.click = function () { document.body.dataset.opened = this.href; }; });
+  await share.getByRole('button', {name: /^Email/}).click();
+  await page.getByRole('dialog', {name: 'Email', exact: true}).getByRole('button', {name: 'Open your mail app'}).click();
+  await expect(page.locator('body')).toHaveAttribute('data-opened', /^mailto:accounts@example\.test/);
+  await expect(sheet).toHaveCount(0);
 });
 
 const mailbox = (n: number, address: string, ready = true) => ({id: identity(600 + n), provider: 'yahoo', address, ready, connected_at: '2026-12-23T08:00:00+00:00'});

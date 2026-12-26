@@ -983,6 +983,12 @@
             ],
             "title": "Number"
           },
+          "root_id": {
+            "description": "The first revision. Payments and reminders belong to it, whatever the latest revision is.",
+            "format": "uuid",
+            "title": "Root Id",
+            "type": "string"
+          },
           "state": {
             "enum": [
               "due",
@@ -1002,6 +1008,7 @@
         },
         "required": [
           "id",
+          "root_id",
           "number",
           "issue_date",
           "due_date",
@@ -2580,6 +2587,21 @@
               }
             ]
           },
+          "document_title": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The title printed on the invoice. Without one it is Invoice.",
+            "title": "Document Title"
+          },
           "draft_number": {
             "anyOf": [
               {
@@ -4127,6 +4149,38 @@
         "title": "InvoiceLineInput",
         "type": "object"
       },
+      "InvoicePage": {
+        "additionalProperties": false,
+        "properties": {
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/ListedInvoice"
+            },
+            "maxItems": 50,
+            "title": "Invoices",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ask for the next page with after=",
+            "title": "Next"
+          }
+        },
+        "required": [
+          "invoices",
+          "next"
+        ],
+        "title": "InvoicePage",
+        "type": "object"
+      },
       "InvoiceTotals": {
         "additionalProperties": false,
         "properties": {
@@ -4358,6 +4412,104 @@
           "request_id"
         ],
         "title": "LinkRequest",
+        "type": "object"
+      },
+      "ListedInvoice": {
+        "additionalProperties": false,
+        "description": "`id` is the newest save, the one to open. `root_id` stays the same however often the invoice is saved.",
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "string"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "issue_date": {
+            "format": "date",
+            "title": "Issue Date",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "root_id": {
+            "format": "uuid",
+            "title": "Root Id",
+            "type": "string"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "due",
+              "partly_paid",
+              "overdue",
+              "paid",
+              "archived",
+              "nothing_to_pay"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "root_id",
+          "number",
+          "client_id",
+          "client_name",
+          "issue_date",
+          "due_date",
+          "currency",
+          "total",
+          "balance",
+          "state",
+          "saved_at"
+        ],
+        "title": "ListedInvoice",
         "type": "object"
       },
       "LocaleChoice": {
@@ -5083,6 +5235,19 @@
             "title": "Id",
             "type": "string"
           },
+          "replaces": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A plan of the same invoice. The messages it hasn't sent yet are replaced by these.",
+            "title": "Replaces"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/NewMessage"
@@ -5139,6 +5304,21 @@
           "paid_on"
         ],
         "title": "NewPayment",
+        "type": "object"
+      },
+      "NextInvoiceNumber": {
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "description": "Empty when the last number has no room left to count on",
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "NextInvoiceNumber",
         "type": "object"
       },
       "Not-Input": {
@@ -6112,8 +6292,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-26.1",
-            "default": "2026-12-26.1",
+            "const": "2026-12-26.2",
+            "default": "2026-12-26.2",
             "title": "Version",
             "type": "string"
           }
@@ -10853,7 +11033,7 @@
             "description": "Previous complete draft is unavailable in the active account"
           },
           "409": {
-            "description": "Draft identifier conflicts or the prior revision changed"
+            "description": "The identifier conflicts or the prior revision changed"
           },
           "422": {
             "content": {
@@ -10870,6 +11050,186 @@
           }
         },
         "summary": "Save"
+      }
+    },
+    "/api/v1/personal/invoices": {
+      "get": {
+        "description": "Newest first. A search looks at the client's name and the invoice number.",
+        "operationId": "listInvoices",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "open",
+                "overdue",
+                "paid",
+                "archived"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "find",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+              "title": "Find",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last invoice of the page before",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last invoice of the page before",
+              "title": "After"
+            }
+          },
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoicePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The last invoice of the page before is gone"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Listed"
+      }
+    },
+    "/api/v1/personal/invoices/next-number": {
+      "get": {
+        "description": "One more than the highest number written the same way as the newest one. Nothing is reserved until it is saved.",
+        "operationId": "readNextInvoiceNumber",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextInvoiceNumber"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Next Number"
       }
     },
     "/api/v1/personal/messages": {
@@ -10968,7 +11328,7 @@
         "summary": "Read"
       },
       "post": {
-        "description": "Asking twice with the same ID is safe.",
+        "description": "Asking twice with the same ID is safe. Taking over another plan happens completely or not at all.",
         "operationId": "startMessagePlan",
         "parameters": [
           {
@@ -11801,7 +12161,7 @@
     },
     "/api/v1/templates/{template_id}/draft.pdf": {
       "post": {
-        "description": "Export a provisional PDF from canonical draft content or the legacy simple draft.",
+        "description": "Export the PDF of a complete invoice, or of the simple form that older apps send.",
         "operationId": "exportDraftPdf",
         "parameters": [
           {

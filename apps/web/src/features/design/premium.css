@@ -34,7 +34,8 @@
 }
 .pi-brand small { display: block; margin-top: .9cqi; font-size: 1.35cqi; font-weight: 600; line-height: 1.35; }
 .pi-title { text-align: end; color: var(--pi-title-ink); }
-.pi-title h2 { font-family: var(--pi-display); font-size: 4.2cqi; font-weight: 700; line-height: 1.05; letter-spacing: .04em; text-transform: uppercase; }
+.pi-title h2 { font-family: var(--pi-display); font-size: 4.2cqi; font-weight: 700; line-height: 1.05; letter-spacing: .04em; text-transform: uppercase; overflow-wrap: anywhere; }
+.pi-title h2 span { display: block; }
 .pi-title p { margin-top: .9cqi; font-size: 1.2cqi; }
 .pi-title .pi-number { max-width: 28cqi; margin-left: auto; margin-top: .5cqi; font-size: 1.8cqi; font-weight: 800; overflow-wrap: anywhere; }
 
@@ -90,7 +91,7 @@
 .pi-grand dd { margin-inline-start: auto; font-size: 3cqi; font-weight: 800; line-height: 1.3; white-space: nowrap; }
 .pi-totals-bar .pi-grand { background: var(--pi-primary); color: var(--pi-on-primary); border-radius: .8cqi; }
 .pi-totals-ribbon .pi-grand { background: var(--pi-metal); color: var(--pi-on-metal); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 1.6cqi 50%); padding-inline-start: 3.4cqi; }
-.pi-totals-boxed .pi-grand { color: var(--pi-heading); border: .3cqi solid var(--pi-rule); }
+.pi-totals-boxed .pi-grand { background: var(--pi-paper); color: var(--pi-heading); border: .3cqi solid var(--pi-rule); }
 
 /* Notes, closing line */
 .pi-notes { display: grid; gap: 1.6cqi; margin-top: auto; padding-top: 2cqi; }

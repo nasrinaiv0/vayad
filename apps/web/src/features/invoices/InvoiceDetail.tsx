@@ -6,6 +6,7 @@ import type {Route} from '../../lib/router';
 import {STATUS_LABEL, useWorkspaceData, type DemoInvoice} from '../../lib/workspace';
 import {useDocumentPrint, ShareDialog} from '../share/ShareDialog';
 import {useShareAccess} from '../share/shareAccess';
+import {inApp} from './draftPdf';
 import {InvoicePaper, type PaperProps} from './InvoicePaper';
 import {DetailSkeleton} from '../../components/ui/Skeletons';
 
@@ -15,7 +16,7 @@ export function paperFor(invoice: DemoInvoice, seller: string): PaperProps {
     currency: invoice.currency, issueDate: invoice.issue_date, dueDate: invoice.due_date,
     lines: invoice.lines.map(l => ({description: l.description, detail: `${l.quantity}${l.unit ? ' ' + l.unit : ''} × ${formatDecimal(invoice.currency, l.unit_price)}`, amount: l.amount})),
     subtotal: invoice.subtotal, discount: null, tax: invoice.tax_total,
-    total: minorToDecimal(invoice.currency, invoice.total_minor), draft: invoice.lifecycle === 'draft',
+    total: minorToDecimal(invoice.currency, invoice.total_minor),
   };
 }
 
@@ -55,7 +56,7 @@ export function InvoiceDetail({id, demoActive, onOpen}: {id: string; demoActive:
   const data = state.data;
   const delivery = invoice.delivery === 'provider_accepted' ? 'Accepted by email provider' : invoice.delivery === 'none' ? 'Not sent' : invoice.delivery === 'bounced' ? 'Bounced' : 'Unknown';
   return <section className="detail" aria-labelledby="detail-title">
-    <PageHeader title={invoice.number} subtitle={<>{invoice.client_name} · {invoice.lifecycle === 'draft' ? 'Draft' : 'Finalized'}</>} meta={<FictionalLabel/>}/>
+    <PageHeader title={invoice.number} subtitle={<>{invoice.client_name} · {invoice.lifecycle === 'draft' ? 'Not sent' : 'Finalized'}</>} meta={<FictionalLabel/>}/>
     <h2 id="detail-title" className="visually-hidden">Invoice {invoice.number}</h2>
     <div className="detail-grid">
       <div className="detail-paper">
@@ -66,7 +67,8 @@ export function InvoiceDetail({id, demoActive, onOpen}: {id: string; demoActive:
         <InvoicePaper {...paperFor(invoice, data.workspace_name)}/>
         <div className="button-stack">
           <button type="button" className="button primary block" onClick={() => setShare(true)}><Icon as={Share2} size={18}/>Share invoice</button>
-          <button type="button" className="button secondary block" aria-disabled={checking} onClick={() => void printWith(() => printDocument(invoice.number))}><Icon as={Printer} size={18}/>Save as PDF or print</button>
+          {/* The Android app has no print window. */}
+          {!inApp() && <button type="button" className="button secondary block" aria-disabled={checking} onClick={() => void printWith(() => printDocument(invoice.number))}><Icon as={Printer} size={18}/>Save as PDF or print</button>}
           <p role="status" className="field-hint">{message}</p>
         </div>
       </div>
@@ -99,7 +101,7 @@ export function InvoiceDetail({id, demoActive, onOpen}: {id: string; demoActive:
         </section>
       </div>
     </div>
-    <ShareDialog documentVersion={invoice} open={share} onClose={() => setShare(false)} fileName={invoice.number} subtitle={invoice.client_name + ' · ' + (invoice.lifecycle === 'draft' ? 'Draft' : 'Finalized invoice')}
+    <ShareDialog documentVersion={invoice} open={share} onClose={() => setShare(false)} fileName={invoice.number} subtitle={invoice.client_name + ' · ' + (invoice.lifecycle === 'draft' ? 'Not sent' : 'Finalized invoice')}
       subject={'Invoice ' + invoice.number} text={invoiceShareText(invoice, data.workspace_name)}/>
   </section>;
 }

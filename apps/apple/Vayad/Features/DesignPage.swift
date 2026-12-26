@@ -222,6 +222,8 @@ private struct DesignDrawing {
             pen.context.fill(ribbon, with: .color(Color(hex: palette.metal)))
             colour = Color(hex: palette.on(palette.metal))
         case .boxed:
+            // Nothing runs under the amount.
+            pen.fill(Color(hex: palette.paper), x: x, y: y, width: width, height: high)
             pen.frame(rule, x: x + 0.15, y: y + 0.15, width: width - 0.3, height: high - 0.3, line: 0.3)
             colour = heading
         }
@@ -304,16 +306,16 @@ private struct DesignDrawing {
     }
 }
 
-/// Everything behind the words: the coloured corner, its ornament, the logo's faint outline and the foot of the page.
+/// Everything behind the words: the coloured corner, its ornament, the logo's faint lines and the foot of the page.
 private struct DesignArt {
     let design: TemplateSpec
     let mark: LogoMark?
-    /// A picture already fills the page, so the logo's outline stays away.
+    /// A picture already fills the page, so the logo's lines stay away.
     let isPlain: Bool
     let pen: PaperPen
 
     /// Artwork behind words stays a hint. The PDF uses the same values.
-    private static let watermark = 0.12, inCorner = 0.3, outlineInCorner = 0.12, outlineOnPaper = 0.05
+    private static let watermark = 0.12, inCorner = 0.3, linesInCorner = 0.15, linesOnPaper = 0.09
 
     private var palette: TemplateSpec.Palette { design.palette }
     /// One unit of the artwork. The page is 210 wide.
@@ -334,7 +336,7 @@ private struct DesignArt {
     func draw() {
         shapes(.watermark, CGRect(x: 46, y: 107, width: 118, height: 118), Self.watermark * design.strength)
         if !isPlain, design.strength > 0, !design.shapes.contains(where: { $0.zone == .watermark }) {
-            outline(CGRect(x: 59, y: 128, width: 92, height: 92), palette.primary, Self.outlineOnPaper * design.strength, in: pen.context)
+            engraving(CGRect(x: 59, y: 128, width: 92, height: 92), palette.primary, Self.linesOnPaper * design.strength, in: pen.context)
         }
         guard let art = PremiumArt.bundled else { return }
         let page = CGAffineTransform(scaleX: unit, y: unit)
@@ -355,11 +357,12 @@ private struct DesignArt {
         shapes(.header, CGRect(x: 122, y: 0, width: 88, height: art.header), Self.inCorner, clip: corner)
         layers(art.top(design), page, clip: clip)
 
+        // Without a coloured ground the title stands on clean paper: cut off there, the logo would leave a hard edge.
+        guard corner != nil || isReversed else { return }
         let ground = isReversed && corner != nil ? palette.secondary : palette.primary
         var inside = pen.context
         inside.clip(to: clip)
-        outline(CGRect(x: 146, y: -4, width: 72, height: 72), corner != nil || isReversed ? palette.on(ground) : palette.primary,
-                corner != nil ? Self.outlineInCorner : Self.outlineOnPaper, in: inside)
+        engraving(CGRect(x: 146, y: -4, width: 72, height: 72), palette.on(ground), Self.linesInCorner, in: inside)
     }
 
     private func layers(_ layers: [PremiumArt.Layer], _ place: CGAffineTransform, clip: Path?) {
@@ -393,9 +396,9 @@ private struct DesignArt {
         }
     }
 
-    /// The logo's shape in one colour, as large as fits in the box.
-    private func outline(_ box: CGRect, _ hex: String, _ opacity: Double, in context: GraphicsContext) {
-        guard let shape = mark?.outline else { return }
+    /// The logo's lines in one colour, as large as fits in the box.
+    private func engraving(_ box: CGRect, _ hex: String, _ opacity: Double, in context: GraphicsContext) {
+        guard let shape = mark?.lines else { return }
         var faint = context
         faint.opacity = opacity
         var image = faint.resolve(Image(decorative: shape, scale: 1).renderingMode(.template))

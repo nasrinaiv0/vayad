@@ -156,7 +156,7 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
       const expected=current?.revision??0;
       const record=await request(member,workflows+'/'+id,isWorkflow,signal,'PUT',{...draft,expected_revision:expected});
       if (record.id!==id || record.revision!==expected+1) throw new ApiError('Unexpected record',502);
-      select(record); setRefresh(n=>n+1);setNotice('Draft saved. Approval is separate.');
+      select(record); setRefresh(n=>n+1);setNotice('Plan saved. Approval is separate.');
     } catch(e) {
       if (e instanceof ApiError && e.status===409) setConflict(await read(id,signal));
       throw e;
@@ -186,32 +186,32 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
       throw e;
     }
   }, 'write');
-  return <section className="card panel-card" aria-label="Sandbox workflows">
-    <h3>Sandbox workflows</h3>
+  return <section className="card panel-card" aria-label="Sandbox plans">
+    <h3>Sandbox plans</h3>
     {listError && <p role="alert">{listError} <button className="link-button" onClick={()=>setRefresh(n=>n+1)}>Retry</button></p>}
-    <label className="field">Saved workflow<select value={current?.id??''} disabled={busy||dirty}
+    <label className="field">Saved plan<select value={current?.id??''} disabled={busy||dirty}
       onChange={e=>{const key=e.target.value; if (key) void run(async signal=>select(await read(key,signal))); else select(null);}}>
-      <option value="">New workflow</option>
+      <option value="">New plan</option>
       {current && !rows.some(r=>r.id===current.id) && <option value={current.id}>{current.name}</option>}
-      {rows.map(row=><option key={row.id} value={row.id}>{row.name.trim() || 'Untitled workflow'} · v{row.revision}</option>)}
+      {rows.map(row=><option key={row.id} value={row.id}>{row.name.trim() || 'Untitled plan'} · v{row.revision}</option>)}
     </select></label>
     {cursor && <button className="link-button" disabled={busy} onClick={()=>void run(async signal=>{
       const page=await request(member,workflows+'?after='+encodeURIComponent(cursor),isList,signal);
       setRows([...rows,...page.items]);setCursor(page.next_after);
-    })}>More workflows</button>}
+    })}>More plans</button>}
     {current && <p>Saved v{current.revision} · {current.status} · {current.active_revision ? 'Approved v'+current.active_revision : 'No approved revision'}</p>}
     {current?.active_revision && !conflict && <button type="button" className="link-button" disabled={busy}
       aria-haspopup="dialog" onClick={()=>setInspecting(true)}>
       <Icon as={CalendarCheck} size={17}/>View approved schedule
     </button>}
     {optionsReady && unavailable && <p role="alert">Review unavailable selections. Remove or replace missing clients, groups, folders or senders before approval.</p>}
-    <button className="button primary" disabled={!optionsReady||unavailable||!completeScope(draft.scope)||busy||!!conflict||(!dirty&&!!current)} onClick={()=>void save()}>Save draft</button>
+    <button className="button primary" disabled={!optionsReady||unavailable||!completeScope(draft.scope)||busy||!!conflict||(!dirty&&!!current)} onClick={()=>void save()}>Save plan</button>
     {dirty && !conflict && <button className="button secondary" disabled={busy} onClick={()=>select(current)}>Discard edits</button>}
     {notice && !dirty && <p role="status">{notice}</p>}
     {error && !command && <p role="alert">{error}</p>}
     {conflict && <><p>Latest saved version · {conflict.name} v{conflict.revision} ({conflict.status})</p>
       <button className="button secondary" onClick={()=>select(conflict)}>Load latest and discard edits</button>
-      {dirty && <button className="button secondary" onClick={()=>{setConflict(null);setCurrent(null);setId(crypto.randomUUID());}}>Keep edits as new draft</button>}</>}
+      {dirty && <button className="button secondary" onClick={()=>{setConflict(null);setCurrent(null);setId(crypto.randomUUID());}}>Keep edits as new plan</button>}</>}
     {current && !dirty && !conflict && current.status!=='paused' && current.active_revision!==current.revision && !forecastReady &&
       <p className="fine-print">Check the schedule preview before approval.</p>}
     {current && !conflict && <div className="button-row">
@@ -230,7 +230,7 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
         writeError={error} resume={command?.action==='resume'?()=>void execute():undefined}
         close={()=>{setInspecting(false);confirm(undefined);}}/>}
     {command && command.action!=='resume' && <Dialog open title={command.action==='activate'?'Review schedule':'Confirm sandbox change'} busy={busy} onClose={()=>confirm(undefined)}>
-      <div className="form-stack"><p>{member.name} · {current?.name.trim() || 'Untitled workflow'} · Saved v{command.expected_revision}</p>
+      <div className="form-stack"><p>{member.name} · {current?.name.trim() || 'Untitled plan'} · Saved v{command.expected_revision}</p>
         {command.action!=='activate' && <strong>Approved v{command.expected_active_revision}</strong>}
         <p>{instructions[command.action]}</p>
         {dirty && <p className="fine-print">Unsaved edits stay in this editor.</p>}

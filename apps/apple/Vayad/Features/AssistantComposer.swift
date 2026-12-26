@@ -17,26 +17,41 @@ private struct ComposerSurface: ViewModifier {
 struct MessageBar<Accessory: View>: View {
     @Binding var text: String
     let prompt: LocalizedStringKey
+    var limit = ChatQuestion.questionLimit
+    /// What happens to the words, when that has to be said where they are written.
+    var note: LocalizedStringKey?
+    /// Takes the place of Send while Aries works.
+    var stop: (() -> Void)?
     let onSend: (String) -> Void
     @ViewBuilder let accessory: () -> Accessory
     @State private var sent = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 4) {
-            accessory()
-            // The system's hint colour is too faint on a grey bar.
-            TextField(text: $text, prompt: Text(prompt).foregroundStyle(Color.primary.opacity(0.65)), axis: .vertical) { Text("Message") }
-                .textFieldStyle(.plain)
-                .tint(Color.primary)
-                .lineLimit(1...6)
-                .padding(.vertical, 12).padding(.leading, 12)
-                .accessibilityLabel("Message")
-            sendButton
+        VStack(alignment: .leading, spacing: 0) {
+            field
+            if let note { SmallPrint(note).padding(.horizontal, 14).padding(.bottom, 10) }
         }
         .padding(4)
         .modifier(ComposerSurface())
         .padding(.horizontal, 12).padding(.bottom, 6)
+        .onChange(of: text) { if text.utf16.count > limit { text = text.cut(to: limit) } }
+        .sensoryFeedback(.impact(weight: .light), trigger: sent)
+    }
+
+    private var field: some View {
+        HStack(alignment: .bottom, spacing: 4) {
+            accessory()
+            // The system's hint colour is too faint on the bar.
+            TextField(text: $text, prompt: Text(prompt).foregroundStyle(Look.muted), axis: .vertical) { Text("Message") }
+                .textFieldStyle(.plain)
+                .vayadFont(.body).foregroundStyle(Look.ink).tint(Look.ink)
+                .lineLimit(1...6)
+                .padding(.vertical, 12).padding(.leading, 12)
+                .accessibilityLabel("Message")
+            // Two buttons, so a press on Stop never becomes a press on Send.
+            if let stop { StopButton(stop: stop) } else { sendButton }
+        }
     }
 
     private var sendButton: some View {
@@ -47,11 +62,10 @@ struct MessageBar<Accessory: View>: View {
             sent += 1
             onSend(message)
         } label: {
-            Image(systemName: "paperplane.fill").font(.body.weight(.medium))
+            VayadIcon(.plane, size: 20)
                 .padding(7)
-                .frame(minWidth: 34, minHeight: 34)
                 .background(inactive ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(Look.accent), in: Circle())
-                .foregroundStyle(inactive ? Color.secondary : Color.black)
+                .foregroundStyle(inactive ? Look.muted : Look.onAccent)
                 .scaleEffect(inactive && !reduceMotion ? 0.94 : 1)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: inactive)
                 .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
@@ -59,7 +73,21 @@ struct MessageBar<Accessory: View>: View {
         .buttonStyle(.plain)
         .disabled(inactive)
         .accessibilityLabel("Send")
-        .sensoryFeedback(.impact(weight: .light), trigger: sent)
+    }
+}
+
+private struct StopButton: View {
+    let stop: () -> Void
+
+    var body: some View {
+        Button(action: stop) {
+            RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(Look.canvas).frame(width: 12, height: 12)
+                .padding(11)
+                .background(Look.ink, in: Circle())
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Stop")
     }
 }
 
@@ -67,17 +95,22 @@ struct MessageBar<Accessory: View>: View {
 struct AssistantComposer: View {
     var onSend: (String) -> Void
     var onNewInvoice: () -> Void
+    /// Nil where designs from a description aren't offered.
+    var onDesign: (() -> Void)?
+    var onAddClient: () -> Void
     var onTemplates: () -> Void
     @State private var text = ""
 
     var body: some View {
-        MessageBar(text: $text, prompt: "Ask AI or create an invoice…", onSend: onSend) {
+        MessageBar(text: $text, prompt: "Ask Aries…", onSend: onSend) {
             Menu {
-                Button("New invoice", systemImage: "doc.badge.plus", action: onNewInvoice)
-                Button("Browse templates", systemImage: "square.stack", action: onTemplates)
+                Button(action: onNewInvoice) { Label("New invoice", systemSized: .invoice) }
+                if let onDesign { Button(action: onDesign) { Label("Design a template", systemSized: .palette) } }
+                Button(action: onAddClient) { Label("Add client", systemSized: .personAdd) }
+                Button(action: onTemplates) { Label("Browse templates", systemSized: .grid) }
             } label: {
-                Image(systemName: "plus").font(.title3.weight(.medium))
-                    .foregroundStyle(Color.primary)
+                VayadIcon(.add)
+                    .foregroundStyle(Look.ink)
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .menuStyle(.button).buttonStyle(.plain)

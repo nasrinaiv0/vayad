@@ -255,6 +255,8 @@ near.add(CUES["file"], tap(620, .16, 1.5), .26)
 chimes.add(CUES["file"] + .02, pluck("G4", .9), .16)
 near.add(CUES["near"], air(1.3, [(0, 260, 0), (.5, 820, .8), (1, 380, 0)]), .11)
 for icon, note in (("before", "D5"), ("due", "G5"), ("person", "F#5"), ("group", "A5"), ("all", "D6"), ("check", "A4"), ("paid", "D5"), ("review", "F#5"), ("mail", "A5"), ("overdue", "D6")):
+    if icon not in BOXES:  # The finished sound was made while the map still had a box for groups.
+        continue
     box = BOXES[icon]
     chimes.add(box["shows"], pluck(note, .7), .13, .4 * box["column"])
     near.add(box["shows"] + .03, tap(1500, .06, .7), .07, .4 * box["column"])
@@ -267,6 +269,8 @@ for wire in film["MAP_WIRES"]:
         take = run["to"] - run["from"]
         near.add(run["from"], air(take, [(0, 900, .1), (.6, 3300, 1), (1, 1500, .3)], .35), .085, line(0, .4 * run.get("side", 0), take))
 for icon, note in (("before", "E6"), ("due", "G6"), ("overdue", "B6"), ("person", "D6"), ("group", "G6"), ("all", "B6"), ("check", "D6"), ("mail", "E6")):
+    if icon not in BOXES:
+        continue
     box, alone = BOXES[icon], icon in ("check", "mail")
     level = 1 if alone else .5
     near.add(box["hit"], tap(1100, .1, 1), .17 * level, .4 * box["column"])

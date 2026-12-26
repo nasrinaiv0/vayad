@@ -34,7 +34,7 @@ const LINE = {
   more: 'Ellipsis', moreVertical: 'EllipsisVertical', menu: 'Menu', sidebar: 'PanelLeft', expand: 'Maximize',
   pencil: 'Pencil', compose: 'SquarePen', fileEdit: 'FilePen', fileAdd: 'FilePlus2', spreadsheet: 'FileSpreadsheet', receipt: 'ReceiptText', terms: 'ScrollText', copy: 'Copy', paste: 'ClipboardPaste',
   trash: 'Trash', archive: 'Archive', unarchive: 'ArchiveRestore', undo: 'Undo2', redo: 'Redo2', startOver: 'RotateCcw', refresh: 'RefreshCw',
-  download: 'Download', upload: 'Upload', cloud: 'Cloud', cloudUpload: 'CloudUpload', offline: 'WifiOff', share: 'Share2', print: 'Printer', link: 'Link', disconnect: 'Unplug', folder: 'FolderOpen',
+  download: 'Download', upload: 'Upload', cloud: 'Cloud', cloudUpload: 'CloudUpload', offline: 'WifiOff', share: 'Share2', print: 'Printer', link: 'Link', database: 'Database', disconnect: 'Unplug', folder: 'FolderOpen',
   image: 'Image', imageAdd: 'ImagePlus', camera: 'Camera', qrCode: 'QrCode', palette: 'Palette', type: 'Type', grid: 'LayoutGrid', layout: 'LayoutTemplate', layers: 'Layers', film: 'Clapperboard',
   wallet: 'Wallet', card: 'CreditCard', trendUp: 'TrendingUp', trendDown: 'TrendingDown', gauge: 'Gauge', branch: 'GitBranch', workflow: 'Workflow', checklist: 'ListChecks', list: 'List',
   lock: 'LockKeyhole', shield: 'Shield', shieldCheck: 'ShieldCheck', shieldQuestion: 'ShieldQuestionMark', key: 'KeyRound', eye: 'Eye', eyeOff: 'EyeOff', signOut: 'LogOut',

@@ -1,7 +1,10 @@
 import {expect, test} from '@playwright/test';
 import cases from '../../../contracts/templates/invoice-cases.json' with {type: 'json'};
+import logoLines from '../../../contracts/templates/logo-lines.json' with {type: 'json'};
 import collection from '../../../contracts/templates/premium-collection.json' with {type: 'json'};
 import {backdropStrength, brandDesign, handPalette} from '../src/features/design/brand';
+import {documentTitle, titleLines} from '../src/features/design/documentTitle';
+import {edges} from '../src/features/design/logoLines';
 import {printedAmount, printedDay, printedTotal} from '../src/features/design/printed';
 import {isPaymentMethods, methodsText, payCode, qrShape, readPayCode, scanTarget} from '../src/features/design/scan';
 import {contrast, isTemplateSpec, onColour} from '../src/features/design/spec';
@@ -14,6 +17,20 @@ test('payment codes, links and text follow the shared cases', () => {
     if (!isPaymentMethods(methods)) throw new Error('A case has methods the app refuses: ' + text);
     expect(methodsText(methods)).toBe(text);
   }
+});
+
+test('a logo is read as lines, the same way as in the PDF', () => {
+  const dots = logoLines.pixels.flat().flatMap(hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)).concat(255));
+  expect([...edges(dots, logoLines.pixels[0]?.length ?? 0, logoLines.pixels.length)]).toEqual(logoLines.lines.flat());
+});
+
+test('a title prints in the same lines and size as in the PDF', () => {
+  for (const {title, lines, size} of cases.titles) {
+    const printed = titleLines(title);
+    expect(printed.lines, title).toEqual(lines);
+    expect(Number(printed.size.toFixed(2)), title).toBe(size);
+  }
+  expect([documentTitle(null), documentTitle({document_title: ''}), documentTitle({document_title: 'Tax invoice'})]).toEqual(['Invoice', 'Invoice', 'Tax invoice']);
 });
 
 test('a design takes the logo’s colours the same way in the browser and the service', () => {

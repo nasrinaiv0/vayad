@@ -22,7 +22,7 @@ export function ProfilePanel({user, demoActive, onOpen, onSignIn}: {
     <Block anchor="plan" title="Plan & usage">
       <div className="card panel-card"><dl className="facts">
         <div><dt>Plan</dt><dd>{demoActive ? 'Demo' : paid ? 'Premium' : 'Free'}</dd></div>
-        <div><dt>Your drafts</dt><dd>{demoActive ? 'Sample data' : paid ? 'On this device and in your account' : 'On this device until you log out'}</dd></div>
+        <div><dt>Your invoices</dt><dd>{demoActive ? 'Sample data' : paid ? 'On this device and in your account' : 'On this device until you log out'}</dd></div>
         {!demoActive && <div><dt>Accounts on this device</dt><dd>{paid ? 'Up to 3' : '1'}</dd></div>}
       </dl></div>
       {(!paid || fixtureWorkspace) && <ul className="card grouped"><LinkRow icon={Wallet} title="See Vayad Premium"
@@ -93,7 +93,7 @@ function RemoveDialog({owner, open, onClose}: {owner: string; open: boolean; onC
   }
 
   return <Dialog open={open} title="Remove this account from the device?" busy={busy} onClose={onClose} size="sm"
-    description="This logs you out and frees one account spot. Drafts, contacts, chats and business details on this device are removed.">
+    description="This logs you out and frees one account spot. Your open invoice, contacts, chats and business details leave this device.">
     <p>Save or download anything you want to keep first. Your account itself stays.</p>
     {failed && <p role="alert">The account is still here. Check your connection and try again.</p>}
     <div className="button-row stretch">

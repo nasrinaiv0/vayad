@@ -63,7 +63,7 @@ function ArtworkSection({design, behind, onChange}: {design: TemplateSpec; behin
   return <>
     <div className="customise-part"><h3>Style</h3><Chips label="Artwork style" options={ORNAMENTS} value={design.ornament} onChange={ornament => onChange({...design, ornament})}/></div>
     <div className="customise-part"><h3>Top corner</h3><Chips label="Top corner" options={CORNERS} value={design.header} onChange={header => onChange({...design, header})}/></div>
-    {behind && <div className="customise-part"><h3>Background <span>{behind === 'picture' ? 'Your picture' : 'A faint outline of your logo'}</span></h3>
+    {behind && <div className="customise-part"><h3>Background <span>{behind === 'picture' ? 'Your picture' : 'Faint lines of your logo'}</span></h3>
       <Segmented label="Background strength" options={STRENGTHS} value={design.backdrop ?? 'full'} onChange={strength => onChange(withStrength(design, strength))}/></div>}
   </>;
 }

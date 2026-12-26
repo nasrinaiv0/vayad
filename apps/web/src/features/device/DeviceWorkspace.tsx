@@ -29,18 +29,18 @@ const NEXT: readonly Shortcut[] = [
   {icon: Layers, title: 'Compare plans', detail: 'Explore Premium', route: {view: 'premium'}},
 ];
 
-/** Home and Invoices on the Free plan: one draft and the contacts, all on this device. */
+/** Home and Invoices on the Free plan: one invoice and the contacts, all on this device. */
 export function DeviceWorkspace({invoices = false, onNew, onOpen}: {invoices?: boolean; onNew: () => void; onOpen: (route: Route) => void}) {
   const {dirty, draftSender} = useDraft();
   return <section className="home device-workspace">
     <PageHeader title={invoices ? 'Invoices' : 'Home'} meta={<span className="plan-eyebrow"><Icon as={Smartphone} size={16}/>Free</span>}/>
     <DraftInProgress onOpen={() => onOpen({view: 'invoice-editor'})}/>
     <div className="home-cards">
-      <StartCard title={invoices && !dirty ? 'Your first draft' : 'Ready to invoice?'}
+      <StartCard title={invoices && !dirty ? 'Your first invoice' : 'Ready to invoice?'}
         action={<button type="button" className="button primary" onClick={onNew}><Icon as={Plus} size={18}/>New invoice</button>}>
         Add a client and your items, check the total and download a standard PDF.</StartCard>
       {!invoices && <Shortcuts title={draftSender ? 'Shortcuts' : 'Get started'} items={draftSender ? NEXT : [SET_UP, ...NEXT]} onOpen={onOpen}/>}
     </div>
-    <p className="device-note"><Icon as={Download} size={17}/>Your draft and contacts stay in this browser until you log out. Download a PDF to keep a copy.</p>
+    <p className="device-note"><Icon as={Download} size={17}/>Your invoice and contacts stay in this browser until you log out. Download a PDF to keep a copy.</p>
   </section>;
 }

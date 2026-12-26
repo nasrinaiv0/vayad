@@ -121,6 +121,8 @@ targets:
       - path: VayadTests
       - path: ../../contracts/templates/invoice-cases.json
         buildPhase: resources
+      - path: ../../contracts/templates/logo-lines.json
+        buildPhase: resources
     dependencies:
       - target: Vayad
     settings:

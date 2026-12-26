@@ -1,6 +1,6 @@
 import {test, expect, type Page, type Route} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import {completeEmailSignIn} from './helpers';
+import {completeEmailSignIn, emptyAccount, settled} from './helpers';
 
 const owner = '11111111-1111-4111-8111-111111111111';
 const workspace = '22222222-2222-4222-8222-222222222222';
@@ -21,6 +21,7 @@ async function signedIn(page: Page, {available = true, items = [] as unknown[]} 
     expect(route.request().headers().authorization).toBe('Bearer ' + token);
     return route.fulfill({json: {providers: [{id: 'gmail', available}, {id: 'outlook', available: false}], items}});
   });
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', route => {
     const {pathname} = new URL(route.request().url());
     if (pathname === '/auth/v1/otp') return route.fulfill({json: {}});
@@ -81,6 +82,7 @@ test('a provider page connects, hands over to the provider and finishes on retur
   const dialog = page.getByRole('dialog', {name: 'Connect Gmail'});
   await expect(dialog).toContainText('Never reads, searches or stores your inbox.');
   await expect(dialog).toContainText('Live sending stays off');
+  await settled(page);
   expect((await new AxeBuilder({page}).include('dialog[open]').analyze()).violations).toEqual([]);
   await dialog.getByRole('button', {name: 'Continue to Google'}).click();
   await page.waitForURL(/accounts\.google\.com/);

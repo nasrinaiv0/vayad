@@ -145,7 +145,11 @@ def test_authoritative_save_and_non_disclosing_lookup(
     save.side_effect = UniqueViolation("private database detail")
     conflict = client.post(PATH, json=payload(), headers=headers)
     assert conflict.status_code == 409
-    assert "private database detail" not in conflict.text
+    assert "private database detail" not in conflict.text and "number" not in conflict.text
+    used = Mock(spec=UniqueViolation, diag=Mock(constraint_name="invoice_number_used"))
+    save.side_effect = type("Used", (UniqueViolation,), {"diag": used.diag})("private database detail")
+    taken = client.post(PATH, json=payload(), headers=headers)
+    assert (taken.status_code, taken.json()) == (422, {"detail": "This invoice number is already used. Choose another one."})
     save.side_effect = ForeignKeyViolation("private database detail")
     missing_predecessor = client.post(PATH, json=payload() | {
         "previous_draft_id": "93000000-0000-4000-8000-000000000002",

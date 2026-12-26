@@ -38,6 +38,53 @@ async function customise(page: Page) {
   await expect(sheet(page)).toBeVisible();
 }
 
+/** A filled badge with a face, on white: the kind of logo whose outline alone is one big block. */
+const badge = (page: Page) => page.evaluate(() => {
+  const canvas = document.createElement('canvas'), pen = canvas.getContext('2d');
+  canvas.width = canvas.height = 200;
+  if (!pen) throw new Error('No canvas');
+  const block = (colour: string, x: number, y: number, width: number, height: number, round: number) => {
+    pen.fillStyle = colour;
+    pen.beginPath();
+    pen.roundRect(x, y, width, height, round);
+    pen.fill();
+  };
+  block('#ffffff', 0, 0, 200, 200, 0);
+  block('#165426', 20, 20, 160, 160, 40);
+  block('#96201e', 50, 80, 100, 40, 16);
+  return canvas.toDataURL('image/png');
+});
+
+test('a solid logo shows as fine lines, only on a coloured corner and on empty paper', async ({page}) => {
+  await templates(page, true, {...PROFILE, logo: await badge(page)});
+  await page.getByRole('button', {name: 'See all'}).click();
+  const pages = page.locator('.designs-grid .pi');
+  await expect(pages.locator('.pi-art-page image')).toHaveCount(await pages.count());
+  const read = await pages.evaluateAll(papers => Promise.all(papers.map(async paper => {
+    const image = new Image();
+    image.src = paper.querySelector<SVGImageElement>('.pi-art-page image')?.href.baseVal ?? '';
+    await image.decode();
+    const canvas = document.createElement('canvas'), pen = canvas.getContext('2d');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    pen?.drawImage(image, 0, 0);
+    const dots = [...pen?.getImageData(0, 0, canvas.width, canvas.height).data ?? []].filter((_, at) => at % 4 === 3);
+    // A coloured corner is painted in the same shape that later cuts the artwork.
+    const shape = paper.querySelector('.pi-art-top clipPath path')?.getAttribute('d');
+    return {
+      filled: dots.filter(value => value > 127).length / dots.length,
+      hasCorner: [...paper.querySelectorAll('.pi-art-top > path')].some(path => path.getAttribute('d') === shape),
+      behindTitle: paper.querySelectorAll('.pi-art-top image').length,
+    };
+  })));
+  expect(new Set(read.map(({hasCorner}) => hasCorner)), 'designs with and without a coloured corner').toEqual(new Set([true, false]));
+  for (const {filled, hasCorner, behindTitle} of read) {
+    expect(filled).toBeGreaterThan(0);
+    expect(filled, 'lines, never a filled block').toBeLessThan(0.2);
+    expect(behindTitle, 'without a coloured corner the title stands on clean paper').toBe(hasCorner ? 1 : 0);
+  }
+});
+
 test('a design takes other colours, headings and artwork, and is saved under its own name', async ({page}) => {
   await page.setViewportSize({width: 1440, height: 1000});
   const sent = await templates(page);

@@ -23,7 +23,7 @@ test('clearing a device also clears the same signed-in draft in another tab',asy
   await other.goto('/#settings/data');
   await action(other,'Clear data on this device').click();
   await other.getByRole('dialog').getByRole('button',{name:'Clear',exact:true}).click();
-  await expect(other.getByRole('status').filter({hasText:/Device draft cleared/})).toBeVisible();
+  await expect(other.getByRole('status').filter({hasText:/This device is cleared/})).toBeVisible();
   await expect(page.locator('.bill-to')).not.toContainText('Private content');
   await expect(page.locator('.bill-to')).toBeVisible();
   await expect(page.locator('.bill-to')).not.toContainText('Private content');
@@ -49,7 +49,7 @@ for (const kind of ['draft','draft-sender','contacts'] as const) {
       await action(page,'Add client').first().click();
       await page.getByLabel('Client name').fill('Old client');
     } else {
-      await page.getByLabel('Draft sender name').fill('Old studio');
+      await page.getByLabel('Sender name').fill('Old studio');
     }
     const key='vayad.'+kind+'.'+identity(1);
     await page.evaluate(key=>{
@@ -82,7 +82,7 @@ for(const blocked of [false,true]) {
     },blocked);
     await action(page,'Clear data on this device').click();
     await page.getByRole('dialog').getByRole('button',{name:'Clear',exact:true}).click();
-    const message=page.getByRole('status').filter({hasText:blocked?/couldn’t clear/:/Device draft cleared/});
+    const message=page.getByRole('status').filter({hasText:blocked?/couldn’t clear/:/This device is cleared/});
     await expect(message).toBeVisible();
     await page.evaluate(()=>{location.hash='#invoices/new';});
     if(blocked)await expect(page.locator('.bill-to')).toContainText('Independent studio');
@@ -135,7 +135,7 @@ test('export includes unsaved edits when quota is exhausted and rejects copies a
   await page.evaluate(()=>localStorage.clear());
   await action(page,'Export device data').click();
   await expect(page.getByRole('alert')).toContainText('Device data could not be read');
-  await expect(action(page,'Download draft backup')).toHaveCount(0);
+  await expect(action(page,'Download backup')).toHaveCount(0);
 });
 
 test('Android device export uses the file picker and rechecks account ownership before writing',async({page})=>{
@@ -210,10 +210,10 @@ for (const kind of ['invoice PDF','personal records'] as const) {
       });
       await signIn(page,isPdf?'invoices/new':'settings/data');
       if(isPdf) {
-        await action(page,'Review & finalize').click();
+        await action(page,'Review').click();
         await answerSender(page);
       }
-      await action(page,isPdf?'Download draft PDF':'Download personal records').click();
+      await action(page,isPdf?'Download PDF':'Download personal records').click();
       await expect.poll(()=>fetched).toBe(true);
       const result=isPdf?/PDF unavailable|device data changed/i:/Could not finish saving|Download incomplete|device data changed/i;
       await expect(page.getByText(result).first()).toBeVisible();
@@ -240,7 +240,7 @@ for(const acceptLoss of [false,true]) {
     await expect(page.locator('.app-header,.bill-to')).toHaveCount(0);
     await action(page,'Log out').click();
     const confirmation=page.getByRole('dialog');
-    await expect(confirmation).toContainText('removes this account’s drafts');
+    await expect(confirmation).toContainText('removes this account’s open invoice, contacts and chats');
     await confirmation.getByRole('button',{name:'Cancel'}).click();
     expect(await page.evaluate(k=>localStorage.getItem(k),key)).toContain('Previous client');
     if(acceptLoss) {
@@ -258,18 +258,18 @@ for(const acceptLoss of [false,true]) {
   });
 }
 
-for (const [sheet, change] of [['review','reset'], ['share','logout'], ['review','navigate'], ['share','current']] as const) {
-  test('Premium print from '+sheet+' rechecks the document after '+change,async ({page})=>{
+for (const change of ['reset','logout','navigate','current'] as const) {
+  test('Premium print from the review rechecks the document after '+change,async ({page})=>{
     const now = Date.UTC(2026,11,21,4);
     await page.clock.install({time:new Date(now)});
     const {login}=await prepare(page,true);
     await login();
     await page.getByText('Skip for now').click();
     await page.goto('/#invoices/new');
-    await action(page,'Review & finalize').click();
+    await action(page,'Review').click();
     await answerSender(page);
-    if (sheet==='share') await action(page,'Share estimate').click();
-    const print=action(page,sheet==='share'?'Save as PDF or print':'Print estimate');
+    await page.getByRole('button',{name:'More for this invoice'}).click();
+    const print=page.getByRole('menuitem',{name:'Print',exact:true});
     await expect(print).toBeEnabled();
     await page.clock.pauseAt(now+120_000);
     const title=await page.title();
@@ -280,13 +280,24 @@ for (const [sheet, change] of [['review','reset'], ['share','logout'], ['review'
         window.dispatchEvent(new Event('afterprint'));
       }});
     });
-    await Promise.all([page.waitForResponse('**/api/v1/capabilities'), print.click()]);
+    // The invoice is saved before it is printed. The change comes while that save is on its way.
+    let answer=()=>{};
+    const changed=new Promise<void>(resolve=>{answer=resolve;});
+    await page.route('**/api/v1/personal/drafts/*',async r=>{ await changed; await r.fallback(); });
+    await Promise.all([page.waitForRequest('**/api/v1/personal/drafts/*'), print.click()]);
     await expect(print).toBeHidden();
+    // Leaving the page stops the save at once, so its end is awaited from before the change.
+    const isSave=(request:{url():string})=>request.url().includes('/api/v1/personal/drafts/');
+    const over=Promise.race([page.waitForEvent('requestfinished',isSave), page.waitForEvent('requestfailed',isSave)]);
     if (change==='reset') await page.evaluate(id=>localStorage.setItem('vayad.record-version.'+id,crypto.randomUUID()),identity(1));
     if (change==='logout') await page.context().clearCookies();
     if (change==='navigate') await page.evaluate(()=>{location.hash='#clients';});
-    await page.clock.runFor(150);
-    expect(await page.evaluate(()=>Reflect.get(window,'printed'))).toEqual(change==='current'?['draft-estimate']:[]);
+    answer();
+    await over;
+    const printed=async()=>{ await page.clock.runFor(150); return await page.evaluate(()=>Reflect.get(window,'printed')); };
+    if (change==='current') await expect.poll(printed).toEqual(['invoice-INV-0001']);
+    // As many looks as the print above may need.
+    else for(let look=0;look<8;look++) expect(await printed()).toEqual([]);
     expect(await page.title()).toBe(change==='navigate'?'Clients · Vayad':title);
   });
 }

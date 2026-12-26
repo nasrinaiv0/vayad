@@ -20,7 +20,7 @@ export function MailPrompt({member}: {member: Membership}) {
   return <section className="card panel-card mail-prompt" aria-labelledby="mail-prompt-title">
     <h3 id="mail-prompt-title">Connect an email account to send reminders</h3>
     <p>{offered.length ? 'Reminders go out from your own address, so replies come straight to you.'
-      : 'Email connections aren’t set up on this deployment yet. Your workflow can still be drafted and tested.'}</p>
+      : 'Email connections aren’t available yet. You can plan and test your reminders already.'}</p>
     {!!offered.length && <div className="mail-prompt-actions">
       {MAIL_PROVIDERS.filter(p => offered.some(o => o.id === p)).map(p => <button key={p} type="button" className="button secondary small"
         onClick={() => setConnecting(p)}><ProviderMark provider={p}/>Connect {PROVIDER_NAME[p]}</button>)}

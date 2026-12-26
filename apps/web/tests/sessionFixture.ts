@@ -1,10 +1,13 @@
 import {expect, type Page} from '@playwright/test';
+import {emptyAccount} from './helpers';
 
 export const identity=(n:number)=>('00000000-0000-4000-8000-'+String(n).padStart(12,'0'));
 export async function prepare(page:Page, paid=false, name='River Lane') {
   let number=1;
   const requests:string[]=[];
   await page.addInitScript(()=>localStorage.setItem('vayad.preferences', JSON.stringify({intro:false})));
+  // Nothing is saved yet. invoiceBook.ts keeps some invoices.
+  await emptyAccount(page);
   await page.context().route('https://vayad-fixture.supabase.co/**',async r=>{
     const path=new URL(r.request().url()).pathname;
     const id=identity(number);
@@ -32,10 +35,17 @@ export async function prepare(page:Page, paid=false, name='River Lane') {
     return r.fulfill({json:{starts_at:'2026-11-21T00:00:00Z',as_of:'2026-12-21T00:00:00Z',
       personal_client_count:0,currencies:[]}});
   });
-  await page.context().route('**/api/v1/personal/receivables/alerts*',r=>r.fulfill({json:{alerts:[],more:0}}));
+  // An invoice is saved before it goes out. This account takes every save and keeps nothing.
+  await page.context().route('**/api/v1/personal/drafts/*',async r=>{
+    if(r.request().method()!=='POST') return r.fulfill({status:404,json:{detail:'Unavailable'}});
+    const content=r.request().postDataJSON();
+    const totals=await (await page.request.post('/api/v1/draft/invoice-totals',{data:content.invoice})).json();
+    return r.fulfill({json:{status:'complete',next_draft_id:null,snapshot:{version:1,totals,content}}});
+  });
+  await page.context().route('**/api/v1/personal/clients/design',r=>r.fulfill({json:{id:identity(901),name:r.request().postDataJSON().client_name,created:false}}));
   page.on('request',r=>{
     const path=new URL(r.url()).pathname;
-    if(/^\/api\/v1\/(automation|personal|assistant|designs\/generate|mail|demo)\b/.test(path) && !path.endsWith('/receivables/alerts')) requests.push(path);
+    if(/^\/api\/v1\/(automation|personal|assistant|designs\/generate|mail|demo)\b/.test(path) && !/\/(receivables|receivables\/alerts|personal\/messages)$/.test(path)) requests.push(path);
   });
   await page.goto('/#signin');
   return {requests, setPaid:(value:boolean)=>{paid=value;}, login:async (n=1)=>{

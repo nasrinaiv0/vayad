@@ -12,7 +12,7 @@ Updated 25 December 2026. Codex implementation. Review is specific to each candi
 4. Merge the exact commit that was checked. Note the live deployment first: it is the way back.
 5. Wait for the deployment of the merge commit to be ready, then run `python tools/release_check.py production vayad.nasrinai.com <commit>` from a clean checkout of `main`, open the site and look at the runtime errors.
 
-If the build fails, the previous version stays live. If the new version is faulty, use Vercel's rollback to the noted deployment. Vercel stops giving new `main` deployments the live domain after a rollback, until someone promotes one.
+If the build fails, the previous version stays live. If the new version is faulty, use Vercel's rollback to the noted deployment, unless the release notes say that it can't read what the new one saved. Then correct forward. #59 is such a release once somebody has saved an invoice with a title of their own. Vercel stops giving new `main` deployments the live domain after a rollback, until someone promotes one.
 
 ## Releasing privacy requests and account deletion
 

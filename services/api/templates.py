@@ -22,6 +22,7 @@ from .domain import (
     quantum,
 )
 from .draft_snapshots import DraftContent, DraftParty
+from .invoice_words import amount_of, day_of, file_name, name_of, sums_of, title_of
 from .invoicing import TotalsError, compute_totals
 from .pdf_document import Orientation, PdfDocument, PdfUnavailable, UnsupportedPdf, render_document
 
@@ -171,7 +172,7 @@ def fictional_draft() -> InvoiceDraft:
                                            unit_price="1500.00"),
                                InvoiceLine(description="Project documentation", quantity="1",
                                            unit_price="750.00")],
-                        notes="Sample only. Not a tax invoice.")
+                        notes="Sample only.")
 
 
 def render_pdf(preview: Preview) -> bytes:
@@ -185,7 +186,7 @@ def render_pdf(preview: Preview) -> bytes:
          for line, total in zip(draft.items, preview.line_totals, strict=True)],
         [("Subtotal", draft.currency + " " + preview.subtotal),
          ("Manual tax", draft.currency + " " + preview.tax),
-         ("Draft total", draft.currency + " " + preview.total)],
+         ("Total due", draft.currency + " " + preview.total)],
         [("Notes", draft.notes or "No additional notes.")],
     ))
 
@@ -202,6 +203,7 @@ def _party_text(party: DraftParty | None, fallback_name: str = "") -> str:
 def complete_document(entry: Source, draft: DraftContent, orientation: Orientation) -> PdfDocument:
     invoice = draft.invoice
     totals = compute_totals(invoice)
+    digits = len(totals.total.partition(".")[2])
     style = registry.designs[entry.id]
     rows: list[tuple[str, ...]] = []
     for line, total in zip(invoice.items, totals.lines, strict=True):
@@ -215,13 +217,13 @@ def complete_document(entry: Source, draft: DraftContent, orientation: Orientati
         if Decimal(line.tax_percent) or line.tax_inclusive:
             mode = "Tax included at " if line.tax_inclusive else "Tax at "
             descriptions.append(mode + line.tax_percent + "%")
-        rows.append(("\n".join(descriptions), line.quantity, line.unit_price, total.discount,
-                     total.tax, total.total))
+        rows.append(("\n".join(descriptions), line.quantity, *(amount_of(value, digits) for value in
+                     (line.unit_price, total.discount, total.tax, total.total))))
     details = [
-        (f"Draft: {draft.draft_number}" if draft.draft_number else "",
+        (f"Invoice number: {draft.draft_number}" if draft.draft_number else "",
          f"Reference: {draft.reference}" if draft.reference else ""),
-        (f"Issue date: {invoice.issue_date}", f"Due date: {invoice.due_date}"),
-        (f"Currency: {invoice.currency}", f"Payment terms: {draft.payment_terms_days} days"),
+        (f"Invoice date: {day_of(invoice.issue_date)}", f"Due date: {day_of(invoice.due_date)}"),
+        (f"Currency: {invoice.currency}", ""),
     ]
     presentation = draft.presentation
     seller = _party_text(draft.sender)
@@ -233,20 +235,18 @@ def complete_document(entry: Source, draft: DraftContent, orientation: Orientati
     sections = [("Terms", invoice.terms), ("Terms & policies", draft.policies or ""), ("Notes", invoice.notes),
                 ("Payment instructions", draft.payment_instructions or "")]
     sections.extend((draft.custom_fields or {}).items())
-    amounts = [
-        ("Subtotal", totals.subtotal), ("Discounts", totals.discount_total),
-        ("Before tax", totals.taxable_total), ("Tax", totals.tax_total), ("Draft total", totals.total),
-    ]
+    amounts = [(label, f"{'-' if label == 'Discount' else ''}{invoice.currency} {amount_of(value, digits)}")
+               for label, value in (*sums_of(draft, totals), ("Total due", totals.total))]
     return PdfDocument(
         orientation, entry.name, style.layout, style.accent, seller,
         _party_text(draft.customer, draft.client_name), details,
         ("Description", "Qty", "Unit price", "Discount", "Tax", "Amount"),
         (.32, .10, .145, .145, .125, .165), rows,
-        [(label, f"{invoice.currency} {value}") for label, value in amounts],
+        amounts,
         [(label, value) for label, value in sections if value],
         logo_png=presentation.logo_png if presentation else None,
         mark=(draft.sender.name if draft.sender else "") or (presentation.sender_label if presentation else ""),
-        embedded_typeface=True,
+        embedded_typeface=True, title=title_of(draft), name=name_of(draft),
     )
 
 
@@ -271,9 +271,9 @@ def apply_template(template_id: str, user: Identity) -> Selection:
     return selection(entry, user)
 
 
-def pdf_response(pdf: bytes) -> Response:
+def pdf_response(pdf: bytes, name: str = "invoice.pdf") -> Response:
     return Response(pdf, media_type="application/pdf", headers={
-        "Content-Disposition": 'attachment; filename="vayad-draft.pdf"',
+        "Content-Disposition": f'attachment; filename="{name}"',
         "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
     })
 
@@ -294,18 +294,18 @@ def render_draft(draft: DraftContent, user: VerifiedPrincipal | None, entry: Sou
     if draft.presentation and (saved := draft.presentation.catalog_template):
         authorize(entry_for(saved.id), user)
         if saved.id != entry.id or saved.orientation != orientation:
-            raise HTTPException(422, "Use the design and orientation shown in the draft")
+            raise HTTPException(422, "Use the design and orientation shown in the invoice")
     design = draft.presentation.design if draft.presentation else None
     if (design or draft.payment_methods) and (user is None or not user.premium):
         raise HTTPException(403, "Active premium subscription required")
     if design and (entry.id != STANDARD_ID or orientation != "portrait"):
-        raise HTTPException(422, "Use the design and orientation shown in the draft")
+        raise HTTPException(422, "Use the design and orientation shown in the invoice")
     try:
         if design:
             return render_design(draft, design, repeatable=repeatable)
         return render_document(complete_document(entry, draft, orientation), repeatable=repeatable)
     except TotalsError:
-        raise HTTPException(422, "Invalid complete draft totals") from None
+        raise HTTPException(422, "Invalid invoice totals") from None
     except UnsupportedPdf as exc:
         raise HTTPException(422, str(exc)) from None
     except PdfUnavailable:
@@ -336,8 +336,8 @@ def _authorize_draft_export(template_id: str, user: Identity) -> Source:
 def draft_pdf(draft: DraftContent | InvoiceDraft, user: Identity,
               entry: Annotated[Source, Depends(_authorize_draft_export)],
               orientation: Orientation = "portrait") -> Response:
-    """Export a provisional PDF from canonical draft content or the legacy simple draft."""
+    """Export the PDF of a complete invoice, or of the simple form that older apps send."""
     if isinstance(draft, InvoiceDraft):
         return pdf_response(render_pdf(make_preview(entry, draft, orientation, user)))
 
-    return pdf_response(render_draft(draft, user, entry, orientation))
+    return pdf_response(render_draft(draft, user, entry, orientation), file_name(draft))

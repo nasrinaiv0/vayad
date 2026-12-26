@@ -1,4 +1,4 @@
-import {answerSender, completeEmailSignIn} from './helpers';
+import {answerSender, backToEditor, completeEmailSignIn, emptyAccount} from './helpers';
 import {test, expect} from '@playwright/test';
 
 test('private workspace sign-in and draft save use the signed-in identity',async({page})=>{
@@ -9,6 +9,7 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   let deletes=0;
   let refreshed=false;
   await page.clock.install();
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**',async route=>{
     const path=new URL(route.request().url()).pathname;
     if(path==='/auth/v1/token' && new URL(route.request().url()).searchParams.get('grant_type')==='refresh_token'){
@@ -61,21 +62,20 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   await page.getByRole('button',{name:'Close',exact:true}).click();
   await page.goto('/#invoices/new');
   await page.clock.runFor(2000);
-  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  await page.getByRole('button',{name:'Save private draft'}).click();
-  await expect(page.getByRole('status').filter({hasText:'Saved to your workspace'})).toBeVisible();
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'Invoice saved'})).toBeVisible();
   expect(stored).toBe(true);
   expect(refreshed).toBe(true);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog',{name:'Review draft'})).toBeHidden();
+  await backToEditor(page);
   await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:'Clients',exact:true}).click();
   await page.getByRole('button',{name:'Add client'}).click();
   let dialog=page.getByRole('dialog');
   await dialog.getByLabel('Client name').fill('Studio North');
   await dialog.getByLabel('Email address (optional)').fill('studio@example.test');
   await dialog.getByRole('button',{name:'Save client'}).click();
-  await page.getByRole('button',{name:/Studio North/}).click();
+  await expect(page.getByRole('heading',{level:1,name:'Studio North'})).toBeVisible();
   await page.getByRole('button',{name:'Client settings'}).click();
   dialog=page.getByRole('dialog');
   await dialog.getByLabel('Client name').fill('North Design');

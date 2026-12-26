@@ -54,7 +54,8 @@ final class ReaderTests: XCTestCase {
         let help = app.buttons["Help Center"]
         XCTAssertTrue(help.waitForExistence(timeout: patience))
         help.tap()
-        XCTAssertTrue(app.staticTexts["Where do I start?"].waitForExistence(timeout: patience))
+        // The question is a button that opens its answer.
+        XCTAssertTrue(app.descendants(matching: .any)["Where do I start?"].firstMatch.waitForExistence(timeout: patience))
         save("help")
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(policy.waitForExistence(timeout: patience))

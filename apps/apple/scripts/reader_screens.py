@@ -39,6 +39,35 @@ SCREENS = {
     "WorkScreensTests/testRoutineScreens": (
         "work-recurring-dark", "work-recurring", "work-history-new-dark", "work-history",
         "work-follow-ups-dark", "work-follow-ups", "work-follow-up"),
+    "SettingsScreensTests/testTheIndexAndTheAccount": (
+        "settings-index-dark", "settings-index-large", "settings-index", "settings-account-dark", "settings-account", "settings-profile"),
+    "SettingsScreensTests/testTheBusinessAndItsTerms": (
+        "settings-business-dark", "settings-business-large", "settings-business", "settings-wording", "settings-terms-dark", "settings-terms",
+        "settings-consent", "settings-country"),
+    "SettingsScreensTests/testSetupOfABusinessAndOfOnePerson": ("settings-setup-business-dark", "settings-setup-business"),
+    "SettingsScreensTests/testSetupOnThisDevice": ("settings-setup-large", "settings-setup"),
+    "SettingsScreensTests/testSigningIn": (
+        "settings-front-dark", "settings-front", "settings-signin-dark", "settings-signin-large", "settings-signin", "settings-code"),
+    "SettingsScreensTests/testTheLockAndTheWidgets": (
+        "settings-locked-dark", "settings-locked-large", "settings-locked", "settings-cover", "settings-widgets-dark", "settings-widgets"),
+    "SettingsScreensTests/testHelpAndPolicies": (
+        "settings-help-dark", "settings-help-large", "settings-help", "settings-policy-dark", "settings-policy-large", "settings-policy"),
+    "SettingsScreensTests/testRequestsAboutTheOwnData": ("settings-requests", "settings-deletion-asked"),
+    "SettingsScreensTests/testAskingForDeletion": ("settings-deletion-dark", "settings-deletion-large", "settings-deletion"),
+    "SettingsScreensTests/testABusinessOnThisDeviceOnly": ("settings-business-free",),
+    "SettingsScreensTests/testThePagesOfSettings": (
+        "settings-appearance-dark", "settings-appearance", "settings-defaults", "settings-automation", "settings-region", "settings-lock", "settings-devices",
+        "settings-privacy", "settings-data", "settings-support-dark", "settings-support", "settings-plans-dark", "settings-plans-large", "settings-plans"),
+    "ShellScreensTests/testTheHeader": (
+        "shell-header-night-dark", "shell-header-scrolled", "shell-header-large", "shell-header-free", "shell-header"),
+    "ShellScreensTests/testTheSearch": (
+        "shell-search-found-dark", "shell-search-found", "shell-search-none", "shell-search-large", "shell-search"),
+    "ShellScreensTests/testAries": (
+        "shell-chat-start", "shell-chat-asks-large", "shell-chat-asks", "shell-chat-answer-dark", "shell-chat-answer-large", "shell-chat-answer",
+        "shell-chat-terms", "shell-chat-looks", "shell-chat-designs-dark", "shell-chat-designs", "shell-chat-history"),
+    "ShellScreensTests/testTheNotifications": (
+        "shell-notices-dark", "shell-notices-large", "shell-notices-settings", "shell-notices-off", "shell-notices-failed", "shell-notices"),
+    "ShellScreensTests/testTheTabs": ("shell-tabs-dark", "shell-tabs-free", "shell-tabs"),
     "IntroScreensTests/testEverySceneHasItsPictureAndWords": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }
 

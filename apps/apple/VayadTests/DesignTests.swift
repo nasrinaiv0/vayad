@@ -29,6 +29,19 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(SVGPath.steps("10 10"), [])
     }
 
+    /// The PDF and the web app read the same picture.
+    func testALogoIsReadAsLinesLikeInTheBrowser() throws {
+        struct Shared: Decodable { let pixels: [[String]], lines: [[UInt8]] }
+        let url = try XCTUnwrap(Bundle(for: DesignTests.self).url(forResource: "logo-lines", withExtension: "json"))
+        let shared = try JSONDecoder().decode(Shared.self, from: Data(contentsOf: url))
+        let bytes = try shared.pixels.flatMap { try $0.flatMap { hex -> [UInt8] in
+            let value = try XCTUnwrap(UInt32(hex.dropFirst(), radix: 16))
+            return [UInt8(value >> 16 & 255), UInt8(value >> 8 & 255), UInt8(value & 255), 255]
+        } }
+        XCTAssertEqual(LogoLines.edges(bytes, width: shared.pixels[0].count, height: shared.pixels.count), shared.lines.flatMap { $0 })
+        XCTAssertEqual(LogoLines.edges([], width: 9, height: 9), [], "A picture that can't be read has no lines")
+    }
+
     func testAnArcStaysOnItsCircle() {
         // Half a circle around 10, 0, with the flags written together.
         for (text, side) in [("M0 0A10 10 0 0120 0", -1.0), ("M0 0a10 10 0 1 0 20 0", 1.0)] {

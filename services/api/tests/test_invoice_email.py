@@ -2,6 +2,7 @@
 import base64
 import json
 import logging
+import re
 from html.parser import HTMLParser
 from io import BytesIO
 from types import SimpleNamespace
@@ -56,7 +57,7 @@ class Mail:
     def post(self, path: str = SEND_PATH, draft: dict[str, object] | None = None, **changes: object) -> tuple[int, dict[str, object]]:
         content: dict[str, object] = {"draft": draft or invoice(SPEC)}
         if path == SEND_PATH:
-            content |= {"to": "client@example.test", "message": "Hello,\nHere is the estimate.",
+            content |= {"to": "client@example.test", "message": "Hello,\nHere is the invoice.",
                         "send_id": "93000000-0000-4000-8000-000000000001"} | changes
         response = TestClient(main.app, base_url="https://localhost").post(path, json=content)
         return response.status_code, response.json()
@@ -81,14 +82,15 @@ def test_the_client_gets_an_html_message_with_the_draft_attached_as_a_pdf(mail: 
     message = sent.mail
     assert message["from"] == '"Altavera Studio via Vayad" <invoices@example.test>'
     assert message["to"] == ["client@example.test"] and message["reply_to"] == "owner@example.test"
-    assert message["subject"] == "Estimate EST-22 from Altavera Studio"
+    assert message["subject"] == "Invoice INV-22 from Altavera Studio"
     pdf = message["attachments"][0]
-    assert pdf["filename"] == "estimate-EST-22.pdf" and pdf["content_type"] == "application/pdf"
+    assert pdf["filename"] == "invoice-INV-22.pdf" and pdf["content_type"] == "application/pdf"
     data = base64.b64decode(pdf["content"], validate=True)
     assert data.startswith(b"%PDF-") and data.rstrip().endswith(b"%%EOF")
     # 2 lines of 2 x 62.50, less 20%, plus 12%: worked out by the server, in both versions of the message.
     for version in (message["html"], message["text"]):
-        assert "PHP 224.00" in version and "not a tax invoice" in version and "Here is the estimate." in version
+        assert "PHP 224.00" in version and "Here is the invoice." in version
+        assert not re.search("estimate|draft|not a tax invoice", version, re.IGNORECASE)
     assert sent.headers["Authorization"] == "Bearer re_test_key_0000"
 
 
@@ -221,7 +223,7 @@ def test_what_people_type_stays_text_and_the_message_loads_nothing(mail: Mail) -
     assert not {tag for tag, _ in tags.seen} & {"script", "a", "i", "link", "iframe", "form"}
     assert not any(name.startswith("on") or name == "href" for _, attributes in tags.seen for name in attributes)
     assert "url(" not in html and "A &amp; B &lt;i&gt;Studio&lt;/i&gt;" in html and "evil.example.test/x.png&quot;" in html
-    assert mail.sent[0].mail["attachments"][0]["filename"] == "estimate-a-href-x-1.pdf"
+    assert mail.sent[0].mail["attachments"][0]["filename"] == "invoice-a-href-x-1.pdf"
 
 
 def test_the_sender_name_cannot_add_an_address_or_header(mail: Mail) -> None:
@@ -237,7 +239,7 @@ def test_replies_go_to_the_business_and_never_to_an_apple_private_address(mail: 
     status, shown = mail.post(PREVIEW_PATH, draft)
     shown.pop("pages")
     assert status == 200 and shown == {"sender": "Altavera Studio via Vayad", "address": "invoices@example.test", "reply_to": "studio@example.test",
-                                       "subject": "Estimate EST-22 from Altavera Studio", "attachment": "estimate-EST-22.pdf"}
+                                       "subject": "Invoice INV-22 from Altavera Studio", "attachment": "invoice-INV-22.pdf"}
     status, refused = mail.post(PREVIEW_PATH)
     assert status == 422 and "business email" in str(refused["detail"])
     assert mail.post()[0] == 422 and mail.sent == []
