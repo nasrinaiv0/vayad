@@ -60,7 +60,7 @@ test('a four-place price and fixed discount reach the API intact and excess prec
   await line.getByRole('button',{name:'Done'}).click();
   await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  await expect(page.getByText(/require unit prices below/)).toBeVisible();
+  await expect(page.getByText(/a price of 10,000,000 or more/)).toBeVisible();
   await expect(page.getByRole('button',{name:'Download PDF'})).toHaveCount(0);
   await backToEditor(page);
   await page.getByRole('button',{name:/^Edit line 1:/}).click();
