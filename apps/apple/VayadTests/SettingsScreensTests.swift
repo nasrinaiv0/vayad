@@ -144,6 +144,17 @@ import XCTest
         try await picture("code", shown(ScrollView { SignInCode(email: "dirk@nasrinai.example").padding(24) }.background(Look.canvas), nobody))
     }
 
+    func testHelpAndPolicies() async throws {
+        let paid = try await account(paid: true)
+        defer { paid.logout() }
+        try await picture("help", shown(HelpCenter().sheetTitle(Text("Help Center")), paid))
+        try await picture("help-dark", dark: true, shown(HelpCenter().sheetTitle(Text("Help Center")), paid))
+        try await picture("help-large", shown(HelpCenter().sheetTitle(Text("Help Center")), paid).environment(\.dynamicTypeSize, .accessibility2))
+        try await picture("policy", shown(PolicyDraftView(document: .privacy), paid))
+        try await picture("policy-dark", dark: true, shown(PolicyDraftView(document: .terms), paid))
+        try await picture("policy-large", shown(PolicyDraftView(document: .deletion), paid).environment(\.dynamicTypeSize, .accessibility2))
+    }
+
     func testRequestsAboutTheOwnData() async throws {
         let person = try await account(paid: true, asked: [("erasure", "in_review"), ("account_deletion", "received"), ("access", "completed")])
         defer { person.logout() }

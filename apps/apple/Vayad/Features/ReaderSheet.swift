@@ -7,7 +7,7 @@ struct ReaderSheet: View {
 
     var body: some View {
         NavigationStack {
-            PolicyDraftView(document: document)
+            PolicyDraftView(document: document, isRoot: true)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         #if os(macOS)

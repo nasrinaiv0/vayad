@@ -34,7 +34,7 @@ class AppleSettingsTests(unittest.TestCase):
 
     def test_settings_have_no_system_symbols_stars_or_gradients(self):
         for name in ("SettingsView", "SettingsParts", "AccountViews", "AppearanceSettings", "InvoiceDefaultsSettings", "RegionSettings",
-                     "BusinessSettings", "WordingSettings", "TermsSheet", "SetupView", "SetupParts", "BusinessSetup", "AiConsentQuestion", "ReportSheet", "SettingsFields", "AutomationSettings", "SignInView", "SignInCode", "PrivacyCenter", "PrivacyRequestViews", "AppleDisconnectRow", "ReaderSheet", "UnlockView", "WelcomeView", "SecuritySettings", "DataSettings", "SupportSettings", "PlanView"):
+                     "BusinessSettings", "WordingSettings", "TermsSheet", "SetupView", "SetupParts", "BusinessSetup", "AiConsentQuestion", "ReportSheet", "SettingsFields", "AutomationSettings", "SignInView", "SignInCode", "PrivacyCenter", "PrivacyRequestViews", "AppleDisconnectRow", "ReaderSheet", "PolicyDraftView", "ReadingViews", "HelpCenter", "SupportSettings", "UnlockView", "WelcomeView", "SecuritySettings", "DataSettings", "SupportSettings", "PlanView"):
             source = (SWIFT / f"Features/{name}.swift").read_text()
             for word in ("systemImage", "systemName", "crown", "sparkle", "Gradient(", ".yellow"):
                 self.assertNotIn(word, source, name)
@@ -59,6 +59,16 @@ class AppleSettingsTests(unittest.TestCase):
             for text in words:
                 self.assertIn(text, swift)
         self.assertGreaterEqual(len(re.findall(r"<dt>", web)), 3)
+
+    def test_help_has_the_web_apps_topics_and_words(self):
+        library = (SWIFT / "Core/HelpAnswers.swift").read_text()
+        topics = re.search(r"TOPICS = \[(.*?)\]", (WEB.parent / "help/helpTopics.ts").read_text())[1].replace("'", '"')
+        self.assertIn(f"static let topics = [{topics}]", library)
+        help_center, ours = (WEB.parent / "help/HelpCenter.tsx").read_text(), (SWIFT / "Features/HelpCenter.swift").read_text()
+        for words in ("Didn’t find it? Write to us and a person answers. Leave out passwords, codes and bank details.",
+                      "Try one word, like “PDF” or “reminder”. Or write to us below.", "Ask a person", "Report a problem", "Search help"):
+            self.assertIn(words, help_center)
+            self.assertIn(words, ours)
 
     def test_requests_have_the_web_apps_words(self):
         """Names, purposes and what each request does come from the same sentences."""
