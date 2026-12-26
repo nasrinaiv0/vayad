@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from services.api.auth import principal
 from services.api.main import app
+from services.api.public_pages import public_page
 
 OPEN = {
     # The same for everyone, and nothing about a person.
@@ -47,6 +48,12 @@ ROUTES = list(_routes(app))
 def test_only_listed_addresses_answer_without_a_session() -> None:
     assert len(ROUTES) > 60  # the walk reached the routers inside the app
     assert {route.path for route in ROUTES if not _asks_who(route.dependant)} == OPEN
+
+
+def test_every_page_behind_a_clients_link_has_a_limit() -> None:
+    # The payment page counts in the database, see supabase/proposals/payment-portal.sql.
+    limited = {route.path for route in ROUTES if any(needs.call is public_page for needs in route.dependant.dependencies)}
+    assert limited == {path for path in OPEN if path.startswith(("/api/v1/pay-date/", "/api/v1/reminders/"))}
 
 
 @pytest.mark.parametrize("route", [r for r in ROUTES if r.path not in OPEN and r.path != "/api/v1/templates"],

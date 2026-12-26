@@ -9,14 +9,15 @@ from hashlib import sha256
 from typing import Annotated, Any
 
 import psycopg
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import StringConstraints
 
 from .domain import IsoDate, StrictModel
 from .follow_up_runner import runner_database
 from .follow_ups import FollowUpSetup, follow_up_setup
+from .public_pages import public_page
 
-router = APIRouter(prefix="/api/v1/pay-date")
+router = APIRouter(prefix="/api/v1/pay-date", dependencies=[Depends(public_page)])
 log = logging.getLogger("vayad.follow_ups")
 
 OFF = "This page is unavailable right now. Reply to the email instead."
@@ -28,7 +29,8 @@ REASONS = {
 }
 ERRORS: dict[int | str, dict[str, Any]] = {
     404: {"description": "The link is not open"}, 409: {"description": "No choices left"},
-    422: {"description": "Invalid link or date"}, 503: {"description": "Follow-ups are not available"},
+    422: {"description": "Invalid link or date"}, 429: {"description": "Too many tries in a minute"},
+    503: {"description": "Follow-ups are not available"},
 }
 
 

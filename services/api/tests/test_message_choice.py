@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.datastructures import State
 
+from services.api import public_pages
 from services.api.channels.accounts import (
     Access,
     Binding,
@@ -42,6 +43,7 @@ def job(monkeypatch: pytest.MonkeyPatch) -> Job:
     for name, value in MESSAGE_ENV.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(app, "state", State({"jwt_config": None, "membership_resolver": None}))
+    monkeypatch.setattr(public_pages, "door", public_pages.Door())
     return Job(monkeypatch)
 
 

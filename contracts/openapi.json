@@ -11774,6 +11774,9 @@
           "422": {
             "description": "Invalid link or date"
           },
+          "429": {
+            "description": "Too many tries in a minute"
+          },
           "503": {
             "description": "Follow-ups are not available"
           }
@@ -11814,6 +11817,9 @@
           },
           "422": {
             "description": "Invalid link or date"
+          },
+          "429": {
+            "description": "Too many tries in a minute"
           },
           "503": {
             "description": "Follow-ups are not available"
@@ -13570,6 +13576,9 @@
           "422": {
             "description": "Invalid link or time zone"
           },
+          "429": {
+            "description": "Too many tries in a minute"
+          },
           "503": {
             "description": "Reminders in apps are not available"
           }
@@ -13611,6 +13620,9 @@
           "422": {
             "description": "Invalid link or time zone"
           },
+          "429": {
+            "description": "Too many tries in a minute"
+          },
           "503": {
             "description": "Reminders in apps are not available"
           }
@@ -13651,6 +13663,9 @@
           },
           "422": {
             "description": "Invalid link or time zone"
+          },
+          "429": {
+            "description": "Too many tries in a minute"
           },
           "503": {
             "description": "Reminders in apps are not available"
