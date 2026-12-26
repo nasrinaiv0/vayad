@@ -26,20 +26,17 @@ struct WriteMessage: View {
     var body: some View {
         @Bindable var desk = invoice.desk
         return SheetForm {
+            if opened { SentQuestion(words: app.opened, notYet: { opened = false }, sent: sent) }
             MessageLetter(words: $desk.words, message: desk.message, app: app, client: desk.client).disabled(working)
             said(pdfPlace)
         }
-        .formFoot {
+        .formFoot(isShown: !opened) {
             if !problem.isEmpty { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
-            if opened {
-                SentQuestion(words: app.opened, notYet: { opened = false }, sent: sent)
-            } else {
-                Button { Task { await send() } } label: {
-                    Label { Text(verbatim: app.button(paste: opening?.paste == true && !usesWindow)) } icon: { VayadIcon(app.icon, size: 18) }
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.vayadPrimary).disabled(working || opening == nil)
+            Button { Task { await send() } } label: {
+                Label { Text(verbatim: app.button(paste: opening?.paste == true && !usesWindow)) } icon: { VayadIcon(app.icon, size: 18) }
+                    .frame(maxWidth: .infinity)
             }
+            .buttonStyle(.vayadPrimary).disabled(working || opening == nil)
         }
         #if os(iOS)
         .sheet(item: $window) { compose($0).ignoresSafeArea() }

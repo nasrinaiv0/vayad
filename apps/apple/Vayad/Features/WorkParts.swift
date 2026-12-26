@@ -45,7 +45,7 @@ struct FormFoot<Content: View>: View {
         VStack(spacing: 0) {
             // A phone on its side has no room for the keyboard, a field and this. It comes back with "Done".
             if !(isTyping && height == .compact) {
-                VStack(spacing: 8) { content() }
+                VStack(alignment: .leading, spacing: 8) { content() }
                     .frame(maxWidth: 560)
                     .padding(.horizontal, 20).padding(.vertical, height == .compact ? 6 : 10)
                     .frame(maxWidth: .infinity)
