@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage("vayad.theme") private var theme = "system"
     @AppStorage(DraftDefaults.currencyKey) private var homeCurrency = "PHP"
+    @AppStorage(LocalCountry.key) private var country = LocalCountry.first
     @AppStorage(DraftDefaults.termsKey) private var paymentTermsDays = 30
     @Environment(NativeAccount.self) private var account
     @Environment(DeviceAppLock.self) private var appLock
@@ -13,9 +14,9 @@ struct SettingsView: View {
 
     private var asker: SettingsSearch.Asker {
         #if os(iOS)
-        return SettingsSearch.Asker(signedIn: account.grant != nil)
+        return SettingsSearch.Asker(signedIn: account.grant != nil, premium: account.premium)
         #else
-        return SettingsSearch.Asker(signedIn: account.grant != nil, hasWidgets: false)
+        return SettingsSearch.Asker(signedIn: account.grant != nil, premium: account.premium, hasWidgets: false)
         #endif
     }
 
@@ -83,7 +84,7 @@ struct SettingsView: View {
             case "dark": return String(localized: "Dark")
             default: return String(localized: "Follows your device")
             }
-        case .region: return homeCurrency
+        case .region: return "\(LocalCountry.name(of: country)) · \(homeCurrency)"
         case .appLock: return appLock.enabled ? String(localized: "On") : String(localized: "Off")
         default: return nil
         }
@@ -96,6 +97,9 @@ extension SettingsPage {
         switch self {
         case .profile: .person
         case .logOut: .signOut
+        case .business: .building
+        case .paymentMethods: .qrCode
+        case .wording: .fileEdit
         case .invoiceDefaults: .invoice
         case .appearance: .palette
         case .region: .globe
@@ -122,6 +126,9 @@ struct SettingsDestination: View {
     var body: some View {
         switch page {
         case .profile, .logOut: ProfileSettings()
+        case .business: BusinessSettings()
+        case .paymentMethods: PaymentMethodsScreen()
+        case .wording: WordingSettings()
         case .invoiceDefaults: InvoiceDefaultsSettings()
         case .appearance: AppearanceSettings()
         case .region: RegionSettings()

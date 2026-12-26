@@ -17,6 +17,10 @@ SCREENS = {
     "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview": ("phone-review", "phone-filled"),
     "SettingsScreensTests/testTheIndexAndTheAccount": (
         "settings-index-dark", "settings-index-large", "settings-index", "settings-account-dark", "settings-account", "settings-profile"),
+    "SettingsScreensTests/testTheBusinessAndItsTerms": (
+        "settings-business-dark", "settings-business-large", "settings-business", "settings-wording", "settings-terms-dark", "settings-terms",
+        "settings-consent", "settings-country"),
+    "SettingsScreensTests/testABusinessOnThisDeviceOnly": ("settings-business-free",),
     "SettingsScreensTests/testThePagesOfSettings": (
         "settings-appearance-dark", "settings-appearance", "settings-defaults", "settings-region", "settings-lock", "settings-devices",
         "settings-privacy", "settings-data", "settings-support-dark", "settings-support", "settings-plans-dark", "settings-plans-large", "settings-plans"),

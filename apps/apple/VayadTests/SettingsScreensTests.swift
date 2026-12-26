@@ -18,10 +18,18 @@ import XCTest
 
     nonisolated private static let person = UUID(uuidString: "ca000000-0000-4000-8000-000000000001")!
 
+    /// The sample business, already saved in the account.
+    nonisolated private static let business = #"""
+    [{"profile":{"use":"business","category":"technology","name":"NasrinAI Software Development","businessType":"Sole proprietorship",
+      "email":"dirk@nasrinai.example","website":"https://nasrinai.example","tagline":"Software that earns trust",
+      "policies":"Please pay by the due date. Contact us before then if something needs to change."}}]
+    """#
+
     nonisolated private static func answer(_ seen: ServiceStub.Seen) -> ServiceStub.Answer {
         switch seen.request.url?.path ?? "" {
         case "/auth/v1/user": .init(body: "{\"id\":\"\(person)\",\"user_metadata\":{\"display_name\":\"Dirk\"}}")
         case "/api/v1/settings/status": .init(body: #"{"capabilities":{"ai_assistant":true,"mailboxes_configured":true}}"#)
+        case "/rest/v1/business_profiles": .init(body: business)
         default: .init(status: 404, body: "{}")
         }
     }
@@ -79,6 +87,36 @@ import XCTest
         try await picture("plans", shown(PlanView(), paid))
         try await picture("plans-dark", dark: true, shown(PlanView(), paid))
         try await picture("plans-large", shown(PlanView(), paid).environment(\.dynamicTypeSize, .accessibility2))
+    }
+
+    func testTheBusinessAndItsTerms() async throws {
+        let paid = try await account(paid: true)
+        defer { paid.logout() }
+        try await picture("business", shown(BusinessSettings(), paid))
+        try await picture("business-dark", dark: true, shown(BusinessSettings(), paid))
+        try await picture("business-large", shown(BusinessSettings(), paid).environment(\.dynamicTypeSize, .accessibility2))
+        try await picture("wording", shown(WordingSettings(), paid))
+        try await picture("terms", TermsSheet(text: "Thank you for your business.", business: .technology) { _ in }.environment(paid))
+        try await picture("terms-dark", dark: true, TermsSheet(text: "", business: .technology) { _ in }.environment(paid))
+        try await picture("consent", ScrollView { AiConsentQuestion {} later: {}.padding(20) }.background(Look.canvas))
+        try await picture("country", shown(CountryPage(country: .constant("PH")), paid))
+    }
+
+    func testABusinessOnThisDeviceOnly() async throws {
+        let free = try await account(paid: false)
+        defer { free.logout() }
+        try await picture("business-free", shown(BusinessSettings(), free))
+    }
+
+    func testTheColoursOfALogoAreRead() throws {
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).pngData { context in
+            UIColor(red: 200 / 255, green: 20 / 255, blue: 30 / 255, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 64, height: 32))
+        }
+        let colours = try XCTUnwrap(InvoiceLogo(picture)).brandColours
+        XCTAssertEqual(colours.count, 1, "The clear half is not a colour")
+        let red = try XCTUnwrap(colours.first.map(HexColour.channels))
+        for (found, drawn) in zip(red, [200.0, 20, 30]) { XCTAssertEqual(found, drawn, accuracy: 6) }
     }
 
     /// The public service, answered by this file.

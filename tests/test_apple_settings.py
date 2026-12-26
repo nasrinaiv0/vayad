@@ -34,10 +34,25 @@ class AppleSettingsTests(unittest.TestCase):
 
     def test_settings_have_no_system_symbols_stars_or_gradients(self):
         for name in ("SettingsView", "SettingsParts", "AccountViews", "AppearanceSettings", "InvoiceDefaultsSettings", "RegionSettings",
-                     "SecuritySettings", "DataSettings", "SupportSettings", "PlanView"):
+                     "BusinessSettings", "WordingSettings", "TermsSheet", "AiConsentQuestion", "ReportSheet", "SettingsFields", "SecuritySettings", "DataSettings", "SupportSettings", "PlanView"):
             source = (SWIFT / f"Features/{name}.swift").read_text()
             for word in ("systemImage", "systemName", "crown", "sparkle", "Gradient(", ".yellow"):
                 self.assertNotIn(word, source, name)
+
+    def test_ready_made_terms_have_the_web_apps_words(self):
+        web = (WEB.parent / "terms/terms.ts").read_text()
+        swift = (SWIFT / "Core/TermsWording.swift").read_text()
+        offered = re.findall(r"title: '([^']+)', about: .*?, text: '([^']+)'", web)
+        self.assertEqual(len(offered), 7)
+        self.assertEqual(re.findall(r'title: String\(localized: "([^"]+)"\),\s+text: String\(localized: "([^"]+)"\)', swift), offered)
+
+    def test_the_person_reads_what_ai_gets_before_it_gets_it(self):
+        web = (WEB.parent / "chat/AriesParts.tsx").read_text()
+        swift = (SWIFT / "Features/AiConsentQuestion.swift").read_text()
+        for words in re.findall(r"<dt>([^<]+)</dt><dd>([^<]+)</dd>", web):
+            for text in words:
+                self.assertIn(text, swift)
+        self.assertGreaterEqual(len(re.findall(r"<dt>", web)), 3)
 
 
 if __name__ == "__main__":

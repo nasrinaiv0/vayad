@@ -13,6 +13,17 @@ struct SettingsForm<Content: View>: View {
     }
 }
 
+extension View {
+    /// The name of a sheet, small and in the middle.
+    func sheetTitle(_ title: Text) -> some View {
+        #if os(iOS)
+        return navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        #else
+        return navigationTitle(title)
+        #endif
+    }
+}
+
 /// Rows that belong together, with their name above and one sentence below when it helps.
 struct SettingsGroup<Content: View>: View {
     private let title: Text?

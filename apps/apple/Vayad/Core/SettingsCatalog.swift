@@ -4,7 +4,7 @@ import Foundation
 /// (apps/web/src/features/settings/settingsCatalog.ts). What this device can't do yet has no page here.
 enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     case profile, logOut
-    case invoiceDefaults
+    case business, paymentMethods, wording, invoiceDefaults
     case appearance, region, widgets
     case appLock, devices, privacy
     case data, deleteAccount
@@ -30,7 +30,7 @@ enum SettingsSection: CaseIterable, Identifiable, Sendable {
     var pages: [SettingsPage] {
         switch self {
         case .account: [.profile, .logOut]
-        case .invoicing: [.invoiceDefaults]
+        case .invoicing: [.business, .paymentMethods, .wording, .invoiceDefaults]
         case .preferences: [.appearance, .region, .widgets]
         case .signIn: [.appLock, .devices, .privacy]
         case .data: [.data, .deleteAccount]
@@ -44,6 +44,9 @@ extension SettingsPage {
         switch self {
         case .profile: String(localized: "Profile & plan")
         case .logOut: String(localized: "Log out")
+        case .business: String(localized: "Business details & invoice design")
+        case .paymentMethods: String(localized: "Payment methods")
+        case .wording: String(localized: "Terms & policies")
         case .invoiceDefaults: String(localized: "Invoice defaults")
         case .appearance: String(localized: "Appearance")
         case .region: String(localized: "Language & region")
@@ -66,7 +69,10 @@ extension SettingsPage {
         switch self {
         case .profile: String(localized: "Name, email and plan")
         case .logOut: String(localized: "Drafts and contacts leave this device")
-        case .invoiceDefaults: String(localized: "Due date, sender and logo")
+        case .business: String(localized: "Logo, contact details and look")
+        case .paymentMethods: String(localized: "How clients pay you")
+        case .wording: String(localized: "Wording printed on your invoices")
+        case .invoiceDefaults: String(localized: "Due date, numbers and tax")
         case .appearance: String(localized: "Theme and motion")
         case .region: String(localized: "Country and currency")
         case .widgets: String(localized: "Your Home Screen and Siri")
@@ -88,7 +94,10 @@ extension SettingsPage {
         switch self {
         case .profile: String(localized: "display name email address account premium free compare plans")
         case .logOut: String(localized: "sign out signout logout leave switch account")
-        case .invoiceDefaults: String(localized: "sender template numbering tax discounts payment terms due net days branding logo vat rounding")
+        case .business: String(localized: "business name company address phone website tagline tax number tin email sender branding logo design template onboarding setup")
+        case .paymentMethods: String(localized: "qr code bank transfer wallet gcash paypal pay scan account number")
+        case .wording: String(localized: "terms conditions policy late payment changes refunds delivery deposit ownership wording ready-made legal text")
+        case .invoiceDefaults: String(localized: "numbering tax discounts payment terms due net days vat rounding")
         case .appearance: String(localized: "theme dark light night mode motion animation reduce accessibility introduction film video")
         case .region: String(localized: "country currency money date format number locale formatting translate english")
         case .widgets: String(localized: "widget home screen lock screen shortcuts siri voice amounts owed")
@@ -109,7 +118,8 @@ extension SettingsPage {
     fileprivate var parts: [String] {
         switch self {
         case .profile: [String(localized: "Plan & usage"), String(localized: "Remove from this device")]
-        case .invoiceDefaults: [String(localized: "Payment terms"), String(localized: "Branding & logo"), String(localized: "Tax & discounts"), String(localized: "Invoice numbering")]
+        case .business: [String(localized: "Branding & logo"), String(localized: "Contact details"), String(localized: "Bank details")]
+        case .invoiceDefaults: [String(localized: "Payment terms"), String(localized: "Tax & discounts"), String(localized: "Invoice numbering")]
         case .appearance: [String(localized: "Theme"), String(localized: "Reduce motion"), String(localized: "Introduction film")]
         case .region: [String(localized: "Country or region"), String(localized: "Home currency")]
         case .widgets: [String(localized: "Show amounts"), String(localized: "Ask Siri")]
@@ -138,6 +148,7 @@ enum SettingsSearch {
     /// Who is asking. A search never leads to a page this person can't use.
     struct Asker {
         var signedIn = true
+        var premium = true
         var hasWidgets = true
     }
 
@@ -188,7 +199,8 @@ enum SettingsSearch {
 private extension SettingsSearch.Asker {
     func offers(_ page: SettingsPage) -> Bool {
         switch page {
-        case .logOut, .devices, .deleteAccount: signedIn
+        case .logOut, .business, .paymentMethods, .devices, .deleteAccount: signedIn
+        case .wording: signedIn && premium
         case .widgets: hasWidgets
         default: true
         }
