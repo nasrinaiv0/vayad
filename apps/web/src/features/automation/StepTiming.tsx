@@ -3,8 +3,8 @@ import {toAnchor, type Step} from './ruleModel';
 
 type Schedule = Step['schedule'];
 
-/** When a step runs, read as one sentence: 7 days, after, the due date, at 09:00. */
-export function StepTiming({value, onChange}: {value: Schedule; onChange: (value: Schedule) => void}) {
+/** When a step runs, read as one sentence: 7 days, after, the due date, at 09:00. An own reminder has a day only. */
+export function StepTiming({value, onChange, dayOnly = false}: {value: Schedule; onChange: (value: Schedule) => void; dayOnly?: boolean}) {
   // An empty field is a moment between two numbers. It must not turn "before" into "after".
   const [empty, setEmpty] = useState(false);
   const days = Math.abs(value.offset_days);
@@ -21,9 +21,9 @@ export function StepTiming({value, onChange}: {value: Schedule; onChange: (value
       const to = event.target.value;
       move(days || 1, to === 'before' || to === 'after' ? to : 'on');
     }}><option value="before">Before</option><option value="on">On the day</option><option value="after">After</option></select></label>
-    <label className="field">Which date<select value={value.anchor} onChange={event => onChange({...value, anchor: toAnchor(event.target.value, value.anchor)})}>
+    {!dayOnly && <><label className="field">Which date<select value={value.anchor} onChange={event => onChange({...value, anchor: toAnchor(event.target.value, value.anchor)})}>
       <option value="due_date">Due date</option><option value="issue_date">Issue date</option><option value="approval">Approval</option></select></label>
     <label className="field">Local time<input required type="time" value={value.local_time}
-      onChange={event => { if (event.target.value) onChange({...value, local_time: event.target.value}); }}/></label>
+      onChange={event => { if (event.target.value) onChange({...value, local_time: event.target.value}); }}/></label></>}
   </div>;
 }

@@ -20,13 +20,13 @@ export function PlanList({shape, own, folders, people, editable, busy, problems,
       {editable && <AddRow label={i ? `Add a step before ${item.step.name}` : 'Add a first step'} onAdd={() => on.add(item.index)}/>}
       <div className="plan-item">
         <button type="button" className="plan-row" data-step={item.key} data-problem={problems.has(item.index) || undefined} aria-haspopup="dialog" onClick={() => on.step(item.index)}>
-          <span className="plan-dot">{i + 1}</span><StepWords item={item} shape={shape} problems={problems.get(item.index)}/></button>
+          <span className="plan-dot">{i + 1}</span><StepWords item={item} own={own} shape={shape} problems={problems.get(item.index)}/></button>
         {editable && <StepMenu name={item.step.name} first={i === 0} last={i === steps.length - 1} onCommand={command => onCommand(command, item.index)}/>}
       </div>
     </li>)}</ol>
     {editable && <AddRow label="Add a step at the end" onAdd={() => on.add(steps.length)}/>}
-    <EndRow icon={CircleCheck} label="Paid in full" text={shape.thanks ? 'Reminders stop. The client gets a thank-you.' : 'Reminders stop.'} onOpen={() => editable ? on.add('paid') : on.outcome('paid')}/>
-    <EndRow icon={MessageCircle} label="Needs review" text={'Reminders are held.' + (shape.answer ? ` Then: ${labelFor(shape.answer).toLowerCase()}.` : '')} onOpen={() => editable ? on.add('answered') : on.outcome('review')}/>
+    <EndRow icon={CircleCheck} label="Paid in full" text={shape.thanks ? 'Reminders stop. The client gets a thank-you.' : 'Reminders stop.'} onOpen={() => editable && !own ? on.add('paid') : on.outcome('paid')}/>
+    <EndRow icon={MessageCircle} label="Needs review" text={own ? 'You read the answer, then pause or continue.' : 'Reminders are held.' + (shape.answer ? ` Then: ${labelFor(shape.answer).toLowerCase()}.` : '')} onOpen={() => editable && !own ? on.add('answered') : on.outcome('review')}/>
   </div>;
 }
 
@@ -38,8 +38,10 @@ function EndRow({icon, label, text, onOpen}: {icon: IconType; label: string; tex
   return <button type="button" className="plan-row" aria-haspopup="dialog" onClick={onOpen}><span className="plan-dot"><Icon as={icon} size={17}/></span><span><strong>{label}</strong><small>{text}</small></span></button>;
 }
 
-function StepWords({item, shape, problems}: {item: MapStep; shape: PlanShape; problems: readonly string[] | undefined}) {
+function StepWords({item, own, shape, problems}: {item: MapStep; own: boolean; shape: PlanShape; problems: readonly string[] | undefined}) {
   const {step, branches} = item;
+  // The name of an own reminder is its day.
+  if (own) return <span><strong>{step.name}</strong><small>{channelLabel(step.channel ?? 'email')}</small></span>;
   return <span><strong>{step.name}</strong>
     <small>{dateLabel(step.schedule)} · {step.schedule.local_time}{!branches.length && ' · ' + labelFor(mainAction(step, shape.answer))}{step.channel && ' · ' + channelLabel(step.channel)}</small>
     {branches.map((branch, i) => <small key={i} className="plan-branch"><b>{branch.word}</b> {branch.word === 'Else' ? '' : branch.full + ': '}{labelFor(branch.action)}</small>)}

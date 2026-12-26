@@ -370,7 +370,9 @@ test.describe('signed in',()=>{
     await (await prepare(page,true)).login();
     await page.getByText('Skip for now').click();
     await go('Automation');
-    await add(page,'Add a step between Due today and 7 days overdue','Reminder');
+    // Every step of someone's own plan is a reminder, so there is nothing to choose first.
+    await plus(page,'Add a step between Due today and 7 days overdue').click();
+    await expect(dates(page)).toHaveCount(4);
     await go('Home');
     await go('Automation');
     await expect(dates(page)).toHaveCount(4);

@@ -1,0 +1,110 @@
+import {expect, test} from '@playwright/test';
+import {DIRK, inDays, plan} from './planFixture';
+import {choose, invoice, LIA, NOAH, ownMap} from './startFixture';
+
+test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}, reducedMotion: 'reduce'});
+
+test('reminders start for the chosen invoices, and say where to find them', async ({page}) => {
+  const own = await ownMap(page, {invoices: [invoice(1, DIRK, 14), invoice(2, DIRK, -5), invoice(3, NOAH, 7), invoice(4, null, 7)]});
+  const dialog = page.getByRole('dialog');
+  await expect(page.locator('.flow-title')).toContainText('Off');
+  await choose(page, 'Dirk', 'Noah Reyes');
+  await page.getByRole('button', {name: 'Start reminders'}).click();
+  const ready = dialog.getByRole('list', {name: 'Ready to start'});
+  await expect(ready.getByRole('checkbox')).toHaveCount(2);
+  await expect(ready).toContainText('INV-0101');
+  await expect(ready).toContainText('₱4,000.00');
+  // Two of the four dates of the late invoice are over.
+  await expect(ready).toContainText('2 dates have passed and are left out.');
+  await expect(dialog).toContainText('This client asked for no reminders.');
+  await expect(dialog).not.toContainText('Walk-in');
+  await dialog.getByRole('button', {name: 'Start for 2 invoices'}).click();
+  await expect(dialog.getByRole('heading', {name: 'Reminders are on for 2 invoices'})).toBeVisible();
+  await expect(dialog).toContainText('The first message is ready on');
+  await expect(dialog).toContainText('“Ready to send” on Home, in Notifications and on the client’s page');
+  await dialog.getByRole('button', {name: 'Done'}).click();
+  await expect(page.locator('.flow-title')).toContainText('On for 2 invoices');
+  const sent = own.sent.filter(({path}) => path === '').map(({body}) => body as {id: string; estimate_id: string; steps: {send_on: string; channel: string; words: string}[]});
+  expect(sent.map(({estimate_id}) => estimate_id)).toEqual([own.invoices[1]!.root_id, own.invoices[0]!.root_id]);
+  expect(sent[1]!.steps.map(({send_on}) => send_on)).toEqual([inDays(11), inDays(14), inDays(21), inDays(44)]);
+  expect(sent[1]!.steps[0]!.words).toMatch(/^Hi Dirk,\n\n/);
+  expect(new Set(sent.map(({id}) => id)).size).toBe(2);
+});
+
+test('without chosen clients, the button asks for them first', async ({page}) => {
+  await ownMap(page);
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', {name: 'Start reminders'}).click();
+  await dialog.getByLabel('Dirk', {exact: true}).check();
+  await dialog.getByRole('button', {name: 'Continue'}).click();
+  await expect(dialog.getByRole('button', {name: 'Start for 1 invoice'})).toBeEnabled();
+  await dialog.getByRole('checkbox').uncheck();
+  await expect(dialog.getByRole('button', {name: 'Choose an invoice'})).toBeDisabled();
+});
+
+test('a client without an address gets one here, and then the invoice can start', async ({page}) => {
+  await ownMap(page, {invoices: [invoice(1, LIA, 14)]});
+  const dialog = page.getByRole('dialog').first();
+  await choose(page, 'Lia Cruz');
+  await page.getByRole('button', {name: 'Start reminders'}).click();
+  await expect(dialog).toContainText('Nothing can start yet');
+  await expect(dialog).toContainText('No email address yet.');
+  await dialog.getByRole('button', {name: 'Add it for Lia Cruz'}).click();
+  const edit = page.getByRole('dialog').last();
+  await edit.getByRole('textbox', {name: 'Email address'}).fill('lia@example.test');
+  await edit.getByRole('button', {name: 'Save'}).click();
+  await expect(dialog.getByRole('button', {name: 'Start for 1 invoice'})).toBeEnabled();
+});
+
+test('an invoice that already has reminders is listed and can’t start twice', async ({page}) => {
+  await ownMap(page, {invoices: [invoice(1, DIRK, 14)], plans: [plan(1, {number: 'INV-0101'})]});
+  await expect(page.locator('.flow-title')).toContainText('On for 1 invoice');
+  await choose(page, 'Dirk');
+  await page.getByRole('button', {name: 'Start reminders'}).click();
+  await expect(page.getByRole('dialog')).toContainText('Reminders are on already.');
+  await expect(page.getByRole('dialog').getByRole('checkbox')).toHaveCount(0);
+});
+
+test('a lost connection keeps what started, and trying again makes no second plan', async ({page}) => {
+  const own = await ownMap(page, {invoices: [invoice(1, DIRK, 14), invoice(2, DIRK, 20)]});
+  const dialog = page.getByRole('dialog');
+  await choose(page, 'Dirk');
+  await page.getByRole('button', {name: 'Start reminders'}).click();
+  const ids: string[] = [];
+  page.context().on('request', request => { if (request.method() === 'POST' && /\/personal\/messages\/?$/.test(new URL(request.url()).pathname)) ids.push((request.postDataJSON() as {id: string}).id); });
+  own.failing = 1;
+  await dialog.getByRole('button', {name: 'Start for 2 invoices'}).click();
+  await expect(dialog.getByRole('heading', {name: 'Nothing started'})).toBeVisible();
+  await expect(dialog).toContainText('2 invoices didn’t start.');
+  await dialog.getByRole('button', {name: 'Try again'}).click();
+  await expect(dialog).toContainText('Reminders are on for 2 invoices');
+  expect(ids).toHaveLength(3);
+  expect(ids[0]).toBe(ids[1]);
+  expect(own.plans).toHaveLength(2);
+});
+
+test('one reminder takes its own words, and one app can go to every reminder', async ({page}) => {
+  const own = await ownMap(page, {invoices: [invoice(1, DIRK, 14)]});
+  const map = page.getByRole('group', {name: 'Invoice workflow'}), dialog = page.getByRole('dialog');
+  await choose(page, 'Dirk');
+  await map.getByRole('button', {name: /^3 days before/}).click();
+  await dialog.getByRole('spinbutton', {name: 'Days'}).fill('5');
+  await dialog.getByRole('combobox', {name: 'App'}).selectOption('whatsapp');
+  await dialog.getByRole('switch', {name: 'Use this app for every message'}).click();
+  await dialog.getByRole('textbox', {name: 'Message'}).fill('Your invoice is due on Friday.');
+  await dialog.getByRole('button', {name: 'Save changes'}).click();
+  await expect(map.getByRole('button', {name: /^5 days before/})).toContainText('WhatsApp');
+  await expect(map.getByRole('button', {name: /^Due today/})).toContainText('WhatsApp');
+  // Two reminders can't share a day.
+  await map.getByRole('button', {name: /^7 days overdue/}).click();
+  await dialog.getByRole('combobox', {name: 'Before or after'}).selectOption('on');
+  await dialog.getByRole('button', {name: 'Save changes'}).click();
+  await expect(dialog.getByRole('alert')).toContainText('There is already a reminder on this day.');
+  await dialog.getByRole('button', {name: 'Cancel'}).click();
+  await page.getByRole('button', {name: 'Start reminders'}).click();
+  await dialog.getByRole('button', {name: 'Start for 1 invoice'}).click();
+  await expect(dialog.getByRole('button', {name: 'Done'})).toBeVisible();
+  const {steps} = own.sent.at(-1)!.body as {steps: {send_on: string; channel: string; words: string}[]};
+  expect(steps[0]).toEqual({send_on: inDays(9), channel: 'whatsapp', words: 'Hi Dirk,\n\nYour invoice is due on Friday.'});
+  expect(steps.map(({channel}) => channel)).toEqual(Array(4).fill('whatsapp'));
+});

@@ -1,4 +1,4 @@
-import {ANSWERED, checkCount, OPEN, remainingChecks, RULE_LIMITS, sameCondition,
+import {ANSWERED, checkCount, dateLabel, OPEN, remainingChecks, RULE_LIMITS, sameCondition,
   type Action, type Clause, type RuleInput, type Step} from './ruleModel';
 
 /**
@@ -9,6 +9,11 @@ export interface Plan {
   rule: RuleInput;
   /** One number for each step, kept while it moves, so the map can show where it went. */
   keys: readonly number[];
+  /**
+   * What the person wrote for a step, by its number. Only a person's own plan has this. Its steps are reminders the
+   * person sends with one tap, so it holds nothing that only the service could do.
+   */
+  words?: Readonly<Record<number, string>>;
 }
 export type StepKind = 'reminder' | 'wait' | 'condition' | 'tell' | 'review' | 'stop';
 export type Change = {plan: Plan; key?: number; note?: string} | {problem: string};
@@ -38,6 +43,7 @@ const spacing = (rule: RuleInput) => Math.max(20, rule.policy?.min_spacing_hours
 /** Steps in date order, each check on its day, and room in the message limit for a message just added. */
 function settle(plan: Plan, changed: Row[], note?: string): Change {
   const ordered = changed.every(row => fromDue(row.step)) ? [...changed].sort((a, b) => at(a.step) - at(b.step)) : changed;
+  if (plan.words) return settleOwn(plan, ordered);
   let key = Math.max(nextKey(plan), ...changed.map(row => row.key + 1));
   const kept: Row[] = ordered.map(({key: own, step: {profile_checkpoint: _, ...step}}) => ({key: own, step}));
   const notes = note ? [note] : [];
@@ -56,6 +62,15 @@ function settle(plan: Plan, changed: Row[], note?: string): Change {
   // A new message is meant to go out. A limit the owner set lower than the plan stays as it is.
   const policy = now > before && limit >= before ? {policy: {...plan.rule.policy!, max_sends: Math.min(MAX_MESSAGES, Math.max(limit, now))}} : {};
   return {plan: {rule: {...plan.rule, ...policy, steps}, keys: kept.map(row => row.key)}, ...(notes.length ? {note: notes.join(' ')} : {})};
+}
+
+/** A person's own plan: reminders only, one a day at most, each named after its day. */
+function settleOwn(plan: Plan, list: Row[]): Change {
+  if (!list.length) return {problem: 'Keep at least one reminder.'};
+  if (new Set(list.map(({step}) => step.schedule.offset_days)).size !== list.length) return {problem: 'There is already a reminder on this day. Choose another day.'};
+  if (crowded(list.map(({step}) => at(step)))) return {problem: 'A client gets at most 3 messages in 7 days. Choose another day.'};
+  const steps = list.map(({step}): Step => ({...step, name: dateLabel(step.schedule)}));
+  return {plan: {...plan, rule: {...plan.rule, steps, policy: {...plan.rule.policy!, max_sends: steps.length}}, keys: list.map(({key}) => key)}};
 }
 
 const fullPlan = `A plan can have up to ${RULE_LIMITS.steps} steps. Remove one to make room.`;
@@ -109,8 +124,14 @@ export function insertStep(plan: Plan, place: number, kind: StepKind): Change {
 }
 
 export function copyStep(plan: Plan, index: number): Change {
-  const {name, clauses, otherwise, channel} = plan.rule.steps[index]!;
-  return placeStep(plan, index + 1, {name: name.slice(0, 73) + ' (copy)', clauses: clauses ?? [], otherwise, ...(channel ? {channel} : {})});
+  const {name, clauses, otherwise, channel} = plan.rule.steps[index]!, words = plan.words?.[plan.keys[index]!];
+  const change = placeStep(plan, index + 1, {name: name.slice(0, 73) + ' (copy)', clauses: clauses ?? [], otherwise, ...(channel ? {channel} : {})});
+  return 'plan' in change && change.key !== undefined && words !== undefined ? {...change, plan: withWords(change.plan, change.key, words)} : change;
+}
+/** The words of one step. Without any, the step says what fits its day. */
+function withWords(plan: Plan, key: number, words: string | undefined): Plan {
+  const {[key]: _, ...others} = plan.words ?? {};
+  return {...plan, words: words === undefined ? others : {...others, [key]: words}};
 }
 
 function placeStep(plan: Plan, place: number, content: Omit<Step, 'schedule'>): Change {
@@ -154,6 +175,11 @@ export function removeStep(plan: Plan, index: number): Change {
   const quiet = quietCheck(step.profile_checkpoint, list[index - 1]?.step, list[index + 1]?.step, spacing(plan.rule));
   list[index] = {key: list[index]!.key, step: {...quiet, schedule: step.schedule}};
   return settle(plan, list, `The day ${step.profile_checkpoint} check stays, because the client’s page shows it. It sends nothing.`);
+}
+
+/** Saves one reminder of a person's own plan, with its words. */
+export function saveReminder(plan: Plan, index: number, step: Step, words: string | undefined): Change {
+  return saveStep(withWords(plan, plan.keys[index]!, words), index, step);
 }
 
 export function saveStep(plan: Plan, index: number, step: Step): Change {

@@ -13,6 +13,6 @@ export function Automation({owner, onOpen}: {owner: string | null; onOpen: (next
       <button type="button" className="link-button" aria-label="History" title="History" onClick={() => onOpen({view: 'settings', section: 'automation-history'})}><Icon as={History} size={17}/><span>History</span></button>
     </div>}/>
     {owner && capabilities?.follow_ups_configured && <FollowUpSection key={owner} owner={owner} onInvoice={() => onOpen({view: 'invoice-editor'})}/>}
-    <GroupCollection owner={owner}/>
+    <GroupCollection owner={owner} onOpen={onOpen}/>
   </section>;
 }
