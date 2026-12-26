@@ -2908,7 +2908,7 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            section: "account" | "ai_reports" | "archived_drafts" | "client_designs" | "client_details" | "follow_ups" | "mailboxes" | "message_plans" | "recorded_payments" | "terms_accepted";
+            section: "account" | "ai_reports" | "archived_drafts" | "client_designs" | "client_details" | "follow_ups" | "mailboxes" | "message_accounts" | "message_agreements" | "message_plans" | "message_sends" | "recorded_payments" | "terms_accepted";
         };
         /** LegacyDraft */
         LegacyDraft: {
@@ -3575,7 +3575,7 @@ export interface components {
              * Section
              * @enum {string}
              */
-            section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "ai_reports" | "terms_accepted" | "account";
+            section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "message_accounts" | "message_agreements" | "message_sends" | "ai_reports" | "terms_accepted" | "account";
             /**
              * Version
              * @default 2
@@ -8323,7 +8323,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "ai_reports" | "terms_accepted" | "account";
+                section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "message_accounts" | "message_agreements" | "message_sends" | "ai_reports" | "terms_accepted" | "account";
             };
             cookie?: never;
         };

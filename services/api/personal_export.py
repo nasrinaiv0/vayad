@@ -10,7 +10,8 @@ from .draft_snapshots import DraftSnapshot
 EXPORT_PAGE_SIZE = 5
 # The parts the direct download adds. The database builds each record once for both.
 LaterSection = Literal["recorded_payments", "client_designs", "client_details", "archived_drafts", "mailboxes",
-                       "follow_ups", "message_plans", "ai_reports", "terms_accepted", "account"]
+                       "follow_ups", "message_plans", "message_accounts", "message_agreements", "message_sends",
+                       "ai_reports", "terms_accepted", "account"]
 ExportSection = Literal["drafts", "clients", "recurring_drafts", "recurring_runs",
                         "privacy_requests", "business_profile", LaterSection]
 
