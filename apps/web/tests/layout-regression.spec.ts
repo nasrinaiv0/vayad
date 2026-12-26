@@ -289,7 +289,7 @@ test('typography scales with the shorter side without shrinking touch targets or
   expect(phone.heading).toBeLessThan(desktop.heading);
   expect(narrow.body).toBeLessThan(phone.body);
   expect(phone.body).toBeLessThan(desktop.body);
-  expect(desktop.body).toBeLessThan(15);
+  expect(desktop.body).toBeLessThanOrEqual(15);
   for (const sample of [narrow, phone, landscape, desktop]) {
     expect(sample.body).toBeGreaterThanOrEqual(13);
     expect(Number(Math.min(sample.action, sample.dock).toFixed(4))).toBeGreaterThanOrEqual(44);

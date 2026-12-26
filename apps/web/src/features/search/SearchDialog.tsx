@@ -122,7 +122,7 @@ export function SearchDialog({owner, savedDrafts, onClose, data, onOpen, onOpenD
   return <Dialog open onClose={onClose} title="Search" busy={opening}>
     <div className="search" onKeyDown={onKey}>
       <SearchField label="Search Vayad" value={query} onChange={value => { setQuery(value); setFailure(''); }} autoFocus
-        placeholder={data || (paid && savedDrafts) ? 'Search clients, invoices, settings…' : 'Search clients and settings…'}/>
+        placeholder="Search Vayad"/>
       <p className="visually-hidden" role="status">{opening ? 'Opening your invoice…' : term && state.status !== 'loading' && results.length ? results.length + (results.length === 1 ? ' result' : ' results') : ''}</p>
       {failure && <p role="alert" className="inline-error">{failure}</p>}
       <div ref={list} className="search-results" aria-busy={state.status === 'loading' || opening}>

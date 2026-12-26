@@ -50,7 +50,7 @@ img, svg { display: block; }
 [hidden] { display: none !important; }
 hr { border: 0; border-top: var(--line) solid var(--hairline); margin: var(--space-2) 0; }
 .amount, .row-end, .kpi-value, .total-value, dd, td, .mono, .chip-count, input[inputmode='decimal'], input[type='number'] { font-variant-numeric: tabular-nums; }
-.mono { font-family: var(--font-mono); font-size: 0.75rem; }
+.mono { font-family: var(--font-mono); font-size: var(--caption-size); }
 
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }

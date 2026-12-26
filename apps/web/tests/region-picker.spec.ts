@@ -84,7 +84,7 @@ test.describe('on a device in Tokyo', () => {
 });
 
 test('the keyboard walks from the search into the list and back, and Return takes the best match', async ({page}) => {
-  const sheet = await openCountries(page), field = sheet.getByRole('searchbox', {name: 'Search country or code'});
+  const sheet = await openCountries(page), field = sheet.getByRole('searchbox', {name: 'Search countries'});
   await expect(field).toBeFocused();
   await field.press('Enter');
   await expect(sheet, 'Return without a search chooses nothing').toBeVisible();

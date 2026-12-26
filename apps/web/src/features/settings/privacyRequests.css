@@ -1,7 +1,7 @@
 /* Requests about a person's own data, in settings and on the deletion page. */
 /* Empty, it takes no room but stays in the page, so the next message is read aloud. */
 .privacy-requests .request-message:empty { position: absolute; }
-.privacy-requests .request-message { margin: 0; font-size: .875rem; color: var(--text-2); }
+.privacy-requests .request-message { margin: 0; font-size: var(--label-size); color: var(--text-2); }
 .privacy-requests .grouped > li + li { border-block-start: var(--line) solid var(--hairline); }
 .privacy-requests .grouped:empty { display: none; }
 .request-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

@@ -1,11 +1,11 @@
 /* The invoice editor: closed rows that show what they hold, and the total with the one next step always in reach.
    The page already keeps room for the message bar and the tabs, and the total stands just above that room. */
-.bill-to-text small { font-size: .75rem; letter-spacing: 0; font-weight: var(--weight-label); }
+.bill-to-text small { font-size: var(--caption-size); letter-spacing: 0; font-weight: var(--weight-label); }
 .bill-to-text span { overflow-wrap: anywhere; }
 .editor-options > li + li { border-block-start: var(--line) solid var(--hairline); }
 .editor-options .grouped-row { min-height: 60px; }
 .editor-options .grouped-label { gap: 1px; line-height: 1.35; font-size: 1rem; }
-.editor-options .grouped-label small { overflow: hidden; font-size: .84375rem; text-overflow: ellipsis; white-space: nowrap; }
+.editor-options .grouped-label small { overflow: hidden; font-size: var(--label-size); text-overflow: ellipsis; white-space: nowrap; }
 .editor-options .grouped-icon { color: var(--text-2); }
 .sheet .editor-options { background: var(--surface-2); }
 
@@ -16,7 +16,7 @@
 .editor-bar > .inline-error { grid-column: 1 / -1; padding-block-start: 4px; }
 .editor-bar > .button { min-width: 124px; }
 .editor-total { display: grid; min-width: 0; }
-.editor-total span { color: var(--muted); font-size: .75rem; }
+.editor-total span { color: var(--muted); font-size: var(--caption-size); }
 .editor-total strong { font-size: 1.25rem; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 /* Takes the focus when a page closes over it, not from the keyboard. */
 .editor { outline: none; }
@@ -39,6 +39,6 @@
 /* Every choice is visible at once; a row that scrolls sideways would hide the last ones. */
 .terms-choices .chips { flex-wrap: wrap; overflow: visible; }
 .pay-locked { display: grid; gap: 10px; padding: 14px; border-radius: var(--radius-md); background: var(--surface-2); }
-.pay-locked p { display: flex; align-items: flex-start; gap: 8px; color: var(--text-2); font-size: .875rem; line-height: 1.4; }
+.pay-locked p { display: flex; align-items: flex-start; gap: 8px; color: var(--text-2); font-size: var(--label-size); line-height: 1.4; }
 .pay-locked svg { flex: none; margin-top: 2px; }
 .pay-locked .button { background: var(--surface); }

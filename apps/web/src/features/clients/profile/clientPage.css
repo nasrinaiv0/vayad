@@ -4,13 +4,13 @@
 /* Who they are, and the one thing to do next */
 .client-card { display: grid; justify-items: center; gap: 4px; padding: 0 12px 8px; text-align: center; }
 .client-card h1 { margin-top: 6px; font-size: 1.6rem; line-height: 1.15; letter-spacing: -.03em; overflow-wrap: anywhere; text-wrap: balance; }
-.client-card > p { max-width: 100%; color: var(--text-2); font-size: .9rem; overflow-wrap: anywhere; }
+.client-card > p { max-width: 100%; color: var(--text-2); font-size: .9375rem; overflow-wrap: anywhere; }
 .client-card > .link-button { min-height: 44px; }
 
 /* The ways to reach them, like the buttons on a contact card */
 .client-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 2px; margin-block: 8px 10px; }
 @media (max-width: 440px) { .client-ways:has(> :nth-child(6)) { max-width: 200px; } }
-.client-ways a { display: grid; justify-items: center; align-content: start; gap: 5px; width: 63px; min-height: 66px; color: var(--text-2); font-size: max(11px, .74rem); font-weight: var(--weight-label); line-height: 1.2; text-decoration: none; }
+.client-ways a { display: grid; justify-items: center; align-content: start; gap: 5px; width: 63px; min-height: 66px; color: var(--text-2); font-size: var(--caption-size); font-weight: var(--weight-label); line-height: 1.2; text-decoration: none; }
 .client-ways a > span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); color: var(--text); transition: background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring); }
 .client-ways a:hover > span { background: var(--surface-3); }
 .client-ways a:active > span { transform: scale(.94); }
@@ -22,7 +22,7 @@
 .client-money dl > div { display: grid; gap: 2px; min-width: 0; padding: 14px 16px; }
 .client-money dl > div:first-child { grid-column: 1 / -1; border-bottom: var(--line) solid var(--hairline); }
 .client-money dl > div:last-child { border-inline-start: var(--line) solid var(--hairline); }
-.client-money dt { display: flex; align-items: center; gap: 7px; color: var(--text-2); font-size: .84rem; }
+.client-money dt { display: flex; align-items: center; gap: 7px; color: var(--text-2); font-size: var(--label-size); }
 .client-money dd { margin: 0; font-size: min(1.2rem, calc((50cqw - 34px) / var(--chars) * 1.65)); font-weight: var(--weight-display); letter-spacing: -.02em; line-height: 1.25; white-space: nowrap; }
 .client-money dl > div:first-child dd { font-size: min(1.9rem, calc((100cqw - 34px) / var(--chars) * 1.65)); }
 .client-money .fine-print { margin-top: 0; }
@@ -35,7 +35,7 @@
 .client-design:active { transform: scale(.985); }
 .designs-grid.client-designs { grid-template-columns: repeat(auto-fill, minmax(min(132px, 44%), 1fr)); gap: 14px 12px; margin: 0; }
 .client-designs [aria-pressed=true] .design-frame { box-shadow: 0 0 0 2.5px var(--accent-text); }
-.design-chosen { display: inline-flex; align-items: center; gap: 3px; color: var(--accent-text); font-size: .8rem; font-weight: 650; }
+.design-chosen { display: inline-flex; align-items: center; gap: 3px; color: var(--accent-text); font-size: var(--label-size); font-weight: 650; }
 
 .client-records { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .client-records .row { grid-template-columns: minmax(0, 1fr) auto; min-height: 60px; }
@@ -44,8 +44,8 @@
 .client-records .timeline { padding: 6px 4px; }
 .client-records .timeline li { grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; }
 .client-records .timeline-body strong { overflow-wrap: anywhere; }
-.activity-end { display: grid; justify-items: end; font-size: .875rem; font-variant-numeric: tabular-nums; }
-.activity-end .link-button { min-height: 44px; margin-block: -6px -10px; font-size: .82rem; }
+.activity-end { display: grid; justify-items: end; font-size: var(--label-size); font-variant-numeric: tabular-nums; }
+.activity-end .link-button { min-height: 44px; margin-block: -6px -10px; font-size: var(--label-size); }
 
 .private-client { grid-template-columns: auto minmax(0, 1fr) auto; }
 .private-client > svg { color: var(--muted); }

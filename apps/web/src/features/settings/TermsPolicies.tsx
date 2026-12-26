@@ -35,7 +35,7 @@ function TermsForm({profile}: {profile: BusinessProfile}) {
     <ScopeNote scope="account"/>
     <form className="card panel-card" onSubmit={event => void submit(event)}>
       <label className="field"><span className="field-label">Terms and policies on your invoices</span>
-        <textarea rows={9} maxLength={MAX} value={text} aria-describedby="terms-length" placeholder="For example, when payment is due and how changes are agreed."
+        <textarea rows={9} maxLength={MAX} value={text} aria-describedby="terms-length" placeholder="When payment is due and how changes are agreed"
           onChange={event => write(event.target.value)}/></label>
       <p className="fine-print" id="terms-length">{text.length} of {MAX} characters. Printed on every new invoice, and you can change them there.</p>
       <div className="button-row">

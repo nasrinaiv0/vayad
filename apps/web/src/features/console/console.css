@@ -2,8 +2,8 @@
 .console .segmented button { white-space: nowrap; }
 .console-email { overflow-wrap: anywhere; }
 .console-status:empty { display: none; }
-.console-status { margin: 0; font-size: .875rem; color: var(--text-2); }
-.console-time { color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.console-status { margin: 0; font-size: var(--label-size); color: var(--text-2); }
+.console-time { color: var(--muted); font-size: var(--label-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .console-report { display: grid; gap: 16px; margin: 0; }
 .console-report dt { color: var(--muted); font-size: var(--label-size); }
 .console-report dd { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.5; }
@@ -12,6 +12,6 @@
 }
 .console-done { display: grid; margin-inline: -16px; }
 .console-done > li + li { border-block-start: var(--line) solid var(--hairline); }
-.console-number { overflow-wrap: anywhere; user-select: all; font-size: .875rem; }
+.console-number { overflow-wrap: anywhere; user-select: all; font-size: var(--label-size); }
 .console details.panel-card { gap: 0; }
 .console details[open] > summary { margin-block-end: 6px; }

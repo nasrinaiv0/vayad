@@ -6,7 +6,7 @@
   --round: var(--radius-md); --glide: var(--surface); position: relative; inset: auto; flex: 1 0 100%; min-width: 0; margin: 4px 0 10px; padding: 4px;
   display: flex; flex-wrap: wrap; background: var(--surface-2); box-shadow: none;
 }
-.invoices .small-menu.row-actions button { flex: 1 0 auto; justify-content: center; min-height: 44px; border-radius: var(--radius-sm); font-size: .875rem; }
+.invoices .small-menu.row-actions button { flex: 1 0 auto; justify-content: center; min-height: 44px; border-radius: var(--radius-sm); font-size: var(--label-size); }
 
 /* A person's own invoices */
 .invoice-tools { display: grid; gap: 10px; margin: 4px 0 12px; }
@@ -53,8 +53,8 @@
 @media (min-width: 900px) {
   .invoice-list .row.invoice-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(120px, auto) 96px; gap: 16px; }
   .invoice-row > .row-main, .invoice-row > .row-main > small, .invoice-row > .row-end { display: contents; }
-  .invoice-row .row-main small > span { color: var(--muted); font-size: .875rem; }
-  .invoice-row .row-main small > span + span::before { content: none; }
+  .invoice-row .row-main small > span { color: var(--muted); font-size: var(--label-size); padding: 0; }
+  .invoice-row .row-main small > span::before { content: none; }
   .invoice-row .amount { justify-self: end; }
   .invoice-row .badge { justify-self: start; }
 }

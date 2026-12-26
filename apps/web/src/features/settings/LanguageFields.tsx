@@ -25,7 +25,7 @@ export function AppLanguage() {
   }
   return <section className="card panel-card market-preferences">
     <SearchPicker label={t('App language')} value={chosen} options={options} codes={false} first={[DEVICE, deviceLanguage()]} letters={options.length > 60}
-      placeholder={t('Search language')} disabled={change === 'opening'} onChange={code => void choose(code)}/>
+      placeholder={t('Search languages')} disabled={change === 'opening'} onChange={code => void choose(code)}/>
     {change === 'opening' && <p className="field-hint" role="status">{t('Opening Vayad in the new language')}</p>}
     {change === 'failed' && <p className="field-error" role="alert">{t('The language didn’t load. Check your connection and try again.')}</p>}
     {language().code !== 'en' && <p className="field-hint"><T text="This translation was made by a computer. <report>Report a wrong word</report>"
@@ -39,7 +39,7 @@ export function FormatLanguage() {
   const shown = formatLanguage === 'app' ? {name: t('Same as the app')} : {name: ownName(formatLanguage) ?? formatLanguage, lang: formatLanguage};
   return <section className="card panel-card market-preferences">
     <SearchPicker label={t('Dates and numbers')} value={formatLanguage} options={formatLanguages} shown={shown} codes={false} letters={false}
-      first={['app']} placeholder={t('Search language')} onChange={code => setPref('formatLanguage', code)}
+      first={['app']} placeholder={t('Search languages')} onChange={code => setPref('formatLanguage', code)}
       hint={OFFERED.length > 1 ? t('Changes month names, digits and separators only.') : t('Changes month names, digits and separators only. Vayad’s own words are in English.')}/>
   </section>;
 }

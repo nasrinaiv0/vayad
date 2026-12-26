@@ -13,7 +13,7 @@ export function HomeCurrency() {
     currencyDigits(choice.code) === null ? {...choice, disabled: true, note: t('Not available for invoices')} : choice), []);
   return <section className="card panel-card market-preferences">
     <SearchPicker quiet letters label={t('Home currency')} value={homeCurrency} options={options} first={regionOf(country)?.currencies ?? []}
-      placeholder={t('Search currency or code')} onChange={code => setPref('homeCurrency', code)}
+      placeholder={t('Search currencies')} onChange={code => setPref('homeCurrency', code)}
       hint={t('New invoices start in this currency. Saved ones keep theirs.')}/>
   </section>;
 }

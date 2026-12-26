@@ -46,7 +46,7 @@
 .profile-label { display: grid; min-width: 0; line-height: 1.24; transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
 .profile-label > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile-label strong { font-size: 1.08rem; font-weight: 725; letter-spacing: -.026em; }
-.profile-label small { color: var(--muted); font-size: .81rem; }
+.profile-label small { color: var(--muted); font-size: var(--label-size); }
 /* Search, Notifications and Settings share one capsule on every screen (owner's reference, 24 December). */
 .header-actions { display: flex; justify-self: end; border-radius: var(--radius-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline);
   --glide: var(--glide-soft); --glide-gap: 3px; }
@@ -156,7 +156,7 @@
 .composer.expanded .composer-send { width: 40px; height: 40px; margin-right: 2px; }
 .composer.expanded .composer-mode {
   grid-area: mode; display: inline-flex; align-items: center; gap: 6px; justify-self: start;
-  color: var(--muted); font-size: 0.875rem; padding-left: 2px; animation: mode-in var(--dur-slow) var(--ease-out);
+  color: var(--muted); font-size: var(--label-size); padding-left: 2px; animation: mode-in var(--dur-slow) var(--ease-out);
 }
 .composer-mode b { color: var(--text); font-weight: 600; }
 .composer-mode svg { color: var(--accent-text); }
@@ -179,7 +179,7 @@
 @keyframes menu-rise { from { opacity: 0; transform: translateY(8px) scale(.94); } }
 .quick-menu button {
   display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 4px 6px; border: 0; border-radius: var(--radius-md);
-  background: transparent; text-align: start; font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere;
+  background: transparent; text-align: start; font-size: var(--label-size); font-weight: 600; overflow-wrap: anywhere;
 }
 .quick-icon { flex: none; width: 32px; height: 32px; border-radius: var(--radius-sm); display: grid; place-items: center; background: var(--surface-2); }
 

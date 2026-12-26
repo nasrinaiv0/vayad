@@ -87,7 +87,7 @@ export function SampleInvoices({invoices, asOf, seller, onOpen, address, show, p
 
   return <>
     <div className="toolbar">
-      <div className="search-row"><SearchField label="Search invoices" value={query} onChange={setQuery} placeholder="Find invoices"/></div>
+      <div className="search-row"><SearchField label="Search invoices" value={query} onChange={setQuery} placeholder="Search invoices"/></div>
       <div className="invoice-filters">
         <Choice<Filter> label="Invoice status" value={status} options={options} onChange={value => show({status: value === 'all' ? undefined : value})}/>
         <Choice label="Invoice date range" value={range} options={RANGES} onChange={value => show({range: value})}/>

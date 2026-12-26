@@ -82,7 +82,7 @@ export function PersonalInvoices({user, view, onView, position, canDelete, onOpe
   return <div className="card list-card invoice-list">
     <div className="invoice-tools">
       <Segmented<InvoiceView> label="Show" value={view} onChange={choose} options={VIEWS}/>
-      {!none && <SearchField label="Search invoices" placeholder="Client or number" value={query} onChange={search}/>}
+      {!none && <SearchField label="Search invoices" placeholder="Search invoices" value={query} onChange={search}/>}
     </div>
     <p role="status" className="visually-hidden">{opening ? 'Opening the invoice…' : heard}</p>
     <div ref={area} tabIndex={-1} className="invoice-rows" role="group" aria-label={LISTED[view]} aria-busy={list.busy || busy || undefined} data-late={!list.exact || undefined}>

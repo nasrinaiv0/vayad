@@ -1,13 +1,13 @@
 /* A plan of reminders, in a sheet or on the client's page */
 .send-plan { width: 100%; margin-block: 0; }
-.send-plan .plan-item, .send-plan .plan-row { background: var(--surface-2); }
+.send-plan .plan-item { background: var(--surface-2); }
 .send-plan button.plan-row { grid-template-columns: 32px minmax(0, 1fr) auto; }
 .send-plan button.plan-row > svg { color: var(--muted); }
 .send-plan button.plan-row > svg:dir(rtl) { transform: scaleX(-1); }
 .send-plan .plan-dot { background: var(--surface); }
 .send-plan .plan-dot[data-tone=done] { color: var(--positive); }
 .send-plan .plan-dot[data-tone=next] { background: var(--accent); color: var(--on-accent); }
-.send-plan div.plan-row:hover { background: var(--surface-2); }
+.send-plan div.plan-row:hover { background: none; }
 .plan-sheet { display: grid; gap: 12px; }
 .plan-hint { text-align: center; }
 .plan-more { justify-self: center; }

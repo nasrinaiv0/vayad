@@ -10,7 +10,7 @@
 .flight-stages ol { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); }
 .flight-stages li {
   display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
-  font-size: max(11px,.78rem); font-weight: var(--weight-label); line-height: 1.26; text-wrap: balance;
+  font-size: var(--caption-size); font-weight: var(--weight-label); line-height: 1.26; text-wrap: balance;
 }
 .flight-stages li span {
   position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px;
@@ -33,5 +33,5 @@
 .flight-paper path { stroke: #29210980; stroke-width: .5; stroke-linejoin: round; }
 .flight-dot { width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; background: #cead19; border-radius: 50%; }
 @container itinerary (width < 18rem) {
-  .flight-stages li { font-size: max(11px, .67rem); hyphens: auto; overflow-wrap: anywhere; }
+  .flight-stages li { font-size: var(--caption-size); hyphens: auto; overflow-wrap: anywhere; }
 }

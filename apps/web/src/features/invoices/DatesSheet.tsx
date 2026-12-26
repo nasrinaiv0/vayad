@@ -20,7 +20,7 @@ export function DatesSheet({onCurrency, onClose}: {onCurrency: (code: string) =>
         <div className="terms-choices"><Chips label="Payment terms" value={String(draft.termsDays)} options={terms.map(days => ({value: String(days), label: termsLabel(days)}))}
           onChange={value => update({termsDays: Number(value), printedTerms: termsLabel(Number(value))})}/></div></div>
       <p className="field-hint" role="status">Due {formatDate(addDays(draft.issueDate, draft.termsDays))}</p>
-      <SearchPicker label="Currency" value={draft.currency} options={choices} placeholder="Search currency or code" onChange={onCurrency}
+      <SearchPicker label="Currency" value={draft.currency} options={choices} placeholder="Search currencies" onChange={onCurrency}
         hint="Prices keep their numbers. Vayad does not convert them."/>
     </div>
   </Dialog>;

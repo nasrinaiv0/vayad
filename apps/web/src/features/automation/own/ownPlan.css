@@ -3,7 +3,7 @@
 .own-head .flow-title { justify-content: start; gap: 8px 14px; }
 /* The canvas has the colour of a quiet badge. */
 .own-head .badge-neutral { background: var(--surface); }
-.own-cannot { width: fit-content; max-width: 100%; margin: 10px auto 0; padding: 6px 14px; border-radius: var(--radius-md); background: var(--surface); color: var(--text-2); font-size: .84rem; text-align: center; text-wrap: balance; }
+.own-cannot { width: fit-content; max-width: 100%; margin: 10px auto 0; padding: 6px 14px; border-radius: var(--radius-md); background: var(--surface); color: var(--text-2); font-size: var(--label-size); text-align: center; text-wrap: balance; }
 @media (max-width: 639px) {
   .own-head .flow-title { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 5px; }
   .own-head .map-workspace { width: 100%; margin-top: 0; }
@@ -16,7 +16,7 @@
 
 /* The invoices a plan can start for, and the ones it can't. */
 .start-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.start-sheet h3 { margin: 10px 0 6px; font-size: .95rem; font-weight: var(--weight-heading); }
+.start-sheet h3 { margin: 10px 0 6px; font-size: .9375rem; font-weight: var(--weight-heading); }
 /* The day pills and buttons stand on a raised list, so they are mixed from the text colour. In dark they would vanish otherwise. */
 .start-list { --surface-2: color-mix(in srgb, var(--text) 8%, transparent); --surface-3: color-mix(in srgb, var(--text) 14%, transparent); display: grid; margin: 0; padding: 0; list-style: none; border-radius: var(--radius-md); background: var(--sheet-raised); }
 .start-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 14px 12px; border-bottom: var(--line) solid var(--hairline-strong); }
@@ -27,9 +27,9 @@
 .start-row input:checked + .start-box { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .start-row input:focus-visible + .start-box { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .start-days { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0 0 0 36px; list-style: none; }
-.start-days li { padding: 3px 9px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-2); font-size: .8rem; font-variant-numeric: tabular-nums; line-height: 1.4; }
+.start-days li { padding: 3px 9px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-2); font-size: var(--label-size); font-variant-numeric: tabular-nums; line-height: 1.4; }
 .start-days li[data-today] { background: var(--positive-bg); color: var(--positive); font-weight: var(--weight-action); }
-.start-row > p { margin: 0; padding-inline-start: 36px; color: var(--muted); font-size: .82rem; }
+.start-row > p { margin: 0; padding-inline-start: 36px; color: var(--muted); font-size: var(--label-size); }
 .start-row[data-off] :is(.start-days, p) { display: none; }
 .start-stopped { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .row-main .start-reason { color: var(--text-2); font-weight: var(--weight-label); }
@@ -61,4 +61,4 @@
 .row-main .running-state[data-state=paused] { color: var(--warning); }
 .row-main .running-state[data-state=on] { color: var(--text-2); }
 .running-foot { display: grid; justify-items: start; gap: 10px; padding-top: 10px; border-top: var(--line) solid var(--hairline-strong); }
-.running-foot p { margin: 0; color: var(--muted); font-size: .84rem; }
+.running-foot p { margin: 0; color: var(--muted); font-size: var(--label-size); }

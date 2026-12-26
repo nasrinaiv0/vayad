@@ -27,7 +27,7 @@
 .design-tile:active .design-frame { transform: scale(.985); }
 .design-tile[data-locked=true] .design-frame > .pi { filter: grayscale(1); }
 .design-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 6px; min-width: 0; padding-inline: 2px; }
-.design-meta strong { font-weight: 700; font-size: .93rem; line-height: 1.35; overflow-wrap: anywhere; }
+.design-meta strong { font-weight: 700; font-size: .9375rem; line-height: 1.35; overflow-wrap: anywhere; }
 .design-state { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: var(--label-size); }
 @media (forced-colors: active) { .design-tile[data-locked=true] .design-frame > .pi { filter: none; } }
 @media (prefers-reduced-motion: reduce) { .design-frame { transition: none; } }
@@ -44,6 +44,6 @@
 /* The way to a design of your own, under the ready-made ones. */
 .designs-create { display: flex; align-items: center; gap: 12px; margin-top: 20px; padding: 14px 16px; border-radius: var(--radius-lg); background: var(--surface); }
 .designs-create-mark { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); color: var(--text); }
-.designs-create p { flex: 1; min-width: 0; display: grid; gap: 2px; margin: 0; font-size: .83rem; line-height: 1.35; color: var(--text-2); }
-.designs-create strong { color: var(--text); font-size: .95rem; font-weight: 700; }
+.designs-create p { flex: 1; min-width: 0; display: grid; gap: 2px; margin: 0; font-size: var(--label-size); line-height: 1.35; color: var(--text-2); }
+.designs-create strong { color: var(--text); font-size: .9375rem; font-weight: 700; }
 .designs-create .button { flex: none; min-height: 44px; }

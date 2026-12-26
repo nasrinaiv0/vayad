@@ -6,7 +6,7 @@
   display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px;
 }
 .record-toolbar { padding-inline:4px; }
-.record-toolbar > span { font-size:.9rem; font-weight:600; gap:12px; }
+.record-toolbar > span { font-size:.9375rem; font-weight:600; gap:12px; }
 .record-toolbar button.icon-button { background:transparent; color:var(--accent-text); }
 .record-row {
   display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px;
@@ -17,11 +17,11 @@
 .record-row[data-state="completed"] > svg { color:var(--positive); }
 .record-row[data-state="review"] > svg { color:var(--warning); }
 .record-row:is([data-state="paused"],[data-state="stopped"]) > svg { color:var(--text-2); }
-.record-row strong, .record-details strong { font-size:.94rem; font-weight:660; }
-.record-row small, .record-details small { display:block; line-height:1.45; font-size:.82rem; color:var(--text-2); }
+.record-row strong, .record-details strong { font-size:.9375rem; font-weight:660; }
+.record-row small, .record-details small { display:block; line-height:1.45; font-size:var(--label-size); color:var(--text-2); }
 .record-row .badge { background:var(--surface); }
 .record-row .badge-warning, .record-hold { background:var(--warning-bg); }
-.record-hold { padding:12px; font-size:.9rem; border-radius:14px; }
+.record-hold { padding:12px; font-size:.9375rem; border-radius:14px; }
 .record-details ol { margin:0; padding:0; display:grid; list-style:none; gap:12px; }
 .record-details li > span:first-child { flex:1 1 10rem; min-width:0; }
 .record-details .badge { white-space:normal; }

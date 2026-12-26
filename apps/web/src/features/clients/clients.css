@@ -5,7 +5,7 @@
 .client-detail .row-main small { white-space: normal; overflow-wrap: anywhere; }
 
 @media (max-width: 359px) {
-  .clients .page-action .button.small { padding-inline: 10px; font-size: 0.8125rem; }
+  .clients .page-action .button.small { padding-inline: 10px; font-size: var(--label-size); }
 }
 
 .client-detail .row:has(> .row-main:first-child) { grid-template-columns: minmax(0, 1fr) auto; }

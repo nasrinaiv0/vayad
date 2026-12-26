@@ -57,7 +57,7 @@ function DemoClients({clients, currency, activeCount, onOpen, onInvoiceClient}: 
   const collected = clients.reduce((sum, c) => sum + c.collected_minor, 0);
   const outstanding = clients.reduce((sum, c) => sum + c.outstanding_minor, 0);
   return <>
-    <div className="toolbar"><SearchField label="Search clients" value={query} onChange={setQuery} placeholder="Search clients or email"/></div>
+    <div className="toolbar"><SearchField label="Search clients" value={query} onChange={setQuery} placeholder="Search clients"/></div>
     <div className="kpis kpis-3">
       <Kpi icon={Users} label="Total clients" value={activeCount.toString()}/>
       <Kpi icon={Layers} label="Collected" value={formatMinor(currency, collected)} tone="positive"/>
@@ -142,7 +142,7 @@ function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route
       action={<button type="button" className="button primary" onClick={() => setEditing(newCard())}><Icon as={Plus} size={18}/>Add client</button>}/>
     <h2 id="private-clients" className="visually-hidden">Private clients</h2>
     <div className="toolbar">
-      <SearchField label="Find a client" value={search} onChange={value => { setSearch(value); setPage(0); }} placeholder="Search clients by name"/>
+      <SearchField label="Find a client" value={search} onChange={value => { setSearch(value); setPage(0); }} placeholder="Search clients"/>
     </div>
     {activity && <Dialog open title="Business collection history" onClose={() => setActivity(false)}>
       <Suspense fallback={<p role="status">Opening history…</p>}><BusinessActivity owner={owner}/></Suspense>

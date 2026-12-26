@@ -37,7 +37,7 @@ export function CountryField() {
   }
   return <section className="card panel-card market-preferences" ref={card}>
     <SearchPicker quiet letters label={t('Country or region')} value={country} options={options} first={device ? [device, ...recentCountries] : recentCountries}
-      placeholder={t('Search country or code')} onChange={choose}
+      placeholder={t('Search countries')} onChange={choose}
       hint={t('{country}: Vayad makes your invoices, but does not register them with a tax authority. Check what the rules there ask for.', {country: countryName(country)})}/>
     {chosen && <CountrySuggestion key={chosen} country={chosen} onUsed={used}/>}
   </section>;

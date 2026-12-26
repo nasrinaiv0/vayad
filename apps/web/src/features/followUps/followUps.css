@@ -12,13 +12,13 @@
 .follow-up-row > svg { color: var(--muted); }
 .follow-up-row :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; }
 .follow-up-row strong { font-weight: 600; white-space: nowrap; }
-.follow-up-row small { color: var(--text-2); font-size: .8125rem; line-height: 1.4; }
+.follow-up-row small { color: var(--text-2); font-size: var(--label-size); line-height: 1.4; }
 .follow-up-row small.tone-good { color: var(--positive); }
 .follow-up-row small.tone-attention { color: var(--danger); }
 .follow-up-amount { text-align: end; font-variant-numeric: tabular-nums; font-weight: 600; font-size: .9375rem; }
 .follow-up-amount small { font-weight: 400; max-width: 9rem; white-space: nowrap; }
 @media (hover: hover) { .follow-up-row:hover { background: var(--surface-2); } }
-.follow-ups-stuck { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; color: var(--danger); font-size: .875rem; text-align: center; overflow-wrap: anywhere; }
+.follow-ups-stuck { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; color: var(--danger); font-size: var(--label-size); text-align: center; overflow-wrap: anywhere; }
 
 .accept-reading { display: grid; gap: 8px; }
 .accept-reading h3 { margin-top: 8px; font-size: .9375rem; }
@@ -27,12 +27,12 @@
 .accept-list li { display: grid; grid-template-columns: 17px minmax(0, 1fr); gap: 10px; }
 .accept-list svg { margin-top: 3px; color: var(--muted); }
 .accept-list.will svg { color: var(--positive); }
-.accept-notes { padding-inline-start: 18px; list-style: disc; color: var(--text-2); font-size: .875rem; }
+.accept-notes { padding-inline-start: 18px; list-style: disc; color: var(--text-2); font-size: var(--label-size); }
 .accept-reading .switch-row { margin-top: 8px; padding-top: 14px; border-top: var(--line) solid var(--hairline); font-weight: 600; font-size: .9375rem; line-height: 1.4; }
 
 .follow-up-plan .switch-row { min-height: 60px; }
 .follow-up-plan .switch-row + .switch-row { border-top: var(--line) solid var(--hairline); }
 .follow-up-plan :is(strong, small) { display: block; }
-.follow-up-plan small { color: var(--text-2); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.follow-up-plan small { color: var(--text-2); font-size: var(--label-size); font-variant-numeric: tabular-nums; }
 .follow-up-texts summary { min-height: 44px; display: flex; align-items: center; justify-content: center; color: var(--text-2); font-weight: 600; font-size: .9375rem; cursor: pointer; }
 .follow-up-texts .form-stack { padding-bottom: 12px; }
