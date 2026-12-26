@@ -409,6 +409,7 @@ for (const [width, height, size] of [[320, 568, 'larger'], [390, 844, 'default']
 }
 
 test('the film has no accessibility violations and can be watched again from Settings', async ({page}) => {
+  test.slow(); // A full check of the page on each of the five scenes.
   const check = async (what: string) => expect((await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations, what).toEqual([]);
   await page.goto('/#settings/motion');
   const again = page.getByRole('button', {name: 'Watch the introduction'});

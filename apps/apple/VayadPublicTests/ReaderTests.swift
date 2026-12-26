@@ -19,7 +19,7 @@ final class ReaderTests: XCTestCase {
         XCTAssertTrue(app.buttons["Browse templates"].exists)
         XCTAssertTrue(app.buttons["Sign in"].exists)
         policy.tap()
-        let firstHeading = app.staticTexts["1. Who is responsible for your data"]
+        let firstHeading = app.staticTexts["1. In short"]
         XCTAssertTrue(firstHeading.waitForExistence(timeout: 10))
         save("privacy")
         app.segmentedControls.buttons["Terms"].tap()
