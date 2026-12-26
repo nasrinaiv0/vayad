@@ -7,6 +7,7 @@
 }
 .money-what { display: grid; justify-items: start; }
 .money-what h3, .money-what > span { font-size: .9375rem; font-weight: var(--weight-action); }
+.money-what:has(> .period) { gap: 6px; }
 .money-what small { color: var(--muted); font-size: var(--label-size); }
 .money-row strong { min-width: 0; font-size: 1.25rem; font-weight: var(--weight-heading); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .money-row[data-late] strong, .money-row[data-late] .money-what > span { color: var(--danger); }

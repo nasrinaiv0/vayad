@@ -96,12 +96,12 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-26.2",
+        "version": "2026-12-26.3",
         "status": "published",
         "sections": [
             {
                 "heading": "In short",
-                "body": "You need an email address to have an account. Everything else you add is your choice, and we use it to run Vayad for you.\n\nWe show no ads, do not track you and do not sell your data. AI answers stay off until you allow them.\n\nYou can download, correct or delete your data. A person reads every request, and we aim to answer within 30 days. The rest of this page gives the details."
+                "body": "You need an email address to have an account. Everything else you add is your choice, and we use it to run Vayad for you.\n\nWe show no ads, do not track you and do not sell your data. AI answers and AI designs stay off until you allow them.\n\nYou can download, correct or delete your data. A person reads every request, and we aim to answer within 30 days. The rest of this page gives the details."
             },
             {
                 "heading": "Who is responsible for your data",
@@ -129,7 +129,7 @@
             },
             {
                 "heading": "Storage and sign-in protection",
-                "body": "On the web, a cookie keeps you signed in. It can last up to 400 days, or until you sign out. Android stores your sign-in encrypted in the app. On iPhone and iPad, the system keeps it encrypted on that device, and it opens only with Face ID, Touch ID or your passcode. Vayad never receives your face or fingerprint data. Without a device passcode, and on a Mac, Vayad keeps the sign-in in memory only. Signing out removes it.\n\nOn the web and Android, storage on your device also holds your open invoice, contacts, logo, business and bank details, your chats with Aries, the reminder plan you are working on, your preferences, and marks that say you have seen the introduction or a notification. Signing out removes the invoice, contacts, logo, business details, chats and reminder plan. Your preferences and the introduction mark stay. On iPhone and iPad, your chats are kept on that device too. They are encrypted while it is locked, left out of backups and removed when you sign out.\n\nAll of this is needed for Vayad to work. We do not use advertising or analytics cookies. Watching the introduction, with or without its narrator, collects nothing about you.\n\nOn iPhone and iPad, Vayad’s widgets and Siri read a small protected file on that device. It holds how many invoices are due and overdue and when that was checked. It holds amounts only if you turn on Show amounts, and never client names or your sign-in. Signing out removes it. If you ask Siri about Vayad, Apple handles your request under its own privacy policy.\n\nVayad can store a salted account identifier to enforce device limits, including after sign-out. Authentication and hosting services may process IP addresses, timestamps, browser details and security events to prevent abuse. Never give a one-time sign-in code to support."
+                "body": "On the web, a cookie keeps you signed in. It can last up to 400 days, or until you sign out. Android stores your sign-in encrypted in the app. On iPhone and iPad, the system keeps it encrypted on that device, and it opens only with Face ID, Touch ID or your passcode. Vayad never receives your face or fingerprint data. Without a device passcode, and on a Mac, Vayad keeps the sign-in in memory only. Signing out removes it.\n\nOn the web and Android, storage on your device also holds your open invoice, contacts, logo, business and bank details, your chats with Aries, the reminder plan you are working on, your preferences, and marks that say you have seen the introduction or a notification. Signing out removes the invoice, contacts, logo, business details, chats and reminder plan. Your preferences and the introduction mark stay. On iPhone and iPad, your open invoice, your chats and your unfinished reminder plan are kept on that device too. They are encrypted while it is locked, left out of backups and removed when you sign out.\n\nAll of this is needed for Vayad to work. We do not use advertising or analytics cookies. Watching the introduction, with or without its narrator, collects nothing about you.\n\nOn iPhone and iPad, Vayad’s widgets and Siri read a small protected file on that device. It holds how many invoices are due and overdue and when that was checked. It holds amounts only if you turn on Show amounts, and never client names or your sign-in. Signing out removes it. If you ask Siri about Vayad, Apple handles your request under its own privacy policy.\n\nVayad can store a salted account identifier to enforce device limits, including after sign-out. Authentication and hosting services may process IP addresses, timestamps, browser details and security events to prevent abuse. Never give a one-time sign-in code to support."
             },
             {
                 "heading": "Optional weather background",
@@ -169,7 +169,7 @@
             },
             {
                 "heading": "Optional design generation",
-                "body": "Aries can design an invoice template and a page background for you. This runs only when you choose Create with AI, See designs or Add a background. Vayad then sends the look you describe, the use type, business category, style and design colours to OpenRouter, which passes them to an AI model provider. Colours can come from your logo. We request routing that keeps no copy.\n\nDescribe the look only. Vayad blocks email addresses, links and long numbers in the description, but it cannot recognize every private detail. It does not add uploaded logos, your saved name, customer records, invoice contents, bank details or sign-in credentials. An AI model checks that the description is about an invoice before a background is made. Each account can make 10 AI backgrounds in a calendar month. To count them, we keep a scrambled form of your account identifier and the time of each one, and remove it after the month ends. If you use a background, Vayad stores it with your business profile and with invoices that use it."
+                "body": "Aries can design an invoice template and a page background for you. AI designs are off until you allow them, and then run only when you ask for a design or a background. Vayad sends the look you describe, the use type, business category, style and design colours to OpenRouter, which passes them to an AI model provider. Colours can come from your logo. We request routing that keeps no copy.\n\nDescribe the look only. Vayad blocks email addresses, links and long numbers in the description, but it cannot recognize every private detail. It does not add uploaded logos, your saved name, customer records, invoice contents, bank details or sign-in credentials. An AI model checks that the description is about an invoice before a background is made. Each account can make 10 AI backgrounds in a calendar month. To count them, we keep a scrambled form of your account identifier and the time of each one, and remove it after the month ends. If you use a background, Vayad stores it with your business profile and with invoices that use it.\n\nYou can turn AI designs off at any time in Settings, under Automation & AI."
             },
             {
                 "heading": "Download and privacy requests",
@@ -219,7 +219,7 @@
     },
     "retention": {
         "title": "Data retention policy",
-        "version": "2026-12-26.2",
+        "version": "2026-12-26.3",
         "status": "published",
         "sections": [
             {
@@ -228,7 +228,7 @@
             },
             {
                 "heading": "Invoices on this device",
-                "body": "Save what you need before signing out. Web and Android versions remove the current account’s open invoice, contacts, business details and chats from this device on sign-out. A cloud copy, if you saved one, has its own retention period.\n\nOlder invoices and contacts created without an account can remain in that browser or Android app until storage is cleared. The account deletion page offers a separate option to clear those records. The Apple app keeps your open invoice and your chats on your device and removes them when you sign out. On iPhone and iPad, your saved sign-in, the figures for widgets and the list of notifications you have seen are removed when you sign out."
+                "body": "Save what you need before signing out. Web and Android versions remove the current account’s open invoice, contacts, business details and chats from this device on sign-out. A cloud copy, if you saved one, has its own retention period.\n\nOlder invoices and contacts created without an account can remain in that browser or Android app until storage is cleared. The account deletion page offers a separate option to clear those records. The Apple app keeps your open invoice, your chats and your unfinished reminder plan on your device and removes them when you sign out. On iPhone and iPad, your saved sign-in, the figures for widgets and the list of notifications you have seen are removed when you sign out."
             },
             {
                 "heading": "Browser and downloaded records",
@@ -282,7 +282,7 @@
     },
     "delete-account": {
         "title": "Delete your Vayad account",
-        "version": "2026-12-26.2",
+        "version": "2026-12-26.3",
         "status": "published",
         "sections": [
             {
@@ -299,7 +299,7 @@
             },
             {
                 "heading": "Delete only some data",
-                "body": "On the web and Android, open a saved client and choose Delete client. To request removal of specific data while keeping your account, open Privacy & security and choose Erase or block my data where available. You can also contact support. Describe the category to remove without sending sensitive content."
+                "body": "Open a saved client and choose Delete client. To request removal of specific data while keeping your account, open Privacy & security and choose Erase or block my data where available. You can also contact support. Describe the category to remove without sending sensitive content."
             },
             {
                 "heading": "Previous local data and downloads",
@@ -360,7 +360,7 @@
             {
                 "topic": "Invoices",
                 "heading": "How do I add my own terms?",
-                "body": "On the web and Android with Premium, open Settings, then Terms & policies. Write your own, or choose ready-made wording and change it. New invoices print it below the total.\n\nReady-made wording is general, not legal advice. Ask someone qualified where you work if you need to be sure."
+                "body": "With Premium, open Settings, then Terms & policies. Write your own, or choose ready-made wording and change it. New invoices print it below the total.\n\nReady-made wording is general, not legal advice. Ask someone qualified where you work if you need to be sure."
             },
             {
                 "topic": "Payments",
@@ -375,12 +375,12 @@
             {
                 "topic": "Payments",
                 "heading": "How do I add a payment method or QR code?",
-                "body": "On the web and Android with Premium, open Settings, then Payment methods. Add up to three, each with a name and details. For a QR code, choose a picture of it, take a photo or paste the payment link.\n\nThe picture is read on your device and is not sent to us. Vayad prints a fresh, sharp code. Scan it once yourself and check the name before you send an invoice."
+                "body": "With Premium, open Settings, then Payment methods. Add up to three, each with a name and details. For a QR code, choose a picture of it, take a photo or paste the payment link.\n\nThe picture is read on your device and is not sent to us. Vayad prints a fresh, sharp code. Scan it once yourself and check the name before you send an invoice."
             },
             {
                 "topic": "Payments",
                 "heading": "How do I note that a client paid me?",
-                "body": "With Premium, open the client, find the invoice and choose Record payment. Enter the amount and the date you received it. The invoice then shows as partly paid or paid, and its reminders stop once it is paid in full.\n\nThis is for your own records. Vayad does not check your bank or wallet."
+                "body": "With Premium, open the client, find the invoice and choose Record payment. Enter the amount and the date you received it. The invoice then shows as partly paid or paid, and its planned reminders stop once it is paid in full. An automatic follow-up by email goes on until you remove it.\n\nThis is for your own records. Vayad does not check your bank or wallet."
             },
             {
                 "topic": "Templates",
@@ -390,12 +390,12 @@
             {
                 "topic": "Templates",
                 "heading": "How do I change the colours or background?",
-                "body": "On the web and Android with Premium, open Templates and choose Customise under a design. Change the colours, headings, artwork, closing line and background, and see the invoice change at once.\n\nThe logo, the items and the total keep their places in every design, so your invoices always read the same way."
+                "body": "With Premium, open Templates and choose Customise under a design. Change the colours, headings, artwork, closing line and background, and see the invoice change at once.\n\nThe logo, the items and the total keep their places in every design, so your invoices always read the same way."
             },
             {
                 "topic": "Automation",
                 "heading": "How do I schedule a reminder?",
-                "body": "On the web and Android, open Automation with Premium. Tap a step to change its day, its words or the app it uses. Tap a plus to add a step. Then choose Start reminders and pick the invoices. In the Apple app, open the client and plan reminders for an unpaid invoice.\n\nOn each day, the reminder is waiting under Ready to send. You check it and send it. The reminders stop when you record the invoice as paid."
+                "body": "With Premium, open Automation on the web, on Android or in the Apple app. Tap a step to change its day, its words or the app it uses. Tap a plus to add a step. Then choose Start reminders and pick the invoices.\n\nOn each day, the reminder is waiting under Ready to send. You check it and send it. The reminders stop when you record the invoice as paid."
             },
             {
                 "topic": "Automation",
@@ -420,7 +420,7 @@
             {
                 "topic": "Aries",
                 "heading": "What can Aries see?",
-                "body": "Some help works on your device and sends nothing. On iPhones and iPads with Apple Intelligence, Aries reads one sentence on your device and fills in an invoice.\n\nAI answers are off until you allow them. Then Aries sends what you write in that chat, your currency and today’s date to an AI provider. It never adds your client list, saved invoices or bank details. Turn it off in Settings, under Automation & AI."
+                "body": "Some help works on your device and sends nothing. On iPhones and iPads with Apple Intelligence, Aries reads one sentence on your device and fills in an invoice.\n\nAI answers are off until you allow them. Then Aries sends what you write in that chat, your currency and today’s date to an AI provider. It never adds your client list, saved invoices or bank details.\n\nAI designs have their own question. They send the look you describe, your kind of business and your colors. Turn either off in Settings, under Automation & AI."
             },
             {
                 "topic": "Aries",
@@ -430,7 +430,7 @@
             {
                 "topic": "Account & privacy",
                 "heading": "How do I keep my account safe?",
-                "body": "On the web and Android, open Settings, then Two-factor authentication. Scan the code with an authenticator app. After that, signing in also needs a code from your phone.\n\nLost a phone, or used someone else’s computer? Open Signed-in devices and sign out the other devices."
+                "body": "Open Settings, then Two-factor authentication. Scan the code with an authenticator app, or copy the key into it. After that, signing in also needs a code from your phone.\n\nLost a phone, or used someone else’s computer? Open Signed-in devices and sign out the other devices."
             },
             {
                 "topic": "Account & privacy",

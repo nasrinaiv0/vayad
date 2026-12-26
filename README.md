@@ -1,5 +1,17 @@
-# vayad
-invoice generator
+# Vayad
+
+Vayad makes invoices for people who work for themselves and for small businesses. Add a client and the work, and Vayad fills in the next number and works out the total. The list shows what is due, overdue and paid. Reminders are ready on their day, and the person sends them with the app the client uses.
+
+It runs on the web, on Android (the same web app in a shell) and on iPhone, iPad and Mac (SwiftUI). A Python service and Postgres keep the records, the totals and the rules. Vayad doesn't collect payments and doesn't register invoices with a tax authority. What an invoice is here: [real invoices](docs/superpowers/specs/2026-12-26-real-invoices-design.md) and [invoice workflows](docs/vayad/invoice-workflows.md).
+
+| Folder | What is in it |
+| --- | --- |
+| `apps/web` | React and TypeScript, also the Android app's screens |
+| `apps/android`, `apps/apple` | The Android shell, and the iPhone, iPad and Mac app |
+| `services/api` | FastAPI: totals, saved invoices, reminders, PDFs, Aries |
+| `supabase` | Database updates and their tests |
+| `contracts` | Policies, help, templates and countries, shared by every app |
+| `store` | Pictures and texts for the App Store and Google Play |
 
 ## Implementation ownership
 

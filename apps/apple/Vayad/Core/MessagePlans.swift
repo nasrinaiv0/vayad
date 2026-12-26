@@ -12,8 +12,10 @@ struct MessagePlan: Decodable, Identifiable, Equatable, Sendable {
         let send_on: String
         let channel: App
         /// What the person wrote. The amount, the due date and the payment details are added when it is sent.
-        let words: String
+        var words: String
         let status: Status
+        /// When it was sent or skipped.
+        var settled_at: String?
         var id: Int { position }
     }
     let id, estimate_id: UUID
@@ -25,11 +27,20 @@ struct MessagePlan: Decodable, Identifiable, Equatable, Sendable {
     let ready: Int?
     let steps: [Step]
 
-    var label: String { number.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Estimate") }
+    var label: String { number.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Invoice") }
     var name: String { client?.name ?? label }
     var readyStep: Step? { steps.first { $0.position == ready } }
     /// The next one whose day has not come yet.
     var nextStep: Step? { steps.first { $0.status == .planned && $0.position != ready } }
+
+    /// The plans with a message to send now, one for each client and the oldest payment first (apps/web/src/features/send/ready.ts).
+    /// Nobody gets two reminders on one day: with two open invoices, the other one waits until tomorrow.
+    static func ready(among plans: [MessagePlan], today: String = Dates.today(), in zone: TimeZone = .current) -> [MessagePlan] {
+        var served = Set(plans.filter { $0.steps.contains { $0.wasSent(on: today, in: zone) } }.map(\.person))
+        return plans.filter { $0.readyStep != nil }.sorted { $0.due_date < $1.due_date }.filter { served.insert($0.person).inserted }
+    }
+    /// Without a saved client, every plan is about someone else.
+    private var person: UUID { client?.id ?? id }
 
     /// How the plan is doing, in one line.
     var summary: String {
@@ -41,23 +52,33 @@ struct MessagePlan: Decodable, Identifiable, Equatable, Sendable {
         case .paused: return String(localized: "Paused")
         case .finished: return String(localized: "All reminders done")
         case .paid: return String(localized: "Paid. Nothing left to send")
-        case .archived: return String(localized: "This estimate is in the archive")
+        case .archived: return String(localized: "This invoice is in the archive")
         case .opted_out: return String(localized: "This client wants no reminders")
         }
     }
 
-    /// Exactly what the client would get, with the amount as it is now.
-    func text(of step: Step, from business: MessageSender) -> ReminderText {
-        ReminderText(words: step.words, business: business.name, label: label, currency: currency, balance: balance,
-                     dueDate: due_date, payments: business.payments)
+    /// What the person hears once `step` was sent.
+    func said(after step: Step) -> String {
+        guard let next = steps.first(where: { $0.position > step.position }) else { return String(localized: "Marked as sent") }
+        return String(localized: "Marked as sent. The next one is ready on \(Dates.short(next.send_on)).")
     }
+
+    /// What Vayad adds to the person's words, with the amount as it is now.
+    func message(from business: MessageSender) -> InvoiceMessage {
+        InvoiceMessage(business: business.name, label: label, currency: currency, total: balance, dueDate: due_date, payments: business.payments)
+    }
+    /// A plan for an invoice without a saved client still opens the apps in which the person picks the chat.
+    var recipient: ClientCard { client ?? ClientCard() }
 
     /// How the message goes out in one app.
     func way(_ step: Step, in app: App, from business: MessageSender, on device: SendWay.Device = .own) -> SendWay {
-        let text = text(of: step, from: business)
-        // A plan for an estimate without a saved client still opens the apps in which the person picks the chat.
-        return SendWay(app, to: client ?? ClientCard(), text: text.full, short: text.short(),
-                       subject: String(localized: "Reminder: \(label)"), on: device)
+        message(from: business).way(app, to: recipient, saying: step.words, on: device)
+    }
+}
+
+private extension MessagePlan.Step {
+    func wasSent(on day: String, in zone: TimeZone) -> Bool {
+        status == .sent && settled_at.flatMap(Dates.moment).map { Dates.today($0, in: zone) } == day
     }
 }
 
@@ -69,7 +90,7 @@ struct MessageSender: Equatable, Sendable {
 
 /// A plan as the person made it. The number stays the same when it is sent again, so it is never made twice.
 struct NewMessagePlan: Encodable, Equatable, Sendable {
-    struct Step: Encodable, Equatable, Sendable {
+    struct Step: Encodable, Hashable, Sendable {
         let send_on: String
         let channel: AutomationRule.Channel
         let words: String
@@ -77,6 +98,8 @@ struct NewMessagePlan: Encodable, Equatable, Sendable {
     let id, estimate_id: UUID
     let time_zone: String
     let steps: [Step]
+    /// The running plan of the same invoice that this one takes over. What it sent stays in the history.
+    var replaces: UUID?
 }
 
 extension AccountService {

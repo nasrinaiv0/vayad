@@ -61,10 +61,10 @@ import XCTest
         return account
     }
 
-    private func picture(_ name: String, dark: Bool = false, _ view: some View) async throws {
-        let window = try show(view)
+    private func picture(_ name: String, dark: Bool = false, on screen: SmallScreen? = nil, _ view: some View) async throws {
+        let window = try show(view, on: screen)
         if dark { window.overrideUserInterfaceStyle = .dark }
-        defer { window.isHidden = true }
+        defer { close(window) }
         try await Task.sleep(for: .seconds(1.2))
         save(window, "settings-\(name)")
     }
@@ -88,11 +88,13 @@ import XCTest
         let paid = try await account(paid: true)
         defer { paid.logout() }
         try await picture("appearance", shown(AppearanceSettings(), paid))
+        try await picture("appearance-small", on: .narrow, shown(AppearanceSettings(), paid).dynamicTypeSize(.xxxLarge))
         try await picture("appearance-dark", dark: true, shown(AppearanceSettings(), paid))
         try await picture("defaults", shown(InvoiceDefaultsSettings(), paid))
         try await picture("automation", shown(AutomationSettings(), paid))
         try await picture("region", shown(RegionSettings(), paid))
         try await picture("lock", shown(AppLockSettings(), paid))
+        try await picture("two-factor", shown(TwoFactorSettings(), paid))
         try await picture("devices", shown(DevicesSettings(), paid))
         try await picture("privacy", shown(PrivacySettings(), paid))
         try await picture("data", shown(DataSettings(), paid))
@@ -128,6 +130,7 @@ import XCTest
         defer { free.logout() }
         try await picture("setup", SetupView {}.environment(free).environment(draft))
         try await picture("setup-large", SetupView {}.environment(free).environment(draft).environment(\.dynamicTypeSize, .accessibility2))
+        try await picture("setup-side", on: .landscape, SetupView {}.environment(free).environment(draft))
     }
 
     func testSigningIn() async throws {
@@ -159,6 +162,28 @@ import XCTest
         try await picture("cover", LockCover())
         try await picture("widgets", shown(WidgetSettingsView(owed: paid.owed, premium: true), paid))
         try await picture("widgets-dark", dark: true, shown(WidgetSettingsView(owed: paid.owed, premium: false), paid))
+    }
+
+    func testTheLockKeepsWhatWasOpen() async throws {
+        let suite = "vayad-pictures." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "vayad.deviceAppLock")
+        let lock = DeviceAppLock(defaults: defaults, startsLocked: false)
+        var isGone = false
+        let window = try show(ProtectedAppScene { Text(verbatim: "Half a form").onDisappear { isGone = true } }
+            .environment(lock).environment(\.scenePhase, .active))
+        defer { close(window) }
+        try await Task.sleep(for: .seconds(0.5))
+        lock.protectInBackground()
+        try await Task.sleep(for: .seconds(0.5))
+        let front = try XCTUnwrap(window.windowScene?.keyWindow)
+        defer { front.isHidden = true }
+        XCTAssertTrue(lock.locked)
+        XCTAssertFalse(isGone, "It waits under the lock")
+        XCTAssertFalse(front === window)
+        XCTAssertGreaterThan(front.windowLevel.rawValue, UIWindow.Level.alert.rawValue, "Also above a question that was open")
+        XCTAssertTrue(window.accessibilityElementsHidden, "VoiceOver finds only the lock")
     }
 
     func testHelpAndPolicies() async throws {

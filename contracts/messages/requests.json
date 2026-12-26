@@ -1,0 +1,29 @@
+{
+  "about": "Sentences that Aries reads on the device, on the web and on the iPhone alike. The person's usual currency is PHP. A price of null and a currency of null are asked for or keep the usual one.",
+  "clients": ["Dirk Studio", "River Lane Studio", "Lane", "Art", "Studio 54"],
+  "requests": [
+    {"text": "Invoice Dirk for web design, 3 hours x 1500", "client": "Dirk", "item": "Web Design", "quantity": "3", "price": "1500", "clear": true},
+    {"text": "Invoice Dirk 3 hours of design at 1,500, due in 14 days", "client": "Dirk", "item": "Design", "quantity": "3", "price": "1500", "terms": 14, "clear": true},
+    {"text": "Invoice for Dirk, 3 hours x 1500", "client": "Dirk", "item": "Services", "quantity": "3", "price": "1500", "clear": true},
+    {"text": "Invoice for Dirk, 3 hours x €80", "client": "Dirk", "item": "Services", "quantity": "3", "price": "80", "currency": "EUR", "clear": true},
+    {"text": "Invoice for Dirk, 3 hours x 80 EUR", "client": "Dirk", "item": "Services", "quantity": "3", "price": "80", "currency": "EUR", "clear": true},
+    {"text": "Invoice for Dirk, 3 hours x SGD 80", "client": "Dirk", "item": "Services", "quantity": "3", "price": "80", "currency": "SGD", "clear": true},
+    {"text": "Invoice for Dirk, 3 hours x $80", "client": "Dirk", "item": "Services", "quantity": "3", "price": "80", "asks": ["Which currency? I kept your usual one."], "clear": true},
+    {"text": "Invoice Dirk for logo design", "client": "Dirk", "item": "Logo Design", "price": null, "clear": false},
+    {"text": "Invoice Dirk for the website, 45000", "client": "Dirk", "item": "Website", "price": "45000", "clear": true},
+    {"text": "Bill Dirk ₱45,000 for the website", "client": "Dirk", "item": "Website", "price": "45000", "currency": "PHP", "clear": true},
+    {"text": "Create a logo design invoice for Dirk for €900", "client": "Dirk", "item": "Logo Design", "price": "900", "currency": "EUR", "clear": true},
+    {"text": "Create an invoice for Dirk for the poster, 2 x 250, due on receipt", "client": "Dirk", "item": "Poster", "quantity": "2", "price": "250", "terms": 0, "clear": true},
+    {"text": "invoice dirk studio for web design, 3 hours x 1500", "client": "Dirk Studio", "item": "Web Design", "quantity": "3", "price": "1500", "clear": true},
+    {"text": "invoice river lane studio 2 days x 4000", "client": "River Lane Studio", "item": "Services", "quantity": "2", "price": "4000", "clear": true},
+    {"text": "Invoice Dirk for the Lane poster, 1 x 500", "client": "Dirk", "item": "Lane Poster", "quantity": "1", "price": "500", "clear": true},
+    {"text": "Invoice Studio 54 for web design", "client": "Studio 54", "item": "Web Design", "price": null, "clear": false},
+    {"text": "Invoice Studio 54 for web design, 2 days x 4000", "client": "Studio 54", "item": "Web Design", "quantity": "2", "price": "4000", "clear": true},
+    {"text": "Start an invoice, 2 days x 4000", "client": "", "item": "Services", "quantity": "2", "price": "4000", "clear": true},
+    {"text": "Invoice for Dirk, 3 hours x 1500 and 2 days x 4000", "client": "Dirk", "item": "Services", "quantity": "3", "price": "1500", "clear": false},
+    {"text": "Invoice for Dirk, 3 hours x 1.500", "client": "Dirk", "price": null, "clear": false},
+    {"text": "Invoice for Dirk, 3 hours x 1500, due 15 January", "client": "Dirk", "quantity": "3", "price": "1500", "asks": ["When is it due? I kept your usual payment terms."], "clear": false},
+    {"text": "Create an invoice for Dirk", "client": "Dirk", "price": null, "clear": false}
+  ],
+  "other": ["Show my clients", "Which invoices are overdue", "Design a sage green template with gold lines", "Invoice templates", "How do I raise my prices"]
+}

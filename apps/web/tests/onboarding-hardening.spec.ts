@@ -365,6 +365,13 @@ test('AI designs run only after the person asks for them', async ({page}) => {
   expect(asked.every(value => value === false)).toBe(true);
   asked.length = 0;
   await create.click();
+  const question = page.getByRole('region', {name: 'Let AI make the design?'});
+  await question.getByRole('button', {name: 'Not now'}).click();
+  await expect(create).toBeFocused();
+  await create.click();
+  await expect(question).toContainText('OpenRouter');
+  expect(asked).toEqual([]);
+  await question.getByRole('button', {name: 'Allow', exact: true}).click();
   await expect.poll(() => asked.at(-1)).toBe(true);
   // The outcome is reported in place of the offer, including when AI could not be used.
   await expect(create).toHaveCount(0);

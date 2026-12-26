@@ -48,7 +48,7 @@ export function AppearancePanel() {
     <ScopeNote scope="device"/>
     <LivePreview/>
     <Block anchor="theme" title="Theme">
-      <div className="card panel-card"><ThemeCards/><p className="fine-print">System follows your device setting.</p></div>
+      <div className="card panel-card"><ThemeCards/><p className="field-hint">System follows your device setting.</p></div>
       <WeatherSetting/>
     </Block>
     <Block anchor="glass" title="Liquid Glass">
@@ -83,6 +83,6 @@ export function AppearancePanel() {
         <p className="fine-print">Your device’s reduced motion setting also applies. Sounds play only after you tap something.</p>
         <FilmReplay/></div>
     </Block>
-    <div><button type="button" className="button secondary" disabled={!changed} onClick={resetAppearance}><Icon as={RotateCcw} size={16}/> Reset appearance</button></div>
+    <div><button type="button" className={'button secondary' + (changed ? '' : ' is-idle')} aria-disabled={!changed} onClick={() => { if (changed) resetAppearance(); }}><Icon as={RotateCcw} size={16}/> Reset appearance</button></div>
   </div>;
 }

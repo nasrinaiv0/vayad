@@ -16,7 +16,7 @@ struct DecimalField: View {
     var body: some View {
         TextField(title, text:Binding(
             get: { typed ?? Money.shown(value, locale:locale) },
-            set: { typed = $0; value = Money.entry($0, locale:locale) }))
+            set: { typed = $0; value = Money.entry($0, locale:locale) }), prompt: Text(verbatim: ""))
             .decimalKeyboard()
             .onChange(of:value) {
                 if let typed, Money.entry(typed, locale:locale) != value { self.typed = nil }

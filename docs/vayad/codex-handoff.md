@@ -1,5 +1,79 @@
 # Vayad implementation queue
 
+**26 December 2026 — accessibility and speed of the web app, from the fourth reviewer.** 13 points, 11 corrected. Web and Android share this code. No database, contract or server change. All 1080 browser tests passed in that copy.
+
+- *Keyboard on a phone held sideways.* While the keyboard is open and the window is low, the top and bottom of a sheet scroll with it, so the field in use stays visible.
+- *Introduction.* Music and voice download only when somebody turns the sound on: 0.9 MB less on a first visit. The waiting logo no longer jumps, and the focus starts inside the film.
+- *Focus.* `lib/keepFocus.ts` gives the focus back when a button is switched off or removed. A form that can be saved again uses `components/ui/SaveButton.tsx`: with nothing to save it is dimmed (`aria-disabled`), not `disabled`.
+- *Contrast.* `styles/contrast.css` marks what is chosen, buttons and boxes with a line when the device asks for more contrast or uses its own colors. A new chosen state needs `aria-checked`, `aria-pressed` or `aria-current` on the button.
+- *Home.* Its code loads during the account check. Lab figures, slow phone: largest content 3.81 s to 3.44 s, layout shift 0.078 to 0.0095.
+- *Owner decision:* the moving pictures before sign-in never rest, and WCAG 2.2.2 asks for a way to stop them. They can rest after a few rounds, or a tap on the fox can pause them.
+- *Open:* measure the blur layers of the header and bottom bar on a real mid-range Android phone. The sign-in library (61.6 KB) is still part of the first files.
+
+**26 December 2026 — corrections from the five reviewers, first three groups.** Five sessions looked for faults in the joined redesign, and one session per group checked each point again and corrected the real ones, with a test where a test can see it. Joined so far: iPhone and iPad (19 points), money, reminders and policies (19) and the audit (24, of which 8 wait for the owner or for new pictures). Everyday journeys, and accessibility and speed, follow.
+
+- *Already wrong on the live site, corrected here:* a payment typed with a comma for the cents could be recorded 100 times too high; the currency of an invoice could change after a payment; Aries turned written euros and dollars into the home currency; one account could stop everyone's repeating invoices; "Return to sign-in" erased a Free account's invoice without a question; an invoice from Aries could replace a client's own design.
+- *Database, before the merge and with the owner's yes, in this order:* `20261226011000`, `20261226012000`, `20261226013000`, `20261226020000`, `20261226041500`, `20261226043000`. `tools.delete_account` needs `20261226020000`.
+- *iPhone, starting and leaving.* Every new invoice goes through `DraftStart` (`.startsDraft($start)`). `AppRoute.newInvoice` starts one, `.openInvoice` goes on with the open one. `LockWindow` covers the app and keeps the page below it alive. `LeaveButton` asks before anything on the device goes.
+- *iPhone, new.* Items from a CSV, text or .xlsx file (`ItemSheet`, `SheetFile`, `ImportItems`; the rules are those of `lineImport/table.ts`), two-factor authentication (`AuthenticatorDesk`, `TwoFactorSettings`), its own question before AI designs (`AiConsent.Use`), reading a large copy of the account in parts (`RecordParts`, as in `lib/personalRecords.ts`).
+- *The question before AI designs* is now the same in every app: once for the words of a chat, once for designs and backgrounds (`AiUse` in `lib/chatStore.ts`, `useAiConsent(owner, use)`), with a switch for each in Settings. Setup's *Create with AI* asks it too. People who used AI designs on the web before are asked once more. The note under the message bar is gone, because the question says it.
+- *Aries* reads a sentence the same way on every platform. The examples both sides test are in `contracts/messages/requests.json`.
+- *Greeting on iPhone and iPad.* The words beside the fox were never visible: since iOS 26 the bar gives a button with its own style no more room than its icon. They have a definite width now (`Welcome.room(onPage:)`), and `testTheGreetingStandsBesideTheFox` looks for them in the picture itself.
+- *Reminders.* A client's stop counts for every record with the same number or chat, and only START from there takes it back. `take_message` finds what is due through an index. Rules: [message channels](message-channels.md).
+- *Policies.* Terms `2026-12-26.2`; privacy, retention and deletion `2026-12-26.3`. A test keeps the fingerprint of each published text, so a changed text needs a new version. `Core/PlatformWords.swift` leaves out what is about another mobile platform on the iPhone; `tests/test_apple_base.py` fails when one of its rules no longer fits.
+- *Stores.* `PrivacyInfo.xcprivacy` lists 13 kinds of data. App Store Connect needs the same answers: Other User Contact Info and Other Data Types are new. `tools/store_check.py` refuses the old store pictures until they are made again and looked at (`--looked-at`).
+- *Pages behind a client's link* use `public_page` in `services/api/public_pages.py`, which limits tries per running copy. Add a firewall rule at the host before follow-ups or reminders go on.
+- *To see on a real iPhone and iPad:* the lock over an open sheet, the Mail window and the keyboard; adding and removing an authenticator while an invoice is open.
+- *Not on the iPhone yet:* connected accounts and Message apps. Build them before those services go on.
+
+**26 December 2026 — real invoices are live (#59).** Approved by the owner. `20261226010000_real_invoices.sql` went to the live database at 17:53 UTC and the structure equals the tested one. The merge is `c908385`, deployed as `dpl_BiwaYsEdXryEAQBgsz9PnxYJLYyE`, and the live site was checked. Way back: `dpl_21KTSQkzapeNx3Myv5WpSaWKGVzi`, only until somebody has saved an invoice with a title of their own. Android signed `Vayad-android-107.aab`. TestFlight still waits for the owner's `APPLE_CERTIFICATE_KEY`.
+
+**26 December 2026 — iPhone and iPad: what the first run on a Mac showed.** GitHub's simulators ran the finished app for the first time. 432 of 433 tests passed on each device. All 416 pictures were looked at, and these points are corrected. Their own run on the Mac passed all 433 tests on both, at `ecfe8f2`.
+
+- *The failed test.* `NativeAccount.startFresh` made the open invoice without the service of its account, so the first total went to the ordinary service. Both are the same in the app people use. `SessionTests.testTheInvoiceAsksTheServiceOfItsAccount` holds it now.
+- *iPad.* The five places stand at the bottom, as the contract asks. At the top Clients, the bell and the gear had no room. `RootView` gives the tabs the narrow layout, and the pages keep the real one.
+- *Small ones.* Countries are listed by name. Long names in the comparison of plans wrap. Apps on a client's page stand in even, centred rows (`CentredTiles`). Every switch is green, and a line with a switch is a `SwitchRow` (`Shared/Rows.swift`), which leaves no gap below it. An invoice without a date shows only when it is due.
+- *Sign in with Apple* is white on a dark page, also after the app changes its look (`.appleButtonLook(whileOpen:)`).
+- *Tests.* The pictures of the search wait for the answer. The simulator can hold the app for ten seconds while it looks for a keyboard.
+
+**26 December 2026 — boxes, sheets and sizes on the web and Android, second round.** Four sessions looked at the pictures by area and reported 66 points. One session corrected them, and another took new pictures at five sizes, light and dark, with ordinary and very long content. All 66 are closed. Only Chromium was used, no real phone.
+
+- *Sheets.* `.sheet:has(.sheet-foot)` keeps the focused field, and what is wrong with it, above the fixed button.
+- *Undo.* The note has one stylesheet, `automation/undoNote.css`, and stops above the tools and tabs.
+- *The sliding pill* measures parts of a pixel and from middle to middle (`lib/glide.ts`), so it also fits in a sheet that is still opening.
+- *The reminder map* counts steps and clients apart (`--steps`, `--columns`). Four clients fit at 320 px.
+- *Email addresses* go through `components/ui/Address.tsx`, which breaks them at the @ or a dot. `LinkRow.sub` accepts a node.
+- *Errors.* One shared rule turns a wrong field and its line red. `StepProblem.tsx` brings the message of a reminder into view.
+- *Known:* at 320 px with text at 200% the Review button is half under the message bar until the page moves a little.
+
+**26 December 2026 — iPhone and iPad: the last parts joined, and every box, field, sheet and size checked.** Two separate sessions compared the app with the web app and reported 55 points; all are corrected. Checked on Linux only: a type check of the screens, 355 tests of the core, 4,382 reminder texts. **Nobody has seen the new screens yet.** The simulator pictures come with the pull request; look at the names with `-small`, `-side`, `-large` and `work-long`.
+
+- *Sheets.* The main button of a form stands in one shared foot, `.formFoot` (`Features/WorkParts.swift`), above the keyboard. Put only the button and what went wrong in it. On a phone lying on its side it steps away while someone types.
+- *Width and fields.* `.readingWidth()` (`Shared/Components.swift`) keeps lists and forms readable on an iPad. `.searchPage()` (`Shared/Fields.swift`) is for long lists to choose from. Every field uses `.fieldBox()`, see [the iPhone base](iphone-base.md).
+- *Clients.* The directory and the search read `phone` from `workspace_clients`, as the web app does. No database change.
+- *Print* moved from the review bar into its menu.
+- *Designs in the chat.* "Add a background" uses `POST /api/v1/designs/background`, only with Premium and `ai_backgrounds_configured`. It sends the look, the kind of business and the colours, nothing else (`Core/DesignPictures.swift`, `Features/ChatDesigns.swift`). Tried with made-up answers only.
+- *Ready to send.* "Edit the message" changes one reminder before it goes out. `MessageDesk.check` runs first, so a paid invoice or an old plan sends nothing.
+- *Shared cases.* `contracts/messages/cases.json` and `VayadTests/Fixtures/message-cases.json` stay the same; `tests/test_apple_work.py` compares them.
+- *Privacy.* `PrivacyInfo.xcprivacy` lists 11 kinds of data, never for tracking. App Store Connect needs the same answers, see `store/README.md`.
+- *Linux only:* a few test runs stop in Linux's own networking library (`FoundationNetworking`). Run them again.
+
+**26 December 2026 — reminders a business lets Vayad send itself, all switched off.** The owner asked for sending on as many apps as possible. A business connects its own Telegram, WhatsApp, LINE, Semaphore or Twilio account, the client agrees on `/#reminders/<key>`, the person turns on "Send for me" after seeing every text, and a job every 15 minutes sends each reminder at most once. No real service has been contacted. Overview, the owner's steps and costs: [message channels](message-channels.md).
+
+- *Database.* `20261226020000_message_channels.sql` only adds. It goes to the live database shortly before its merge, with the owner's approval. Two fingerprints in `draft-release-check.sql` changed, because export and deletion of an account cover the new records.
+- *Settings.* All are missing by default, see the [runbook](production-runbook.md#4-secrets-and-configuration-). The sentences for the policies come first, one way at a time.
+- *On a client's page* a plan offers "Send for me" while `message_apps` in the capabilities isn't empty. A reminder that Vayad sent says what the app answered, never "You sent it" (`PlanCard.tsx`, `message-apps.spec.ts`).
+- *Not there yet:* the iPhone and iPad app has no Message apps page. A client's yes or stop shows in "Send for me", not on their profile.
+
+**26 December 2026 — reading from right to left.** Names, invoice numbers and the arrow of a picker stood on the wrong side in Arabic, Persian and Urdu. `base.css` now lets a name keep its own direction while it stands where its lines start. No language is offered yet.
+
+**26 December 2026 — every box, placeholder, sheet and screen size.** The owner asked to audit them again in all features. A crawler opened every page, sheet and menu at nine sizes, also with very long names, text at 200%, right to left, a free account and the demo, and measured what was cut, overlapped, too small or too wide. The rules are in [frontend quality](frontend-quality.md#boxes-placeholders-and-sizes-owner-26-december-2026).
+
+- *Text.* 187 sizes of their own in 36 CSS files now use three tokens, and the smallest is 12 px. It was 10.5.
+- *Boxes.* Pickers and dates look like every other field. Fields in setup no longer stretch on a low screen.
+- *Room for long content.* `longAmount()` in `lib/format.ts` marks a row whose amount needs its own line on a phone. On Home and on the paper, long names, numbers and email addresses pushed the page sideways; they wrap now.
+- *Kept that way* by `sizes.spec.ts`.
+
 **26 December 2026 — the wording release (#59), checked before going live.** A separate session looked for faults in this release and found 19. Each was checked again, fixed and given a test where a test can see it.
 
 - *Numbers.* The database (`number_parts`, `number_after`) and the web app (`features/invoices/numberRule.ts`) count by one rule: the last digits, but not a year at the end. A number with no room left can't stop the daily run of repeating invoices; that copy is made without a number. Numbers sent before the account counted, or sent unsaved, are counted on the device, and the higher count wins. **iPhone:** `Core/InvoiceNumber.swift` needs the same rule, 422 in place of 409, and an empty next number.

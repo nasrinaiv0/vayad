@@ -1,0 +1,9 @@
+/* The last change, with a way back. It floats above the message bar while the part of the page it belongs to is on the screen.
+   Without weight, so a page that gives it another place wins whatever loads first. */
+:where(.undo-note) { position: sticky; z-index: 2; bottom: var(--undo-bottom, 12px); height: 0; display: flex; align-items: flex-end; justify-content: center; }
+/* A phone held sideways: the page scrolls behind the tabs. */
+@media screen and (min-height: 320px) and (max-height: 520px) and (orientation: landscape) { :root { --undo-bottom: calc(72px + env(safe-area-inset-bottom)); } }
+.undo-note .toast { flex: none; flex-wrap: wrap; max-width: 100%; margin: 0; padding-block: 0; padding-inline-end: 6px; min-height: 48px; line-height: 1.35; border-radius: 24px; pointer-events: auto; }
+/* With much larger text a long word gives Undo a line of its own instead of breaking. */
+.undo-note .toast span { flex: 1 1 min-content; min-width: 0; padding-block: 8px; overflow-wrap: break-word; }
+.undo-note .toast button { display: flex; flex: none; align-items: center; gap: 6px; width: auto; min-height: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; font-size: .9375rem; font-weight: 700; }

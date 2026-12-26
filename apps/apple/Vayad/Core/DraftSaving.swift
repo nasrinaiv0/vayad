@@ -24,6 +24,7 @@ extension DraftStore {
         async let allowed = try? current.capabilities(grant)
         await loadProfile()
         if let answer = await allowed { capabilities = answer }
+        await countInvoices()
     }
 
     func loadProfile() async {
@@ -71,7 +72,7 @@ extension DraftStore {
     /// Opens a saved draft in the place of this one. An earlier revision opens as the start of a new draft.
     func open(_ id: UUID) async throws {
         guard let draft = try await service.openDraft(id, grant: grant) else {
-            throw APIError.validation("This older draft holds prices only. Open it from Invoices.")
+            throw APIError.validation(String(localized: "This record holds prices only. Open it under Older records in Invoices."))
         }
         show(draft)
     }
@@ -79,7 +80,7 @@ extension DraftStore {
     /// A new draft with the same client, items and look. It has no number yet and starts today.
     func duplicate(_ id: UUID) async throws {
         guard let draft = try await service.openDraft(id, grant: grant) else {
-            throw APIError.validation("This older draft holds prices only. Open it from Invoices.")
+            throw APIError.validation(String(localized: "This record holds prices only. Open it under Older records in Invoices."))
         }
         copy(DraftForm(draft.content), opened: draft.content)
     }
@@ -102,7 +103,9 @@ extension DraftStore {
     }
 
     private func show(_ draft: OpenedDraft) {
-        let next = DraftForm(draft.content)
+        var next = DraftForm(draft.content)
+        // An earlier version becomes a new invoice, and the number stays with the one it came from.
+        if !draft.isLatest { next.fields?.number = "" }
         replace(with: next, opened: draft.content)
         guard draft.isLatest else { return }
         saved = SavedLink(id: draft.id, content: content)
@@ -123,13 +126,14 @@ extension DraftStore {
         let draft = identity
         cloud = .saving
         do {
+            try await takeNumber()
             if let unanswered = pending { try await commit(unanswered, draft) }
             if saved?.content != content {
                 let next = PendingDraft(content, after: saved)
                 pending = next
                 guard flush() else {
                     pending = nil
-                    throw APIError.validation("This device couldn’t keep a copy, so nothing was sent. Free some space and try again.")
+                    throw APIError.validation(String(localized: "This device couldn’t keep a copy, so nothing was sent. Free some space and try again."))
                 }
                 try await commit(next, draft)
             }
@@ -143,18 +147,43 @@ extension DraftStore {
         }
     }
 
+    /// The invoice is about to go out, so its number is taken and the account keeps it first. False when the person has
+    /// to choose: another invoice has the number, or there is a newer version. A weak connection doesn't hold it back.
+    func keepFirst() async -> Bool {
+        if canSave, !isSaved { await save() }
+        guard !isNumberUsed, cloud != .conflict else { return false }
+        // Saving has counted it. Sending an older invoice again doesn't set the count back.
+        if !savesInAccount || saved == nil { keepNumber() }
+        return true
+    }
+
     private func commit(_ save: PendingDraft, _ draft: UUID) async throws {
         try await service.commit(save, grant: grant)
         // The person may have opened something else meanwhile. This revision is in the list then.
         guard identity == draft, !ended else { throw CancellationError() }
+        // An older invoice that is saved again doesn't set the count back.
+        let number = save.content.draft_number ?? "", counts = saved == nil || InvoiceNumber.isHigher(number, than: lastNumber)
         saved = SavedLink(id: save.id, content: save.content)
         pending = nil
+        counted = nil
+        usedNumber = ""
         form.pricesOnly = false
+        if counts { count(from: number) }
         flush()
     }
 
     private func refused(_ error: any Error) {
         let status = (error as? APIError)?.status
+        // Another invoice has this number. The person chooses one, and the next free one is offered.
+        if InvoiceNumber.isUsed(error) {
+            usedNumber = (pending?.content.draft_number ?? fields.number).trimmed
+            pending = nil
+            counted = nil
+            cloud = .failed(String(localized: "Choose another invoice number, then save again."))
+            flush()
+            Task { await countInvoices() }
+            return
+        }
         // The service will never take this one. The next save starts from what is typed then.
         if status == 413 || status == 422 {
             pending = nil
@@ -167,11 +196,12 @@ extension DraftStore {
     func keepLookForClient() async -> String? {
         let name = form.client.trimmed, look = printed.look
         guard isSaved, !name.isEmpty, look.catalog_template == nil else { return nil }
+        if isDesignUnread { return String(localized: "New invoices for \(name) keep their earlier design.") }
         do {
             _ = try await service.keepDesign(ClientDesign(design: look.design, background: look.background), for: name,
                                              email: fields.customer.email, grant: grant)
-            return "New invoices for \(name) start with this design."
-        } catch { return "The design could not be set as the default for \(name)." }
+            return String(localized: "New invoices for \(name) start with this design.")
+        } catch { return String(localized: "New invoices for \(name) keep their earlier design.") }
     }
 
     // MARK: A newer revision

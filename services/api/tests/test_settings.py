@@ -1,10 +1,12 @@
 import json
+from hashlib import sha256
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from services.api.main import app
 from services.api.market_data import CATALOG, CATALOG_PATH, MINOR_UNITS
+from services.api.settings_policy import CONTRACTS, translated
 
 
 def test_settings_status_reports_runtime_capabilities_without_connection_data() -> None:
@@ -39,7 +41,7 @@ def test_market_review_and_policy_drafts_do_not_enable_regulated_actions() -> No
         response = client.get(f"/api/v1/settings/policies/{key}")
         assert response.status_code == 200
         policy = response.json()
-        assert policy["status"] == "published" and policy["version"] == "2026-12-26.2"
+        assert policy["status"] == "published" and policy["version"] == list(PUBLISHED[key])[-1]
         assert all(section["body"] for section in policy["sections"])
     assert client.get("/api/v1/settings/policies/unsupported").status_code == 422
 
@@ -51,7 +53,7 @@ def test_market_catalog_separates_locale_choices_and_available_capabilities() ->
     data = response.json()
     assert len({row["code"] for row in data["countries"]}) == 250
     assert len({row["code"] for row in data["languages"]}) == 184
-    assert data["ui_translation_languages"] == ["en"]
+    assert data["ui_translation_languages"] == translated(CONTRACTS / "languages")
     currencies = {row["code"]: row for row in data["currencies"]}
     assert len(currencies) == 178
     assert sum(row["draft_calculation"] for row in currencies.values()) == 165
@@ -87,7 +89,9 @@ def test_review_policies_disclose_actual_draft_and_provider_boundaries() -> None
     assert "They do not come from a bank, a payment company or a tax authority" in privacy["Personal dashboard"]
     assert "no payment is collected" in terms["Plans and charges"]
     assert "does not delete the account immediately" in retention["Recurring invoices and request history"]
-    assert "Create with AI" in privacy["Optional design generation"]
+    designs = privacy["Optional design generation"]
+    for fact in ("off until you allow them", "the look you describe", "OpenRouter", "turn AI designs off at any time"):
+        assert fact in designs
     assert "bank name, account name and account number" in privacy["Invoices, client records and profiles"]
     assert "United States" in privacy["Hosting and identity providers"]
     assert "Sydney, Australia" in privacy["Hosting and identity providers"]
@@ -99,6 +103,50 @@ def test_review_policies_disclose_actual_draft_and_provider_boundaries() -> None
     assert "not an official receipt or proof that a payment was made" in terms["Your invoices"]
     assert "[OWNER" not in str([privacy, terms, retention]) and "[LEGAL" not in str([privacy, terms, retention])
     assert "no promise of immediate backup erasure" in retention["Backups and signed-out devices"]
+
+
+def test_help_says_what_a_payment_stops_and_what_goes_on() -> None:
+    """A recorded payment can't reach a follow-up by email, so nobody may expect that it does."""
+    published = json.loads((CATALOG_PATH.parents[1] / "policies/documents.json").read_text("utf-8"))
+    answers = {row["heading"]: row["body"] for row in published["support"]["sections"]}
+    paid = answers["How do I note that a client paid me?"]
+    assert "its planned reminders stop once it is paid in full" in paid and "automatic follow-up by email goes on until you remove it" in paid
+    assert "remove a follow-up when you are paid" in answers["How do automatic follow-ups work?"]
+
+
+# What each published version said. Add a line for a new version and never change one: people agreed to these words, and
+# someone may ask which text was in force on a certain day.
+PUBLISHED = {
+    "terms-of-service": {
+        "2026-12-26.1": "087cee2810ffb9b07b03b092e3fa0f04ae7a5d7745180b5d0e5d01617d79e527",
+        "2026-12-26.2": "6ccef8d937a27ea59eb151e5f39167447afc1db18974246aca1ba47d12d3c160",
+    },
+    "privacy-policy": {
+        "2026-12-26.1": "3d3b0e623afe03773e9b4bafb2892768b3b161da8816fb8bf4aeb27ea7df4b5c",
+        "2026-12-26.2": "60e8a70ed5d50cc86c6eedb4a7dff663c65df3e376ee331ae4d7e80b6c156f51",
+        "2026-12-26.3": "6cc500822a8551ac00b27b43221ada7e02281e5e719dd7858fa64c8c1e9420f8",
+    },
+    "retention": {
+        "2026-12-26.1": "17a87ac4af914657d4474b2b24eccb4de166a72d998c7a89a04afb46788ac1f5",
+        "2026-12-26.2": "f29207ea9be8b9b9df9a85833236670d6418355a41dbeeb9d85c30e33206093e",
+        "2026-12-26.3": "744afbbbe609a82ce997fb9a384e0c0af5bbd2323dc4873cdfa740e39f75e161",
+    },
+    "delete-account": {
+        "2026-12-26.1": "65cfdfd7cf5e6c363d32a4fcf808067162f9fd55b0d32021149de7aeeffd5b09",
+        "2026-12-26.2": "ebf7228ba75b182e3051f551ecfe9ff91e1e20277017f6c3af3ad3f78e47bfa7",
+        "2026-12-26.3": "086ab2772bb43cfa084e2dc86fcc07bf7e91b56faf38a6b05f6e9c73bc9b980c",
+    },
+}
+
+
+def test_a_policy_never_changes_without_a_new_version() -> None:
+    published = json.loads((CATALOG_PATH.parents[1] / "policies/documents.json").read_text("utf-8"))
+    assert set(PUBLISHED) == {name for name, document in published.items() if "version" in document}
+    for name, versions in PUBLISHED.items():
+        document = published[name]
+        words = json.dumps([document["title"], document["sections"]], ensure_ascii=False, sort_keys=True)
+        assert versions.get(document["version"]) == sha256(words.encode()).hexdigest(), f"Give {name} a new version and add its line here"
+        assert document["version"] == list(versions)[-1], f"{name} went back to an older version"
 
 
 def test_policies_keep_one_promise_on_time_and_name_where_to_complain() -> None:
@@ -142,7 +190,7 @@ def test_public_operator_and_privacy_channels_are_present_in_every_policy() -> N
     client = TestClient(app, base_url="http://localhost")
     for document in ("terms-of-service", "privacy-policy", "retention"):
         notice = client.get(f"/api/v1/settings/policies/{document}").json()
-        assert notice["version"] == "2026-12-26.2" and notice["status"] == "published"
+        assert notice["version"] == list(PUBLISHED[document])[-1] and notice["status"] == "published"
         text = "\n".join(section["body"] for section in notice["sections"])
         for contact in ("NasrinAI", "support@nasrinai.com", "Nasrin Abubakar", "dpo@nasrinai.com"):
             assert contact in text
@@ -165,3 +213,10 @@ def test_every_country_suggests_real_money_a_date_order_and_languages() -> None:
     assert (regions["US"]["dates"], regions["PH"]["dates"], regions["MT"]["dates"], regions["JP"]["dates"]) == ("mdy", "mdy", "dmy", "ymd")
     assert (regions["HT"]["currencies"][0], regions["PA"]["currencies"][0], regions["XK"]["currencies"][0]) == ("HTG", "PAB", "EUR")
     assert {"en", "fil", "ceb"} <= set(regions["PH"]["languages"])
+
+
+def test_a_language_counts_once_it_has_a_file(tmp_path: Path) -> None:
+    assert translated(tmp_path) == ["en"]
+    for name in ("index.json", "fil.json", "ceb.json", "README.md"):
+        (tmp_path / name).write_text("{}", encoding="utf-8")
+    assert translated(tmp_path) == ["en", "ceb", "fil"]

@@ -1,6 +1,6 @@
 import {
   Archive, Bell, Building, CalendarClock, Database, FilePen, FileText, Globe, History, KeyRound, LifeBuoy, LogOut, Mail,
-  MessageCircle, Palette, QrCode, Repeat, ScrollText, Shield, ShieldCheck, Smartphone, UserRound, Users, UserX, Workflow,
+  MessageCircle, MessagesSquare, Palette, QrCode, Repeat, ScrollText, Shield, ShieldCheck, Smartphone, UserRound, Users, UserX, Workflow,
 } from 'lucide-react';
 import type {IconType} from '../../components/ui/primitives';
 import {requiresSubscription} from '../../lib/entitlement';
@@ -15,7 +15,7 @@ export type PanelId = 'routines' | 'profile' | 'plan' | 'connected' | 'export' |
   'business' | 'range' | 'offline' | 'privacy' | 'backup' | 'ai' | 'region' | 'language' | 'layout' | 'branding' | 'sessions' |
   'delete' | 'terms-of-service' | 'privacy-policy' | 'retention' | 'contact' | 'methods' | 'template' | 'recurring' | 'mfa' |
   'email-gmail' | 'email-outlook' | 'appearance' | 'language-region' | 'invoice-defaults' | 'notifications' | 'data' | 'help-about' | 'console' |
-  'help' | 'terms-policies';
+  'help' | 'terms-policies' | 'message-apps';
 
 export interface SettingRow {
   id: string;
@@ -52,6 +52,8 @@ export const SETTINGS: readonly SettingSection[] = [
       keywords: 'sender template title heading tax invoice billing statement numbering tax discounts payment terms due net days branding logo outstanding date range vat rounding'},
     {id: 'connected', label: 'Connected accounts', sub: 'The mailbox you send from', icon: Mail, kind: {type: 'panel', panel: 'connected'},
       keywords: 'email mailbox gmail outlook microsoft yahoo icloud smtp connect disconnect send invoices integrations permissions'},
+    {id: 'message-apps', label: 'Message apps', sub: 'Telegram, WhatsApp, LINE and SMS', icon: MessagesSquare, kind: {type: 'panel', panel: 'message-apps'},
+      keywords: 'send for me bot token chat text message sender name semaphore twilio meta connect disconnect'},
     {id: 'routines', label: 'Automation & AI', sub: 'Schedules, reminders and Aries', icon: Workflow, kind: {type: 'panel', panel: 'routines'},
       keywords: 'automatic assistant chat consent data sharing privacy aries artificial intelligence'},
     {id: 'recurring', nested: true, label: 'Recurring invoices', sub: 'Invoices that repeat on a schedule', icon: Repeat, kind: {type: 'panel', panel: 'recurring'},
@@ -126,6 +128,7 @@ export const PANEL_TITLE: Record<PanelId, string> = {
   mfa: 'Two-factor authentication', 'email-gmail': 'Gmail', 'email-outlook': 'Outlook',
   appearance: 'Appearance', 'language-region': 'Language & region', 'invoice-defaults': 'Invoice defaults', notifications: 'Notifications',
   data: 'Data & storage', 'help-about': 'Support & about', console: 'Owner console', help: 'Help Center', 'terms-policies': 'Terms & policies',
+  'message-apps': 'Message apps',
 };
 
 /** Pages opened from another settings page go back there, not to the Settings index. */

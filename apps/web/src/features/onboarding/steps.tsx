@@ -7,6 +7,7 @@ import {BUSINESS_TYPES, CATEGORIES, type BusinessProfile, type UseType} from '..
 import {BankFields} from '../payments/BankFields';
 import {PaymentMethods} from '../payments/PaymentMethods';
 import {TermsPicker} from '../terms/TermsPicker';
+import {TERMS_EXAMPLE} from '../terms/terms';
 import {More} from './More';
 
 /** Steps that collect fields share one form id, so the floating Continue button submits them. */
@@ -59,7 +60,7 @@ export function IdentityStep({profile, set, logoUrl, message, onLogo, onRemoveLo
         {!profile.name.trim() && <ArrowDown size={16} className="name-pointer" aria-hidden="true"/>}</span>
         <input required pattern=".*\S.*" maxLength={80} autoComplete={business ? 'organization' : 'name'} value={profile.name} onChange={e => set('name', e.target.value)}/></label>
       {business && <div className="ob-pair">
-        <label className="field"><span className="field-label">Business type</span><select value={profile.businessType} onChange={e => set('businessType', e.target.value)}><option value="">Choose…</option>{BUSINESS_TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
+        <label className="field"><span className="field-label">Business type</span><select value={profile.businessType} onChange={e => set('businessType', e.target.value)}><option value="">Choose a type</option>{BUSINESS_TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
         <label className="field"><span className="field-label">Category</span><select value={profile.category} onChange={e => set('category', e.target.value as BusinessProfile['category'])}>{CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
       </div>}
       {(message || (missing && !marked)) && <p role="alert" className="field-error">{message || 'Upload your logo, or choose Use name.'}</p>}
@@ -72,17 +73,17 @@ export function ContactStep({profile, set, onNext}: {profile: BusinessProfile; s
   return <>
     <StepHeading title="How clients reach you" lead="Optional. Shown on every invoice."/>
     <Form onNext={onNext}>
-      <div className="ob-pair">
+      <div className="ob-pair ob-pair-long">
         <label className="field"><span className="field-label">Email</span><input type="email" maxLength={254} autoComplete="email" value={profile.email} onChange={e => set('email', e.target.value)}/></label>
         <label className="field"><span className="field-label">Contact number</span><input type="tel" maxLength={32} autoComplete="tel" value={profile.phone} onChange={e => set('phone', e.target.value)}/></label>
       </div>
       <label className="field"><span className="field-label">{business ? 'Business address' : 'Address'}</span><textarea rows={2} maxLength={240} autoComplete="street-address" value={profile.address} onChange={e => set('address', e.target.value)}/></label>
       <More title="Website, tax number and tagline" filled={[profile.website, profile.taxId, profile.tagline].some(Boolean)}>
-        <div className="ob-pair">
-          <label className="field"><span className="field-label">Website</span><input type="url" maxLength={120} value={profile.website} onChange={e => set('website', e.target.value)} placeholder="https://"/></label>
+        <div className="ob-pair ob-pair-long">
+          <label className="field"><span className="field-label">Website</span><input type="url" maxLength={120} value={profile.website} onChange={e => set('website', e.target.value)} placeholder="https://example.com"/></label>
           <label className="field"><span className="field-label">Tax number (TIN)</span><input maxLength={32} value={profile.taxId} onChange={e => set('taxId', e.target.value)}/></label>
         </div>
-        <label className="field"><span className="field-label">Tagline</span><input maxLength={60} value={profile.tagline} onChange={e => set('tagline', e.target.value)} placeholder="Strategy · Operations · Growth"/></label>
+        <label className="field"><span className="field-label">Tagline</span><input maxLength={60} value={profile.tagline} onChange={e => set('tagline', e.target.value)} placeholder="Web design"/></label>
       </More>
     </Form>
   </>;
@@ -103,7 +104,7 @@ export function PaymentStep({profile, set, onNext}: {profile: BusinessProfile; s
       </> : <>{bank}<p className="field-hint">Premium adds QR codes and more ways to pay.</p></>}
       <More title="Terms and policies" filled={profile.policies !== ''}>
         <label className="field"><span className="field-label">Your wording</span>
-          <textarea rows={3} maxLength={1000} value={profile.policies} placeholder="Late payment, changes, refunds" onChange={e => set('policies', e.target.value)}/></label>
+          <textarea rows={3} maxLength={1000} value={profile.policies} placeholder={TERMS_EXAMPLE} onChange={e => set('policies', e.target.value)}/></label>
         <button type="button" className="button secondary ob-add" onClick={() => setPicking(true)}>Choose ready-made terms</button>
       </More>
     </Form>

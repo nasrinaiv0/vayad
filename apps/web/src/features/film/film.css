@@ -8,11 +8,10 @@
   position: fixed; inset: 0; z-index: 60; box-sizing: border-box; overflow: hidden; overflow: clip; color-scheme: dark; isolation: isolate;
   display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); row-gap: clamp(8px, 1.8dvh, 20px);
   padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-  background: var(--stage); color: var(--lit); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  background: var(--stage); color: var(--lit); outline: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
 /* A phone colours its status bar, and what shows when the page is pulled down, from the page itself. */
 html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving])) { background: #000; }
-.film-wait { position: fixed; inset: 0; z-index: 60; }
 .film-house { position: absolute; inset: 0; z-index: -1; background: var(--stage); }
 
 /* A picture on the move stays behind the words and controls. */
@@ -116,6 +115,8 @@ html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving
   .film-controls { grid-area: 4 / 1; justify-self: start; max-width: 340px; margin-top: clamp(4px, 2dvh, 20px); }
 }
 @media (max-height: 520px) { .film { row-gap: 4px; padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); } .film-round, .film-next { height: 46px; min-height: 46px; } .film-round { width: 46px; } }
+/* A small phone on its side: six lines of words and both buttons share 260 px. */
+@media (max-height: 340px) { :is(.film-line, .film-text p) { font-size: max(14px, .9375rem); line-height: 1.4; } }
 
 @media (forced-colors: active) { .film-round, .film-next, .film-quiet, .film-skip { outline: 1px solid ButtonText; } }
 @media print { .film { display: none; } }

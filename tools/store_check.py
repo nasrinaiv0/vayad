@@ -1,8 +1,10 @@
 """Check that everything in store/ can be uploaded: picture sizes, see-through pixels, text lengths and wording.
 
-Run `python3 tools/store_check.py`. It needs nothing installed.
+Run `python3 tools/store_check.py` right before an upload. It needs nothing installed. After making the pictures again and
+looking at every one, run it with `--looked-at`. Until then it refuses pictures that are older than what they are made from.
 """
 
+import hashlib
 import re
 import struct
 import sys
@@ -12,6 +14,9 @@ from pathlib import Path
 STORE = Path(__file__).resolve().parents[1] / "store"
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 SEE_THROUGH = {4, 6}
+# What the pictures are made from: the example business, the captions and drawings, and the steps through the app.
+SOURCES = ("world.py", "art/*.ts", "android/*.ts", "apple/*.swift", "apple/*.py", "apple/*.sh")
+LOOKED_AT = "looked-at.txt"
 
 
 @dataclass(frozen=True)
@@ -42,11 +47,15 @@ LENGTHS = {
     "app-store/promotional-text": 170,
     "app-store/keywords": 100,
     "app-store/description": 4000,
+    "app-store/whats-new": 4000,
     "google-play/title": 30,
     "google-play/short-description": 80,
     "google-play/full-description": 4000,
+    "google-play/whats-new": 500,
 }
 CLAIMS = re.compile(r"\b(best|top|leading|cheapest|free trial|discounted)\b|#\s?1\b|[₱$€£]\s?\d|\d\s?% off", re.IGNORECASE)
+# Vayad makes invoices: docs/superpowers/specs/2026-12-26-real-invoices-design.md.
+OLD_WORDS = re.compile(r"\b(drafts?|estimates?|quotes?|quotations?)\b", re.IGNORECASE)
 OTHER_STORE = {
     "app-store": re.compile(r"\b(android|google play|play store)\b", re.IGNORECASE),
     "google-play": re.compile(r"\b(iphone|ipad|ios|app store|siri|apple)\b", re.IGNORECASE),
@@ -78,6 +87,8 @@ def word_problems(field: str, text: str) -> list[str]:
         found.append(f"has {length} letters, and the store takes {limit}")
     if claim := CLAIMS.search(text):
         found.append(f"makes a claim or names a price: {claim[0]!r}")
+    if old := OLD_WORDS.search(text):
+        found.append(f"calls an invoice something else: {old[0]!r}")
     if other := OTHER_STORE[field.split("/")[0]].search(text):
         found.append(f"names the other store or its devices: {other[0]!r}")
     if field.endswith("keywords"):
@@ -105,7 +116,25 @@ def problems(store: Path = STORE) -> list[str]:
     return found
 
 
+def sources(store: Path = STORE) -> str:
+    digest = hashlib.sha256()
+    for file in sorted(path for pattern in SOURCES for path in store.glob(pattern) if path.is_file()):
+        digest.update(f"{file.relative_to(store)}\0".encode() + file.read_bytes() + b"\0")
+    return digest.hexdigest()
+
+
+def old_pictures(store: Path = STORE) -> list[str]:
+    """Not one of the problems above, because a pull request may change a caption before the pictures follow."""
+    note = store / LOOKED_AT
+    if note.is_file() and note.read_text().strip() == sources(store):
+        return []
+    return ["The pictures are older than their captions or example business. Make them again, see store/README.md"]
+
+
 if __name__ == "__main__":
     wrong = problems()
+    if "--looked-at" in sys.argv[1:] and not wrong:
+        (STORE / LOOKED_AT).write_text(sources() + "\n")
+    wrong += old_pictures()
     print("\n".join(wrong) or "Everything in store/ can be uploaded.")
     sys.exit(bool(wrong))

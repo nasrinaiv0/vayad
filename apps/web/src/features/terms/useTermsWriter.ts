@@ -35,7 +35,7 @@ export function useTermsWriter(owner: string | null) {
     }
   }
   const toChoices = () => { request.current?.abort(); setStep({name: 'choose'}); };
-  return {step, choices, setChoices, toChoices,
+  return {step, choices, setChoices, toChoices, nothing: choices.deposit === 'none' && choices.subjects.length === 0,
     start: () => { if (allowed) void write(); else setStep({name: 'ask'}); },
     allow: () => { setAllowed(true); void write(); }};
 }

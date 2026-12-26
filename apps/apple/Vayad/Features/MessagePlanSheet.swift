@@ -1,15 +1,21 @@
 import SwiftUI
 
-/// One plan: the message that is ready as the client would read it, the other days, and Pause and Remove.
+/// One plan: the message that is ready, whose words can still change, the other days, and Pause and Remove.
 struct MessagePlanSheet: View {
     let id: UUID
     let desk: MessageDesk
+    /// Opens with the keyboard in the message.
+    var edits = false
+    /// Says on the page behind that the reminders are gone.
+    let tell: (WorkNotice) -> Void
     @Environment(NativeAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
     /// Another app than the planned one, for this message only.
     @State private var other: MessagePlan.App?
+    /// Other words, for this message only.
+    @State private var words: String?
     @State private var outgoing: OutgoingReminder?
-    @State private var removing = false
+    @State private var removing: MessagePlan?
     @State private var notice: WorkNotice?
 
     var body: some View {
@@ -19,22 +25,35 @@ struct MessagePlanSheet: View {
                     Text("These reminders have finished or were removed.").vayadFont(.subheadline).foregroundStyle(Look.muted)
                 }
             }
+            .formFoot(isShown: next != nil) {
+                if let next {
+                    let way = next.plan.way(next.step, in: next.app, from: desk.sender)
+                    Button { outgoing = next } label: { Text(verbatim: next.app.button(paste: way.pastes)).frame(maxWidth: .infinity) }
+                        .buttonStyle(.vayadPrimary).disabled(!way.opens || desk.isBusy)
+                }
+            }
             .navigationTitle(Text(verbatim: desk.plan(id)?.name ?? ""))
             .sheetClose { dismiss() }
             .workNotice($notice)
             .sendsReminders($outgoing, desk: desk) { notice = $0 }
-            .alert("Remove these reminders?", isPresented: $removing) {
-                Button("Remove", role: .destructive) { change(.remove) }
-                Button("Keep", role: .cancel) {}
-            } message: { Text("Vayad forgets the messages that are left. The estimate stays as it is.") }
+            // A problem is said here, and that they are gone on the page behind.
+            .removesReminders($removing, desk: desk) { if $0.isProblem { notice = $0 } else { tell($0) } } done: { dismiss() }
         }
         .presentationDetents([.large])
+    }
+
+    /// The message that is ready, with the words and the app chosen here.
+    private var next: OutgoingReminder? {
+        guard let plan = desk.plan(id), var step = plan.readyStep else { return nil }
+        let app = other ?? step.channel
+        step.words = words ?? step.words
+        return OutgoingReminder(plan: plan, step: step, app: app)
     }
 
     @ViewBuilder private func content(_ plan: MessagePlan) -> some View {
         Text(verbatim: "\(plan.label) · \(Money.format(string: plan.balance, currency: plan.currency))")
             .vayadFont(.subheadline).foregroundStyle(Look.muted)
-        if let step = plan.readyStep { ready(step, of: plan) } else { Text(verbatim: plan.summary).vayadFont(.body, .medium) }
+        if let next { ready(next) } else { Text(verbatim: plan.summary).vayadFont(.body, .medium) }
         VStack(alignment: .leading, spacing: 4) {
             SectionHeading("All reminders")
             CardRows(rows: plan.steps) { step in
@@ -46,17 +65,16 @@ struct MessagePlanSheet: View {
         buttons(plan)
     }
 
-    private func ready(_ step: MessagePlan.Step, of plan: MessagePlan) -> some View {
-        let app = other ?? step.channel, way = plan.way(step, in: app, from: desk.sender)
+    private func ready(_ next: OutgoingReminder) -> some View {
+        let plan = next.plan
         return VStack(alignment: .leading, spacing: 14) {
-            ChoiceField(name: "Send in", choices: MessagePlan.App.allCases, current: app, label: \.label) { other = $0 }
-            MessagePreview(way: way, whole: plan.text(of: step, from: desk.sender).full)
-            Button { outgoing = OutgoingReminder(plan: plan, step: step, app: app) } label: { Text("Send").frame(maxWidth: .infinity) }
-                .buttonStyle(.vayadPrimary).disabled(!way.opens)
-            Button("Skip this reminder") { skip(step, of: plan, in: app) }.buttonStyle(.vayadQuiet)
+            ChoiceField(name: "Send in", choices: MessagePlan.App.allCases, current: next.app, label: \.label) { other = $0 }
+            MessageLetter(words: Binding(get: { next.step.words }, set: { words = $0 }), message: plan.message(from: desk.sender), app: next.app,
+                          client: plan.recipient, startsTyping: edits)
+            Button("Skip this one") { skip(next.step, of: plan, in: next.app) }.buttonStyle(.vayadQuiet)
         }
         .disabled(desk.isBusy)
-        .onChange(of: step.position) { other = nil }
+        .onChange(of: next.step.position) { (other, words) = (nil, nil) }
     }
 
     @ViewBuilder private func buttons(_ plan: MessagePlan) -> some View {
@@ -64,7 +82,7 @@ struct MessagePlanSheet: View {
             VStack(spacing: 10) {
                 if plan.state == .running { Button("Pause") { change(.pause) }.buttonStyle(.vayadQuiet) }
                 if plan.state == .paused { Button("Continue") { change(.continue) }.buttonStyle(.vayadPrimary) }
-                Button("Remove") { removing = true }.buttonStyle(.vayadQuiet)
+                Button("Remove") { removing = plan }.buttonStyle(.vayadQuiet)
             }
             .frame(maxWidth: .infinity).disabled(desk.isBusy)
         }
@@ -74,7 +92,6 @@ struct MessagePlanSheet: View {
         guard let grant = account.grant, let plan = desk.plan(id) else { return }
         Task {
             if let problem = await desk.change(plan, change, account.service, grant) { notice = WorkNotice(verbatim: problem, isProblem: true) }
-            else if change == .remove { dismiss() }
         }
     }
 

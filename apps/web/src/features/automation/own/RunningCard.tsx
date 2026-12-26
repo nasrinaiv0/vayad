@@ -4,7 +4,7 @@ import {Dialog} from '../../../components/ui/Dialog';
 import {MenuButton} from '../../../components/ui/MenuButton';
 import {ErrorState, Icon, SectionHeader} from '../../../components/ui/primitives';
 import {LoadingRegion, RowsSkeleton} from '../../../components/ui/Skeletons';
-import {formatDecimal} from '../../../lib/format';
+import {dotted, formatDecimal} from '../../../lib/format';
 import type {MessagePlan} from '../../send/plans';
 import {UndoNote} from '../UndoNote';
 import {isActive, nextOf, stateLine} from './ownState';
@@ -20,9 +20,9 @@ function Row({plan, busy, act, onInvoice, onClient, onRemove}: {
   const {client, state} = plan, name = client?.name || 'No client', number = plan.number || 'Invoice';
   return <li className="running-row" aria-busy={busy}>
     <button type="button" className="running-open" onClick={onInvoice}><span className="row-main"><strong dir="auto">{name}</strong>
-      <small>{number} · {formatDecimal(plan.currency, plan.balance)}</small>
+      <small>{dotted(number, formatDecimal(plan.currency, plan.balance))}</small>
       <small className="running-state" data-state={state === 'paused' ? 'paused' : plan.ready === null ? 'on' : 'ready'}>{stateLine(plan)}</small></span></button>
-    <MenuButton label={`More for ${name}, ${number}`} icon={Ellipsis} className="ready-menu" items={[
+    <MenuButton label={`More for ${name}, ${number}`} icon={Ellipsis} className="in-row" items={[
       state === 'paused' ? {label: 'Continue', icon: Play, act: () => act.resume(plan)} : {label: 'Pause', icon: Pause, act: () => act.pause(plan)},
       ...(client ? [{label: 'Open client', icon: UserRound, act: () => onClient(client.id)}] : []),
       {label: 'Remove', icon: Trash, danger: true, act: onRemove}]}/>
@@ -37,7 +37,7 @@ export function RunningCard({running, opening, canChange, onInvoice, onClient, o
   const [all, setAll] = useState(false);
   const [asking, setAsking] = useState<MessagePlan>();
   const list = plans.status !== 'ready' ? [] : plans.plans.filter(isActive).sort((a, b) => orderOf(a).localeCompare(orderOf(b)));
-  const undo = <UndoNote note={note} onUndo={bringBack} close={closeNote}/>;
+  const undo = <UndoNote note={note} onUndo={() => void bringBack()} close={closeNote}/>;
   if (plans.status === 'off' || (plans.status === 'ready' && !list.length)) return undo;
   return <section className="card list-card running-card" aria-labelledby="own-running">
     <SectionHeader id="own-running" title="Running reminders"/>

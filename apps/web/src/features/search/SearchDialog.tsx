@@ -6,7 +6,7 @@ import {Avatar, EmptyState, Icon, SearchField, StatusChip, type IconType} from '
 import {draftFailure, loadListedDraft} from '../../lib/cloudDrafts';
 import type {Draft} from '../../lib/draft';
 import {requiresSubscription, useSubscription} from '../../lib/entitlement';
-import {formatDecimal, formatMinor} from '../../lib/format';
+import {formatDecimal, formatMinor, longAmount} from '../../lib/format';
 import type {Route} from '../../lib/router';
 import type {DemoWorkspace} from '../../lib/workspace';
 import {SETTINGS} from '../settings/settingsCatalog';
@@ -122,7 +122,7 @@ export function SearchDialog({owner, savedDrafts, onClose, data, onOpen, onOpenD
   return <Dialog open onClose={onClose} title="Search" busy={opening}>
     <div className="search" onKeyDown={onKey}>
       <SearchField label="Search Vayad" value={query} onChange={value => { setQuery(value); setFailure(''); }} autoFocus
-        placeholder={data || (paid && savedDrafts) ? 'Search clients, invoices, settings…' : 'Search clients and settings…'}/>
+        placeholder="Search Vayad"/>
       <p className="visually-hidden" role="status">{opening ? 'Opening your invoice…' : term && state.status !== 'loading' && results.length ? results.length + (results.length === 1 ? ' result' : ' results') : ''}</p>
       {failure && <p role="alert" className="inline-error">{failure}</p>}
       <div ref={list} className="search-results" aria-busy={state.status === 'loading' || opening}>
@@ -133,11 +133,10 @@ export function SearchDialog({owner, savedDrafts, onClose, data, onOpen, onOpenD
         {groups.map(group => <section key={group} aria-label={group}>
           <h3 className="result-group">{group}</h3>
           <ul className="rows">{results.filter(r => r.group === group).map(r => <li key={r.key} className="row-item">
-            <button type="button" className="row" disabled={opening} onClick={() => void go(r)}>
+            <button type="button" className="row" data-long={longAmount(r.amount)} disabled={opening} onClick={() => void go(r)}>
               {r.person ? <Avatar name={r.label}/> : <span className="row-icon"><Icon as={r.icon} size={17}/></span>}
               <span className="row-main"><strong dir="auto">{r.label}</strong><small>{r.detail}</small></span>
-              {r.amount && <span className="row-end"><strong className="amount">{r.amount}</strong></span>}
-              {r.status && <StatusChip status={r.status}/>}
+              {(r.amount || r.status) && <span className="row-end">{r.amount && <strong className="amount">{r.amount}</strong>}{r.status && <StatusChip status={r.status}/>}</span>}
             </button>
           </li>)}</ul>
         </section>)}

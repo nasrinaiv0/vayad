@@ -67,7 +67,7 @@
   align-items: center;
   gap: clamp(.6rem, 4cqw, 1.5rem);
 }
-.reader .reader-heading .reader-kicker { font-size: .85rem; font-weight: 640; line-height: 1.35; }
+.reader .reader-heading .reader-kicker { font-size: var(--label-size); font-weight: 640; line-height: 1.35; }
 .reader .reader-heading .reader-title {
   display: block;
   font-size: clamp(1.35rem, 4.8cqw, 1.75rem);
@@ -78,7 +78,7 @@
   color: var(--reader-ink);
   text-wrap: balance;
 }
-.reader .reader-heading .reader-note { font-size: .85rem; line-height: 1.45; display: block; }
+.reader .reader-heading .reader-note { font-size: var(--label-size); line-height: 1.45; display: block; }
 .reader .reader-brand {
   display: flex;
   align-items: center;
@@ -100,7 +100,7 @@
   justify-content: center;
   align-items: center;
   font: inherit;
-  font-size: .855rem;
+  font-size: var(--label-size);
   line-height: 1.3;
   font-weight: 705;
   text-align: center;
@@ -126,11 +126,11 @@
 .reader .reader-index {
   margin-block: -8px;
   color: var(--reader-ink);
-  font-size: .875rem;
+  font-size: var(--label-size);
   line-height: 1.4;
   padding-inline: 1rem;
 }
-.reader-index summary { min-height: 44px; padding-block: .8rem; cursor: pointer; font-weight: 735; }
+.reader-index summary { min-height: 44px; font-weight: 735; }
 .reader-index ol { margin: 0; padding-inline-start: 1.25rem; }
 .reader :is(.reader-index a,.reader-end a, .reader-index button, .reader-end button) {
   display: inline-flex;
@@ -154,13 +154,14 @@
 .reader-answers details[open] { padding-block-end: 1.1rem; }
 .reader-answers details > * + p, .reader-answers .reader-action { margin-block-start: .7rem; }
 .reader-answers summary + p { margin-block-start: 0; }
-.reader-answers summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 56px; padding-block: .8rem; cursor: pointer; list-style: none; }
-.reader-answers summary::-webkit-details-marker { display: none; }
-.reader-answers summary::after {
+.reader-answers summary { min-height: 56px; }
+:is(.reader-answers, .reader-index) summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .8rem; cursor: pointer; list-style: none; }
+:is(.reader-answers, .reader-index) summary::-webkit-details-marker { display: none; }
+:is(.reader-answers, .reader-index) summary::after {
   content: ''; flex: none; width: .5rem; height: .5rem; margin-inline-end: .2rem;
   border: solid var(--reader-muted); border-width: 0 2px 2px 0; transform: translateY(-.12rem) rotate(45deg);
 }
-.reader-answers [open] > summary::after { transform: translateY(.12rem) rotate(225deg); }
+:is(.reader-answers [open], .reader-index[open]) > summary::after { transform: translateY(.12rem) rotate(225deg); }
 .reader-answers h3 { margin: 0; font-size: 1rem; font-weight: 680; line-height: 1.35; }
 .reader a, .reader :is(.reader-end,.reader-index) button {
   color: var(--reader-link);
@@ -171,12 +172,12 @@
 .reader :is(button, a, summary, h2):focus-visible { outline: 2px solid var(--reader-link); outline-offset: 2px; }
 .reader-end {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.4rem;
-  padding-inline: .6rem; font-size: .87rem; color: var(--reader-muted);
+  padding-inline: .6rem; font-size: var(--label-size); color: var(--reader-muted);
 }
 .reader-end p { flex: 1 0 100%; }
 @container (max-width: 21rem) {
   .reader .reader-brand { font-size: 0; gap: 0; }
-  .reader .reader-tabs :is(button,a) { font-size: .8rem; }
+  .reader .reader-tabs :is(button,a) { font-size: var(--label-size); }
 }
 @container (max-width: 16rem) {
   .reader .reader-tabs { grid-template-columns: minmax(0,1fr); }

@@ -52,7 +52,7 @@ export function ReviewPage({user, named, number, onName, onEdit, onDesign, onNum
   const complete = paid && capabilities?.complete_drafts_configured === true;
   const pricesOnly = paid && capabilities !== null && !complete && !draft.cloud && !draft.pendingSave && isLegacyCurrency(draft.currency);
   const kind: SaveKind = !user || !privateStorageConfigured ? null : complete ? 'complete' : pricesOnly ? 'prices' : null;
-  const designFor = complete && !fields.presentation?.catalog_template ? draft.clientName.trim() : '';
+  const designFor = complete && !draft.designOf && !fields.presentation?.catalog_template ? draft.clientName.trim() : '';
 
   const saving = useDraftSaving({owner: user?.id ?? null, draft, fields, kind, designFor, onNumberUsed, onDeleted: onEdit});
   const pdf = useDraftPdf({owner: user?.id ?? null, draft, fields, mayShare: paid});
@@ -122,7 +122,7 @@ export function ReviewPage({user, named, number, onName, onEdit, onDesign, onNum
     <div className="editor-bar review-bar">
       <p role="status" className="review-status" data-saved={saving.saved || undefined}>{saving.busy || access.message || saving.message}</p>
       {saving.conflict ? <button type="button" className="button secondary" disabled={saving.busy !== ''} onClick={() => void saving.openLatest()}>See the latest version</button>
-        : kind && <button type="button" className="button secondary" disabled={saving.busy !== '' || saving.saved || !ready || tooLarge} onClick={() => void saving.save()}>
+        : kind && <button type="button" className={'button secondary' + (saving.saved ? ' is-idle' : '')} disabled={saving.busy !== '' || !ready || tooLarge} aria-disabled={saving.saved} onClick={() => { if (!saving.saved) void saving.save(); }}>
           <Icon as={saving.saved ? Check : CloudUpload} size={18}/>{saving.saved ? 'Saved' : 'Save'}</button>}
       {paid ? <button type="button" className="button primary" disabled={!ready || saving.busy !== ''} aria-disabled={access.checking} onClick={send}><Icon as={Send} size={18}/>Send</button>
         : hasPdf && <button type="button" className="button primary" disabled={!ready} onClick={download}><Icon as={Download} size={18}/>Download PDF</button>}

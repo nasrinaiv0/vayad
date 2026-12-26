@@ -27,49 +27,42 @@ struct ClientAvatar: View {
     }
 }
 
-/// A search field that belongs to the list under it.
-struct ListSearch: View {
-    let label: LocalizedStringKey
-    let prompt: LocalizedStringKey
-    @Binding var text: String
-
-    var body: some View {
-        HStack(spacing: 8) {
-            VayadIcon(.find, size: 18).foregroundStyle(Look.muted)
-            TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(Look.muted))
-                .textFieldStyle(.plain).vayadFont(.body).autocorrectionDisabled().submitLabel(.search)
-            if !text.isEmpty { IconButton("Clear search", icon: .close) { text = "" } }
-        }
-        .padding(.leading, 14).padding(.trailing, text.isEmpty ? 14 : 2)
-        .frame(minHeight: Look.control)
-        .background(Look.raised, in: Capsule())
+extension View {
+    /// The main button of a form, always in reach: it stands under the page and above the keyboard while the rest
+    /// scrolls. What went wrong stands above the button. Only the button and that sentence belong here.
+    func formFoot(on colour: Color = Look.surface, isShown: Bool = true, @ViewBuilder _ content: @escaping () -> some View) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { if isShown { FormFoot(colour: colour, content: content) } }
     }
 }
 
-/// A name above its field, like the forms of the web app. The field keeps the name for VoiceOver.
-struct NamedField<Field: View>: View {
-    let name: LocalizedStringKey
-    var note: Text?
-    var problem: Text?
-    @ViewBuilder let field: () -> Field
+struct FormFoot<Content: View>: View {
+    let colour: Color
+    @ViewBuilder let content: () -> Content
+    @Environment(\.verticalSizeClass) private var height
+    @State private var isTyping = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(name).vayadFont(.subheadline, .medium).foregroundStyle(Look.inkSoft).accessibilityHidden(true)
-            field()
-                .textFieldStyle(.plain).vayadFont(.body)
-                .padding(.horizontal, 14).frame(minHeight: 48)
-                .background(Look.raised, in: RoundedRectangle(cornerRadius: Look.innerRadius, style: .continuous))
-                .overlay {
-                    if problem != nil { RoundedRectangle(cornerRadius: Look.innerRadius, style: .continuous).strokeBorder(Look.late, lineWidth: 1.5) }
-                }
-            if let problem { problem.vayadFont(.footnote).foregroundStyle(Look.late) }
-            else if let note { note.vayadFont(.footnote).foregroundStyle(Look.muted) }
+        VStack(spacing: 0) {
+            // A phone on its side has no room for the keyboard, a field and this. It comes back with "Done".
+            if !(isTyping && height == .compact) {
+                VStack(alignment: .leading, spacing: 8) { content() }
+                    .frame(maxWidth: 560)
+                    .padding(.horizontal, 20).padding(.vertical, height == .compact ? 6 : 10)
+                    .frame(maxWidth: .infinity)
+                    .background(colour)
+                    // The page above it needs the room at the largest sizes.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            }
         }
+        #if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isTyping = false }
+        #endif
     }
 }
 
-/// The inside of a sheet with a form: it scrolls when the keyboard or large text needs the room.
+/// The inside of a sheet with a form: it scrolls when the keyboard or large text needs the room. Its main button goes
+/// into `formFoot`.
 struct SheetForm<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
@@ -136,11 +129,13 @@ private struct NoticeAtTop: ViewModifier {
 private struct NoticeBar: View {
     let notice: WorkNotice
     let close: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 10) {
             VayadIcon(notice.isProblem ? .alertTriangle : .checkCircle, size: 18).foregroundStyle(notice.isProblem ? Look.late : Look.paid)
-            Text(verbatim: notice.words).vayadFont(.subheadline, .medium).frame(maxWidth: .infinity, alignment: .leading)
+            Text(verbatim: notice.words).vayadFont(.subheadline, .medium)
+                .lineLimit(notice.isProblem || typeSize.isAccessibilitySize ? 6 : 3).frame(maxWidth: .infinity, alignment: .leading)
             if let undo = notice.undo {
                 Button("Undo") {
                     undo()
@@ -152,6 +147,7 @@ private struct NoticeBar: View {
         .padding(.horizontal, 16).padding(.vertical, 4).frame(minHeight: 48)
         .vayadGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .frame(maxWidth: 480).padding(.horizontal, 16).padding(.top, 6)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear { AccessibilityNotification.Announcement(notice.words).post() }
     }
 }

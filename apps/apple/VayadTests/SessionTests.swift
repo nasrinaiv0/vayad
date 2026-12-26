@@ -141,6 +141,26 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         XCTAssertNil(account.draft)
     }
 
+    /// The buttons on the locked page sign out, and that clears this device. Nobody can tell yet what the file holds.
+    func testALockedAccountSaysThatSomethingWouldBeLost() async throws {
+        DraftDisk.standard.eraseAll()
+        ChatDisk.standard.eraseAll()
+        keep()
+        let fresh = grant("fresh", refresh: "second")
+        XCTAssertTrue(try account(renew: { _ in fresh }).deviceOnly.isEmpty, "Nothing is here, so nobody has to be asked")
+        try DraftDisk.standard.write(DeviceDraft(name: "Dirk Studio"), owner: person)
+        let account = try account(renew: { _ in fresh })
+        XCTAssertNil(account.draft)
+        XCTAssertTrue(account.deviceOnly.isLocked)
+        await account.resume()
+        XCTAssertFalse(account.deviceOnly.isLocked)
+        XCTAssertEqual(account.deviceOnly.lines, [], "Premium keeps the name in the account")
+        account.draft?.clientName = "River Lane"
+        XCTAssertEqual(account.deviceOnly.lines, ["Your open invoice"])
+        account.signOut()
+        XCTAssertTrue(account.deviceOnly.isEmpty)
+    }
+
     func testItRenewsByItselfWhileOpen() async throws {
         keep()
         let short = grant("short", lasts: 2), later = grant("later", refresh: "third")
@@ -182,6 +202,20 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         XCTAssertEqual(vault.saved?.refreshToken, "second")
     }
 
+    /// The first total is asked for before any page has opened. It has to reach the account's own service too.
+    func testTheInvoiceAsksTheServiceOfItsAccount() async throws {
+        keep()
+        let fresh = grant("fresh")
+        let account = try account(service: ServiceStub.service { _ in .init(status: 503) }, renew: { _ in fresh })
+        await account.resume()
+        for _ in 0..<50 where ServiceStub.requests.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(ServiceStub.requests.first?.request.url?.path, "/api/v1/draft/invoice-totals")
+        account.logout()
+    }
+
+    /// What was asked apart from the total, which an open invoice asks for by itself.
+    private var asked: [ServiceStub.Seen] { ServiceStub.requests.filter { $0.request.url?.path != "/api/v1/draft/invoice-totals" } }
+
     /// The service refuses "fresh" and accepts every other sign-in.
     private func refusingService() -> AccountService {
         ServiceStub.service { $0.token == "Bearer fresh" ? .init(status: 401, body: #"{"detail":"Verified session required"}"#) : .init(status: 204) }
@@ -208,7 +242,7 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         try await service.vayad(.get, "/api/v1/three", grant: open)
         let count = await renewals.count
         XCTAssertEqual(count, 2, "Once to open, once for all three requests")
-        XCTAssertEqual(ServiceStub.requests.count, 6)
+        XCTAssertEqual(asked.count, 6)
         account.logout()
     }
 
@@ -223,7 +257,7 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
             try await service.vayad(.get, "/api/v1/one", grant: open)
             XCTFail("The service refused twice")
         } catch { XCTAssertEqual(error as? APIError, .server(401)) }
-        XCTAssertEqual(ServiceStub.requests.count, 2)
+        XCTAssertEqual(asked.count, 2)
         XCTAssertNil(account.grant)
         XCTAssertTrue(account.awaitsUnlock)
         XCTAssertEqual(vault.saved?.refreshToken, "third")

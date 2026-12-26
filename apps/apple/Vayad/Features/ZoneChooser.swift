@@ -26,12 +26,16 @@ struct ZoneChooser: View {
                         Spacer()
                         if name == zone { VayadIcon(.check, size: 18).foregroundStyle(Look.link) }
                     }
+                    .frame(minHeight: Look.control).contentShape(Rectangle())
                 }
                 .accessibilityAddTraits(name == zone ? .isSelected : [])
             }
-            if shown.isEmpty { Text("No time zone matches.").vayadFont(.subheadline).foregroundStyle(Look.muted) }
+            .listRowBackground(Look.surface)
+            if shown.isEmpty {
+                EmptyState("No time zone matches", text: "Try a city, such as Manila.", button: "Clear search") { search = "" }.listRowBackground(Color.clear)
+            }
         }
-        .searchable(text: $search, prompt: "Find a time zone")
+        .searchPage($search, "Search time zones")
         .innerPage("Time zone")
     }
 }

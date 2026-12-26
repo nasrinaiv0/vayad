@@ -24,6 +24,7 @@ struct EmptyState: View {
             if let text { Text(text).vayadFont(.subheadline).foregroundStyle(Look.muted) }
             if let button { Button(button, action: action).buttonStyle(.vayadPrimary).padding(.top, 6) }
         }
+        .frame(maxWidth: 420)
         .multilineTextAlignment(.center)
         .padding(.horizontal, 16).padding(.vertical, 28)
         .frame(maxWidth: .infinity)
@@ -52,6 +53,7 @@ struct ErrorState: View {
                 .buttonStyle(.vayadQuiet).disabled(trying).padding(.top, 6)
             }
         }
+        .frame(maxWidth: 420)
         .multilineTextAlignment(.center)
         .padding(.horizontal, 16).padding(.vertical, 28)
         .frame(maxWidth: .infinity)

@@ -168,13 +168,20 @@ test('reminders are planned from a ready-made plan, changed by the day, and stop
   await more.click();
   await page.getByRole('menuitem', {name: 'Pause'}).click();
   await expect(running).toContainText('Nothing gets ready until you continue.');
+  await expect(page.locator('.toasts [role=status]')).toContainText('Reminders paused');
+  await more.click();
+  await page.getByRole('menuitem', {name: 'Continue'}).click();
+  await expect(page.locator('.toasts [role=status]')).toContainText('Reminders are on again');
+  await more.click();
+  await page.getByRole('menuitem', {name: 'Pause'}).click();
+  await expect(running).toContainText('Nothing gets ready until you continue.');
   await more.click();
   await page.getByRole('menuitem', {name: 'Remove'}).click();
   await expect(running).toHaveCount(0);
   await page.getByRole('button', {name: 'Undo'}).click();
   await expect(running).toContainText('Paused');
-  expect(state.sent.map(({path}) => path.split('/').at(-1))).toEqual(['', 'pause', 'remove', '', 'pause']);
-  expect(state.sent[3]!.body).toEqual({...body, id: expect.not.stringContaining(String(body.id)), estimate_id: estimate(1).root_id});
+  expect(state.sent.map(({path}) => path.split('/').at(-1))).toEqual(['', 'pause', 'continue', 'pause', 'remove', '', 'pause']);
+  expect(state.sent[5]!.body).toEqual({...body, id: expect.not.stringContaining(String(body.id)), estimate_id: estimate(1).root_id});
   expect(await noHorizontalOverflow(page)).toBe(true);
 });
 

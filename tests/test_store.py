@@ -51,15 +51,46 @@ class WordTests(unittest.TestCase):
         self.assertEqual(len(store_check.word_problems("google-play/full-description", "Also on iPhone")), 1)
         self.assertEqual(store_check.word_problems("google-play/full-description", "Works on Android, at 1,500 an hour"), [])
 
+    def test_an_invoice_is_never_called_a_draft_or_an_estimate(self):
+        for text in ("Draft an invoice", "Invoices & Estimates", "Keep saved drafts in one place", "Send quotations"):
+            self.assertEqual(len(store_check.word_problems("app-store/description", text)), 1, text)
+        self.assertEqual(store_check.word_problems("app-store/description", "Make an invoice and send it"), [])
+
+    def test_what_is_new_is_short_enough_for_google(self):
+        self.assertEqual(store_check.word_problems("google-play/whats-new", "a" * 500), [])
+        self.assertIn("500", store_check.word_problems("google-play/whats-new", "a" * 501)[0])
+
     def test_keywords_do_not_waste_room(self):
-        self.assertEqual(store_check.word_problems("app-store/keywords", "quote,small business,pdf"), [])
-        self.assertEqual(len(store_check.word_problems("app-store/keywords", "quote, pdf")), 1)
-        self.assertEqual(len(store_check.word_problems("app-store/keywords", "quote,quote")), 1)
+        self.assertEqual(store_check.word_problems("app-store/keywords", "bill,small business,pdf"), [])
+        self.assertEqual(len(store_check.word_problems("app-store/keywords", "bill, pdf")), 1)
+        self.assertEqual(len(store_check.word_problems("app-store/keywords", "bill,bill")), 1)
 
 
 class ListingTests(unittest.TestCase):
+    def test_every_text_is_checked(self):
+        files = {f"{path.parent.name}/{path.stem}" for path in (store_check.STORE / "listing").rglob("*.txt")}
+        self.assertEqual(files, set(store_check.LENGTHS))
+
     def test_everything_in_the_store_folder_can_be_uploaded(self):
         self.assertEqual(store_check.problems(), [])
+
+    def test_only_the_premium_widget_is_called_premium(self):
+        panel = next(line for line in (store_check.STORE / "art/screens.ts").read_text().splitlines() if "'widget-settings'" in line)
+        self.assertIn("note: 'Owed to you: with Vayad Premium'", panel)
+
+    def test_pictures_older_than_their_captions_are_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = Path(folder)
+            (store / "art").mkdir()
+            caption = store / "art/screens.ts"
+            caption.write_text("See who owes you.")
+            self.assertEqual(len(store_check.old_pictures(store)), 1)
+            (store / store_check.LOOKED_AT).write_text(store_check.sources(store) + "\n")
+            self.assertEqual(store_check.old_pictures(store), [])
+            caption.write_text("Know what is due.")
+            self.assertEqual(len(store_check.old_pictures(store)), 1)
+        for pattern in store_check.SOURCES:
+            self.assertTrue(list(store_check.STORE.glob(pattern)), pattern)
 
 
 if __name__ == "__main__":

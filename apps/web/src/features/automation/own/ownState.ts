@@ -1,4 +1,4 @@
-import {formatDate, localToday} from '../../../lib/format';
+import {dotted, formatDate, localToday} from '../../../lib/format';
 import type {MessagePlan} from '../../send/plans';
 import type {Plans} from '../../send/usePlans';
 import {channelLabel} from '../channels';
@@ -20,6 +20,6 @@ export function stateLine(plan: MessagePlan): string {
   const next = nextOf(plan);
   if (plan.state === 'paused' || !next) return 'Paused';
   const app = channelLabel(next.channel);
-  if (plan.ready !== null) return `Ready to send · ${app}`;
-  return next.send_on === localToday() ? `Today · ${app}` : `Next on ${formatDate(next.send_on, 'short')} · ${app}`;
+  if (plan.ready !== null) return dotted('Ready to send', app);
+  return dotted(next.send_on === localToday() ? 'Today' : `Next on ${formatDate(next.send_on, 'short')}`, app);
 }

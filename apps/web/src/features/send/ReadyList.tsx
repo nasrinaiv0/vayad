@@ -4,7 +4,7 @@ import {MenuButton} from '../../components/ui/MenuButton';
 import {Icon} from '../../components/ui/primitives';
 import {useToast} from '../../components/ui/Toast';
 import {useDeviceRecords} from '../../lib/deviceRecords';
-import {formatDate, formatDecimal, localToday} from '../../lib/format';
+import {dotted, formatDate, formatDecimal, localToday} from '../../lib/format';
 import {useProfile} from '../../lib/profile';
 import type {Route} from '../../lib/router';
 import {channelLabel} from '../automation/channels';
@@ -89,12 +89,12 @@ function ReadyRow({owner, ready, named, onOpen, onSheet}: {owner: string; ready:
   const late = plan.due_date < localToday();
   const day = formatDate(plan.due_date, 'short');
   const words = <><strong dir="auto">{title}</strong>
-    <small>{named && client && `${labelOf(plan)} · `}{formatDecimal(plan.currency, plan.balance)} · {late ? `was due ${day}` : `due ${day}`}</small></>;
+    <small>{dotted(named && client !== null && labelOf(plan), formatDecimal(plan.currency, plan.balance), late ? `was due ${day}` : `due ${day}`)}</small></>;
   return <li className="ready-row">
     <span className="row-icon"><Icon as={placeIcon(step.channel)} size={18}/></span>
     {named && client ? <button type="button" className="row-main ready-client" onClick={() => onOpen({view: 'client', id: client.id})}>{words}</button> : <span className="row-main">{words}</span>}
     <button type="button" className="button secondary small ready-go" aria-disabled={checking} onClick={go}>{elsewhere ? 'Choose another app' : buttonFor(step.channel, opening?.paste ?? false)}</button>
-    <MenuButton label={`More for ${title}`} icon={Ellipsis} className="ready-menu" items={[
+    <MenuButton label={`More for ${title}`} icon={Ellipsis} className="in-row" items={[
       {label: 'Edit the message', icon: Pencil, act: () => onSheet('write')},
       {label: 'Choose another app', icon: Share2, act: () => onSheet('choose')},
       {label: 'Mark as sent', icon: Check, act: () => void said(true)},

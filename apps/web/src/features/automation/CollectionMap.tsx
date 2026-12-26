@@ -34,8 +34,8 @@ export function useCollectionMap({plan, scope, options, whose, matchedClient, ed
   const signature = [shape.dates, [shape.due], shape.after].map(row => row.map(({key, branches}) => key + ':' + branches.length).join()).join('/')
     + (shape.answer ? 'a' : '') + (shape.thanks ? 't' : '');
   const view = useMapView({links, stubs, shape: signature});
-  const columns = mapColumns({dates: shape.dates.map(widthOf), people: people.columns, after: [shape.due, ...shape.after].map(widthOf)});
-  return {shape, people, view, columns};
+  const rows = {dates: shape.dates.map(widthOf), after: [shape.due, ...shape.after].map(widthOf)};
+  return {shape, people, view, columns: mapColumns({...rows, people: people.columns}), steps: mapColumns({...rows, people: 0})};
 }
 const widthOf = (item: MapStep) => item.branches.length;
 const columnsOf = (items: readonly MapStep[]) => items.map(item => `minmax(0, ${Math.max(1, widthOf(item))}fr)`).join(' ');
@@ -49,12 +49,12 @@ function lastHint(last: NonNullable<Results>[number] | undefined): string | unde
 }
 
 export function CollectionMap({map, scope, options, whose, busy, editable, matchedClient, held, results, problems, on}: Omit<MapProps, 'plan'> & {map: ReturnType<typeof useCollectionMap>}) {
-  const {shape, people, view, columns} = map;
+  const {shape, people, view, columns, steps} = map;
   const {dates, due, after} = shape;
   const path = held ? 'review' : results?.[0]?.path, own = whose === 'own';
   const card = (item: MapStep) => ({item, own, answer: shape.answer, problem: problems.has(item.index), onOpen: on.step});
   const folder = folderLabel(scope, options, whose);
-  const style = {'--columns': columns, ...(view.zoom === 1 ? {} : {'--view': view.viewWidth + 'px', transform: `scale(${view.zoom})`})} as CSSProperties;
+  const style = {'--columns': columns, '--steps': steps, ...(view.zoom === 1 ? {} : {'--view': view.viewWidth + 'px', transform: `scale(${view.zoom})`})} as CSSProperties;
   return <div className="map-view" ref={view.setView} data-large={view.large || undefined}><div className="map-space" style={view.size}>
     <div role="group" data-path={path} data-dense={columns > 4 || undefined} aria-label="Reminder plan" className="flow-path collection-map" inert={busy} ref={view.setMap} style={style}>
       <MapLines wires={view.wires} shape={shape} people={people} path={path} results={results} matched={matchedClient}/>

@@ -15,7 +15,7 @@ struct ChoiceField<Value: Hashable>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if showsName { Text(name).vayadFont(.subheadline, .medium).foregroundStyle(Look.inkSoft).accessibilityHidden(true) }
+            if showsName { Text(name).fieldName() }
             Menu {
                 ForEach(choices, id: \.self) { choice in
                     Toggle(isOn: Binding(get: { choice == current }, set: { _ in choose(choice) })) { Text(verbatim: label(choice)) }
@@ -28,9 +28,7 @@ struct ChoiceField<Value: Hashable>: View {
                     VayadIcon(.chevronDown, size: 18).foregroundStyle(Look.muted)
                 }
                 .foregroundStyle(Look.ink)
-                .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 48)
-                .background(Look.raised, in: RoundedRectangle(cornerRadius: Look.innerRadius, style: .continuous))
-                .contentShape(Rectangle())
+                .padding(.vertical, 8).fieldBox().contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(name).accessibilityValue(Text(verbatim: current.map(label) ?? words ?? ""))
@@ -54,42 +52,10 @@ struct CountField: View {
 
     var body: some View {
         NamedField(name: name, problem: value == nil ? Text("Use a number from \(range.lowerBound) to \(range.upperBound).") : nil) {
-            TextField(name, text: $typed).wholeNumbers()
+            TextField(name, text: $typed, prompt: Text(verbatim: "")).wholeNumbers()
                 .onChange(of: typed) { value = Int(typed.trimmingCharacters(in: .whitespaces)).flatMap { range.contains($0) ? $0 : nil } }
                 // A value that changed from outside replaces what was typed.
                 .onChange(of: value) { if let value, Int(typed) != value { typed = String(value) } }
-        }
-    }
-}
-
-/// A time of the day where the plan lives. It has no time zone of its own.
-struct ClockField: View {
-    let name: LocalizedStringKey
-    @Binding var clock: String
-
-    var body: some View {
-        DatePicker(name, selection: Binding(get: { PlanClock.date(clock) }, set: { clock = PlanClock.text($0) }), displayedComponents: .hourAndMinute)
-            .vayadFont(.body).environment(\.timeZone, .gmt).frame(minHeight: Look.control)
-    }
-}
-
-/// The words of one message, as the service would write them for the example invoice.
-struct MessageWords: View {
-    let action: AutomationRule.Action
-    let messages: [AutomationForecast.Message]
-    let example: MessageExample
-
-    var body: some View {
-        if let message = messages.first(where: { $0.action == action }) {
-            DisclosureGroup {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: example.filling(message.subject)).vayadFont(.subheadline, .semibold)
-                    Text(verbatim: example.filling(message.text)).vayadFont(.subheadline).foregroundStyle(Look.inkSoft)
-                    Text("Example for \(example.number), \(example.client)").vayadFont(.footnote).foregroundStyle(Look.muted)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4).padding(.bottom, 8)
-            } label: { Text("Read the message").vayadFont(.subheadline).foregroundStyle(Look.muted).frame(minHeight: Look.control) }
-            .tint(Look.muted)
         }
     }
 }

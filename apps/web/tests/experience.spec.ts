@@ -22,7 +22,7 @@ test('a guest can read policies during sign-in without losing their progress', a
 test('the dock opens the group flow and restores focus after a cancelled change', async ({page}) => {
   await page.goto('/#home');
   const dock = page.getByRole('navigation', {name:'Primary'});
-  expect(await dock.getByRole('button').evaluateAll(items => items.map(button => button.getAttribute('aria-label')))).toEqual(['Home','Invoices','Templates','Automation','Clients']);
+  await expect.poll(() => dock.getByRole('button').evaluateAll(items => items.map(button => button.getAttribute('aria-label')))).toEqual(['Home','Invoices','Templates','Automation','Clients']);
   await dock.getByRole('button', {name:'Automation'}).click();
   await expect(page).toHaveURL(/#automation$/);
   const node = page.getByRole('button', {name:/^Details/});

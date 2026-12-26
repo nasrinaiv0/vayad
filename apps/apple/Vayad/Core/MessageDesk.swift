@@ -13,17 +13,21 @@ final class MessageDesk {
     /// Counts the changes that worked, so a list that was asked for before one of them is not shown after it.
     @ObservationIgnored private var changes = 0
 
-    var ready: [MessagePlan] { plans.filter { $0.readyStep != nil } }
+    /// The messages to send now.
+    var ready: [MessagePlan] { MessagePlan.ready(among: plans) }
     /// Plans that still have something to send, or that wait for the person.
     var open: [MessagePlan] { plans.filter { $0.state != .finished } }
 
-    /// The plan of an estimate on a client's page. A plan keeps the number of the first copy of its estimate and the
-    /// page shows the newest one, so an estimate that was changed later is known by its facts.
-    func plan(for estimate: ClientProfile.Estimate, of client: UUID) -> MessagePlan? {
-        open.first { $0.estimate_id == estimate.id } ?? open.first {
-            $0.client?.id == client && $0.number == estimate.number && $0.due_date == estimate.due_date
-                && $0.currency == estimate.currency && $0.balance == estimate.balance
-        }
+    /// The reminders of an invoice. They follow its first save. The invoice that was just sent knows only its newest
+    /// one, so there its number and its client tell.
+    func plan(for invoice: ClientProfile.Estimate, of client: UUID) -> MessagePlan? {
+        if let root = invoice.root_id { return open.first { $0.estimate_id == root } }
+        let number = invoice.number ?? ""
+        return open.first { $0.estimate_id == invoice.id || (!number.isEmpty && $0.number == number && $0.client?.id == client) }
+    }
+    /// The reminders of an invoice that was saved again since. They know its first save, so its number and due date tell too.
+    func plan(forSaved id: UUID, number: String, due: String) -> MessagePlan? {
+        plans.first { $0.isActive && ($0.estimate_id == id || (!number.isEmpty && $0.number == number && $0.due_date == due)) }
     }
     func plan(_ id: UUID) -> MessagePlan? { plans.first { $0.id == id } }
 
@@ -44,6 +48,23 @@ final class MessageDesk {
         }
     }
 
+    /// The answer for one of several invoices, so the caller can say which one failed and why.
+    func begin(_ plan: NewMessagePlan, _ service: AccountService, _ grant: AccountService.Grant) async throws {
+        plans = try await service.startPlan(plan, grant: grant)
+        changes += 1
+    }
+
+    /// A second look just before a message goes out. Nil when the service can't be asked.
+    func check(_ plan: MessagePlan, _ service: AccountService, _ grant: AccountService.Grant) async -> ReadyCheck? {
+        guard !isBusy else { return nil }
+        isBusy = true
+        defer { isBusy = false }
+        guard let now = try? await service.messagePlans(grant) else { return nil }
+        plans = now
+        changes += 1
+        return ReadyCheck(plan, among: now)
+    }
+
     // MARK: Changes. Nil when it worked, otherwise the sentence to show.
 
     func start(_ plan: NewMessagePlan, _ service: AccountService, _ grant: AccountService.Grant) async -> String? {
@@ -57,6 +78,14 @@ final class MessageDesk {
 
     func change(_ plan: MessagePlan, _ change: Change, _ service: AccountService, _ grant: AccountService.Grant) async -> String? {
         await ask { try await service.changePlan(plan.id, change.rawValue, grant: grant) }
+    }
+
+    /// Reminders that were just removed start again on the same days. Paused ones stay paused.
+    func bringBack(_ plan: MessagePlan, _ service: AccountService, _ grant: AccountService.Grant) async -> String? {
+        let new = plan.again()
+        if let problem = await start(new, service, grant) { return problem }
+        guard plan.state == .paused, let started = self.plan(new.id) else { return nil }
+        return await change(started, .pause, service, grant)
     }
 
     private func ask(_ work: () async throws -> [MessagePlan]) async -> String? {

@@ -38,10 +38,10 @@ import XCTest
         })
         try await Task.sleep(for: .seconds(1))
         save(home, "chat-bar")
-        home.isHidden = true
+        close(home)
 
         let window = try show(Host().environment(draft).environment(NativeAccount(vault: Nothing())))
-        defer { window.isHidden = true }
+        defer { close(window) }
         try await Task.sleep(for: .seconds(2))
         save(window, "chat-empty")
 

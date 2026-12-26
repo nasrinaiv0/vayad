@@ -4,8 +4,8 @@ import Observation
 /// The chats with Aries: what was said, what is being worked on and who may answer. `ChatDisk` keeps them on this device.
 ///
 /// A simple invoice, a page or ready-made wording is worked out on this device, with Apple's model for a sentence about an
-/// invoice when the device has it. Text leaves the device in two cases only: to Aries AI after the person allowed that, and
-/// a look described for a design. An answer proposes a next step, and nothing is issued, sent or changed.
+/// invoice when the device has it. Text leaves the device in two cases only, each after the person allowed it: to Aries
+/// AI, and a look described for a design. An answer proposes a next step, and nothing is issued, sent or changed.
 @MainActor @Observable
 final class ChatStore {
     enum Work: Sendable { case reading, thinking, designing }
@@ -17,11 +17,15 @@ final class ChatStore {
     var clients: [String] = []
     /// What someone started to write in a chat, for as long as the app is open.
     var unsent: [Chat.ID: String] = [:]
+    /// What AI painted for the designs in these chats.
+    let pictures = DesignPictures()
     private var opened = Chat()
     private var runs: [Chat.ID: Run] = [:]
     /// The person said "Not now" to the question about AI. It isn't asked again unless they ask for it.
     private var saidLater = false
     private var reopened: Chat.ID?
+    /// A design or a background that waits for the person's yes.
+    private var wish: (chat: Chat.ID, go: @MainActor (ChatReach) -> Void)?
 
     private let reader: (any InvoiceReading)?
     private let patience: Duration
@@ -66,6 +70,8 @@ final class ChatStore {
     /// The person signed out. Their chats leave this device, and nothing is written any more.
     func end() {
         ended = true
+        wish = nil
+        pictures.forget()
         runs = [:]
         unsent = [:]
         if let owner { try? disk?.erase(owner) }
@@ -98,6 +104,7 @@ final class ChatStore {
     }
 
     func delete(_ id: Chat.ID) {
+        if wish?.chat == id { wish = nil }
         runs[id] = nil
         unsent[id] = nil
         history.removeAll { $0.id == id }
@@ -106,6 +113,8 @@ final class ChatStore {
     }
 
     func deleteAll() {
+        wish = nil
+        pictures.forget()
         runs = [:]
         unsent = [:]
         history = []
@@ -127,6 +136,7 @@ final class ChatStore {
         guard !message.isEmpty, work == nil else { return }
         reopened = nil
         let chat = current
+        if wish?.chat == chat.id { wish = nil }
         add(.person(message), to: chat.id, starting: chat)
         respond(in: chat.id, with: reach)
     }
@@ -155,7 +165,8 @@ final class ChatStore {
 
     // MARK: The question about AI
 
-    func allowsAI(_ reach: ChatReach) -> Bool { reach.person.map(consent.allows) ?? false }
+    func allowsAI(_ reach: ChatReach) -> Bool { allows(.answers, reach) }
+    private func allows(_ use: AiConsent.Use, _ reach: ChatReach) -> Bool { reach.person.map { consent.allows($0, use) } ?? false }
 
     /// Aries AI could answer here if the person allowed it.
     private func mayAsk(_ reach: ChatReach) -> Bool {
@@ -190,14 +201,39 @@ final class ChatStore {
         saidLater = true
         reopened = nil
         guard isWaiting, let text = current.asked?.text else { return }
-        add(here(text, AriesRequest.read(text, clients: clients)), to: opened.id)
+        add(here(text, AriesRequest.read(text, clients: clients, usual: reach.currency)), to: opened.id)
+    }
+
+    // MARK: The question about designs
+
+    /// The person's yes is missing for a design or a background in the open chat.
+    var asksAboutDesigns: Bool { wish?.chat == opened.id && work == nil }
+
+    /// Does `go` at once when this account allows designs, and otherwise after the person said yes.
+    func whenDesignsAllowed(_ reach: ChatReach, in id: Chat.ID? = nil, _ go: @escaping @MainActor (ChatReach) -> Void) {
+        if allows(.designs, reach) { return go(reach) }
+        wish = (id ?? opened.id, go)
+    }
+
+    func allowDesigns(with reach: ChatReach) {
+        guard let person = reach.person, let wish else { return }
+        self.wish = nil
+        consent.change(to: true, for: person, .designs)
+        wish.go(reach)
+    }
+
+    /// Not now. It is asked again only when the person asks for another design.
+    func keepDesignsHere() {
+        guard let chat = wish?.chat else { return }
+        wish = nil
+        add(.answer(.init(text: String(localized: "Nothing was sent. You can look at the ready-made designs instead."), card: .page(.templates))), to: chat)
     }
 
     // MARK: Answers
 
     private func respond(in id: Chat.ID, with reach: ChatReach) {
         guard runs[id] == nil, let chat = history.first(where: { $0.id == id }), let text = chat.asked?.text else { return }
-        let request = AriesRequest.read(text, clients: clients)
+        let request = AriesRequest.read(text, clients: clients, usual: reach.currency)
         if chat.mode == .design, reach.draw != nil, !isRealInvoice(request) {
             if case .design(let look) = request, look.count > 2 { return describe(look, in: chat, with: reach) }
             return describe(AriesRequest.refined(chat.look, with: text), in: chat, with: reach)
@@ -209,7 +245,7 @@ final class ChatStore {
         // Apple's model on this device comes first for a sentence about an invoice, because then nothing has to be sent.
         if DeviceAnswer.known(text) == nil, AriesRequest.isBilling(text), let reader, reader.isReady {
             run(.reading, in: id, patience: patience) { try await reader.read(text) } then: { store, found in
-                if let idea = (try? found.get()).flatMap({ InvoiceIdea.grounded($0, in: text) }) {
+                if let idea = (try? found.get()).flatMap({ InvoiceIdea.grounded($0, in: text, usual: reach.currency) }) {
                     store.add(.answer(.init(text: DeviceAnswer.invoiceWords, source: .reader, card: .invoice(idea))), to: id)
                 } else { store.answer(text, request, in: id, with: reach) }
             }
@@ -239,11 +275,12 @@ final class ChatStore {
             let turns = history.first { $0.id == id }?.asked?.turns ?? []
             question = try ChatQuestion(turns, currency: reach.currency, canDesign: reach.draw != nil)
         } catch { return add(.problem(APIError.assistantWords(error), retry: nil), to: id) }
-        let currency = reach.currency
+        let said = history.first { $0.id == id }?.messages.filter(\.isPerson).map(\.text) ?? []
+        let named = InvoiceIdea.namedCurrency(in: said, usual: reach.currency), currency = named.code ?? reach.currency
         run(.thinking, in: id) { try await ask(question) } then: { store, found in
             switch found {
             case .success(let answer):
-                store.add(.answer(.init(text: answer.text, source: .model, card: answer.card.map { ChatCard($0, currency: currency) },
+                store.add(.answer(.init(text: answer.text, source: .model, card: answer.card.map { ChatCard($0, currency: currency, asksCurrency: named.unclear) },
                                         nothingDone: answer.nothing_done)), to: id)
             case .failure(let error):
                 // What this device can answer takes over.
@@ -268,6 +305,10 @@ final class ChatStore {
     }
 
     private func design(_ look: String, in id: Chat.ID, with reach: ChatReach) {
+        whenDesignsAllowed(reach, in: id) { [weak self] in self?.draw(look, in: id, with: $0) }
+    }
+
+    private func draw(_ look: String, in id: Chat.ID, with reach: ChatReach) {
         guard let draw = reach.draw else { return }
         run(.designing, in: id) { try await draw(look) } then: { store, found in
             switch found {

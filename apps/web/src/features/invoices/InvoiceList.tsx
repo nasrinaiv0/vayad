@@ -15,7 +15,6 @@ import {PersonalInvoices} from './PersonalInvoices';
 import {SampleInvoices} from './SampleInvoices';
 import type {KeptInvoices} from './useInvoices';
 import './list.css';
-import './undoNote.css';
 
 /** What the address leaves out: the words in the search field, the row that was open and what was read. Kept while the app is open. */
 export interface InvoiceListPosition {query: string; selectedId: string; kept?: KeptInvoices | undefined}

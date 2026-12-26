@@ -4,6 +4,7 @@ import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, Icon, SearchField} from '../../components/ui/primitives';
 import {RowsSkeleton} from '../../components/ui/Skeletons';
 import {emptyParty, type Party, type SnapshotFields} from '../../lib/snapshotFields';
+import {Address} from '../../components/ui/Address';
 import type {Contact} from '../clients/contacts';
 import {PartyFields} from './PartyFields';
 import {useClientChoices} from './useClientChoices';
@@ -54,7 +55,7 @@ function Choose({owner, sample, search, onSearch, onChoose, onNew}: Pick<ClientS
     if (match) onChoose(match); else onNew(typed);
   }
   return <form className="client-choices" onSubmit={submit}>
-    <SearchField label="Find or add a client" value={search} onChange={onSearch} placeholder="Search or type a new name" autoFocus={typesFirst()}/>
+    <SearchField label="Find or add a client" value={search} onChange={onSearch} placeholder="Search clients" autoFocus={typesFirst()}/>
     <p className="visually-hidden" role="status">{status === 'ready' ? clients.length === 1 ? '1 client found' : `${clients.length} clients found` : ''}</p>
     <ul className="rows" aria-label="Clients">
       {typed && !match && <li className="row-item"><button type="submit" className="row">
@@ -62,7 +63,7 @@ function Choose({owner, sample, search, onSearch, onChoose, onNew}: Pick<ClientS
         <span className="row-main"><strong>Add “{typed}”</strong><small>Use this name on the invoice</small></span></button></li>}
       {clients.map(client => <li key={client.id} className="row-item"><button type="button" className="row" onClick={() => onChoose(client)}>
         <Avatar name={client.name}/>
-        <span className="row-main"><strong>{client.name}</strong>{client.email && <small>{client.email}</small>}</span></button></li>)}
+        <span className="row-main"><strong>{client.name}</strong>{client.email && <small><Address email={client.email}/></small>}</span></button></li>)}
     </ul>
     {status === 'loading' && !clients.length && <RowsSkeleton rows={3}/>}
     {status === 'ready' && !clients.length && !typed && <p className="muted-note">No clients yet. Type a name to add one to this invoice.</p>}

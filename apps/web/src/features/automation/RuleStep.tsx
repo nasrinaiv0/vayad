@@ -9,6 +9,7 @@ import type {PlanCheck} from './forecast';
 import {ANSWERED, labelFor, remainingChecks, runsLabel, type Step} from './ruleModel';
 import {StepChecks} from './StepChecks';
 import {StepMenu, type StepCommand} from './StepMenu';
+import {StepProblem} from './StepProblem';
 import {StepTiming} from './StepTiming';
 import type {Example} from './example';
 
@@ -21,7 +22,7 @@ export interface RuleStepProps {
 function ChannelField({value, check, onChange}: {value: Channel; check: PlanCheck | undefined; onChange: (value: Channel) => void}) {
   const ready = (channel: Channel) => check ? check.channels.some(c => c.channel === channel && c.ready) : channel === 'email';
   return <div className="form-stack">
-    <label className="field">Send with<select value={value} onChange={event => onChange(CHANNELS.find(c => c.value === event.target.value)?.value ?? value)}>
+    <label className="field"><span className="field-label">Send with</span><select value={value} onChange={event => onChange(CHANNELS.find(c => c.value === event.target.value)?.value ?? value)}>
       {CHANNELS.map(c => <option key={c.value} value={c.value}>{c.label}{ready(c.value) ? '' : ' · Not available yet'}</option>)}
     </select></label>
     {!ready(value) && <p className="step-hint"><Icon as={Info} size={17}/>Vayad can’t send with {channelLabel(value)} yet. You can plan and preview this step, but nothing is sent.</p>}
@@ -52,10 +53,10 @@ export function RuleStep({plan, index, editable, problems, check, example, save,
   const notes = problem ? [problem] : changed ? [] : problems;
   return <Dialog open size="md" title={original.name.trim() || 'Untitled step'} onClose={close}>
     <form className="form-stack" onSubmit={event => { event.preventDefault(); apply(save); }}>
-      {!!notes.length && <div className="step-problem" role="alert">{notes.map(note => <p key={note}>{note}</p>)}</div>}
+      {!!notes.length && <StepProblem notes={notes}/>}
       <fieldset className="node-fields" disabled={!editable}>
         <div className="step-name">
-          <label className="field">{message ? 'Reminder name' : 'Step name'}<input required maxLength={80} pattern=".*\S.*" value={step.name} onChange={event => patch({name: event.target.value})}/></label>
+          <label className="field"><span className="field-label">{message ? 'Reminder name' : 'Step name'}</span><input required maxLength={80} pattern=".*\S.*" value={step.name} onChange={event => patch({name: event.target.value})}/></label>
           {editable && <StepMenu name={original.name} first={index === 0} last={index === plan.rule.steps.length - 1}
             onCommand={value => value === 'remove' || !changed ? command(value, plan, own) : apply(next => command(value, next, own))}/>}
         </div>

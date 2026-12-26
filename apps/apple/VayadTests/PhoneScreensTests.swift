@@ -38,14 +38,24 @@ import XCTest
     private func picture(_ name: String, dark: Bool = false, _ view: some View) async throws {
         let window = try show(view)
         if dark { window.overrideUserInterfaceStyle = .dark }
-        defer { window.isHidden = true }
+        defer { close(window) }
         try await Task.sleep(for: .seconds(1))
         save(window, "phone-\(name)")
     }
 
+    /// What was invoiced in the last 30 days, as the service says it.
+    private func figures() async -> HomeFigures {
+        let figures = HomeFigures()
+        let summary = #"{"currencies":[{"currency":"PHP","complete_count":9,"legacy_count":0,"provisional_total":"62400.00"}],"personal_client_count":4}"#
+        await figures.loadTotals(ServiceStub.service { _ in .init(body: summary) }, .init(access_token: "test", expiresAt: Date().addingTimeInterval(300),
+                                                                                         user: .init(id: UUID(), email: nil, factors: nil)))
+        return figures
+    }
+
     func testPhoneScreens() async throws {
+        let figures = await self.figures()
         try await picture("owed", NavigationStack {
-            MainPage("Home") { OwedSection(state: .ready(self.report), retry: {}) }
+            MainPage("Home") { MoneyCard(owed: .ready(self.report), figures: figures, retryOwed: {}, retry: {}) }
         })
         try await picture("client", NavigationStack {
             MainPage("Clients") {
@@ -69,10 +79,11 @@ import XCTest
         defer { work.close() }
         let grant = try XCTUnwrap(work.account.grant), notices = work.account.notices
         await work.account.refreshMessages(try await work.account.service.capabilities(grant))
+        let figures = await self.figures()
         /// Built again for each picture, so the badge follows what has been seen.
         func home() -> some View {
             NavigationStack {
-                MainPage("Home") { OwedSection(state: .ready(self.report), retry: {}) }.toolbar {
+                MainPage("Home") { MoneyCard(owed: .ready(self.report), figures: figures, retryOwed: {}, retry: {}) }.toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
                         NoticesButton(news: notices.news) {}
                         HeaderTool("Settings", icon: .settings) {}

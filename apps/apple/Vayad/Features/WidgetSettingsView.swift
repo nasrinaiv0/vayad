@@ -9,7 +9,7 @@ struct WidgetSettingsView: View {
         SettingsForm {
             Section {
                 OwedCard(snapshot: preview, size: .medium)
-                    .frame(maxWidth: 340).frame(height: 128).padding(16)
+                    .frame(maxWidth: 340).frame(minHeight: 128).fixedSize(horizontal: false, vertical: true).padding(16)
                     .background(Look.surface, in: Look.card)
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear).listRowInsets(EdgeInsets())

@@ -14,16 +14,18 @@ struct PaymentSheet: View {
             SheetForm {
                 Text("\(name) · \(Money.format(string: form.estimate.balance, currency: form.estimate.currency)) left to pay")
                     .vayadFont(.subheadline).foregroundStyle(Look.muted)
-                NamedField(name: "Amount received (\(form.estimate.currency))") {
+                NamedField(name: "Amount received (\(form.estimate.currency))", problem: form.problem == .invalid ? Text("Check the amount and the date.") : nil) {
                     DecimalField("Amount received (\(form.estimate.currency))", value: $form.amount)
                 }
                 .disabled(form.unsettled != nil)
-                DatePicker("Date received", selection: $form.day, in: ...Date(), displayedComponents: .date)
-                    .vayadFont(.body).frame(minHeight: Look.control).disabled(form.unsettled != nil)
+                DateField(name: "Date received", day: $form.day, days: Date.distantPast...Date()).disabled(form.unsettled != nil)
+                Text("For your own records. Vayad doesn’t collect or verify payments.").vayadFont(.footnote).foregroundStyle(Look.muted)
+            }
+            .selectsNumbers()
+            .formFoot {
                 if let problem { Text(problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
                 Button { Task { await send() } } label: { Text(form.busy ? "Saving…" : "Record payment").frame(maxWidth: .infinity) }
                     .buttonStyle(.vayadPrimary).disabled(form.busy)
-                Text("For your own records. Vayad doesn’t collect or verify payments.").vayadFont(.footnote).foregroundStyle(Look.muted)
             }
             .navigationTitle("Record a payment")
             .sheetClose { dismiss() }
@@ -33,15 +35,15 @@ struct PaymentSheet: View {
     }
 
     private var name: String {
-        guard let number = form.estimate.number, !number.isEmpty else { return String(localized: "Estimate") }
+        guard let number = form.estimate.number, !number.isEmpty else { return String(localized: "Invoice") }
         return number
     }
 
     private var problem: LocalizedStringKey? {
         switch form.problem {
-        case nil: nil
-        case .changed: "The balance changed. Close this, check the estimate and try again."
-        case .invalid: "Check the amount and the date."
+        // The amount says this one itself.
+        case nil, .invalid: nil
+        case .changed: "The balance changed. Close this, check the invoice and try again."
         case .unknown: "Could not record this payment. Your entries are still here."
         }
     }

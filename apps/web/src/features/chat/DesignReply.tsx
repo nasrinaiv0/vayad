@@ -6,6 +6,7 @@ import {usePremiumDesigns} from '../../lib/entitlement';
 import {useBackgroundUrl} from '../design/background';
 import {useDesignPreview} from '../design/collection';
 import {PremiumInvoice} from '../design/PremiumInvoice';
+import type {TemplateSpec} from '../design/spec';
 import {useApplyDesign} from '../design/useApplyDesign';
 import {MONTHLY_BACKGROUNDS} from './designRequests';
 import {MenuButton, type MenuItem} from '../../components/ui/MenuButton';
@@ -16,8 +17,10 @@ import type {Pictures} from './usePictures';
 type Applying = {status: 'idle'} | {status: 'saving'} | {status: 'done' | 'refused'; message: string};
 
 /** Three templates made from a description: look at one, add a background, make it the invoice design. */
-export function DesignReply({message, pictures, backgrounds, onChoose, onReport, onUnlock, onSetup}: {
+export function DesignReply({message, pictures, onPaint, backgrounds, onChoose, onReport, onUnlock, onSetup}: {
   message: Extract<Message, {kind: 'designs'}>; pictures: Pictures; backgrounds: boolean;
+  /** Asks for a background, which goes to the AI provider. */
+  onPaint: (design: TemplateSpec, index: number) => void;
   onReport: ((answer: AiAnswer) => void) | null; onChoose: (index: number) => void; onUnlock: () => void; onSetup: () => void;
 }) {
   const {id, set, index, look} = message;
@@ -62,7 +65,7 @@ export function DesignReply({message, pictures, backgrounds, onChoose, onReport,
       {premium
         ? <button type="button" className="button primary" disabled={painting || applying.status === 'saving'} onClick={() => void use()}>{applying.status === 'saving' ? 'Saving…' : 'Use for my invoices'}</button>
         : <button type="button" className="button primary" onClick={onUnlock}><Icon as={LockKeyhole} size={17}/>Unlock with Premium</button>}
-      {premium && backgrounds && <button type="button" className="button secondary" disabled={painting} onClick={() => { setApplying({status: 'idle'}); void pictures.paint(id, index, design, look); }}>
+      {premium && backgrounds && <button type="button" className="button secondary" disabled={painting} onClick={() => { setApplying({status: 'idle'}); onPaint(design, index); }}>
         <Icon as={image ? RefreshCw : ImagePlus} size={18}/>{painting ? 'Painting background…' : image ? 'Try another background' : 'Add a background'}</button>}
       {image && <button type="button" className="icon-button" aria-label="Remove background" onClick={() => { setApplying({status: 'idle'}); pictures.erase(id, index); }}><Icon as={Trash2} size={18}/></button>}
     </div>

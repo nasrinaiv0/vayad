@@ -1,7 +1,7 @@
 {
   "name": "Vayad",
   "short_name": "Vayad",
-  "description": "Create itemised invoice drafts, preview templates and plan payment reminders.",
+  "description": "Make invoices, send them with the app your client uses, plan payment reminders and see who still owes you.",
   "id": "/",
   "start_url": "/#home",
   "scope": "/",

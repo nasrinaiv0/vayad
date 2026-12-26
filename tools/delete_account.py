@@ -7,7 +7,8 @@ For any database that isn't on this computer, add --live. A business with issued
 without the person, only with --keep-business-records.
 
 Needs VAYAD_PRIVACY_DATABASE_URL, for a login that can assume only vayad_privacy_reviewer. It also needs the server's
-VAYAD_APPLE_* settings when Apple's access is stored, and VAYAD_MAIL_CREDENTIAL_* when a Google mailbox is connected.
+VAYAD_APPLE_* settings when Apple's access is stored, and VAYAD_MAIL_CREDENTIAL_* when a Google mailbox or a Telegram bot is
+connected.
 Prints no personal data. After any failure, run the same command again: no step harms when it is repeated.
 """
 import argparse
@@ -23,15 +24,20 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from services.api.apple_deletion import apple_deletion_setup, disconnect_for_request
 from services.api.apple_revocation import AppleRevocationError
+from services.api.channels import Provider, telegram, wire
+from services.api.channels.accounts import Binding
+from services.api.channels.accounts import unseal as open_message_access
 from services.api.google_revocation import withdraw_google
 from services.api.mail import MailCredentialUnavailable, Transport
 from services.api.mail_connections import credential_keys
+from services.api.mail_vault import MailCredentialKeys
 from services.api.mailbox_vault import MailboxBinding, OAuthAccess, unseal
 from services.api.provider_http import ProviderHttpTransport, ProviderTransportError
 from tools.privacy_database import is_on_this_computer, reviewer_database
 
-# Tests replace this. It only ever reaches the addresses in provider_http.py.
+# Tests replace these two. They only ever reach the addresses in provider_http.py and channels/wire.py.
 transport: Transport = ProviderHttpTransport()
+message_wire: wire.Wire = wire.https
 
 RECORDS = {
     "public.invoice_drafts": "Drafts", "public.workspace_clients": "Clients", "public.business_profiles": "Business details",
@@ -41,7 +47,9 @@ RECORDS = {
     "vayad_private.personal_mailbox_sends": "Codes of sent emails", "vayad_private.follow_ups": "Follow-ups",
     "vayad_private.follow_up_settings": "Follow-up settings", "vayad_private.client_designs": "Client designs",
     "vayad_private.deleted_draft_revisions": "Numbers of deleted drafts", "vayad_private.subscription_entitlements": "Plan",
-    "vayad_private.terms_acceptances": "Accepted terms",
+    "vayad_private.terms_acceptances": "Accepted terms", "vayad_private.message_plans": "Planned reminders",
+    "vayad_private.message_accounts": "Connected message accounts", "vayad_private.message_agreements": "Clients' answers about automatic reminders",
+    "vayad_private.message_approvals": "Automatic reminders turned on", "vayad_private.message_sends": "Automatic reminders sent",
 }
 STOPS = {
     "not_in_review": "The request is not in review ({}). Start the review in the console first.",
@@ -60,6 +68,10 @@ BY_THE_PERSON = {
     "gmail": "Google: they remove Vayad at myaccount.google.com/connections.",
     "outlook": "Microsoft: they remove Vayad at account.live.com/consent/Manage.",
     "password": "They delete the app password they made for Vayad, at Yahoo, iCloud or their own mail service.",
+    "telegram": "Telegram: they delete the bot in BotFather, or change its token there.",
+    "whatsapp": "WhatsApp: they remove Vayad's address and the access token in their app at Meta.",
+    "line": "LINE: they remove Vayad's address and renew the access token in the LINE Developers Console.",
+    "twilio": "Twilio: they remove Vayad's address from their number and change the auth token.",
 }
 
 
@@ -95,6 +107,15 @@ class Mailbox(BaseModel):
     held_elsewhere: bool
 
 
+class MessageAccount(BaseModel):
+    model_config = ConfigDict(hide_input_in_errors=True)
+    id: UUID
+    owner: UUID = Field(repr=False)
+    provider: Provider
+    credential: bytes = Field(repr=False)
+    held_elsewhere: bool
+
+
 Database = psycopg.Connection[tuple[object, ...]]
 
 
@@ -109,19 +130,25 @@ def read_mailboxes(db: Database, request: UUID) -> list[Mailbox]:
     return [Mailbox.model_validate(dict(zip(Mailbox.model_fields, row, strict=True))) for row in rows]
 
 
+def read_message_accounts(db: Database, request: UUID) -> list[MessageAccount]:
+    rows = db.execute("select id, owner_id, provider, credential, held_elsewhere from vayad_private.deletion_message_accounts(%s)", (request,)).fetchall()
+    return [MessageAccount.model_validate(dict(zip(MessageAccount.model_fields, row, strict=True))) for row in rows]
+
+
 def reasons(report: Report, *, keep_business: bool) -> list[str]:
     return [STOPS.get(name, name + ": {}").format(value) for name, value in report.stops.items()
             if not (keep_business and name == "business_has_invoices")]
 
 
-def describe(report: Report, mailboxes: Sequence[Mailbox]) -> list[str]:
+def describe(report: Report, mailboxes: Sequence[Mailbox], accounts: Sequence[MessageAccount]) -> list[str]:
     counts = {RECORDS.get(name, name): count for name, count in report.removes.items()}
     counts["Clients"] = counts.get("Clients", 0) - report.shared_clients
     counts |= {"AI usage records": report.usage_records, "Businesses with no other member and no invoices": report.own_businesses}
     lines = ["", "Deleted with the account, and everything inside it:"]
     lines += [f"  {name}: {count}" for name, count in counts.items() if count > 0]
     google = sum(box.provider == "gmail" and not box.held_elsewhere for box in mailboxes)
-    first = [*(["Apple is disconnected."] if report.apple_grant else []), *([f"Access to {google} Google mailbox is withdrawn at Google."] if google else [])]
+    first = [*(["Apple is disconnected."] if report.apple_grant else []), *([f"Access to {google} Google mailbox is withdrawn at Google."] if google else []),
+             *(["Telegram stops passing on what clients write to the bot."] if bots(accounts) else [])]
     if first:
         lines += ["", "Before that:", *(f"  {line}" for line in first)]
     return lines + ["", "Stays, without a link to the person:", *(f"  {line}" for line in kept(report))]
@@ -142,12 +169,26 @@ def kept(report: Report) -> list[str]:
     return lines
 
 
-def by_the_person(report: Report, mailboxes: Sequence[Mailbox], unopened: bool) -> list[str]:
+def by_the_person(report: Report, mailboxes: Sequence[Mailbox], unopened: bool, accounts: Sequence[MessageAccount], bot_left: bool) -> list[str]:
     providers = {box.provider for box in mailboxes}
     needed = {"apple": report.apple and not report.apple_grant,
               "gmail": unopened or any(box.provider == "gmail" and box.held_elsewhere for box in mailboxes),
-              "outlook": "outlook" in providers, "password": bool(providers - {"gmail", "outlook"})}
+              "outlook": "outlook" in providers, "password": bool(providers - {"gmail", "outlook"}), "telegram": bot_left}
+    # Semaphore calls nobody, and its key is deleted with the account.
+    needed |= {account.provider: True for account in accounts if account.provider in ("whatsapp", "line", "twilio")}
     return [BY_THE_PERSON[name] for name, wanted in needed.items() if wanted]
+
+
+def bots(accounts: Sequence[MessageAccount]) -> list[MessageAccount]:
+    """The Telegram bots that only this account uses. Telegram is the one service that Vayad itself told where to pass on replies."""
+    return [account for account in accounts if account.provider == "telegram" and not account.held_elsewhere]
+
+
+def saved_keys(what: str) -> MailCredentialKeys:
+    keys = credential_keys()
+    if keys is None:
+        raise Stopped(f"{what} is connected. Set VAYAD_MAIL_CREDENTIAL_KEYS and VAYAD_MAIL_CREDENTIAL_ACTIVE_KEY, then run this again.")
+    return keys
 
 
 def disconnect_apple(db: Database, request: UUID) -> None:
@@ -165,12 +206,9 @@ def disconnect_apple(db: Database, request: UUID) -> None:
 def withdraw_mailboxes(mailboxes: Sequence[Mailbox]) -> bool:
     """Withdraw at Google. True when an access couldn't be opened, so that the person has to remove Vayad themselves."""
     google = [box for box in mailboxes if box.provider == "gmail" and not box.held_elsewhere]
-    keys = credential_keys()
-    if google and keys is None:
-        raise Stopped("A Google mailbox is connected. Set VAYAD_MAIL_CREDENTIAL_KEYS and VAYAD_MAIL_CREDENTIAL_ACTIVE_KEY, then run this again.")
     unopened = False
     for box in google:
-        assert keys is not None
+        keys = saved_keys("A Google mailbox")
         try:
             access = unseal(keys, MailboxBinding(box.owner, box.id, "gmail", box.address), box.credential)
         except MailCredentialUnavailable:
@@ -183,6 +221,29 @@ def withdraw_mailboxes(mailboxes: Sequence[Mailbox]) -> bool:
         else:
             print("Access to a Google mailbox is withdrawn.")
     return unopened
+
+
+def leave_telegram(accounts: Sequence[MessageAccount]) -> bool:
+    """Ask Telegram to pass on nothing more. True when it can't be done from here, so that the person has to do it."""
+    left_over = False
+    for bot in bots(accounts):
+        keys = saved_keys("A Telegram bot")
+        try:
+            access = open_message_access(keys, Binding(bot.owner, bot.id, bot.provider), bot.credential)
+        except MailCredentialUnavailable:
+            left_over = True
+            continue
+        if not isinstance(access, telegram.TelegramAccess):
+            left_over = True
+            continue
+        answer = telegram.leave(message_wire, access)
+        if isinstance(answer, wire.Sent):
+            raise Stopped("Telegram didn't confirm. Nothing was deleted. Run this again in a few minutes.")
+        if answer.status == 200:
+            print("Telegram passes on nothing more.")
+        else:
+            left_over = True
+    return left_over
 
 
 def erase(db: Database, request: UUID, *, keep_business: bool) -> None:
@@ -219,8 +280,8 @@ def carry_out(db: Database, request: UUID, *, live: bool, act: bool, keep_busine
             print("The account is already gone. --carry-out marks the request as completed.")
         return 0
 
-    mailboxes = read_mailboxes(db, request)
-    print("\n".join(describe(report, mailboxes)))
+    mailboxes, accounts = read_mailboxes(db, request), read_message_accounts(db, request)
+    print("\n".join(describe(report, mailboxes, accounts)))
     stops = reasons(report, keep_business=keep_business)
     if stops:
         print("\n".join(["", "Not possible yet:", *(f"  {line}" for line in stops)]), file=sys.stderr)
@@ -234,11 +295,11 @@ def carry_out(db: Database, request: UUID, *, live: bool, act: bool, keep_busine
 
     if report.apple_grant:
         disconnect_apple(db, request)
-    unopened = withdraw_mailboxes(mailboxes)
+    unopened, bot_left = withdraw_mailboxes(mailboxes), leave_telegram(accounts)
     erase(db, request, keep_business=keep_business)
     print("The account is deleted. The request is completed.")
     print("\n".join(["", "Write to the person from the console, then mark it there. Tell them what is left for them:",
-                     *(f"  {line}" for line in by_the_person(report, mailboxes, unopened) or ["Nothing."])]))
+                     *(f"  {line}" for line in by_the_person(report, mailboxes, unopened, accounts, bot_left) or ["Nothing."])]))
     return 0
 
 

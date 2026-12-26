@@ -5,13 +5,17 @@ import SwiftUI
 struct ReadyNotices: View {
     let plans: [MessagePlan]
     let desk: MessageDesk
+    /// False on a client's own page, where every row is about them.
+    var named = true
     let tell: (WorkNotice) -> Void
     @Environment(NativeAccount.self) private var account
     @State private var outgoing: OutgoingReminder?
     @State private var shown: Shown?
-    @State private var checking: UUID?
 
-    private struct Shown: Identifiable { let id: UUID }
+    private struct Shown: Identifiable {
+        let id: UUID
+        let edits: Bool
+    }
 
     var body: some View {
         NoticeGroup(title: "Ready to send") {
@@ -20,37 +24,17 @@ struct ReadyNotices: View {
             }
         }
         .sendsReminders($outgoing, desk: desk, tell: tell)
-        .sheet(item: $shown) { MessagePlanSheet(id: $0.id, desk: desk).modifier(AppLockPrivacyCover()) }
+        .sheet(item: $shown) { MessagePlanSheet(id: $0.id, desk: desk, edits: $0.edits, tell: tell).modifier(AppLockPrivacyCover()) }
     }
 
     private func row(_ plan: MessagePlan, _ step: MessagePlan.Step) -> some View {
-        ReadyLine(plan: plan, step: step, opens: plan.way(step, in: step.channel, from: desk.sender).opens,
-                  isBusy: desk.isBusy || checking != nil) { wish in
+        ReadyLine(plan: plan, step: step, client: named ? plan.client : nil, way: plan.way(step, in: step.channel, from: desk.sender), isBusy: desk.isBusy, tell: tell) { wish in
             switch wish {
-            case .otherApp: shown = Shown(id: plan.id)
-            case .send: send(plan, step)
+            case .edit: shown = Shown(id: plan.id, edits: true)
+            case .otherApp: shown = Shown(id: plan.id, edits: false)
+            case .send: outgoing = OutgoingReminder(plan: plan, step: step, app: step.channel)
             case .sent: settle(plan, step, sent: true)
             case .skip: settle(plan, step, sent: false)
-            }
-        }
-    }
-
-    private func send(_ plan: MessagePlan, _ step: MessagePlan.Step) {
-        guard let grant = account.grant, checking == nil else { return }
-        checking = plan.id
-        Task {
-            defer { checking = nil }
-            guard let now = try? await account.service.messagePlans(grant) else {
-                return tell(WorkNotice("Vayad couldn’t check this reminder. Check your connection.", isProblem: true))
-            }
-            switch ReadyCheck(plan, among: now) {
-            case .due(let same): outgoing = OutgoingReminder(plan: same, step: step, app: step.channel)
-            case .changed:
-                await desk.load(account.service, grant)
-                tell(WorkNotice("This reminder just changed. Look at it again before you send it.", isProblem: true))
-            case .notNeeded:
-                await desk.load(account.service, grant)
-                tell(WorkNotice("This reminder isn’t needed anymore."))
             }
         }
     }
@@ -61,39 +45,67 @@ struct ReadyNotices: View {
             if let problem = await desk.settle(step, of: plan, in: step.channel, sent: sent, account.service, grant) {
                 return tell(WorkNotice(verbatim: problem, isProblem: true))
             }
-            tell(sent ? WorkNotice("Marked as sent") : WorkNotice("Skipped"))
+            tell(sent ? WorkNotice(verbatim: plan.said(after: step)) : WorkNotice("Skipped"))
         }
     }
 }
 
-/// Who gets it, what it is about, and the button that opens the app.
+/// Who gets it, what it is about, and the button that opens the app. On a phone the button has its own line, so the
+/// name keeps the room.
 private struct ReadyLine: View {
-    enum Wish { case otherApp, send, sent, skip }
+    enum Wish { case edit, otherApp, send, sent, skip }
     let plan: MessagePlan
     let step: MessagePlan.Step
-    /// False when the app isn't on this device or the client has no address for it. The reminder itself says why.
-    let opens: Bool
+    /// Nil when the row is named after the invoice.
+    let client: ClientCard?
+    /// Doesn't open when the app isn't on this device or the client has no address for it. The reminder itself says why.
+    let way: SendWay
     let isBusy: Bool
+    let tell: (WorkNotice) -> Void
     let act: (Wish) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Beside {
-            let row = VayadRow(verbatim: plan.name, detail: detail, icon: step.channel.icon)
-            if let client = plan.client {
-                NavigationLink { ClientProfileView(id: client.id, name: client.name) } label: { row }.buttonStyle(.plain)
-            } else { row }
-        } trailing: {
-            HStack(spacing: 0) {
-                Button(opens ? "Send" : "Choose another app") { act(opens ? .send : .otherApp) }
-                    .buttonStyle(.vayadQuiet).disabled(isBusy)
-                    .accessibilityLabel(opens ? Text("Send to \(plan.name) in \(step.channel.label)") : Text("Choose another app for \(plan.name)"))
-                more
+        ViewThatFits(in: .horizontal) {
+            if !typeSize.isAccessibilitySize {
+                HStack(spacing: Look.gap) {
+                    person.frame(minWidth: 280, idealWidth: 280, maxWidth: .infinity)
+                    button.fixedSize()
+                    more
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 0) {
+                    person
+                    more
+                }
+                // Under the words, not under the icon.
+                button.padding(.leading, typeSize.isAccessibilitySize ? 0 : 52).padding(.bottom, 4)
             }
         }
     }
 
+    @ViewBuilder private var person: some View {
+        let row = VayadRow(verbatim: title, detail: detail, icon: step.channel.icon)
+        if let client {
+            NavigationLink { ClientProfileView(id: client.id, name: client.name, tell: tell) } label: { row }.buttonStyle(.plain)
+        } else { row }
+    }
+
+    private var button: some View {
+        Button { act(way.opens ? .send : .otherApp) } label: { Text(verbatim: words) }
+            .buttonStyle(.vayadQuiet).disabled(isBusy)
+            .accessibilityLabel(Text(verbatim: "\(words), \(title)"))
+    }
+
+    /// People know what a tap does before they tap.
+    private var words: String {
+        way.opens ? step.channel.button(paste: way.pastes) : String(localized: "Choose another app")
+    }
+
     private var more: some View {
         Menu {
+            Button { act(.edit) } label: { Label("Edit the message", systemSized: .pencil) }
             Button { act(.otherApp) } label: { Label("Choose another app", systemSized: .share) }
             Button { act(.sent) } label: { Label("Mark as sent", systemSized: .check) }
             Button { act(.skip) } label: { Label("Skip this one", systemSized: .forward) }
@@ -101,12 +113,14 @@ private struct ReadyLine: View {
             VayadIcon(.more, size: 20).foregroundStyle(Look.muted).frame(minWidth: Look.control, minHeight: Look.control).contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(.plain).disabled(isBusy)
-        .accessibilityLabel(Text("More for \(plan.name)"))
+        .accessibilityLabel(Text("More for \(title)"))
     }
+
+    private var title: String { client?.name ?? plan.label }
 
     private var detail: String {
         let amount = Money.format(string: plan.balance, currency: plan.currency), day = Dates.short(plan.due_date)
         let due = plan.due_date < Dates.today() ? String(localized: "\(amount) · was due \(day)") : String(localized: "\(amount) · due \(day)")
-        return plan.client == nil ? due : [plan.label, due].joined(separator: " · ")
+        return client == nil ? due : [plan.label, due].joined(separator: " · ")
     }
 }

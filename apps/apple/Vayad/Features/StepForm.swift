@@ -1,56 +1,61 @@
 import SwiftUI
 
-/// Everything one step holds: its name, its day, what it checks and what it sends with. A change waits for "Save changes".
+/// One reminder of the plan: its day, its app and what it says. A change waits for "Save changes".
 struct StepForm: View {
     let studio: PlanStudio
     let plan: PlanDraft
     let index: Int
-    let currency: String
-    let example: MessageExample
-    @State private var step: AutomationRule.Step
+    @State private var day: Int
     /// Nil while the number of days isn't one the service accepts.
-    @State private var days: Int?
+    @State private var count: Int?
+    @State private var app: AutomationRule.Channel
+    /// Nil until the person writes something. Until then the words follow the day.
+    @State private var written: String?
+    @State private var everywhere = false
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
 
-    init(studio: PlanStudio, plan: PlanDraft, index: Int, currency: String, example: MessageExample) {
+    init(studio: PlanStudio, plan: PlanDraft, index: Int) {
         self.studio = studio
         self.plan = plan
         self.index = index
-        self.currency = currency
-        self.example = example
-        let step = plan.rule.steps[index]
-        _step = State(initialValue: step)
-        _days = State(initialValue: abs(step.schedule.offset_days))
+        let reminder = plan.reminders[index]
+        _day = State(initialValue: reminder.day)
+        _count = State(initialValue: abs(reminder.day))
+        _app = State(initialValue: reminder.app)
+        _written = State(initialValue: plan.words?[reminder.id])
     }
 
-    private var original: AutomationRule.Step { plan.rule.steps[index] }
-    private var changed: Bool { step != original }
-    private var name: String { step.name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var ready: Bool { !name.isEmpty && days != nil }
+    private var words: String { written ?? ReminderWords.usual(on: day) }
+    private var others: Bool { plan.reminders.enumerated().contains { $0.offset != index && $0.element.app != app } }
 
     var body: some View {
         SheetForm {
-            notes
-            nameField
-            StepTiming(schedule: $step.schedule, days: $days, zone: plan.rule.timezone)
-            if original.isQuietCheck, let day = original.profile_checkpoint {
-                StepHint(words: String(localized: "This check sends nothing. It fills the day \(day) part of the client’s page."))
+            StepTiming(day: $day, count: $count)
+            VStack(alignment: .leading, spacing: 8) {
+                ChoiceField(name: "App", choices: AutomationRule.Channel.allCases, current: app, label: \.label) { app = $0 }
+                if others { Toggle("Use this app for every message", isOn: $everywhere).tint(.green).vayadFont(.subheadline).frame(minHeight: Look.control) }
             }
-            checks
-            if step.sendsMessage { message }
-            if PlanShape(plan).due.index == index, !changed, studio.scenario != .unpaid { test }
-            PlanSave(ready: ready, save: save)
+            NamedField(name: "Message", note: Text("Vayad starts with the client’s name, and adds the amount, the due date and how to pay.")) {
+                TextField("Message", text: text, prompt: Text(verbatim: ""), axis: .vertical).lineLimit(4...12).padding(.vertical, 12)
+            }
         }
-        .navigationTitle(Text(verbatim: original.name))
+        .selectsNumbers()
+        .formFoot {
+            if let problem { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
+            Button(action: save) { Text("Save changes").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary).disabled(count == nil)
+        }
+        .navigationTitle(Text(verbatim: plan.rule.steps[index].schedule.full))
         .toolbar {
             ToolbarItem(placement: Self.menuPlace) {
                 Menu {
                     StepCommands(first: index == 0, last: index == plan.rule.steps.count - 1, run: run)
-                } label: { Label("Change this step", systemSized: .more).labelStyle(.iconOnly) }
+                } label: { Label("Change this reminder", systemSized: .more).labelStyle(.iconOnly) }
             }
         }
-        .onChange(of: step) { problem = nil }
+        .onChange(of: day) { problem = nil }
+        .onChange(of: written) { problem = nil }
+        .onChange(of: app) { problem = nil }
     }
 
     /// Close stands at the end of the bar, so the menu gets the other side.
@@ -58,136 +63,47 @@ struct StepForm: View {
         #if os(iOS)
         .topBarLeading
         #else
-        .primaryAction
+        .automatic
         #endif
     }
 
-    // MARK: Parts
-
-    @ViewBuilder private var notes: some View {
-        let words = problem.map { [$0] } ?? (changed ? [] : studio.problems[index] ?? [])
-        if !words.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(words, id: \.self) { Text(verbatim: $0).vayadFont(.subheadline, .medium) }
-            }
-            .foregroundStyle(Look.late).frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14).background(Look.lateFill, in: RoundedRectangle(cornerRadius: Look.innerRadius, style: .continuous))
-        }
+    private var text: Binding<String> {
+        Binding(get: { words }, set: { written = String(String.UnicodeScalarView($0.unicodeScalars.prefix(PlanDraft.longestWords))) })
     }
 
-    private var nameField: some View {
-        let title: LocalizedStringKey = step.sendsMessage ? "Reminder name" : "Step name"
-        return NamedField(name: title, problem: name.isEmpty ? Text("Give this step a name.") : nil) {
-            TextField(title, text: Binding(get: { step.name }, set: { step.name = String($0.prefix(80)) }))
-        }
-    }
-
-    private var checks: some View {
-        let answer = plan.answer
-        let own = step.ownClauses(answer), hidden = step.clauses.count - own.count
-        return StepChecks(
-            clauses: Binding(get: { own }, set: { step.clauses = Array(step.clauses.prefix(hidden)) + $0 }),
-            otherwise: $step.otherwise, room: room, large: Money.format(minor: PlanCheck.largeBalance, currency: currency, cents: false),
-            answered: hidden > 0 ? answer : nil)
-    }
-
-    /// Checks the whole plan can still take, with this step as it is now.
-    private var room: Int {
-        var next = plan
-        next.rule.steps[index] = step
-        return next.room
-    }
-
-    @ViewBuilder private var message: some View {
-        let ready = { (channel: AutomationRule.Channel) in studio.forecast?.isReady(channel) ?? (channel == .email) }
-        ChoiceField(name: "Send with", choices: AutomationRule.Channel.allCases, current: step.channel,
-                    label: { ready($0) ? $0.label : String(localized: "\($0.label) · Not available yet") }) { step.channel = $0 }
-        if !ready(step.channel) {
-            StepHint(words: String(localized: "Vayad can’t send with \(step.channel.label) yet. You can plan and preview this step, but nothing is sent."))
-        }
-        MessageWords(action: step.mainAction(plan.answer), messages: studio.forecast?.messages ?? [], example: example)
-    }
-
-    private var test: some View {
-        Button {
-            studio.scenario = .unpaid
-            dismiss()
-        } label: { Text("Test unpaid path").frame(maxWidth: .infinity) }
-        .buttonStyle(.vayadQuiet)
-    }
-
-    // MARK: Changes
-
-    private var outcome: PlanDraft.Outcome {
-        var next = step
-        next.name = name
-        return plan.saving(next, at: index)
+    private func run(_ command: PlanStudio.Command) {
+        studio.run(command, on: plan.keys[index])
+        dismiss()
     }
 
     private func save() {
-        guard ready else { return }
-        if case .failure(let refused) = outcome { problem = refused.words } else {
-            if changed { studio.apply(outcome) }
-            dismiss()
-        }
-    }
-
-    /// Moving or copying takes along what was typed. Removing doesn't need it.
-    private func run(_ command: PlanStudio.Command) {
-        let key = plan.keys[index]
-        guard changed, command != .remove else {
-            dismiss()
-            return studio.run(command, on: key)
-        }
-        guard ready else { return }
-        switch outcome {
-        case .failure(let refused): problem = refused.words
+        let own = ReminderWords.sent(words, most: PlanDraft.longestWords)
+        if own.isEmpty { return problem = String(localized: "Write something in the message.") }
+        switch plan.changing(index, day: day, app: app, words: own, everywhere: others && everywhere) {
+        case .failure(let found): problem = found.words
         case .success(let change):
+            studio.apply(.success(change))
             dismiss()
-            studio.run(command, on: key, of: change.plan)
         }
     }
 }
 
-/// A quiet sentence that explains something, with the icon for information.
-struct StepHint: View {
-    let words: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            VayadIcon(.info, size: 18)
-            Text(verbatim: words).vayadFont(.footnote).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .foregroundStyle(Look.muted).accessibilityElement(children: .combine)
-    }
-}
-
-/// When a step runs, read as one sentence: 7 days, after, the due date, at 09:00.
+/// When a reminder comes, read as one sentence: 7 days, after the due date.
 struct StepTiming: View {
-    @Binding var schedule: AutomationRule.Schedule
-    @Binding var days: Int?
-    let zone: String
+    @Binding var day: Int
+    @Binding var count: Int?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private enum Side: CaseIterable, Hashable { case before, on, after }
-    private var side: Side { schedule.offset_days < 0 ? .before : schedule.offset_days > 0 ? .after : .on }
+    private var side: Side { day < 0 ? .before : day > 0 ? .after : .on }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            pair {
-                CountField(name: "Days", range: 0...(side == .before ? 60 : 120), value: $days)
-                ChoiceField(name: "Before or after", choices: Side.allCases, current: side, label: words) { move(max(1, abs(schedule.offset_days)), $0) }
-            }
-            ChoiceField(name: "Which date", choices: AutomationRule.Schedule.Anchor.allCases, current: schedule.anchor, label: \.label) { schedule.anchor = $0 }
-            ClockField(name: "Local time", clock: $schedule.local_time)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: [schedule.full, schedule.local_time, zone].joined(separator: " · "))
-                Text("Full payment stops reminders.")
-            }
-            .vayadFont(.footnote).foregroundStyle(Look.muted)
+        pair {
+            CountField(name: "Days", range: 0...(side == .before ? 60 : 120), value: $count)
+            ChoiceField(name: "Before or after", choices: Side.allCases, current: side, label: words) { move(max(1, abs(day)), $0) }
         }
-        .onChange(of: days) { if let days, days != abs(schedule.offset_days) { move(days, side == .on ? .after : side) } }
-        .accessibilityElement(children: .contain).accessibilityLabel("When it runs")
+        .onChange(of: count) { if let count, count != abs(day) { move(count, side == .on ? .after : side) } }
+        .accessibilityElement(children: .contain).accessibilityLabel("Day of the reminder")
     }
 
     @ViewBuilder private func pair(@ViewBuilder _ fields: () -> some View) -> some View {
@@ -196,28 +112,18 @@ struct StepTiming: View {
 
     private func words(_ side: Side) -> String {
         switch side {
-        case .before: String(localized: "Before")
-        case .on: String(localized: "On the day")
-        case .after: String(localized: "After")
+        case .before: String(localized: "Before the due date")
+        case .on: String(localized: "On the due date")
+        case .after: String(localized: "After the due date")
         }
     }
 
-    private func move(_ count: Int, _ side: Side) {
+    private func move(_ days: Int, _ side: Side) {
         switch side {
-        case .before: schedule.offset_days = -min(60, count)
-        case .on: schedule.offset_days = 0
-        case .after: schedule.offset_days = min(120, count)
+        case .before: day = -min(60, days)
+        case .on: day = 0
+        case .after: day = min(120, days)
         }
-        days = abs(schedule.offset_days)
-    }
-}
-
-private extension AutomationRule.Schedule.Anchor {
-    var label: String {
-        switch self {
-        case .due_date: String(localized: "Due date")
-        case .issue_date: String(localized: "Issue date")
-        case .approval: String(localized: "Approval")
-        }
+        count = abs(day)
     }
 }

@@ -69,10 +69,9 @@ private struct AccountBusiness: View {
                 LookGroup(form: form)
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            if form.hasChanges || answer != nil {
-                SaveBar(title: "Save details", isSaving: form.isSaving, isReady: form.hasChanges, answer: answer) { save() }
-            }
+        .selectsNumbers()
+        .formFoot(on: Look.canvas, isShown: form.hasChanges || answer != nil) {
+            SaveBar(title: "Save details", isSaving: form.isSaving, isReady: form.hasChanges, answer: answer) { save() }
         }
         .innerPage("Business details", backTo: String(localized: "Settings"), action: form.hasChanges ? { leaving = true } : nil)
         .modifier(UnsavedQuestion(isPresented: $leaving, save: { save(thenLeave: true) }, leave: { dismiss() }))
@@ -170,21 +169,22 @@ struct ReachGroup: View {
     }
 
     @ViewBuilder private var more: some View {
-        SettingsField("Website", text: $form.profile[.website], prompt: "https://", kind: .website)
+        SettingsField("Website", text: $form.profile[.website], prompt: "https://example.com", kind: .website)
         SettingsField("Tax number (TIN)", text: $form.profile[.taxId], kind: .digits)
-        SettingsField("Tagline", text: $form.profile[.tagline], prompt: "Strategy · Operations · Growth")
+        SettingsField("Tagline", text: $form.profile[.tagline], prompt: "Design and websites")
     }
 }
 
 struct PayGroup: View {
     @Bindable var form: BusinessForm
+    var isInSetup = false
 
     var body: some View {
         SettingsGroup("Bank details", note: "Printed while you have no payment methods.") {
             SettingsField("Bank", text: $form.profile[.bankName])
             SettingsField("Account name", text: $form.profile[.accountName])
             SettingsField("Account number", text: $form.profile[.accountNumber], kind: .digits)
-            NavigationLink { PaymentMethodsScreen() } label: {
+            NavigationLink { if isInSetup { SetupPaymentMethods(form: form) } else { PaymentMethodsScreen() } } label: {
                 VayadRow("Payment methods", detail: "Up to three, with QR codes", icon: .qrCode)
             }
         }

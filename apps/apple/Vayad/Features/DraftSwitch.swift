@@ -1,23 +1,5 @@
 import SwiftUI
 
-/// Another draft for the editor.
-enum DraftStart: Hashable {
-    case blank
-    case client(DraftClient)
-    case saved(UUID)
-    case prices(SavedDraft)
-    case copy(UUID)
-    /// The open draft once more, as a new one.
-    case copyOpen
-
-    var opensSaved: Bool {
-        switch self {
-        case .saved, .prices: true
-        case .blank, .client, .copy, .copyOpen: false
-        }
-    }
-}
-
 extension View {
     /// Puts the draft in `request` into the editor and calls `onOpen`. An open draft is saved in the account first.
     /// When that can't be done, the person is asked, so nothing gets lost by accident.
@@ -45,17 +27,17 @@ private struct DraftSwitch: ViewModifier {
                 request = nil
                 Task { await prepare(next) }
             }
-            .alert(question?.opensSaved == true ? "Open this saved draft?" : "Start a new invoice?", isPresented: asking, presenting: question) { next in
-                Button("Keep current draft", role: .cancel) {}
-                Button(next.opensSaved ? "Open saved draft" : "Start new invoice", role: .destructive) { Task { await start(next) } }
+            .alert(question?.opensSaved == true ? "Open this saved invoice?" : "Start a new invoice?", isPresented: asking, presenting: question) { next in
+                Button("Keep this invoice", role: .cancel) {}
+                Button(next.opensSaved ? "Open invoice" : "Start new invoice", role: .destructive) { Task { await start(next) } }
             } message: { _ in
                 if account.premium {
-                    Text("This replaces the current editor contents. Your saved workspace drafts stay available.")
+                    Text("This replaces the invoice you are writing. Your saved invoices stay in the list.")
                 } else {
-                    Text("This replaces the current draft on this device. Download a PDF first to keep a copy.")
+                    Text("This replaces the invoice on this device. Download the PDF first to keep a copy.")
                 }
             }
-            .alert("Draft not opened", isPresented: failed) { Button("Close", role: .cancel) {} } message: { Text(problem) }
+            .alert("The invoice didn’t open", isPresented: failed) { Button("Close", role: .cancel) {} } message: { Text(problem) }
     }
 
     private var asking: Binding<Bool> { Binding(get: { question != nil }, set: { if !$0 { question = nil } }) }
@@ -64,7 +46,7 @@ private struct DraftSwitch: ViewModifier {
     private var progress: some View {
         HStack(spacing: 10) {
             ProgressView()
-            Text("Opening draft…").vayadFont(.callout, .medium)
+            Text("Opening your invoice…").vayadFont(.callout, .medium)
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
         .vayadGlass()
@@ -73,22 +55,14 @@ private struct DraftSwitch: ViewModifier {
     }
 
     private func prepare(_ next: DraftStart) async {
-        if !draft.isSafeToReplace { await draft.autosave() }
-        if draft.isSafeToReplace || next == .copyOpen { await start(next) } else { question = next }
+        if await draft.makesRoom() { await start(next) } else { question = next }
     }
 
     private func start(_ next: DraftStart) async {
         working = true
         defer { working = false }
         do {
-            switch next {
-            case .blank: draft.startBlank()
-            case .client(let client): draft.fill(client: client.name, email: client.email, design: client.design)
-            case .saved(let id): try await draft.open(id)
-            case .prices(let saved): draft.openPrices(saved)
-            case .copy(let id): try await draft.duplicate(id)
-            case .copyOpen: draft.duplicate()
-            }
+            try await draft.start(next)
             onOpen()
         } catch is CancellationError {
         } catch { problem = APIError.draftWords(error) }

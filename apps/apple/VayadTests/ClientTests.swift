@@ -12,7 +12,7 @@ final class ClientTests: XCTestCase {
         {"id":"\(client)","name":"River Lane Studio","email":"","design":\(design),"estimate_count":1,
          "money":[{"currency":"PHP","collected":"500.00","due":"0.00","overdue":"0.00"}],
          "estimates":[{"id":"\(client)","number":null,"issue_date":"2026-12-01","due_date":"2026-12-20","currency":"PHP","total":"500.00","balance":"0.00","state":"paid"}],
-         "activity":[{"kind":"payment","at":"2026-12-24T08:00:00Z","label":"Estimate","currency":"PHP","amount":"500.00","paid_on":"2026-12-23","payment_id":"\(client)"}]}
+         "activity":[{"kind":"payment","at":"2026-12-24T08:00:00Z","label":"Invoice","currency":"PHP","amount":"500.00","paid_on":"2026-12-23","payment_id":"\(client)"}]}
         """
     }
 
@@ -29,6 +29,21 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(value("workspace_id"), "is.null")
         XCTAssertEqual(value("offset"), "50")
         XCTAssertEqual(query.count, 7)
+    }
+
+    /// The web app says the same in its list.
+    func testARowSaysHowToReachTheClient() async throws {
+        let rows = """
+        [{"id":"\(UUID())","name":"Dirk","email":"dirk@example.com","phone":"+639170000001"},
+         {"id":"\(UUID())","name":"Haven Interiors","email":"","phone":"+639170000001"},
+         {"id":"\(UUID())","name":"Riverside Books","email":"","phone":""}]
+        """
+        let found = try await ServiceStub.service { _ in .init(body: rows) }.contacts(grant: grant)
+        XCTAssertEqual(found.contacts.map(\.reach), ["dirk@example.com", "+63 917 000 0001", nil])
+        XCTAssertEqual(ServiceStub.requests.last?.request.url?.query?.contains("select=id,name,email,phone&"), true)
+        let card = ClientCard(name: "Dirk", phone: "+639170000001")
+        XCTAssertEqual(Contact(card).reach, "+63 917 000 0001")
+        XCTAssertEqual(Contact(card).id, card.id)
     }
 
     func testAChangeCountsOnlyWhenTheDatabaseReturnsTheRow() async throws {

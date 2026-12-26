@@ -65,6 +65,25 @@ test('the form checks the number and reads usernames from pasted links', async (
     telegram: 'amihan_example', channel: 'telegram', opted_out: true}]);
 });
 
+for (const [width, height] of [[320, 568], [844, 390]] as const) {
+  test(`a username that can’t be right comes into view at ${width}x${height}`, async ({page}) => {
+    await page.setViewportSize({width, height});
+    await clients(page);
+    await page.getByRole('button', {name: 'Add client'}).first().click();
+    const form = page.getByRole('dialog', {name: 'Add client'}), wrong = form.getByLabel('Messenger username');
+    await form.getByLabel('Client name').fill('Amihan Studio');
+    await form.getByRole('button', {name: 'More ways to reach them'}).click();
+    await wrong.fill('not a name');
+    await form.getByLabel('Client name').scrollIntoViewIfNeeded();
+    await form.getByRole('button', {name: 'Save client'}).click();
+    await expect(wrong).toBeFocused();
+    const title = await form.locator('.sheet-head').boundingBox(), foot = await form.locator('.sheet-foot').boundingBox();
+    const field = await wrong.boundingBox(), line = await form.getByRole('alert').boundingBox();
+    expect(field!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
+    expect(line!.y + line!.height).toBeLessThanOrEqual(foot!.y);
+  });
+}
+
 test('ways that couldn’t be read are never replaced by empty ones', async ({page}) => {
   const {saved} = await clients(page, {unread: true});
   await page.getByRole('button', {name: /Dirk/}).click();

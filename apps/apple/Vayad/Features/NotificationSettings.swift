@@ -3,7 +3,8 @@ import SwiftUI
 /// What the bell shows. The switches belong to this device, like in the web app.
 struct NotificationSettings: View {
     let notices: NoticeStore
-    let openAutomation: () -> Void
+    /// Goes to the Automation page. Without it, that page opens inside Settings.
+    var openAutomation: (() -> Void)?
 
     var body: some View {
         SettingsForm {
@@ -16,21 +17,25 @@ struct NotificationSettings: View {
                 .disabled(waiting != nil)
             }
             SettingsGroup("Reminders to clients") {
-                Button(action: openAutomation) {
-                    VayadRow("Open Automation", detail: "When to remind, on what conditions, and the history", icon: .workflow, opens: true)
+                if let openAutomation {
+                    Button(action: openAutomation) {
+                        VayadRow("Open Automation", detail: automation, icon: .workflow, opens: true)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    NavigationLink { ReminderPreviewView() } label: { VayadRow("Open Automation", detail: automation, icon: .workflow) }
                 }
-                .buttonStyle(.plain)
             }
         }
-        .innerPage("Notification settings", backTo: String(localized: "Notifications"))
+        .innerPage(openAutomation == nil ? "Notifications" : "Notification settings",
+                   backTo: openAutomation == nil ? String(localized: "Settings") : String(localized: "Notifications"))
     }
+
+    private var automation: LocalizedStringKey { "When to remind, on what conditions, and the history" }
 
     private var waiting: LocalizedStringKey? { notices.isOn(.all) ? nil : "Turn on in-app notifications first." }
 
     private func toggle(_ name: LocalizedStringKey, _ detail: LocalizedStringKey, icon: VayadIcon.Name, _ choice: NoticeStore.Choice) -> some View {
-        Toggle(isOn: Binding(get: { notices.isOn(choice) }, set: { notices.change(choice, to: $0) })) {
-            VayadRow(name, detail: detail, icon: icon)
-        }
-        .tint(.green)
+        SwitchRow(Text(name), detail: Text(detail), icon: icon, isOn: Binding(get: { notices.isOn(choice) }, set: { notices.change(choice, to: $0) }))
     }
 }

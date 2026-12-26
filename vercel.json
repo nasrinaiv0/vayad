@@ -29,6 +29,10 @@
     {
       "path": "/api/v1/automation/internal/follow-ups",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/v1/automation/internal/messages",
+      "schedule": "*/15 * * * *"
     }
   ],
   "headers": [

@@ -304,4 +304,7 @@ def change_follow_up(follow_up_id: UUID, action: Action, user: Identity) -> Foll
     with mailbox_database(setup.mailboxes, who) as store:
         if store.call("select vayad_private.change_follow_up(%s,%s,%s,%s,%s)", follow_up_id, action) is not True:
             raise HTTPException(404, "That follow-up no longer exists.")
-        return _all(store, setup)
+        listed = _all(store, setup)
+        if action == "continue" and any(item.id == follow_up_id and item.reason == "stop" for item in listed.items):
+            raise HTTPException(409, "This client wants no reminders, so Vayad doesn’t email them either.")
+        return listed

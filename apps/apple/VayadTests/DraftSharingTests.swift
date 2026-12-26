@@ -47,6 +47,23 @@ import XCTest
         XCTAssertNil(draft.printed.look.catalog_template, "Free prints the standard page")
     }
 
+    func testTheMessageHoldsWhatThePageShows() async throws {
+        let totals = #"{"currency":"PHP","kind":"provisional","subtotal":"1500.00","discount_total":"0.00","taxable_total":"1500.00","tax_total":"0.00","total":"1500.00","lines":[{"gross":"1500.00","discount":"0.00","net":"1500.00","tax":"0.00","total":"1500.00"}]}"#
+        let draft = store { _ in .init(body: totals) }
+        draft.premium = true
+        draft.currency = "PHP"
+        draft.clientName = "Dirk"
+        draft.senderName = "NasrinAI Software Development"
+        draft.lines = [DraftLine(description: "Logo", quantity: "1", unitPrice: "1500.00")]
+        draft.fields.number = "INV-0105"
+        draft.fields.payment = "Wallet 0900 000 0000"
+        for _ in 0..<100 where draft.message == nil { try await Task.sleep(for: .milliseconds(50)) }
+        let message = try XCTUnwrap(draft.message)
+        XCTAssertEqual([message.label, message.currency, message.total, message.dueDate], ["INV-0105", "PHP", "1500.00", draft.form.due])
+        XCTAssertEqual(message.whole("Hi"), "Hi\n\nINV-0105: PHP 1,500.00, due \(Dates.long(draft.form.due))\n\nWallet 0900 000 0000\n\nNasrinAI Software Development")
+        XCTAssertNil(draft.remindable, "Reminders follow a saved invoice only")
+    }
+
     func testHalfAPDFIsNoPDF() async {
         for (body, type) in [("%PDF-1.4 cut off", "application/pdf"), (page, "text/html"), ("<html>%%EOF", "application/pdf")] {
             let draft = store { _ in .init(body: body, type: type) }
@@ -62,19 +79,38 @@ import XCTest
         let draft = store { _ in
             .init(body: #"{"currency":"PHP","kind":"provisional","subtotal":"100.00","discount_total":"0.00","taxable_total":"100.00","tax_total":"12.00","total":"112.00","lines":[{"gross":"100.00","discount":"0.00","net":"100.00","tax":"12.00","total":"112.00"}]}"#)
         }
-        XCTAssertEqual(draft.documentName, "Draft estimate")
+        XCTAssertEqual([draft.documentName, draft.documentFile], ["Invoice INV-0001", "invoice-INV-0001"])
         draft.fields.number = "INV/2027:0042"
-        XCTAssertEqual(draft.documentName, "Estimate INV-2027-0042")
-        XCTAssertNil(draft.estimateText, "Nothing is said about a total that isn't there")
+        XCTAssertEqual([draft.documentName, draft.documentFile], ["Invoice INV/2027:0042", "invoice-INV-2027-0042"])
+        draft.fields.title = "Billing statement"
+        XCTAssertEqual(draft.documentName, "Billing statement INV/2027:0042")
+        XCTAssertNil(draft.invoiceText, "Nothing is said about a total that isn't there")
         draft.currency = "PHP"
         draft.clientName = "Dirk"
         draft.nameSender("NasrinAI Software Development")
         draft.lines = [DraftLine(description: "Booking website", unit: "project", unitPrice: "100.00", taxPercent: "12")]
         for _ in 0..<200 where draft.amounts == nil { try await Task.sleep(for: .milliseconds(10)) }
-        let text = try XCTUnwrap(draft.estimateText)
-        XCTAssertTrue(text.contains("Bill to: Dirk\nFrom: NasrinAI Software Development"))
-        XCTAssertTrue(text.contains("Booking website · 1 project × PHP 100.00 · Tax PHP 12.00 · Line total PHP 112.00"))
-        XCTAssertTrue(text.hasSuffix("No payment obligation is created."))
+        draft.form.issued = "2026-12-26"
+        draft.termsDays = 14
+        draft.fields.payment = "GCash\n0900 000 0001"
+        let text = try XCTUnwrap(draft.invoiceText)
+        XCTAssertTrue(text.hasPrefix("Billing statement INV/2027:0042\nFrom: NasrinAI Software Development\nBill to: Dirk\n\n"))
+        XCTAssertTrue(text.contains("Booking website · 1 project × PHP 100.00 · Tax PHP 12.00 · Line total PHP 112.00\n\nTotal due: "))
+        XCTAssertTrue(text.hasSuffix("\nDue date: Jan 9, 2027\n\nGCash\n0900 000 0001"))
+    }
+
+    func testATitleTravelsWithTheInvoiceAndIsLeftOutWhenItIsTheUsualOne() throws {
+        let draft = store { _ in .init(status: 404, body: "{}") }
+        func sent() throws -> String { String(decoding: try JSONEncoder().encode(draft.content), as: UTF8.self) }
+        XCTAssertFalse(try sent().contains("document_title"))
+        draft.fields.title = "Tax invoice"
+        XCTAssertTrue(try sent().contains(#""document_title":"Tax invoice""#))
+        XCTAssertEqual(DraftForm(draft.content).fields?.title, "Tax invoice")
+        XCTAssertEqual(draft.paper.title, "Tax invoice")
+        draft.fields.title = " "
+        XCTAssertFalse(try sent().contains("document_title"))
+        XCTAssertEqual(draft.documentName, "Invoice INV-0001")
+        XCTAssertEqual(InvoiceWords.name(title: nil, number: " "), "Invoice")
     }
 
     func testAPlanThatEndedOrADraftThatChangedReleasesNothing() async throws {

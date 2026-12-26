@@ -5,6 +5,7 @@ import Observation
 struct LocalContact: Identifiable {
     let id = UUID()
     let name: String
+    var email = ""
 }
 
 @MainActor @Observable
@@ -60,7 +61,7 @@ final class NativeAccount {
         } catch {
             guard !Task.isCancelled, generation == attempt else { return }
             if let reason = error as? APIError, reason == .server(401) || reason == .server(403) {
-                close("Your session needs verification. Sign in again.")
+                close(String(localized: "Your session needs verification. Sign in again."))
             }
             // A temporary failure must not end an open session or claim a Free slot.
             return
@@ -69,7 +70,7 @@ final class NativeAccount {
         checkedAt = Date()
         guard slots.reserve(current.user.id, paid:paid) else {
             logout()
-            message = "This device already has a Free account. Sign in with the first account or remove it in Your account."
+            message = String(localized: "This device already has a Free account. Sign in with the first account or remove it in Your account.")
             return
         }
         premium = paid
@@ -87,11 +88,11 @@ final class NativeAccount {
         } catch {
             guard generation == attempt, grant != nil, !(error is CancellationError) else { throw error }
             if error as? APIError == .server(403) {
-                shareNotice = "Your access changed. Nothing was shared."
+                shareNotice = String(localized: "Your access changed. Nothing was shared.")
                 checkedAt = nil
                 await recheckPlan()
             } else {
-                shareNotice = "We couldn’t confirm your access. Nothing was shared. Try again."
+                shareNotice = String(localized: "We couldn’t confirm your access. Nothing was shared. Try again.")
             }
             throw error
         }
@@ -145,7 +146,7 @@ final class NativeAccount {
         guard !busy, !deletionOnly, activeGrant == nil, awaitingPlan == nil,
               pending == nil, codeEmail == nil else { return }
         guard let body = appleLogin.consume(returnedState:state, identity:identity), !identifier.isEmpty else {
-            message = "Apple sign-in expired or didn’t finish. Try again."
+            message = String(localized: "Apple sign-in expired or didn’t finish. Try again.")
             return
         }
         appleCredential = AppleCredential(identifier:identifier)
@@ -155,7 +156,7 @@ final class NativeAccount {
     func appleAuthorizationRevoked(matching expected: AppleCredential? = nil) {
         guard let appleCredential, expected == nil || expected == appleCredential else { return }
         logout()
-        message = "Apple access ended. Sign in again to continue."
+        message = String(localized: "Apple access ended. Sign in again to continue.")
     }
     private(set) var deletionOnly = false
     var deletionGrant: AccountService.Grant? { deletionOnly && awaitingPlan?.isCurrent == true ? awaitingPlan : nil }
@@ -164,7 +165,7 @@ final class NativeAccount {
     // deadline directly, so it never reopens an expired account in that interval.
     func expireIfNeeded() {
         if let current = activeGrant ?? awaitingPlan ?? pending, !current.isCurrent {
-            close("Your session has expired. Sign in again.")
+            close(String(localized: "Your session has expired. Sign in again."))
         }
     }
 
@@ -182,7 +183,7 @@ final class NativeAccount {
                 }
             } catch { return }
             guard !Task.isCancelled, self?.generation == attempt else { return }
-            self?.close("Your session has expired. Sign in again.")
+            self?.close(String(localized: "Your session has expired. Sign in again."))
         }
     }
 
@@ -222,7 +223,7 @@ final class NativeAccount {
                 if let factor = result.user.enrolled {
                     pending = result
                     watchExpiry(result, attempt:attempt)
-                    if factor.factor_type != "totp" { message = "Complete this sign-in on the web." }
+                    if factor.factor_type != "totp" { message = String(localized: "Complete this sign-in on the web.") }
                     return
                 }
             }
@@ -236,7 +237,7 @@ final class NativeAccount {
         } catch {
             if generation == attempt {
                 if pending == nil { appleCredential = nil }
-                message = "Couldn’t sign in. Check your connection or try another sign-in method."
+                message = String(localized: "Couldn’t sign in. Check your connection or try another sign-in method.")
             }
         }
     }
@@ -257,8 +258,8 @@ final class NativeAccount {
             try result.requireCurrent()
             guard slots.reserve(result.user.id, paid:paid) else {
                 logout()
-                message = paid ? "Premium allows three accounts on this device. Remove an account first."
-                    : "Free allows one account on this device. Sign in with the first account or remove it in Your account."
+                message = paid ? String(localized: "Premium allows three accounts on this device. Remove an account first.")
+                    : String(localized: "Free allows one account on this device. Sign in with the first account or remove it in Your account.")
                 return
             }
             premium = paid
@@ -272,9 +273,9 @@ final class NativeAccount {
             guard generation == attempt else { return }
             if let reason = error as? APIError, reason == .server(401) || reason == .server(403) {
                 logout()
-                message = "Your session needs verification. Sign in again."
+                message = String(localized: "Your session needs verification. Sign in again.")
             } else {
-                message = "We couldn’t check your plan. Check your connection and try again."
+                message = String(localized: "We couldn’t check your plan. Check your connection and try again.")
             }
         }
     }
@@ -282,7 +283,7 @@ final class NativeAccount {
     private func startFresh(_ result: AccountService.Grant) {
         draft?.cancel()
         contacts.removeAll()
-        draft = DraftStore(grant:result)
+        draft = DraftStore(grant: result, service: service)
     }
 
     func logout() {
@@ -305,6 +306,7 @@ final class NativeAccount {
         draft = nil
         // Also while the app is still locked, when no draft is open yet.
         DraftDisk.standard.eraseAll()
+        PlanStudio.forget()
         activeGrant = nil
         pending = nil
         awaitingPlan = nil
@@ -350,7 +352,7 @@ extension NativeAccount {
         defer { if generation == attempt { busy = false } }
         do {
             guard let saved = try await vault.open(context) else {
-                if generation == attempt { logout(); message = "Sign in again to continue." }
+                if generation == attempt { logout(); message = String(localized: "Sign in again to continue.") }
                 return
             }
             await connect()
@@ -372,14 +374,14 @@ extension NativeAccount {
             setupOffered = true
             await openWorkspace(result, attempt:attempt)
         } catch let error as LAError {
-            if generation == attempt { message = error.code == .userCancel ? "" : "Vayad couldn’t confirm it’s you. Try again." }
+            if generation == attempt { message = error.code == .userCancel ? "" : String(localized: "Vayad couldn’t confirm it’s you. Try again.") }
         } catch {
             guard generation == attempt else { return }
             if let refused = error as? APIError, [400, 401, 403].contains(where:{ refused == .server($0) }) {
                 logout()
-                message = "Your session has ended. Sign in again."
+                message = String(localized: "Your session has ended. Sign in again.")
             } else {
-                message = "Couldn’t open your account. Check your connection and try again."
+                message = String(localized: "Couldn’t open your account. Check your connection and try again.")
             }
         }
     }
@@ -390,7 +392,7 @@ extension NativeAccount {
         grant.renewal = { [weak self] in await self?.replacement(for:$0, attempt:attempt) }
         grant.onUnauthorized = { [weak self] in
             guard let self, self.generation == attempt else { return }
-            self.close("Your session needs verification. Sign in again.")
+            self.close(String(localized: "Your session needs verification. Sign in again."))
         }
         return grant
     }
@@ -417,21 +419,37 @@ extension NativeAccount {
         guard generation == attempt else { return true }
         guard foreground, staysSignedIn, let token = old.refresh_token, activeGrant != nil else { return false }
         do {
-            let result = bound(try await checks.renew(service, token), to:attempt)
+            let result = try await checks.renew(service, token)
             guard generation == attempt else { return true }
             guard result.user.id == old.user.id else { throw APIError.server(401) }
-            keep(result)
-            draft?.renew(result)
-            activeGrant = result
-            watchExpiry(result, attempt:attempt)
+            use(result, attempt:attempt)
             return true
         } catch {
             guard generation == attempt else { return true }
             guard let refused = error as? APIError, [400, 401, 403].contains(where:{ refused == .server($0) }) else { return false }
             logout()
-            message = "Your session has ended. Sign in again."
+            message = String(localized: "Your session has ended. Sign in again.")
             return true
         }
+    }
+
+    /// The next sign-in of the same person, without leaving the page.
+    private func use(_ next: AccountService.Grant, attempt: UUID) {
+        let result = bound(next, to:attempt)
+        keep(result)
+        draft?.renew(result)
+        activeGrant = result
+        watchExpiry(result, attempt:attempt)
+    }
+
+    /// The first code of a new authenticator brings a stronger sign-in. The old one can't open private records any more.
+    func confirm(_ factor: AccountService.Factor, code: String) async throws {
+        guard let old = grant else { throw APIError.server(401) }
+        let attempt = generation
+        let result = try await service.verify(code, factor:factor, grant:old)
+        if generation == attempt { return use(result, attempt:attempt) }
+        // Vayad locked in the meantime. Its next opening needs the token that replaced the saved one.
+        if awaitsUnlock, draft?.owner == old.user.id { keep(result) }
     }
 
     func refreshOwed() async {

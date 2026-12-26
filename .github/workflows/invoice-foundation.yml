@@ -155,7 +155,6 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/cx13-forward-objects.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/settings-session-assurance.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/personal-records-privacy.sql
-          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/apple-deletion-grant.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/personal-summary.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/mail-oauth-state.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/proposals/mail-credential-vault.sql
@@ -172,7 +171,6 @@ jobs:
           uv run --locked python -m tools.verify_draft_storage
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/complete-draft-storage.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/personal-records-privacy.sql
-          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/apple-deletion-grant.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/personal-summary.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/invoice-corrections.sql
           sudo -u postgres bash supabase/tests/invoice-corrections-race.sh -d vayad_snapshot_rehearsal
@@ -217,9 +215,13 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/ai-reports.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/message-reminders.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/real-invoices.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/message-channels.sql
+          sudo -u postgres bash supabase/tests/message-channels-race.sh -d vayad_snapshot_rehearsal
           uv run --locked python -m tools.verify_draft_storage --numbers
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/extended-collection-plans.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/privacy-cases.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/privacy-request-sessions.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/apple-deletion-grant.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/account-deletion.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/daily-recurring-worker.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/personal-mailboxes-fixture.sql
@@ -233,7 +235,14 @@ jobs:
           uv run --locked python -m tools.verify_personal_mailboxes "dbname=vayad_snapshot_rehearsal" \
             "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_job password=$password" \
             "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_clock password=$password"
-          # One account deletion with the operator's own command. Apple and Google are stand-ins.
+          # Reminders in apps, from connecting a bot to the client's STOP. Telegram is a stand-in.
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal \
+            -c "create role message_job login noinherit password '$password'" \
+            -c "grant vayad_message_runner to message_job with inherit false, set true"
+          uv run --locked python -m tools.verify_message_channels "dbname=vayad_snapshot_rehearsal" \
+            "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=message_job password=$password" \
+            "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_clock password=$password"
+          # One account deletion with the operator's own command. Apple, Google and Telegram are stand-ins.
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal \
             -c "create role privacy_job login noinherit password '$password'" \
             -c "grant vayad_privacy_reviewer to privacy_job with inherit false, set true"

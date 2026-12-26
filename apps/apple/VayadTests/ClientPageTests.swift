@@ -17,7 +17,7 @@ import XCTest
         """
         {"id":"\(client)","name":"Dirk","email":"dirk@example.com","design":null,"estimate_count":1,
          "money":[{"currency":"PHP","collected":"0.00","due":"500.00","overdue":"0.00"}],
-         "estimates":[{"id":"\(client)","number":"EST-104","issue_date":"2026-12-01","due_date":"2026-12-28","currency":"PHP","total":"500.00","balance":"500.00","state":"due"}],
+         "estimates":[{"id":"\(client)","number":"INV-0104","issue_date":"2026-12-01","due_date":"2026-12-28","currency":"PHP","total":"500.00","balance":"500.00","state":"due"}],
          "activity":[]}
         """
     }
@@ -98,6 +98,27 @@ import XCTest
         XCTAssertTrue(shown.knowsWays)
         XCTAssertEqual(shown.card.phone, "+639170000001")
         XCTAssertEqual(shown.profile?.money.first?.due, "500.00")
+    }
+
+    /// Without a design of their own, their invoices look like the business, so its page shows that look and its name.
+    func testAClientWithoutADesignFollowsTheBusiness() async throws {
+        let row = row, page = page
+        let webp = "data:image/webp;base64," + Data("RIFF0000WEBPVP8 ".utf8).base64EncodedString()
+        let own = ClientDesign(design: try PremiumCollection.bundled()[1], background: webp)
+        let design = String(decoding: try AccountService.json(own.design), as: UTF8.self)
+        func service(_ business: String) -> AccountService {
+            ServiceStub.service { seen in
+                let path = seen.request.url?.path ?? ""
+                return .init(body: path.hasSuffix("business_profiles") ? business : path.hasPrefix("/rest/") ? row : page)
+            }
+        }
+        let shown = ClientPage(id: client, name: "Dirk")
+        await shown.load(service(#"[{"profile":{"use":"business","design":\#(design),"background":"\#(webp)"}}]"#), grant)
+        XCTAssertEqual(shown.usual, own)
+        await shown.load(service("not json"), grant)
+        XCTAssertEqual(shown.usual, own, "A lost answer changes nothing")
+        await shown.load(service("[]"), grant)
+        XCTAssertEqual(shown.usual, ClientDesign(), "Vayad's standard paper")
     }
 
     func testAPageWithoutWaysIsStillReadableButNotSaved() async throws {
@@ -230,6 +251,13 @@ import XCTest
         account.contacts.removeAll()
         try await Task.sleep(for: .milliseconds(20))
         XCTAssertTrue(device.isEmpty, "Nothing about a client outlives its contact")
+    }
+
+    func testNoAppIsLeftAloneUnderAFullRow() {
+        XCTAssertEqual((1...8).map { TileRows.perRow($0, fitting: 4) }, [1, 2, 3, 4, 3, 3, 4, 4])
+        XCTAssertEqual(TileRows.perRow(5, fitting: 9), 5)
+        XCTAssertEqual(TileRows.perRow(5, fitting: 1), 1)
+        XCTAssertEqual(TileRows.perRow(0, fitting: 0), 1)
     }
 
     private struct NoVault: SessionVault {

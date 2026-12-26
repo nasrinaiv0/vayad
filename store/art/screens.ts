@@ -40,8 +40,8 @@ function artworks(series: Series): Artwork[] {
 }
 
 const PREMIUM = 'With Vayad Premium';
-/** Vayad doesn't send reminders yet, so the picture says so outside the screen too. */
-const REMINDERS: Panel = {screen: 'automation', caption: ['Plan your', 'reminders.'], note: 'Preview only, with Vayad Premium', look: 'sun'};
+/** Vayad gets each reminder ready and the person sends it, so the caption never says that Vayad does. */
+const REMINDERS: Panel = {screen: 'automation', caption: ['Reminders,', 'ready to send.'], note: PREMIUM, look: 'sun'};
 const APPLE: Panel[] = [
   {screen: 'chat', caption: ['Type one line.', 'Get an invoice.'], note: PREMIUM, look: 'sun', low: true},
   {screen: 'invoice', caption: ['Check the total.', 'Save the PDF.'], look: 'mist'},
@@ -49,7 +49,8 @@ const APPLE: Panel[] = [
   REMINDERS,
   {screen: 'client', caption: ['Every client', 'on one page.'], note: PREMIUM, look: 'mist'},
   {screen: 'notices', caption: ['Know what’s', 'due today.'], note: PREMIUM, look: 'ink'},
-  {screen: 'widget-settings', caption: ['Add a widget.', 'Or ask Siri.'], note: PREMIUM, look: 'sun'},
+  // The New invoice widget works on every plan.
+  {screen: 'widget-settings', caption: ['Add a widget.', 'Or ask Siri.'], note: 'Owed to you: with Vayad Premium', look: 'sun'},
   {screen: 'home-dark', caption: ['Easy on', 'the eyes.'], note: PREMIUM, look: 'ink'},
 ];
 const PLAY: Panel[] = [

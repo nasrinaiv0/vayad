@@ -59,9 +59,12 @@ async function say(page: Page, text: string) {
   await field(page).fill(text);
   await aries(page).getByRole('button', {name: 'Send'}).click();
 }
+const question = (page: Page) => aries(page).getByRole('region', {name: 'Let AI make the design?'});
+const allow = (page: Page) => question(page).getByRole('button', {name: 'Allow', exact: true}).click();
 async function create(page: Page, look: string) {
   await page.getByRole('button', {name: 'Design', exact: true}).click();
   await say(page, look);
+  await allow(page);
   await expect(options(page)).toHaveCount(3);
 }
 
@@ -140,6 +143,7 @@ test('private details are stopped before anything is sent', async ({page}) => {
   expect(sent.briefs).toEqual([]);
   await aries(page).getByRole('button', {name: 'New chat'}).click();
   await aries(page).getByRole('button', {name: 'Art deco'}).click();
+  await allow(page);
   await expect(options(page)).toHaveCount(3);
   expect(sent.briefs).toHaveLength(1);
 });
@@ -193,6 +197,7 @@ test('a request that is not about an invoice is declined, and the monthly count 
   await page.route('**/api/v1/designs/generate', route => route.fulfill(refused), {times: 1});
   await page.getByRole('button', {name: 'Design', exact: true}).click();
   await say(page, 'A cat riding a skateboard');
+  await allow(page);
   await expect(aries(page).getByRole('alert')).toContainText('Vayad only designs invoices.');
   await say(page, 'Sage leaves with gold lines');
   await expect(aries(page).getByText('You can make 10 AI backgrounds a month.')).toBeVisible();
@@ -230,8 +235,55 @@ test('a design request in a normal chat waits for a yes, and Aries still drafts 
   await expect(aries(page).getByRole('button', {name: 'See designs'})).toBeVisible();
   expect(sent.briefs).toEqual([]);
   await aries(page).getByRole('button', {name: 'See designs'}).click();
+  await expect(question(page)).toBeVisible();
+  expect(sent.briefs).toEqual([]);
+  await allow(page);
   await expect(options(page)).toHaveCount(3);
   expect(sent.briefs.map(brief => brief.description)).toEqual(['botanical template in sage green']);
+});
+
+test('no look leaves the device before a clear yes, and the switch in Settings takes it back', async ({page}) => {
+  const sent = await studio(page);
+  await page.getByRole('button', {name: 'Design', exact: true}).click();
+  await say(page, 'Sage green leaves');
+  for (const words of ['What is sent', 'main colors of your logo', 'Who gets it', 'OpenRouter', 'What is never added', 'Your name']) await expect(question(page)).toContainText(words);
+  await question(page).getByRole('button', {name: 'Not now'}).click();
+  await expect(question(page)).toHaveCount(0);
+  await expect(aries(page).getByText('Nothing was sent. You can look at the ready-made designs instead.')).toBeVisible();
+  expect(sent.briefs).toEqual([]);
+
+  // Another description asks again. After a yes it is asked no more, not for a background either.
+  await say(page, 'Sage green leaves with gold');
+  await allow(page);
+  await expect(options(page)).toHaveCount(3);
+  await aries(page).getByRole('button', {name: 'Add a background'}).click();
+  await expect(aries(page).getByText('This background was made with AI.')).toBeVisible();
+  await expect(question(page)).toHaveCount(0);
+
+  await page.keyboard.press('Escape');
+  await expect(aries(page)).toBeHidden();
+  await page.goto('/#settings/ai');
+  const designs = page.getByRole('switch', {name: 'AI designs'});
+  await expect(designs).toBeChecked();
+  await expect(page.getByRole('switch', {name: 'AI answers'})).not.toBeChecked();
+  await designs.click();
+  await expect(designs).not.toBeChecked();
+
+  await page.goto('/#templates');
+  await page.getByRole('button', {name: 'Design', exact: true}).click();
+  await say(page, 'Navy lines');
+  await expect(question(page)).toBeVisible();
+  // So does a background in an earlier chat. Its button can stand far above the question.
+  await page.setViewportSize({width: 390, height: 700});
+  await aries(page).getByRole('button', {name: 'Chat history'}).click();
+  await aries(page).getByRole('button', {name: /^Sage green leaves/}).first().click();
+  await expect(question(page)).toHaveCount(0);
+  await aries(page).getByRole('button', {name: 'Try another background'}).click();
+  await expect(question(page)).toBeFocused();
+  await expect(question(page).getByRole('button', {name: 'Allow', exact: true})).toBeInViewport({ratio: 1});
+  await question(page).getByRole('button', {name: 'Not now'}).click();
+  await expect(aries(page).locator('.chat-log')).toBeFocused();
+  expect([sent.briefs.length, sent.backgrounds.length]).toEqual([1, 1]);
 });
 
 for (const [width, height] of [[320, 568], [390, 844], [834, 1112], [1440, 900]] as const) {
@@ -245,6 +297,10 @@ for (const [width, height] of [[320, 568], [390, 844], [834, 1112], [1440, 900]]
       await expect(field(page)).toBeVisible();
       await page.screenshot({path: info.outputPath('describe.png')});
       await say(page, 'Sage green leaves with fine gold lines');
+      await expect(question(page).getByRole('button', {name: 'Not now'})).toBeInViewport();
+      await page.screenshot({path: info.outputPath('question.png')});
+      expect((await new AxeBuilder({page}).include('.chat-sheet').analyze()).violations).toEqual([]);
+      await allow(page);
       await expect(aries(page).getByText('Creating designs…')).toBeVisible();
       await expect(aries(page).getByRole('button', {name: 'Stop'})).toBeEnabled(); // Send comes back when the designs are ready
       release();

@@ -15,12 +15,16 @@ struct OwedCard: View {
                     VayadMark().frame(width: 20, height: 20)
                     Text("Owed to you").font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 }
-                Spacer(minLength: 6)
+                Spacer(minLength: 2)
                 content
-                Spacer(minLength: 6)
+                Spacer(minLength: 2)
                 if let snapshot, snapshot.premium {
-                    Text("Updated \(snapshot.savedAt.formatted(.dateTime.month(.abbreviated).day().hour().minute()))")
-                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                    // The small widget has no room for the time. The day stays, so old figures never look new.
+                    ViewThatFits(in: .horizontal) {
+                        Text("Updated \(snapshot.savedAt.formatted(.dateTime.month(.abbreviated).day().hour().minute()))")
+                        Text("Updated \(snapshot.savedAt.formatted(.dateTime.month(.abbreviated).day()))")
+                    }
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.9)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -28,7 +32,7 @@ struct OwedCard: View {
         }
     }
 
-    private var note: String? {
+    private var note: LocalizedStringKey? {
         guard let snapshot else { return "Open Vayad to see who owes you." }
         if !snapshot.premium { return "Premium shows what clients owe you." }
         return snapshot.due + snapshot.overdue == 0 ? "All clear. Nobody owes you right now." : nil
@@ -78,7 +82,7 @@ private struct Figure: View {
                     Text(amount).font(.title3.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).privacySensitive()
                 }
             } else {
-                Text(count == 1 ? "1 estimate" : "\(count) estimates").font(.title3.weight(.semibold)).monospacedDigit()
+                Text(count == 1 ? "1 invoice" : "\(count) invoices").font(.title3.weight(.semibold)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
         }

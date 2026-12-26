@@ -38,14 +38,16 @@ enum AppTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// Five native tabs on every device: bottom tab bar on iPhone, floating tabs on iPad,
-/// window tabs on Mac. No sidebar, matching the approved five-destination contract.
+/// Five native tabs on every device: at the bottom on iPhone and iPad, in the window's bar on Mac. No sidebar, matching
+/// the approved five-destination contract.
 struct RootView: View {
     @State private var tab: AppTab = .home
     @State private var welcome = Welcome()
     /// The pages whose title has moved into the bar.
     @State private var scrolled = Set<AppTab>()
     @Environment(\.horizontalSizeClass) private var width
+    /// How wide the window is. The greeting takes what the tools leave.
+    @State private var windowWidth: CGFloat = 390
     @Environment(\.scenePhase) private var phase
     /// One sheet at a time. Changing it closes the open one and shows the next.
     private enum Sheet: String, Identifiable {
@@ -54,14 +56,18 @@ struct RootView: View {
     }
     /// A page that opens inside a main page, with Back.
     private enum Page: Hashable {
-        case client(UUID, name: String), settings(SettingsPage), notices
+        case client(UUID, name: String, isNew: Bool = false), settings(SettingsPage), notices
     }
     private struct Watching: Equatable { let can: Capabilities?, isActive: Bool }
     @State private var sheet: Sheet?
+    /// What a page that has just closed did.
+    @State private var told: WorkNotice?
     @State private var pages: [AppTab: Page] = [:]
     @State private var start: DraftStart?
     /// What the chat read. It fills the new invoice once that is open.
     @State private var idea: InvoiceIdea?
+    /// The invoices behind an amount on Home.
+    @State private var wanted: InvoiceChoice?
     @State private var clientSearch = ""
     @State private var opensClient = false
     /// Waits for the open sheet to close, because a question can't appear while a sheet is leaving.
@@ -69,12 +75,14 @@ struct RootView: View {
     private let router = AppRouter.shared
     @Environment(DraftStore.self) private var draft
     @Environment(NativeAccount.self) private var account
+    @Environment(DeviceAppLock.self) private var appLock
 
     var body: some View {
         TabView(selection: $tab) {
             ForEach(AppTab.allCases) { item in
                 NavigationStack {
                     screen(for: item)
+                        .workNotice(item == tab ? $told : .constant(nil))
                         .watchesScroll(after: item.titleLeavesAfter) { isPast in title(of: item, isInBar: isPast) }
                         .toolbar { header(for: item) }
                         .safeAreaInset(edge: .bottom) {
@@ -85,11 +93,15 @@ struct RootView: View {
                         }
                         .navigationDestination(item: page(of: item)) { screen(for: $0) }
                 }
+                .environment(\.horizontalSizeClass, width)
                 .tint(Look.tint)
                 .tabItem { Label(item.title, systemSized: item.icon) }
                 .tag(item)
             }
         }
+        // A wide iPad would put the tabs at the top. There Clients, the bell and the gear had no room left.
+        .environment(\.horizontalSizeClass, .compact)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
         // The chosen tab has the colour of a link. Plain yellow could not be read on the light bar.
         .tint(Look.link)
         .onAppear {
@@ -99,7 +111,7 @@ struct RootView: View {
                 if !routed, let person = account.grant?.user.id, !SetupRecord().isDone(person) { sheet = .setup }
             }
         }
-        .onChange(of: router.pending) { go() }
+        .onChange(of: appLock.locked ? nil : router.pending) { go() }
         .task(id: phase) { if phase == .active { await welcome.keepTime() } }
         .task { await greet() }
         // The business's logo stands in the header, and Aries has to know what the service can do.
@@ -117,7 +129,10 @@ struct RootView: View {
             Task { await greet() }
         }
         .startsDraft($start) {
-            if let idea { draft.fill(idea) }
+            if let idea {
+                draft.fill(idea)
+                Task { await draft.lookUpClient(in: account.contacts) }
+            }
             idea = nil
             sheet = .editor
         }
@@ -134,7 +149,7 @@ struct RootView: View {
         case .search: SearchSheet { found in close { open(found) } }
         case .client:
             ClientEditor(card: ClientCard(), isNew: true) { change in
-                if case .saved(let client) = change { pages[tab] = .client(client.id, name: client.name) }
+                if case .saved(let client) = change { pages[tab] = .client(client.id, name: client.name, isNew: true) }
             }
         case .settings: NavigationStack { SettingsView() }
         case .account: AccountSheet()
@@ -195,7 +210,7 @@ struct RootView: View {
 
     @ViewBuilder private func screen(for page: Page) -> some View {
         switch page {
-        case .client(let id, let name): ClientProfileView(id: id, name: name)
+        case .client(let id, let name, let isNew): ClientProfileView(id: id, name: name, isNew: isNew) { told = $0 }
         case .settings(let page): SettingsDestination(page: page)
         case .notices: NoticesView(notices: account.notices, retry: checkNotices, open: follow)
         }
@@ -245,13 +260,18 @@ struct RootView: View {
     @discardableResult private func go() -> Bool {
         guard let route = router.take() else { return false }
         switch route {
-        case .newInvoice: sheet = .editor
+        // The question about the open invoice can only appear once a sheet is gone.
+        case .newInvoice: close { begin(.blank) }
+        case .openInvoice: sheet = .editor
         case .owed:
             sheet = nil
             show(.home)
         case .notices:
             sheet = nil
             pages[tab] = .notices
+        case .templates:
+            sheet = nil
+            show(.templates)
         case .client(let name):
             sheet = nil
             show(.clients)
@@ -264,10 +284,10 @@ struct RootView: View {
     @ViewBuilder private func screen(for item: AppTab) -> some View {
         switch item {
         case .home:
-            HomeView(onNewInvoice: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { show($0) },
-                     onOpenDraft: { begin(.saved($0)) }, onNotices: { pages[tab] = .notices })
-        case .invoices: InvoicesView(onNewInvoice: { sheet = .editor })
-        case .templates: TemplatesView(onOpenDraft: { sheet = .editor })
+            HomeView(onNewInvoice: { begin(.blank) }, onResume: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { show($0) },
+                     onOwed: { wanted = $0; show(.invoices) }, onOpenDraft: { begin(.saved($0)) }, onNotices: { pages[tab] = .notices })
+        case .invoices: InvoicesView(wanted: $wanted, onEditor: { sheet = .editor }, onDesigns: { show(.templates) })
+        case .templates: TemplatesView(onOpenDraft: { sheet = .editor }, onDesign: designs)
         case .automation: ReminderPreviewView()
         case .clients: ClientsView(query: $clientSearch, opensMatch: $opensClient)
         }
@@ -278,7 +298,7 @@ struct RootView: View {
         return MainHeader(
             welcome: welcome, today: account.notices.today, news: account.notices.news,
             face: AccountFace(welcome: welcome, logo: own.isEmpty ? draft.logo?.dataURL ?? "" : own, isSynced: account.premium),
-            isPremium: account.premium, isSmall: isSmall(item), open: open)
+            isPremium: account.premium, isSmall: isSmall(item), room: Welcome.room(onPage: windowWidth), open: open)
     }
 
     /// On a phone the title of the page takes the greeting's place. Before iOS 18 nothing says when a page scrolls, so

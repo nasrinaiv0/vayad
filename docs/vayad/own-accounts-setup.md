@@ -34,7 +34,7 @@ it goes only into Google, Microsoft, Supabase or Vercel.
    `VAYAD_OUTLOOK_CLIENT_ID`, `VAYAD_OUTLOOK_CLIENT_SECRET`.
 2. With your approval, the developer adds the login `vayad_mailbox_login` (only the role `vayad_mailbox_api`), the encryption keys, and the other
    variables in the [runbook](production-runbook.md).
-3. Then a test with your own mailbox: connect, send one estimate to yourself, disconnect, and sign in with Google again.
+3. Then a test with your own mailbox: connect, send one invoice to yourself, disconnect, and sign in with Google again.
 
 ## Before it is switched on for everyone
 

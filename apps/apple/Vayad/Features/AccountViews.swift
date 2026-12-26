@@ -73,7 +73,7 @@ struct ProfileSettings: View {
             if let grant = account.grant { ProfileNameGroup(grant: grant, service: account.service) }
             SettingsGroup("Plan & usage") {
                 FactRow("Plan", account.premium ? "Premium" : "Free")
-                FactRow("Your drafts", account.premium ? "On this device and in your account" : "On this device until you log out")
+                FactRow("Your invoices", account.premium ? "On this device and in your account" : "On this device until you log out")
                 FactRow("Accounts on this device", account.premium ? "Up to 3" : "1")
                 NavigationLink { PlanView() } label: { VayadRow(account.premium ? "Your plan" : "Compare plans", icon: .card) }
             }
@@ -89,7 +89,7 @@ struct ProfileSettings: View {
             Button("Cancel", role: .cancel) {}
             Button("Remove and log out", role: .destructive) { account.removeFromDevice() }
         } message: {
-            Text("This logs you out and frees one account spot. Drafts, contacts, chats and business details on this device are removed. Save or download anything you want to keep first. Your account itself stays.")
+            Text("This logs you out and frees one account spot. Your open invoice, contacts, chats and business details leave this device. Save or download anything you want to keep first. Your account itself stays.")
         }
     }
 }
@@ -106,17 +106,16 @@ private struct ProfileNameGroup: View {
 
     var body: some View {
         SettingsGroup {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Display name").vayadFont(.footnote).foregroundStyle(Look.muted).accessibilityHidden(true)
-                TextField("Display name", text: $name, prompt: Text("Your name"))
-                    .textContentType(.name).textFieldStyle(.plain).vayadFont(.body).frame(minHeight: Look.control)
+            NamedField(name: "Display name") {
+                TextField("Display name", text: $name, prompt: Text(verbatim: ""))
+                    .textContentType(.name)
                     .submitLabel(.done).onSubmit { save() }
                     .onChange(of: name) {
                         name = String(name.prefix(AccountService.longestName))
                         if name != saved { answer = nil }
                     }
             }
-            .disabled(saved == nil || isSaving)
+            .listRowSeparator(.hidden).disabled(saved == nil || isSaving)
             FactRow("Email", verbatim: grant.user.email ?? String(localized: "Not shared"))
             if saved == nil, answer != nil {
                 Button("Try again") { Task { await load() } }.buttonStyle(.vayadQuiet)
@@ -163,28 +162,45 @@ private struct ProfileNameGroup: View {
 
 extension View {
     /// The one question before an account leaves this device. It names what would be lost.
-    func logOutQuestion(isPresented: Binding<Bool>) -> some View { modifier(LogOutQuestion(isPresented: isPresented)) }
+    func logOutQuestion(isPresented: Binding<Bool>, leave: (() -> Void)? = nil) -> some View {
+        modifier(LogOutQuestion(isPresented: isPresented, leave: leave))
+    }
+}
+
+/// Leaves an account that is locked or half open. The question comes only when this device holds work that would go too.
+struct LeaveButton: View {
+    let title: LocalizedStringKey
+    /// Nil signs out.
+    var leave: (() -> Void)?
+    @Environment(NativeAccount.self) private var account
+    @State private var isAsking = false
+
+    init(_ title: LocalizedStringKey, leave: (() -> Void)? = nil) {
+        self.title = title
+        self.leave = leave
+    }
+
+    var body: some View {
+        Button(title) {
+            if !account.deviceOnly.isEmpty { isAsking = true } else if let leave { leave() } else { account.signOut() }
+        }
+        .logOutQuestion(isPresented: $isAsking, leave: leave)
+    }
 }
 
 private struct LogOutQuestion: ViewModifier {
     @Binding var isPresented: Bool
+    let leave: (() -> Void)?
     @Environment(NativeAccount.self) private var account
 
     func body(content: Content) -> some View {
         content.alert("Log out and clear device data?", isPresented: $isPresented) {
             Button("Cancel", role: .cancel) {}
-            if records.openDraft { Button("Open the draft first") { AppRouter.shared.open(.newInvoice) } }
-            Button("Log out and clear", role: .destructive) { account.signOut() }
+            // A locked account has no editor to open.
+            if account.grant != nil, account.deviceOnly.openDraft { Button("Open the invoice first") { AppRouter.shared.open(.openInvoice) } }
+            Button("Log out and clear", role: .destructive) { if let leave { leave() } else { account.signOut() } }
         } message: {
-            Text(verbatim: records.warning)
+            Text(verbatim: account.deviceOnly.warning)
         }
-    }
-
-    private var records: DeviceOnlyRecords {
-        let draft = account.draft
-        return DeviceOnlyRecords(
-            openDraft: draft?.isSafeToReplace == false, clients: account.contacts.count,
-            nameOrLogo: draft.map { $0.logo != nil || !$0.senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? false,
-            chats: draft?.chats.history.isEmpty == false, premium: account.premium)
     }
 }

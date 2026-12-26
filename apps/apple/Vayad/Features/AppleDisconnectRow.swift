@@ -8,7 +8,6 @@ struct AppleDisconnectRow: View {
     let grant: AccountService.Grant
     let service: AccountService
     let validSession: () -> Bool
-    @Environment(\.colorScheme) private var scheme
     @State private var phase = Phase.ready
     @State private var attempt: String?
 
@@ -59,7 +58,7 @@ struct AppleDisconnectRow: View {
                 if (error as? ASAuthorizationError)?.code != .canceled { phase = .retry }
             }
         }
-        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+        .appleButtonLook(whileOpen: attempt != nil)
         .frame(height: Look.control).clipShape(Capsule())
     }
 

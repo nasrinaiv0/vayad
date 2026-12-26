@@ -106,9 +106,24 @@ import XCTest
         XCTAssertEqual(plan.problem(today: today), .nothing)
         plan.add(today: today)
         XCTAssertEqual(plan.lines.map(\.day), [today])
+        plan.lines[0].day = "2028-12-26"
+        XCTAssertEqual(plan.problem(today: today), .far)
+        plan.lines[0].day = today
         for _ in 0..<20 { plan.add(today: today) }
         XCTAssertEqual(plan.lines.count, ReminderDraft.most)
         XCTAssertNil(plan.problem(today: today))
+    }
+
+    func testAClientGetsThreeMessagesAWeekAtMost() {
+        let today = "2026-12-26"
+        var plan = draft()
+        for (days, wanted) in [(["2027-01-01", "2027-01-02", "2027-01-03", "2027-01-07"], ReminderDraft.Problem.sameWeek),
+                               (["2027-01-07", "2027-01-01", "2027-01-03", "2027-01-05"], .sameWeek),
+                               (["2027-01-01", "2027-01-02", "2027-01-03", "2027-01-08"], nil), (["2027-01-01", "2027-01-02", "2027-01-03"], nil)] {
+            plan.lines = days.map { .init(day: $0, app: .sms, words: "Hello") }
+            XCTAssertEqual(plan.problem(today: today), wanted, days.joined(separator: " "))
+        }
+        XCTAssertEqual(ReminderDraft.Problem.sameWeek.words, "Send three messages a week at most.")
     }
 
     func testAskingTwiceIsTheSamePlanAndAChangeIsAnother() throws {
@@ -131,39 +146,74 @@ import XCTest
 
     private func plans() throws -> [MessagePlan] { try JSONDecoder().decode([MessagePlan].self, from: Data(RoutineWorld.messages.utf8)) }
 
+    /// The same rule as the web app's send/ready.ts.
+    func testNobodyGetsTwoRemindersOnOneDay() throws {
+        let manila = try XCTUnwrap(TimeZone(identifier: "Asia/Manila")), dirk = ClientCard(name: "Dirk"), river = ClientCard(name: "River Lane Studio")
+        func plan(_ number: String, _ client: ClientCard?, due: String, ready: Int? = 2, sent: String? = nil) -> MessagePlan {
+            MessagePlan(id: UUID(), estimate_id: UUID(), number: number, client: client, currency: "PHP", balance: "100.00", due_date: due, state: .running, ready: ready,
+                        steps: [.init(position: 1, send_on: "2027-01-14", channel: .sms, words: "Hello", status: sent == nil ? .skipped : .sent, settled_at: sent),
+                                .init(position: 2, send_on: "2027-01-21", channel: .sms, words: "Hello", status: .planned)])
+        }
+        func numbers(_ plans: [MessagePlan], today: String = "2027-01-21") -> [String?] { MessagePlan.ready(among: plans, today: today, in: manila).map(\.number) }
+        let plans = [plan("1", dirk, due: "2027-01-14"), plan("2", dirk, due: "2027-01-10"), plan("3", nil, due: "2027-01-12"), plan("4", nil, due: "2027-01-08")]
+        XCTAssertEqual(numbers(plans), ["4", "2", "3"], "The oldest payment first, and one for each client")
+        // Late in the evening in London is the next morning in Manila.
+        let sent = plan("5", dirk, due: "2027-01-09", ready: nil, sent: "2027-01-20T22:30:00.482913Z")
+        XCTAssertEqual(numbers(plans + [sent, plan("6", river, due: "2027-01-15")]), ["4", "3", "6"], "Dirk already got one today")
+        XCTAssertEqual(numbers(plans + [sent], today: "2027-01-22"), ["4", "2", "3"])
+    }
+
     func testSaysHowEachPlanIsDoing() throws {
         let plans = try plans()
         XCTAssertEqual(plans.map(\.summary), ["Ready to send", "Next reminder Jan 21 · Viber", "Paused", "Paid. Nothing left to send"])
         XCTAssertEqual(plans[0].name, "Dirk")
-        // An estimate without a number and without a saved client still has a name.
-        XCTAssertEqual(plans[3].name, "Estimate")
+        // An invoice without a number and without a saved client still has a name.
+        XCTAssertEqual(plans[3].name, "Invoice")
+    }
+
+    /// After one reminder the person hears when to look again.
+    func testSaysWhenTheNextOneIsReady() throws {
+        let plan = try plans()[0], first = try XCTUnwrap(plan.steps.first), last = try XCTUnwrap(plan.steps.last)
+        let next = try XCTUnwrap(plan.steps.dropFirst().first)
+        XCTAssertEqual(plan.said(after: first), "Marked as sent. The next one is ready on \(Dates.short(next.send_on)).")
+        XCTAssertEqual(plan.said(after: last), "Marked as sent")
     }
 
     func testAMessageHoldsTheAmountOfToday() throws {
         let plan = try plans()[0], step = try XCTUnwrap(plan.readyStep)
         guard case .open(let opening) = plan.way(step, in: .whatsapp, from: sender, on: .iphone) else { return XCTFail("WhatsApp must open") }
-        XCTAssertEqual(opening.text, "Hi Dirk,\n\nA friendly reminder about this one.\n\nEST-104: PHP 10,000.00, due Jan 14, 2027\n\nWallet\n0900 000 0001\n\nNasrinAI Software Development")
+        XCTAssertEqual(opening.text, "Hi Dirk,\n\nA friendly reminder about this one.\n\nINV-0104: PHP 10,000.00, due Jan 14, 2027\n\nWallet\n0900 000 0001\n\nNasrinAI Software Development")
         XCTAssertTrue(opening.link.absoluteString.hasPrefix("https://wa.me/639170000001?text=Hi%20Dirk"))
+        // "Edit the message" changes the words for this one time. What Vayad adds stays.
+        var edited = step
+        edited.words = "Hello Dirk"
+        guard case .open(let other) = plan.way(edited, in: .whatsapp, from: sender, on: .iphone) else { return XCTFail("WhatsApp must open") }
+        XCTAssertEqual(other.text, "Hello Dirk\n\n" + plan.message(from: sender).added(.whatsapp, to: plan.recipient, on: .iphone))
         XCTAssertEqual(plan.way(step, in: .instagram, from: sender, on: .iphone), .missing(.instagram))
+        guard case .open(let mail) = plan.way(step, in: .email, from: sender, on: .iphone) else { return XCTFail("Email must open") }
+        XCTAssertTrue(mail.link.absoluteString.contains("subject=Invoice%20INV-0104%20from%20NasrinAI%20Software%20Development"), mail.link.absoluteString)
         // Without a saved client the person picks the chat in the other app.
         guard case .open(let picked) = try plans()[3].way(step, in: .whatsapp, from: sender, on: .iphone) else { return XCTFail("The person picks the chat") }
         XCTAssertTrue(picked.pick)
     }
 
-    func testFindsThePlanOfAnEstimateThatWasChangedLater() async throws {
+    func testFindsTheRemindersOfAnInvoiceThatWasChangedLater() async throws {
         let service = ServiceStub.service { seen in .init(body: seen.request.url?.path == "/rest/v1/business_profiles" ? "[]" : RoutineWorld.messages) }
         let desk = MessageDesk()
         await desk.load(service, grant)
         let dirk = try XCTUnwrap(UUID(uuidString: "cc000000-0000-4000-8000-000000000002"))
-        func estimate(_ id: UUID, balance: String = "10000.00") -> ClientProfile.Estimate {
-            .init(id: id, number: "EST-104", due_date: "2027-01-14", currency: "PHP", total: "10000.00", balance: balance, state: .due)
+        func invoice(_ id: UUID = UUID(), root: UUID? = nil, number: String? = "INV-0104") -> ClientProfile.Estimate {
+            .init(id: id, root_id: root, number: number, due_date: "2027-01-14", currency: "PHP", total: "10000.00", balance: "10000.00", state: .due)
         }
         let first = try XCTUnwrap(desk.plans.first)
-        XCTAssertEqual(desk.plan(for: estimate(first.estimate_id), of: dirk)?.id, first.id)
-        // The page shows the newest copy, whose number is another one.
-        XCTAssertEqual(desk.plan(for: estimate(UUID()), of: dirk)?.id, first.id)
-        XCTAssertNil(desk.plan(for: estimate(UUID(), balance: "1.00"), of: dirk))
-        XCTAssertNil(desk.plan(for: estimate(UUID()), of: UUID()))
+        // A plan belongs to the first save. The page shows the newest one, and knows both.
+        XCTAssertEqual(desk.plan(for: invoice(root: first.estimate_id), of: dirk)?.id, first.id)
+        XCTAssertNil(desk.plan(for: invoice(first.estimate_id, root: UUID()), of: dirk), "Another invoice that looks the same has no reminders")
+        // The invoice that was just sent doesn't know its first save.
+        XCTAssertEqual(desk.plan(for: invoice(first.estimate_id), of: dirk)?.id, first.id)
+        XCTAssertEqual(desk.plan(for: invoice(), of: dirk)?.id, first.id)
+        XCTAssertNil(desk.plan(for: invoice(number: nil), of: dirk))
+        XCTAssertNil(desk.plan(for: invoice(), of: UUID()))
     }
 
     func testCountsAsSentOnlyWhenThePersonSaysSo() async throws {
@@ -179,10 +229,13 @@ import XCTest
         await desk.load(service, grant)
         XCTAssertEqual(desk.shape, .ready)
         XCTAssertEqual(desk.sender.name, "NasrinAI Software Development")
-        XCTAssertEqual(desk.ready.map(\.label), ["EST-104"])
+        XCTAssertEqual(desk.ready.map(\.label), ["INV-0104"])
         XCTAssertFalse(ServiceStub.requests.contains { $0.request.httpMethod == "POST" })
 
         let plan = try XCTUnwrap(desk.ready.first), step = try XCTUnwrap(plan.readyStep)
+        let again = await desk.check(plan, service, grant)
+        XCTAssertEqual(again, .due(plan))
+        XCTAssertFalse(desk.isBusy)
         let refused = await desk.change(plan, .remove, service, grant)
         XCTAssertEqual(refused, "These reminders have finished or were removed")
         let problem = await desk.settle(step, of: plan, in: .viber, sent: true, service, grant)
@@ -193,5 +246,7 @@ import XCTest
         XCTAssertEqual(last.json?["channel"] as? String, "viber")
         XCTAssertEqual(last.json?["sent"] as? Bool, true)
         XCTAssertTrue(desk.plans.isEmpty)
+        let offline = await desk.check(plan, ServiceStub.service { _ in .init(status: 503, body: "{}") }, grant)
+        XCTAssertNil(offline, "Nothing goes out unchecked")
     }
 }

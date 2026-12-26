@@ -59,6 +59,9 @@ struct VayadRow<Trailing: View>: View {
     private let tone: Tone
     private let opens: Bool
     private let trailing: () -> Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The words may wrap. With less room than this beside the amount, the amount goes below them.
+    @ScaledMetric(relativeTo: .body) private var leastWords: CGFloat = 110
 
     /// For the app's own words, which are looked up in the translations.
     init(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, icon: VayadIcon.Name? = nil, tone: Tone = .neutral,
@@ -85,17 +88,66 @@ struct VayadRow<Trailing: View>: View {
     var body: some View {
         HStack(spacing: Look.gap) {
             if let icon { IconTile(icon, tone: tone) }
-            Beside {
-                VStack(alignment: .leading, spacing: 1) {
-                    title.vayadFont(.body, .medium).foregroundStyle(Look.ink)
-                    detail?.vayadFont(.footnote).foregroundStyle(Look.muted)
+            if typeSize.isAccessibilitySize { stacked } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Look.gap) {
+                        words.frame(minWidth: leastWords, idealWidth: leastWords, maxWidth: .infinity, alignment: .leading)
+                        trailing().vayadFont(.subheadline, .semibold).fixedSize()
+                    }
+                    stacked
                 }
-            } trailing: { trailing().vayadFont(.subheadline, .semibold) }
+            }
             if opens { VayadIcon(.forward, size: 18).foregroundStyle(Look.muted) }
         }
         .frame(minHeight: Look.control)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            title.vayadFont(.body, .medium).foregroundStyle(Look.ink).lineLimit(typeSize.isAccessibilitySize ? nil : 3)
+            detail?.vayadFont(.footnote).foregroundStyle(Look.muted)
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            words
+            trailing().vayadFont(.subheadline, .semibold).lineLimit(1).minimumScaleFactor(0.5)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// One line of a list with a switch at the end. The words of a VayadRow name a narrow width as their best one, and a
+/// Toggle measures its height at that width. That left an empty strip under every line.
+///
+///     SwitchRow(Text("Overdue"), detail: Text("Payments that are past their due date."), icon: .clock, isOn: $overdue)
+struct SwitchRow: View {
+    private let title: Text
+    private let detail: Text?
+    private let icon: VayadIcon.Name?
+    @Binding private var isOn: Bool
+
+    init(_ title: Text, detail: Text? = nil, icon: VayadIcon.Name? = nil, isOn: Binding<Bool>) {
+        self.title = title
+        self.detail = detail
+        self.icon = icon
+        _isOn = isOn
+    }
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            HStack(spacing: Look.gap) {
+                if let icon { IconTile(icon) }
+                VStack(alignment: .leading, spacing: 1) {
+                    title.vayadFont(.body, .medium).foregroundStyle(Look.ink)
+                    detail?.vayadFont(.footnote).foregroundStyle(Look.muted)
+                }
+            }
+        }
+        .tint(.green).frame(minHeight: Look.control)
     }
 }
 
@@ -123,24 +175,6 @@ struct StatusChip: View {
     }
 }
 
-struct StatusBadge: View {
-    let status: InvoiceStatus
-
-    var body: some View {
-        StatusChip(verbatim: status.label, tone: tone).accessibilityLabel("Status: \(status.label)")
-    }
-
-    private var tone: Tone {
-        switch status {
-        case .paid, .ready: .paid
-        case .sent: .sent
-        case .partiallyPaid: .due
-        case .overdue: .late
-        case .draft, .void: .neutral
-        }
-    }
-}
-
 /// Lets the amount move below the name when the width or the text size asks for it.
 struct BalanceRow<Identity: View, Balance: View>: View {
     @ViewBuilder let identity: () -> Identity
@@ -155,7 +189,8 @@ struct BalanceRow<Identity: View, Balance: View>: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 identity()
-                balance()
+                // A number is never cut or broken over two lines.
+                balance().lineLimit(1).minimumScaleFactor(0.5)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

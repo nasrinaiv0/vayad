@@ -24,6 +24,7 @@ import {HelpAbout} from './SupportPanels';
 import {TermsPolicies} from './TermsPolicies';
 
 const AutomationStudio = lazy(() => import('../automation/AutomationStudio').then(m => ({default: m.AutomationStudio})));
+const MessageAppsPanel = lazy(() => import('../channels/MessageAppsPanel').then(m => ({default: m.MessageAppsPanel})));
 const OwnerConsole = lazy(() => import('../console/OwnerConsole'));
 
 export interface PanelProps {
@@ -42,6 +43,7 @@ export function SettingsPanel({id, allowHelp, setAllowHelp, user, demoActive, dr
     case 'terms-policies': return <TermsPolicies/>;
     case 'invoice-defaults': return <InvoiceDefaults demoActive={demoActive} onOpen={onOpen}/>;
     case 'connected': return <Connected user={account} onOpen={onOpen} onSignIn={onSignIn}/>;
+    case 'message-apps': return <Suspense fallback={<PanelSkeleton label="Loading your apps" rows={4}/>}><MessageAppsPanel user={account} onSignIn={onSignIn}/></Suspense>;
     case 'email-gmail': case 'email-outlook':
       return <EmailProvider provider={id === 'email-gmail' ? 'gmail' : 'outlook'} user={account} onSignIn={onSignIn} onOpen={onOpen}/>;
     case 'routines': return <AutomationPanel account={account} allowHelp={allowHelp} setAllowHelp={setAllowHelp} onOpen={onOpen}/>;

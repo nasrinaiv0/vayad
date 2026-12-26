@@ -5,6 +5,17 @@ struct Contact: Codable, Identifiable, Hashable, Sendable {
     var id = UUID()
     var name = ""
     var email = ""
+    var phone: String?
+
+    /// What tells two people with one name apart: the email address, or else the phone number.
+    var reach: String? {
+        if !email.isEmpty { return email }
+        return phone.flatMap { $0.isEmpty ? nil : PhoneNumber.shown($0) }
+    }
+}
+
+extension Contact {
+    init(_ card: ClientCard) { self.init(id: card.id, name: card.name, email: card.email, phone: card.phone) }
 }
 
 struct ContactPage: Sendable {
@@ -24,6 +35,11 @@ struct ClientDesign: Codable, Hashable, Sendable {
         try record.encode(design, forKey: .design)
         try record.encodeIfPresent(design == nil ? nil : background, forKey: .background)
     }
+}
+
+extension BusinessProfile {
+    /// The look of every invoice for a client without a design of their own.
+    var look: ClientDesign { ClientDesign(design: design, background: background.isEmpty ? nil : background) }
 }
 
 /// Money the person says they received. Vayad does not collect or confirm it. Keep this value until the service
@@ -47,6 +63,8 @@ struct ClientProfile: Decodable, Equatable, Sendable {
     struct Estimate: Decodable, Equatable, Identifiable, Sendable {
         enum State: String, Decodable, Sendable { case due, partly_paid, overdue, paid, archived, nothing_to_pay }
         let id: UUID
+        /// The first save. Payments and reminders belong to it, however often the invoice is saved. An older service leaves it out.
+        var root_id: UUID?
         let number: String?
         var issue_date = ""
         let due_date: String
@@ -55,7 +73,9 @@ struct ClientProfile: Decodable, Equatable, Sendable {
         let balance: String
         let state: State
         /// What is left while it is open, and the full amount after that.
-        var shown: String { [.due, .partly_paid, .overdue].contains(state) ? balance : total }
+        var shown: String { isOpen ? balance : total }
+        /// Something is left to pay, so a payment can be recorded.
+        var isOpen: Bool { state.isOpen }
     }
     struct Event: Decodable, Equatable, Sendable {
         enum Kind: String, Decodable, Sendable { case saved, updated, payment, reminder }
@@ -103,7 +123,7 @@ extension KeyedDecodingContainer {
 
 /// The directory lives in the account database. Money, designs and activity come from the service. Both need Premium.
 extension AccountService {
-    private static let directory = "/rest/v1/workspace_clients?select=id,name,email&workspace_id=is.null"
+    private static let directory = "/rest/v1/workspace_clients?select=id,name,email,phone&workspace_id=is.null"
 
     private static func path(_ id: UUID, _ rest: String = "") -> String {
         "/api/v1/personal/clients/" + id.uuidString.lowercased() + rest

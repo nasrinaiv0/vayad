@@ -50,7 +50,7 @@ img, svg { display: block; }
 [hidden] { display: none !important; }
 hr { border: 0; border-top: var(--line) solid var(--hairline); margin: var(--space-2) 0; }
 .amount, .row-end, .kpi-value, .total-value, dd, td, .mono, .chip-count, input[inputmode='decimal'], input[type='number'] { font-variant-numeric: tabular-nums; }
-.mono { font-family: var(--font-mono); font-size: 0.75rem; }
+.mono { font-family: var(--font-mono); font-size: var(--caption-size); }
 
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
@@ -99,6 +99,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
    punctuation around them. A mirrored RTL layout arrives with approved translations. */
 input:is(:not([type]), [type='text'], [type='search'], [type='email']), textarea { unicode-bidi: plaintext; }
 .row-main strong, .bill-to strong, .page-title h1, .tile-label strong { unicode-bidi: isolate; }
+/* A name keeps its own direction and still stands where the lines around it start. */
+:where(strong, h1, small, span, dd)[dir=auto] { text-align: -webkit-match-parent; text-align: match-parent; }
 
 :root[data-motion='reduce'] *, :root[data-motion='reduce'] *::before, :root[data-motion='reduce'] *::after {
   transition: none !important; scroll-behavior: auto !important;

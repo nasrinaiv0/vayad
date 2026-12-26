@@ -12,7 +12,7 @@ struct PlanView: View {
             SettingsGroup("Inside Premium", note: "Purchases are unavailable here.") {
                 VayadRow("Your brand on every page", detail: "Pick a design, then change its colours, headings and artwork.", icon: .palette)
                 VayadRow("Up to three ways to pay", detail: "Print QR codes and account details. Clients pay you directly.", icon: .qrCode)
-                VayadRow("Recurring drafts", detail: "Set a schedule and review each draft before sharing it.", icon: .calendar)
+                VayadRow("Recurring invoices", detail: "Set a schedule. Each invoice waits for your check before you send it.", icon: .calendar)
                 VayadRow("Help from Aries", detail: "Start with a brief description and check the suggested line items.", icon: .aries)
             }
             SettingsGroup("Help with your account") {
@@ -37,7 +37,7 @@ struct PlanView: View {
 
     private var state: LocalizedStringKey {
         if account.grant == nil { return "Sign in to check your plan." }
-        return account.premium ? "Premium is active on this account." : "Save a PDF before you log out to keep your draft."
+        return account.premium ? "Premium is active on this account." : "Save a PDF before you log out to keep your invoice."
     }
 }
 
@@ -58,7 +58,7 @@ private struct PlanComparison: View {
         Feature(name: "Customise your template", free: "Not included", premium: "Included", isFree: false),
         Feature(name: "Payment methods and QR codes", free: "Not included", premium: "Up to 3", isFree: false),
         Feature(name: "Storage", free: "Device only", premium: "Device & cloud"),
-        Feature(name: "Automation", free: "Not included", premium: "Drafts & previews", isFree: false),
+        Feature(name: "Automation", free: "Not included", premium: "Reminders & repeats", isFree: false),
         Feature(name: "Aries AI", free: "Not included", premium: "Included", isFree: false),
         Feature(name: "Business profile", free: "Not included", premium: "Included", isFree: false),
         Feature(name: "Invoice archive", free: "Not included", premium: "Included", isFree: false),
@@ -97,7 +97,7 @@ private struct PlanComparison: View {
 
     private func row(_ feature: Feature) -> some View {
         GridRow {
-            Text(feature.name).vayadFont(.footnote, .medium).accessibilityHidden(true)
+            Text(feature.name).vayadFont(.footnote, .medium).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
             Group {
                 if feature.isFree { Text(feature.free) } else { Text(verbatim: "—").foregroundStyle(Look.muted) }
             }

@@ -31,7 +31,7 @@ import XCTest
             case ("/rest/v1/invoice_draft_snapshots", _):
                 if query.hasPrefix("select=previous") { return .init(body: "[]") }
                 if query.hasPrefix("select=draft_id&") { return .init(body: #"[{"draft_id":"\#(Self.source)"},{"draft_id":"\#(Self.other)"}]"#) }
-                return .init(body: #"[{"draft_id":"\#(Self.source)","client":"Dirk","number":"EST-104","total":"10000.00"},{"draft_id":"\#(Self.other)","client":"","number":"","total":"5.00"}]"#)
+                return .init(body: #"[{"draft_id":"\#(Self.source)","client":"Dirk","number":"INV-0104","total":"10000.00"},{"draft_id":"\#(Self.other)","client":"","number":"","total":"5.00"}]"#)
             default: return .init(status: 404)
             }
         }
@@ -43,12 +43,40 @@ import XCTest
         XCTAssertEqual(desk.shape, .ready)
         XCTAssertTrue(desk.runnerWorks)
         XCTAssertEqual(desk.rules.first?.cadence, .monthly)
-        XCTAssertEqual(desk.sources[try XCTUnwrap(UUID(uuidString: Self.source))]?.line, "Dirk · EST-104")
+        XCTAssertEqual(desk.sources[try XCTUnwrap(UUID(uuidString: Self.source))]?.line, "Dirk · INV-0104")
         // The first draft has a schedule already. The second has neither a client nor a number.
         XCTAssertEqual(desk.free.map { $0.id.uuidString.lowercased() }, [Self.other])
         XCTAssertEqual(desk.free.first?.summary?.line, "")
         let asked = ServiceStub.requests.map { $0.request.url?.query ?? "" }
         XCTAssertTrue(asked.contains { $0.contains("owner_id=eq.\(grant.user.id.uuidString.lowercased())") && $0.contains("limit=100") })
+    }
+
+    func testAnOlderInvoiceIsFoundOnALaterPage() async throws {
+        let source = UUID(), newer = (0...50).map { _ in UUID() }
+        func row(_ id: UUID) -> String { #"{"id":"\#(id)","currency":"PHP","created_at":"2026-12-20T02:00:00Z","items":[{"quantity":"1","unit_price":"5.00"}]}"# }
+        let first = "[" + newer.map(row).joined(separator: ",") + "]", second = "[" + row(source) + "]", ids = newer + [source]
+        let service = ServiceStub.service { seen in
+            let path = seen.request.url?.path ?? "", query = seen.request.url?.query ?? ""
+            switch path {
+            case "/rest/v1/recurring_draft_rules": return .init(body: "[]")
+            case "/rest/v1/rpc/recurring_drafts_worker_available": return .init(body: "true")
+            case "/api/v1/capabilities": return .init(body: #"{"verified_identity":true,"premium_designs":true,"complete_drafts_configured":true}"#)
+            case "/rest/v1/invoice_drafts": return .init(body: query.contains("offset=") ? second : first)
+            case "/rest/v1/invoice_draft_snapshots":
+                if query.hasPrefix("select=previous") { return .init(body: "[]") }
+                let asked = ids.filter { query.contains($0.uuidString.lowercased()) }
+                if query.hasPrefix("select=draft_id&") { return .init(body: "[" + asked.map { #"{"draft_id":"\#($0)"}"# }.joined(separator: ",") + "]") }
+                return .init(body: "[" + asked.map { #"{"draft_id":"\#($0)","client":"Dirk","number":"INV-0001","total":"5.00"}"# }.joined(separator: ",") + "]")
+            default: return .init(status: 404)
+            }
+        }
+        let desk = RecurringDesk()
+        await desk.load(service, grant)
+        XCTAssertFalse(desk.free.contains { $0.id == source })
+        let opened = RecurringDesk()
+        await opened.load(service, grant, for: source)
+        XCTAssertTrue(opened.free.contains { $0.id == source })
+        XCTAssertFalse(opened.hasOlder)
     }
 
     func testOldSchedulesStayWithoutWholeDrafts() async {

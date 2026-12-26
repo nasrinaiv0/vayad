@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// When it is issued, when it is due, and the currency of every amount.
+/// The invoice date, when it is due, and the currency of every amount.
 struct DatesPage: View {
     @Environment(DraftStore.self) private var draft
 
@@ -8,12 +8,12 @@ struct DatesPage: View {
         @Bindable var draft = draft
         Form {
             Section {
-                DatePicker("Issue date", selection: $draft.issueDate, displayedComponents: .date).frame(minHeight: Look.control)
+                DatePicker("Invoice date", selection: $draft.issueDate, displayedComponents: .date).frame(minHeight: Look.control)
                 Picker("Payment terms", selection: $draft.termsDays) {
                     ForEach(DraftContent.terms, id: \.self) { days in Text(verbatim: DraftForm.terms(days)).tag(days) }
                 }
                 .frame(minHeight: Look.control)
-                LabeledContent("Due", value: Dates.long(draft.form.due)).frame(minHeight: Look.control)
+                LabeledContent("Due date", value: Dates.long(draft.form.due)).frame(minHeight: Look.control)
             } footer: {
                 if let asked = draft.askedDays { Text("You asked for \(asked) days. This is the next choice Vayad has.") }
             }
@@ -40,7 +40,7 @@ struct NotesPage: View {
             }
             .listRowBackground(Look.surface)
             Section {
-                FieldRow("Terms and policies", text: $draft.fields.policies, prompt: "Such as when payment is due", lines: 4...12)
+                FieldRow("Terms and policies", text: $draft.fields.policies, prompt: "When payment is due and how changes are agreed", lines: 4...12)
                 Button { choosesTerms = true } label: { VayadRow("Choose ready-made terms", icon: .fileAdd, opens: true) }.buttonStyle(.plain)
             }
             .listRowBackground(Look.surface)
@@ -96,10 +96,9 @@ struct PayPage: View {
 
     private func row(_ method: PaymentMethod) -> some View {
         let on = draft.fields.methods.contains(method), full = !on && draft.fields.methods.count >= PaymentMethod.most
-        return Toggle(isOn: Binding { on } set: { use(method, $0) }) {
-            VayadRow(Text(verbatim: method.name), detail: detail(method, full: full), icon: method.code == nil ? .card : .qrCode)
-        }
-        .disabled(full)
+        return SwitchRow(Text(verbatim: method.name), detail: detail(method, full: full), icon: method.code == nil ? .card : .qrCode,
+                         isOn: Binding { on } set: { use(method, $0) })
+            .disabled(full)
     }
 
     private func detail(_ method: PaymentMethod, full: Bool) -> Text {
@@ -120,7 +119,7 @@ struct PayPage: View {
     }
 }
 
-/// Who the invoice is from, its numbers, and fields of the person's own.
+/// Who the invoice is from, its reference, and fields of the person's own.
 struct SenderPage: View {
     @Environment(DraftStore.self) private var draft
     /// The name of a field that was typed but not added yet.
@@ -134,7 +133,6 @@ struct SenderPage: View {
         @Bindable var draft = draft
         Form {
             Section {
-                FieldRow("Draft number", text: $draft.fields.number, kind: .code)
                 FieldRow("Reference", text: $draft.fields.reference, kind: .code)
             } footer: { Text("These details change on this invoice only.") }
             .listRowBackground(Look.surface)
@@ -157,6 +155,7 @@ struct SenderPage: View {
             .listRowBackground(Look.surface)
         }
         .onAppear { logo = draft.fields.look.logo_png.flatMap { DraftImage.logo($0) }.flatMap { InvoiceLogo($0) } }
+        .selectsNumbers()
         .editorPage("Sender and references")
     }
 

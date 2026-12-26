@@ -18,7 +18,7 @@ struct ClientMoney: View {
                 }
                 .card(padding: 0)
             }
-            Text("From your saved estimates and the payments you record here.").vayadFont(.footnote).foregroundStyle(Look.muted).padding(.horizontal, 4)
+            Text("From your saved invoices and the payments you record here.").vayadFont(.footnote).foregroundStyle(Look.muted).padding(.horizontal, 4)
         }
     }
 
@@ -50,7 +50,7 @@ struct ClientRecords: View {
     var body: some View {
         VStack(spacing: 10) {
             Picker("History", selection: $part) {
-                Text("Estimates").tag(Part.estimates)
+                Text("Invoices").tag(Part.estimates)
                 Text("Activity").tag(Part.activity)
             }
             .pickerStyle(.segmented).labelsHidden()
@@ -60,7 +60,7 @@ struct ClientRecords: View {
 
     @ViewBuilder private var estimates: some View {
         if profile.estimates.isEmpty {
-            EmptyState("No estimates yet", text: "Create one with New invoice and save it. It appears here with its balance.").card()
+            EmptyState("No invoices yet", text: "Choose New invoice above and save it. It appears here with what is left to pay.").card()
         } else {
             CardRows(rows: profile.estimates) { estimate in
                 if estimate.isOpen {
@@ -71,8 +71,8 @@ struct ClientRecords: View {
             .card()
             Group {
                 if profile.estimate_count > profile.estimates.count {
-                    Text("The latest \(profile.estimates.count) of \(profile.estimate_count). Tap an open estimate to record a payment.")
-                } else { Text("Tap an open estimate to record a payment.") }
+                    Text("The latest \(profile.estimates.count) of \(profile.estimate_count). Tap an open invoice to record a payment.")
+                } else { Text("Tap an open invoice to record a payment.") }
             }
             .vayadFont(.footnote).foregroundStyle(Look.muted)
         }
@@ -80,7 +80,7 @@ struct ClientRecords: View {
 
     @ViewBuilder private var activity: some View {
         if profile.activity.isEmpty {
-            EmptyState("No activity yet", text: "Saved estimates, payments and reminders are listed here.").card()
+            EmptyState("No activity yet", text: "Saved invoices, payments and reminders are listed here.").card()
         } else {
             CardRows(rows: profile.activity.enumerated().map { Happened(id: $0.offset, event: $0.element) }) { row in
                 EventRow(event: row.event, busy: busy, remove: remove)
@@ -102,8 +102,8 @@ private struct EstimateRow: View {
         BalanceRow {
             VStack(alignment: .leading, spacing: 2) {
                 if let number = estimate.number, !number.isEmpty { Text(verbatim: number).vayadFont(.body, .medium) }
-                else { Text("Estimate").vayadFont(.body, .medium) }
-                Text("\(Dates.long(estimate.issue_date)) · Due \(Dates.short(estimate.due_date))").vayadFont(.footnote).foregroundStyle(Look.muted)
+                else { Text("Invoice").vayadFont(.body, .medium) }
+                days.vayadFont(.footnote).foregroundStyle(Look.muted)
             }
         } balance: {
             Text(Money.format(string: estimate.shown, currency: estimate.currency)).vayadFont(.body, .semibold)
@@ -111,6 +111,11 @@ private struct EstimateRow: View {
         }
         .frame(minHeight: 48).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var days: Text {
+        let due = Dates.short(estimate.due_date)
+        return estimate.issue_date.isEmpty ? Text("Due \(due)") : Text("\(Dates.long(estimate.issue_date)) · Due \(due)")
     }
 }
 
@@ -156,12 +161,7 @@ private struct EventRow: View {
     }
 }
 
-extension ClientProfile.Estimate {
-    /// Something is left to pay, so a payment can be recorded.
-    var isOpen: Bool { [.due, .partly_paid, .overdue].contains(state) }
-}
-
-private extension ClientProfile.Estimate.State {
+extension ClientProfile.Estimate.State {
     var label: LocalizedStringKey {
         switch self {
         case .due: "Due"

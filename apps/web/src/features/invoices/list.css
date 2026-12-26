@@ -1,18 +1,12 @@
-/* The choices a row offers open under that row and push the next rows down, so they never lie behind the bottom bar. */
+/* The choices a row offers open under it (.small-menu.in-row). */
 .invoices .row-item { flex-wrap: wrap; }
 .invoices .row-item > .icon-button { flex: none; background: transparent; color: var(--text-2); }
 .invoices .row-item > .icon-button:hover, .invoices .row-item > .icon-button[aria-expanded=true] { color: var(--text); background: var(--surface-2); }
-.invoices .small-menu.row-actions {
-  --round: var(--radius-md); --glide: var(--surface); position: relative; inset: auto; flex: 1 0 100%; min-width: 0; margin: 4px 0 10px; padding: 4px;
-  display: flex; flex-wrap: wrap; background: var(--surface-2); box-shadow: none;
-}
-.invoices .small-menu.row-actions button { flex: 1 0 auto; justify-content: center; min-height: 44px; border-radius: var(--radius-sm); font-size: .875rem; }
 
 /* A person's own invoices */
 .invoice-tools { display: grid; gap: 10px; margin: 4px 0 12px; }
-/* Five short words share the row by their own length, so they fit at 320 px. */
-.invoice-tools > .segmented { grid-template-columns: repeat(var(--count), auto); }
-.invoice-tools > .segmented button { min-width: 44px; padding: 0 6px; overflow-wrap: normal; }
+/* Five short words share the row by their own length, so they fit at 320 px. Much larger text gets a second row. */
+.invoice-tools > .segmented button { flex: 1 0 auto; min-width: 44px; padding: 0 6px; }
 .invoice-rows { outline: none; border-radius: var(--radius-md); }
 .invoice-rows:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 /* While another search is read the last rows stay, a little fainter if it takes a moment. */
@@ -20,12 +14,9 @@
 .invoice-rows[data-late] > .rows { opacity: .55; transition-delay: 200ms; }
 .invoice-list .row-item { gap: 4px; min-height: 65px; }
 .invoice-list .row-item[data-opening] .row { background: var(--surface-2); }
-/* Two in a row on a phone, so each choice keeps its whole name and the menu stays short. */
-.invoice-list .small-menu.row-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); }
-.invoice-list .small-menu.row-actions button { justify-content: flex-start; }
 .invoice-list > .button-row { margin-top: 12px; justify-content: center; }
 /* The Undo message stays above the bottom bar, and has a place of its own at the end of a short list. */
-.invoice-list > .undo-note { position: sticky; bottom: 12px; z-index: 2; height: auto; display: flex; justify-content: center; }
+.invoice-list > .undo-note { height: auto; }
 .invoice-list > .undo-note > .toast { margin-top: 12px; }
 .older-records { margin-top: 20px; }
 /* One button to begin with, not the same one twice. On a short screen it stays at the top, where it is in sight. */
@@ -39,22 +30,23 @@
 .keep-card p { color: var(--text-2); text-wrap: pretty; }
 
 /* The placeholders take the room of the rows that replace them. */
-.invoices .skel-row { min-height: 65px; }
+/* As tall as a row: its space and two lines of text. In columns it has one line, and the button decides. */
+.invoices .skel-row { min-height: calc(28px + 2.65rem); }
+@media (min-width: 900px) { .invoices .skel-row { min-height: 65px; } }
 .invoice-list .skel-row > .bone { display: none; }
 @media (max-width: 479px) {
   .invoices .skel-row > .bone { display: none; }
   .invoices .row-item > .icon-button { margin-inline-end: -8px; }
-  .invoices .small-menu.row-actions button { padding-inline: 8px; gap: 6px; }
 }
 @media (min-width: 700px) {
-  .invoice-tools { grid-template-columns: minmax(0, 420px) minmax(220px, 1fr); align-items: center; }
+  .invoice-tools { grid-template-columns: minmax(0, 420px) minmax(220px, 1fr); }
 }
 /* With room to spare the same words stand in columns: client, number, when, amount, state. */
 @media (min-width: 900px) {
-  .invoice-list .row.invoice-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(120px, auto) 96px; gap: 16px; }
-  .invoice-row > .row-main, .invoice-row > .row-main > small, .invoice-row > .row-end { display: contents; }
-  .invoice-row .row-main small > span { color: var(--muted); font-size: .875rem; }
-  .invoice-row .row-main small > span + span::before { content: none; }
-  .invoice-row .amount { justify-self: end; }
-  .invoice-row .badge { justify-self: start; }
+  .invoice-list .row.invoice-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 10.5rem 96px; gap: 16px; }
+  .invoice-list .invoice-row > .row-main, .invoice-list .invoice-row > .row-main > small, .invoice-list .invoice-row > .row-end { display: contents; }
+  .invoice-list .invoice-row .row-main small > span { color: var(--muted); font-size: var(--label-size); padding: 0; }
+  .invoice-list .invoice-row .row-main small > span::before { content: none; }
+  .invoice-list .invoice-row .amount { justify-self: end; }
+  .invoice-list .invoice-row .badge { justify-self: start; }
 }

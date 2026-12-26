@@ -1,121 +1,71 @@
 import Foundation
 import Observation
 
-/// The plan someone is trying out: every change with its way back, and the latest dry run of it. Nothing here sends or
-/// saves anything. It stays while Vayad is open, so a visit to another page doesn't lose it.
+/// The reminders a person plans for their own clients: every change with its way back. The plan stays on this device,
+/// for this account. Nothing here starts or sends anything.
 @MainActor @Observable final class PlanStudio {
-    enum Shape: Equatable { case loading, ready, failed }
     enum Command: CaseIterable, Sendable { case earlier, later, copy, remove }
     /// What the last change did, or why it wasn't possible.
     enum Note: Equatable, Sendable {
-        case changed(PlanStarter.Kind), copied(String), earlier(String), later(String), removed(String), kept([Int]), refused(PlanDraft.Problem)
+        case changed(PlanStarter.Kind), added, copied, earlier, later, removed, refused(PlanDraft.Problem)
         var canUndo: Bool { if case .refused = self { false } else { true } }
     }
-    /// Why there is no dry run.
-    enum Failure: Equatable, Sendable { case dueFirst, input, service(String), unavailable }
-    /// Everything a dry run depends on. An answer about anything else is never shown.
-    struct Query: Equatable, Sendable {
-        let rule: AutomationRule
-        let issue, due, approval: Date
-        let scenario: PlanScenario
-        let attempt: Int
-    }
-    private struct Answer { let query: Query, result: Result<AutomationForecast, Wrong> }
-    private struct Wrong: Error { let failure: Failure }
 
-    private(set) var shape = Shape.loading
-    private(set) var starters: [PlanStarter] = []
-    private(set) var plan: PlanDraft?
+    private(set) var now: OwnPlan
     private(set) var note: Note?
-    private var past: [PlanDraft] = []
-    private var future: [PlanDraft] = []
-    private var answer: Answer?
-    private var attempt = 0
-    var issue: Date
-    var due: Date
-    var approval = Date()
-    var scenario = PlanScenario.unpaid
-    var allFolders = false
-    var allClients = false
+    /// False when this device couldn't keep the plan.
+    private(set) var isKept = true
+    /// The names of the chosen clients, as far as they are known.
+    private(set) var names: [UUID: String] = [:]
+    private var past: [OwnPlan] = []
+    private var future: [OwnPlan] = []
+    /// The made-up invoice that shows the way through the map.
+    var test = PlanTest.unpaid
+    var testDue = Date().addingTimeInterval(14 * 86_400)
+    @ObservationIgnored private let owner: UUID
+    @ObservationIgnored private let disk: DraftDisk
 
-    init(issue: Date = Date(), due: Date? = nil) {
-        self.issue = issue
-        self.due = due ?? issue.addingTimeInterval(30 * 86_400)
+    init(owner: UUID, disk: DraftDisk = .standard) {
+        self.owner = owner
+        self.disk = disk
+        now = disk.plan(owner)?.plan ?? .first
     }
 
-    @ObservationIgnored private static var kept: (owner: UUID, studio: PlanStudio)?
+    @ObservationIgnored private static var kept: PlanStudio?
 
     /// The plan of this account. Another account starts with its own.
-    static func open(for owner: UUID, issue: Date, due: Date) -> PlanStudio {
-        if let kept, kept.owner == owner { return kept.studio }
-        let studio = PlanStudio(issue: issue, due: due)
-        kept = (owner, studio)
+    static func open(for owner: UUID, disk: DraftDisk = .standard) -> PlanStudio {
+        if let kept, kept.owner == owner { return kept }
+        let studio = PlanStudio(owner: owner, disk: disk)
+        kept = studio
         return studio
     }
+    /// Signing out erases the plan on the device. This one goes with it.
+    static func forget() { kept = nil }
 
-    func load(_ service: AccountService, _ grant: AccountService.Grant) async {
-        guard plan == nil else { return }
-        shape = .loading
-        do {
-            let rule = try await service.starterRule(grant)
-            guard !Task.isCancelled, !rule.steps.isEmpty else { return }
-            starters = PlanStarter.all(from: rule)
-            plan = PlanDraft(rule)
-            shape = .ready
-        } catch { if !Task.isCancelled { shape = .failed } }
-    }
-
-    // MARK: The dry run
-
-    var query: Query? { plan.map { Query(rule: $0.rule, issue: issue, due: due, approval: approval, scenario: scenario, attempt: attempt) } }
-    private var current: Answer? { answer.flatMap { $0.query == query ? $0 : nil } }
-    var forecast: AutomationForecast? { if case .success(let forecast)? = current?.result { forecast } else { nil } }
-    var failure: Failure? { if case .failure(let wrong)? = current?.result { wrong.failure } else { nil } }
-    var isChecking: Bool { current == nil }
-
-    /// Waits a moment first, so that a row of quick changes asks the service once.
-    func check(_ service: AccountService, _ grant: AccountService.Grant, after pause: Duration = .milliseconds(300)) async {
-        guard let query, answer?.query != query else { return }
-        let first = Dates.today(query.issue), last = Dates.today(query.due)
-        guard first <= last else { return answer = Answer(query: query, result: .failure(Wrong(failure: .dueFirst))) }
-        do {
-            try await Task.sleep(for: pause)
-            let trial = AutomationTrial(query.rule, issued: first, due: last, approved: query.approval, facts: query.scenario.facts)
-            let forecast = try await service.tryOut(trial, grant: grant)
-            guard !Task.isCancelled else { return }
-            answer = Answer(query: query, result: .success(forecast))
-        } catch {
-            guard !Task.isCancelled, !(error is CancellationError) else { return }
-            var failure = Failure.unavailable
-            if case .server(422, let words)? = error as? APIError { failure = words.map { $0 == "Invalid draft input" ? .input : .service($0) } ?? .input }
-            answer = Answer(query: query, result: .failure(Wrong(failure: failure)))
-        }
-    }
-
-    func retry() { attempt += 1 }
-
-    /// What has to change, by step. Nil holds what concerns the whole plan.
-    var problems: [Int?: [String]] {
-        // Dates that can't be worked out come back as one sentence that starts with the step it is about.
-        if case .service(let words)? = failure, words.hasPrefix("Step "), let number = Int(words.dropFirst(5).prefix { $0.isNumber }),
-           let count = plan?.rule.steps.count, (1...count).contains(number) {
-            return [number - 1: [words]]
-        }
-        return Dictionary(grouping: forecast?.problems ?? [], by: \.step_index).mapValues { $0.map(\.message) }
-    }
+    var plan: PlanDraft { now.plan }
+    var people: OwnPlan.People { now.people }
 
     // MARK: Changes
 
     var canUndo: Bool { !past.isEmpty }
     var canRedo: Bool { !future.isEmpty }
-    var starter: PlanStarter? { plan.flatMap { PlanStarter.matching($0.rule, in: starters) } }
 
-    func change(_ next: PlanDraft) {
-        guard let plan, next.rule != plan.rule else { return }
-        past = past.suffix(49) + [plan]
+    private func change(_ next: OwnPlan) {
+        guard next != now else { return }
+        past = past.suffix(49) + [now]
         future = []
         note = nil
-        self.plan = next
+        put(next)
+    }
+
+    /// The device keeps every step of the way, so closing the app loses nothing.
+    private func put(_ next: OwnPlan) {
+        now = next
+        do {
+            try disk.write(SavedPlan(next), owner: owner)
+            isKept = true
+        } catch { isKept = false }
     }
 
     /// Takes a change over, or says why it isn't possible. The answer is whether it was.
@@ -125,55 +75,112 @@ import Observation
             note = .refused(problem)
             return false
         case .success(let done):
-            change(done.plan)
-            note = done.kept.isEmpty ? words : .kept(done.kept)
+            change(OwnPlan(plan: done.plan, people: people))
+            note = words
             return true
         }
     }
 
-    func run(_ command: Command, on key: Int, of draft: PlanDraft? = nil) {
-        guard let plan = draft ?? plan, let index = plan.index(of: key) else { return }
-        let name = plan.rule.steps[index].name
+    func run(_ command: Command, on key: Int) {
+        guard let index = plan.index(of: key) else { return }
         switch command {
-        case .earlier: apply(plan.moving(index, by: -1), .earlier(name))
-        case .later: apply(plan.moving(index, by: 1), .later(name))
-        case .copy: apply(plan.copying(index), .copied(name))
-        case .remove: apply(plan.removing(index), .removed(name))
+        case .earlier: apply(plan.moving(index, by: -1), .earlier)
+        case .later: apply(plan.moving(index, by: 1), .later)
+        case .copy: apply(plan.copying(index), .copied)
+        case .remove: apply(plan.removing(index), .removed)
         }
     }
 
-    func use(_ starter: PlanStarter) {
-        guard let plan else { return }
-        change(plan.replacing(with: starter.applied(to: plan.rule, in: starters)))
-        note = .changed(starter.id)
+    /// One more reminder between two others. It uses the app that all the others use.
+    func add(at place: Int) {
+        let app = plan.onlyApp ?? .email
+        apply(plan.inserting(.reminder, at: place).map { change in
+            var change = change
+            if let index = change.key.flatMap(change.plan.index) {
+                change.plan.rule.steps[index] = PlanDraft.reminder(on: change.plan.rule.steps[index].schedule.offset_days, in: app)
+            }
+            return change
+        }, .added)
+    }
+
+    func use(_ flow: PlanStarter.Kind) {
+        change(OwnPlan(plan: plan.using(flow), people: people))
+        note = .changed(flow)
+    }
+
+    func choose(_ people: OwnPlan.People, names known: [UUID: String] = [:]) {
+        names.merge(known) { $1 }
+        change(OwnPlan(plan: plan, people: people))
     }
 
     func undo() {
-        guard let plan, let last = past.popLast() else { return }
-        future.insert(plan, at: 0)
+        guard let last = past.popLast() else { return }
+        future.insert(now, at: 0)
         note = nil
-        self.plan = last
+        put(last)
     }
 
     func redo() {
-        guard let plan, !future.isEmpty else { return }
-        past.append(plan)
+        guard !future.isEmpty else { return }
+        past.append(now)
         note = nil
-        self.plan = future.removeFirst()
+        put(future.removeFirst())
     }
 
     func dismissNote() { note = nil }
-}
 
-/// "09:00" as a moment a time picker can show, on a day that never matters.
-enum PlanClock {
-    static func date(_ clock: String) -> Date {
-        let parts = clock.split(separator: ":").compactMap { Int($0) }
-        return Date(timeIntervalSinceReferenceDate: parts.count == 2 ? Double(parts[0] * 3600 + parts[1] * 60) : 9 * 3600)
+    // MARK: Who it is for
+
+    /// A client who was deleted since leaves the plan by itself, so nobody has to clear them away.
+    func readNames(_ service: AccountService, _ grant: AccountService.Grant) async {
+        guard case .chosen(let asked) = people, asked.contains(where: { names[$0] == nil }),
+              let found = try? await service.cards(asked, grant: grant), !Task.isCancelled else { return }
+        names.merge(found.map { ($0.id, $0.name) }) { $1 }
+        let gone = Set(asked).subtracting(found.map(\.id))
+        guard !gone.isEmpty, case .chosen(let chosen) = people else { return }
+        put(OwnPlan(plan: plan, people: .chosen(chosen.filter { !gone.contains($0) })))
     }
 
-    static func text(_ date: Date) -> String {
-        let minutes = Int((date.timeIntervalSinceReferenceDate / 60).rounded(.down)) % 1440, day = (minutes + 1440) % 1440
-        return String(format: "%02d:%02d", day / 60, day % 60)
+    /// Up to three clients that the map shows, and how many more there are.
+    var shown: (clients: [PlanGuest], more: Int) {
+        guard case .chosen(let ids) = people else { return ([], 0) }
+        return (ids.prefix(3).map { PlanGuest(id: $0, name: names[$0] ?? String(localized: "Client")) }, max(0, ids.count - 3))
+    }
+
+    /// The clients in a few words, for the list.
+    var peopleWords: String {
+        guard case .chosen(let ids) = people else { return String(localized: "All my clients") }
+        let known = ids.compactMap { names[$0] }
+        switch ids.count {
+        case 0: return String(localized: "Not chosen yet")
+        case 1: return known.first ?? String(localized: "1 client")
+        case 2 where known.count == 2: return String(localized: "\(known[0]) and \(known[1])")
+        case let count: return known.first.map { String(localized: "\($0) and \(count - 1) more") } ?? String(localized: "\(count) clients")
+        }
+    }
+}
+
+/// A client on the map.
+struct PlanGuest: Identifiable, Hashable, Sendable {
+    let id: UUID
+    let name: String
+}
+
+/// What the made-up invoice of a test looks like. It starts and sends nothing.
+enum PlanTest: CaseIterable, Hashable, Sendable {
+    case unpaid, partial, paid, reply
+
+    var route: AutomationRule.Route {
+        switch self {
+        case .unpaid, .partial: .outstanding
+        case .paid: .paid
+        case .reply: .review
+        }
+    }
+
+    func rows(_ plan: PlanDraft) -> [AutomationForecast.Row] {
+        plan.rule.steps.enumerated().map { index, step in
+            .init(id: index, name: step.name, date: .distantPast, note: "", branch: "if", action: .reminder, route: route, block: nil)
+        }
     }
 }

@@ -35,7 +35,7 @@ export function OwnTest({test: {due, setDue, now, setCase}, plan}: {test: Return
     <div className="test-cases">
       <Segmented label="What the invoice looks like" value={now} onChange={setCase} options={CASES}/>
       <p className="fine-print" role="status">{text}</p>
-      <div className="date-rows"><label><span>Due date</span><input type="date" value={due} onChange={({target: {value}}) => { if (value) setDue(value); }}/></label></div>
+      <label className="field"><span className="field-label">Due date</span><input type="date" value={due} onChange={({target: {value}}) => { if (value) setDue(value); }}/></label>
     </div>
     <ol className="timeline occurrences">{remindersOf(plan).map(({key, day, app}, i) => {
       const {day: number, month} = instantParts(addDays(due, day) + 'T12:00:00Z', 'UTC');

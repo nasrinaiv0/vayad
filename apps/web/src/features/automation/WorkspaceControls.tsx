@@ -7,24 +7,17 @@ import {Icon} from '../../components/ui/primitives';
 import {useOperation} from './useOperation';
 import {ApprovalDetails,ApprovalReview} from './ApprovalReview';
 import type {Draft} from './planState';
-import {choicePage, clientLabels, mergeChoices, memberships, collectionPath, completeScope, confirmsCommand, groupRequest, isCheckpoints, isList, isOverview, isWorkflow,
+import {choicePage, clientLabels, mergeChoices, collectionPath, completeScope, confirmsCommand, groupRequest, isCheckpoints, isList, isOverview, isWorkflow,
   message, metrics, workflows, missingScope, type Options, type Checkpoint, type Choice, type Command, type Membership,
   type Overview, type Summary, type Workflow} from './collection';
 
-export function BusinessActivity({owner}:{owner:string}) {
-  const [workspaces,setWorkspaces]=useState<Membership[]>();
+export function BusinessActivity({workspaces}:{workspaces:readonly Membership[]}) {
   const [selected,select]=useState('');
-  const {error,busy,run}=useOperation();
-  const fetchScopes=()=>run(async signal=>setWorkspaces(await memberships(owner,signal)));
-  useEffect(()=>{ void fetchScopes(); },[owner]);
-  const member=workspaces?.find(row=>row.id===selected && row.owner===owner);
+  const member=workspaces.find(row=>row.id===selected);
   return <div className="form-stack">
-    {error && <p role="alert">{error} <button className="link-button" onClick={()=>void fetchScopes()}>Retry</button></p>}
-    {busy && <p role="status">Checking access…</p>}
-    {workspaces && (!workspaces.length ? <p>No business workspaces for this account.</p> :
-      <label className="field">Business workspace<select value={selected} onChange={e=>select(e.target.value)}>
-        <option value="">Select a workspace</option>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}
-      </select></label>)}
+    <label className="field"><span className="field-label">Business workspace</span><select value={selected} onChange={e=>select(e.target.value)}>
+      <option value="">Select a workspace</option>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}
+    </select></label>
     {member && <BusinessClients key={member.id} member={member}/>}
   </div>;
 }
@@ -53,7 +46,7 @@ export function ClientHistory({member,clients,day}:{member:Membership;clients:Ch
   const [id,choose]=useState('');
   return <>
     <p>No recorded reply does not establish delivery. Only verified payment can clear an outstanding balance.</p>
-    <label className="field">Business client<select value={id} onChange={e=>choose(e.target.value)}>
+    <label className="field"><span className="field-label">Business client</span><select value={id} onChange={e=>choose(e.target.value)}>
       <option value="">Select a client</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
     </select></label>
     {id && <Records key={id} member={member} id={id} day={day}/>}
@@ -186,10 +179,11 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
       throw e;
     }
   }, 'write');
+  const unchanged=!dirty&&!!current;
   return <section className="card panel-card" aria-label="Sandbox plans">
     <h3>Sandbox plans</h3>
     {listError && <p role="alert">{listError} <button className="link-button" onClick={()=>setRefresh(n=>n+1)}>Retry</button></p>}
-    <label className="field">Saved plan<select value={current?.id??''} disabled={busy||dirty}
+    <label className="field"><span className="field-label">Saved plan</span><select value={current?.id??''} disabled={busy||dirty}
       onChange={e=>{const key=e.target.value; if (key) void run(async signal=>select(await read(key,signal))); else select(null);}}>
       <option value="">New plan</option>
       {current && !rows.some(r=>r.id===current.id) && <option value={current.id}>{current.name}</option>}
@@ -205,7 +199,8 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
       <Icon as={CalendarCheck} size={17}/>View approved schedule
     </button>}
     {optionsReady && unavailable && <p role="alert">Review unavailable selections. Remove or replace missing clients, groups, folders or senders before approval.</p>}
-    <button className="button primary" disabled={!optionsReady||unavailable||!completeScope(draft.scope)||busy||!!conflict||(!dirty&&!!current)} onClick={()=>void save()}>Save plan</button>
+    <button className={'button primary'+(unchanged?' is-idle':'')} disabled={!optionsReady||unavailable||!completeScope(draft.scope)||busy||!!conflict}
+      aria-disabled={unchanged} onClick={()=>{if(!unchanged) void save();}}>Save plan</button>
     {dirty && !conflict && <button className="button secondary" disabled={busy} onClick={()=>select(current)}>Discard edits</button>}
     {notice && !dirty && <p role="status">{notice}</p>}
     {error && !command && <p role="alert">{error}</p>}

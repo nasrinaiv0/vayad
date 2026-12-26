@@ -43,6 +43,8 @@ export interface Draft {
   draftOrigin?: string;
   legacy?: true;
   printedTerms?: string;
+  /** The saved client whose own design still has to be read. Until then, saving leaves that design alone. */
+  designOf?: string | undefined;
 }
 
 export interface PendingDraftSave {
@@ -149,6 +151,7 @@ export function parseDraft(value: unknown): Draft | null {
     ...(isSnapshotFields(value.snapshot) ? {snapshot: snapshotFields(value.snapshot)} : {}),
     ...(value.legacy === true ? {legacy: true} : {}),
     ...(typeof value.printedTerms === 'string' ? {printedTerms: limitCharacters(value.printedTerms, 1000)} : {}),
+    ...(typeof value.designOf === 'string' && /^[\da-f-]{36}$/i.test(value.designOf) ? {designOf: value.designOf} : {}),
     ...(typeof value.draftOrigin === 'string' && /^[\da-f-]{36}$/i.test(value.draftOrigin) ? {draftOrigin: value.draftOrigin} : {}),
     ...(isObject(value.pendingSave) && typeof value.pendingSave.id === 'string' &&
       /^[\da-f-]{36}$/i.test(value.pendingSave.id) && isObject(value.pendingSave.request)

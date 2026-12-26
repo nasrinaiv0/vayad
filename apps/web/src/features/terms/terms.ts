@@ -3,6 +3,8 @@ import {isObject} from '../../lib/api';
 export interface TermsText { title: string; text: string }
 export interface TermsOption extends TermsText { id: string; /** Words in a question that this wording answers. */ about: RegExp }
 export const MAX_TERMS = 1000;
+/** Shown in an empty box for terms, in setup and in Settings. */
+export const TERMS_EXAMPLE = 'When payment is due and how changes are agreed';
 const MAX_NAME = 60;
 
 const isFilled = (value: unknown, most: number): value is string => typeof value === 'string' && value.length <= most && value.trim().length > 0;

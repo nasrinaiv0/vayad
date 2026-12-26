@@ -4,7 +4,9 @@ import {Dialog} from '../../components/ui/Dialog';
 import {Icon, Segmented} from '../../components/ui/primitives';
 import {useToast} from '../../components/ui/Toast';
 import {ApiError} from '../../lib/api';
-import {formatDate, formatDecimal, localToday} from '../../lib/format';
+import {dotted, formatDate, formatDecimal, localToday} from '../../lib/format';
+import {t} from '../../lib/i18n';
+import {useWorkspaceData} from '../../lib/workspace';
 import {channelLabel} from '../automation/channels';
 import type {Channel, Reach} from './links';
 import {choicesFor, thisDevice} from './apps';
@@ -31,6 +33,7 @@ export function PlanSheet({owner, estimates, client, to, preferred, onClose}: {
 }) {
   const toast = useToast();
   const {change} = usePlans(owner);
+  const sends = (useWorkspaceData().capabilities?.message_apps ?? []).length > 0;
   const [today] = useState(localToday);
   const [device] = useState(thisDevice);
   const [estimate, setEstimate] = useState(estimates[0]);
@@ -85,11 +88,11 @@ export function PlanSheet({owner, estimates, client, to, preferred, onClose}: {
       <Segmented label="Ready-made plans" value={kind} options={READY_MADE} onChange={next => show(next, estimate)}/>
       <p className="field-hint plan-hint">{READY_MADE.find(({value}) => value === kind)?.hint}</p>
       <PlanTimeline label="Reminders in order" items={days.map((day, index) => ({key: day.send_on + index, dot: index + 1, title: formatDate(day.send_on),
-        detail: `${day.send_on === today ? 'Today' : fromDue(day.send_on, estimate.due_date)} · ${channelLabel(day.channel)}`,
+        detail: dotted(day.send_on === today ? 'Today' : fromDue(day.send_on, estimate.due_date), channelLabel(day.channel)),
         onOpen: () => { setEditing({index, day}); setError(''); }}))}/>
       {days.length < MOST_DAYS && <button type="button" className="button secondary small plan-more" onClick={() => setEditing({index: days.length, day: oneMore(days, start)})}><Icon as={Plus} size={17}/>Add a reminder</button>}
-      {/* "Send for me" belongs here, above this note, once the service reports which apps it can send through by itself. */}
-      <p className="fine-print">On each day Vayad has the message ready, and you send it yourself. Reminders stop when nothing is left to pay.</p>
+      <p className="fine-print">{sends ? t('On each day Vayad has the message ready, and you send it. After you start, you can let Vayad send it for you. Reminders stop when nothing is left to pay.')
+        : 'On each day Vayad has the message ready, and you send it yourself. Reminders stop when nothing is left to pay.'}</p>
     </div>
   </Dialog>;
 }

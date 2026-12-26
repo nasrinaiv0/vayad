@@ -1,12 +1,19 @@
 /* Sizes follow the box the carousel is in, so it works on a page and in a sheet. */
 /* --around is what stands above and below a page: the header, the name, the buttons and the dock. */
-.carousel { --around: 32rem; container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; }
+/* --bleed is the space beside the carousel, so the neighbouring pages run to the edge of the screen or the sheet. */
+.carousel {
+  --around: 32rem; --least: 11.5rem; --bleed: 0px; container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px;
+  margin-inline: calc(-1 * var(--bleed));
+}
+.sheet .carousel { --bleed: var(--pad); }
+:is(.carousel-track, .carousel-loading .carousel-frame) { --page: min(76cqw, 27rem, max(var(--least), (100dvh - var(--around)) * .707)); }
 .carousel-track {
-  --page: min(76cqw, 27rem, max(11.5rem, (100dvh - var(--around)) * .707));
   display: flex; gap: 14px; width: 100%; padding: 4px calc(50cqw - var(--page) / 2); overflow-x: auto; overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: var(--radius-md);
 }
 @media (min-width: 600px) { .carousel { --around: 33rem; } }
+/* On a short phone the name, the arrows and the button still stand above the message bar. */
+@media (max-height: 640px) { .carousel { --least: 7.5rem; gap: 6px; } }
 .carousel-track::-webkit-scrollbar { display: none; }
 .carousel-page { flex: none; width: var(--page); scroll-snap-align: center; scroll-snap-stop: always; }
 .carousel-page[aria-hidden='true'] { cursor: pointer; }
@@ -35,7 +42,18 @@
 .carousel-note { margin-top: 0; }
 
 .carousel-loading > .skel-body { display: grid; justify-items: center; gap: 12px; width: 100%; }
-.carousel-loading .carousel-frame { display: grid; align-content: start; gap: 14px; width: min(76cqw, 27rem, max(11.5rem, (100dvh - var(--around)) * .707)); padding: 20px; background: var(--surface); }
+.carousel-loading .carousel-frame { display: grid; align-content: start; gap: 14px; width: var(--page); padding: 20px; background: var(--surface); }
+
+/* A phone held sideways: the page on one side, its name and the buttons on the other. As many pages as fit whole, so none is cut in the middle of the row. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .carousel { --around: 9rem; grid-template: 1fr repeat(3, auto) 1fr / minmax(0, 1fr) 14rem; column-gap: 20px; padding-inline-end: var(--bleed); }
+  .carousel-track { --side: 14px; grid-area: 1 / 1 / -1; width: calc(var(--page) + 2 * var(--side)); padding-inline: var(--side); }
+  .carousel-caption { grid-area: 2 / 2; width: 100%; }
+  .carousel-actions { grid-area: 3 / 2; }
+  .carousel-note { grid-area: 4 / 2; }
+  .carousel-loading > .skel-body { grid-area: 1 / 1 / -1; }
+  @container (min-width: 48rem) { .carousel-track { --side: calc(var(--page) + 14px); } }
+}
 
 @media (prefers-reduced-motion: reduce) { .carousel-frame { transition: none; } }
 @media (forced-colors: active) { .carousel-page[data-locked='true'] .pi { filter: none; } }

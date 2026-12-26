@@ -1,1 +1,1 @@
-Draft an invoice, check the total and save a PDF in a few taps.
+Make an invoice, send it your way and see which clients still owe you.

@@ -9,7 +9,7 @@ from psycopg.conninfo import conninfo_to_dict
 from psycopg.pq import TransactionStatus
 
 WorkerRole = Literal["vayad_collection_runner", "vayad_collection_monitor", "vayad_recurring_runner",
-                     "vayad_follow_up_runner"]
+                     "vayad_follow_up_runner", "vayad_message_runner"]
 URI_PARAMETERS = frozenset({"host", "port", "user", "password", "dbname", "sslmode"})
 # Supabase signs its database certificates with its own authority, which system trust stores do not include.
 # From supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt; it expires on 26 April 2031.

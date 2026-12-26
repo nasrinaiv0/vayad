@@ -72,7 +72,7 @@ struct SignInView: View {
             ProgressView("Opening your account…")
         } else {
             Button("Try again") { Task { await account.retryPlan() } }.buttonStyle(.vayadPrimary)
-            Button("Back to sign-in") { account.signOut() }.buttonStyle(.vayadQuiet)
+            LeaveButton("Back to sign-in").buttonStyle(.vayadQuiet)
         }
     }
 
@@ -86,7 +86,7 @@ struct SignInView: View {
                 Button("How deletion works") { policy = .deletion }.frame(minHeight: Look.control)
                 Link("Email our privacy team", destination: URL(string: "mailto:dpo@nasrinai.com")!).frame(minHeight: Look.control)
             } else if isAsking && !account.busy {
-                Button("Delete account") { account.startDeletion() }.frame(minHeight: Look.control)
+                LeaveButton("Delete account") { account.startDeletion() }.frame(minHeight: Look.control)
             }
         }
         .buttonStyle(.plain).vayadFont(.footnote, .semibold).foregroundStyle(Look.link)
@@ -115,7 +115,7 @@ private struct SignInEmail: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            SettingsField("Email address", text: $email, prompt: "you@example.com", kind: .email).submitLabel(.send).onSubmit(send).card()
+            SettingsField("Email address", text: $email, prompt: "you@example.com", kind: .email).submitLabel(.send).onSubmit(send)
             Button(action: send) { Text(account.busy ? "Sending…" : "Email me a sign-in code").frame(maxWidth: .infinity) }
                 .buttonStyle(.vayadPrimary).disabled(!EmailAddress.isLikely(address))
         }
@@ -131,7 +131,6 @@ private struct SignInEmail: View {
 private struct AppleSignIn: View {
     @Binding var isOpen: Bool
     @Environment(NativeAccount.self) private var account
-    @Environment(\.colorScheme) private var scheme
     @State private var expected: String?
 
     var body: some View {
@@ -148,7 +147,7 @@ private struct AppleSignIn: View {
             isOpen = false
             finish(result, state)
         }
-        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+        .appleButtonLook(whileOpen: expected != nil)
         .frame(height: 50).clipShape(Capsule())
         .onDisappear {
             if let expected { account.cancelAppleSignIn(expected) }

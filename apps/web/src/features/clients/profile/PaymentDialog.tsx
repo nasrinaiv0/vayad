@@ -1,7 +1,8 @@
-import {useEffect, useRef, useState, type FormEvent} from 'react';
+import {useEffect, useId, useRef, useState, type FormEvent} from 'react';
 import {Dialog} from '../../../components/ui/Dialog';
 import {ApiError} from '../../../lib/api';
 import {formatDecimal, localToday} from '../../../lib/format';
+import {amountExample, amountToType, typedAmount} from '../../../lib/typedAmount';
 import {recordPayment, type ClientEstimate, type ClientProfile} from './clientProfile';
 
 function failure(error: unknown): string {
@@ -16,6 +17,10 @@ export function PaymentDialog({owner, clientId, estimate, onClose, onSaved}: {
 }) {
   // One number for every try, so a repeated request cannot record the payment twice.
   const [payment] = useState(() => crypto.randomUUID());
+  const form = useId();
+  const [typed, setTyped] = useState(() => amountToType(estimate.balance));
+  const [unclear, setUnclear] = useState(false);
+  const amount = typedAmount(typed, estimate.currency);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const operation = useRef<AbortController | null>(null);
@@ -23,6 +28,11 @@ export function PaymentDialog({owner, clientId, estimate, onClose, onSaved}: {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (operation.current) return;
+    if (amount === null) {
+      setUnclear(true);
+      event.currentTarget.querySelector('input')?.focus();
+      return;
+    }
     const fields = new FormData(event.currentTarget);
     const controller = new AbortController();
     operation.current = controller;
@@ -30,7 +40,7 @@ export function PaymentDialog({owner, clientId, estimate, onClose, onSaved}: {
     setError('');
     try {
       const next = await recordPayment(owner, clientId, {id: payment, estimate_id: estimate.id,
-        amount: String(fields.get('amount') ?? '').replace(/[,\s]/g, ''), paid_on: String(fields.get('paid_on') ?? '')}, controller.signal);
+        amount, paid_on: String(fields.get('paid_on') ?? '')}, controller.signal);
       if (!controller.signal.aborted) onSaved(next);
     } catch (reason) {
       if (!controller.signal.aborted) setError(failure(reason));
@@ -40,13 +50,16 @@ export function PaymentDialog({owner, clientId, estimate, onClose, onSaved}: {
     }
   }
   return <Dialog open onClose={onClose} busy={busy} size="sm" title="Record a payment"
-    description={`${estimate.number || 'Invoice'} · ${formatDecimal(estimate.currency, estimate.balance)} left to pay`}>
-    <form className="form-stack" onSubmit={event => void save(event)}>
+    description={`${estimate.number || 'Invoice'} · ${formatDecimal(estimate.currency, estimate.balance)} left to pay`}
+    footer={<button type="submit" form={form} className="button primary block" disabled={busy}>{busy ? 'Saving…' : 'Record payment'}</button>}>
+    <form id={form} className="form-stack" onSubmit={event => void save(event)}>
       <label className="field"><span className="field-label">Amount received ({estimate.currency})</span>
-        <input name="amount" inputMode="decimal" autoComplete="off" required defaultValue={estimate.balance} data-autofocus/></label>
+        <input inputMode="decimal" autoComplete="off" required value={typed} data-autofocus aria-invalid={unclear || undefined} aria-describedby={form + '-amount'}
+          onChange={event => { setTyped(event.target.value); setUnclear(false); }}/></label>
+      {unclear ? <p id={form + '-amount'} role="alert" className="inline-error">{`Write the amount like ${amountExample(estimate.currency)}.`}</p>
+        : <p id={form + '-amount'} aria-live="polite" className="field-hint">{amount !== null && `Vayad records ${formatDecimal(estimate.currency, amount)}.`}</p>}
       <label className="field"><span className="field-label">Date received</span><input name="paid_on" type="date" required max={localToday()} defaultValue={localToday()}/></label>
       {error && <p role="alert" className="inline-error">{error}</p>}
-      <button className="button primary block" disabled={busy}>{busy ? 'Saving…' : 'Record payment'}</button>
       <p className="fine-print">For your own records. Vayad doesn’t collect or verify payments.</p>
     </form>
   </Dialog>;

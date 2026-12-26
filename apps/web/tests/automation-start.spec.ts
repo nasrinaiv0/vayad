@@ -122,6 +122,9 @@ test('one reminder takes its own words, and one app can go to every reminder', a
   await dialog.getByRole('button', {name: 'Save changes'}).click();
   await expect(map.getByRole('button', {name: /^5 days before/})).toContainText('WhatsApp');
   await expect(map.getByRole('button', {name: /^Due today/})).toContainText('WhatsApp');
+  // A reminder added now takes the app all the others use.
+  await map.getByRole('button', {name: 'Add a step after 30 days overdue'}).click();
+  await expect(map.getByRole('button', {name: /^37 days overdue/})).toContainText('WhatsApp');
   // Two reminders can't share a day.
   await map.getByRole('button', {name: /^7 days overdue/}).click();
   await dialog.getByRole('combobox', {name: 'Before or after'}).selectOption('on');
@@ -133,7 +136,7 @@ test('one reminder takes its own words, and one app can go to every reminder', a
   await expect(dialog.getByRole('button', {name: 'Done'})).toBeVisible();
   const {steps} = own.sent.at(-1)!.body as {steps: {send_on: string; channel: string; words: string}[]};
   expect(steps[0]).toEqual({send_on: inDays(9), channel: 'whatsapp', words: 'Hi Dirk,\n\nYour invoice is due on Friday.'});
-  expect(steps.map(({channel}) => channel)).toEqual(Array(4).fill('whatsapp'));
+  expect(steps.map(({channel}) => channel)).toEqual(Array(5).fill('whatsapp'));
 });
 
 test('an email reminder says that the person sends it, where Vayad can also email for them', async ({page}) => {

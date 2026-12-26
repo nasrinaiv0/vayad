@@ -47,7 +47,7 @@ struct DevicesSettings: View {
             Button("Cancel", role: .cancel) {}
             Button("Sign out") { Task { await signOut() } }
         } message: {
-            Text("Other devices are signed out within a short time. Drafts on them are removed the next time Vayad opens there.")
+            Text("Other devices are signed out within a short time. What they keep is removed the next time Vayad opens there.")
         }
     }
 

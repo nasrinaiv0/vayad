@@ -232,6 +232,22 @@ import XCTest
                        [.client, .price("Logo")], "Nobody named a price, so the form asks for it")
     }
 
+    func testAnAmountFromAriesAIKeepsTheCurrencyThatWasNamed() async throws {
+        consent().change(to: true, for: person)
+        let draft = try answer("""
+            {"source":"model","text":"Here it is.","nothing_done":true,"card":{"kind":"draft","client":"Dirk","description":"Logo","quantity":"1","unit":"","unit_price":"900"}}
+            """)
+        for (words, currency, asks) in [("I made a logo for Dirk and we agreed on €900, can you write it up?", "EUR", false),
+                                        ("I made a logo for Dirk and we agreed on $900, can you write it up?", "PHP", true)] {
+            let chats = store()
+            chats.send(words, with: reach { draft })
+            try await settled(chats)
+            guard case .invoice(let idea) = answer(chats)?.card else { return XCTFail("No invoice") }
+            XCTAssertEqual(idea.currency, currency, words)
+            XCTAssertEqual(idea.checks, asks ? [.currency] : [], words)
+        }
+    }
+
     func testTheMenuTurnsAIOnAndOffWithoutSendingAnything() async throws {
         let chats = store(), reach = try talking()
         chats.send("Plan reminders", with: reach)
@@ -286,7 +302,102 @@ import XCTest
 
     // MARK: Designs
 
+    func testEveryDesignHasItsOwnBackground() async throws {
+        let webp = "data:image/webp;base64," + Data("RIFF0000WEBPVP8 ".utf8).base64EncodedString()
+        let chats = store(), pictures = chats.pictures, message = UUID()
+        let first = DesignPictures.Place(message: message, index: 0), second = DesignPictures.Place(message: message, index: 1)
+        await pictures.paint(first) { PaintedBackground(image: webp, remaining: 9) }
+        XCTAssertEqual(pictures.picture(first)?.address, webp)
+        XCTAssertNil(pictures.picture(second))
+        XCTAssertEqual(pictures.remaining, 9)
+        await pictures.paint(second) { throw APIError.server(429, "You have used all 10 AI backgrounds for this month. You get more on the 1st.") }
+        XCTAssertEqual(pictures.picture(second), .failed("You have used all 10 AI backgrounds for this month. You get more on the 1st."))
+        await pictures.paint(second) { throw APIError.server(0) }
+        XCTAssertEqual(pictures.picture(second), .failed("The background could not be made. Try again."))
+        pictures.erase(first)
+        XCTAssertNil(pictures.picture(first))
+        await pictures.paint(first) {
+            // The person cleared this device while the picture was on its way.
+            await chats.deleteAll()
+            return PaintedBackground(image: webp, remaining: 8)
+        }
+        XCTAssertNil(pictures.picture(first))
+    }
+
+    func testABackgroundKnowsOnlyTheLookAndTheColors() async throws {
+        let design = try XCTUnwrap(PremiumCollection.bundled().first), webp = "data:image/webp;base64," + Data("RIFF0000WEBPVP8 ".utf8).base64EncodedString()
+        let service = ServiceStub.service { _ in .init(body: #"{"image":"\#(webp)","remaining":4}"#) }
+        let grant = AccountService.Grant(access_token: "session", expiresAt: Date().addingTimeInterval(300), user: .init(id: person, email: nil, factors: nil))
+        let made = try await service.paintBackground(BackgroundWish("soft waves", on: design, for: nil), grant: grant)
+        XCTAssertEqual(made, PaintedBackground(image: webp, remaining: 4))
+        let sent = try XCTUnwrap(ServiceStub.requests.last)
+        XCTAssertEqual(sent.request.url?.path, "/api/v1/designs/background")
+        XCTAssertEqual(sent.json?.keys.sorted(), ["category", "description", "palette"])
+        XCTAssertEqual((sent.json?["palette"] as? [String: String])?["primary"], design.palette.primary)
+        let wrong = ServiceStub.service { _ in .init(body: #"{"image":"https://example.com/a.webp","remaining":null}"#) }
+        do {
+            _ = try await wrong.paintBackground(BackgroundWish("soft waves", on: design, for: nil), grant: grant)
+            XCTFail("Only a prepared picture goes behind an invoice")
+        } catch {}
+    }
+
+    func testNoLookLeavesTheDeviceBeforeThePersonAllowsIt() async throws {
+        consent().change(to: true, for: person)
+        let looks = Asked()
+        var reach = try talking()
+        reach.draw = { look in
+            looks.add(try ChatQuestion([.person(look)], currency: "PHP", canDesign: false))
+            throw APIError.offline
+        }
+        let chats = store()
+        chats.startNew(.design)
+        chats.send("Sage green leaves", with: reach)
+        XCTAssertTrue(chats.asksAboutDesigns, "The yes to AI answers doesn't cover it")
+        XCTAssertNil(chats.work)
+        chats.keepDesignsHere()
+        XCTAssertFalse(chats.asksAboutDesigns)
+        XCTAssertEqual(answer(chats)?.card, .page(.templates))
+
+        chats.send("Sage green leaves with gold", with: reach)
+        XCTAssertTrue(chats.asksAboutDesigns)
+        XCTAssertTrue(looks.questions.isEmpty)
+        chats.allowDesigns(with: reach)
+        try await settled(chats)
+        XCTAssertEqual(looks.questions.count, 1)
+        chats.send("Darker", with: reach)
+        XCTAssertFalse(chats.asksAboutDesigns, "It is asked once")
+        try await settled(chats)
+
+        // Turned off in Settings. The button of a design asks again, and goes on by itself after a yes.
+        consent().change(to: false, for: person, .designs)
+        XCTAssertTrue(chats.allowsAI(reach), "The two choices are separate")
+        var painted = 0
+        chats.whenDesignsAllowed(reach) { _ in painted += 1 }
+        XCTAssertEqual(painted, 0)
+        XCTAssertTrue(chats.asksAboutDesigns)
+        chats.allowDesigns(with: reach)
+        XCTAssertEqual(painted, 1)
+        chats.whenDesignsAllowed(reach) { _ in painted += 1 }
+        XCTAssertEqual(painted, 2)
+    }
+
+    func testTheQuestionAboutDesignsStaysInItsChat() async throws {
+        var reach = try talking()
+        reach.draw = { _ in throw APIError.offline }
+        let chats = store()
+        chats.send("Design a sage green template", with: reach)
+        chats.design("sage green template", with: reach)
+        XCTAssertTrue(chats.asksAboutDesigns)
+        chats.startNew()
+        XCTAssertFalse(chats.asksAboutDesigns)
+        chats.open(try XCTUnwrap(chats.history.first?.id))
+        XCTAssertTrue(chats.asksAboutDesigns)
+        chats.send("Show my clients", with: reach)
+        XCTAssertFalse(chats.asksAboutDesigns, "The person went on with something else")
+    }
+
     func testADesignChatSendsOnlyTheLook() async throws {
+        consent().change(to: true, for: person, .designs)
         let drawn = DesignSet(source: .openrouter, designs: Array(try PremiumCollection.bundled().prefix(3)), note: "Made from your description")
         let looks = Asked()
         var reach = try talking()
@@ -320,6 +431,7 @@ import XCTest
     }
 
     func testADesignThatFailsCanBeTriedAgain() async throws {
+        consent().change(to: true, for: person, .designs)
         var reach = try talking()
         reach.draw = { _ in throw APIError.server(422, "Vayad only designs invoices.") }
         let chats = store()

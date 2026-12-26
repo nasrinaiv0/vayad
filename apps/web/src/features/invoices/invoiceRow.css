@@ -1,7 +1,10 @@
 /* One invoice in a list: who and what on the left, the money and its state on the right. */
 .row.invoice-row { grid-template-columns: minmax(0, 1fr) auto; }
-.invoice-row .row-main small { display: flex; flex-wrap: wrap; column-gap: 8px; }
-.invoice-row .row-main small > span + span::before { content: '·'; margin-inline-end: 8px; }
+/* A dot stands between two facts. At the start of a line it lies outside the text and is cut off. A screen reader skips it. */
+.invoice-row .row-main { overflow: clip; }
+.invoice-row .row-main small { display: flex; flex-wrap: wrap; margin-inline-start: -14px; }
+.invoice-row .row-main small > span { position: relative; padding-inline-start: 14px; }
+.invoice-row .row-main small > span::before { content: '·'; content: '·' / ''; position: absolute; inset-inline-start: 5px; }
 .invoice-row .row-main strong, .invoice-number { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.invoice-number { -webkit-line-clamp: 1; }
+@media (max-width: 479px) { .row.invoice-row[data-long] { grid-template-columns: minmax(0, 1fr); } }
 .invoice-row .amount { font-variant-numeric: tabular-nums; }

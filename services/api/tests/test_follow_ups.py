@@ -150,6 +150,18 @@ def test_pause_continue_remove_and_pause_everything(send_world: SendWorld) -> No
     assert call(f"/{made['id']}/remove", {})[1]["items"] == []
 
 
+def test_a_client_who_stopped_every_reminder_is_not_reminded_by_email(send_world: SendWorld) -> None:  # noqa: F811
+    due = today() + timedelta(days=10)
+    made = call("", request(emailed(send_world, due), due))[1]
+    # The client pressed Stop on their page for reminders in another app. The database shows this follow-up as paused.
+    row = next(iter(send_world.tables.follow_ups.values()))
+    send_world.tables.said_no.add(row["details"]["client_address"])
+    assert (call("")[1]["items"][0]["status"], call("")[1]["items"][0]["reason"]) == ("paused", "stop")
+    status, reply = call(f"/{made['id']}/continue", {})
+    assert (status, reply["detail"]) == (409, "This client wants no reminders, so Vayad doesn’t email them either.")
+    assert call(f"/{made['id']}/pause", {})[0] == 200 and call(f"/{made['id']}/remove", {})[1]["items"] == []
+
+
 @pytest.mark.parametrize("missing", ["VAYAD_FOLLOW_UPS_ENABLED", "VAYAD_FOLLOW_UP_DATABASE_URL", "VAYAD_MAILBOXES_ENABLED"])
 def test_everything_is_off_until_it_is_set_up(send_world: SendWorld, monkeypatch: pytest.MonkeyPatch, missing: str) -> None:  # noqa: F811
     due = today() + timedelta(days=10)

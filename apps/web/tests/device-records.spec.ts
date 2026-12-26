@@ -346,4 +346,7 @@ test('the next person to sign in on a shared computer leaves nothing of the last
   // Free keeps one account on a device. The last person's records go anyway.
   await expect(page.getByRole('heading',{name:'Device limit reached'})).toBeVisible();
   await expect.poll(()=>kept(page)).toEqual([]);
+  // This account left nothing here either, so leaving has nothing to ask.
+  await action(page,'Use another account').click();
+  await expect(page.getByLabel('Email address')).toBeEditable();
 });

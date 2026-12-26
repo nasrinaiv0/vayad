@@ -147,6 +147,15 @@ extension View {
     }
 }
 
+/// The theme the person chose, for each window.
+struct ChosenTheme: ViewModifier {
+    @AppStorage("vayad.theme") private var theme = "system"
+
+    func body(content: Content) -> some View {
+        content.preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
+    }
+}
+
 extension Look {
     /// Page titles belong to the system's navigation bar on iPhone and iPad, which takes its font here.
     @MainActor static func dressBars() {

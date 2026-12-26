@@ -322,6 +322,33 @@
         "title": "AppleStart",
         "type": "object"
       },
+      "Approval": {
+        "additionalProperties": false,
+        "properties": {
+          "positions": {
+            "items": {
+              "maximum": 12.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Positions",
+            "type": "array"
+          },
+          "seen": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Seen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seen",
+          "positions"
+        ],
+        "title": "Approval",
+        "type": "object"
+      },
       "ApprovedRevision": {
         "additionalProperties": false,
         "properties": {
@@ -599,6 +626,19 @@
             "default": false,
             "title": "Mailboxes Configured",
             "type": "boolean"
+          },
+          "message_apps": {
+            "items": {
+              "enum": [
+                "telegram",
+                "whatsapp",
+                "line",
+                "sms"
+              ],
+              "type": "string"
+            },
+            "title": "Message Apps",
+            "type": "array"
           },
           "mode": {
             "const": "draft-only",
@@ -1231,6 +1271,98 @@
         "title": "ClientProfile",
         "type": "object"
       },
+      "ClientWay": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client's own page. The same one for saying yes and for stopping. None once they stopped.",
+            "title": "Link"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the client agreed, stopped or was asked.",
+            "title": "Since"
+          },
+          "state": {
+            "enum": [
+              "agreed",
+              "off",
+              "connect",
+              "reconnect",
+              "waiting",
+              "country",
+              "phone",
+              "abroad",
+              "stopped",
+              "ask",
+              "asked"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "way": {
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "line",
+              "sms"
+            ],
+            "title": "Way",
+            "type": "string"
+          }
+        },
+        "required": [
+          "way",
+          "state",
+          "since",
+          "link"
+        ],
+        "title": "ClientWay",
+        "type": "object"
+      },
+      "ClientWays": {
+        "additionalProperties": false,
+        "properties": {
+          "business": {
+            "title": "Business",
+            "type": "string"
+          },
+          "client": {
+            "title": "Client",
+            "type": "string"
+          },
+          "ways": {
+            "items": {
+              "$ref": "#/components/schemas/ClientWay"
+            },
+            "title": "Ways",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client",
+          "business",
+          "ways"
+        ],
+        "title": "ClientWays",
+        "type": "object"
+      },
       "CollectionActivity": {
         "additionalProperties": false,
         "properties": {
@@ -1732,6 +1864,100 @@
           "snapshot"
         ],
         "title": "CompleteDraft",
+        "type": "object"
+      },
+      "ConnectedAccount": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "connected_at": {
+            "format": "date-time",
+            "title": "Connected At",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Details",
+            "type": "object"
+          },
+          "name": {
+            "description": "What a client sees: the bot, business or sender name.",
+            "title": "Name",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "line",
+              "semaphore",
+              "twilio"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "replies_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the service has to send what clients write. The person pastes it there.",
+            "title": "Replies Url"
+          },
+          "state": {
+            "description": "waiting: the service hasn't reached Vayad yet, so a client's STOP could get lost and nothing is sent.",
+            "enum": [
+              "ready",
+              "waiting",
+              "reconnect"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "verify_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "WhatsApp asks for this code once, next to the address.",
+            "title": "Verify Code"
+          },
+          "way": {
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "line",
+              "sms"
+            ],
+            "title": "Way",
+            "type": "string"
+          }
+        },
+        "required": [
+          "way",
+          "provider",
+          "name",
+          "address",
+          "details",
+          "state",
+          "connected_at",
+          "replies_url",
+          "verify_code"
+        ],
+        "title": "ConnectedAccount",
         "type": "object"
       },
       "CurrencyChoice": {
@@ -4285,6 +4511,9 @@
               "mailboxes",
               "follow_ups",
               "message_plans",
+              "message_accounts",
+              "message_agreements",
+              "message_sends",
               "ai_reports",
               "terms_accepted",
               "account"
@@ -4938,6 +5167,39 @@
         "title": "MatchForecast",
         "type": "object"
       },
+      "MessageApps": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "template_name": {
+            "title": "Template Name",
+            "type": "string"
+          },
+          "template_text": {
+            "description": "The text a business has WhatsApp approve once. Vayad fills in the five places.",
+            "title": "Template Text",
+            "type": "string"
+          },
+          "ways": {
+            "items": {
+              "$ref": "#/components/schemas/MessageWay"
+            },
+            "title": "Ways",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available",
+          "ways",
+          "template_name",
+          "template_text"
+        ],
+        "title": "MessageApps",
+        "type": "object"
+      },
       "MessagePlan": {
         "additionalProperties": false,
         "properties": {
@@ -5067,6 +5329,53 @@
         "title": "MessageText",
         "type": "object"
       },
+      "MessageWay": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectedAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "providers": {
+            "description": "The services that can be connected. Empty while this way is switched off.",
+            "items": {
+              "enum": [
+                "telegram",
+                "whatsapp",
+                "line",
+                "semaphore",
+                "twilio"
+              ],
+              "type": "string"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "way": {
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "line",
+              "sms"
+            ],
+            "title": "Way",
+            "type": "string"
+          }
+        },
+        "required": [
+          "way",
+          "providers",
+          "account"
+        ],
+        "title": "MessageWay",
+        "type": "object"
+      },
       "MonthPoint": {
         "additionalProperties": false,
         "properties": {
@@ -5163,6 +5472,41 @@
           "target"
         ],
         "title": "NavigateIdea",
+        "type": "object"
+      },
+      "NewAccount": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "description": "What the service gave the business, such as a token. It is checked, sealed and never returned.",
+            "maxProperties": 6,
+            "patternProperties": {
+              "^[a-z_]{1,20}$": {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              }
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "provider": {
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "line",
+              "semaphore",
+              "twilio"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "fields"
+        ],
+        "title": "NewAccount",
         "type": "object"
       },
       "NewFollowUp": {
@@ -5940,7 +6284,10 @@
                   "drafts": "#/components/schemas/DraftExportRecord",
                   "follow_ups": "#/components/schemas/LaterExportRecord",
                   "mailboxes": "#/components/schemas/LaterExportRecord",
+                  "message_accounts": "#/components/schemas/LaterExportRecord",
+                  "message_agreements": "#/components/schemas/LaterExportRecord",
                   "message_plans": "#/components/schemas/LaterExportRecord",
+                  "message_sends": "#/components/schemas/LaterExportRecord",
                   "privacy_requests": "#/components/schemas/PrivacyRequestExportRecord",
                   "recorded_payments": "#/components/schemas/LaterExportRecord",
                   "recurring_drafts": "#/components/schemas/RecurringDraftExportRecord",
@@ -5992,6 +6339,9 @@
               "mailboxes",
               "follow_ups",
               "message_plans",
+              "message_accounts",
+              "message_agreements",
+              "message_sends",
               "ai_reports",
               "terms_accepted",
               "account"
@@ -6115,6 +6465,18 @@
       "PlannedMessage": {
         "additionalProperties": false,
         "properties": {
+          "automatic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vayad sends this one by itself, so the person has nothing to do.",
+            "title": "Automatic"
+          },
           "channel": {
             "enum": [
               "email",
@@ -6132,6 +6494,24 @@
           "position": {
             "title": "Position",
             "type": "integer"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "enum": [
+                  "claimed",
+                  "accepted",
+                  "unknown",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the service said when Vayad sent it. Accepted is not the same as delivered.",
+            "title": "Result"
           },
           "send_on": {
             "format": "date",
@@ -6206,6 +6586,149 @@
           "text"
         ],
         "title": "PlannedReminder",
+        "type": "object"
+      },
+      "PlannedSend": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "enum": [
+              "vayad",
+              "you"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "channel": {
+            "enum": [
+              "email",
+              "whatsapp",
+              "messenger",
+              "instagram",
+              "viber",
+              "telegram",
+              "line",
+              "sms"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "open": {
+            "description": "False once it was sent or skipped.",
+            "title": "Open",
+            "type": "boolean"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "enum": [
+                  "claimed",
+                  "accepted",
+                  "unknown",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "result_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result At"
+          },
+          "send_on": {
+            "format": "date",
+            "title": "Send On",
+            "type": "string"
+          },
+          "sms_parts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many text messages the network counts. The business pays for each.",
+            "title": "Sms Parts"
+          },
+          "text": {
+            "description": "What the client reads, with what is owed today.",
+            "title": "Text",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "enum": [
+                  "agreed",
+                  "off",
+                  "connect",
+                  "reconnect",
+                  "waiting",
+                  "country",
+                  "phone",
+                  "abroad",
+                  "stopped",
+                  "ask",
+                  "asked"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "business",
+                  "client_name",
+                  "link",
+                  "test"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "other_app",
+                  "past",
+                  "new"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the person sends this one themselves.",
+            "title": "Why"
+          }
+        },
+        "required": [
+          "position",
+          "send_on",
+          "channel",
+          "text",
+          "by",
+          "why",
+          "sms_parts",
+          "open",
+          "result",
+          "result_at"
+        ],
+        "title": "PlannedSend",
         "type": "object"
       },
       "Policy": {
@@ -6292,14 +6815,14 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-26.2",
-            "default": "2026-12-26.2",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}(\\.\\d{1,3})?$",
             "title": "Version",
             "type": "string"
           }
         },
         "required": [
           "title",
+          "version",
           "sections"
         ],
         "title": "PolicyDraft",
@@ -6770,6 +7293,105 @@
         "title": "RecurringRunExportRecord",
         "type": "object"
       },
+      "ReminderChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "business": {
+            "title": "Business",
+            "type": "string"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "LINE only: the client sends this once, so that Vayad knows the chat is theirs.",
+            "title": "Code"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opens the chat, right after the client said yes.",
+            "title": "Link"
+          },
+          "number": {
+            "description": "The client's own number with its middle hidden. Empty for Telegram and LINE.",
+            "title": "Number",
+            "type": "string"
+          },
+          "open": {
+            "description": "False while the business can't send here. Stopping always works.",
+            "title": "Open",
+            "type": "boolean"
+          },
+          "sender": {
+            "description": "The name a reminder comes from in the app or text message.",
+            "title": "Sender",
+            "type": "string"
+          },
+          "state": {
+            "description": "waiting: the client said yes and still has to open the chat, so nothing is sent yet.",
+            "enum": [
+              "asked",
+              "waiting",
+              "agreed",
+              "stopped"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "way": {
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "line",
+              "sms"
+            ],
+            "title": "Way",
+            "type": "string"
+          }
+        },
+        "required": [
+          "way",
+          "business",
+          "sender",
+          "address",
+          "number",
+          "state",
+          "open"
+        ],
+        "title": "ReminderChoice",
+        "type": "object"
+      },
+      "ReminderLink": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "ReminderLink",
+        "type": "object"
+      },
       "ReminderStep": {
         "additionalProperties": false,
         "properties": {
@@ -6794,6 +7416,28 @@
           "days"
         ],
         "title": "ReminderStep",
+        "type": "object"
+      },
+      "ReminderYes": {
+        "additionalProperties": false,
+        "properties": {
+          "time_zone": {
+            "description": "From the client's own device, so that nothing arrives at night.",
+            "pattern": "^[A-Za-z0-9_+/-]{1,64}$",
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "token": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "time_zone"
+        ],
+        "title": "ReminderYes",
         "type": "object"
       },
       "RemindersCard": {
@@ -7172,6 +7816,95 @@
         "title": "Selection",
         "type": "object"
       },
+      "Sending": {
+        "additionalProperties": false,
+        "description": "One plan the way it would go out, and whether the person turned that on.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedSend"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "plan_id": {
+            "format": "uuid",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "seen": {
+            "description": "Send this back to approve exactly what is shown here.",
+            "title": "Seen",
+            "type": "string"
+          },
+          "state": {
+            "description": "changed: something is different from what was approved, so nothing goes out until it is approved again.",
+            "enum": [
+              "off",
+              "on",
+              "changed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id",
+          "client_id",
+          "client",
+          "label",
+          "amount",
+          "state",
+          "approved_at",
+          "seen",
+          "messages"
+        ],
+        "title": "Sending",
+        "type": "object"
+      },
       "SettingsCatalog": {
         "additionalProperties": false,
         "properties": {
@@ -7203,7 +7936,6 @@
           },
           "ui_translation_languages": {
             "items": {
-              "const": "en",
               "type": "string"
             },
             "title": "Ui Translation Languages",
@@ -10190,6 +10922,825 @@
         "summary": "Complete"
       }
     },
+    "/api/v1/message-apps": {
+      "get": {
+        "description": "Which ways are switched on, and what this account connected.",
+        "operationId": "listMessageApps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageApps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The client or plan is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Something has to happen first, or changed since the page was shown"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The service doesn't accept what was typed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Too many tries in an hour"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "This way is switched off or storage is unavailable"
+          }
+        },
+        "summary": "Read"
+      },
+      "post": {
+        "description": "Checks the account at the service first. Connecting another account for the same way replaces the first one.",
+        "operationId": "connectMessageApp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageApps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The client or plan is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Something has to happen first, or changed since the page was shown"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The service doesn't accept what was typed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Too many tries in an hour"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "This way is switched off or storage is unavailable"
+          }
+        },
+        "summary": "Connect"
+      }
+    },
+    "/api/v1/message-apps/clients/{client_id}": {
+      "get": {
+        "operationId": "readClientMessageWays",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientWays"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The client or plan is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Something has to happen first, or changed since the page was shown"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The service doesn't accept what was typed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Too many tries in an hour"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "This way is switched off or storage is unavailable"
+          }
+        },
+        "summary": "Read Client"
+      }
+    },
+    "/api/v1/message-apps/clients/{client_id}/{way}": {
+      "post": {
+        "description": "Makes the client's page. The person sends its link themselves, and nothing goes out until the client says yes there.",
+        "operationId": "askClientForReminders",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "way",
+            "required": true,
+            "schema": {
+              "enum": [
+                "telegram",
+                "whatsapp",
+                "line",
+                "sms"
+              ],
+              "title": "Way",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientWays"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The client or plan is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Something has to happen first, or changed since the page was shown"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The service doesn't accept what was typed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Too many tries in an hour"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "This way is switched off or storage is unavailable"
+          }
+        },
+        "summary": "Ask Client"
+      }
+    },
+    "/api/v1/message-apps/plans/{plan_id}": {
+      "get": {
+        "description": "Every text the way the client will read it, and who sends it.",
+        "operationId": "readMessageSending",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sending"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The client or plan is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Something has to happen first, or changed since the page was shown"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The service doesn't accept what was typed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Too many tries in an hour"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "This way is switched off or storage is unavailable"
+          }
+        },
+        "summary": "Read Plan"
+      },
+      "post": {
+        "description": "Turns \"Send for me\" on for exactly what was shown. Anything that changed since then is shown again first.",
+        "operationId": "approveMessageSending",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Approval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sending"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The client or plan is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Something has to happen first, or changed since the page was shown"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The service doesn't accept what was typed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Too many tries in an hour"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "This way is switched off or storage is unavailable"
+          }
+        },
+        "summary": "Approve"
+      }
+    },
+    "/api/v1/message-apps/plans/{plan_id}/stop": {
+      "post": {
+        "description": "The reminders stay planned, and the person sends them.",
+        "operationId": "stopMessageSending",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sending"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The client or plan is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Something has to happen first, or changed since the page was shown"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The service doesn't accept what was typed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Too many tries in an hour"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "This way is switched off or storage is unavailable"
+          }
+        },
+        "summary": "Stop"
+      }
+    },
+    "/api/v1/message-apps/{way}/disconnect": {
+      "post": {
+        "description": "The stored access is deleted at once. This also works while everything is switched off.",
+        "operationId": "disconnectMessageApp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "way",
+            "required": true,
+            "schema": {
+              "enum": [
+                "telegram",
+                "whatsapp",
+                "line",
+                "sms"
+              ],
+              "title": "Way",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageApps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The client or plan is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Something has to happen first, or changed since the page was shown"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The service doesn't accept what was typed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Too many tries in an hour"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "This way is switched off or storage is unavailable"
+          }
+        },
+        "summary": "Disconnect"
+      }
+    },
     "/api/v1/pay-date/choose": {
       "post": {
         "operationId": "choosePayDate",
@@ -10222,6 +11773,9 @@
           },
           "422": {
             "description": "Invalid link or date"
+          },
+          "429": {
+            "description": "Too many tries in a minute"
           },
           "503": {
             "description": "Follow-ups are not available"
@@ -10263,6 +11817,9 @@
           },
           "422": {
             "description": "Invalid link or date"
+          },
+          "429": {
+            "description": "Too many tries in a minute"
           },
           "503": {
             "description": "Follow-ups are not available"
@@ -11847,6 +13404,9 @@
                 "mailboxes",
                 "follow_ups",
                 "message_plans",
+                "message_accounts",
+                "message_agreements",
+                "message_sends",
                 "ai_reports",
                 "terms_accepted",
                 "account"
@@ -11981,6 +13541,137 @@
           }
         },
         "summary": "Personal Summary"
+      }
+    },
+    "/api/v1/reminders/agree": {
+      "post": {
+        "operationId": "agreeToReminders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderYes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The link is not open"
+          },
+          "409": {
+            "description": "Reminders can't be switched on here"
+          },
+          "422": {
+            "description": "Invalid link or time zone"
+          },
+          "429": {
+            "description": "Too many tries in a minute"
+          },
+          "503": {
+            "description": "Reminders in apps are not available"
+          }
+        },
+        "summary": "Agree"
+      }
+    },
+    "/api/v1/reminders/lookup": {
+      "post": {
+        "description": "Only reads, so an app that opens the link for a preview changes nothing.",
+        "operationId": "readReminderChoice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The link is not open"
+          },
+          "409": {
+            "description": "Reminders can't be switched on here"
+          },
+          "422": {
+            "description": "Invalid link or time zone"
+          },
+          "429": {
+            "description": "Too many tries in a minute"
+          },
+          "503": {
+            "description": "Reminders in apps are not available"
+          }
+        },
+        "summary": "Read Choice"
+      }
+    },
+    "/api/v1/reminders/stop": {
+      "post": {
+        "description": "Stops every automatic reminder from this business, in every app and by email.",
+        "operationId": "stopReminders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The link is not open"
+          },
+          "409": {
+            "description": "Reminders can't be switched on here"
+          },
+          "422": {
+            "description": "Invalid link or time zone"
+          },
+          "429": {
+            "description": "Too many tries in a minute"
+          },
+          "503": {
+            "description": "Reminders in apps are not available"
+          }
+        },
+        "summary": "Stop"
       }
     },
     "/api/v1/settings/catalog": {

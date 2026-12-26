@@ -38,9 +38,10 @@ import XCTest
     nonisolated private static func start(_ seen: ServiceStub.Seen) -> ServiceStub.Answer {
         switch seen.request.url?.path ?? "" {
         case "/auth/v1/user": .init(body: "{\"id\":\"\(person)\",\"user_metadata\":{\"display_name\":\"Dirk\"}}")
-        case "/api/v1/capabilities": .init(body: #"{"verified_identity":true,"premium_designs":true,"ai_assistant":true,"ai_designs_configured":true,"complete_drafts_configured":true}"#)
+        case "/api/v1/capabilities": .init(body: #"{"verified_identity":true,"premium_designs":true,"ai_assistant":true,"ai_designs_configured":true,"ai_backgrounds_configured":true,"complete_drafts_configured":true}"#)
         case "/rest/v1/business_profiles": .init(body: #"[{"profile":{"use":"business","name":"NasrinAI Software Development"}}]"#)
         case "/rest/v1/workspace_clients", "/rest/v1/invoice_drafts": .init(body: "[]")
+        case "/api/v1/personal/invoices": .init(body: #"{"invoices":[],"next":null}"#)
         case "/api/v1/assistant/chat": .init(body: aries(seen))
         case "/api/v1/designs/generate": .init(body: designs)
         case "/api/v1/draft/invoice-totals": .init(body: totals)
@@ -99,32 +100,86 @@ import XCTest
         return account
     }
 
-    private func picture(_ name: String, dark: Bool = false, _ view: some View) async throws {
-        let window = try show(view)
+    private func picture(_ name: String, title: String? = nil, dark: Bool = false, on screen: SmallScreen? = nil,
+                         until ready: () -> Bool = { true }, check: (UIWindow) -> Void = { _ in }, _ view: some View) async throws {
+        let window = try show(view, on: screen)
         if dark { window.overrideUserInterfaceStyle = .dark }
         defer { close(window) }
         try await Task.sleep(for: .seconds(1.5))
+        // The simulator can hold the app for seconds while it looks for a keyboard.
+        for _ in 0..<200 where !ready() { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(ready(), "\(name) never finished")
+        try await Task.sleep(for: .milliseconds(300))
+        if let title { XCTAssertTrue(shows(title, in: window), "\(name) is a picture of another page") }
+        check(window)
         save(window, "shell-\(name)")
     }
+
+    /// What a page does while it scrolls: its title takes the greeting's place in the bar.
+    @MainActor @Observable fileprivate final class Scroll { var isSmall = false }
 
     /// A main page under the header, without the rest of the app.
     private struct Page: View {
         let account: NativeAccount
         let welcome: Welcome
         var logo = ""
-        var isSmall = false
+        var scroll = Scroll()
+        @State private var width: CGFloat = 390
 
         var body: some View {
             NavigationStack {
-                MainPage("Home") { OwedSection(state: .failed("Vayad couldn’t check. Check your connection."), retry: {}) }
+                MainPage("Home") { ErrorState(message: "Vayad couldn’t check. Check your connection.") {} }
                     .toolbar {
                         MainHeader(welcome: welcome, today: account.notices.today, news: account.notices.news,
                                    face: AccountFace(welcome: welcome, logo: logo, isSynced: account.premium),
-                                   isPremium: account.premium, isSmall: isSmall) { _ in }
+                                   isPremium: account.premium, isSmall: scroll.isSmall, room: Welcome.room(onPage: width)) { _ in }
                     }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .environment(account)
         }
+    }
+
+    /// Whether words stand beside the fox. The bar can cut them away without a word to VoiceOver, so only the picture
+    /// tells. It counts the points that stand out from the page, in the hundred points after the fox.
+    private func greets(_ window: UIWindow) throws -> Bool {
+        func bars(_ view: UIView) -> [UINavigationBar] { (view as? UINavigationBar).map { [$0] } ?? view.subviews.flatMap(bars) }
+        let bar = try XCTUnwrap(bars(window).first)
+        let frame = bar.convert(bar.bounds, to: window)
+        let place = CGRect(x: 74, y: frame.midY - 20, width: 100, height: 40)
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let whole = try XCTUnwrap(image.cgImage), width = Int(place.width), height = Int(place.height)
+        let canvas = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                             space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        // The canvas counts from below.
+        canvas.draw(whole, in: CGRect(x: -place.minX, y: place.maxY - window.bounds.height, width: window.bounds.width, height: window.bounds.height))
+        let bytes = try XCTUnwrap(canvas.data).bindMemory(to: UInt8.self, capacity: width * height)
+        let points = UnsafeBufferPointer(start: bytes, count: width * height)
+        let page = Int(try XCTUnwrap(points.first))
+        return points.filter { abs(Int($0) - page) > 60 }.count > 40
+    }
+
+    /// The title takes the greeting's place while the page is scrolled, and the greeting comes back.
+    func testTheGreetingStandsBesideTheFox() async throws {
+        let paid = try await account(paid: true)
+        defer { paid.logout() }
+        let morning = try XCTUnwrap(Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: Date()))
+        let day = Welcome(now: morning), scroll = Scroll()
+        let window = try show(Page(account: paid, welcome: day, scroll: scroll))
+        defer { close(window) }
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertTrue(try greets(window), "a stranger is not greeted")
+        await day.meet(ServiceStub.service { Self.answer($0) }, try XCTUnwrap(paid.grant))
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertTrue(try greets(window), "the greeting left when the name came")
+        scroll.isSmall = true
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertFalse(try greets(window), "the greeting stands in the title's way")
+        scroll.isSmall = false
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertTrue(try greets(window), "the greeting didn't come back")
     }
 
     func testTheHeader() async throws {
@@ -143,7 +198,9 @@ import XCTest
         try await picture("header-night-dark", dark: true, Page(account: paid, welcome: night))
         try await picture("header-free", Page(account: free, welcome: Welcome(now: morning)))
         try await picture("header-large", Page(account: paid, welcome: day).environment(\.dynamicTypeSize, .accessibility3))
-        try await picture("header-scrolled", Page(account: paid, welcome: day, isSmall: true))
+        let scroll = Scroll()
+        scroll.isSmall = true
+        try await picture("header-scrolled", Page(account: paid, welcome: day, scroll: scroll))
     }
 
     /// The whole app after signing in.
@@ -157,12 +214,18 @@ import XCTest
         defer { paid.logout() }
         await draft.follow(premium: true, service: paid.service)
         XCTAssertTrue(draft.savesInAccount)
-        func search(_ words: String = "") -> some View { SearchSheet(words: words) { _ in }.environment(paid).environment(draft) }
-        try await picture("search", search())
-        try await picture("search-found", search("river"))
-        try await picture("search-found-dark", dark: true, search("river"))
-        try await picture("search-none", search("zebra"))
-        try await picture("search-large", search("river").environment(\.dynamicTypeSize, .accessibility2))
+        func search(_ name: String, _ words: String, dark: Bool = false, on screen: SmallScreen? = nil, size: DynamicTypeSize = .large) async throws {
+            let desk = SearchDesk()
+            desk.words = words
+            try await picture(name, dark: dark, on: screen, until: { if case .ready = desk.state { true } else { words.isEmpty } },
+                              SearchSheet(desk: desk) { _ in }.environment(paid).environment(draft).environment(\.dynamicTypeSize, size))
+        }
+        try await search("search", "")
+        try await search("search-found", "river")
+        try await search("search-found-dark", "river", dark: true)
+        try await search("search-none", "zebra")
+        try await search("search-side", "river", on: .landscape)
+        try await search("search-large", "river", size: .accessibility2)
     }
 
     private func settled(_ chats: ChatStore) async throws {
@@ -178,6 +241,7 @@ import XCTest
         await draft.follow(premium: true, service: paid.service)
         func chat() -> some View { ChatSheet { _ in }.environment(paid).environment(draft) }
         try await picture("chat-start", chat())
+        try await picture("chat-start-side", on: .landscape, chat())
 
         chats.send("What should a small website cost?", with: draft.chatReach)
         XCTAssertTrue(chats.asksAboutAI(draft.chatReach), "Nothing is sent before the person allows it")
@@ -198,9 +262,12 @@ import XCTest
         chats.startNew(.design)
         try await picture("chat-looks", chat())
         chats.send("Sage green leaves with fine gold lines", with: draft.chatReach)
+        XCTAssertTrue(chats.asksAboutDesigns, "The yes to answers doesn't cover a design")
+        chats.allowDesigns(with: draft.chatReach)
         try await settled(chats)
         try await picture("chat-designs", chat())
         try await picture("chat-designs-dark", dark: true, chat())
+        try await picture("chat-designs-huge", on: .narrow, chat().environment(\.dynamicTypeSize, .accessibility5))
         try await picture("chat-history", NavigationStack { ChatList(chats: chats, ask: { _ in }) {} })
     }
 
@@ -217,12 +284,13 @@ import XCTest
         // One window for all three: an app that is closing can still take the request that is meant for the next one.
         let window = try show(app(account))
         /// Only the page itself marks things as seen, so this also says that the app went there.
-        func isOpen() -> Bool { !notices.late.isEmpty && notices.reminders.count == 1 && notices.replies.count == 1 && notices.news == 0 }
+        func isOpen() -> Bool { !notices.late.isEmpty && notices.messages.ready.count == 1 && notices.replies.count == 1 && notices.news == 0 }
         try await Task.sleep(for: .seconds(1.5))
         // A busy machine can need longer than the pause.
         for _ in 0..<100 where !isOpen() { try await Task.sleep(for: .milliseconds(200)) }
         XCTAssertTrue(isOpen(), "The page never had everything")
         XCTAssertNil(AppRouter.shared.pending)
+        XCTAssertTrue(shows("Notifications", in: window), "This is a picture of another page")
         save(window, "shell-notices")
         window.overrideUserInterfaceStyle = .dark
         try await Task.sleep(for: .seconds(1))
@@ -246,7 +314,7 @@ import XCTest
         XCTAssertEqual(AppTab.allCases.map(\.icon), [.home, .invoices, .templates, .automation, .clients])
         let paid = try await account(paid: true)
         defer { paid.logout() }
-        try await picture("tabs", app(paid))
+        try await picture("tabs", check: { XCTAssertTrue(self.placesAreBelow($0), "The five places aren’t all at the bottom") }, app(paid))
         try await picture("tabs-dark", dark: true, app(paid))
         let free = try await account(paid: false)
         defer { free.logout() }

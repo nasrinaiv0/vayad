@@ -36,11 +36,11 @@ struct InvoiceIdea: Codable, Hashable, Sendable {
     var termsDays: Int?
     var checks: [Check]
 
-    static func grounded(_ raw: RawInvoice, in text: String, currencies: [String] = DraftDefaults.currencies,
+    static func grounded(_ raw: RawInvoice, in text: String, currencies: [String] = DraftDefaults.currencies, usual: String = "",
                          today: Date = Date(), locale: Locale = .current) -> InvoiceIdea? {
         let client = typed(raw.client, in: text)
         var numbers = SentenceNumbers(text, currencies: currencies, today: today, locale: locale)
-        let (currency, unclear) = typedCurrency(in: text, among: currencies)
+        let (currency, unclear) = typedCurrency(in: text, among: currencies, usual: usual)
         var checks: [Check] = client.isEmpty ? [.client] : []
         let items = raw.items.prefix(20).compactMap { entry -> Item? in
             let description = typed(entry.description, in: text)
@@ -79,8 +79,23 @@ struct InvoiceIdea: Codable, Hashable, Sendable {
 
     static let everyday = ["PHP", "USD", "EUR", "GBP"]
 
-    /// A code beside a number, or a sign with one meaning. "$" and "¥" belong to several currencies.
-    private static func typedCurrency(in text: String, among codes: [String]) -> (String?, unclear: Bool) {
+    /// The currency that the person named last. Aries AI answers with an amount only.
+    static func namedCurrency(in messages: [String], usual: String, currencies: [String] = DraftDefaults.currencies) -> (code: String?, unclear: Bool) {
+        for message in messages.reversed() {
+            let (code, unclear) = typedCurrency(in: message, among: currencies, usual: usual)
+            if code != nil || unclear { return (code, unclear) }
+        }
+        return (nil, false)
+    }
+
+    /// Whether amounts in this currency can be written with this sign.
+    private static func uses(_ code: String, _ sign: String) -> Bool {
+        code.count == 3 && Decimal(0).formatted(.currency(code: code).presentation(.narrow).locale(Locale(identifier: "en_US"))).contains(sign)
+    }
+
+    /// A code beside a number, or a sign with one meaning. "$" and "¥" belong to several currencies, so they are clear only
+    /// for someone whose usual currency has that sign.
+    private static func typedCurrency(in text: String, among codes: [String], usual: String) -> (String?, unclear: Bool) {
         var named = Set<String>()
         for (sign, code) in [("₱", "PHP"), ("€", "EUR"), ("£", "GBP")] where text.contains(sign) { named.insert(code) }
         let beside = #"(?<![\p{L}])([A-Za-z]{3})(?=\s?\d)|(?<=\d)\s?([A-Za-z]{3})(?![\p{L}])"#
@@ -92,21 +107,22 @@ struct InvoiceIdea: Codable, Hashable, Sendable {
                 if codes.contains(code), everyday.contains(code) || text[range] == code { named.insert(code) }
             }
         }
-        let vague = named.isEmpty && (text.contains("$") || text.contains("¥"))
-        let mixed = named.count > 1 || (named.contains("EUR") || named.contains("GBP") || named.contains("PHP")) && text.contains("$")
-        return vague || mixed ? (nil, true) : (named.first, false)
+        let shared = ["$", "¥"].filter { text.contains($0) }
+        if named.isEmpty, shared.contains(where: { uses(usual, $0) }) { named.insert(usual) }
+        let isUnclear = named.count > 1 || shared.contains { sign in named.first.map { !uses($0, sign) } ?? true }
+        return isUnclear ? (nil, true) : (named.first, false)
     }
 }
 
 // What the chat shows.
 extension InvoiceIdea {
     /// An invoice that Aries AI wrote down. The service checked its shape, and an amount of zero means that nobody named a price.
-    init(_ draft: AnswerCard.Draft, currency: String) {
+    init(_ draft: AnswerCard.Draft, currency: String, asksCurrency: Bool = false) {
         let hasPrice = Money.decimal(string: draft.unit_price, digits: 4).map { $0 > 0 } ?? false
         self.init(client: draft.client.trimmed,
                   items: [Item(description: draft.description, quantity: draft.quantity, unit: draft.unit, price: hasPrice ? draft.unit_price : nil)],
                   currency: currency, termsDays: nil,
-                  checks: (draft.client.trimmed.isEmpty ? [.client] : []) + (hasPrice ? [] : [.price(draft.description)]))
+                  checks: (draft.client.trimmed.isEmpty ? [.client] : []) + (hasPrice ? [] : [.price(draft.description)]) + (asksCurrency ? [.currency] : []))
     }
 
     /// Nothing but the wish for an invoice.

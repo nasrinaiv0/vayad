@@ -15,7 +15,7 @@ export function OutcomeTest({path, scenario, close, apply}: {path: 'paid' | 'rev
   return <Dialog open title={path === 'paid' ? 'Paid in full' : 'Needs review'} onClose={close} size="sm">
     <div className="form-stack">
       {path === 'paid' ? <p>Verified payment clears the balance and stops collection reminders. A partial payment leaves the remaining amount due.</p> : <>
-        <label className="field">Reason for review
+        <label className="field"><span className="field-label">Reason for review</span>
           <select value={selected} onChange={event => select(review.find(s => s.value === event.target.value)?.value ?? 'reply')}>
             {review.map(s => <option value={s.value} key={s.value}>{s.label}</option>)}
           </select>
@@ -38,7 +38,7 @@ export function CheckSheet({rule, editable, save, close}: {rule: Rule; editable:
     <form className="form-stack" onSubmit={event => { event.preventDefault(); save({max_sends: limit}); }}>
       <fieldset className="node-fields" disabled={!editable}>
         <p>Verified full payment ends collection. A recorded reply, dispute or pending proof needs review. A payment claim alone cannot settle an invoice. Partial payments reduce the outstanding amount.</p>
-        <label className="field">Maximum sends, including courtesy<input type="number" min={1} max={10} required value={limit} onChange={event => setLimit(Number(event.target.value))}/></label>
+        <label className="field"><span className="field-label">Maximum sends, including courtesy</span><input type="number" min={1} max={10} required value={limit} onChange={event => setLimit(Number(event.target.value))}/></label>
         <p className="fine-print">The service makes these checks before every message. Tap a step to add checks of your own.</p>
       </fieldset>
       {editable && <><p className="fine-print">This changes the plan only. Nothing is sent.</p>

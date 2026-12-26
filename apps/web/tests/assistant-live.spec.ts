@@ -208,6 +208,16 @@ test('every kind of suggestion has one button, and a claim that something was do
   await expect(page).toHaveURL(/#automation$/);
 });
 
+test('an invoice written by AI keeps the currency the person named', async ({page}) => {
+  await chatting(page, () => answer('Here is an idea.', {kind: 'draft', client: 'Dirk', description: 'Logo design', quantity: '3', unit: 'hr', unit_price: '1500'}));
+  const dialog = await ask(page, 'Could a logo for Dirk cost €1,500 an hour?');
+  await dialog.getByRole('button', {name: 'Allow', exact: true}).click();
+  const card = dialog.getByRole('region', {name: 'Invoice', exact: true});
+  await expect(card.last()).toContainText('€4,500.00');
+  await say(dialog, 'And with dollars, so $1,500?');
+  await expect(card.last()).toContainText('Which currency? I kept your usual one.');
+});
+
 test('an answer written by AI can be reported, with the answer itself', async ({page}) => {
   await chatting(page);
   const reports: unknown[] = [];

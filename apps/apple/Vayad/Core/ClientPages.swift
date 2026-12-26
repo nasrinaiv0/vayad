@@ -21,7 +21,7 @@ final class ClientList {
             (page, hasMore, state) = (0, found.hasMore, found.contacts.isEmpty ? .empty : .ready(found.contacts))
         } catch {
             guard !Task.isCancelled, asked == request else { return }
-            state = .failed("Your client directory could not be loaded.")
+            state = .failed(String(localized: "Your client directory could not be loaded."))
         }
     }
 
@@ -57,16 +57,20 @@ final class ClientPage {
     private(set) var profile: ClientProfile?
     /// The phone and the other apps are known. Before that, saving would clear them.
     private(set) var knowsWays = false
+    /// The look of the business, which this client's invoices follow until they have a design of their own.
+    private(set) var usual = ClientDesign()
 
     init(id: UUID, name: String) { card = ClientCard(id: id, name: name) }
 
     func load(_ service: AccountService, _ grant: AccountService.Grant) async {
         async let ways = try? service.card(card.id, grant: grant)
+        async let look = try? (service.businessProfile(grant))?.look ?? ClientDesign()
         do {
             let history = try await history(service, grant)
+            if let look = await look, !Task.isCancelled { usual = look }
             show(history, ways: await ways)
         } catch {
-            _ = await ways
+            _ = await (ways, look)
             guard !Task.isCancelled else { return }
             if (error as? APIError)?.status == 404 { shape = .missing } else if shape != .ready { shape = .failed }
         }

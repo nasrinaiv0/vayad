@@ -1,6 +1,7 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useState, type ReactNode} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {CircleHelp, Gauge} from 'lucide-react';
+import {Address} from '../../components/ui/Address';
 import {EmptyState, Icon, SearchField} from '../../components/ui/primitives';
 import {BackButton, PageBar} from '../../components/ui/PageBar';
 import {useSubscription} from '../../lib/entitlement';
@@ -18,14 +19,14 @@ const groupId = (title: string) => 'settings-' + title.toLowerCase().replace(/[^
 const THEME = {system: 'Follows your device', light: 'Light', dark: 'Dark'} as const;
 
 /** What each setting is now, in a few words. Rows without a value keep the line that explains them. */
-function useCurrentValues(user: User | null, plan: string): Readonly<Partial<Record<string, string>>> {
+function useCurrentValues(user: User | null, plan: string): Readonly<Partial<Record<string, ReactNode>>> {
   const [prefs] = usePreferences();
   const {state} = useProfile();
   const profile = state.status === 'ready' ? state.profile : null;
   const country = countries.find(option => option.code === prefs.country)?.name ?? prefs.country;
   const ways = profile?.paymentMethods.length ?? 0;
   return {
-    profile: user?.email ? `${plan} · ${user.email}` : plan,
+    profile: user?.email ? <>{plan} · <Address email={user.email}/></> : plan,
     ...(profile?.name ? {design: profile.name} : {}),
     ...(ways ? {methods: ways === 1 ? '1 way to pay you' : `${ways} ways to pay you`} : {}),
     ...(profile?.policies ? {'terms-policies': 'Printed on new invoices'} : {}),

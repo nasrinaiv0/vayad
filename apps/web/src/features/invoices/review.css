@@ -1,7 +1,7 @@
 /* The review: the page as the client gets it, and the two buttons that act on it. */
-.review-page { outline: none; animation: view-in var(--dur-slow) var(--ease-out) backwards; }
+.review-page { width: min(100%, 720px); margin-inline: auto; outline: none; animation: view-in var(--dur-slow) var(--ease-out) backwards; }
 .review-page .editor-grid { grid-template-columns: minmax(0, 1fr); }
-.review-page .editor-preview { position: static; width: min(100%, 720px); margin-inline: auto; }
+.review-page .editor-preview { position: static; }
 .review-page .editor-preview > .pi { box-shadow: none; border-radius: var(--radius-sm); }
 .review-page .editor-preview > .paper { box-shadow: none; }
 .review-page > .fine-print, .review-limit { text-align: center; text-wrap: balance; }
@@ -12,9 +12,9 @@
 }
 /* A small phone gives the line under the title to the page itself. */
 @media (max-width: 639px) and (max-height: 700px) { .review-page .page-sub { display: none; } }
-.editor-bar.review-bar { display: flex; flex-wrap: wrap; gap: 8px; width: min(100%, 720px); margin: 10px auto 0; padding: 8px; }
+.editor-bar.review-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 8px; }
 .editor-bar.review-bar > .button { flex: 1 1 0; min-width: 0; padding-inline: 10px; }
-.review-status { flex: 1 0 100%; padding: 4px 10px 0; color: var(--text-2); font-size: .875rem; line-height: 1.4; text-align: center; text-wrap: balance; }
+.review-status { flex: 1 0 100%; padding: 4px 10px 0; color: var(--text-2); font-size: var(--label-size); line-height: 1.4; text-align: center; text-wrap: balance; }
 /* Always on the page, so a screen reader hears the words as they come. */
 .review-status:empty { position: absolute; padding: 0; }
 .review-status[data-saved] { color: var(--positive); }
@@ -25,5 +25,5 @@
 
 @media print {
   .review-page .editor-preview { display: block; width: auto; margin: 0; }
-  .review-page { animation: none; }
+  .review-page { width: auto; animation: none; }
 }
