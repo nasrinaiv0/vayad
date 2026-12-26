@@ -140,7 +140,7 @@ test('search finds the old setting titles after grouping', async ({page})=>{
   for(const [term, panel] of [['Home currency','Language & region'],['Cloud sync','Data & storage'],
     ['Default date range','Invoice defaults'],['Text size & font','Appearance']] as const){
     await page.getByRole('searchbox',{name:'Search settings'}).fill(term);
-    await expect(page.getByRole('button',{name:panel,exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:new RegExp('^'+panel)})).toBeVisible();
   }
 });
 

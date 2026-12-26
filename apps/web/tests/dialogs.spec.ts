@@ -6,11 +6,12 @@ const boxOf = async (page: Page, selector: string) => (await page.locator(select
 test('a long sheet keeps its title, Close and buttons in reach while it scrolls', async ({page}) => {
   await page.setViewportSize({width: 390, height: 480});
   await page.emulateMedia({reducedMotion: 'reduce'});
-  await page.goto('/#templates');
-  await page.getByRole('button', {name: /^Standard/}).click();
-  const sheet = page.getByRole('dialog', {name: 'Standard'});
+  await page.goto('/#home');
+  await page.getByRole('button', {name: 'New invoice'}).click();
+  await page.getByRole('button', {name: /^Invoice details/}).click();
+  const sheet = page.getByRole('dialog', {name: 'Invoice details'});
   const close = sheet.getByRole('button', {name: 'Close'});
-  const action = sheet.getByRole('button', {name: 'Create an invoice'});
+  const action = sheet.getByRole('button', {name: 'Done'});
   await expect(action).toBeInViewport({ratio: 1});
   const before = (await close.boundingBox())!;
   const frame = await boxOf(page, 'dialog[open]');
@@ -19,7 +20,7 @@ test('a long sheet keeps its title, Close and buttons in reach while it scrolls'
   expect(frame.x + frame.width - before.x - before.width).toBeLessThan(16);
   await sheet.evaluate(element => element.scrollTo(0, 120));
   expect((await close.boundingBox())!.y).toBeCloseTo(before.y, 0);
-  await expect(sheet.getByRole('heading', {name: 'Standard'}).first()).toBeInViewport();
+  await expect(sheet.getByRole('heading', {name: 'Invoice details'}).first()).toBeInViewport();
   await expect(action).toBeInViewport({ratio: 1});
   await sheet.evaluate(element => element.scrollTo(0, element.scrollHeight));
   await expect(close).toBeInViewport({ratio: 1});

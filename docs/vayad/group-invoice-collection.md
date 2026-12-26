@@ -252,8 +252,9 @@ services.api.collection_worker entry point from the approved host-side scheduler
 The worker rechecks the approver's manager role, clearance, scope, balance, consent,
 and fictional connection. Its approval remains valid when the browser closes.
 
-A worker invocation scans up to 20 invoices due in three days in the rule's IANA
-time zone. The existing Python scheduler computes the four occurrences and handles
+A worker invocation scans up to 20 invoices that reach the plan's first step today in
+the rule's IANA time zone, for example 14 days before the due date. The existing Python
+scheduler computes every occurrence of the plan, from 2 to 12 steps, and handles
 DST. PostgreSQL verifies supported zone names. Review older invoices manually until a backlog policy is approved. Invalid schedules record one review exception
 per invoice and revision. A later run starts from the database and continues beyond
 already-enrolled or held rows. Enrollment and job creation commit together. The

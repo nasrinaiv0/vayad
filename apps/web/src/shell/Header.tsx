@@ -27,10 +27,10 @@ export const Header = memo(function Header({title, subtitle, name, brand, synced
 }) {
   return <header className="app-header" ref={measure}>
     <EdgeBlur/>
-    <button type="button" className="profile" onClick={onAccount} aria-haspopup="dialog"
-      aria-label={`${title}, ${subtitle}. Switch account`}>
+    <button type="button" className="profile" onClick={onAccount} aria-haspopup="dialog">
       <AccountFace brand={brand} synced={synced}/>
       <Welcome name={name} subtitle={subtitle} today={today}/>
+      <span className="visually-hidden">{[title, subtitle].filter(part => part !== name).join(', ')}. Switch account</span>
     </button>
     <PassedTitle/>
     <div className="header-actions">

@@ -23,19 +23,19 @@ test('Settings lists every section and setting in one order, each with a line th
     const rows=index.getByRole('region',{name:title}).getByRole('button');
     await expect(rows).toHaveCount(names.length);
     for(const [at,name] of names.entries()){
-      await expect(rows.nth(at)).toHaveAccessibleName(name);
-      await expect(rows.nth(at)).toHaveAccessibleDescription(/\S/);
+      // The setting's name, then the line that explains it.
+      await expect(rows.nth(at)).toHaveAccessibleName(new RegExp(`^${name} \\S`));
       expect((await rows.nth(at).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
   }
-  await index.getByRole('button',{name:'Automation & AI',exact:true}).click();
+  await index.getByRole('button',{name:/^Automation & AI/}).click();
   for(const name of ['Recurring invoices','Automated reminders','Automation history']){
-    await expect(page.getByRole('button',{name,exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name})).toBeVisible();
   }
   await expect(page.getByRole('switch',{name:'AI answers'})).toBeVisible();
   await page.getByRole('button',{name:'Back to settings'}).click();
-  await index.getByRole('button',{name:'Privacy & security',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Delete account',exact:true})).toBeVisible();
+  await index.getByRole('button',{name:/^Privacy & security/}).click();
+  await expect(page.getByRole('button',{name:/^Delete account/})).toBeVisible();
 });
 
 test('everyday words find the setting, and a miss says what to try',async ({page})=>{
@@ -45,7 +45,7 @@ test('everyday words find the setting, and a miss says what to try',async ({page
     ['lost phone','Signed-in devices'],['gcash','Payment methods'],['refund','Terms & policies'],['something is broken','Support & about'],
     ['download my data','Data & storage'],['password','Two-factor authentication']] as const){
     await search.fill(words);
-    await expect(page.getByRole('button',{name:row,exact:true}),words).toBeVisible();
+    await expect(page.getByRole('button',{name:new RegExp('^'+row)}),words).toBeVisible();
   }
   await search.fill('face id');
   await expect(page.getByRole('heading',{name:'No settings match “face id”'})).toBeVisible();
@@ -99,7 +99,7 @@ test.describe('verified account settings',()=>{
 
   test('a Free account can set a sender, read every policy and reach public help',async ({page})=>{
     await page.goto('/#settings');
-    await page.getByRole('button',{name:'Invoice defaults',exact:true}).click();
+    await page.getByRole('button',{name:/^Invoice defaults/}).click();
     await page.getByLabel('Draft sender name').fill('Studio North');
     await page.getByRole('button',{name:'Save sender name'}).click();
     await expect(page.getByText('Draft sender name saved.')).toBeVisible();
@@ -111,7 +111,7 @@ test.describe('verified account settings',()=>{
     await page.goto('/#settings/help');
     await expect(page.getByRole('link',{name:'Email support'})).toHaveAttribute('href',/^mailto:support@nasrinai\.com\?/);
     await page.goto('/#settings');
-    await page.getByRole('button',{name:'Data retention policy',exact:true}).click();
+    await page.getByRole('button',{name:/^Data retention policy/}).click();
     await expect(page).toHaveURL(/#settings\/retention$/);
     expect(await noHorizontalOverflow(page)).toBe(true);
   });

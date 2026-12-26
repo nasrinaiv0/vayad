@@ -61,18 +61,15 @@ export function UnavailableRow({icon, title, sub}: {icon: IconType; title: strin
   </li>;
 }
 
-/** One row that opens something. The label is its name; the line below describes it and says the current value. */
+/** One row that opens something. The line below the label describes it or says the current value, and is read with it. */
 export function LinkRow({icon, title, sub, onClick, id, danger = false, leads = true}: {
   icon: IconType; title: string; sub?: string | undefined; onClick: () => void; id?: string; danger?: boolean;
   /** Whether the row opens a page. A row that acts in place has no arrow. */
   leads?: boolean;
 }) {
-  const titleId = useId();
-  const subId = useId();
-  return <li className="grouped-row-wrap"><button type="button" data-setting={id} className={'grouped-row' + (danger ? ' danger' : '')}
-    aria-labelledby={titleId} aria-describedby={sub ? subId : undefined} onClick={onClick}>
+  return <li className="grouped-row-wrap"><button type="button" data-setting={id} className={'grouped-row' + (danger ? ' danger' : '')} onClick={onClick}>
     <span className="grouped-icon"><Icon as={icon} size={19}/></span>
-    <span className="grouped-label"><span id={titleId}>{title}</span>{sub && <small id={subId}>{sub}</small>}</span>
+    <span className="grouped-label"><span>{title}</span>{sub && <> <small>{sub}</small></>}</span>
     {leads && <span className="row-chevron" aria-hidden="true"><Icon as={ChevronRight} size={17}/></span>}
   </button></li>;
 }
