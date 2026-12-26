@@ -1,8 +1,7 @@
 import {useSubscription} from '../../lib/entitlement';
-import {lazy, Suspense, useEffect, useState} from 'react';
+import {useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {ChevronRight, Clock, History, Layers, Plus, Users} from 'lucide-react';
-import {Dialog} from '../../components/ui/Dialog';
+import {ChevronRight, Clock, Layers, Plus, Users} from 'lucide-react';
 import {Avatar, EmptyState, ErrorState, FictionalLabel, Icon, Kpi, PageHeader, SearchField} from '../../components/ui/primitives';
 import {useToast} from '../../components/ui/Toast';
 import {formatDate, formatMinor} from '../../lib/format';
@@ -13,13 +12,12 @@ import {useWorkspaceData, type DemoClient} from '../../lib/workspace';
 import {workspace} from '../../utils/supabase/client';
 import {ClientSummary} from './ClientDetail';
 import {Address} from '../../components/ui/Address';
+import {BusinessHistory} from './BusinessHistory';
 import {ContactDialog} from './ContactDialog';
 import {cardOf, isContact, localContacts, newCard, type ClientCard} from './contacts';
 import {shownPhone} from './reach';
 import './profile/clientPage.css';
 import {KpisSkeleton, ListSkeleton, LoadingRegion, RowsSkeleton} from '../../components/ui/Skeletons';
-
-const BusinessActivity = lazy(() => import('../automation/WorkspaceControls').then(m => ({default: m.BusinessActivity})));
 
 const CLIENT_TIPS = [
   'Add a client once and reuse them on every invoice.',
@@ -97,7 +95,6 @@ let left = {owner: '', search: '', page: 0};
 function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route) => void}) {
   const paid=useSubscription();
   const toast = useToast();
-  const [activity, setActivity] = useState(false);
   const [contacts, setContacts] = useState<ClientCard[]>([]);
   const [search, setSearch] = useState(() => left.owner === owner ? left.search : '');
   const [page, setPage] = useState(() => left.owner === owner ? left.page : 0);
@@ -145,9 +142,6 @@ function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route
     <div className="toolbar">
       <SearchField label="Find a client" value={search} onChange={value => { setSearch(value); setPage(0); }} placeholder="Search clients"/>
     </div>
-    {activity && <Dialog open title="Business collection history" onClose={() => setActivity(false)}>
-      <Suspense fallback={<p role="status">Opening history…</p>}><BusinessActivity owner={owner}/></Suspense>
-    </Dialog>}
     <section className="card list-card" aria-label="Client directory" aria-busy={state === 'loading'}>
       {state === 'loading' ? <LoadingRegion label="Loading clients…"><RowsSkeleton rows={4} end={false}/></LoadingRegion>
         : state === 'error' ? <ErrorState message="Your client directory could not be loaded." onRetry={() => setRefresh(n => n + 1)}/>
@@ -167,7 +161,7 @@ function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route
         <button type="button" className="button secondary" disabled={!more} onClick={() => setPage(n => n + 1)}>Next</button>
       </div>}
     </section>
-    {paid && <button className="link-button client-history" type="button" aria-haspopup="dialog" onClick={() => setActivity(true)}><Icon as={History} size={16}/>Business collection history</button>}
+    {paid && <BusinessHistory owner={owner}/>}
     {editing && <ContactDialog owner={owner} paid={paid} contact={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); toast('Client added', 'success'); onOpen({view: 'client', id: editing.id}); }}/>}
   </section>;
 }

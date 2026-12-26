@@ -141,6 +141,18 @@ test('a paid archive moves an invoice without changing or deleting it', async ({
   expect(kept!.archived).toBe(false);
 });
 
+test('a person without a shared business sees no link to its history',async ({page})=>{
+  const {login}=await prepare(page,true);
+  const asked=page.waitForResponse(answer=>answer.url().includes('/rest/v1/workspaces'));
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#clients');
+  await expect(page.getByRole('button',{name:'Add client'})).toBeVisible();
+  await asked;
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('button',{name:'Business collection history'})).toHaveCount(0);
+});
+
 test('Free can import spreadsheet rows without an AI analysis action', async ({page})=>{
   const {login,requests}=await prepare(page);
   await login();
