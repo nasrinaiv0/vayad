@@ -28,7 +28,7 @@ const listed = (kept: Kept, today: string) => ({id: kept.id, root_id: kept.root,
 
 /** The next number the way the service counts: one more than the highest one that is written like the newest. */
 export function nextNumber(book: readonly Kept[]): string {
-  const parts = (number: string | null) => /^(.*[^0-9])?([0-9]{1,15})([^0-9]*)$/.exec(number ?? '');
+  const parts = (number: string | null) => /^(.*[^0-9])?([0-9]+)([^0-9]*)$/.exec(number ?? '');
   const newest = book.map(({number}) => parts(number)).find(found => found);
   if (!newest) return 'INV-0001';
   const digits = book.flatMap(({number}) => { const found = parts(number); return found && found[1] === newest[1] && found[3] === newest[3] ? [found[2]!] : []; })
@@ -68,7 +68,7 @@ export async function keepBook(page: Page, book: Kept[]) {
       if (failing) return later(route, {detail: 'Unavailable'}, 503);
       const before = book.find(kept => kept.id === content.previous_draft_id), number = content.draft_number?.trim() || null;
       if (number && number.toLowerCase() !== before?.number?.toLowerCase() && book.some(kept => kept !== before && kept.number?.toLowerCase() === number.toLowerCase()))
-        return later(route, {detail: 'This invoice number is already used. Choose another one.'}, 409);
+        return later(route, {detail: 'This invoice number is already used. Choose another one.'}, 422);
       const totals = await (await page.request.post('/api/v1/draft/invoice-totals', {data: content.invoice})).json() as {total: string};
       if (before) book.splice(book.indexOf(before), 1);
       book.unshift({id, root: before?.root ?? id, client: content.client_name, clientId: before?.clientId ?? null, number, issue: content.invoice.issue_date, due: content.invoice.due_date,

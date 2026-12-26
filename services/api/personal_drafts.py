@@ -92,8 +92,10 @@ def storage() -> Iterator[Connection[tuple[object, ...]]]:
     except (InsufficientPrivilege, PermissionError):
         raise HTTPException(403, "Active personal session required") from None
     except UniqueViolation as exc:
-        raise HTTPException(409, NUMBER_USED if exc.diag.constraint_name == "invoice_number_used"
-                            else "Draft identifier or revision conflict") from None
+        if exc.diag.constraint_name == "invoice_number_used":
+            # The invoice has to be changed. After 409 the apps from before this rule would send the same number again.
+            raise HTTPException(422, NUMBER_USED) from None
+        raise HTTPException(409, "Draft identifier or revision conflict") from None
     except ForeignKeyViolation:
         raise HTTPException(404, "Previous complete draft not found") from None
     except DraftInputError:
@@ -108,7 +110,7 @@ def storage() -> Iterator[Connection[tuple[object, ...]]]:
              responses={
                  404: {"description": "Previous complete draft is unavailable in the active account"},
                  403: {"description": "Cloud storage requires an active subscription"},
-                 409: {"description": "The number is used by another invoice, the identifier conflicts or the prior revision changed"},
+                 409: {"description": "The identifier conflicts or the prior revision changed"},
              })
 def save(draft_id: UUID, content: DraftContent, actor: PersonalOwner) -> CompleteDraft:
     """Save a snapshot, append to an expected revision, or replay the same UUID and content.

@@ -46,7 +46,9 @@ A person's own Gmail, Outlook, Yahoo or iCloud needs none of these. That is in t
    more than 250 drafts. The file has every part, and nothing of the other account.
 3. **apple-deletion-grant.** With the keys set, ask to delete a test account that signs in with Apple, choose Confirm
    with Apple, then run the deletion. Vayad is gone from that Apple Account. Do it once on iPhone and once on the web.
-4. **personal-summary.** Home shows the totals of a test account, and none of the other one.
+4. **personal-summary.** Not ready yet. It counts an invoice on the day of its last save and also counts archived ones,
+   while Home calls the amount "Invoiced". First let it add up `vayad_private.client_estimates` where `latest`, by
+   `issue_date` and without `invoice_draft_archive`. Then: Home shows the totals of a test account, and none of the other one.
 
 ## Go back
 

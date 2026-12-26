@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
 import {noHorizontalOverflow, settled} from './helpers';
 import {DIRK, estimate, inDays, plan, step, world} from './planFixture';
-import {ANDROID, outside} from './sendFixture';
+import {ANDROID, block, outside} from './sendFixture';
 
 /* Reminders a person sends themselves: planned on the client's page, ready on Home, in the bell and there. */
 test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}, userAgent: ANDROID, hasTouch: true, isMobile: true});
@@ -87,6 +87,36 @@ test('nothing opens when a payment arrived meanwhile', async ({page}) => {
   await expect(page.getByText('This reminder isn’t needed anymore.')).toBeVisible();
   await expect(ready(page)).toHaveCount(0);
   expect((await outside(page)).opened).toEqual([]);
+});
+
+test('a paid invoice closes its message, and the person hears why and not that copying failed', async ({page}) => {
+  const other = {...DIRK, id: 'cc000000-0000-4000-8000-000000000009', name: 'Lia Cruz'};
+  const byMessenger = plan(1, {client: {...DIRK, messenger: 'dirk.example'}, steps: [step(1, 0, {channel: 'messenger'})]});
+  const state = await world(page, {plans: [byMessenger, plan(2, {client: other})]});
+  const row = ready(page).getByRole('listitem').filter({hasText: 'Dirk'}), letter = page.getByRole('dialog', {name: 'Messenger'});
+  const edit = async () => { await row.getByRole('button', {name: 'More for Dirk'}).click(); await page.getByRole('menuitem', {name: 'Edit the message'}).click(); };
+  await edit();
+  // A part payment on another device: the message has to be read again.
+  state.plans = [{...byMessenger, balance: '1000.00'}, plan(2, {client: other})];
+  await letter.getByRole('button', {name: 'Copy and open Messenger'}).click();
+  await expect(letter.getByRole('status').filter({hasText: 'This reminder just changed. Look at it again before you send it.'})).toBeVisible();
+  await expect(letter).toContainText('1,000.00');
+  // Then the rest is paid, while the other client's message is still ready.
+  state.plans = [{...byMessenger, state: 'paid', balance: '0.00', ready: null}, plan(2, {client: other})];
+  await letter.getByRole('button', {name: 'Copy and open Messenger'}).click();
+  await expect(page.getByText('This reminder isn’t needed anymore.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(ready(page).getByRole('listitem')).toHaveCount(1);
+  const {opened, copied} = await outside(page);
+  expect({opened, copied}).toEqual({opened: [], copied: []});
+});
+
+test('a reminder that the browser kept closed opens with one more tap', async ({page}) => {
+  await world(page, {plans: [plan(1)]});
+  await block(page);
+  await ready(page).getByRole('button', {name: 'Open WhatsApp'}).click();
+  await expect(page.getByRole('dialog', {name: 'Open WhatsApp'}).getByRole('link', {name: 'Open WhatsApp'})).toHaveAttribute('href', /^https:\/\/wa\.me\/639000000001\?text=/);
+  await expect(asked(page)).toHaveCount(0);
 });
 
 test('reminders are planned from a ready-made plan, changed by the day, and stopped with a way back', async ({page}) => {
@@ -177,6 +207,7 @@ test('a client who doesn’t want reminders gets none', async ({page}) => {
 
 test('reminders that couldn’t be checked are never shown as none', async ({page}) => {
   const state = await world(page, {broken: true});
+  await expect(ready(page).getByRole('alert')).toContainText('Your reminders couldn’t be loaded.');
   await page.getByRole('banner').getByRole('button', {name: /^Notifications/}).click();
   await expect(page.getByRole('alert')).toContainText('Vayad couldn’t check which reminders are ready. Check your connection.');
   await expect(page.getByText('You’re all caught up')).toHaveCount(0);

@@ -7,8 +7,8 @@ import {Copy, Ellipsis, FileText, Mail, MessageCircle, Printer, Send} from 'luci
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, type IconType} from '../../components/ui/primitives';
 import {inApp} from '../invoices/draftPdf';
-import {copyWhenApproved, openExternal} from './handOver';
-import {deliver, useShareAccess} from './shareAccess';
+import {openExternal} from './handOver';
+import {deliver, deliverCopy, useShareAccess} from './shareAccess';
 
 interface ShareDialogProps {
   open: boolean;
@@ -102,9 +102,9 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
 
   const openLink = (href: string) => share(async approved => {
     await approved;
-    openExternal(href);
+    await deliver(() => { if (!openExternal(href)) throw new Error('blocked'); }, 'Your browser kept that app closed. Copy the summary and paste it there.');
   });
-  const copy = () => share(approved => deliver(() => copyWhenApproved(text, approved), 'Copy is unavailable on this device.'), 'Summary copied');
+  const copy = () => share(approved => deliverCopy(text, approved, 'Copy is unavailable on this device.'), 'Summary copied');
   const shareNative = () => share(async approved => {
     await approved;
     await deliver(() => navigator.share({title: subject, text}), 'The system share menu is unavailable.');

@@ -13,7 +13,7 @@ test('search opens the editor, and the estimate can be reviewed and shared', asy
   await expect(review.getByRole('article')).toContainText('₱27.75');
   await expect(page).toHaveURL(/#invoices\/new\?step=review$/);
   // Nothing leaves before an explicit choice; record the address each app would receive.
-  await page.evaluate(() => { window.open = url => { document.body.dataset.opened = String(url); return null; }; });
+  await page.evaluate(() => { window.open = url => { document.body.dataset.opened = String(url); return {opener: window} as unknown as Window; }; });
   await review.getByRole('button', {name: 'Send'}).click();
   const send = page.getByRole('dialog', {name: 'Send', exact: true});
   await expect(page.locator('body')).not.toHaveAttribute('data-opened');

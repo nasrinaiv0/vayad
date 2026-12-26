@@ -39,7 +39,7 @@ export function ReviewPage({user, named, number, onName, onEdit, onDesign, onNum
   onKeepNumber: () => SnapshotFields;
 }) {
   const {draft, fields, totals} = page;
-  const {dirty, remember, assertDraftCurrent} = useDraft();
+  const {dirty, remember, takeNumber, assertDraftCurrent} = useDraft();
   const {assertCurrent} = useDeviceRecords();
   const {capabilities} = useWorkspaceData();
   const paid = useSubscription();
@@ -74,8 +74,10 @@ export function ReviewPage({user, named, number, onName, onEdit, onDesign, onNum
     if (draft.cloud && !dirty) return {draft, fields};
     const result = await saving.save();
     if (result.at === 'saved') return {draft: result.draft, fields: result.draft.snapshot ?? fields};
-    // A used number or a newer version needs the person. Any other failure is said on the page and doesn't hold the invoice back.
-    return result.at === 'failed' ? {draft, fields} : null;
+    // A used number or a newer version needs the person, and someone who went on to something else no longer wants it. Any other failure is said on the page and doesn't hold the invoice back.
+    if (result.at !== 'failed') return null;
+    if (!draft.cloud) takeNumber(fields.draft_number ?? '');
+    return {draft, fields};
   }
   async function makePdf() {
     const kept = await keepFirst();

@@ -42,6 +42,7 @@ declare
   person text;
   page jsonb;
   bad text;
+  pair text[];
 begin
   foreach fn in array array['vayad_private.read_next_invoice_number(uuid,uuid,text)', 'vayad_private.read_invoices(uuid,uuid,text,text,date,text,uuid,integer)']::regprocedure[] loop
     perform pg_temp.must(has_function_privilege('vayad_draft_api', fn, 'execute'), 'The service cannot use ' || fn);
@@ -64,8 +65,14 @@ begin
   perform pg_temp.must(vayad_private.read_next_invoice_number(one, s1, 'aal1') = '2026/10 A', 'The way of writing was not kept');
   perform pg_temp.save(1, 6, '999999999999999');
   perform pg_temp.must(vayad_private.read_next_invoice_number(one, s1, 'aal1') = '1000000000000000', 'A long number broke the count');
-  perform pg_temp.save(1, 7, '12345678901234567890');
-  perform pg_temp.must(vayad_private.read_next_invoice_number(one, s1, 'aal1') = '1000000000000000', 'A number that is too long broke the count');
+  perform pg_temp.save(1, 7, '1000000000000000');
+  perform pg_temp.must(vayad_private.read_next_invoice_number(one, s1, 'aal1') = '1000000000000001', 'The count stopped after a long number');
+  -- A year at the end isn't what is counted. Every other last group of digits is.
+  foreach pair slice 1 in array array[['12/2026', '13/2026'], ['FV 004/2026', 'FV 005/2026'], ['1/12/2026', '2/12/2026'], ['7.3.2026', '8.3.2026'], ['SHOP2-0005-2026', 'SHOP2-0006-2026'],
+      ['INV-2026-2027', 'INV-2026-2028'], ['2026-12-2030', '2026-12-2031'], ['INV-2026', 'INV-2027'], ['9/2019', '9/2020'], ['99/2026 B', '100/2026 B'], ['INV-0009', 'INV-0010']] loop
+    perform pg_temp.must(vayad_private.number_after(vayad_private.number_parts(pair[1])) = pair[2], pair[1] || ' is followed by ' || coalesce(vayad_private.number_after(vayad_private.number_parts(pair[1])), 'nothing'));
+  end loop;
+  perform pg_temp.must(vayad_private.number_after(vayad_private.number_parts(repeat('9', 80))) is null, 'A number got longer than an invoice can hold');
   perform pg_temp.must(vayad_private.read_next_invoice_number(two, s2, 'aal1') = 'INV-0001', 'Another account moved this number');
   begin
     perform vayad_private.read_next_invoice_number(one, s2, 'aal1');
@@ -126,5 +133,15 @@ begin
   perform pg_temp.must(vayad_private.run_recurring_draft_rules(statement_timestamp()) = 2, 'The repeated invoices were not made');
   perform pg_temp.must((select array_agg(e.draft_number order by e.draft_number) from vayad_private.client_estimates e where e.owner_id = two and e.latest)
     = array['INV-0103', 'INV-0104', 'INV-0105', 'INV-0106'], 'The repeated invoices have the wrong numbers');
+  -- One account's number never stops the run, which makes everyone's invoices. Without room for the next one it is left out.
+  foreach bad in array array['999999999999999', repeat('9', 80)] loop
+    -- What the run before made counts as older than this save.
+    update vayad_private.client_estimates set saved_at = timestamptz '2026-12-01' where owner_id = two and saved_at = now();
+    perform pg_temp.save(2, 30 + length(bad), bad);
+    update public.recurring_draft_rules set next_run_at = now() - interval '1 minute' where owner_id = two;
+    perform pg_temp.must(vayad_private.run_recurring_draft_rules(statement_timestamp()) = 2, 'A long number stopped the run');
+  end loop;
+  perform pg_temp.must((select count(*) filter (where e.draft_number in ('1000000000000000', '1000000000000001')) = 2 and count(*) filter (where e.draft_number is null) = 2
+    from vayad_private.client_estimates e where e.owner_id = two and e.latest), 'The numbers after a long one are wrong');
 end $$;
 rollback;

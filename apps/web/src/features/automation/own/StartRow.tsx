@@ -11,6 +11,7 @@ function reasonFor(offer: Exclude<Offer, {status: 'ready'}>): string {
   switch (offer.status) {
     case 'started': return 'Reminders are on already.';
     case 'opted_out': return 'This client asked for no reminders.';
+    case 'nameless': return 'This invoice has no client yet.';
     case 'unknown': return 'This client isn’t in your list yet.';
     case 'passed': return 'Every date of this plan has passed.';
     case 'far': return 'It’s due more than two years from now.';

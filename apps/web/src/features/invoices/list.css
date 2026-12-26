@@ -12,7 +12,7 @@
 .invoice-tools { display: grid; gap: 10px; margin: 4px 0 12px; }
 /* Five short words share the row by their own length, so they fit at 320 px. */
 .invoice-tools > .segmented { grid-template-columns: repeat(var(--count), auto); }
-.invoice-tools > .segmented button { padding: 0 6px; overflow-wrap: normal; }
+.invoice-tools > .segmented button { min-width: 44px; padding: 0 6px; overflow-wrap: normal; }
 .invoice-rows { outline: none; border-radius: var(--radius-md); }
 .invoice-rows:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 /* While another search is read the last rows stay, a little fainter if it takes a moment. */

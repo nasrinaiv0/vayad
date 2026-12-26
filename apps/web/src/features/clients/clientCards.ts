@@ -28,8 +28,8 @@ export async function readCard({owner, paid}: Pick<CardStore, 'owner' | 'paid'>,
   return found.find(card => card.id === id) ?? null;
 }
 
-/** The client an invoice is for. An invoice knows them by name, and the email address settles two with the same name. */
-export async function findCard({owner, paid}: Pick<CardStore, 'owner' | 'paid'>, client: {name: string; email: string}, signal: AbortSignal): Promise<ClientCard | null> {
+/** The client an invoice is for. An invoice knows them by name, and the email address settles two with the same name. Without it nobody is guessed, because the message would open at another person: the answer is `several`. */
+export async function findCard({owner, paid}: Pick<CardStore, 'owner' | 'paid'>, client: {name: string; email: string}, signal: AbortSignal): Promise<ClientCard | 'several' | null> {
   const name = key(client.name), email = client.email.trim().toLowerCase();
   if (!name) return null;
   let found: ClientCard[];
@@ -39,7 +39,7 @@ export async function findCard({owner, paid}: Pick<CardStore, 'owner' | 'paid'>,
       .setHeader('Authorization', authorization).abortSignal(signal));
   } else found = localContacts(owner).map(cardOf);
   const same = found.filter(card => key(card.name) === name);
-  return same.find(card => email && card.email.toLowerCase() === email) ?? same[0] ?? null;
+  return same.find(card => email && card.email.toLowerCase() === email) ?? (same.length > 1 ? 'several' : same[0] ?? null);
 }
 
 export async function addCard({owner, paid, assertDeviceSession}: CardStore, card: ClientCard, signal: AbortSignal): Promise<void> {

@@ -6,7 +6,7 @@ import {localToday} from '../../lib/format';
 import type {Route} from '../../lib/router';
 import {StartCard} from '../home/StartCard';
 import {InvoiceListRow} from './InvoiceListRow';
-import {numberAfter} from './nextNumber';
+import {numberAfter} from './numberRule';
 import './list.css';
 
 /** The Free plan's one invoice. It lives on this device and looks like any other invoice in a list. */

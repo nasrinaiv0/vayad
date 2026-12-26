@@ -7,7 +7,7 @@ import type {Ways} from './reach';
 
 const LONGEST_MS = 8_000;
 export type Patch = Partial<Pick<ClientCard, 'email'> & Ways>;
-type Found = {name: string; card: ClientCard | null; failed?: boolean};
+type Found = {name: string; card: ClientCard | 'several' | null; failed?: boolean};
 
 /** The client an invoice is for, with every way to reach them. A failed read only means that less is known. */
 export function useCard(owner: string | null, client: {name: string; email: string}) {
@@ -24,17 +24,19 @@ export function useCard(owner: string | null, client: {name: string; email: stri
     return () => controller.abort();
   }, [owner, paid, name, email]);
 
-  const card = found?.name === name ? found.card : null, unread = found?.failed === true;
+  const answer = found?.name === name ? found.card : null, several = answer === 'several', card = several ? null : answer, unread = found?.failed === true;
   const known = !owner || !name.trim() || found?.name === name;
   /** Keeps what the person just typed. A client who isn't in the list yet is added, so nobody types it twice. */
   const keep = useCallback(async (patch: Patch) => {
     if (!owner || !name.trim()) return;
+    // Nobody knows which of the two it is for, so it counts for this message alone.
+    if (several) return;
     // Without an answer the client may well be in the list, and a second entry would split their history.
     if (unread) throw new Error('Client list unavailable');
     const store = {owner, paid, assertDeviceSession}, signal = AbortSignal.timeout(LONGEST_MS);
     const next: ClientCard = {...(card ?? {...newCard(), name: name.trim(), email: email.trim()}), ...patch};
     if (card) await changeCard(store, card.id, patch, signal); else await addCard(store, next, signal);
     setFound({name, card: next});
-  }, [owner, paid, assertDeviceSession, card, unread, name, email]);
-  return {card, known, keep};
+  }, [owner, paid, assertDeviceSession, card, several, unread, name, email]);
+  return {card, several, known, keep};
 }

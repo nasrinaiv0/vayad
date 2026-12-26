@@ -79,6 +79,8 @@ def test_the_next_number_comes_from_the_database(db: Database) -> None:
     db.answers["read_next_invoice_number"] = "INV-0104"
     reply = db.call("GET", f"{PATH}/next-number")
     assert (reply.status_code, reply.json()) == (200, {"number": "INV-0104"})
+    db.answers["read_next_invoice_number"] = None
+    assert db.call("GET", f"{PATH}/next-number").json() == {"number": ""}
 
 
 def made(**changes: object) -> DraftContent:

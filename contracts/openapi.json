@@ -5310,6 +5310,7 @@
         "additionalProperties": false,
         "properties": {
           "number": {
+            "description": "Empty when the last number has no room left to count on",
             "title": "Number",
             "type": "string"
           }
@@ -11032,7 +11033,7 @@
             "description": "Previous complete draft is unavailable in the active account"
           },
           "409": {
-            "description": "The number is used by another invoice, the identifier conflicts or the prior revision changed"
+            "description": "The identifier conflicts or the prior revision changed"
           },
           "422": {
             "content": {

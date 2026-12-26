@@ -13,7 +13,9 @@ export const estimate = (client = 'Dirk', more: object = {}) => JSON.stringify({
   snapshot: {sender: {name: 'NasrinAI Software Development', address: '', email: '', phone: '', tax_id: '', website: ''},
     customer: {name: client, address: '', email: '', phone: '', tax_id: '', website: ''}, draft_number: 'EST-7', payment_instructions: 'Wallet 0900 000 0009', ...more}});
 
+/** `blocked` makes the browser keep new tabs closed, as Safari does after a slow check. */
 export interface Outside {opened: string[]; copied: string[]; shared: string[]}
+export const block = (page: Page) => page.evaluate(() => { Object.assign(window, {blocked: true}); });
 export const outside = (page: Page) => page.evaluate(() => Reflect.get(window, 'outside') as Outside);
 
 /** `share` is whether the browser has a share window; 'app' leaves it to the Android app around the page. */
@@ -22,7 +24,7 @@ export async function watchOutside(page: Page, {share = true}: {share?: Sharing}
   await page.addInitScript(canShare => {
     const seen: Outside = {opened: [], copied: [], shared: []};
     Object.assign(window, {outside: seen});
-    window.open = url => { seen.opened.push(String(url)); return null; };
+    window.open = url => { if (Reflect.get(window, 'blocked')) return null; seen.opened.push(String(url)); return {opener: window} as unknown as Window; };
     const click = HTMLAnchorElement.prototype.click;
     HTMLAnchorElement.prototype.click = function () { if (/^(mailto|sms|viber):/.test(this.href)) seen.opened.push(this.href); else click.call(this); };
     Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {

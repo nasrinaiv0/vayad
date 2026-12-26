@@ -64,5 +64,5 @@ export function useStart(owner: string) {
     const known = new Set(plans.map(({id}) => id)), saved = failed.filter(({offer}) => known.has(idOf(offer))).map(({offer}) => offer);
     setWork({at: 'done', started: [...before, ...started, ...saved], failed: failed.filter(({offer}) => !known.has(idOf(offer)))});
   }
-  return {work, start};
+  return {work, start, back: () => setWork({at: 'choose'})};
 }

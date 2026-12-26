@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test} from '@playwright/test';
 import {noHorizontalOverflow, settled} from './helpers';
-import {ANDROID, card, draftKey, estimate, openSend, outside} from './sendFixture';
+import {ANDROID, block, card, draftKey, estimate, openSend, outside} from './sendFixture';
 
 /* Sending an estimate through any app. The review page opens the sheet; every case records what would leave Vayad. */
 test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}, userAgent: ANDROID, hasTouch: true, isMobile: true});
@@ -113,6 +113,47 @@ test('nothing leaves when the plan ended or another tab replaced the estimate', 
   await expect(page.getByText(/changed in another tab/)).toBeVisible();
   setPaid(false);
   expect((await outside(page)).opened).toEqual([]);
+});
+
+test('an app that the browser kept closed opens with one more tap, and is never called open before', async ({page}) => {
+  const {sheet, app, asked} = await openSend(page, {cards: [card({phone: '+639000000001'})]});
+  await block(page);
+  await sheet.getByRole('button', {name: /^WhatsApp/}).click();
+  await app('WhatsApp').getByRole('button', {name: 'Open WhatsApp'}).click();
+  const again = app('Open WhatsApp'), link = again.getByRole('link', {name: 'Open WhatsApp'});
+  await expect(again).toContainText('Your browser asks for one more tap.');
+  await expect(asked).toHaveCount(0);
+  await expect(link).toHaveAttribute('href', 'https://wa.me/639000000001?text=' + encodeURIComponent('Hi Dirk,\n\nHere is your invoice. Let me know if you have any questions.\n\n' + FACTS));
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  await settled(page);
+  expect((await new AxeBuilder({page}).include('dialog[open]').analyze()).violations).toEqual([]);
+  await page.context().route('https://wa.me/**', route => route.fulfill({contentType: 'text/html', body: 'WhatsApp'}));
+  const tab = page.context().waitForEvent('page');
+  await link.click();
+  await tab;
+  await expect(asked).toContainText('Opened in WhatsApp.');
+});
+
+test('the invoice’s own phone number and title go before what the client list knows', async ({page}) => {
+  const customer = {name: 'Dirk', address: '', email: '', phone: '0900 000 0002', tax_id: '', website: ''};
+  const {sheet, app} = await openSend(page, {cards: [card({phone: '+639000000001', email: 'dirk@example.test'})], draft: estimate('Dirk', {customer, document_title: 'Billing statement'})});
+  await expect(sheet.getByRole('button', {name: /^WhatsApp/})).toContainText('+63 900 000 0002');
+  await sheet.getByRole('button', {name: /^Email/}).click();
+  await app('Email').getByRole('button', {name: 'Open your mail app'}).click();
+  await expect.poll(async () => decodeURIComponent((await outside(page)).opened[0] ?? '')).toContain('subject=Billing statement EST-7 from NasrinAI Software Development');
+});
+
+test('with two clients of one name nobody is guessed', async ({page}) => {
+  const {sheet, app, asked, saved} = await openSend(page, {cards: [card({phone: '+639000000001'}), card({id: 'cc000000-0000-4000-8000-000000000002', phone: '+639000000002'})]});
+  await expect(sheet).not.toContainText('+63 900');
+  await sheet.getByRole('button', {name: /^Text message/}).click();
+  // The number counts for this message. Neither of the two gets it, and no third one is added.
+  await app('Text message').getByLabel('Phone number').fill('0900 000 0003');
+  await app('Text message').getByRole('button', {name: 'Continue'}).click();
+  await app('Text message').getByRole('button', {name: 'Open your messages'}).click();
+  await expect(asked).toBeVisible();
+  expect((await outside(page)).opened[0]).toMatch(/^sms:\+639000000003\?body=/);
+  expect(saved).toEqual([]);
 });
 
 test('after "Yes, sent" the invoice can get reminders, and "Not now" is as easy', async ({page}) => {

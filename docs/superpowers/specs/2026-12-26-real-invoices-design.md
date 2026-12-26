@@ -7,7 +7,7 @@ Vayad used to call every document a draft estimate. From now on it makes invoice
 ## What people see
 - The page says **Invoice**, the invoice number, the invoice date, the due date and **Total due**. No line says "draft", "estimate", "not a tax invoice" or "no payment obligation". The same words are used on Standard and Premium paper, in the PDF, the email, reminders and on every device.
 - The printed title is the person's own: "Invoice" unless they choose "Tax invoice", "Billing statement" or their own words, up to 40 characters. A new invoice starts with the title of the last one.
-- The next number is filled in: INV-0103 is followed by INV-0104. The way of writing is the person's own. One number belongs to one invoice of an account; a second one is refused with a clear message.
+- The next number is filled in: INV-0103 is followed by INV-0104. The way of writing is the person's own. A year at the end isn't counted: 12/2026 is followed by 13/2026, and 5/12/2026, number, month and year, by 6/12/2026. The web app and the database hold the same rule. One number belongs to one invoice of an account; a second one is refused with a clear message.
 - **Invoices** is one list with Due, Overdue, Paid and Archived. The states come from the payments the person recorded.
 - A repeated invoice gets the next number by itself.
 - Automation starts for real: "Start reminders" makes a reminder plan for each unpaid invoice of the chosen clients.
@@ -27,7 +27,11 @@ Names in code, tables, API fields and routes stay (`draft_id`, `DraftContent`, `
   - An invoice that keeps its number is never refused, also where two invoices had the same number before this rule.
   - The daily run never waits for the lock for longer than a second. It then makes the invoice without a number, and the person sees "No number".
 - `GET /api/v1/personal/invoices?state=all|open|overdue|paid|archived&today=…&find=…&after=…` returns 50 at a time. `GET /api/v1/personal/invoices/next-number` returns the number.
-- A used number is answered with 409 and "This invoice number is already used. Choose another one."
+- A used number is answered with 422 and "This invoice number is already used. Choose another one." After 409 the apps from before this rule would send the same number again.
+- Numbers that went out before the account counted, or unsaved, are counted on the device. The higher of the two counts wins.
+- A repeated invoice is made without a number when its number can't be reserved or would be longer than 80 characters. One account can never stop the daily run.
 
 ## Order of a release
-The database update goes first. The version that is live today keeps working with it: it doesn't send a title and does not know the two new requests. Its only change is that a used number is refused; it shows its general message for that.
+The database update goes first. The version that is live today keeps working with it: it doesn't send a title and does not know the two new requests. Its only change is that a used number is refused. It shows its general message for that, and a new invoice that was refused asks with the same number again until the page is loaded anew. So the merge follows the database update within minutes.
+
+**The way back.** Until somebody saves an invoice with a title of their own, the version before this one can come back. After that it can't open those invoices, because it refuses fields it doesn't know. Then correct forward. Nothing is lost either way.

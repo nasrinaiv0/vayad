@@ -49,7 +49,8 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const {complete_drafts_configured: complete} = capabilities ?? {};
   // Another invoice turned out to have this number.
   const [used, setUsed] = useState('');
-  const {next, ask: askNumber} = useNextNumber(personalBranding && complete && user ? user.id : null, !draft.snapshot?.draft_number?.trim() || used !== '');
+  const own = draft.snapshot?.draft_number?.trim() ?? '';
+  const {next, ask: askNumber} = useNextNumber(personalBranding && complete && user ? user.id : null, !own || own === used);
   const {fields, kept, edit, template, locked, premium, paid, profile, logo} = useInvoiceFields({sellerName, branded: personalBranding, next});
   const {state: totals, retry} = useDraftTotals(draft);
   const [sheet, setSheet] = useState<Sheet | null>(null);

@@ -32,8 +32,9 @@ export function useRunning(owner: string | null) {
   function bringBack() {
     if (!removed) return;
     const {plan} = removed, id = crypto.randomUUID();
-    closeNote();
     void run(plan, async () => {
+      // Not before: while another change is on its way nothing happens here, and the note stays for the next tap.
+      closeNote();
       await change((account, signal) => startPlan(account, {id, estimate_id: plan.estimate_id, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         steps: plan.steps.map(({send_on, channel, words}) => ({send_on, channel, words}))}, signal));
       if (plan.state === 'paused') await tell(id, 'pause');

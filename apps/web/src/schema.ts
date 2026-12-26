@@ -3355,7 +3355,10 @@ export interface components {
         };
         /** NextInvoiceNumber */
         NextInvoiceNumber: {
-            /** Number */
+            /**
+             * Number
+             * @description Empty when the last number has no room left to count on
+             */
             number: string;
         };
         /** Not */
@@ -7673,7 +7676,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The number is used by another invoice, the identifier conflicts or the prior revision changed */
+            /** @description The identifier conflicts or the prior revision changed */
             409: {
                 headers: {
                     [name: string]: unknown;

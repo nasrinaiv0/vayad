@@ -17,6 +17,8 @@ async function signIn(page: Page, paid: boolean, keep: boolean) {
     await setClient(page, 'River Lane Studio');
     await expect.poll(() => stored(page, 'draft')).toContain('River Lane Studio');
     await page.evaluate(key => localStorage.setItem(key, JSON.stringify([{id: 'a', name: 'Kape Norte', email: ''}, {id: 'b', name: 'Maria Santos', email: ''}])), 'vayad.contacts.' + identity(1));
+    await page.evaluate(key => localStorage.setItem(key, 'INV-0005'), 'vayad.last-number.' + identity(1));
+    await page.reload();
   }
   await page.goto('/#home');
   await page.getByRole('banner').getByRole('button', {name: /account/i}).click();
@@ -26,7 +28,7 @@ async function signIn(page: Page, paid: boolean, keep: boolean) {
 test('log out names what only this device holds, and changes nothing until the person agrees', async ({page}) => {
   await signIn(page, false, true);
   await panel(page).getByRole('button', {name: 'Log out'}).click();
-  await expect(question(page).getByRole('listitem')).toHaveText(['Your open invoice', '2 clients']);
+  await expect(question(page).getByRole('listitem')).toHaveText(['Your open invoice', '2 clients', 'Your invoice numbering, now at INV-0005']);
   await expect(question(page).getByRole('button', {name: 'Cancel'})).toBeFocused();
   await question(page).getByRole('button', {name: 'Cancel'}).click();
   await expect(panel(page)).toBeVisible();

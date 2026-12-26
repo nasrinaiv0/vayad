@@ -11,7 +11,7 @@ const OPEN_DRAFT = 'Your open invoice';
 
 /** Names the records that log-out removes for good, because only this device has them. */
 export function useOnlyOnDevice(owner: string | undefined): () => readonly string[] {
-  const {dirty, draftSender, draftLogo} = useDraft();
+  const {dirty, draftSender, draftLogo, lastNumber} = useDraft();
   const paid = useSubscription();
   return () => {
     if (!owner) return [];
@@ -21,6 +21,7 @@ export function useOnlyOnDevice(owner: string | undefined): () => readonly strin
       const clients = savedClients(owner);
       if (clients) records.push(clients);
       if (draftSender || draftLogo) records.push('Your business name and logo');
+      if (lastNumber) records.push(`Your invoice numbering, now at ${lastNumber}`);
     }
     const chats = readChats(owner);
     if (Array.isArray(chats) && chats.length) records.push('Your chats with Aries');

@@ -4,6 +4,7 @@ import {ApiError} from '../../lib/api';
 import {useDeviceRecords} from '../../lib/deviceRecords';
 import {DraftReplacedError} from '../../lib/draft';
 import {useWorkspaceData} from '../../lib/workspace';
+import {copyWhenApproved} from './handOver';
 
 /** Browsers let a page open an app or write the clipboard for about five seconds after a tap. */
 const CHECK_TIMEOUT_MS = 4000;
@@ -21,6 +22,14 @@ export async function deliver(action: () => void | Promise<void>, message: strin
   try { await action(); } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return;
     throw new DeliveryError(message);
+  }
+}
+
+/** Copies for an app that can't take a text. When the check refused, the person hears that and not that copying failed. */
+export async function deliverCopy(text: string, approved: Promise<void>, message: string): Promise<void> {
+  try { await deliver(() => copyWhenApproved(text, approved), message); } catch (error) {
+    await approved;
+    throw error;
   }
 }
 

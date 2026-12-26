@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test} from '@playwright/test';
-import {DIRK, inDays, plan} from './planFixture';
+import {DIRK, inDays, plan, today} from './planFixture';
 import {choose, invoice, LIA, NOAH, ownMap} from './startFixture';
 
 test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}, reducedMotion: 'reduce'});
@@ -64,6 +64,32 @@ test('an invoice that already has reminders is listed and can’t start twice', 
   await page.getByRole('button', {name: 'Start reminders'}).click();
   await expect(page.getByRole('dialog')).toContainText('Reminders are on already.');
   await expect(page.getByRole('dialog').getByRole('checkbox')).toHaveCount(0);
+});
+
+test('a client who wants no reminders is never told that they are on', async ({page}) => {
+  await ownMap(page, {invoices: [invoice(2, NOAH, 14)], plans: [plan(2, {number: 'INV-0102', client: NOAH, state: 'opted_out', ready: null})]});
+  await choose(page, 'Noah Reyes');
+  await page.getByRole('button', {name: 'Start reminders'}).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('This client asked for no reminders.');
+  await expect(dialog).not.toContainText('Reminders are on already.');
+});
+
+test('after midnight the days are worked out again before anything starts', async ({page}) => {
+  await page.clock.setFixedTime(new Date(today() + 'T23:59:00'));
+  const own = await ownMap(page, {invoices: [invoice(1, DIRK, 0)]});
+  await choose(page, 'Dirk');
+  await page.getByRole('button', {name: 'Start reminders'}).click();
+  const dialog = page.getByRole('dialog'), days = dialog.getByRole('list', {name: /^Messages for Dirk/}).getByRole('listitem');
+  await expect(days.first()).toHaveText('Today');
+  await page.clock.setFixedTime(new Date(inDays(1) + 'T00:01:00'));
+  await dialog.getByRole('button', {name: 'Start for 1 invoice'}).click();
+  await expect(page.getByText('It’s a new day. Check the dates, then start.')).toBeVisible();
+  expect(own.sent).toEqual([]);
+  await expect(days.first()).not.toHaveText('Today');
+  await dialog.getByRole('button', {name: 'Start for 1 invoice'}).click();
+  await expect(dialog.getByRole('heading', {name: 'Reminders are on for 1 invoice'})).toBeVisible();
+  expect((own.sent[0]!.body as {steps: {send_on: string}[]}).steps[0]!.send_on).toBe(inDays(7));
 });
 
 test('a lost connection keeps what started, and trying again makes no second plan', async ({page}) => {

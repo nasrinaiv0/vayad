@@ -106,3 +106,18 @@ test('Home rejects malformed money and offers recovery for unavailable, oversize
   await page.getByRole('button', {name: 'Sign in again'}).click();
   await expect(page.getByRole('dialog').getByLabel('Email address')).toBeVisible();
 });
+
+test('what clients owe can fail on its own, keeps the rest, and can be tried again', async ({page}) => {
+  await personalHome(page, route => route.fulfill({json: {starts_at: '2026-11-14T02:00:00Z', as_of: '2026-12-14T02:00:00Z', personal_client_count: 1,
+    currencies: [{currency: 'PHP', complete_count: 1, legacy_count: 0, provisional_total: '900.00'}]}}));
+  await page.route('**/api/v1/personal/receivables?*', route => route.fulfill({status: 503}));
+  await page.reload();
+  const panel = page.getByRole('region', {name: 'Your money'});
+  await expect(panel.getByRole('alert')).toContainText('Some amounts couldn’t be loaded.');
+  await expect(panel).toContainText('₱900.00');
+  await expect(panel).not.toContainText('Nothing is due');
+  await page.route('**/api/v1/personal/receivables?*', route => route.fulfill({json: {clients: [], money: []}}));
+  await panel.getByRole('button', {name: 'Try again'}).click();
+  await expect(panel).toContainText('Nothing is due right now.');
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+});

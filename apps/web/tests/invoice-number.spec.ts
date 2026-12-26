@@ -2,7 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
 import {answerSender, editLine, noHorizontalOverflow, reviewPage, setDetails} from './helpers';
 import {invoices, keepBook, nextNumber, type Kept} from './invoiceBook';
-import {prepare} from './sessionFixture';
+import {numberAfter} from '../src/features/invoices/numberRule';
+import {identity, prepare} from './sessionFixture';
 
 /** A signed-in account in the editor of a new invoice. `kept` are the invoices it saved before. */
 async function open(page: Page, {kept = invoices(4), paid = true}: {kept?: Kept[]; paid?: boolean} = {}) {
@@ -152,6 +153,82 @@ test('a Free account counts on this device, from one downloaded invoice to the n
   await page.locator('main').getByRole('button', {name: 'New invoice'}).click();
   await page.getByRole('button', {name: 'Start new invoice'}).click();
   await expect(numberRow(page)).toContainText('NAI-020');
+});
+
+test('numbers count on in the way they are written, and a year at the end isn’t counted', () => {
+  // The same pairs as in supabase/tests/real-invoices.sql, so both count alike.
+  const pairs = [['12/2026', '13/2026'], ['FV 004/2026', 'FV 005/2026'], ['1/12/2026', '2/12/2026'], ['7.3.2026', '8.3.2026'], ['SHOP2-0005-2026', 'SHOP2-0006-2026'], ['INV-2026-2027', 'INV-2026-2028'],
+    ['2026-12-2030', '2026-12-2031'], ['INV-2026', 'INV-2027'], ['9/2019', '9/2020'], ['99/2026 B', '100/2026 B'], ['INV-0009', 'INV-0010'], ['999999999999999', '1000000000000000'], ['9'.repeat(80), ''], ['', 'INV-0001'], ['No number', 'INV-0001']];
+  for (const [last, next] of pairs) expect(numberAfter(last!), last).toBe(next);
+});
+
+test('an account counts on from what this device sent before it had the account’s count', async ({page}) => {
+  const {saved} = await open(page, {kept: []});
+  await page.evaluate(owner => localStorage.setItem('vayad.last-number.' + owner, 'INV-0005'), identity(1));
+  await page.reload();
+  await expect(numberRow(page)).toContainText('INV-0006');
+  await write(page);
+  await review(page);
+  await save(page);
+  await expect(reviewPage(page).getByRole('button', {name: 'Saved', exact: true})).toBeVisible();
+  expect(saved.map(content => content.draft_number)).toEqual(['INV-0006']);
+});
+
+test('an invoice that goes out unsaved takes its number too', async ({page}) => {
+  const {saved, fail} = await open(page);
+  await write(page);
+  await expect(numberRow(page)).toContainText('INV-0105');
+  await editLine(page, 1, {unit_price: '12000000.00'});
+  await review(page);
+  await reviewPage(page).getByRole('button', {name: 'Send', exact: true}).click();
+  await expect(page.getByRole('dialog', {name: /Send/})).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect(saved).toEqual([]);
+  await page.goto('/#invoices');
+  await page.locator('main').getByRole('button', {name: 'New invoice'}).click();
+  await page.getByRole('button', {name: 'Start new invoice'}).click();
+  await expect(numberRow(page)).toContainText('INV-0106');
+  // The same when the account can’t be reached.
+  await write(page);
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
+  await expect(reviewPage(page)).toBeVisible();
+  fail(true);
+  await reviewPage(page).getByRole('button', {name: 'Send', exact: true}).click();
+  await expect(page.getByRole('dialog', {name: /Send/})).toBeVisible();
+  await page.keyboard.press('Escape');
+  fail(false);
+  await page.goto('/#invoices');
+  await page.locator('main').getByRole('button', {name: 'New invoice'}).click();
+  await page.getByRole('button', {name: 'Start new invoice'}).click();
+  await expect(numberRow(page)).toContainText('INV-0107');
+});
+
+test('going back to change an invoice stops what was on its way', async ({page}) => {
+  const {wait} = await open(page);
+  await write(page);
+  await review(page);
+  let release = () => { /* set below */ };
+  wait(new Promise(resolve => { release = resolve; }));
+  await reviewPage(page).getByRole('button', {name: 'Send', exact: true}).click();
+  await expect(reviewPage(page).getByText('Saving…')).toBeVisible();
+  await page.getByRole('button', {name: 'More for this invoice'}).click();
+  await page.getByRole('menuitem', {name: 'Change design'}).click();
+  release();
+  await expect(page.getByRole('dialog', {name: /design/i})).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+});
+
+test('a copy made after a used number was replaced has a free number', async ({page}) => {
+  const {book} = await open(page);
+  await write(page);
+  await review(page);
+  book.unshift({...invoices(1)[0]!, id: 'dd000000-0000-4000-8000-000000000900', root: 'dd000000-0000-4000-8000-000000000900', number: 'INV-0105'});
+  await save(page);
+  await page.getByRole('dialog', {name: 'Invoice number'}).getByRole('button', {name: 'Use INV-0106'}).click();
+  await page.getByRole('banner').getByRole('button', {name: 'More for this invoice'}).click();
+  await page.getByRole('menuitem', {name: 'Duplicate'}).click();
+  await expect(numberRow(page)).toContainText('INV-0107');
 });
 
 for (const [width, height] of [[320, 640], [1440, 900]] as const) test(`the number fits at ${width}`, async ({page}) => {

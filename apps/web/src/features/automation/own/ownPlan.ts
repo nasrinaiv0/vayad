@@ -36,7 +36,7 @@ export type OfferInvoice = Pick<ListedInvoice, 'root_id' | 'number' | 'client_na
 /** Why an invoice can't start now, or everything the service needs to start it. `replaces` is the plan it takes over. */
 export type Offer = {invoice: OfferInvoice; client: ClientCard | null} & (
   | {status: 'ready'; steps: NewMessage[]; passed: number; replaces?: string}
-  | {status: 'started'} | {status: 'opted_out'} | {status: 'unknown'} | {status: 'passed'} | {status: 'far'}
+  | {status: 'started'} | {status: 'opted_out'} | {status: 'nameless'} | {status: 'unknown'} | {status: 'passed'} | {status: 'far'}
   | {status: 'missing'; way: Missing; app: Channel}
 );
 
@@ -58,13 +58,15 @@ const stillAhead = (steps: readonly NewMessage[], today: string) => steps.filter
 /** One unpaid invoice against the map. The message greets the client as the client list does. The service checks the same rules again. */
 export function offerFor(invoice: OfferInvoice, client: ClientCard | null, reminders: readonly Reminder[], plans: readonly MessagePlan[], today: string): Offer {
   const dated = datedFor(reminders, {...invoice, client_name: client?.name ?? invoice.client_name});
+  // Their reminders sleep, so they aren't on.
+  if (client?.opted_out) return {invoice, client, status: 'opted_out'};
   if (plans.some(plan => plan.estimate_id === invoice.root_id && plan.state !== 'finished')) return {invoice, client, status: 'started'};
   return offerOf(invoice, client, stillAhead(dated, today), dated, today);
 }
 
 function offerOf(invoice: OfferInvoice, client: ClientCard | null, steps: NewMessage[], dated: readonly NewMessage[], today: string): Offer {
   const about = {invoice, client};
-  if (!client) return {...about, status: 'unknown'};
+  if (!client) return {...about, status: invoice.client_name.trim() ? 'unknown' : 'nameless'};
   if (client.opted_out) return {...about, status: 'opted_out'};
   if (!steps.length) return {...about, status: (dated.at(-1)?.send_on ?? '') < today ? 'passed' : 'far'};
   const missing = missingWay(steps.map(({channel}) => channel), client);

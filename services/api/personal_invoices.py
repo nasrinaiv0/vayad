@@ -51,7 +51,7 @@ class InvoicePage(StrictModel):
 
 
 class NextInvoiceNumber(StrictModel):
-    number: str
+    number: str = Field(description="Empty when the last number has no room left to count on")
 
 
 class _Row(StrictModel):
@@ -102,4 +102,4 @@ def next_number(actor: PersonalOwner) -> NextInvoiceNumber:
     """One more than the highest number written the same way as the newest one. Nothing is reserved until it is saved."""
     with storage() as db:
         row = db.execute("select vayad_private.read_next_invoice_number(%s, %s, %s)", _actor(actor)).fetchone()
-    return NextInvoiceNumber.model_validate({"number": row[0] if row else None})
+    return NextInvoiceNumber.model_validate({"number": row[0] or "" if row else ""})

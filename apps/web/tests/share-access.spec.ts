@@ -20,7 +20,7 @@ async function openReview(page: Page, way: Way) {
   await page.addInitScript(() => {
     const sent: string[] = [];
     Object.assign(window, {sent, print: () => { sent.push('printed ' + document.title); window.dispatchEvent(new Event('afterprint')); }});
-    window.open = url => { sent.push(String(url)); return null; };
+    window.open = url => { sent.push(String(url)); return {opener: window} as unknown as Window; };
     Object.defineProperty(navigator, 'canShare', {configurable: true, value: () => true});
     Object.defineProperty(navigator, 'share', {configurable: true, value: async ({text, files}: ShareData) => { sent.push(files?.[0]?.name ?? text ?? ''); }});
   });

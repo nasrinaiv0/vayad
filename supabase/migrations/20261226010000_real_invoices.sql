@@ -11,22 +11,46 @@ update vayad_private.client_estimates e set client_name = btrim(coalesce(s.snaps
 create index client_estimates_newest on vayad_private.client_estimates (owner_id, saved_at desc, draft_id desc) where latest;
 create index client_estimates_number on vayad_private.client_estimates (owner_id, lower(draft_number)) where latest and draft_number is not null;
 
+-- What stands before the counted digits, the digits, and what follows them. The last digits count, unless they are the
+-- year: 12/2026, FV 004/2026 and 5/12/2026, which is number, month and year. INV-2026-2045 has its year already.
+-- The web app follows the same rule in numberRule.ts.
+create function vayad_private.number_parts(p_number text) returns text[]
+language plpgsql immutable set search_path = '' as $$
+declare
+  parts text[] := regexp_match(p_number, '^(.*[^0-9])?([0-9]+)([^0-9]*)$');
+  earlier text[];
+begin
+  if parts[2] ~ '^20[2-9][0-9]$' and parts[1] !~ '(^|[^0-9])20[2-9][0-9]([^0-9]|$)' then
+    earlier := coalesce(regexp_match(parts[1], '^(.*[^0-9])?([0-9]+)(([/.-])(?:0?[1-9]|1[0-2])\4)$'), regexp_match(parts[1], '^(.*[^0-9])?([0-9]+)([^0-9]*)$'));
+  end if;
+  if earlier is not null then
+    return array[coalesce(earlier[1], ''), earlier[2], earlier[3] || parts[2] || parts[3]];
+  end if;
+  return case when parts is not null then array[coalesce(parts[1], ''), parts[2], parts[3]] end;
+end $$;
+
+-- One more, with the same zeros in front. Nothing when an invoice has no room for it.
+create function vayad_private.number_after(p_parts text[]) returns text
+language sql immutable set search_path = '' as $$
+  select case when length(n.text) <= 80 then n.text end from (
+    select p_parts[1] || lpad(d.text, greatest(length(p_parts[2]), length(d.text)), '0') || p_parts[3] as text
+    from (select (p_parts[2]::numeric + 1)::text as text) d) n
+$$;
+
 -- "INV-0103" becomes "INV-0104": one more than the highest number that is written the same way as the newest one.
 create function vayad_private.next_invoice_number(p_owner uuid) returns text
 language sql stable set search_path = '' as $$
   with numbered as (
-    select e.saved_at, e.draft_id, regexp_match(e.draft_number, '^(.*[^0-9])?([0-9]{1,15})([^0-9]*)$') as parts
+    select e.saved_at, e.draft_id, vayad_private.number_parts(e.draft_number) as parts
     from vayad_private.client_estimates e where e.owner_id = p_owner and e.latest and e.draft_number is not null
   ), newest as (
-    select coalesce(parts[1], '') as before, coalesce(parts[3], '') as after from numbered
-    where parts is not null order by saved_at desc, draft_id desc limit 1
+    select parts from numbered where parts is not null order by saved_at desc, draft_id desc limit 1
   ), highest as (
-    select w.before, w.after, n.parts[2] as digits from numbered n, newest w
-    where n.parts is not null and lower(coalesce(n.parts[1], '')) = lower(w.before) and lower(coalesce(n.parts[3], '')) = lower(w.after)
-    order by n.parts[2]::bigint desc, length(n.parts[2]) desc limit 1
+    select array[w.parts[1], n.parts[2], w.parts[3]] as parts from numbered n, newest w
+    where lower(n.parts[1]) = lower(w.parts[1]) and lower(n.parts[3]) = lower(w.parts[3])
+    order by n.parts[2]::numeric desc, length(n.parts[2]) desc limit 1
   )
-  select coalesce((select before || lpad((digits::bigint + 1)::text, greatest(length(digits), length((digits::bigint + 1)::text)), '0') || after
-    from highest), 'INV-0001')
+  select case when exists (select from highest) then (select vayad_private.number_after(parts) from highest) else 'INV-0001' end
 $$;
 
 create or replace function vayad_private.list_client_estimate(s public.invoice_draft_snapshots) returns void
@@ -82,6 +106,7 @@ declare
   occurrence_date date;
   copied jsonb;
   locked boolean;
+  number text;
 begin
   if not isfinite(run_time) or run_time is null then
     raise exception 'Invalid runner timestamp' using errcode = '22023';
@@ -117,8 +142,9 @@ begin
                        'YYYY-MM-DD')), false);
     -- A new recurring invoice keeps the customer reference, but has its own identity.
     copied := copied #- '{content,draft_number}' #- '{content,previous_draft_id}';
-    if locked then
-      copied := jsonb_set(copied, '{content,draft_number}', to_jsonb(vayad_private.next_invoice_number(rule.owner_id)));
+    number := case when locked then vayad_private.next_invoice_number(rule.owner_id) end;
+    if number is not null then
+      copied := jsonb_set(copied, '{content,draft_number}', to_jsonb(number));
     end if;
     insert into public.invoice_draft_snapshots(draft_id, owner_id, snapshot)
       values (generated_draft_id, rule.owner_id, copied);
@@ -137,7 +163,7 @@ begin
   return generated;
 end $$;
 
--- The number a new invoice starts with.
+-- The number a new invoice starts with, or nothing when the last one has no room left to count on.
 create function vayad_private.read_next_invoice_number(p_actor uuid, p_session uuid, p_aal text) returns text
 language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -189,7 +215,8 @@ begin
     ) c on true);
 end $$;
 
-revoke all on function vayad_private.next_invoice_number(uuid), vayad_private.read_next_invoice_number(uuid, uuid, text),
+revoke all on function vayad_private.number_parts(text), vayad_private.number_after(text[]), vayad_private.next_invoice_number(uuid),
+  vayad_private.read_next_invoice_number(uuid, uuid, text),
   vayad_private.read_invoices(uuid, uuid, text, text, date, text, uuid, integer) from public, anon, authenticated;
 grant execute on function vayad_private.read_next_invoice_number(uuid, uuid, text),
   vayad_private.read_invoices(uuid, uuid, text, text, date, text, uuid, integer) to vayad_draft_api;

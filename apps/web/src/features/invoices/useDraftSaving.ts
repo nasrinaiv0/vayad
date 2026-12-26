@@ -7,11 +7,12 @@ import type {SnapshotFields} from '../../lib/snapshotFields';
 import {saveDraft} from '../account/privateWorkspace';
 import {keepDesignFor} from '../clients/profile/clientProfile';
 import {isNumberUsed, readNextNumber} from './nextNumber';
+import {isHigher, nextFree} from './numberRule';
 
 /** `complete` keeps the whole invoice, `prices` only its currency, quantities and prices. */
 export type SaveKind = 'complete' | 'prices' | null;
-/** `number`: another invoice has this number already. `conflict`: the invoice was saved somewhere else meanwhile. */
-export type SaveResult = {at: 'saved'; draft: Draft} | {at: 'number' | 'conflict' | 'failed'};
+/** `number`: another invoice has this number already. `conflict`: the invoice was saved somewhere else meanwhile. `stopped`: the person went on to something else. */
+export type SaveResult = {at: 'saved'; draft: Draft} | {at: 'number' | 'conflict' | 'failed' | 'stopped'};
 /** What the last action said, and about which draft: an edit makes the words out of date. */
 interface Said { about: Draft; text: string; saved: boolean }
 interface Comparison { owner: string; original: Draft; latest: Draft }
@@ -24,7 +25,7 @@ export function useDraftSaving({owner, draft, fields, kind, designFor, onNumberU
   /** The client whose new invoices will start with this design, or nothing. */
   designFor: string; onNumberUsed: (number: string) => void; onDeleted: () => void;
 }) {
-  const {remember, settle, replace, forgetCurrentDraft, takeNumber} = useDraft();
+  const {remember, settle, replace, forgetCurrentDraft, lastNumber, takeNumber} = useDraft();
   const toast = useToast();
   const [busy, setBusy] = useState('');
   const [said, setSaid] = useState<Said | null>(null);
@@ -70,9 +71,10 @@ export function useDraftSaving({owner, draft, fields, kind, designFor, onNumberU
 
   async function save(): Promise<SaveResult> {
     let working = draft, shown = draft;
-    let problem: 'number' | 'conflict' | 'failed' = 'failed';
+    let problem: 'number' | 'conflict' | 'failed' | 'stopped' = 'failed';
     const keep = (next: Draft) => { working = shown = next; return remember(next); };
     const saved = await run('Saving…', async (signal, id) => {
+      signal.addEventListener('abort', () => { problem = 'stopped'; });
       if (kind === 'prices') {
         await saveDraft(id, pricesId.current, draft, signal);
         signal.throwIfAborted();
@@ -89,14 +91,16 @@ export function useDraftSaving({owner, draft, fields, kind, designFor, onNumberU
         settle(committed);
       };
       // A new invoice never stays without a number. An older one gets a number only when the person adds it.
-      const page = draft.cloud || draft.pendingSave || fields.draft_number?.trim() ? fields : {...fields, draft_number: await readNextNumber(id, signal)};
+      const page = draft.cloud || draft.pendingSave || fields.draft_number?.trim() ? fields : {...fields, draft_number: nextFree(await readNextNumber(id, signal), lastNumber)};
       working = {...draft, draftOrigin: draft.draftOrigin ?? crypto.randomUUID(), snapshot: page};
       if (working.pendingSave) await commit(working.pendingSave);
       const pending = await planCompleteDraft(id, working, page);
       signal.throwIfAborted();
       if (pending) await commit(pending);
       else settle(shown);
-      takeNumber(page.draft_number ?? '');
+      // An older invoice that is saved again doesn't set the count back.
+      const number = page.draft_number ?? '';
+      if (!draft.cloud || isHigher(number, lastNumber)) takeNumber(number);
       const text = await keepForClient(id, signal);
       signal.throwIfAborted();
       setSaid({about: shown, text: text || 'Invoice saved.', saved: true});

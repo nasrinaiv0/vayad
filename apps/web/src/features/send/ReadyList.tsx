@@ -9,8 +9,8 @@ import {useProfile} from '../../lib/profile';
 import type {Route} from '../../lib/router';
 import {channelLabel} from '../automation/channels';
 import {changeCard} from '../clients/clientCards';
-import {copyWhenApproved, openExternal} from '../share/handOver';
-import {deliver, useShareAccess} from '../share/shareAccess';
+import {openExternal} from '../share/handOver';
+import {deliver, deliverCopy, useShareAccess} from '../share/shareAccess';
 import {buttonFor, placeIcon, thisDevice, wayTo, type Place} from './apps';
 import type {Channel} from './links';
 import {settleMessage} from './plans';
@@ -21,7 +21,7 @@ import {usePlans} from './usePlans';
 import {openingOf} from './WriteStep';
 import './ready.css';
 
-type Open = {ready: Ready; at: 'opened' | 'write' | 'choose'};
+type Open = {ready: Ready; at: 'opened' | 'write' | 'choose'; closed?: string | undefined};
 const LONGEST_MS = 15_000;
 
 /** One message for each client, one tap away from the app it goes through. */
@@ -32,13 +32,13 @@ export function ReadyList({owner, ready, onOpen, named = true}: {owner: string; 
   // The sheet follows the list, so a payment that arrives meanwhile changes the amount there too.
   const shown = open && {...open, ready: ready.find(({plan}) => plan.id === open.ready.plan.id) ?? open.ready};
   return <>
-    <ul className="rows ready-rows">{ready.map(one => <ReadyRow key={one.plan.id + one.step.position} owner={owner} ready={one} named={named} onOpen={onOpen} onSheet={at => setOpen({ready: one, at})}/>)}</ul>
+    <ul className="rows ready-rows">{ready.map(one => <ReadyRow key={one.plan.id + one.step.position} owner={owner} ready={one} named={named} onOpen={onOpen} onSheet={(at, closed) => setOpen({ready: one, at, closed})}/>)}</ul>
     {shown && <ReadySheet key={shown.ready.plan.id + shown.at} owner={owner} {...shown} onClose={() => setOpen(null)}/>}
   </>;
 }
 
 /** What both ways of opening a message share: the check that it is still due, and what the person says afterwards. */
-function useReady(owner: string, {plan, step}: Ready) {
+function useReady(owner: string, {plan, step}: Ready, onGone?: () => void) {
   const toast = useToast();
   const {change, reload} = usePlans(owner);
   /** A payment may have arrived on another device since this list was read. */
@@ -46,7 +46,10 @@ function useReady(owner: string, {plan, step}: Ready) {
     const now = (await reload()).find(({id}) => id === plan.id);
     if (now?.ready === step.position && now.balance === plan.balance && now.due_date === plan.due_date) return;
     // Without anything left to send, the row is gone and can't say so itself.
-    if (!now || now.ready === null) toast('This reminder isn’t needed anymore.', 'info');
+    if (!now || now.ready === null) {
+      toast('This reminder isn’t needed anymore.', 'info');
+      onGone?.();
+    }
     await deliver(() => Promise.reject(new Error('changed')), 'This reminder just changed. Look at it again before you send it.');
   };
   const settle = (channel: Channel, sent: boolean) => change((account, signal) => settleMessage(account, plan.id, step.position, {channel, sent}, signal));
@@ -59,7 +62,7 @@ function useReady(owner: string, {plan, step}: Ready) {
   return {confirm, settle, said};
 }
 
-function ReadyRow({owner, ready, named, onOpen, onSheet}: {owner: string; ready: Ready; named: boolean; onOpen: (route: Route) => void; onSheet: (at: Open['at']) => void}) {
+function ReadyRow({owner, ready, named, onOpen, onSheet}: {owner: string; ready: Ready; named: boolean; onOpen: (route: Route) => void; onSheet: (at: Open['at'], closed?: string) => void}) {
   const {plan, step} = ready;
   const {client} = plan;
   const {state} = useProfile();
@@ -77,10 +80,9 @@ function ReadyRow({owner, ready, named, onOpen, onSheet}: {owner: string; ready:
     else if (!opening) onSheet('write');
     else void share(async access => {
       const approved = Promise.all([access, confirm()]).then(() => undefined);
-      if (opening.paste) await deliver(() => copyWhenApproved(opening.text, approved), 'Copying isn’t available here. Open the message and copy it yourself.');
+      if (opening.paste) await deliverCopy(opening.text, approved, 'Copying isn’t available here. Open the message and copy it yourself.');
       await approved;
-      openExternal(opening.href);
-      onSheet('opened');
+      onSheet('opened', openExternal(opening.href) ? undefined : opening.href);
     });
   };
   const title = named && client ? client.name : labelOf(plan);
@@ -101,13 +103,13 @@ function ReadyRow({owner, ready, named, onOpen, onSheet}: {owner: string; ready:
   </li>;
 }
 
-function ReadySheet({owner, ready, at, onClose}: Open & {owner: string; onClose: () => void}) {
+function ReadySheet({owner, ready, at, closed, onClose}: Open & {owner: string; onClose: () => void}) {
   const {plan, step} = ready;
   const {client} = plan;
   const {state} = useProfile();
   const {assertCurrent} = useDeviceRecords();
   const toast = useToast();
-  const {confirm, settle} = useReady(owner, ready);
+  const {confirm, settle} = useReady(owner, ready, onClose);
   const facts = reminderFacts(plan, state);
   const sent = async (place: Place) => {
     await settle(place === 'share' || place === 'copy' ? step.channel : place, true);
@@ -116,7 +118,7 @@ function ReadySheet({owner, ready, at, onClose}: Open & {owner: string; onClose:
     toast(next ? `Marked as sent. The next one is ready on ${formatDate(next.send_on, 'short')}.` : 'Marked as sent', 'success');
   };
   return <SendFlow client={client?.name ?? ''} to={reachOf(plan)} preferred={client?.channel || step.channel} known facts={facts} words={step.words}
-    subject={reminderSubject(plan, facts?.business ?? '')} first={at === 'choose' ? undefined : step.channel} opened={at === 'opened'}
+    subject={reminderSubject(plan, facts?.business ?? '')} first={at === 'choose' ? undefined : step.channel} opened={at === 'opened'} closed={closed}
     version={plan.id} assertDocument={assertCurrent} confirm={confirm} onClose={onClose} onSent={sent}
     onKeep={async patch => { if (client) await changeCard({owner, paid: true, assertDeviceSession: assertCurrent}, client.id, patch, AbortSignal.timeout(LONGEST_MS)); }}/>;
 }
