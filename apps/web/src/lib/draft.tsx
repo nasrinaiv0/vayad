@@ -1,4 +1,4 @@
-import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import type {components} from '../schema';
 import {ApiError, isAbort, isObject} from './api';
 import {localToday} from './format';
@@ -90,6 +90,13 @@ function isDraftDirty(draft: Draft, currency: DraftCurrency, termsDays: number):
     draft.issueDate !== localToday() || draft.termsDays !== termsDays || draft.lines.length !== 1 ||
     !first || first.description !== '' || first.quantity !== '1' || !/^0(?:\.0+)?$/.test(first.unit_price) || first.unit !== '' || Boolean(first.discount_amount || first.tax_inclusive) ||
     first.discount_percent !== '0' || first.tax_percent !== '0';
+}
+
+/** An invoice that was edited while it was being saved: the words of `typed`, with the number and the place in the account of `saved`. */
+function withSaveOf({cloud: _cloud, pendingSave: _pending, legacy: _legacy, ...typed}: Draft, saved: Draft): Draft {
+  const snapshot = typed.snapshot ? {...typed.snapshot, draft_number: typed.snapshot.draft_number || saved.snapshot?.draft_number || null} : saved.snapshot;
+  return {...typed, ...(snapshot && {snapshot}), ...(saved.cloud && {cloud: saved.cloud}), ...(saved.pendingSave && {pendingSave: saved.pendingSave}),
+    ...(saved.legacy && {legacy: saved.legacy})};
 }
 
 /* ---- Local persistence (this device only, per account) -------------------------------------- */
@@ -215,8 +222,15 @@ interface DraftContextValue {
   restoreLine: (line: DraftLine, index: number) => void;
   replace: (next: Draft) => void;
   remember: (next: Draft) => boolean;
-  /** Remembers the invoice exactly as the account has it. */
-  settle: (next: Draft) => boolean;
+  /** A save is on its way, also after the person left the review. The next one waits for it. */
+  saving: boolean;
+  setSaving: (on: boolean) => void;
+  /**
+   * Puts what a save made of `from` in its place. What was typed meanwhile stays, as changes to the same invoice.
+   * Answers with what is open then and whether this device could keep it, or null when another invoice is open by now.
+   * `settled` says that the account has exactly this.
+   */
+  follow: (from: Draft, next: Draft, settled: boolean) => {open: Draft; kept: boolean} | null;
   forgetCurrentDraft: () => boolean;
   reset: () => void;
   clearDeviceDraft: (defaults: DraftDefaults) => boolean;
@@ -267,6 +281,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     } catch { return ''; }
   });
   const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [saving, setSaving] = useState(false);
   const nextId = useRef(draft.lines.reduce((max, line) => Math.max(max, line.id), 0) + 1);
   const initial = useRef(draft);
   const timer = useRef<number>(0);
@@ -378,14 +393,19 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   const restoreLine = useCallback((line: DraftLine, index: number) => setDraft(old => old.lines.length >= MAX_LINES || old.lines.some(({id}) => id === line.id)
     ? old : {...old, lines: [...old.lines.slice(0, index), line, ...old.lines.slice(index)]}), []);
   const replace = useCallback((next: Draft) => {
-    const made = {...next, lines: next.lines.map(line => ({...line, id: nextId.current++}))};
+    // The same invoice can be opened again while it is being saved. That save must not take the older words for a change.
+    const made = {...next, ...(saving && {draftOrigin: crypto.randomUUID()}), lines: next.lines.map(line => ({...line, id: nextId.current++}))};
     setDraft(made);
     setSettled(next.cloud && !next.pendingSave ? made : null);
-  }, []);
+  }, [saving]);
   const reset = useCallback(() => setDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), lines: [blankLine(nextId.current++, prefs.homeCurrency)]}), [prefs.homeCurrency, prefs.paymentTermsDays]);
+  // A save answers after the page may have changed, so it has to see the invoice that is open then.
+  const open = useRef(draft);
+  useLayoutEffect(() => { open.current = draft; }, [draft]);
   const keep = useCallback((next: Draft, asSaved: boolean) => {
     window.clearTimeout(timer.current);
     pending.current = null;
+    open.current = next;
     setDraft(next);
     setSettled(asSaved ? next : null);
     try {
@@ -402,7 +422,14 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     }
   }, [assertDeviceSession, owner]);
   const remember = useCallback((next: Draft) => keep(next, false), [keep]);
-  const settle = useCallback((next: Draft) => keep(next, true), [keep]);
+  const follow = useCallback((from: Draft, next: Draft, asSaved: boolean) => {
+    const now = open.current;
+    if (now === from) return {open: next, kept: keep(next, asSaved)};
+    if (!now.draftOrigin || now.draftOrigin !== from.draftOrigin) return null;
+    if (now.cloud?.id === next.cloud?.id && now.pendingSave?.id === next.pendingSave?.id) return {open: now, kept: true};
+    const typed = withSaveOf(now, next);
+    return {open: typed, kept: keep(typed, false)};
+  }, [keep]);
   const forgetCurrentDraft = useCallback(() => {
     window.clearTimeout(timer.current);
     pending.current = null;
@@ -483,9 +510,9 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [assertDeviceSession, owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
-    owner, draft, dirty: draft !== settled && isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset,
+    owner, draft, dirty: draft !== settled && isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, saving, setSaving, follow, forgetCurrentDraft, reset,
     assertDeviceSession, assertDraftCurrent, clearDeviceDraft, changedElsewhere, pickCopy, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle,
-  }), [owner, draft, settled, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, changedElsewhere, pickCopy, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle]);
+  }), [owner, draft, settled, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, saving, follow, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, changedElsewhere, pickCopy, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 

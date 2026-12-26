@@ -32,6 +32,7 @@ import {SenderSheet} from './SenderSheet';
 import type {Missing} from './StillMissing';
 import {TitleSheet} from './TitleSheet';
 import {useClientDesign} from './useClientDesign';
+import {useCutOffSave} from './useCutOffSave';
 import type {SendNumber} from './useDraftEmail';
 import {useInvoiceFields} from './useInvoiceFields';
 import {useReviewStep} from './useReviewStep';
@@ -67,6 +68,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     const number = {current: crypto.randomUUID() as string, next: () => (number.current = crypto.randomUUID())};
     return number;
   });
+  useCutOffSave(user && complete ? user.id : null);
   const followClient = useClientDesign(premium && user && personalBranding ? user.id : null, edit);
 
   const due = addDays(draft.issueDate, draft.termsDays);
