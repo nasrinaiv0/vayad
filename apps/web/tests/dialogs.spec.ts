@@ -66,3 +66,36 @@ test('Add client in the plus menu opens the form where you are, then the new cli
   await expect(page.getByRole('heading', {level: 1, name: 'River Lane Studio'})).toBeVisible();
   await page.close();
 });
+
+test('a sheet closes for a tap beside it, and never for a selection that ends there or over typed text', async ({browser}) => {
+  const page = await browser.newPage({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}});
+  const {login} = await prepare(page, false);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#clients');
+  await page.getByRole('button', {name: 'Add client'}).click();
+  const sheet = page.getByRole('dialog', {name: 'Add client'}), name = sheet.getByLabel('Client name');
+  await page.mouse.click(8, 8);
+  await expect(sheet).toBeHidden();
+  await page.getByRole('button', {name: 'Add client'}).click();
+  const box = (await name.boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(8, 8, {steps: 4});
+  await page.mouse.up();
+  await expect(sheet).toBeVisible();
+  await name.fill('Haven Coffee');
+  await page.mouse.click(8, 8);
+  await expect(name).toHaveValue('Haven Coffee');
+  await sheet.getByRole('button', {name: 'Close'}).click();
+  await expect(sheet).toBeHidden();
+
+  // An item keeps every key at once, so a tap beside it still closes it.
+  await page.goto('/#invoices/new');
+  await page.getByRole('button', {name: /^Edit line 1:/}).click();
+  const item = page.getByRole('dialog', {name: 'Line item 1'});
+  await item.getByLabel('Description 1').fill('Website');
+  await page.mouse.click(8, 8);
+  await expect(item).toBeHidden();
+  await expect(page.getByRole('button', {name: /^Edit line 1: Website/})).toBeVisible();
+});

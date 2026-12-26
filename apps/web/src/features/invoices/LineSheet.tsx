@@ -19,7 +19,7 @@ export function LineSheet({index, totals, canAdd, onAdd, onRemove, onClose}: {
   const change = (patch: Patch) => updateLine(line.id, patch);
   const total = totals.status === 'ready' ? totals.totals.lines[index]?.total : undefined;
   const amount = (field: LineAmount) => ({value: line[field] ?? '', rule: lineRule(field, draft.currency), problem: lineProblem(line, field, draft.currency), onChange: (value: string) => change({[field]: value})});
-  return <Dialog open onClose={onClose} title={'Line item ' + n} size="sm" footer={<div className="button-row stretch">
+  return <Dialog open live onClose={onClose} title={'Line item ' + n} size="sm" footer={<div className="button-row stretch">
     <button type="button" className="button secondary" disabled={!canAdd} onClick={onAdd}><Icon as={Plus} size={17}/>Add another</button>
     <button type="button" className="button primary" onClick={onClose}>Done</button></div>}>
     <div className="form-stack">

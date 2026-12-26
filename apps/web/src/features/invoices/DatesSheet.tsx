@@ -12,7 +12,7 @@ const choices = currencies.filter(currency => currency.minor_units !== null).map
 export function DatesSheet({onCurrency, onClose}: {onCurrency: (code: string) => void; onClose: () => void}) {
   const {draft, update} = useDraft();
   const terms = TERMS.includes(draft.termsDays) ? TERMS : [...TERMS, draft.termsDays];
-  return <Dialog open onClose={onClose} title="Dates and currency" size="sm" footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
+  return <Dialog open live onClose={onClose} title="Dates and currency" size="sm" footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
     <div className="form-stack">
       <label className="field"><span className="field-label">Invoice date</span>
         <input type="date" value={draft.issueDate} required onChange={event => event.target.value && update({issueDate: event.target.value})}/></label>

@@ -30,12 +30,12 @@ export function ClientSheet(props: ClientSheetProps) {
   const [step, setStep] = useState<'choose' | 'details'>(name ? 'details' : 'choose');
   const customer = {...emptyParty, ...fields.customer, name};
 
-  if (step === 'choose') return <Dialog open onClose={onClose} title="Bill to" size="sm" onBack={name ? () => setStep('details') : undefined}>
+  if (step === 'choose') return <Dialog open live onClose={onClose} title="Bill to" size="sm" onBack={name ? () => setStep('details') : undefined}>
     <Choose {...props} onChoose={client => { onChoose(client); onSearch(''); onClose(); }}
       onNew={text => { onEdit(text, {...emptyParty, name: text}); onSearch(''); setStep('details'); }}/>
   </Dialog>;
 
-  return <Dialog open onClose={onClose} title="Bill to" size="sm" footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
+  return <Dialog open live onClose={onClose} title="Bill to" size="sm" footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
     <div className="form-stack">
       <label className="field"><span className="field-label">Client name</span>
         <input value={name} maxLength={NAME_LIMIT} autoComplete="off" onChange={event => onEdit(event.target.value, {...customer, name: event.target.value})}/></label>

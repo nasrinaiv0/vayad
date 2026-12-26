@@ -32,11 +32,11 @@ export function PaySheet({kept, profile, premium, offersPlans, onEdit, onPlans, 
       () => toast('These payment methods couldn’t be saved. Try again.', 'error'));
   }
 
-  if (managing && profile) return <Dialog open onClose={onClose} onBack={() => setManaging(false)} title="Payment methods" size="sm" description="Saved to your business for every new invoice.">
+  if (managing && profile) return <Dialog open live onClose={onClose} onBack={() => setManaging(false)} title="Payment methods" size="sm" description="Saved to your business for every new invoice.">
     <PaymentMethods profile={profile} onChange={saveMethods}/>
   </Dialog>;
 
-  return <Dialog open onClose={onClose} title="How to pay" size="sm" footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
+  return <Dialog open live onClose={onClose} title="How to pay" size="sm" footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
     {!premium ? <>
       <Words label="Payment instructions" example="Sample Bank, account 0000 0000 00" limit={1000} value={kept.payment_instructions ?? ''} onChange={text => onEdit(now => ({...now, payment_instructions: text || null}))}/>
       {offersPlans && <div className="pay-locked"><p><Icon as={LockKeyhole} size={16}/>{on.length

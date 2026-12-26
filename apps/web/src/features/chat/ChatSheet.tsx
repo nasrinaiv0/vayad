@@ -3,6 +3,7 @@ import {createPortal} from 'react-dom';
 import {FileText, LayoutGrid, Palette, Pencil, ScrollText, Trash2} from 'lucide-react';
 import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {useModalDialog} from '../../components/ui/useModalDialog';
+import {useTapBeside} from '../../components/ui/useTapBeside';
 import type {DraftCurrency} from '../../lib/draft';
 import {useMediaQuery} from '../../lib/media';
 import {useProfile} from '../../lib/profile';
@@ -103,9 +104,9 @@ export function ChatSheet({owner, open, request, onClose, currency, knownClients
     onTerms: text => leave(() => setTerms(text))(), onDesign: look => aries.design(chat, look),
   };
 
+  const tapBeside = useTapBeside(close);
   return createPortal(<dialog className="chat-sheet" aria-label="Chat with Aries" ref={mount}
-    onClose={event => { if (event.target === event.currentTarget) handleClose(); }}
-    onClick={event => { if (event.target === event.currentTarget) close(); }}>
+    onClose={event => { if (event.target === event.currentTarget) handleClose(); }} {...tapBeside}>
     <div className="chat-surface" data-beside={wide && listed}>
       {listed && <ChatList chats={chats.saved} current={chat.id} onOpen={one => { chats.select(one); showChat(); }} onAsk={setAbout}
         onBack={wide ? null : showChat} onClose={close}/>}
