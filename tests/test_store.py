@@ -74,6 +74,24 @@ class ListingTests(unittest.TestCase):
     def test_everything_in_the_store_folder_can_be_uploaded(self):
         self.assertEqual(store_check.problems(), [])
 
+    def test_only_the_premium_widget_is_called_premium(self):
+        panel = next(line for line in (store_check.STORE / "art/screens.ts").read_text().splitlines() if "'widget-settings'" in line)
+        self.assertIn("note: 'Owed to you: with Vayad Premium'", panel)
+
+    def test_pictures_older_than_their_captions_are_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = Path(folder)
+            (store / "art").mkdir()
+            caption = store / "art/screens.ts"
+            caption.write_text("See who owes you.")
+            self.assertEqual(len(store_check.old_pictures(store)), 1)
+            (store / store_check.LOOKED_AT).write_text(store_check.sources(store) + "\n")
+            self.assertEqual(store_check.old_pictures(store), [])
+            caption.write_text("Know what is due.")
+            self.assertEqual(len(store_check.old_pictures(store)), 1)
+        for pattern in store_check.SOURCES:
+            self.assertTrue(list(store_check.STORE.glob(pattern)), pattern)
+
 
 if __name__ == "__main__":
     unittest.main()

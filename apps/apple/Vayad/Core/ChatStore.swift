@@ -201,7 +201,7 @@ final class ChatStore {
         saidLater = true
         reopened = nil
         guard isWaiting, let text = current.asked?.text else { return }
-        add(here(text, AriesRequest.read(text, clients: clients)), to: opened.id)
+        add(here(text, AriesRequest.read(text, clients: clients, usual: reach.currency)), to: opened.id)
     }
 
     // MARK: The question about designs
@@ -233,7 +233,7 @@ final class ChatStore {
 
     private func respond(in id: Chat.ID, with reach: ChatReach) {
         guard runs[id] == nil, let chat = history.first(where: { $0.id == id }), let text = chat.asked?.text else { return }
-        let request = AriesRequest.read(text, clients: clients)
+        let request = AriesRequest.read(text, clients: clients, usual: reach.currency)
         if chat.mode == .design, reach.draw != nil, !isRealInvoice(request) {
             if case .design(let look) = request, look.count > 2 { return describe(look, in: chat, with: reach) }
             return describe(AriesRequest.refined(chat.look, with: text), in: chat, with: reach)
@@ -245,7 +245,7 @@ final class ChatStore {
         // Apple's model on this device comes first for a sentence about an invoice, because then nothing has to be sent.
         if DeviceAnswer.known(text) == nil, AriesRequest.isBilling(text), let reader, reader.isReady {
             run(.reading, in: id, patience: patience) { try await reader.read(text) } then: { store, found in
-                if let idea = (try? found.get()).flatMap({ InvoiceIdea.grounded($0, in: text) }) {
+                if let idea = (try? found.get()).flatMap({ InvoiceIdea.grounded($0, in: text, usual: reach.currency) }) {
                     store.add(.answer(.init(text: DeviceAnswer.invoiceWords, source: .reader, card: .invoice(idea))), to: id)
                 } else { store.answer(text, request, in: id, with: reach) }
             }
@@ -275,11 +275,12 @@ final class ChatStore {
             let turns = history.first { $0.id == id }?.asked?.turns ?? []
             question = try ChatQuestion(turns, currency: reach.currency, canDesign: reach.draw != nil)
         } catch { return add(.problem(APIError.assistantWords(error), retry: nil), to: id) }
-        let currency = reach.currency
+        let said = history.first { $0.id == id }?.messages.filter(\.isPerson).map(\.text) ?? []
+        let named = InvoiceIdea.namedCurrency(in: said, usual: reach.currency), currency = named.code ?? reach.currency
         run(.thinking, in: id) { try await ask(question) } then: { store, found in
             switch found {
             case .success(let answer):
-                store.add(.answer(.init(text: answer.text, source: .model, card: answer.card.map { ChatCard($0, currency: currency) },
+                store.add(.answer(.init(text: answer.text, source: .model, card: answer.card.map { ChatCard($0, currency: currency, asksCurrency: named.unclear) },
                                         nothingDone: answer.nothing_done)), to: id)
             case .failure(let error):
                 // What this device can answer takes over.

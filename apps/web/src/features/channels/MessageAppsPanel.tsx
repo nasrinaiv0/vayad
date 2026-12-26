@@ -19,7 +19,7 @@ import './channels.css';
 /** Settings › Message apps: the business's own accounts that can send reminders by themselves. */
 export function MessageAppsPanel({user, onSignIn}: {user: User | null; onSignIn: () => void}) {
   return user ? <Apps key={user.id} owner={user.id}/>
-    : <SignInPrompt title={t('Sign in to connect an app')} onSignIn={onSignIn}>{t('Vayad can then send reminders from your own Telegram, WhatsApp, LINE or SMS account.')}</SignInPrompt>;
+    : <SignInPrompt title={t('Sign in to connect an app')} onSignIn={onSignIn}>{t('Then you see which of your apps can send reminders.')}</SignInPrompt>;
 }
 
 const first = (providers: readonly Provider[]): readonly [Provider, ...Provider[]] | null => {
@@ -42,7 +42,8 @@ function Apps({owner}: {owner: string}) {
   return <div className="panel-stack">
     {paid ? <p className="scope-note">{data.available ? t('Connect your own account and Vayad can send the reminders you approve. Your client says yes first.')
       : t('Vayad can’t send by itself in these apps yet. It gets each reminder ready, and you send it.')}</p>
-      : <div className="card panel-card"><p>{t('With Premium, Vayad can send the reminders you approve from your own Telegram, WhatsApp, LINE or SMS account.')}</p>
+      : <div className="card panel-card"><p>{data.available ? t('With Premium, Vayad can send the reminders you approve from your own Telegram, WhatsApp, LINE or SMS account.')
+        : t('With Premium, Vayad gets each reminder ready on its day, and you send it from your own app. It can’t send by itself yet.')}</p>
         <div><button type="button" className="button secondary" onClick={() => navigate({view: 'premium'})}>{t('Compare plans')}</button></div></div>}
     {shown.length > 0 && <ul className="card grouped">{shown.map(({way, providers: offered, account}) => <AppRow key={way} way={way} possible={offered.length > 0} account={account}
       onOpen={() => { setSaid(''); setSheet({at: account ? 'manage' : 'connect', way}); }}/>)}</ul>}

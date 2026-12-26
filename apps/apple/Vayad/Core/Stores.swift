@@ -177,7 +177,12 @@ final class DraftStore {
             return fields
         }
         // An edit that changes nothing must not turn an untouched invoice into a started one.
-        set { if newValue != fields { form.fields = newValue } }
+        set {
+            guard newValue != fields else { return }
+            // The person chose this design, so it may become the client's own.
+            if newValue.look.design != fields.look.design || newValue.look.background != fields.look.background { form.designOf = nil }
+            form.fields = newValue
+        }
     }
     /// What this plan prints, with the number that a new invoice is going to get.
     var printed: DraftFields {
@@ -195,6 +200,7 @@ final class DraftStore {
         // The last client's address must not print under this name.
         if next.client != client.name { next.fields?.customer = .init() }
         next.client = client.name
+        next.designOf = nil
         if next.fields == nil { next.chosen = client } else { next.fields?.use(client) }
         form = next
     }

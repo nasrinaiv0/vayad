@@ -72,7 +72,7 @@ struct SignInView: View {
             ProgressView("Opening your account…")
         } else {
             Button("Try again") { Task { await account.retryPlan() } }.buttonStyle(.vayadPrimary)
-            Button("Back to sign-in") { account.signOut() }.buttonStyle(.vayadQuiet)
+            LeaveButton("Back to sign-in").buttonStyle(.vayadQuiet)
         }
     }
 
@@ -86,7 +86,7 @@ struct SignInView: View {
                 Button("How deletion works") { policy = .deletion }.frame(minHeight: Look.control)
                 Link("Email our privacy team", destination: URL(string: "mailto:dpo@nasrinai.com")!).frame(minHeight: Look.control)
             } else if isAsking && !account.busy {
-                Button("Delete account") { account.startDeletion() }.frame(minHeight: Look.control)
+                LeaveButton("Delete account") { account.startDeletion() }.frame(minHeight: Look.control)
             }
         }
         .buttonStyle(.plain).vayadFont(.footnote, .semibold).foregroundStyle(Look.link)

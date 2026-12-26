@@ -419,13 +419,10 @@ extension NativeAccount {
         guard generation == attempt else { return true }
         guard foreground, staysSignedIn, let token = old.refresh_token, activeGrant != nil else { return false }
         do {
-            let result = bound(try await checks.renew(service, token), to:attempt)
+            let result = try await checks.renew(service, token)
             guard generation == attempt else { return true }
             guard result.user.id == old.user.id else { throw APIError.server(401) }
-            keep(result)
-            draft?.renew(result)
-            activeGrant = result
-            watchExpiry(result, attempt:attempt)
+            use(result, attempt:attempt)
             return true
         } catch {
             guard generation == attempt else { return true }
@@ -434,6 +431,25 @@ extension NativeAccount {
             message = String(localized: "Your session has ended. Sign in again.")
             return true
         }
+    }
+
+    /// The next sign-in of the same person, without leaving the page.
+    private func use(_ next: AccountService.Grant, attempt: UUID) {
+        let result = bound(next, to:attempt)
+        keep(result)
+        draft?.renew(result)
+        activeGrant = result
+        watchExpiry(result, attempt:attempt)
+    }
+
+    /// The first code of a new authenticator brings a stronger sign-in. The old one can't open private records any more.
+    func confirm(_ factor: AccountService.Factor, code: String) async throws {
+        guard let old = grant else { throw APIError.server(401) }
+        let attempt = generation
+        let result = try await service.verify(code, factor:factor, grant:old)
+        if generation == attempt { return use(result, attempt:attempt) }
+        // Vayad locked in the meantime. Its next opening needs the token that replaced the saved one.
+        if awaitsUnlock, draft?.owner == old.user.id { keep(result) }
     }
 
     func refreshOwed() async {

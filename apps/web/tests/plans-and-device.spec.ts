@@ -141,6 +141,30 @@ test('a paid archive moves an invoice without changing or deleting it', async ({
   expect(kept!.archived).toBe(false);
 });
 
+test('Automation on Free is a page of its own that says what Premium does today',async ({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#automation');
+  await expect(page.getByRole('heading',{level:1,name:'Automation'})).toBeVisible();
+  await expect(page.locator('.plan-required')).toContainText('Vayad says when each one is ready, and you send it.');
+  // A page of Settings already has its title in the bar.
+  await page.goto('/#settings/automation');
+  await expect(page.getByRole('heading',{level:1})).toHaveCount(1);
+});
+
+test('a person without a shared business sees no link to its history',async ({page})=>{
+  const {login}=await prepare(page,true);
+  const asked=page.waitForResponse(answer=>answer.url().includes('/rest/v1/workspaces'));
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#clients');
+  await expect(page.getByRole('button',{name:'Add client'})).toBeVisible();
+  await asked;
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('button',{name:'Business collection history'})).toHaveCount(0);
+});
+
 test('Free can import spreadsheet rows without an AI analysis action', async ({page})=>{
   const {login,requests}=await prepare(page);
   await login();
@@ -194,7 +218,9 @@ test('a second paid account cannot reuse that slot after downgrading to Free',as
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.getByText(/one account on this device/i)).toBeVisible();
   await expect(page.locator('.app-header')).toHaveCount(0);
-  await page.getByRole('button',{name:'Return to sign-in'}).click();
+  // This account was open here before, so its records are on this device and leaving asks first.
+  await page.getByRole('button',{name:'Use another account'}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Log out and clear'}).click();
   await login(1);
   await expect(page.locator('.app-header')).toBeVisible();
   await expect(page.getByLabel('Ask AI or create an invoice')).toHaveCount(0);
@@ -225,6 +251,28 @@ test('a failed plan check never shows a paid account the Free device limit or cl
   await page.unroute('**/api/v1/capabilities');
   await page.getByRole('button',{name:'Try again'}).click();
   await expect(page.locator('.app-header')).toBeVisible();
+});
+
+test('a plan that can’t be checked never costs a Free person what is on this device',async ({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  const key='vayad.contacts.'+identity(1);
+  await page.evaluate(([name,clients])=>localStorage.setItem(name!,clients!),
+    [key,JSON.stringify([{id:identity(50),name:'Dirk',email:''}])]);
+  await page.route('**/api/v1/capabilities',r=>r.fulfill({status:503,json:{detail:'unavailable'}}));
+  await page.reload();
+  await expect(page.getByText('We couldn’t check your plan.',{exact:false})).toBeVisible();
+  await expect(page.locator('.access-retry .button.primary')).toHaveText('Try again');
+  await page.getByRole('button',{name:'Log out',exact:true}).click();
+  const question=page.getByRole('dialog',{name:'Log out and clear device data?'});
+  await expect(question).toBeVisible();
+  expect(await page.evaluate(name=>localStorage.getItem(name),key)).toContain('Dirk');
+  await question.getByRole('button',{name:'Cancel'}).click();
+  await page.unroute('**/api/v1/capabilities');
+  await page.getByRole('button',{name:'Try again'}).click();
+  await page.goto('/#clients');
+  await expect(page.getByText('Dirk')).toBeVisible();
 });
 
 test('a denied session locks the current workspace until a verified retry',async ({page})=>{

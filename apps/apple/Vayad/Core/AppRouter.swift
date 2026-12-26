@@ -3,7 +3,7 @@ import Observation
 
 /// Where a widget, Siri, a page of Settings or a picture test asked to go.
 enum AppRoute: Equatable, Sendable {
-    /// `openInvoice` goes on with the invoice that is open, and `newInvoice` starts another one.
+    /// `openInvoice` goes on with the invoice that is open, as before logging out, and `newInvoice` starts another one.
     case newInvoice, openInvoice, owed, notices, templates
     case client(String)
 

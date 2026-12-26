@@ -180,6 +180,11 @@ final class DraftKeepingTests: XCTestCase {
         XCTAssertEqual(ServiceStub.requests.last?.json?["previous_draft_id"] as? String, desk.saves[0])
         let words = await again.keepLookForClient()
         XCTAssertEqual(words, "New invoices for River Lane Studio start with this design.")
+        let asked = ServiceStub.requests.count
+        again.form.designOf = "River Lane Studio"
+        let kept = await again.keepLookForClient()
+        XCTAssertEqual(kept, "New invoices for River Lane Studio keep their earlier design.")
+        XCTAssertEqual(ServiceStub.requests.count, asked, "A design that nobody could read isn't replaced")
     }
 
     @MainActor func testANewInvoiceLeavesTheOneBeforeItAlone() async throws {

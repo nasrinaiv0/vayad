@@ -79,7 +79,7 @@ export function useAries({chats, currency, knownClients, canDesign, liveOwner, a
 
   /** `messages` ends with the text to answer. `allowed` is passed when the person just said yes. */
   function respond(chat: Chat, messages: readonly Message[], text: string, allowed = allowHelp) {
-    const parsed = parseRequest(text, knownClients);
+    const parsed = parseRequest(text, knownClients, currency);
     // A price or one of the person's own clients means a real invoice, which is drafted here even in a design chat.
     const invoice = parsed.kind === 'draft' && (Number(parsed.unitPrice) > 0 || knownClients.includes(parsed.client));
     if (chat.mode === 'design' && canDesign && !invoice) {

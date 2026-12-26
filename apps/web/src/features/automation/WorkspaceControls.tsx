@@ -7,24 +7,17 @@ import {Icon} from '../../components/ui/primitives';
 import {useOperation} from './useOperation';
 import {ApprovalDetails,ApprovalReview} from './ApprovalReview';
 import type {Draft} from './planState';
-import {choicePage, clientLabels, mergeChoices, memberships, collectionPath, completeScope, confirmsCommand, groupRequest, isCheckpoints, isList, isOverview, isWorkflow,
+import {choicePage, clientLabels, mergeChoices, collectionPath, completeScope, confirmsCommand, groupRequest, isCheckpoints, isList, isOverview, isWorkflow,
   message, metrics, workflows, missingScope, type Options, type Checkpoint, type Choice, type Command, type Membership,
   type Overview, type Summary, type Workflow} from './collection';
 
-export function BusinessActivity({owner}:{owner:string}) {
-  const [workspaces,setWorkspaces]=useState<Membership[]>();
+export function BusinessActivity({workspaces}:{workspaces:readonly Membership[]}) {
   const [selected,select]=useState('');
-  const {error,busy,run}=useOperation();
-  const fetchScopes=()=>run(async signal=>setWorkspaces(await memberships(owner,signal)));
-  useEffect(()=>{ void fetchScopes(); },[owner]);
-  const member=workspaces?.find(row=>row.id===selected && row.owner===owner);
+  const member=workspaces.find(row=>row.id===selected);
   return <div className="form-stack">
-    {error && <p role="alert">{error} <button className="link-button" onClick={()=>void fetchScopes()}>Retry</button></p>}
-    {busy && <p role="status">Checking access…</p>}
-    {workspaces && (!workspaces.length ? <p>No business workspaces for this account.</p> :
-      <label className="field"><span className="field-label">Business workspace</span><select value={selected} onChange={e=>select(e.target.value)}>
-        <option value="">Select a workspace</option>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}
-      </select></label>)}
+    <label className="field"><span className="field-label">Business workspace</span><select value={selected} onChange={e=>select(e.target.value)}>
+      <option value="">Select a workspace</option>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}
+    </select></label>
     {member && <BusinessClients key={member.id} member={member}/>}
   </div>;
 }

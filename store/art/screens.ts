@@ -49,7 +49,8 @@ const APPLE: Panel[] = [
   REMINDERS,
   {screen: 'client', caption: ['Every client', 'on one page.'], note: PREMIUM, look: 'mist'},
   {screen: 'notices', caption: ['Know what’s', 'due today.'], note: PREMIUM, look: 'ink'},
-  {screen: 'widget-settings', caption: ['Add a widget.', 'Or ask Siri.'], note: PREMIUM, look: 'sun'},
+  // The New invoice widget works on every plan.
+  {screen: 'widget-settings', caption: ['Add a widget.', 'Or ask Siri.'], note: 'Owed to you: with Vayad Premium', look: 'sun'},
   {screen: 'home-dark', caption: ['Easy on', 'the eyes.'], note: PREMIUM, look: 'ink'},
 ];
 const PLAY: Panel[] = [

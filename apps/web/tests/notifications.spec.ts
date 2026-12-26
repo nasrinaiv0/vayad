@@ -185,7 +185,7 @@ test.describe('signed in', () => {
     await back(page).click();
     const kept = () => page.evaluate(prefix => Object.keys(localStorage).filter(key => key.startsWith(prefix)), SEEN);
     await expect.poll(kept).toHaveLength(1);
-    await page.getByRole('button', {name: /Switch account/}).click();
+    await page.getByRole('button', {name: /Your account/}).click();
     await page.getByRole('button', {name: 'Log out'}).click();
     await expect.poll(kept).toEqual([]);
   });

@@ -13,6 +13,12 @@ class AppleBaseTests(unittest.TestCase):
         check = subprocess.run(["node", "tools/export-ios-icons.mjs", "--check"], cwd=ROOT, capture_output=True, text=True, timeout=120, check=False)
         self.assertEqual(check.returncode, 0, check.stderr)
 
+    def test_pages_have_no_colour_of_the_system(self):
+        # Green stays for the switches, which are Apple's own.
+        for path in sorted((APPLE / "Vayad").rglob("*.swift")):
+            found = re.findall(r"(?:Color|color: ?|fill\(|foregroundStyle\(|tint\()\.(?:orange|yellow|red|blue|mint|teal|cyan|indigo|purple|pink|brown)\b", path.read_text())
+            self.assertEqual(found, [], path.name)
+
     def test_no_icon_the_design_rules_out(self):
         names = re.findall(r"/// (\w+)", (APPLE / "Shared/IconNames.swift").read_text())
         self.assertGreater(len(names), 100)

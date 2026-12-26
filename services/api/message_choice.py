@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from typing import Annotated, Any, Literal
 
 import psycopg
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import Field, StringConstraints
 
 from .channels import Way, line, telegram
@@ -20,8 +20,9 @@ from .channels.accounts import MessageSetup, fingerprint, message_setup
 from .channels.records import Records, message_records
 from .channels.words import WORDING
 from .domain import StrictModel
+from .public_pages import public_page
 
-router = APIRouter(prefix="/api/v1/reminders")
+router = APIRouter(prefix="/api/v1/reminders", dependencies=[Depends(public_page)])
 log = logging.getLogger("vayad.messages")
 
 OFF = "This page is unavailable right now. Write to the business to stop their messages."
@@ -37,7 +38,8 @@ REASONS = {
 }
 ERRORS: dict[int | str, dict[str, Any]] = {
     404: {"description": "The link is not open"}, 409: {"description": "Reminders can't be switched on here"},
-    422: {"description": "Invalid link or time zone"}, 503: {"description": "Reminders in apps are not available"},
+    422: {"description": "Invalid link or time zone"}, 429: {"description": "Too many tries in a minute"},
+    503: {"description": "Reminders in apps are not available"},
 }
 
 

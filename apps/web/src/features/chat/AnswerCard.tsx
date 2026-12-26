@@ -1,13 +1,17 @@
 import type {ReactNode} from 'react';
 import {TermsOptions} from '../terms/TermsOptions';
+import type {DraftCurrency} from '../../lib/draft';
+import type {Contact} from '../clients/contacts';
 import type {AnswerCard as Card, ReminderStep} from './cards';
 import {DraftSummary} from './DraftSummary';
 import {NAVIGATE_LABEL, type DraftProposal, type NavigateTarget} from './proposal';
 
 export interface ChatActions {
-  onDraft: (proposal: DraftProposal) => void; onNavigate: (target: NavigateTarget) => void; onUnlock: () => void; onSetup: () => void;
+  /** `client` is the person's saved client with that name, when there is exactly one. */
+  onDraft: (proposal: DraftProposal, currency: DraftCurrency, client: Contact | null) => void;
+  onNavigate: (target: NavigateTarget) => void; onUnlock: () => void; onSetup: () => void;
 }
-export interface CardActions extends ChatActions { onTerms: (text: string) => void; onDesign: (look: string) => void }
+export interface CardActions extends Omit<ChatActions, 'onDraft'> { onDraft: (proposal: DraftProposal, currency: DraftCurrency) => void; onTerms: (text: string) => void; onDesign: (look: string) => void }
 
 const days = (count: number) => count === 1 ? '1 day' : count + ' days';
 const stepText = ({when, days: count}: ReminderStep) => when === 'on' ? 'On the due date' : `${days(count)} ${when} the due date`;
@@ -25,7 +29,7 @@ export function AnswerCard({card, latest, busy, actions}: {
   </section>;
 
   switch (card.kind) {
-    case 'draft': return frame('Invoice', <DraftSummary proposal={card.proposal} currency={card.currency}/>, 'Use this', () => actions.onDraft(card.proposal));
+    case 'draft': return frame('Invoice', <DraftSummary proposal={card.proposal} currency={card.currency}/>, 'Use this', () => actions.onDraft(card.proposal, card.currency));
     case 'terms': return <>
       <TermsOptions options={card.options} onUse={actions.onTerms}/>
       <p className="fine-print">General wording, not legal advice. It goes on your open invoice, where you can edit it.</p>

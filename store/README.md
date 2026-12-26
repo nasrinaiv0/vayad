@@ -31,7 +31,7 @@ Upload the numbered pictures in order. One invoice folds itself into Vayad's pla
 
 ## Before you send the listing for review
 
-- **Make the pictures again first.** The pictures in this folder were made before Vayad called an invoice an invoice. `world.py`, the captions and the capture tools are ready for the new ones, see [Make them again](#make-them-again).
+- **Make the pictures again first.** The pictures in this folder were made before Vayad called an invoice an invoice. `world.py`, the captions and the capture tools are ready for the new ones, see [Make them again](#make-them-again). `python3 tools/store_check.py` refuses the old ones.
 - **Picture 4 shows real reminders.** The person starts them, Vayad gets each one ready on its day, and the person sends it. The caption is "Reminders, ready to send." Never write that Vayad sends them by itself.
 - **Premium can't be bought in the app yet.** Most pictures show Premium features and say so. Add in-app purchases first, or a reviewer can reject the app for showing something nobody can buy.
 - Give the reviewer a test account with Premium.
@@ -127,7 +127,7 @@ What a reviewer is likely to check, and where Vayad stands. **Missing** means do
 | 5.1.1(i) | Privacy policy in the app and in App Store Connect. It says what is collected, how long it is kept, and that companies we use protect it equally | In both places, `https://vayad.nasrinai.com/privacy`. **Missing**: the equal protection sentence. It can go in once the provider agreements are accepted |
 | 5.1.1(v), account | Let people in without a login, unless accounts matter | Templates open without one. Tell the reviewer that totals, PDFs and saved records are worked out and kept by our service |
 | 5.1.1(v), deletion | Delete the whole account from inside the app, say how long it takes and confirm it. No email needed | The request, its status and *Cancel* are in the app. The page promises 30 days. **Missing**: online requests are closed in the database until the owner agrees to open them, and one deletion has to be rehearsed from start to end ([details](https://developer.apple.com/support/offering-account-deletion-in-your-app/)) |
-| 5.1.1(v), Sign in with Apple | Withdraw Apple's permission when the account goes | Built in `services/api/apple_revocation.py`. **Missing**: the key at Apple and a rehearsal |
+| 5.1.1(v), Sign in with Apple | Withdraw Apple's permission when the account goes | Built in `services/api/apple_revocation.py`, with its database update. **Missing**: the key at Apple and a rehearsal with it |
 | 5.1.2(i) | Name any AI company that gets personal data, and ask first | The policy names OpenRouter. The iPhone app asks before the first message goes to it, and once more before the first design or background. *Automation & AI* in Settings has a switch for each |
 
 ### Google Play
@@ -149,5 +149,6 @@ These points come from searches of Google's help pages, which could not be opene
 2. **Android screens.** `npx playwright test --config store/android/playwright.config.ts` photographs the app that the Android build wraps, in Chromium. It isn't an Android device.
 3. **Pictures.** `node store/art/build.ts` draws everything. Add part of a file name to draw only that. Captions are in `art/screens.ts`, headers in `art/headers.ts`, the paper folds in `art/fold.ts`.
 4. **Check.** `python3 tools/store_check.py` checks sizes, see-through pixels, text lengths and wording. `tests/test_store.py` runs it in every pull request.
+5. **Look at every picture yourself.** Then run `python3 tools/store_check.py --looked-at` and commit `looked-at.txt` with the pictures. From then on the check complains again as soon as a caption, the example business or a capture step changes.
 
 The fox and the icon are the original artwork. The names, clients and amounts are made up.

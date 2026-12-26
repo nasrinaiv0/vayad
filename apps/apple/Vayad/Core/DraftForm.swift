@@ -163,6 +163,8 @@ struct DraftForm: Codable, Hashable, Sendable {
     var fields: DraftFields? { didSet { fields = fields?.fitted } }
     /// Someone from the directory, for as long as `fields` is nil.
     var chosen: DraftClient?
+    /// A client whose own design couldn't be looked up yet. Saving must not put another one in its place.
+    var designOf: String?
     /// An old record that holds only a currency, quantities and prices.
     var pricesOnly = false
 

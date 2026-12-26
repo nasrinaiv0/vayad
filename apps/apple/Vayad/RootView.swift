@@ -126,7 +126,10 @@ struct RootView: View {
             Task { await greet() }
         }
         .startsDraft($start) {
-            if let idea { draft.fill(idea) }
+            if let idea {
+                draft.fill(idea)
+                Task { await draft.lookUpClient(in: account.contacts) }
+            }
             idea = nil
             sheet = .editor
         }
@@ -254,6 +257,7 @@ struct RootView: View {
     @discardableResult private func go() -> Bool {
         guard let route = router.take() else { return false }
         switch route {
+        // The question about the open invoice can only appear once a sheet is gone.
         case .newInvoice: close { begin(.blank) }
         case .openInvoice: sheet = .editor
         case .owed:

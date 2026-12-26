@@ -8113,6 +8113,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Too many tries in a minute */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Follow-ups are not available */
             503: {
                 headers: {
@@ -8160,6 +8167,13 @@ export interface operations {
             };
             /** @description Invalid link or date */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many tries in a minute */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9617,6 +9631,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Too many tries in a minute */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Reminders in apps are not available */
             503: {
                 headers: {
@@ -9669,6 +9690,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Too many tries in a minute */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Reminders in apps are not available */
             503: {
                 headers: {
@@ -9716,6 +9744,13 @@ export interface operations {
             };
             /** @description Invalid link or time zone */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many tries in a minute */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

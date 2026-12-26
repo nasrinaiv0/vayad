@@ -1,8 +1,10 @@
 """Check that everything in store/ can be uploaded: picture sizes, see-through pixels, text lengths and wording.
 
-Run `python3 tools/store_check.py`. It needs nothing installed.
+Run `python3 tools/store_check.py` right before an upload. It needs nothing installed. After making the pictures again and
+looking at every one, run it with `--looked-at`. Until then it refuses pictures that are older than what they are made from.
 """
 
+import hashlib
 import re
 import struct
 import sys
@@ -12,6 +14,9 @@ from pathlib import Path
 STORE = Path(__file__).resolve().parents[1] / "store"
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 SEE_THROUGH = {4, 6}
+# What the pictures are made from: the example business, the captions and drawings, and the steps through the app.
+SOURCES = ("world.py", "art/*.ts", "android/*.ts", "apple/*.swift", "apple/*.py", "apple/*.sh")
+LOOKED_AT = "looked-at.txt"
 
 
 @dataclass(frozen=True)
@@ -111,7 +116,25 @@ def problems(store: Path = STORE) -> list[str]:
     return found
 
 
+def sources(store: Path = STORE) -> str:
+    digest = hashlib.sha256()
+    for file in sorted(path for pattern in SOURCES for path in store.glob(pattern) if path.is_file()):
+        digest.update(f"{file.relative_to(store)}\0".encode() + file.read_bytes() + b"\0")
+    return digest.hexdigest()
+
+
+def old_pictures(store: Path = STORE) -> list[str]:
+    """Not one of the problems above, because a pull request may change a caption before the pictures follow."""
+    note = store / LOOKED_AT
+    if note.is_file() and note.read_text().strip() == sources(store):
+        return []
+    return ["The pictures are older than their captions or example business. Make them again, see store/README.md"]
+
+
 if __name__ == "__main__":
     wrong = problems()
+    if "--looked-at" in sys.argv[1:] and not wrong:
+        (STORE / LOOKED_AT).write_text(sources() + "\n")
+    wrong += old_pictures()
     print("\n".join(wrong) or "Everything in store/ can be uploaded.")
     sys.exit(bool(wrong))

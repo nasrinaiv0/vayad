@@ -52,7 +52,7 @@ export function ReviewPage({user, named, number, onName, onEdit, onDesign, onNum
   const complete = paid && capabilities?.complete_drafts_configured === true;
   const pricesOnly = paid && capabilities !== null && !complete && !draft.cloud && !draft.pendingSave && isLegacyCurrency(draft.currency);
   const kind: SaveKind = !user || !privateStorageConfigured ? null : complete ? 'complete' : pricesOnly ? 'prices' : null;
-  const designFor = complete && !fields.presentation?.catalog_template ? draft.clientName.trim() : '';
+  const designFor = complete && !draft.designOf && !fields.presentation?.catalog_template ? draft.clientName.trim() : '';
 
   const saving = useDraftSaving({owner: user?.id ?? null, draft, fields, kind, designFor, onNumberUsed, onDeleted: onEdit});
   const pdf = useDraftPdf({owner: user?.id ?? null, draft, fields, mayShare: paid});

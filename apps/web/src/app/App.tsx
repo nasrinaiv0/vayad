@@ -1,6 +1,6 @@
 import {usePremiumDesigns, useSubscription} from '../lib/entitlement';
 import {DeviceWorkspace,PlanRequired} from '../features/device/DeviceWorkspace';
-import {Activity, lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {Activity, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {WifiOff} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
 import {EdgeBlur} from '../components/ui/EdgeBlur';
@@ -28,9 +28,11 @@ import {Landing} from '../features/landing/Landing';
 import {FilmGate} from '../features/film/FilmGate';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
 import {dismissSignInNotice, pendingSignInNotice} from '../features/account/signInReturn';
+import {fixtureWorkspace} from '../utils/supabase/client';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
 import {clientFields, startingFields} from '../features/invoices/startingFields';
 import {snapshotFields} from '../lib/snapshotFields';
+import type {Contact} from '../features/clients/contacts';
 import type {InvoicedClient} from '../features/clients/profile/ClientPage';
 import type {InvoiceListPosition} from '../features/invoices/InvoiceList';
 import {useAiConsent} from '../features/chat/consent';
@@ -205,9 +207,10 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     focusContent();
   }, [pageHash]);
 
-  // Only a new page changes it, so the file name that printing puts here for a moment stays.
+  // Only a new page changes it, so the file name that printing puts here for a moment stays. A settings page adds its
+  // own name right after this.
   const name = pageName(route);
-  useEffect(() => { document.title = name; }, [name]);
+  useLayoutEffect(() => { document.title = name; }, [name]);
 
   // Direction of travel along the dock, recorded at navigation time (Back/Forward simply crossfade).
   const travel = useRef<{hash: string; dir: number}>({hash: '', dir: 0});
@@ -256,17 +259,18 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     setPending(null);
     open({view: 'invoice-editor'});
   }
-  function invoiceClient(client: InvoicedClient) {
-    const base = {...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), clientName: client.name};
+  function invoiceClient(client: InvoicedClient, start: Partial<Draft> = {}) {
+    const base = {...blankDraft(start.currency ?? prefs.homeCurrency, prefs.paymentTermsDays), ...start, clientName: client.name};
     const own = !demoActive && profileState.status === 'ready' && (client.email || client.design);
     if (!own) { startDraft(base); return; }
     const profile = paid ? profileState.profile : null;
     const fields = startingFields({profile, sellerName, premium, title: invoiceTitle, logo: paid ? profile?.logo || draftLogo || null : null});
     startDraft({...base, snapshot: snapshotFields(clientFields(fields, client))});
   }
-  function fromProposal(p: DraftProposal) {
-    const base = blankDraft(prefs.homeCurrency, prefs.paymentTermsDays);
-    startDraft({...base, clientName: p.client, lines: [{id: 0, description: p.description, quantity: p.quantity, unit: p.unit, unit_price: p.unitPrice, discount_percent: '0', tax_percent: '0'}]});
+  function fromProposal(p: DraftProposal, currency: string, client: Contact | null) {
+    invoiceClient({name: client?.name ?? p.client, email: client?.email ?? ''}, {currency, ...(p.termsDays === undefined ? {} : {termsDays: p.termsDays}),
+      ...(client && premium && user && !demoActive ? {designOf: client.id} : {}),
+      lines: [{id: 0, description: p.description, quantity: p.quantity, unit: p.unit, unit_price: p.unitPrice, discount_percent: '0', tax_percent: '0'}]});
   }
   function fromOlder(record: SavedDraft) {
     const base = blankDraft(record.currency, prefs.paymentTermsDays);
@@ -315,7 +319,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   const parent = innerParent(route);
 
-  const locked = (title:string) => <PlanRequired title={title} onCompare={()=>open({view:'premium'})}/>;
+  const locked = (title:string) => <PlanRequired level={1} title={title} onCompare={()=>open({view:'premium'})}/>;
   let view;
   switch (route.view) {
     case 'start': case 'signin':
@@ -349,7 +353,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
     {!fullScreen && (parent
       ? <InnerHeader label={backLabel(parent)} onBack={leavePage} slot={setActionSlot} measure={setTopBar}/>
-      : <Header {...identity} news={notices.news} today={notices.today} measure={setTopBar} onAccount={showAccount} onSearch={showSearch} onNotifications={showNotices} onSettings={showSettings}/>)}
+      : <Header {...identity} news={notices.news} today={notices.today} opens={fixtureWorkspace ? 'Switch account' : 'Your account'} measure={setTopBar} onAccount={showAccount} onSearch={showSearch} onNotifications={showNotices} onSettings={showSettings}/>)}
     {!online && <div className="offline" role="status" ref={setOfflineBar}><Icon as={WifiOff} size={16}/>You’re offline. Your invoice stays on this device.</div>}
     <main id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       {paid && (route.view === 'automation' || (route.view === 'settings' && previousView() === 'automation')) &&

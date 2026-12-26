@@ -16,6 +16,47 @@ final class AriesRequestTests: XCTestCase {
         return idea
     }
 
+    /// The sentences that the web app reads too (contracts/messages/requests.json).
+    private struct Shared: Decodable {
+        struct Request: Decodable {
+            let text, client: String
+            let item, quantity, price, currency: String?
+            let terms: Int?
+            let asks: [String]?
+            let clear: Bool
+        }
+        let clients: [String]
+        let requests: [Request]
+        let other: [String]
+    }
+
+    func testTheSharedSentencesMeanTheSameHere() throws {
+        let url = try XCTUnwrap(Bundle(for: AriesRequestTests.self).url(forResource: "requests", withExtension: "json"))
+        let shared = try JSONDecoder().decode(Shared.self, from: Data(contentsOf: url))
+        XCTAssertGreaterThan(shared.requests.count, 15)
+        func request(_ text: String) -> AriesRequest {
+            AriesRequest.read(text, clients: shared.clients, today: Dates.day("2026-12-24")!, locale: english)
+        }
+        for one in shared.requests {
+            let found = request(one.text)
+            guard case .invoice(let idea) = found else { XCTFail("Not an invoice: \(one.text)"); continue }
+            let item = idea.items.first
+            XCTAssertEqual(idea.client, one.client, one.text)
+            XCTAssertEqual(item?.price, one.price, one.text)
+            // A currency that is the usual one doesn't have to be said.
+            XCTAssertEqual(idea.currency ?? "PHP", one.currency ?? "PHP", one.text)
+            XCTAssertEqual(idea.termsDays, one.terms, one.text)
+            if let wanted = one.item { XCTAssertEqual(item?.description, wanted, one.text) }
+            if let wanted = one.quantity { XCTAssertEqual(item?.quantity, wanted, one.text) }
+            XCTAssertEqual(DeviceAnswer(to: one.text, found).isClear, one.clear, one.text)
+            if let asks = one.asks { XCTAssertEqual(idea.checks.map(\.question), asks, one.text) }
+            else { XCTAssertEqual(idea.checks.filter { $0 != .client }.isEmpty, one.clear, "\(one.text): \(idea.checks)") }
+        }
+        for text in shared.other {
+            if case .invoice = request(text) { XCTFail("This is no invoice: \(text)") }
+        }
+    }
+
     func testAnInvoiceIsReadFromOneSentence() throws {
         let example = try invoice("Invoice for Horizon Studio, 3 hours x 1500")
         XCTAssertEqual(example.client, "Horizon Studio")
@@ -41,7 +82,7 @@ final class AriesRequestTests: XCTestCase {
     }
 
     func testAClientOfTheirOwnIsRecognised() throws {
-        XCTAssertEqual(try invoice("invoice river lane studio 2 days x 4000", clients: ["Lane", "River Lane Studio"]).client, "Lane")
+        XCTAssertEqual(try invoice("invoice river lane studio 2 days x 4000", clients: ["Lane", "River Lane Studio"]).client, "River Lane Studio", "The whole name comes before a part of it")
         XCTAssertEqual(try invoice("invoice river lane studio 2 days x 4000", clients: ["River Lane Studio"]).client, "River Lane Studio")
         XCTAssertEqual(try invoice("Start an invoice, 2 days x 4000", clients: ["Art"]).client, "", "Half a word is not a name")
     }

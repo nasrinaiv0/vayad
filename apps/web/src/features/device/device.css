@@ -6,6 +6,6 @@
 .plan-required .automation-flight { width: 100%; }
 .plan-required .button { width: min(100%, 280px); }
 .plan-required p { color: var(--text-2); text-wrap: balance; line-height: 1.45; font-size: .9375rem; }
-.plan-required h2 { font-size: 1.42rem; font-weight: 760; letter-spacing: -.035em; }
+.plan-required :is(h1, h2) { font-size: 1.42rem; font-weight: 760; letter-spacing: -.035em; }
 .device-note { display: flex; align-items: start; justify-content: center; gap: 8px; margin-top: 16px; padding-inline: 6px; color: var(--text-2); font-size: var(--label-size); line-height: 1.5; }
 .device-note svg { flex-shrink: 0; }

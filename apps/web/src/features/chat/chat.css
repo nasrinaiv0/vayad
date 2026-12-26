@@ -105,6 +105,7 @@
 .answer-line { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .answer-line > span { display: grid; gap: 2px; min-width: 0; }
 .answer-line > strong { flex: none; font-size: 1.05rem; font-weight: 700; }
+.answer-asks { display: grid; gap: 4px; font-size: var(--label-size); line-height: 1.4; }
 .answer-steps { display: grid; }
 .answer-steps li { display: flex; align-items: center; gap: 12px; min-height: 36px; }
 .answer-steps li::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text); }

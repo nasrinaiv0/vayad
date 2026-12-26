@@ -63,6 +63,16 @@ test('while everything is switched off nothing can be connected, and sending by 
   await clean(page);
 });
 
+test('a Free account reads what these apps do today, not what they may do later', async ({page}) => {
+  const {session} = await open(page, {on: false});
+  session.setPaid(false);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.getByText('Skip for now').click();
+  await expect(page.getByText('With Premium, Vayad gets each reminder ready on its day, and you send it from your own app. It can’t send by itself yet.')).toBeVisible();
+  await expect(page.getByText('Vayad can send the reminders you approve', {exact: false})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Compare plans'})).toBeVisible();
+});
+
 test('a bot is connected with its token, and the token is gone from the page', async ({page}) => {
   const state = await open(page);
   await page.getByRole('button', {name: /^Telegram/}).click();

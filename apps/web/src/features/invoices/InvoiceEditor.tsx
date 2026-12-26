@@ -65,7 +65,8 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     const number = {current: crypto.randomUUID() as string, next: () => (number.current = crypto.randomUUID())};
     return number;
   });
-  const followClient = useClientDesign(premium && user && personalBranding ? user.id : null, edit);
+  const designs = premium && user && personalBranding ? user.id : null;
+  useClientDesign(designs, draft, edit);
 
   const due = addDays(draft.issueDate, draft.termsDays);
   const ready = totals.status === 'ready' ? totals.totals : null;
@@ -79,8 +80,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
 
   function chooseClient({id, name, email}: Contact) {
     const same = draft.clientName === name ? fields.customer : null;
-    edit(now => ({...now, customer: {...emptyParty, ...same, name, email: email || same?.email || ''}}), {clientName: name});
-    void followClient({id, name, email}, kept);
+    edit(now => ({...now, customer: {...emptyParty, ...same, name, email: email || same?.email || ''}}), {clientName: name, designOf: designs && !draft.cloud ? id : undefined});
   }
 
   function changeCurrency(currency: string) {
@@ -136,7 +136,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
 
   const page = {draft, fields, totals, due, branded: personalBranding, seller: sellerName, logo};
   const nameDialog = naming && <SenderDialog onClose={() => setNaming(false)} onName={nameSender} {...(personalBranding ? {onLogo: () => navigate({view: 'welcome'})} : {})}/>;
-  const designSheet = sheet === 'design' && <DesignSheet kept={kept} fields={fields} sellerName={sellerName} onEdit={edit} onPlans={toPlans} onClose={closeSheet}
+  const designSheet = sheet === 'design' && <DesignSheet kept={kept} fields={fields} sellerName={sellerName} onEdit={change => edit(change, {designOf: undefined})} onPlans={toPlans} onClose={closeSheet}
     content={pageContent({draft, fields, due, totals, logo})}/>;
   const numberSheet = sheet === 'number' && <NumberSheet number={fields.draft_number ?? ''} next={next} used={used} saved={draft.cloud !== undefined} onNumber={setNumber} onClose={closeSheet}/>;
   const review = reviewing && (named || draft.cloud !== undefined);
@@ -176,7 +176,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     </div>
 
     {sheet === 'client' && <ClientSheet owner={user?.id ?? null} sample={clientNames} name={draft.clientName} fields={kept} search={search} onSearch={setSearch}
-      onChoose={chooseClient} onEdit={(name, customer) => edit(now => ({...now, customer}), {clientName: name})} onClose={closeSheet}/>}
+      onChoose={chooseClient} onEdit={(name, customer) => edit(now => ({...now, customer}), {clientName: name, ...(name === draft.clientName ? {} : {designOf: undefined})})} onClose={closeSheet}/>}
     {sheet === 'title' && <TitleSheet title={kept.document_title ?? ''} onTitle={setTitle} onClose={closeSheet}/>}
     {sheet === 'dates' && <DatesSheet onCurrency={changeCurrency} onClose={closeSheet}/>}
     {sheet === 'pay' && <PaySheet kept={kept} profile={profile} premium={premium} offersPlans={user !== null} onEdit={edit} onPlans={toPlans} onClose={closeSheet}/>}

@@ -8,10 +8,12 @@ Then take a backup and follow [the runbook](../../docs/vayad/production-runbook.
 
 | Order | File | What it gives people | Needs first | Then switch on |
 | --- | --- | --- | --- | --- |
-| 1 | [settings-session-assurance](settings-session-assurance.sql) | A signed-out or stolen sign-in can no longer read or change settings, drafts, clients or a privacy request | A working sign-in on the live site | Nothing. It works at once |
+| 1 | [settings-session-assurance](settings-session-assurance.sql) | A signed-out or stolen sign-in can no longer read or change settings, drafts, clients or a privacy request. For privacy requests the migration `20261226041500` already does this | A working sign-in on the live site | Nothing. It works at once |
 | 2 | [personal-records-privacy](personal-records-privacy.sql) | The full download for large accounts, and deleting a complete draft | 1, and the migration `20261225110000` | `VAYAD_DRAFT_PRIVACY_ENABLED=1` |
-| 3 | [apple-deletion-grant](apple-deletion-grant.sql) | Vayad leaves a person's Apple Account when we delete theirs | 1 and `20261225110000` | The four `VAYAD_APPLE_*` keys, see [Delete an account](../../docs/vayad/production-runbook.md#delete-an-account) |
 | 4 | [personal-summary](personal-summary.sql) | Totals on Home for complete drafts | 1 | `VAYAD_PERSONAL_SUMMARY_ENABLED=1` |
+
+Number 3 became the migration `20261226043000_apple_deletion_grant.sql`. It does nothing until the four `VAYAD_APPLE_*`
+keys are set, see [Delete an account](../../docs/vayad/production-runbook.md#delete-an-account).
 
 The rest belongs to features for shared businesses that aren't offered yet. Leave them out of the live database.
 

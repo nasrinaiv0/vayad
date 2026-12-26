@@ -150,7 +150,7 @@ struct ReviewView: View {
             return draft.capabilities == nil ? "" : String(localized: "Vayad can’t save invoices to your account right now. Yours stays on this device.")
         }
         let client = draft.clientName.trimmed
-        if !kept, !client.isEmpty { return String(localized: "Saving also makes this design the default for \(client).") }
+        if !kept, !client.isEmpty, !draft.isDesignUnread { return String(localized: "Saving also makes this design the default for \(client).") }
         return String(localized: "This is the page your client gets.")
     }
 
