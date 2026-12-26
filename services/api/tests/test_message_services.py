@@ -82,6 +82,8 @@ def test_silence_trouble_and_no_mean_the_same_everywhere(access: Access, answer:
     (WA, 200, {"messages": [{"id": "wamid.1"}]}, Sent("accepted", "wamid.1")),
     (WA, 200, {"messages": []}, Sent("unknown")),
     (WA, 400, {"error": {"code": 190}}, Sent("reconnect")),
+    (WA, 200, {"contacts": [{"input": "+525512345678", "wa_id": "5215512345678"}], "messages": [{"id": "wamid.2"}]}, Sent("accepted", "wamid.2", known_as="+5215512345678")),
+    (WA, 200, {"contacts": [{"wa_id": "<b>"}], "messages": [{"id": "wamid.2"}]}, Sent("accepted", "wamid.2")),
     (WA, 403, {"error": {"code": 200}}, Sent("reconnect")),
     (WA, 400, {"error": {"code": 131042}}, Sent("reconnect")),
     (WA, 400, {"error": {"code": 130429}}, Sent("later")),

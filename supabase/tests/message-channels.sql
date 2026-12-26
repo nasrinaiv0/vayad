@@ -423,6 +423,31 @@ begin
   end loop;
 end $$;
 
+-- WhatsApp writes some numbers another way than people save them, such as those in Mexico. It says so when it takes a message.
+do $$
+declare
+  going jsonb;
+begin
+  perform pg_temp.quiet();
+  delete from vayad_private.message_agreements;
+  update public.workspace_clients set phone = '+525512345678', opted_out = false where id = pg_temp.thing(1);
+  perform pg_temp.connect(1, 17, 'whatsapp', 'whatsapp', '100200300400');
+  perform pg_temp.ask(1, 1, 'whatsapp', 38);
+  perform vayad_private.agree_messages(pg_temp.code('page 38'), pg_temp.zone(12), 'v1', null, '{whatsapp}');
+  perform pg_temp.save(1, 32, '80.00');
+  perform pg_temp.plan(1, 59, 32, 'whatsapp', 0);
+  perform pg_temp.approve(1, 59, 1);
+  going := pg_temp.turn('{whatsapp}');
+  perform vayad_private.finish_message((going->>'send_id')::uuid, 'accepted', 'wamid-2', null, '+5215512345678');
+  perform pg_temp.must(vayad_private.hear_message(pg_temp.thing(17), pg_temp.code('w1'), 'stop', '+5215512345679', null, null)->>'answer' = 'unknown', 'A stranger stopped a client''s reminders');
+  perform pg_temp.must(vayad_private.hear_message(pg_temp.thing(17), pg_temp.code('w2'), 'stop', '+5215512345678', null, null)->>'answer' = 'stopped', 'STOP from Mexico was not recognised');
+  perform pg_temp.must((select state from vayad_private.message_agreements where id = pg_temp.thing(38)) = 'stopped', 'STOP from Mexico left the way open');
+  perform pg_temp.must(vayad_private.hear_message(pg_temp.thing(17), pg_temp.code('w3'), 'again', '+5215512345678', null, null)->>'answer' = 'agreed', 'START from Mexico was not recognised');
+  perform pg_temp.must((select state = 'agreed' and reaches = '+525512345678' from vayad_private.message_agreements where id = pg_temp.thing(38)), 'START changed the number that reminders go to');
+  raise exception using errcode = 'P0999';
+exception when sqlstate 'P0999' then null;
+end $$;
+
 -- While an account is away nobody hears a STOP, so a yes from before is asked again when it comes back.
 do $$
 declare

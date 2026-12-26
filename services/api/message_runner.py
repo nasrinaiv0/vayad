@@ -91,7 +91,7 @@ def _decide(setup: MessageSetup, due: Due) -> Claimed | None:
 
 def _finish(setup: MessageSetup, claimed: Claimed, sent: Sent) -> None:
     with message_records(setup) as db:
-        db.execute("select vayad_private.finish_message(%s, %s, %s, %s)", (claimed.send_id, sent.result, sent.reference or None, sent.reason))
+        db.execute("select vayad_private.finish_message(%s, %s, %s, %s, %s)", (claimed.send_id, sent.result, sent.reference or None, sent.reason, sent.known_as))
 
 
 def _send(access: Access, message: Claimed) -> Sent:

@@ -81,6 +81,8 @@ class Sent(NamedTuple):
     result: Result
     reference: str | None = None
     reason: Literal["address", "text", "other"] | None = None
+    known_as: str | None = None
+    """How the service writes the client's number, when it says so. A reply comes from this one."""
 
 
 @dataclass(frozen=True)

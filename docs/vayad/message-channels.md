@@ -117,6 +117,8 @@ After a stop the link isn't enough any more:
   same chat.
 - A client who wrote STOP in one app can't be started again in another one, also not under another number, until they write START where they stopped.
 - Semaphore can't hear replies. There a client who stopped on the page can start again on the page. This is the one place where the link is enough.
+- WhatsApp writes some numbers another way than people save them, for example in Mexico. Vayad keeps the form that WhatsApp names when it takes a
+  message, and recognises replies by both. Not yet seen in a real notice from Meta.
 - While an account is disconnected nobody hears a STOP. When it is connected again, its clients say yes again. Telegram keeps what was written
   for a day and passes it on. Semaphore hears no replies, so there a yes stays.
 - The person approves the texts again after every new yes. An approval from before the stop doesn't count.

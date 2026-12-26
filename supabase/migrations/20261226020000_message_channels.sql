@@ -42,6 +42,7 @@ create table vayad_private.message_agreements (
   channel text not null check (channel in ('telegram', 'whatsapp', 'line', 'sms')),
   sender text not null check (length(sender) between 1 and 120),  -- the account's address; another account needs a new yes
   reaches text not null default '' check (length(reaches) <= 80),  -- the number, or the chat once the client opened it
+  also_from text check (length(also_from) <= 80),  -- how the service itself writes that number, so that replies are recognised
   token_digest bytea not null unique check (octet_length(token_digest) = 32),
   state text not null default 'asked' check (state in ('asked', 'waiting', 'agreed', 'stopped')),
   time_zone text check (length(time_zone) between 1 and 64),
@@ -594,7 +595,7 @@ begin
   end if;
 end $$;
 
-create function vayad_private.finish_message(p_send uuid, p_result text, p_reference text, p_reason text) returns void
+create function vayad_private.finish_message(p_send uuid, p_result text, p_reference text, p_reason text, p_known_as text default null) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   s vayad_private.message_sends;
@@ -604,6 +605,8 @@ begin
   end if;
   select x.* into s from vayad_private.message_sends x where x.id = p_send and x.status = 'claimed' for update;
   if not found then return; end if;
+  update vayad_private.message_agreements g set also_from = p_known_as
+    where g.client_id = s.client_id and g.channel = s.channel and g.asked_at < s.claimed_at and p_known_as is not null;
   if p_result in ('later', 'reconnect') then  -- the service said clearly that it did not take the message
     delete from vayad_private.message_sends where id = p_send;
     update vayad_private.message_approvals set retry_at = clock_timestamp() + interval '1 hour' where plan_id = s.plan_id;
@@ -719,22 +722,23 @@ begin
   elsif p_kind = 'again' then
     -- START, from someone who stopped and whose own time zone is known. They wrote it to this account, so it counts for this one.
     for g in select x.* from vayad_private.message_agreements x where x.owner_id = k.owner_id and x.channel = k.channel
-        and x.reaches = p_from and x.reaches <> '' and (x.state = 'stopped' or x.no_at is not null) and x.time_zone is not null and x.wording is not null loop
+        and p_from <> '' and p_from in (x.reaches, x.also_from) and (x.state = 'stopped' or x.no_at is not null) and x.time_zone is not null and x.wording is not null loop
       g.sender := k.address;
       update vayad_private.message_agreements x set sender = g.sender, agreed_at = clock_timestamp(),
         history = vayad_private.message_history(x.history, vayad_private.message_yes(g, g.wording) || '{"how": "reply"}') where x.id = g.id;
-      perform vayad_private.start_message_agreement(g.id, p_from);
+      perform vayad_private.start_message_agreement(g.id, g.reaches);
     end loop;
     return jsonb_build_object('answer', case when g.id is null then 'unknown' else 'agreed' end,
       'business', (select btrim(b.profile->>'name') from public.business_profiles b where b.owner_id = k.owner_id));
   elsif p_kind = 'stop' then
-    for g in select x.* from vayad_private.message_agreements x where x.owner_id = k.owner_id and x.channel = k.channel and x.reaches = p_from and x.reaches <> '' loop
+    for g in select x.* from vayad_private.message_agreements x where x.owner_id = k.owner_id and x.channel = k.channel
+        and p_from <> '' and p_from in (x.reaches, x.also_from) loop
       perform vayad_private.stop_message_client(g.client_id, true);
     end loop;
     return jsonb_build_object('answer', case when g.id is null then 'unknown' else 'stopped' end);
   elsif p_kind = 'blocked' then
     update vayad_private.message_agreements x set state = 'stopped', stopped_at = clock_timestamp()
-      where x.owner_id = k.owner_id and x.channel = k.channel and x.reaches = p_from and x.reaches <> '' and x.state <> 'stopped';
+      where x.owner_id = k.owner_id and x.channel = k.channel and p_from <> '' and p_from in (x.reaches, x.also_from) and x.state <> 'stopped';
   elsif p_kind = 'failed' then
     -- The service took the message and later said that it couldn't deliver it. The person can send it themselves.
     update vayad_private.message_sends x set status = 'refused', reason = 'other', settled_at = clock_timestamp()

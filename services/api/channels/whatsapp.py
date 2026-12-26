@@ -59,8 +59,9 @@ def send(wire: Wire, access: WhatsAppAccess, to: str, values: tuple[str, ...]) -
         return reply
     answer = reply.json()
     if reply.status == 200:
-        number = field_of(answer, "messages", 0, "id")
-        return Sent("accepted", number[:200]) if isinstance(number, str) and number else Sent("unknown")
+        number, client = field_of(answer, "messages", 0, "id"), field_of(answer, "contacts", 0, "wa_id")
+        known_as = "+" + client if isinstance(client, str) and client.isdecimal() and len(client) <= 20 else None
+        return Sent("accepted", number[:200], known_as=known_as) if isinstance(number, str) and number else Sent("unknown", known_as=known_as)
     code = field_of(answer, "error", "code")
     if reply.status == 401 or code in RECONNECT or (isinstance(code, int) and 200 <= code <= 299):
         return Sent("reconnect")
