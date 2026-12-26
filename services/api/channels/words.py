@@ -13,9 +13,8 @@ from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, TypeAdapter, ValidationError
 
-from ..design_pdf import _amount, _day
 from ..domain import StrictModel
-from ..invoice_words import TITLE
+from ..invoice_words import TITLE, amount_of, day_of
 from ..invoicing import money
 from ..market_data import MINOR_UNITS
 from ..payment_methods import MAX_METHODS, PaymentMethod, methods_text
@@ -77,7 +76,7 @@ class Facts(StrictModel):
         return " ".join(filter(None, (self.title or TITLE, self.number)))
 
     def amount(self, balance: Decimal) -> str:
-        return f"{self.currency} {_amount(str(money(balance, self.currency)), MINOR_UNITS[self.currency])}"
+        return f"{self.currency} {amount_of(str(money(balance, self.currency)), MINOR_UNITS[self.currency])}"
 
     def payment(self) -> str:
         """How this business is paid: its payment methods, or else the bank details of its profile."""
@@ -104,7 +103,7 @@ def _joined(parts: Iterable[str]) -> str:
 
 def reminder(words: str, facts: Facts, balance: Decimal) -> str:
     """The reminder a person would send themselves."""
-    line = f"{facts.label}: {facts.amount(balance)}, due {_day(facts.due_date)}"
+    line = f"{facts.label}: {facts.amount(balance)}, due {day_of(facts.due_date)}"
     return _joined((words, line, facts.payment(), facts.business))
 
 
@@ -115,7 +114,7 @@ def chat_text(words: str, facts: Facts, balance: Decimal) -> str:
 
 def template_values(facts: Facts, balance: Decimal) -> tuple[str, str, str, str, str]:
     """WhatsApp doesn't take line breaks or long gaps in a value."""
-    values = (facts.client or "", facts.business, facts.label, facts.amount(balance), _day(facts.due_date))
+    values = (facts.client or "", facts.business, facts.label, facts.amount(balance), day_of(facts.due_date))
     first, second, third, fourth, fifth = (" ".join(value.split())[:120] for value in values)
     return first, second, third, fourth, fifth
 
@@ -128,7 +127,7 @@ def template_text(facts: Facts, balance: Decimal) -> str:
 def sms_text(words: str, facts: Facts, balance: Decimal, *, answers: bool) -> str:
     """Who it is from comes first. Payment details stay out: Philippine networks block numbers and links."""
     stop = "Reply STOP to stop." if answers else f"To stop, tell {facts.business} or use your reminder page."
-    return _joined((facts.business, words, f"{facts.label}: {facts.amount(balance)}, due {_day(facts.due_date)}", stop))
+    return _joined((facts.business, words, f"{facts.label}: {facts.amount(balance)}, due {day_of(facts.due_date)}", stop))
 
 
 def sms_parts(text: str) -> int:

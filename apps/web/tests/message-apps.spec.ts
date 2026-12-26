@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
 import type {components} from '../src/schema';
-import {DIRK, inDays, plan, step, world} from './planFixture';
+import {DIRK, estimate, inDays, plan, step, world} from './planFixture';
 import {outside} from './sendFixture';
 
 type Schema = components['schemas'];
@@ -179,4 +179,35 @@ test('the panel and its sheets fit a small phone', async ({page}) => {
   await page.getByRole('button', {name: /INV-0103 for Dirk/}).click();
   await expect(page.getByText('Reminder 2')).toBeVisible();
   expect(await wide()).toBe(0);
+});
+
+test('a client’s plan says who sends each reminder, and hands them over from there', async ({page}) => {
+  const steps = [step(1, -7, {channel: 'telegram', status: 'sent', settled_at: `${inDays(-7)}T03:00:00Z`, automatic: true, result: 'accepted'}),
+    step(2, 0, {channel: 'telegram', result: 'unknown'}), step(3, 7, {channel: 'telegram', automatic: true}), step(4, 30, {channel: 'viber'})];
+  await world(page, {plans: [plan(1, {number: 'INV-0103', ready: null, steps})], estimates: [estimate(1, {number: 'INV-0103'}), estimate(2, {number: 'INV-0104'})]});
+  await page.context().route('**/api/v1/capabilities', async route => {
+    const answer = await route.fetch();
+    await route.fulfill({response: answer, json: {...await answer.json() as object, verified_identity: true, premium_designs: true, complete_drafts_configured: true, personal_summary_configured: true, message_apps: ['telegram']}});
+  });
+  await page.reload();
+  await page.goto('/#clients/' + DIRK.id);
+  const card = page.getByRole('article', {name: 'Reminders for INV-0103'});
+  await expect(card.getByRole('button', {name: /Send for me/})).toContainText('Vayad sends these reminders');
+  await card.getByRole('button', {name: 'Show all 4'}).click();
+  const rows = card.getByRole('listitem');
+  await expect(rows.nth(0)).toContainText('Telegram accepted it on');
+  await expect(rows.nth(1)).toContainText('It’s unclear whether this one went out. Check in Telegram');
+  await expect(rows.nth(2)).toContainText('Vayad sends this one · Telegram');
+  await expect(rows.nth(3)).toContainText('Viber');
+  await expect(card.getByText('You sent it')).toHaveCount(0);
+  await clean(page);
+  await page.getByRole('button', {name: 'Plan reminders', exact: true}).click();
+  await expect(page.getByRole('dialog', {name: 'Plan reminders'}).getByText('After you start, you can let Vayad send it for you.')).toBeVisible();
+});
+
+test('nothing about sending by itself shows on a client while every app is off', async ({page}) => {
+  await world(page, {plans: [plan(1, {number: 'INV-0103'})], estimates: [estimate(1, {number: 'INV-0103'})]});
+  await page.goto('/#clients/' + DIRK.id);
+  await expect(page.getByRole('article', {name: 'Reminders for INV-0103'})).toBeVisible();
+  await expect(page.getByText('Send for me')).toHaveCount(0);
 });

@@ -5,7 +5,9 @@ import {LoadingRegion, RowsSkeleton} from '../../../components/ui/Skeletons';
 import {useToast} from '../../../components/ui/Toast';
 import {localToday} from '../../../lib/format';
 import type {Route} from '../../../lib/router';
+import {useWorkspaceData} from '../../../lib/workspace';
 import {UndoNote} from '../../automation/UndoNote';
+import {SendForMe} from '../../channels/SendForMe';
 import {PlanCard} from '../../send/PlanCard';
 import {changePlan, startPlan, type MessagePlan} from '../../send/plans';
 import {readyMessages} from '../../send/ready';
@@ -24,6 +26,7 @@ export function ClientReminders({owner, client, profile, onOpen, onSettings}: {
   owner: string; client: ClientCard; profile: ClientProfile; onOpen: (route: Route) => void; onSettings: () => void;
 }) {
   const {plans, change, reload} = usePlans(owner);
+  const sends = (useWorkspaceData().capabilities?.message_apps ?? []).length > 0;
   const toast = useToast();
   const [planning, setPlanning] = useState(false);
   const [asking, setAsking] = useState<MessagePlan | null>(null);
@@ -71,7 +74,8 @@ export function ClientReminders({owner, client, profile, onOpen, onSettings}: {
         : !list.length ? <div className="plan-start"><p>Choose the days. Vayad gets each message ready, and you send it yourself.</p>
           <button type="button" className="button secondary" onClick={() => setPlanning(true)}>Plan reminders</button></div> : null}
       {list.map(plan => <PlanCard key={plan.id} plan={plan} busy={busy === plan.id} onPause={() => switchTo(plan, 'pause')} onContinue={() => switchTo(plan, 'continue')}
-        onRemove={() => canReturn(plan) ? void remove(plan) : setAsking(plan)}/>)}
+        onRemove={() => canReturn(plan) ? void remove(plan) : setAsking(plan)}>
+        {sends && <SendForMe owner={owner} plan={plan} onChanged={() => void reload().catch(() => { /* the card says so */ })}/>}</PlanCard>)}
     </section>}
     <UndoNote note={removed ? {id: removed.id, text: 'Reminders removed', undo: true} : undefined} close={closeNote} onUndo={() => { if (removed) void bringBack(removed.plan); }}/>
     {planning && first && <PlanSheet owner={owner} estimates={[first, ...others]} client={client.name} to={client} preferred={client.channel} onClose={() => setPlanning(false)}/>}
