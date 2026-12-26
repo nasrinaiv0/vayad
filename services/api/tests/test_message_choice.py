@@ -27,7 +27,7 @@ from services.api.channels.semaphore import SemaphoreAccess
 from services.api.channels.telegram import SECRET_HEADER, START
 from services.api.channels.words import WORDING
 from services.api.main import app
-from services.api.message_choice import CLOSED, OFF, REASONS
+from services.api.message_choice import CLOSED, OFF, REASONS, _code
 from services.api.tests.message_fixtures import ACCOUNT_IDS, MESSAGE_ENV, Job
 from services.api.tests.test_message_services import BOT, LINE, SEM, TW, WA
 
@@ -78,6 +78,8 @@ def test_a_yes_in_telegram_and_line_still_needs_the_chat(job: Job) -> None:
     page = post("agree", time_zone="Asia/Manila").json()
     assert page["link"] == "https://line.me/R/ti/p/%40123abcde" and CODE.fullmatch(page["code"]) and job.called("agree_messages")[1][3] == sha256(page["code"].encode()).digest()
     assert post("lookup").json()["code"] is None  # only the tap itself shows it
+    # A word that a client writes is never taken for a code.
+    assert all(any(c.isdigit() for c in _code("line")) for _ in range(200)) and not CODE.fullmatch("STANDARD")
 
 
 def test_a_yes_on_a_phone_number_is_complete(job: Job) -> None:

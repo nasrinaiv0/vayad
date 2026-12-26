@@ -423,6 +423,25 @@ begin
   end loop;
 end $$;
 
+-- A message that may mean stop pauses that one way. It isn't the client's clear no to everything.
+do $$
+begin
+  perform pg_temp.quiet();
+  delete from vayad_private.message_agreements;
+  update public.workspace_clients set opted_out = false where id = pg_temp.thing(1);
+  perform pg_temp.ask(1, 1, 'telegram', 37);
+  perform pg_temp.ask(1, 1, 'sms', 36);
+  perform vayad_private.agree_messages(pg_temp.code('page 36'), pg_temp.zone(12), 'v1', null, '{semaphore}');
+  perform vayad_private.agree_messages(pg_temp.code('page 37'), pg_temp.zone(12), 'v1', pg_temp.code('start 37'), '{telegram}');
+  perform vayad_private.hear_message(pg_temp.thing(15), pg_temp.code('u1'), 'start', '777', pg_temp.code('start 37'), null);
+  perform vayad_private.hear_message(pg_temp.thing(15), pg_temp.code('u2'), 'unsure', '777', null, null);
+  perform pg_temp.must((select state = 'stopped' and no_at is null and history #>> '{-1,what}' = 'unsure' from vayad_private.message_agreements where id = pg_temp.thing(37))
+    and (select state = 'agreed' from vayad_private.message_agreements where id = pg_temp.thing(36))
+    and not (select opted_out from public.workspace_clients where id = pg_temp.thing(1)), 'An unclear message did not pause exactly one way');
+  raise exception using errcode = 'P0999';
+exception when sqlstate 'P0999' then null;
+end $$;
+
 -- WhatsApp writes some numbers another way than people save them, such as those in Mexico. It says so when it takes a message.
 do $$
 declare

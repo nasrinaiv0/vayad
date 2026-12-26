@@ -18,7 +18,7 @@ from .wire import Account, Call, Notice, Refused, Sent, Wire, ask, deliver, fiel
 BASE = "https://api.line.me/v2/bot/"
 SIGNATURE_HEADER = "x-line-signature"
 LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # nothing that looks like something else
-CODE = re.compile(f"[{LETTERS}]{{8}}")
+CODE = re.compile(f"(?=[A-Z]*[2-9])[{LETTERS}]{{8}}")  # a digit, so that no word is one
 
 
 class LineAccess(StrictModel):
@@ -72,10 +72,11 @@ def notices(body: object) -> list[Notice]:
         if not isinstance(number, str) or not isinstance(sender, str) or field_of(event, "source", "type") != "user":
             continue
         said = field_of(event, "message", "text")
+        means = meaning(said)
         if kind == "unfollow":
             found.append(Notice(number, "blocked", sender))
-        elif kind == "message" and isinstance(said, str) and CODE.fullmatch(said.strip().upper()):
+        elif kind == "message" and means == "other" and isinstance(said, str) and CODE.fullmatch(said.strip().upper()):
             found.append(Notice(number, "start", sender, said.strip().upper()))
         else:
-            found.append(Notice(number, meaning(said), sender))
+            found.append(Notice(number, means, sender))
     return found

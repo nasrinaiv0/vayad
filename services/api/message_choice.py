@@ -91,7 +91,10 @@ def _view(db: Records, setup: MessageSetup, key: bytes, code: str = "") -> Remin
 
 def _code(way: Way) -> str:
     """Telegram carries it in the link. In LINE the client types or pastes it, so that one is short and opens for a day."""
-    return "".join(secrets.choice(line.LETTERS) for _ in range(8)) if way == "line" else secrets.token_urlsafe(24)
+    if way != "line":
+        return secrets.token_urlsafe(24)
+    code = "".join(secrets.choice(line.LETTERS) for _ in range(8))
+    return code if line.CODE.fullmatch(code) else _code(way)
 
 
 @router.post("/lookup", operation_id="readReminderChoice", responses=ERRORS)

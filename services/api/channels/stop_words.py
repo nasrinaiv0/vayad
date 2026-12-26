@@ -2,6 +2,7 @@
 
 A service that already ended a chat tells Vayad itself. These words are for everyone who simply writes them.
 """
+import re
 import unicodedata
 from typing import Literal
 
@@ -21,17 +22,26 @@ dur durdur iptal zatrzymaj wypisz sluta avsluta стоп стій отписат
 ALONE = STRONG + "end cancel quit fin ende alto pare basta cancelar cancela annuler abbrechen annulla ayoko huwag wag kanselahin"
 """Clear only when nothing else is written. "Cancel the order" is about something else."""
 SHORT = 4
+PHRASES = tuple(re.compile(phrase) for phrase in (
+    r"\bno more (?:messages?|texts?|sms|reminders?)\b", r"\bleave me alone\b", r"\b(?:don ?t|do not|never) (?:text|sms|remind)\b",
+    r"\bstop (?:text|send|call|messag|remind|writ|contact|spam|now|please)\w*", r"\bwant (?:you|this|these|them|it) to stop\b",
+    r"\bpaki ?(?:tigil|hinto|stop)\w*",
+    r"\b(?:huwag|wag)(?: (?:n[iy]*yo|ninyo|na|po|mo|(?:ako|kami|kayo)(?:ng)?|muna)){0,6} (?:mag |nag |pag |i|mag|nag|pag)?(?:text|message|chat|email|remind)\w*"))
+"""What people write in a sentence. Punctuation is gone by then, so "don't" is two words."""
+VISIT = re.compile(r"\bstop (?:by|over|in)\b")
+"""Someone who wants to stop by is coming with the money."""
 START = frozenset({"start", "unstop"})
 """Only on its own. Vayad names this one word to a client who stopped."""
 
 
 def _words(text: str) -> list[str]:
     # Vowel signs in Thai, Hindi and Arabic belong to their word.
-    kept = "".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in unicodedata.normalize("NFC", text))
+    kept = "".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in unicodedata.normalize("NFKC", text))
     return kept.casefold().split()
 
 
 STRONG_WORDS, ALONE_WORDS = (frozenset(" ".join(_words(word)) for word in group.split()) for group in (STRONG, ALONE))
+UNSPACED = tuple(word for word in STRONG_WORDS if len(word) > 1 and unicodedata.name(word[0]).startswith(("THAI", "CJK", "HIRAGANA", "HANGUL")))
 
 
 def says_stop(text: str) -> bool:
@@ -42,11 +52,19 @@ def says_stop(text: str) -> bool:
         return True
     if len(words) <= SHORT and (words[0] in STRONG_WORDS or words[-1] in STRONG_WORDS):
         return True
-    return STOP.search(text[:500].replace("’", "'")) is not None
+    return any(phrase.search(" ".join(words)) for phrase in PHRASES) or STOP.search(text[:500].replace("’", "'")) is not None
 
 
-def meaning(text: object) -> Literal["stop", "again", "other"]:
+def may_say_stop(text: str) -> bool:
+    """A stop word somewhere in a longer message. It could be about something else, so it only pauses."""
+    said = VISIT.sub("", " ".join(_words(text[:500])))
+    return not STRONG_WORDS.isdisjoint(said.split()) or any(word in said for word in UNSPACED)
+
+
+def meaning(text: object) -> Literal["stop", "again", "unsure", "other"]:
     """What a client's message means for their reminders."""
     if not isinstance(text, str):
         return "other"
-    return "stop" if says_stop(text) else "again" if "".join(_words(text[:500])) in START else "other"
+    if says_stop(text):
+        return "stop"
+    return "unsure" if may_say_stop(text) else "again" if "".join(_words(text[:500])) in START else "other"

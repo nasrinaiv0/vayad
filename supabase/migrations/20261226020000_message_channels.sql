@@ -705,7 +705,7 @@ declare
   g vayad_private.message_agreements;
   s vayad_private.message_sends;
 begin
-  if p_kind not in ('other', 'start', 'again', 'stop', 'blocked', 'failed') then raise exception 'Unknown notice' using errcode = '22023'; end if;
+  if p_kind not in ('other', 'start', 'again', 'stop', 'unsure', 'blocked', 'failed') then raise exception 'Unknown notice' using errcode = '22023'; end if;
   select a.* into k from vayad_private.message_accounts a where a.id = p_account;
   if not found then return jsonb_build_object('answer', 'missing'); end if;
   insert into vayad_private.message_events(account_id, digest) values (p_account, p_event) on conflict do nothing;
@@ -736,8 +736,10 @@ begin
       perform vayad_private.stop_message_client(g.client_id, true);
     end loop;
     return jsonb_build_object('answer', case when g.id is null then 'unknown' else 'stopped' end);
-  elsif p_kind = 'blocked' then
-    update vayad_private.message_agreements x set state = 'stopped', stopped_at = clock_timestamp()
+  elsif p_kind in ('unsure', 'blocked') then
+    -- They closed this chat, or wrote something that may mean stop. That ends this one way, and the person sees it.
+    update vayad_private.message_agreements x set state = 'stopped', stopped_at = clock_timestamp(),
+        history = vayad_private.message_history(x.history, jsonb_build_object('what', p_kind, 'by', 'client', 'at', clock_timestamp()))
       where x.owner_id = k.owner_id and x.channel = k.channel and p_from <> '' and p_from in (x.reaches, x.also_from) and x.state <> 'stopped';
   elsif p_kind = 'failed' then
     -- The service took the message and later said that it couldn't deliver it. The person can send it themselves.

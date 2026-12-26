@@ -117,6 +117,8 @@ After a stop the link isn't enough any more:
   same chat.
 - A client who wrote STOP in one app can't be started again in another one, also not under another number, until they write START where they stopped.
 - Semaphore can't hear replies. There a client who stopped on the page can start again on the page. This is the one place where the link is enough.
+- A clear stop ends every way and the emails. A longer message with a word such as "stop" somewhere in it only ends the way it came by, and the
+  person sees that the client stopped there. The words are in `services/api/channels/stop_words.py`.
 - WhatsApp writes some numbers another way than people save them, for example in Mexico. Vayad keeps the form that WhatsApp names when it takes a
   message, and recognises replies by both. Not yet seen in a real notice from Meta.
 - While an account is disconnected nobody hears a STOP. When it is connected again, its clients say yes again. Telegram keeps what was written

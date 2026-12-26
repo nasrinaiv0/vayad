@@ -13,7 +13,7 @@ import pytest
 from services.api import channels
 from services.api.channels import line, semaphore, telegram, twilio, whatsapp, wire
 from services.api.channels.accounts import Access, Binding, seal, unseal
-from services.api.channels.stop_words import says_stop
+from services.api.channels.stop_words import meaning, says_stop
 from services.api.channels.wire import Account, Call, NoAnswer, Notice, Refused, Reply, Sent
 from services.api.mail import MailCredentialUnavailable
 from services.api.mail_vault import MailCredentialKeys
@@ -206,8 +206,8 @@ def test_a_whatsapp_notice() -> None:
 def test_a_line_notice() -> None:
     def event(kind: str, text: str = "", number: str = "e1", source: str = "user") -> dict[str, object]:
         return {"type": kind, "webhookEventId": number, "source": {"type": source, "userId": "U1"}, "message": {"type": "text", "text": text}}
-    assert line.notices({"events": [event("message", " k7p2qx9m "), event("message", "หยุด"), event("unfollow"), event("follow"), event("message", "Start"), event("message", "stop", source="group")]}) == [
-        Notice("e1", "start", "U1", "K7P2QX9M"), Notice("e1", "stop", "U1"), Notice("e1", "blocked", "U1"), Notice("e1", "other", "U1"), Notice("e1", "again", "U1")]
+    assert line.notices({"events": [event("message", " k7p2qx9m "), *(event("message", word) for word in ("หยุด", "Abmelden", "Afmelden", "CANCELAR")), event("message", "standard"), event("unfollow"), event("follow"), event("message", "Start"), event("message", "stop", source="group")]}) == [
+        Notice("e1", "start", "U1", "K7P2QX9M"), *[Notice("e1", "stop", "U1")] * 4, Notice("e1", "other", "U1"), Notice("e1", "blocked", "U1"), Notice("e1", "other", "U1"), Notice("e1", "again", "U1")]
     assert line.notices({"events": []}) == line.notices({}) == []
     good = base64.b64encode(hmac.new(b"e" * 32, b"{}", sha256).digest()).decode()
     assert line.signed({line.SIGNATURE_HEADER: good}, LINE, b"{}") and not line.signed({line.SIGNATURE_HEADER: good}, LINE, b"{ }")
@@ -227,15 +227,22 @@ def test_a_twilio_notice() -> None:
 
 
 @pytest.mark.parametrize("text", ["STOP", "Stop.", "stop please", "Please STOP", "/stop", "Unsubscribe", "opt-out", "END", "Cancel", "quit!", "Tigil na po", "HUNONG",
-                                  "หยุด", "توقف", "बंद", "停止", "중지", "Стоп!", "dừng", "Arrêter", "Don’t message me again"])
+                                  "หยุด", "توقف", "बंद", "停止", "중지", "Стоп!", "dừng", "Arrêter", "Don’t message me again", "ｓｔｏｐ", "please stop texting me",
+                                  "I want you to stop now please", "no more messages", "leave me alone", "Paki tigil po ang pag text", "huwag niyo na ako itext", "Don’t text me",
+                                  "Please stop sending me these"])
 def test_words_that_stop(text: str) -> None:
     assert says_stop(text)
 
 
 @pytest.mark.parametrize("text", ["", "…", "Thanks", "Fine", "I will pay by the end of the month", "Please cancel the second order and send a new invoice",
-                                  "Bayad na po", "Can I stop by tomorrow with the money?", "Basta bukas na", "1"])
+                                  "Bayad na po", "Can I stop by tomorrow with the money?", "Basta bukas na", "1", "Huwag po kayo mag-alala, nagtext na ako sa bangko"])
 def test_words_that_do_not(text: str) -> None:
-    assert not says_stop(text)
+    assert meaning(text) == "other"
+
+
+@pytest.mark.parametrize("text", ["If this does not stop I will talk to your manager about it", "Hello, I think we should stop with this for now", "お支払いの連絡を停止してください"])
+def test_an_unclear_message_with_stop_in_it_pauses(text: str) -> None:
+    assert meaning(text) == "unsure"
 
 
 # ---- Access, switches and the connection itself ----

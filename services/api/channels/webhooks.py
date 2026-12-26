@@ -1,7 +1,7 @@
 """Where Telegram, WhatsApp, LINE and Twilio tell Vayad what a client wrote to a business.
 
-Vayad listens for three things: the client opened the chat or wrote START, the client wants no more reminders, a message
-couldn't be delivered. Everything else a client writes is dropped and never stored or logged. A notice counts only when its signature
+Vayad listens for three things: the client opened the chat or wrote START, the client wants or may want no more
+reminders, a message couldn't be delivered. Everything else a client writes is dropped and never stored or logged. A notice counts only when its signature
 fits this one account, and only once. This works without the switches, so that a STOP is never lost.
 """
 from __future__ import annotations
