@@ -315,7 +315,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   const parent = innerParent(route);
 
-  const locked = (title:string) => <PlanRequired title={title} onCompare={()=>open({view:'premium'})}/>;
+  const locked = (title:string) => <PlanRequired level={1} title={title} onCompare={()=>open({view:'premium'})}/>;
   let view;
   switch (route.view) {
     case 'start': case 'signin':

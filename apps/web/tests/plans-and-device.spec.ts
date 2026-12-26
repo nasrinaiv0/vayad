@@ -141,6 +141,18 @@ test('a paid archive moves an invoice without changing or deleting it', async ({
   expect(kept!.archived).toBe(false);
 });
 
+test('Automation on Free is a page of its own that says what Premium does today',async ({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#automation');
+  await expect(page.getByRole('heading',{level:1,name:'Automation'})).toBeVisible();
+  await expect(page.locator('.plan-required')).toContainText('Vayad says when each one is ready, and you send it.');
+  // A page of Settings already has its title in the bar.
+  await page.goto('/#settings/automation');
+  await expect(page.getByRole('heading',{level:1})).toHaveCount(1);
+});
+
 test('a person without a shared business sees no link to its history',async ({page})=>{
   const {login}=await prepare(page,true);
   const asked=page.waitForResponse(answer=>answer.url().includes('/rest/v1/workspaces'));

@@ -2,6 +2,7 @@ import {Download, FileText, Layers, Palette, Plus, Smartphone} from 'lucide-reac
 import {FoxChase} from '../../components/ui/FoxChase';
 import {Icon, PageHeader} from '../../components/ui/primitives';
 import {useDraft} from '../../lib/draft';
+import {useLargeTitle} from '../../lib/pageTitle';
 import type {Route} from '../../lib/router';
 import {AutomationFlight} from '../account/AutomationFlight';
 import {FROM_CLIENT, Shortcuts, type Shortcut} from '../home/Shortcuts';
@@ -9,14 +10,19 @@ import {StartCard} from '../home/StartCard';
 import {DraftInProgress} from '../invoices/DraftInProgress';
 import './device.css';
 
-export function PlanRequired({title, onCompare}: {title: string; onCompare: () => void}) {
+export function PlanRequired({title, level = 2, onCompare}: {
+  title: string; onCompare: () => void;
+  /** 1 when this is the whole page. A settings page has its own title above it. */
+  level?: 1 | 2;
+}) {
+  const Heading = `h${level}` as const, large = useLargeTitle(title);
   return <section className="plan-required" aria-labelledby="locked-title">
     {title !== 'Automation' && <FoxChase moment="plan"/>}
     <div><span className="plan-eyebrow">Premium</span>
-      <h2 id="locked-title">{title}</h2></div>
+      <Heading id="locked-title" ref={level === 1 ? large : undefined}>{title}</Heading></div>
     {title === 'Automation' ? <>
       <AutomationFlight/>
-      <p>Preview scheduled invoices and reminders.</p>
+      <p>Plan reminders for your unpaid invoices. Vayad says when each one is ready, and you send it.</p>
     </> : <p>Included in monthly and annual plans.</p>}
     <button type="button" className="button primary" onClick={onCompare}>Compare plans</button>
   </section>;
