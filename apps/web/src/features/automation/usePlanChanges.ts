@@ -49,8 +49,9 @@ export function usePlanChanges({initial, recalled, keep, canvas, busy, onChange}
     const {keys} = result.plan;
     return apply({...result, key: keys[Math.min(index, keys.length - 1)]!}, result.note ? '' : `Removed “${name}”.`);
   };
-  const step = (move: () => void) => { if (busy) return; onChange(); closeNote(); move(); };
-  const undo = () => step(history.undo), redo = () => step(history.redo);
+  /** The map shows what went back. The note says it to whoever doesn't see the map. */
+  const step = (can: boolean, move: () => void, said: string) => { if (busy || !can) return; onChange(); move(); say(said, false); };
+  const undo = () => step(history.canUndo, history.undo, 'Undone.'), redo = () => step(history.canRedo, history.redo, 'Done again.');
   useUndoKeys(undo, redo);
   const reset = (next: Draft) => { onChange(); closeNote(); history.reset(workingOf(next)); };
   return {working, draft, change, apply, command, reset, note, closeNote, undo, redo, canUndo: history.canUndo, canRedo: history.canRedo};

@@ -1,5 +1,15 @@
 # Vayad implementation queue
 
+**26 December 2026 — accessibility and speed of the web app, from the fourth reviewer.** 13 points, 11 corrected. Web and Android share this code. No database, contract or server change. All 1080 browser tests passed in that copy.
+
+- *Keyboard on a phone held sideways.* While the keyboard is open and the window is low, the top and bottom of a sheet scroll with it, so the field in use stays visible.
+- *Introduction.* Music and voice download only when somebody turns the sound on: 0.9 MB less on a first visit. The waiting logo no longer jumps, and the focus starts inside the film.
+- *Focus.* `lib/keepFocus.ts` gives the focus back when a button is switched off or removed. A form that can be saved again uses `components/ui/SaveButton.tsx`: with nothing to save it is dimmed (`aria-disabled`), not `disabled`.
+- *Contrast.* `styles/contrast.css` marks what is chosen, buttons and boxes with a line when the device asks for more contrast or uses its own colors. A new chosen state needs `aria-checked`, `aria-pressed` or `aria-current` on the button.
+- *Home.* Its code loads during the account check. Lab figures, slow phone: largest content 3.81 s to 3.44 s, layout shift 0.078 to 0.0095.
+- *Owner decision:* the moving pictures before sign-in never rest, and WCAG 2.2.2 asks for a way to stop them. They can rest after a few rounds, or a tap on the fox can pause them.
+- *Open:* measure the blur layers of the header and bottom bar on a real mid-range Android phone. The sign-in library (61.6 KB) is still part of the first files.
+
 **26 December 2026 — corrections from the five reviewers, first three groups.** Five sessions looked for faults in the joined redesign, and one session per group checked each point again and corrected the real ones, with a test where a test can see it. Joined so far: iPhone and iPad (19 points), money, reminders and policies (19) and the audit (24, of which 8 wait for the owner or for new pictures). Everyday journeys, and accessibility and speed, follow.
 
 - *Already wrong on the live site, corrected here:* a payment typed with a comma for the cents could be recorded 100 times too high; the currency of an invoice could change after a payment; Aries turned written euros and dollars into the home currency; one account could stop everyone's repeating invoices; "Return to sign-in" erased a Free account's invoice without a question; an invoice from Aries could replace a client's own design.

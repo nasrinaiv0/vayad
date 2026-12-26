@@ -7,6 +7,7 @@ import {PAYMENT_TERMS, type Preferences} from '../../lib/preferences';
 import {workspace} from '../../utils/supabase/client';
 import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
+import {SaveButton} from '../../components/ui/SaveButton';
 
 interface Defaults {
   home_currency: Preferences['homeCurrency'];
@@ -112,7 +113,7 @@ function BusinessDefaults({row}: {row: Business}) {
       <label className="field"><span className="field-label">Time zone</span>
         <input required value={draft.timezone} maxLength={64} placeholder="Asia/Manila" onChange={e => setDraft({...draft, timezone: e.target.value})}/></label>
     </fieldset>
-    {canWrite ? <div><button type="submit" className="button primary" disabled={!changed || busy}>{busy ? 'Saving…' : 'Save defaults'}</button></div>
+    {canWrite ? <div><SaveButton label="Save defaults" changed={changed} busy={busy}/></div>
       : <p className="fine-print">Owners and admins can edit these defaults.</p>}
     <p className="fine-print">Everyone in this workspace shares these. Your own invoices and preferences stay as they are.</p>
     <p className="field-hint" role="status">{message}</p>

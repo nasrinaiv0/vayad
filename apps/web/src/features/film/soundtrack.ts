@@ -16,15 +16,11 @@ export interface Soundtrack {
 }
 
 let fetched: Promise<Array<ArrayBuffer | null>> | null = null;
-/** Gets the files ahead, while the first picture waits for a tap. Not for someone who asked for less data. */
-export function fetchSound(): Promise<Array<ArrayBuffer | null>> {
+/** Gets each file once, also when the film is watched again. */
+function fetchSound(): Promise<Array<ArrayBuffer | null>> {
   return fetched ??= Promise.all(FILES.map(file => fetch(file).then(answer => answer.ok ? answer.arrayBuffer() : null, () => null)))
     .then(files => { if (files.includes(null)) fetched = null; return files; });
 }
-export const savesData = () => {
-  const connection: unknown = 'connection' in navigator ? navigator.connection : null;
-  return typeof connection === 'object' && connection !== null && 'saveData' in connection && connection.saveData === true;
-};
 
 /** An iPhone's silent switch silences web audio, also the sound somebody just asked for, unless the page says what it plays. */
 function playAs(type: 'playback' | 'auto') {

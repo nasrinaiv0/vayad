@@ -172,15 +172,24 @@ test('without its files the film goes on silently', async ({page}) => {
   expect(await starts()).toEqual([]);
 });
 
-test('someone who asked for less data downloads no sound before asking for it', async ({page}) => {
+test('nobody downloads the sound before asking for it', async ({page}) => {
   const {asked, started} = await studio(page);
-  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {configurable: true, value: {saveData: true}}));
   await page.goto(PUBLIC);
   await expect(button(page, 'Play with sound')).toBeVisible();
   await page.waitForTimeout(500);
   expect(asked).toEqual([]);
   await button(page, 'Play with sound').click();
   await started(1);
+  expect(asked.sort()).toEqual(['/film/score.m4a', '/film/voice.m4a']);
+});
+
+test('a film that starts without sound downloads none', async ({page}) => {
+  const {asked} = await studio(page);
+  await page.goto(PUBLIC);
+  await button(page, 'Without sound').click();
+  await mode(page, 'playing');
+  await expect.poll(() => clock(page)).toBeGreaterThan(1);
+  expect(asked).toEqual([]);
 });
 
 test('the files on the site can be played under the site\'s security policy, and are as long as the film', async ({page}) => {

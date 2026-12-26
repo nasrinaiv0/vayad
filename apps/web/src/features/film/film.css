@@ -8,11 +8,10 @@
   position: fixed; inset: 0; z-index: 60; box-sizing: border-box; overflow: hidden; overflow: clip; color-scheme: dark; isolation: isolate;
   display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); row-gap: clamp(8px, 1.8dvh, 20px);
   padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-  background: var(--stage); color: var(--lit); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  background: var(--stage); color: var(--lit); outline: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
 /* A phone colours its status bar, and what shows when the page is pulled down, from the page itself. */
 html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving])) { background: #000; }
-.film-wait { position: fixed; inset: 0; z-index: 60; }
 .film-house { position: absolute; inset: 0; z-index: -1; background: var(--stage); }
 
 /* A picture on the move stays behind the words and controls. */

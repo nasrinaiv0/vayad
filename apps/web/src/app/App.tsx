@@ -41,8 +41,12 @@ import type {DraftProposal} from '../features/chat/proposal';
 import {RouteSkeleton} from '../components/ui/Skeletons';
 
 import {useNotices} from '../features/notifications/useNotices';
+import {loadReadyList} from '../features/send/loadReadyList';
+import {sessionRecordPresent} from '../utils/supabase/client';
 const loadHome = () => import('../features/home/Home').then(m => ({default: m.Home}));
 const Home = lazy(loadHome);
+// Somebody who is signed in waits for the check of the account and for the first answers. Home's code arrives meanwhile.
+if (sessionRecordPresent() && parseRoute(window.location.hash).view === 'home') loadHome().catch(() => undefined);
 
 // Less-visited, heavier views load on demand to keep the first paint small.
 const ClientDetail = lazy(() => import('../features/clients/ClientDetail').then(m => ({default: m.ClientDetail})));
@@ -197,6 +201,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   // Home's code arrives while the opening animation plays, so Home is there the moment it ends.
   const homeNext = playing && paid && route.view === 'home';
   useEffect(() => { if (homeNext) loadHome().catch(() => undefined); }, [homeNext]);
+  const sendNext = route.view === 'home' && !!notices.ready?.messages.length;
+  useEffect(() => { if (sendNext) loadReadyList().catch(() => undefined); }, [sendNext]);
 
   // Move focus to the new view only when the route actually changes (not on mount or StrictMode re-runs).
   const pageHash = hash.split('?')[0];

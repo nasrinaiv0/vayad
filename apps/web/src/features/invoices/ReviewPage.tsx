@@ -122,7 +122,7 @@ export function ReviewPage({user, named, number, onName, onEdit, onDesign, onNum
     <div className="editor-bar review-bar">
       <p role="status" className="review-status" data-saved={saving.saved || undefined}>{saving.busy || access.message || saving.message}</p>
       {saving.conflict ? <button type="button" className="button secondary" disabled={saving.busy !== ''} onClick={() => void saving.openLatest()}>See the latest version</button>
-        : kind && <button type="button" className="button secondary" disabled={saving.busy !== '' || saving.saved || !ready || tooLarge} onClick={() => void saving.save()}>
+        : kind && <button type="button" className={'button secondary' + (saving.saved ? ' is-idle' : '')} disabled={saving.busy !== '' || !ready || tooLarge} aria-disabled={saving.saved} onClick={() => { if (!saving.saved) void saving.save(); }}>
           <Icon as={saving.saved ? Check : CloudUpload} size={18}/>{saving.saved ? 'Saved' : 'Save'}</button>}
       {paid ? <button type="button" className="button primary" disabled={!ready || saving.busy !== ''} aria-disabled={access.checking} onClick={send}><Icon as={Send} size={18}/>Send</button>
         : hasPdf && <button type="button" className="button primary" disabled={!ready} onClick={download}><Icon as={Download} size={18}/>Download PDF</button>}

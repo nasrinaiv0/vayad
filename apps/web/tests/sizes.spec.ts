@@ -134,3 +134,63 @@ test('text twice as large never breaks a word or a button', async ({page}) => {
   }
   expect(all).toEqual([]);
 });
+
+/** How many pixels of the box with the focus can be seen, up to one full line. Sheets keep their title and buttons in sight, and those may cover it. */
+const lineInSight = (page: Page) => page.evaluate(async () => {
+  const box = document.activeElement as HTMLElement;
+  box.scrollIntoView({block: 'nearest'});
+  await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const {left, right, top, bottom} = box.getBoundingClientRect(), free = window.visualViewport!.height;
+  let seen = 0;
+  for (let y = Math.ceil(Math.max(top, 0)); y < Math.min(bottom, free); y++) {
+    const at = document.elementFromPoint((left + right) / 2, y);
+    if (at && (at === box || !!at.closest('label')?.contains(box))) seen++;
+  }
+  return {name: box.closest('label')?.querySelector('.field-label')?.textContent ?? box.getAttribute('aria-label') ?? box.tagName, seen, line: Math.min(44, Math.floor(bottom - top))};
+});
+
+// A phone on its side with the keyboard open leaves less than 200 px for the whole sheet. A browser lays the keyboard over the page, the Android app makes the page smaller.
+for (const [width, height, keyboard] of [[844, 390, 210], [667, 375, 200], [844, 180, 0]] as const) test(`what is typed in a sheet stays in sight above the keyboard on ${width}×${height}`, async ({page}) => {
+  test.slow();
+  await page.addInitScript(() => {
+    const target = new EventTarget();
+    let covered = 0;
+    const view = {get height() { return innerHeight - covered; }, get width() { return innerWidth; }, offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1,
+      addEventListener: target.addEventListener.bind(target), removeEventListener: target.removeEventListener.bind(target)};
+    Object.defineProperty(window, 'visualViewport', {configurable: true, value: view});
+    Object.assign(window, {setKeyboard: (px: number) => { covered = px; target.dispatchEvent(new Event('resize')); }});
+  });
+  await longWorld(page);
+  await page.setViewportSize({width, height});
+  const sheet = page.getByRole('dialog'), hidden: string[] = [];
+  const keys = (px: number) => page.evaluate(open => (window as unknown as {setKeyboard: (px: number) => void}).setKeyboard(open), px);
+  const press = async (name: RegExp | string) => { await page.locator('main, dialog[open]').last().getByRole('button', {name}).first().click(); };
+  const look = async (hash: string, name: string, open: () => Promise<void>) => {
+    await page.goto('/#' + hash);
+    await open();
+    await expect(sheet, name).toBeVisible();
+    await settled(page);
+    const boxes = sheet.locator('input:not([type=checkbox], [type=radio], [type=file], [type=date]):visible, textarea:visible'), count = await boxes.count();
+    expect(count, name).toBeGreaterThan(0);
+    await keys(keyboard);
+    await expect(page.locator('html[data-keyboard=open]')).toHaveCount(keyboard ? 1 : 0);
+    for (let n = 0; n < count; n++) {
+      await boxes.nth(n).focus();
+      const {name: label, seen, line} = await lineInSight(page);
+      if (seen < line - 1) hidden.push(`${name}, ${label}: ${seen} of ${line}px`);
+    }
+    await keys(0);
+    await expect(page.locator('html[data-keyboard=open]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(sheet, name).toHaveCount(0);
+  };
+  await look('invoices/new', 'Line item', () => press(/^Edit line 1/));
+  await look('invoices/new', 'Invoice number', () => press(/^Invoice number/));
+  await look('invoices/new', 'Notes and terms', () => press(/^Notes and terms/));
+  await look('invoices/new', 'Paste from a spreadsheet', async () => { await press(/^Import line items/); await press(/^Paste cells/); });
+  await look('invoices', 'Record a payment', async () => { await press(/^More for invoice/); await page.getByRole('menuitem', {name: /Record payment/}).click(); });
+  await look('clients', 'Add client', () => press('Add client'));
+  await look('settings/methods', 'Add a payment method', () => press('Add a payment method'));
+  await look('automation', 'Reminder step', () => press(/^3 days before/));
+  expect(hidden).toEqual([]);
+});

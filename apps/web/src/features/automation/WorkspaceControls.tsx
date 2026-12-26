@@ -179,6 +179,7 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
       throw e;
     }
   }, 'write');
+  const unchanged=!dirty&&!!current;
   return <section className="card panel-card" aria-label="Sandbox plans">
     <h3>Sandbox plans</h3>
     {listError && <p role="alert">{listError} <button className="link-button" onClick={()=>setRefresh(n=>n+1)}>Retry</button></p>}
@@ -198,7 +199,8 @@ export function SavedWorkflows({member,draft,dirty,load,onBusy,options,optionsRe
       <Icon as={CalendarCheck} size={17}/>View approved schedule
     </button>}
     {optionsReady && unavailable && <p role="alert">Review unavailable selections. Remove or replace missing clients, groups, folders or senders before approval.</p>}
-    <button className="button primary" disabled={!optionsReady||unavailable||!completeScope(draft.scope)||busy||!!conflict||(!dirty&&!!current)} onClick={()=>void save()}>Save plan</button>
+    <button className={'button primary'+(unchanged?' is-idle':'')} disabled={!optionsReady||unavailable||!completeScope(draft.scope)||busy||!!conflict}
+      aria-disabled={unchanged} onClick={()=>{if(!unchanged) void save();}}>Save plan</button>
     {dirty && !conflict && <button className="button secondary" disabled={busy} onClick={()=>select(current)}>Discard edits</button>}
     {notice && !dirty && <p role="status">{notice}</p>}
     {error && !command && <p role="alert">{error}</p>}

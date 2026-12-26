@@ -55,11 +55,13 @@ test.describe('without motion',()=>{
     await expect(workflow(page).locator('.map-step').first()).toContainText('Tell me');
     await page.keyboard.press('Control+z');
     await expect(dates(page)).toHaveCount(4);
+    await expect(page.locator('.undo-note')).toHaveText('Undone.');
     await page.keyboard.press('Meta+z');
     await expect(dates(page)).toHaveCount(3);
     await expect(undo(page)).toBeDisabled();
     await page.keyboard.press('Meta+Shift+z');
     await expect(dates(page)).toHaveCount(4);
+    await expect(page.locator('.undo-note')).toHaveText('Done again.');
     await page.getByRole('button',{name:'Redo'}).click();
     await expect(dates(page)).toHaveCount(5);
     await expect(page.getByRole('button',{name:'Redo'})).toBeDisabled();
@@ -112,7 +114,9 @@ test.describe('without motion',()=>{
     await expect(note).toContainText('Removed “Collection attempt 1 (copy)”.');
     await note.getByRole('button',{name:'Undo'}).click();
     await expect(dates(page)).toHaveCount(4);
-    await expect(note.locator('.toast')).toHaveCount(0);
+    // The way back is used up; the note only says that it worked.
+    await expect(note.getByRole('button')).toHaveCount(0);
+    await expect(note).toHaveText('Undone.');
   });
 
   test('the step menu works with the keyboard and Escape closes only the menu',async({page})=>{

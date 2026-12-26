@@ -13,6 +13,7 @@ import './styles/shell.css';
 import './styles/components.css';
 import './styles/views.css';
 import './styles/motion.css';
+import './styles/contrast.css';
 import {App} from './app/App';
 import {ToastProvider} from './components/ui/Toast';
 import {android, useVaultBlocked} from './utils/android';
@@ -27,6 +28,7 @@ import type {WorkspaceChoice} from './features/account/AccountDialog';
 import {clearDraft, demoDraftOwner, DraftProvider} from './lib/draft';
 import {clearProfile, ProfileProvider} from './lib/profile';
 import {followBarColour, useBarColour} from './lib/barColour';
+import {keepFocus} from './lib/keepFocus';
 import {useApplyPreferences} from './lib/preferences';
 import {phoneBack} from './lib/phoneBack';
 import {isLocalHash, navigate, parseRoute, useHash} from './lib/router';
@@ -180,3 +182,4 @@ createRoot(root).render(<StrictMode>{secret ? <Suspense fallback={null}>{page ==
 // Safari can apply :focus-visible to the first dialog button after a tap.
 document.addEventListener('pointerdown', () => document.documentElement.setAttribute('data-pointer', ''), true);
 document.addEventListener('keydown', () => document.documentElement.removeAttribute('data-pointer'), true);
+keepFocus();

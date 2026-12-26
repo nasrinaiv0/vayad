@@ -21,24 +21,28 @@ export function useRunning(owner: string | null) {
     try { await action(); return true; } catch (error) { toast(planProblem(error, failure), 'error'); return false; } finally { setBusy(''); }
   }
   const tell = (plan: string, action: 'pause' | 'continue' | 'remove') => change((account, signal) => changePlan(account, plan, action, signal));
-  const pause = (plan: MessagePlan) => void run(plan, () => tell(plan.id, 'pause'), 'Vayad couldn’t pause these reminders. Try again.');
-  const resume = (plan: MessagePlan) => void run(plan, () => tell(plan.id, 'continue'), 'Vayad couldn’t continue these reminders. Try again.');
+  async function pause(plan: MessagePlan) {
+    if (await run(plan, () => tell(plan.id, 'pause'), 'Vayad couldn’t pause these reminders. Try again.')) toast('Reminders paused');
+  }
+  async function resume(plan: MessagePlan) {
+    if (await run(plan, () => tell(plan.id, 'continue'), 'Vayad couldn’t continue these reminders. Try again.')) toast('Reminders are on again');
+  }
   async function remove(plan: MessagePlan) {
     if (!await run(plan, () => tell(plan.id, 'remove'), 'Vayad couldn’t remove these reminders. Try again.')) return;
     if (canReturn(plan)) setRemoved({id: Date.now(), plan});
     else toast('Reminders removed');
   }
   /** The service has deleted it, so the same days start again as a new plan. */
-  function bringBack() {
+  async function bringBack() {
     if (!removed) return;
     const {plan} = removed, id = crypto.randomUUID();
-    void run(plan, async () => {
+    if (await run(plan, async () => {
       // Not before: while another change is on its way nothing happens here, and the note stays for the next tap.
       closeNote();
       await change((account, signal) => startPlan(account, {id, estimate_id: plan.estimate_id, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         steps: plan.steps.map(({send_on, channel, words}) => ({send_on, channel, words}))}, signal));
       if (plan.state === 'paused') await tell(id, 'pause');
-    }, 'Vayad couldn’t bring these reminders back. Start them again.');
+    }, 'Vayad couldn’t bring these reminders back. Start them again.')) toast('Reminders are back');
   }
   const note = removed && {id: removed.id, text: 'Reminders removed', undo: true};
   return {plans, busy, note, closeNote, pause, resume, remove, bringBack, reload};

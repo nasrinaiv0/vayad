@@ -32,11 +32,14 @@ test('the reminders that are on say what comes next, and can pause and continue'
     await more(page, number).click();
     await page.getByRole('menuitem', {name: 'Pause'}).click();
     await expect(rows(page).filter({hasText: number})).toContainText('Paused');
+    // Somebody who doesn't look at the row hears it.
+    await expect(page.locator('.toasts [role=status]')).toContainText('Reminders paused');
   }
   await expect(badge(page)).toContainText('Paused');
   await more(page, 'INV-0101').click();
   await page.getByRole('menuitem', {name: 'Continue'}).click();
   await expect(badge(page)).toContainText('On for 1 invoice');
+  await expect(page.locator('.toasts [role=status]')).toContainText('Reminders are on again');
 });
 
 test('reminders that wait for an account deletion say so and don’t offer another try', async ({page}) => {
