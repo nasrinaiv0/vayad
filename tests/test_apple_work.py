@@ -57,6 +57,13 @@ class AppleWorkTests(unittest.TestCase):
             self.assertIn(f'"{text}"', swift)
         self.assertIn("onDesign: designs)", (ROOT / "apps/apple/Vayad/RootView.swift").read_text())
 
+    def test_there_is_one_question_before_reminders_go(self):
+        web = (ROOT / "apps/web/src/features/automation/own/RunningCard.tsx").read_text()
+        question, words = re.search(r'title="(Remove[^"]+)".*?description="([^"]+)"', web, re.S).groups()
+        found = {path.name for path in FEATURES.glob("*.swift") if question in path.read_text()}
+        self.assertEqual(found, {"RemoveReminders.swift"})
+        self.assertIn(words, (FEATURES / "RemoveReminders.swift").read_text())
+
     def test_only_one_place_puts_another_invoice_over_the_open_one(self):
         # It saves the open invoice first, or asks. Setup looks whether anything is open, and Data settings deletes it.
         calls = re.compile(r"draft\.(reset|startBlank|fill|duplicate)\(")

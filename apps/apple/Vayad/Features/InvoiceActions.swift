@@ -78,7 +78,7 @@ private struct InvoiceActions: ViewModifier {
             }
         case .plan(let invoice, let card):
             ReminderPlanForm(estimate: invoice.estimate, client: card, desk: desk) { notice = WorkNotice("Reminders planned") }
-        case .planned(let id): MessagePlanSheet(id: id, desk: desk)
+        case .planned(let id): MessagePlanSheet(id: id, desk: desk) { notice = $0 }
         case .add(let card):
             ClientEditor(card: card, isNew: true) { _ in
                 notice = WorkNotice("Client saved")

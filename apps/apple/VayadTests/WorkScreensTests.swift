@@ -62,7 +62,7 @@ import XCTest
         let ready = try XCTUnwrap(desk.ready.first)
         try await picture("small-codes", on: .narrow, work.screen(CallingCodeList(region: .constant("PH"))))
         try await picture("small-zones", on: .narrow, work.screen(ZoneChooser(zone: .constant("Asia/Manila"))))
-        try await picture("small-message", on: .narrow, work.sheet(MessagePlanSheet(id: ready.id, desk: desk)))
+        try await picture("small-message", on: .narrow, work.sheet(MessagePlanSheet(id: ready.id, desk: desk) { _ in }))
     }
 
     func testClientScreens() async throws {
@@ -129,7 +129,7 @@ import XCTest
         let studio = PlanStudio.open(for: grant.user.id)
         try await picture("reminders-change-dark", dark: true, work.sheet(PlanSheetView(sheet: .change, studio: studio, desk: desk)))
         let ready = try XCTUnwrap(desk.ready.first)
-        try await picture("message-plan", work.sheet(MessagePlanSheet(id: ready.id, desk: desk)))
+        try await picture("message-plan", work.sheet(MessagePlanSheet(id: ready.id, desk: desk) { _ in }))
 
         let id = try XCTUnwrap(UUID(uuidString: WorkWorld.dirk))
         let card = try await service.card(id, grant: grant), profile = try await service.client(id, grant: grant)

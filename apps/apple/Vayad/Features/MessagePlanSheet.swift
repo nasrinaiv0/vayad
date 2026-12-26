@@ -6,6 +6,8 @@ struct MessagePlanSheet: View {
     let desk: MessageDesk
     /// Opens with the keyboard in the message.
     var edits = false
+    /// Says on the page behind that the reminders are gone.
+    let tell: (WorkNotice) -> Void
     @Environment(NativeAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
     /// Another app than the planned one, for this message only.
@@ -13,7 +15,7 @@ struct MessagePlanSheet: View {
     /// Other words, for this message only.
     @State private var words: String?
     @State private var outgoing: OutgoingReminder?
-    @State private var removing = false
+    @State private var removing: MessagePlan?
     @State private var notice: WorkNotice?
 
     var body: some View {
@@ -34,10 +36,8 @@ struct MessagePlanSheet: View {
             .sheetClose { dismiss() }
             .workNotice($notice)
             .sendsReminders($outgoing, desk: desk) { notice = $0 }
-            .alert("Remove these reminders?", isPresented: $removing) {
-                Button("Remove", role: .destructive) { change(.remove) }
-                Button("Keep", role: .cancel) {}
-            } message: { Text("Vayad forgets the messages that are left. The invoice stays as it is.") }
+            // A problem is said here, and that they are gone on the page behind.
+            .removesReminders($removing, desk: desk) { if $0.isProblem { notice = $0 } else { tell($0) } } done: { dismiss() }
         }
         .presentationDetents([.large])
     }
@@ -82,7 +82,7 @@ struct MessagePlanSheet: View {
             VStack(spacing: 10) {
                 if plan.state == .running { Button("Pause") { change(.pause) }.buttonStyle(.vayadQuiet) }
                 if plan.state == .paused { Button("Continue") { change(.continue) }.buttonStyle(.vayadPrimary) }
-                Button("Remove") { removing = true }.buttonStyle(.vayadQuiet)
+                Button("Remove") { removing = plan }.buttonStyle(.vayadQuiet)
             }
             .frame(maxWidth: .infinity).disabled(desk.isBusy)
         }
@@ -92,7 +92,6 @@ struct MessagePlanSheet: View {
         guard let grant = account.grant, let plan = desk.plan(id) else { return }
         Task {
             if let problem = await desk.change(plan, change, account.service, grant) { notice = WorkNotice(verbatim: problem, isProblem: true) }
-            else if change == .remove { dismiss() }
         }
     }
 

@@ -53,7 +53,7 @@ struct ClientReminders: View {
         switch sheet {
         case .plan(let estimate):
             ReminderPlanForm(estimate: estimate, client: client, desk: desk) { tell(WorkNotice("Reminders planned")) }
-        case .open(let id): MessagePlanSheet(id: id, desk: desk)
+        case .open(let id): MessagePlanSheet(id: id, desk: desk, tell: tell)
         }
     }
 

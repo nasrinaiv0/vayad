@@ -11,6 +11,7 @@ struct EditorView: View {
     @State private var page: Page?
     @State private var desk = MessageDesk()
     @State private var running: MessagePlan?
+    @State private var notice: WorkNotice?
     @State private var removed: RemovedLine?
     /// Said once after a client's own design came along.
     @State private var designedFor: String?
@@ -44,7 +45,8 @@ struct EditorView: View {
         #endif
         .sheetClose { dismiss() }
         .navigationDestination(item: $page, destination: destination)
-        .sheet(item: $running) { MessagePlanSheet(id: $0.id, desk: desk).modifier(AppLockPrivacyCover()) }
+        .sheet(item: $running) { MessagePlanSheet(id: $0.id, desk: desk) { notice = $0 }.modifier(AppLockPrivacyCover()) }
+        .workNotice($notice)
         .task(id: draft.saved?.id) {
             if draft.saved != nil, draft.premium, let grant = account.grant { await desk.load(account.service, grant) }
         }

@@ -22,7 +22,7 @@ struct ReadyNotices: View {
             }
         }
         .sendsReminders($outgoing, desk: desk, tell: tell)
-        .sheet(item: $shown) { MessagePlanSheet(id: $0.id, desk: desk, edits: $0.edits).modifier(AppLockPrivacyCover()) }
+        .sheet(item: $shown) { MessagePlanSheet(id: $0.id, desk: desk, edits: $0.edits, tell: tell).modifier(AppLockPrivacyCover()) }
     }
 
     private func row(_ plan: MessagePlan, _ step: MessagePlan.Step) -> some View {

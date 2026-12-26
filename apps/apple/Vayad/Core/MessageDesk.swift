@@ -27,7 +27,7 @@ final class MessageDesk {
     }
     /// The reminders of an invoice that was saved again since. They know its first save, so its number and due date tell too.
     func plan(forSaved id: UUID, number: String, due: String) -> MessagePlan? {
-        plans.first { [.running, .paused].contains($0.state) && ($0.estimate_id == id || (!number.isEmpty && $0.number == number && $0.due_date == due)) }
+        plans.first { $0.isActive && ($0.estimate_id == id || (!number.isEmpty && $0.number == number && $0.due_date == due)) }
     }
     func plan(_ id: UUID) -> MessagePlan? { plans.first { $0.id == id } }
 
