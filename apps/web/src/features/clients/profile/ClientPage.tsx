@@ -8,11 +8,13 @@ import {useLargeTitle} from '../../../lib/pageTitle';
 import type {Route} from '../../../lib/router';
 import {BarAction} from '../../../components/ui/PageBar';
 import {useWorkspaceData} from '../../../lib/workspace';
+import {usePlans} from '../../send/usePlans';
 import {ContactDialog} from '../ContactDialog';
 import {shownPhone} from '../reach';
 import {ClientDesignRow} from './ClientDesignRow';
 import {ClientMoney} from './ClientMoney';
 import {ClientRecords} from './ClientRecords';
+import {ClientReminders} from './ClientReminders';
 import {ClientWays} from './ClientWays';
 import type {ClientDesign} from './clientProfile';
 import {useClient} from './useClient';
@@ -27,6 +29,9 @@ export function ClientPage({owner, id, onOpen, onInvoiceClient}: {
   const paid = useSubscription();
   const {capabilities} = useWorkspaceData();
   const {state, reload, show} = useClient(owner, id, !paid ? 'device' : capabilities?.complete_drafts_configured ? 'profile' : 'contact');
+  const {reload: checkPlans} = usePlans(paid && capabilities?.complete_drafts_configured ? owner : null);
+  /** A payment or a new setting can stop a plan or start it again. */
+  const refreshPlans = () => void checkPlans().catch(() => { /* the reminders card says so */ });
   const [settings, setSettings] = useState(false);
   const toast = useToast();
   const heading = useLargeTitle(state.status === 'ready' ? state.contact.name : '');
@@ -49,13 +54,14 @@ export function ClientPage({owner, id, onOpen, onInvoiceClient}: {
     </header>
     {profile ? <>
       <ClientMoney money={profile.money}/>
+      <ClientReminders owner={owner} client={contact} profile={profile} onOpen={onOpen} onSettings={() => setSettings(true)}/>
       <ClientDesignRow owner={owner} client={contact} design={profile.design} onSaved={reload}/>
-      <ClientRecords owner={owner} profile={profile} onChange={show}/>
+      <ClientRecords owner={owner} profile={profile} onChange={next => { show(next); refreshPlans(); }}/>
     </> : <div className="card"><EmptyState level={2} small title={paid ? 'History isn’t available yet' : 'See what they paid and owe'}
         action={paid ? undefined : <button type="button" className="button secondary" onClick={() => onOpen({view: 'premium'})}>Compare plans</button>}>
         {paid ? 'Payments and activity appear here once complete draft storage is on.' : 'Premium keeps each client’s estimates, payments and own invoice design.'}</EmptyState></div>}
     {settings && <ContactDialog owner={owner} paid={paid} contact={contact} waysKnown={waysKnown} onClose={() => setSettings(false)}
-      onSaved={() => { setSettings(false); reload(); toast('Client saved', 'success'); }}
+      onSaved={() => { setSettings(false); reload(); refreshPlans(); toast('Client saved', 'success'); }}
       onDeleted={() => { setSettings(false); back(); toast('Client deleted', 'success'); }}/>}
   </section>;
 }

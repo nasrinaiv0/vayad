@@ -23,8 +23,8 @@ export interface SendFlowProps {
   known: boolean;
   /** Null while the amount is being worked out. */
   facts: Facts | null; words: string; subject: string;
-  /** Opens with this app when the person already chose it. */
-  first?: Channel | undefined;
+  /** Opens with this app when the person already chose it. With `opened`, the app is open and only the question is left. */
+  first?: Channel | undefined; opened?: boolean;
   /** Vayad can send the email itself. */
   onEmail?: (() => void) | undefined;
   /** The PDF for another app. Without it, that way takes the text. */
@@ -32,12 +32,16 @@ export interface SendFlowProps {
   /** Said below a message that leaves the PDF behind. */
   note?: string; problem?: ReactNode;
   version: unknown; assertDocument: () => void;
+  /** Asked at the same time as the access check. Nothing leaves when it fails. */
+  confirm?: () => Promise<void>;
   onKeep: (patch: Patch) => Promise<unknown>;
-  onClose: () => void; onSent: (place: Place) => void;
+  onClose: () => void;
+  /** The question stays open when this fails. */
+  onSent: (place: Place) => void | Promise<void>;
 }
 
 /** One message on its way to one client: choose the app, read the message, open the app, and say whether it went out. */
-export function SendFlow({client, to: known, preferred, known: loaded, facts, words: first, subject, first: start, onEmail, pdf, note, problem, version, assertDocument, onKeep, onClose, onSent}: SendFlowProps) {
+export function SendFlow({client, to: known, preferred, known: loaded, facts, words: first, subject, first: start, opened = false, onEmail, pdf, note, problem, version, assertDocument, confirm, onKeep, onClose, onSent}: SendFlowProps) {
   const form = useId();
   const toast = useToast();
   const body = useRef<HTMLDivElement>(null);
@@ -49,7 +53,8 @@ export function SendFlow({client, to: known, preferred, known: loaded, facts, wo
     const way = wayTo(place, reach, {text: '', short: '', subject: ''}, device);
     return place !== 'share' && place !== 'copy' && 'missing' in way ? {at: 'ask', place, missing: way.missing} : {at: 'write', place};
   };
-  const [chosen, setStep] = useState<Step>();
+  const [chosen, setStep] = useState<Step | undefined>(opened && start ? {at: 'opened', place: start} : undefined);
+  const [saving, setSaving] = useState(false);
   const step: Step = chosen ?? (start && loaded ? stepTo(start, to) : {at: 'choose'});
   const {share, checking, message, clearMessage} = useShareAccess({open: true, version, assertDocument, onStale: onClose});
   const go = (next: Step) => { clearMessage(); setStep(next); };
@@ -73,8 +78,9 @@ export function SendFlow({client, to: known, preferred, known: loaded, facts, wo
   const opening = step.at === 'write' && facts ? openingOf(step.place, to, words, facts, subject, device) : null;
   const copy = (text: string, approved: Promise<void>) => deliver(() => copyWhenApproved(text, approved), 'Copying isn’t available here. Select the message and copy it yourself.');
 
-  const open = (place: Place) => share(async approved => {
+  const open = (place: Place) => share(async access => {
     if (!opening) return;
+    const approved = confirm ? Promise.all([access, confirm()]).then(() => undefined) : access;
     if (place === 'share') {
       await approved;
       let passed = false;
@@ -87,11 +93,15 @@ export function SendFlow({client, to: known, preferred, known: loaded, facts, wo
   });
 
   const back = () => go({at: 'choose'});
+  async function sent(place: Place) {
+    setSaving(true);
+    try { await onSent(place); } catch { toast('Vayad couldn’t save that you sent it. Try again.', 'error'); setSaving(false); }
+  }
   if (step.at === 'opened') {
     const text = facts ? openingOf(step.place, to, words, facts, subject, device)?.text : undefined;
-    return <Dialog open size="sm" onClose={onClose} onBack={() => go(step.place === 'share' && pdf ? {at: 'pdf'} : {at: 'write', place: step.place})} title="Did you send it?"
-      footer={<div className="button-row stretch"><button type="button" className="button secondary" onClick={onClose}>Not yet</button>
-        <button type="button" className="button primary" data-autofocus onClick={() => onSent(step.place)}>Yes, sent</button></div>}>
+    return <Dialog open size="sm" onClose={onClose} busy={saving} onBack={() => go(step.place === 'share' && pdf ? {at: 'pdf'} : {at: 'write', place: step.place})} title="Did you send it?"
+      footer={<div className="button-row stretch"><button type="button" className="button secondary" disabled={saving} onClick={onClose}>Not yet</button>
+        <button type="button" className="button primary" data-autofocus disabled={saving} onClick={() => void sent(step.place)}>Yes, sent</button></div>}>
       <div ref={body} className="send-after"><p>{openedWith(step.place)}</p>
         {text && step.place !== 'copy' && <button type="button" className="link-button" onClick={() => void share(approved => copy(text, approved), 'The message is copied.')}>Copy the message</button>}
         <p role="status" className="field-hint">{message}</p></div>

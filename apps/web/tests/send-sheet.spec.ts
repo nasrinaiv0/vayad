@@ -61,6 +61,7 @@ test('a client who isn’t in the list yet is added with the number that was ask
   await step.getByLabel('Phone number').fill('0900 000 0001');
   await step.getByRole('button', {name: 'Continue'}).click();
   await step.getByRole('button', {name: 'Open your messages'}).click();
+  await expect(page.getByRole('dialog', {name: 'Did you send it?'})).toBeVisible();
   expect((await outside(page)).opened[0]).toMatch(/^sms:\+639000000001\?body=/);
   expect(saved).toEqual([{method: 'POST', body: expect.objectContaining({name: 'Dirk', phone: '+639000000001'})}]);
 });
@@ -75,6 +76,7 @@ test('Viber gets a message that fits, and the client’s version is shown when w
   await letter.getByLabel('Your message').fill('Thank you for the good work together. '.repeat(8));
   await expect(letter.getByLabel('Your client reads')).toContainText('…');
   await letter.getByRole('button', {name: 'Open Viber'}).click();
+  await expect(page.getByRole('dialog', {name: 'Did you send it?'})).toBeVisible();
   const [link = ''] = (await outside(page)).opened;
   expect(decodeURIComponent(link.replace('viber://forward?text=', '')).length).toBeLessThanOrEqual(200);
 });
@@ -108,4 +110,39 @@ test('nothing leaves when the plan ended or another tab replaced the estimate', 
   await expect(page.getByText(/changed in another tab/)).toBeVisible();
   setPaid(false);
   expect((await outside(page)).opened).toEqual([]);
+});
+
+test('after "Yes, sent" a saved estimate can get reminders, and "Not now" is as easy', async ({page}) => {
+  const started: Array<{estimate_id: string}> = [], saved: string[] = [];
+  const {sheet, app, asked} = await openSend(page, {cards: [card({phone: '+639000000001', channel: 'whatsapp'})]});
+  await page.context().route('**/api/v1/personal/messages?*', route => { if (route.request().method() === 'POST') started.push(route.request().postDataJSON()); return route.fulfill({json: []}); });
+  await page.context().route('**/api/v1/personal/clients/design', route => route.fulfill({json: {id: card().id, name: 'Dirk', created: false}}));
+  await page.context().route('**/api/v1/personal/drafts/*', async route => {
+    const content = route.request().postDataJSON();
+    saved.push(route.request().url().split('/').at(-1)!);
+    const totals = await (await page.request.post('/api/v1/draft/invoice-totals', {data: content.invoice})).json();
+    return route.fulfill({json: {status: 'complete', snapshot: {version: 1, content, totals}, next_draft_id: null}});
+  });
+  const review = page.getByRole('region', {name: 'Review', exact: true}), offer = page.getByRole('dialog', {name: 'Plan reminders?'});
+  const send = async () => {
+    await sheet.getByRole('button', {name: /^WhatsApp/}).click();
+    await app('WhatsApp').getByRole('button', {name: 'Open WhatsApp'}).click();
+    await asked.getByRole('button', {name: 'Yes, sent'}).click();
+  };
+  // Vayad reminds about saved work only, so an unsaved estimate gets no offer.
+  await send();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await review.getByRole('button', {name: 'Save draft'}).click();
+  await expect(review.getByRole('button', {name: 'Saved', exact: true})).toBeVisible();
+  await review.getByRole('button', {name: 'Send'}).click();
+  await send();
+  await offer.getByRole('button', {name: 'Not now'}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await review.getByRole('button', {name: 'Send'}).click();
+  await send();
+  await offer.getByRole('button', {name: 'Plan reminders'}).click();
+  await page.getByRole('dialog', {name: 'Plan reminders', exact: true}).getByRole('button', {name: 'Start reminders'}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText(/^Reminders planned\./)).toBeVisible();
+  expect(started.map(({estimate_id}) => estimate_id)).toEqual(saved.slice(-1));
 });
