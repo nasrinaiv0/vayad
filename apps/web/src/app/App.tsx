@@ -1,6 +1,6 @@
 import {usePremiumDesigns, useSubscription} from '../lib/entitlement';
 import {DeviceWorkspace,PlanRequired} from '../features/device/DeviceWorkspace';
-import {Activity, lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {Activity, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {WifiOff} from 'lucide-react';
 import {Icon} from '../components/ui/primitives';
 import {EdgeBlur} from '../components/ui/EdgeBlur';
@@ -28,6 +28,7 @@ import {Landing} from '../features/landing/Landing';
 import {FilmGate} from '../features/film/FilmGate';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
 import {dismissSignInNotice, pendingSignInNotice} from '../features/account/signInReturn';
+import {fixtureWorkspace} from '../utils/supabase/client';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
 import {clientFields, startingFields} from '../features/invoices/startingFields';
 import {snapshotFields} from '../lib/snapshotFields';
@@ -205,9 +206,10 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     focusContent();
   }, [pageHash]);
 
-  // Only a new page changes it, so the file name that printing puts here for a moment stays.
+  // Only a new page changes it, so the file name that printing puts here for a moment stays. A settings page adds its
+  // own name right after this.
   const name = pageName(route);
-  useEffect(() => { document.title = name; }, [name]);
+  useLayoutEffect(() => { document.title = name; }, [name]);
 
   // Direction of travel along the dock, recorded at navigation time (Back/Forward simply crossfade).
   const travel = useRef<{hash: string; dir: number}>({hash: '', dir: 0});
@@ -349,7 +351,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); focusContent(); }}>Skip to content</a>
     {!fullScreen && (parent
       ? <InnerHeader label={backLabel(parent)} onBack={leavePage} slot={setActionSlot} measure={setTopBar}/>
-      : <Header {...identity} news={notices.news} today={notices.today} measure={setTopBar} onAccount={showAccount} onSearch={showSearch} onNotifications={showNotices} onSettings={showSettings}/>)}
+      : <Header {...identity} news={notices.news} today={notices.today} opens={fixtureWorkspace ? 'Switch account' : 'Your account'} measure={setTopBar} onAccount={showAccount} onSearch={showSearch} onNotifications={showNotices} onSettings={showSettings}/>)}
     {!online && <div className="offline" role="status" ref={setOfflineBar}><Icon as={WifiOff} size={16}/>You’re offline. Your invoice stays on this device.</div>}
     <main id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       {paid && (route.view === 'automation' || (route.view === 'settings' && previousView() === 'automation')) &&

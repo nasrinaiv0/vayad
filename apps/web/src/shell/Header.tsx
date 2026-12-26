@@ -15,7 +15,7 @@ export interface Identity {
 }
 
 /** The bar of a main page: the account with a greeting, the page's title once it has scrolled away, and the three global tools. */
-export const Header = memo(function Header({title, subtitle, name, brand, synced, news, today, onAccount, onSearch, onNotifications, onSettings, measure}: Identity & {
+export const Header = memo(function Header({title, subtitle, name, brand, synced, news, today, opens, onAccount, onSearch, onNotifications, onSettings, measure}: Identity & {
   onAccount: () => void;
   /** Pages scroll beneath the header, so the app reserves its live height. */
   measure: Ref<HTMLElement>;
@@ -23,6 +23,8 @@ export const Header = memo(function Header({title, subtitle, name, brand, synced
   news: number;
   /** What matters today, in a few words. Empty while Vayad doesn't know. */
   today: string;
+  /** The title of what the account button opens. */
+  opens: string;
   onSearch: () => void; onNotifications: () => void; onSettings: () => void;
 }) {
   return <header className="app-header" ref={measure}>
@@ -30,7 +32,7 @@ export const Header = memo(function Header({title, subtitle, name, brand, synced
     <button type="button" className="profile" onClick={onAccount} aria-haspopup="dialog">
       <AccountFace brand={brand} synced={synced}/>
       <Welcome name={name} subtitle={subtitle} today={today}/>
-      <span className="visually-hidden">{[title, subtitle].filter(part => part !== name).join(', ')}. Switch account</span>
+      <span className="visually-hidden">{[title, subtitle].filter(part => part !== name).join(', ')}. {opens}</span>
     </button>
     <PassedTitle/>
     <div className="header-actions">

@@ -24,7 +24,9 @@ export function Settings({section, exitTo, ...panelProps}: PanelProps & {
   exitTo: Route;
   user: User | null;
 }) {
-  const page = find(section);
+  const page = find(section), name = page ? PANEL_TITLE[page.panel] : 'Settings';
+  // The name in the browser's tab and history, so the pages can be told apart.
+  useEffect(() => { document.title = name + ' · Vayad'; }, [name]);
   if (!page) return <SettingsIndex user={panelProps.user} demoActive={panelProps.demoActive} onOpen={panelProps.onOpen} exitTo={exitTo}/>;
   return <SettingsPage {...page} {...panelProps}/>;
 }
