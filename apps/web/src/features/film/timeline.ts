@@ -13,6 +13,8 @@ export interface Timeline {
   show: (at: number) => void;
   /** Winds to a moment, so that even a jump is no cut. `arrived` isn't called if something else happens first. */
   wind: (to: number, arrived: () => void) => void;
+  /** Gives the movements back as they were at the start, so another clock finds all of them. */
+  release: () => void;
 }
 
 /**
@@ -35,6 +37,8 @@ export function createTimeline(reel: HTMLElement): Timeline {
     now, hold,
     play: () => { hold(); set(at); run(1); since = Number(document.timeline.currentTime); },
     show: time => { hold(); set(time); },
+    // The browser doesn't list a movement that stands outside its own time, so they go back to the start and run.
+    release: () => { hold(); set(0); run(1); },
     wind: (to, arrived) => {
       hold();
       const from = at, begin = performance.now();

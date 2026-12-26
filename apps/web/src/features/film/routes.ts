@@ -30,8 +30,8 @@ export const SHEET: readonly Pose[] = [
   {at: 18.7, y: .5, z: 21, rx: 5, ry: 10, rz: -.8, ease: RAILS}, {at: 20.3, y: .5, z: 18, rx: 4, ry: -14, rz: 1.2, ease: PUSH},
   {at: 20.8, y: .5, z: 18.6, rx: 4, ry: -13.4, rz: 1.1, ease: RAILS}, {at: 22.4, x: -14.35, y: .8, z: -34, rx: 4, ry: 39, ease: PUSH},
   // Into the folder of the map, and out of it when it is paid.
-  {at: 24.2, x: -14, y: .8, z: -33, rx: 4, ry: 37, ease: 'cubic-bezier(.5, 0, .7, .4)'}, {at: 24.75, x: -8, y: -9.5, z: 36, rx: 4, ry: 14, rz: -9, size: .3, ease: 'cubic-bezier(.3, .3, .5, 1)'}, {at: 25.25, y: -6.1, z: 36, size: .035, ease: 'linear'},
-  {at: 37.5, y: -6.1, z: 36, size: .035, ease: 'cubic-bezier(.2, .6, .3, 1)'}, {at: 38.2, y: -5, z: 36, rz: -4, size: .4, ease: RAILS}, {at: 39.2},
+  {at: 24.2, x: -14, y: .8, z: -33, rx: 4, ry: 37, ease: 'cubic-bezier(.5, 0, .7, .4)'}, {at: 24.75, x: -8, y: -9, z: 36, rx: 4, ry: 14, rz: -9, size: .3, ease: 'cubic-bezier(.3, .3, .5, 1)'}, {at: 25.25, y: -5.57, z: 36, size: .035, ease: 'linear'},
+  {at: 37.5, y: -5.57, z: 36, size: .035, ease: 'cubic-bezier(.2, .6, .3, 1)'}, {at: 38.2, y: -4.5, z: 36, rz: -4, size: .4, ease: RAILS}, {at: 39.2},
 ];
 
 /** Vayad's plane: round the back of the fox, down to its place above it, and later down into the Send button. */
