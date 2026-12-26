@@ -732,6 +732,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/message-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read
+         * @description Which ways are switched on, and what this account connected.
+         */
+        get: operations["listMessageApps"];
+        put?: never;
+        /**
+         * Connect
+         * @description Checks the account at the service first. Connecting another account for the same way replaces the first one.
+         */
+        post: operations["connectMessageApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/message-apps/clients/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Client */
+        get: operations["readClientMessageWays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/message-apps/clients/{client_id}/{way}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Client
+         * @description Makes the client's page. The person sends its link themselves, and nothing goes out until the client says yes there.
+         */
+        post: operations["askClientForReminders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/message-apps/plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Plan
+         * @description Every text the way the client will read it, and who sends it.
+         */
+        get: operations["readMessageSending"];
+        put?: never;
+        /**
+         * Approve
+         * @description Turns "Send for me" on for exactly what was shown. Anything that changed since then is shown again first.
+         */
+        post: operations["approveMessageSending"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/message-apps/plans/{plan_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop
+         * @description The reminders stay planned, and the person sends them.
+         */
+        post: operations["stopMessageSending"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/message-apps/{way}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disconnect
+         * @description The stored access is deleted at once. This also works while everything is switched off.
+         */
+        post: operations["disconnectMessageApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pay-date/choose": {
         parameters: {
             query?: never;
@@ -1393,6 +1518,13 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** Approval */
+        Approval: {
+            /** Positions */
+            positions: number[];
+            /** Seen */
+            seen: string;
+        };
         /** ApprovedRevision */
         ApprovedRevision: {
             /**
@@ -1537,6 +1669,8 @@ export interface components {
              * @default false
              */
             mailboxes_configured: boolean;
+            /** Message Apps */
+            message_apps?: ("telegram" | "whatsapp" | "line" | "sms")[];
             /**
              * Mode
              * @constant
@@ -1767,6 +1901,38 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** ClientWay */
+        ClientWay: {
+            /**
+             * Link
+             * @description The client's own page. The same one for saying yes and for stopping.
+             */
+            link: string | null;
+            /**
+             * Since
+             * @description When the client agreed, stopped or was asked.
+             */
+            since: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "agreed" | "off" | "connect" | "reconnect" | "waiting" | "country" | "phone" | "abroad" | "stopped" | "ask" | "asked";
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "telegram" | "whatsapp" | "line" | "sms";
+        };
+        /** ClientWays */
+        ClientWays: {
+            /** Business */
+            business: string;
+            /** Client */
+            client: string;
+            /** Ways */
+            ways: components["schemas"]["ClientWay"][];
+        };
         /** CollectionActivity */
         CollectionActivity: {
             data: components["schemas"]["CollectionCheckpoint"];
@@ -1949,6 +2115,51 @@ export interface components {
              * @enum {string}
              */
             status: "complete";
+        };
+        /** ConnectedAccount */
+        ConnectedAccount: {
+            /** Address */
+            address: string;
+            /**
+             * Connected At
+             * Format: date-time
+             */
+            connected_at: string;
+            /** Details */
+            details: {
+                [key: string]: string;
+            };
+            /**
+             * Name
+             * @description What a client sees: the bot, business or sender name.
+             */
+            name: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "telegram" | "whatsapp" | "line" | "semaphore" | "twilio";
+            /**
+             * Replies Url
+             * @description Where the service has to send what clients write. The person pastes it there.
+             */
+            replies_url: string | null;
+            /**
+             * State
+             * @description waiting: the service hasn't reached Vayad yet, so a client's STOP could get lost and nothing is sent.
+             * @enum {string}
+             */
+            state: "ready" | "waiting" | "reconnect";
+            /**
+             * Verify Code
+             * @description WhatsApp asks for this code once, next to the address.
+             */
+            verify_code: string | null;
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "telegram" | "whatsapp" | "line" | "sms";
         };
         /** CurrencyChoice */
         CurrencyChoice: {
@@ -3192,6 +3403,20 @@ export interface components {
             /** Simulation */
             simulation?: components["schemas"]["SimulatedStep"][] | null;
         };
+        /** MessageApps */
+        MessageApps: {
+            /** Available */
+            available: boolean;
+            /** Template Name */
+            template_name: string;
+            /**
+             * Template Text
+             * @description The text a business has WhatsApp approve once. Vayad fills in the five places.
+             */
+            template_text: string;
+            /** Ways */
+            ways: components["schemas"]["MessageWay"][];
+        };
         /** MessagePlan */
         MessagePlan: {
             /** Balance */
@@ -3244,6 +3469,20 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** MessageWay */
+        MessageWay: {
+            account: components["schemas"]["ConnectedAccount"] | null;
+            /**
+             * Providers
+             * @description The services that can be connected. Empty while this way is switched off.
+             */
+            providers: ("telegram" | "whatsapp" | "line" | "semaphore" | "twilio")[];
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "telegram" | "whatsapp" | "line" | "sms";
+        };
         /** MonthPoint */
         MonthPoint: {
             /** Collected Minor */
@@ -3286,6 +3525,21 @@ export interface components {
              * @enum {string}
              */
             target: "invoices" | "clients" | "templates" | "automation";
+        };
+        /** NewAccount */
+        NewAccount: {
+            /**
+             * Fields
+             * @description What the service gave the business, such as a token. It is checked, sealed and never returned.
+             */
+            fields: {
+                [key: string]: string;
+            };
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "telegram" | "whatsapp" | "line" | "semaphore" | "twilio";
         };
         /** NewFollowUp */
         NewFollowUp: {
@@ -3625,12 +3879,22 @@ export interface components {
         /** PlannedMessage */
         PlannedMessage: {
             /**
+             * Automatic
+             * @description Vayad sends this one by itself, so the person has nothing to do.
+             */
+            automatic?: boolean | null;
+            /**
              * Channel
              * @enum {string}
              */
             channel: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
             /** Position */
             position: number;
+            /**
+             * Result
+             * @description What the service said when Vayad sent it. Accepted is not the same as delivered.
+             */
+            result?: ("claimed" | "accepted" | "unknown" | "refused") | null;
             /**
              * Send On
              * Format: date
@@ -3660,6 +3924,50 @@ export interface components {
             on: string;
             /** Text */
             text: string;
+        };
+        /** PlannedSend */
+        PlannedSend: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "vayad" | "you";
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
+            /**
+             * Open
+             * @description False once it was sent or skipped.
+             */
+            open: boolean;
+            /** Position */
+            position: number;
+            /** Result */
+            result: ("claimed" | "accepted" | "unknown" | "refused") | null;
+            /** Result At */
+            result_at: string | null;
+            /**
+             * Send On
+             * Format: date
+             */
+            send_on: string;
+            /**
+             * Sms Parts
+             * @description How many text messages the network counts. The business pays for each.
+             */
+            sms_parts: number | null;
+            /**
+             * Text
+             * @description What the client reads, with what is owed today.
+             */
+            text: string;
+            /**
+             * Why
+             * @description Why the person sends this one themselves.
+             */
+            why: ("agreed" | "off" | "connect" | "reconnect" | "waiting" | "country" | "phone" | "abroad" | "stopped" | "ask" | "asked") | ("business" | "client_name" | "link" | "test") | ("other_app" | "past" | "new") | null;
         };
         /** Policy */
         Policy: {
@@ -4122,6 +4430,40 @@ export interface components {
              * @enum {string}
              */
             tier: "free" | "premium";
+        };
+        /**
+         * Sending
+         * @description One plan the way it would go out, and whether the person turned that on.
+         */
+        Sending: {
+            /** Amount */
+            amount: string;
+            /** Approved At */
+            approved_at: string | null;
+            /** Client */
+            client: string | null;
+            /** Client Id */
+            client_id: string | null;
+            /** Label */
+            label: string;
+            /** Messages */
+            messages: components["schemas"]["PlannedSend"][];
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Seen
+             * @description Send this back to approve exactly what is shown here.
+             */
+            seen: string;
+            /**
+             * State
+             * @description changed: something is different from what was approved, so nothing goes out until it is approved again.
+             * @enum {string}
+             */
+            state: "off" | "on" | "changed";
         };
         /** SettingsCatalog */
         SettingsCatalog: {
@@ -6921,6 +7263,691 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listMessageApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageApps"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The client or plan is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Something has to happen first, or changed since the page was shown */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The service doesn't accept what was typed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Too many tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description This way is switched off or storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    connectMessageApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAccount"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageApps"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The client or plan is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Something has to happen first, or changed since the page was shown */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The service doesn't accept what was typed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Too many tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description This way is switched off or storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    readClientMessageWays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientWays"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The client or plan is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Something has to happen first, or changed since the page was shown */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The service doesn't accept what was typed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Too many tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description This way is switched off or storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    askClientForReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                way: "telegram" | "whatsapp" | "line" | "sms";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientWays"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The client or plan is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Something has to happen first, or changed since the page was shown */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The service doesn't accept what was typed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Too many tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description This way is switched off or storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    readMessageSending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sending"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The client or plan is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Something has to happen first, or changed since the page was shown */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The service doesn't accept what was typed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Too many tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description This way is switched off or storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    approveMessageSending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Approval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sending"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The client or plan is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Something has to happen first, or changed since the page was shown */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The service doesn't accept what was typed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Too many tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description This way is switched off or storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    stopMessageSending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sending"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The client or plan is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Something has to happen first, or changed since the page was shown */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The service doesn't accept what was typed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Too many tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description This way is switched off or storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    disconnectMessageApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                way: "telegram" | "whatsapp" | "line" | "sms";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageApps"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The client or plan is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Something has to happen first, or changed since the page was shown */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The service doesn't accept what was typed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Too many tries in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description This way is switched off or storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
             };
         };
     };

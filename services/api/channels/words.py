@@ -9,7 +9,7 @@ import re
 from collections.abc import Callable, Iterable
 from datetime import date
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, TypeAdapter, ValidationError
 
@@ -149,16 +149,18 @@ def text_for(provider: Provider, words: str, facts: Facts, balance: Decimal) -> 
     return texts[provider]()
 
 
-def problem(provider: Provider, words: str, facts: Facts) -> str | None:
-    """What stands in the way of one text, before anyone approves it."""
+Problem = Literal["business", "client_name", "link", "test"]
+"""business: no business name yet. client_name: WhatsApp's text starts with it. link: phone networks block links and phone
+numbers in an SMS. test: Semaphore never sends a text that starts with "test"."""
+
+
+def problem(provider: Provider, words: str, facts: Facts) -> Problem | None:
+    """What stands in the way of one text, before anyone approves it. The person can still send it themselves."""
     if not facts.business:
-        return "Add your business name first."
-    if provider == "whatsapp":
-        return None if facts.client and facts.client.strip() else "Add the client’s name first."
-    if provider in ("semaphore", "twilio"):
-        said = f"{facts.business}\n{words}\n{facts.label}"
-        if LINK.search(said) or PHONE.search(DAY.sub("", f"{facts.business}\n{words}")):
-            return "Take the link or phone number out of this text. Phone networks block them in an SMS."
-        if provider == "semaphore" and facts.business.strip().casefold().startswith("test"):
-            return "Semaphore doesn’t send texts that start with “test”."
-    return None
+        return "business"
+    if provider == "whatsapp" and not (facts.client or "").strip():
+        return "client_name"
+    if provider in ("semaphore", "twilio") and (LINK.search(f"{facts.business}\n{words}\n{facts.label}")
+                                                or PHONE.search(DAY.sub("", f"{facts.business}\n{words}"))):
+        return "link"
+    return "test" if provider == "semaphore" and facts.business.casefold().startswith("test") else None

@@ -53,12 +53,11 @@ def test_an_sms_starts_with_who_it_is_from_and_has_no_payment_details() -> None:
 
 @pytest.mark.parametrize(("provider", "said", "changes", "stands_in_the_way"), [
     ("telegram", "Pay at https://pay.example.com or call 0900 000 0001", {}, None),
-    ("telegram", "Hi", {"business": ""}, "business name"),
-    ("whatsapp", "Hi", {"client": " "}, "client’s name"), ("whatsapp", "https://pay.example.com", {}, None),
+    ("telegram", "Hi", {"business": ""}, "business"),
+    ("whatsapp", "Hi", {"client": " "}, "client_name"), ("whatsapp", "https://pay.example.com", {}, None),
     ("semaphore", "Hi", {}, None), ("semaphore", "Due 2027-01-05, PHP 1,200.00.", {}, None),
-    ("semaphore", "Pay at pay.example.com", {}, "link"), ("twilio", "See www.example", {}, "link"), ("semaphore", "Call 0900 000 0001", {}, "phone number"),
-    ("semaphore", "Hi", {"business": "Test Kitchen"}, "start with"), ("twilio", "Hi", {"business": "Test Kitchen"}, None),
+    ("semaphore", "Pay at pay.example.com", {}, "link"), ("twilio", "See www.example", {}, "link"), ("semaphore", "Call 0900 000 0001", {}, "link"),
+    ("semaphore", "Hi", {"business": "Test Kitchen"}, "test"), ("twilio", "Hi", {"business": "Test Kitchen"}, None),
 ])
 def test_what_stands_in_the_way_of_a_text(provider: Any, said: str, changes: dict[str, str], stands_in_the_way: str | None) -> None:
-    why = words.problem(provider, said, facts(**changes))
-    assert why is None if stands_in_the_way is None else why is not None and stands_in_the_way in why
+    assert words.problem(provider, said, facts(**changes)) == stands_in_the_way

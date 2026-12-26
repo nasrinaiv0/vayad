@@ -18,7 +18,7 @@ from ..database import validate_database_url
 from ..mail import MailCredentialUnavailable
 from ..mail_connections import ORIGIN, credential_keys, decode_key
 from ..mail_vault import FORMAT, NONCE_BYTES, MailCredentialKeys
-from . import Provider, providers_on
+from . import Provider, Way, providers_on, way_of
 from .line import LineAccess
 from .semaphore import SemaphoreAccess
 from .telegram import TelegramAccess
@@ -31,6 +31,11 @@ MAX_ENVELOPE_BYTES = 8192  # the database's limit
 
 Access = TelegramAccess | WhatsAppAccess | LineAccess | SemaphoreAccess | TwilioAccess
 _ACCESS: TypeAdapter[Access] = TypeAdapter(Annotated[Access, Field(discriminator="provider")])
+
+
+def open_access(values: dict[str, str]) -> Access:
+    """What a person typed, as the access of one service. Raises when a field can't be right."""
+    return _ACCESS.validate_python(values)
 
 
 @dataclass(frozen=True)
@@ -76,6 +81,12 @@ def message_setup() -> MessageSetup | None:
     except ValueError:
         return None
     return MessageSetup(keys, state_key, url, origin, providers_on())
+
+
+def message_ways() -> list[Way]:
+    """The ways a business can connect right now."""
+    setup = message_setup()
+    return list(dict.fromkeys(way_of(provider) for provider in setup.on)) if setup is not None else []
 
 
 @dataclass(frozen=True)

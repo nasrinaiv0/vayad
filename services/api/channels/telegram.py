@@ -30,14 +30,14 @@ def _call(access: TelegramAccess, method: str, body: dict[str, object] | None = 
     return Call("POST", url, {"Content-Type": "application/json"}, json.dumps(body).encode())
 
 
-def check(wire: Wire, access: TelegramAccess, replies: str) -> Account:
-    """Who this bot is. A bot that already answers for another service is left alone."""
+def check(wire: Wire, access: TelegramAccess, ours: str) -> Account:
+    """Who this bot is. A bot that already answers for another service is left alone. `ours` starts every address of Vayad."""
     reply = ask(wire, _call(access, "getMe"), "Telegram")
     username = field_of(reply.json(), "result", "username")
     if reply.status != 200 or not isinstance(username, str) or not re.fullmatch(r"[A-Za-z0-9_]{3,64}", username):
         raise Refused("Telegram doesn’t know this token. Copy it again from BotFather.")
     elsewhere = field_of(ask(wire, _call(access, "getWebhookInfo"), "Telegram").json(), "result", "url")
-    if elsewhere and elsewhere != replies:
+    if elsewhere and not (isinstance(elsewhere, str) and elsewhere.startswith(ours)):
         raise Refused("This bot already works for another service. Make a new bot for your reminders in BotFather.")
     return Account(text_of(field_of(reply.json(), "result", "first_name")) or username, "@" + username)
 

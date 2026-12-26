@@ -11,6 +11,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBearer
+from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -22,6 +23,8 @@ from .assistant import configured as assistant_configured
 from .assistant import router as assistant_router
 from .assistant_report import router as assistant_report_router
 from .automation import RuleDefinition, example_rule, group_collection_rule
+from .channels import Way
+from .channels.accounts import message_ways
 from .client_profiles import CLIENTS_PATH, MAX_CLIENT_REQUEST_BYTES
 from .client_profiles import router as client_profiles_router
 from .collection_api import router as collection_router
@@ -54,6 +57,8 @@ from .mail_connections import configured_providers
 from .mail_connections import router as mail_connections_router
 from .mailboxes import mailboxes_configured
 from .mailboxes import router as mailboxes_router
+from .message_channels import router as message_channels_router
+from .message_connections import router as message_connections_router
 from .message_plans import MAX_PLAN_REQUEST_BYTES
 from .message_plans import PATH as MESSAGE_PLANS_PATH
 from .message_plans import router as message_plans_router
@@ -202,6 +207,8 @@ app.include_router(client_profiles_router)
 app.include_router(receivables_router)
 app.include_router(personal_invoices_router)
 app.include_router(message_plans_router)
+app.include_router(message_connections_router)
+app.include_router(message_channels_router)
 app.include_router(collection_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(group_workflow_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(summary_router, dependencies=[Depends(auth.require_subscription)])
@@ -318,6 +325,8 @@ class Capabilities(StrictModel):
     mailboxes_configured: bool = False
     # A person can accept reading for a connected mailbox and have Vayad send approved reminders from it.
     follow_ups_configured: bool = False
+    # The apps a business can connect so that reminders go out by themselves. Empty while they are switched off.
+    message_apps: list[Way] = Field(default_factory=list)
 
 
 class SettingsProvider(StrictModel):
@@ -381,6 +390,7 @@ def _deployment_capabilities(request: Request) -> Capabilities:
                         invoice_email_configured=verified_identity and invoice_email_configured(),
                         mailboxes_configured=verified_identity and mailboxes_configured(),
                         follow_ups_configured=verified_identity and follow_up_setup() is not None,
+                        message_apps=message_ways() if verified_identity else [],
                         premium_designs=_premium(request))
 
 
