@@ -120,7 +120,7 @@ import XCTest
 
         var body: some View {
             NavigationStack {
-                MainPage("Home") { OwedSection(state: .failed("Vayad couldn’t check. Check your connection."), retry: {}) }
+                MainPage("Home") { ErrorState(message: "Vayad couldn’t check. Check your connection.") {} }
                     .toolbar {
                         MainHeader(welcome: welcome, today: account.notices.today, news: account.notices.news,
                                    face: AccountFace(welcome: welcome, logo: logo, isSynced: account.premium),
@@ -216,7 +216,7 @@ import XCTest
         account.setupOffered = true
         await work.draft.follow(premium: true, service: account.service)
         /// Only the page itself marks things as seen, so this also says that the app went there.
-        func isOpen() -> Bool { !notices.late.isEmpty && notices.reminders.count == 1 && notices.replies.count == 1 && notices.news == 0 }
+        func isOpen() -> Bool { !notices.late.isEmpty && notices.messages.ready.count == 1 && notices.replies.count == 1 && notices.news == 0 }
         func opened() throws -> some View {
             notices.forget()
             AppRouter.shared.open(.notices)
