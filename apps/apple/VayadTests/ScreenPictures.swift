@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import XCTest
+@testable import Vayad
 
 /// Shows a real screen with made-up content and keeps a picture of it. Names must be listed in `reader_screens.py`.
 @MainActor extension XCTestCase {

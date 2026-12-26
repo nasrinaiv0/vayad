@@ -34,6 +34,13 @@ adb shell am start -W -n com.nasrinai.vayad.debug/com.nasrinai.vayad.MainActivit
 # Exercise the offline public path without ever sending an authentication request.
 source apps/android/scripts/screens.sh
 
+# The first start opens the introduction, which waits for a tap. Whatever is on screen is kept, also when a check fails.
+trap 'adb exec-out screencap -p > artifacts/android/android-last.png || true; kill "$pid" 2>/dev/null || true' EXIT
+skip=$(wait_for_screen film)
+adb exec-out screencap -p > artifacts/android/android-introduction.png
+test -s artifacts/android/android-introduction.png
+read -r x y <<<"$skip"
+adb shell input tap "$x" "$y"
 browse=$(wait_for_screen welcome)
 adb exec-out screencap -p > artifacts/android/android-welcome.png
 test -s artifacts/android/android-welcome.png

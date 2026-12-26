@@ -86,7 +86,7 @@ for(const problem of ['rejected','malformed','damaged','stalled'] as const) {
     expect(state.reset).toBe(false);
     await page.getByRole('button',{name:'Vayad home'}).click();
     await page.getByRole('button',{name:'Browse templates'}).click();
-    await expect(page.getByRole('button',{name:/Standard Included/})).toBeVisible();
+    await expect(page.locator('.carousel-caption')).toContainText('Standard');
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
     await page.getByRole('button',{name:'Reset saved sign-in'}).click();
     await page.getByRole('button',{name:'Cancel'}).click();

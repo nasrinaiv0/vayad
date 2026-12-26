@@ -81,11 +81,16 @@ class MobileAccessTests(unittest.TestCase):
                 if valid:
                     self.assertEqual(result.stdout.strip(), "90 140")
 
-            window.write_text("<hierarchy>" + node("Sign in", True) + node("Standard Included", True) +
+            for valid, content in [(False, node("Skip")), (False, node("Play with sound")), (True, node("Skip") + node("Play with sound"))]:
+                window.write_text("<hierarchy>" + content + "</hierarchy>")
+                result = self.run_check(CONTROLS, str(window), "film")
+                self.assertEqual(result.returncode == 0, valid)
+
+            window.write_text("<hierarchy>" + node("Sign in", True) + node("Standard, 1 of 14", True) +
                               node("Preview any design. Sign in to create an invoice.", False) + "</hierarchy>")
             result = self.run_check(CONTROLS, str(window), "templates")
             self.assertNotEqual(result.returncode, 0, "The bundled Premium preview has not appeared yet")
-            window.write_text(window.read_text().replace("</hierarchy>", node("Imperial Navy Premium, locked") + "</hierarchy>"))
+            window.write_text(window.read_text().replace("</hierarchy>", node("See all") + "</hierarchy>"))
             result = self.run_check(CONTROLS, str(window), "templates")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), "90 140")
