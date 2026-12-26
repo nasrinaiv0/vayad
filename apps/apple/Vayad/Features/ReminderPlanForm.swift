@@ -35,6 +35,8 @@ struct ReminderPlanForm: View {
                 ChoiceField(name: "Send in", choices: MessagePlan.App.allCases, current: app, label: \.label) { choose($0) }
                 if let missing { Text(verbatim: missing.words).vayadFont(.footnote).foregroundStyle(Look.muted) }
                 lines
+            }
+            .formFoot {
                 if let words = problem ?? draft.problem()?.words { Text(verbatim: words).vayadFont(.subheadline).foregroundStyle(Look.late) }
                 Button(action: start) { Text(desk.isBusy ? "Saving…" : "Start reminders").frame(maxWidth: .infinity) }
                     .buttonStyle(.vayadPrimary).disabled(desk.isBusy || draft.problem() != nil)

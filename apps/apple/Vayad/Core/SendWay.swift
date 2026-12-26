@@ -26,6 +26,8 @@ enum SendWay: Equatable, Sendable {
     }
     case open(Opening), missing(Missing), phoneOnly
     var opens: Bool { if case .open = self { true } else { false } }
+    /// The text is copied first, and the person pastes it.
+    var pastes: Bool { if case .open(let opening) = self { opening.paste } else { false } }
 
     init(_ app: App, to client: ClientCard, text: String, short: String, subject: String, on device: Device = .own) {
         let digits = client.phone.filter(\.isASCIIDigit), message = Self.safe(text)

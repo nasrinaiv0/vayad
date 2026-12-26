@@ -22,11 +22,17 @@ struct FollowUpSheet: View {
                         Divider().overlay(Look.hairline)
                     }
                 }
-                if let problem { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
-                buttons
+                Button("Remove") { removing = true }.buttonStyle(.vayadQuiet).disabled(desk.isBusy)
                 if item.status == .paused, item.reason != .person {
                     Text("Read their email first. Continuing ignores everything they sent until now.")
                         .vayadFont(.footnote).foregroundStyle(Look.muted)
+                }
+            }
+            .formFoot(isShown: problem != nil || next != nil) {
+                if let problem { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
+                if let next {
+                    Button { change(next) } label: { Text(next == .pause ? "Pause" : "Continue").frame(maxWidth: .infinity) }
+                        .buttonStyle(.vayadPrimary).disabled(desk.isBusy)
                 }
             }
             .navigationTitle(Text(verbatim: item.label))
@@ -41,14 +47,8 @@ struct FollowUpSheet: View {
         .presentationDetents([.medium, .large])
     }
 
-    private var buttons: some View {
-        VStack(spacing: 10) {
-            if item.status == .active { Button("Pause") { change(.pause) }.buttonStyle(.vayadPrimary) }
-            if item.status == .paused { Button("Continue") { change(.continue) }.buttonStyle(.vayadPrimary) }
-            Button("Remove") { removing = true }.buttonStyle(.vayadQuiet)
-        }
-        .disabled(desk.isBusy)
-    }
+    /// The one thing to do next. A follow-up that ended has none.
+    private var next: FollowUpDesk.Change? { item.status == .active ? .pause : item.status == .paused ? .continue : nil }
 
     private func change(_ change: FollowUpDesk.Change) {
         guard let grant = account.grant else { return }

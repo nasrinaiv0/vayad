@@ -11,7 +11,7 @@ struct PlanTestCard: View {
             } trailing: { StatusChip("Sends nothing") }
             ChoiceField(name: "What the invoice looks like", choices: PlanTest.allCases, current: studio.test, label: \.label) { studio.test = $0 }
             Text(verbatim: studio.test.words).vayadFont(.footnote).foregroundStyle(Look.muted)
-            DatePicker("Due date", selection: $studio.testDue, displayedComponents: .date).vayadFont(.body).frame(minHeight: Look.control)
+            DateField(name: "Due date", day: $studio.testDue)
             CardRows(rows: studio.plan.reminders) { row($0) }
         }
         .card()
@@ -40,7 +40,7 @@ struct DateLeaf: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(date, format: style.day()).vayadFont(.headline).monospacedDigit().foregroundStyle(Look.ink)
-            Text(date, format: style.month(.abbreviated)).vayadFont(.caption2, .medium).foregroundStyle(Look.muted)
+            Text(date, format: style.month(.abbreviated)).vayadFont(.caption, .medium).foregroundStyle(Look.muted)
         }
         .frame(minWidth: 42, minHeight: 42)
         .background(Look.raised, in: RoundedRectangle(cornerRadius: Look.innerRadius, style: .continuous))

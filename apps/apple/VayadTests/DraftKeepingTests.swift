@@ -479,7 +479,7 @@ final class DraftKeepingTests: XCTestCase {
         draft.clientName = String(repeating: "é", count: 130)
         XCTAssertEqual(draft.clientName.count, 120)
         draft.lines[0].unitPrice = String(repeating: "9", count: 201)
-        XCTAssertTrue(draft.lines[0].hasLongNumber, "A shortened number would be another price")
+        XCTAssertEqual(draft.lines[0].unitPrice, DraftLine.tooLong, "A shortened number would be another price")
         draft.lines = Array(repeating: DraftLine(), count: 60)
         XCTAssertEqual(draft.lines.count, 50)
     }

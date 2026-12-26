@@ -31,6 +31,7 @@ struct EditorView: View {
             EditorOptions { page = $0 }
         }
         .scrollContentBackground(.hidden)
+        .readingWidth()
         .background(Look.canvas)
         .safeAreaInset(edge: .bottom) { bottom }
         .navigationTitle(draft.saved == nil ? "New invoice" : "Saved invoice")
@@ -181,7 +182,7 @@ private struct TotalParts: View {
     private func amount(_ title: LocalizedStringKey, _ value: String?, less: Bool = false) -> some View {
         LabeledContent(title) {
             Text(verbatim: value.map { (less ? "−" : "") + Money.format(string: $0, currency: draft.currency) } ?? "—")
-                .vayadFont(.body, .medium).foregroundStyle(Look.ink).monospacedDigit()
+                .vayadFont(.body, .medium).foregroundStyle(Look.ink).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
         }
     }
 }
@@ -190,6 +191,7 @@ private struct TotalParts: View {
 private struct EditorOptions: View {
     let open: (EditorView.Page) -> Void
     @Environment(DraftStore.self) private var draft
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Section {
@@ -209,7 +211,7 @@ private struct EditorOptions: View {
     }
 
     private func row(_ title: LocalizedStringKey, _ detail: Text, _ icon: VayadIcon.Name, _ page: EditorView.Page) -> some View {
-        Button { open(page) } label: { VayadRow(Text(title), detail: detail, icon: icon, opens: true) }.buttonStyle(.plain)
+        Button { open(page) } label: { VayadRow(Text(title), detail: detail, icon: icon, opens: true).lineLimit(typeSize.isAccessibilitySize ? 6 : 2) }.buttonStyle(.plain)
     }
 
     private func firstLine(_ text: String) -> String { text.trimmed.split(separator: "\n").first.map(String.init) ?? "" }

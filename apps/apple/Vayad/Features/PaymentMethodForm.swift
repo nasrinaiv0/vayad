@@ -36,6 +36,7 @@ struct PaymentMethodForm: View {
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
+            .readingWidth()
             .background(Look.canvas)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(method.map { Text("Edit \($0.name)") } ?? Text("Add a payment method"))
@@ -43,7 +44,7 @@ struct PaymentMethodForm: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .sheetClose { dismiss() }
-            .safeAreaInset(edge: .bottom, spacing: 0) { foot }
+            .formFoot { foot }
         }
         .onChange(of: draft) { problem = "" }
         .onChange(of: link) { problem = "" }
@@ -75,25 +76,24 @@ struct PaymentMethodForm: View {
         Binding { draft[keyPath: part] } set: { draft[keyPath: part] = $0.fitted(to: most) }
     }
 
-    private var foot: some View {
-        VStack(spacing: 8) {
-            if !problem.isEmpty { Text(verbatim: problem).vayadFont(.footnote).foregroundStyle(Look.late).multilineTextAlignment(.center) }
-            Button { Task { await keep() } } label: {
-                Text(isSaving ? "Saving…" : method == nil ? "Add method" : "Save changes").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.vayadPrimary)
-            .disabled(isSaving || isReading)
+    @ViewBuilder private var foot: some View {
+        if !problem.isEmpty { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
+        Button { Task { await keep() } } label: {
+            Text(isSaving ? "Saving…" : method == nil ? "Add method" : "Save changes").frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: 560)
-        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 12)
-        .frame(maxWidth: .infinity)
-        .background(Look.surface)
+        .buttonStyle(.vayadPrimary)
+        .disabled(isSaving || isReading)
     }
 
     private func keep() async {
         let next = PaymentMethod(name: draft.name.trimmed, details: draft.details.trimmed, code: draft.code)
         let isUnfinished = link?.trimmed.isEmpty == false && next.code == nil
-        problem = isUnfinished ? String(localized: "This link can't be used. It has to start with https://") : next.missing ?? ""
+        // The box of the link says it itself.
+        if isUnfinished {
+            codeProblem = String(localized: "This link can't be used. It has to start with https://")
+            return say(codeProblem)
+        }
+        problem = next.missing ?? ""
         guard problem.isEmpty else { return say(problem) }
         isSaving = true
         if let words = await save(next) {
@@ -132,7 +132,8 @@ private struct PayCodeSection: View {
     var body: some View {
         Section {
             if link != nil {
-                FieldRow("Payment link", text: Binding { link ?? "" } set: { type($0) }, prompt: "https://", kind: .web)
+                FieldRow("Payment link", text: Binding { link ?? "" } set: { type($0) }, prompt: "https://example.com", kind: .web,
+                         problem: problem.isEmpty ? nil : Text(verbatim: problem))
             }
             if let code {
                 HStack(alignment: .top, spacing: 14) {
@@ -144,7 +145,7 @@ private struct PayCodeSection: View {
                     }
                 }
             } else { ways }
-            if !problem.isEmpty { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
+            if link == nil, !problem.isEmpty { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
         } header: { Text("QR code (optional)") } footer: {
             if code == nil, link == nil { Text("A photo or screenshot of your code works. It's read on this device and never uploaded.") }
         }
@@ -209,6 +210,8 @@ private struct PayCodeSection: View {
     private func use(_ picture: () async throws -> Data?) async {
         isReading = true
         problem = ""
+        // An empty link box would show what is wrong with the picture as if it were its own.
+        if link?.trimmed.isEmpty == true { link = nil }
         defer { isReading = false }
         do {
             guard let data = try? await picture() else {

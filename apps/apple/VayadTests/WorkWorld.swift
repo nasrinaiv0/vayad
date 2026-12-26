@@ -19,8 +19,9 @@ import XCTest
     let draft: DraftStore
     private let suite = "vayad-pictures." + UUID().uuidString
 
-    /// `answers` maps the end of a path to a reply. A path that nobody answers gets the usual made-up reply.
-    init(premium: Bool = true, new: Bool = false, answers: [String: String] = [:]) async throws {
+    /// `answers` maps the end of a path to a reply. A path that nobody answers gets the usual made-up reply. `long` gives
+    /// one client and one invoice the longest name, number and amount that have to fit.
+    init(premium: Bool = true, new: Bool = false, long: Bool = false, answers: [String: String] = [:]) async throws {
         let person = UUID()
         let grant = AccountService.Grant(access_token: "test", expiresAt: Date().addingTimeInterval(600),
                                          user: .init(id: person, email: nil, factors: nil), refresh_token: "test")
@@ -29,10 +30,10 @@ import XCTest
             let path = seen.request.url?.path ?? "", query = seen.request.url?.query ?? ""
             if let own = answers.first(where: { path.hasSuffix($0.key) }) { return .init(body: own.value) }
             guard let body = Self.reply(path, query, new: new) ?? (new && path.hasPrefix("/rest/") ? "[]" : RoutineWorld.reply(path)) else { return .init(status: 404, body: #"{"detail":"Not here."}"#) }
-            return .init(body: body)
+            return .init(body: long ? Self.grown(body) : body)
         }
-        let owed = OwedStore(file: OwedFile(folder: nil), defaults: defaults, fetch: { _ in Data((new ? Self.nothingOwed : Self.owed).utf8) })
-        let notices = NoticeStore(defaults: defaults, fetch: { _ in Data((new ? Self.noAlerts : Self.alerts).utf8) })
+        let owed = OwedStore(file: OwedFile(folder: nil), defaults: defaults, fetch: { _ in Data((new ? Self.nothingOwed : long ? Self.grown(Self.owed) : Self.owed).utf8) })
+        let notices = NoticeStore(defaults: defaults, fetch: { _ in Data((new ? Self.noAlerts : long ? Self.grown(Self.alerts) : Self.alerts).utf8) })
         account = NativeAccount(service: service, vault: Vault(person: person), slots: AccountSlots(defaults: defaults),
                                 checks: .init(renew: { _, _ in grant }, validate: { _, grant in grant }, subscribed: { _, _ in premium }),
                                 owed: owed, notices: notices)
@@ -55,6 +56,14 @@ import XCTest
     }
 
     // MARK: Replies
+
+    nonisolated static let longName = "Dirk Alexander van der Westhuizen-Oppenheimer and Partners International Holdings"
+    nonisolated static let longNumber = "INV-2026-00000001/PROJECT-A", longAmount = "128500000.00"
+
+    private nonisolated static func grown(_ reply: String) -> String {
+        reply.replacingOccurrences(of: ":\"Dirk\"", with: ":\"\(longName)\"").replacingOccurrences(of: "INV-0104", with: longNumber)
+            .replacingOccurrences(of: "\"10000.00\"", with: "\"\(longAmount)\"").replacingOccurrences(of: "\"30900.00\"", with: "\"\(longAmount)\"")
+    }
 
     private nonisolated static func reply(_ path: String, _ query: String, new: Bool) -> String? {
         switch path {

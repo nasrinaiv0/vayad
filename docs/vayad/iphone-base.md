@@ -11,7 +11,10 @@ Four parts of the app are built on the files below. Read this first, then change
 | An icon | `VayadIcon(.clients)`, drawn from the web app's icons | `Shared/VayadIcon.swift` |
 | A page | `PageHeader` on the five main pages, `.innerPage("Title")` on every other one, `.sheetClose {}` on a sheet | `Components.swift`, `InnerPage.swift` |
 | Cards and lines | `.card()`, `KPIGrid`, `VayadRow`, `StatusBadge`, `BalanceRow` | `Components.swift`, `Rows.swift` |
+| A text field, choice, date or search | `NamedField`, `ChoiceField`, `DateField`, `SearchBox`; in a form `FieldRow`, `NumberRow`, `SettingsField`. All stand in `.fieldBox()` and turn red with `problem:` | `Fields.swift`, `FormParts.swift` |
 | Buttons | `.buttonStyle(.vayadPrimary)`, `.vayadQuiet`, `.vayadDanger`, `IconButton` | `Controls.swift` |
+| The main button of a form | `.formFoot { … }` on `SheetForm`, `SettingsForm` or a `Form`. It stays above the keyboard; put only the button and what went wrong in it | `Features/WorkParts.swift` |
+| Width on an iPad | `.readingWidth()` on a `List` or `Form`, `.searchPage($words, "Search …")` on a long list to choose from | `Components.swift`, `Fields.swift` |
 | Loading, nothing, a problem | `StateView`, `EmptyState`, `ErrorState` | `States.swift` |
 | The service | `AccountService().vayad(.get, "/api/v1/…", grant: grant)` | `Core/ServiceRequest.swift` |
 | The account database | `AccountService().database(…)` | `Core/ServiceRequest.swift` |

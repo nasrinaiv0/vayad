@@ -1,5 +1,17 @@
 # Vayad implementation queue
 
+**26 December 2026 — iPhone and iPad: the last parts joined, and every box, field, sheet and size checked.** Two separate sessions compared the app with the web app and reported 55 points; all are corrected. Checked on Linux only: a type check of the screens, 355 tests of the core, 4,382 reminder texts. **Nobody has seen the new screens yet.** The simulator pictures come with the pull request; look at the names with `-small`, `-side`, `-large` and `work-long`.
+
+- *Sheets.* The main button of a form stands in one shared foot, `.formFoot` (`Features/WorkParts.swift`), above the keyboard. Put only the button and what went wrong in it. On a phone lying on its side it steps away while someone types.
+- *Width and fields.* `.readingWidth()` (`Shared/Components.swift`) keeps lists and forms readable on an iPad. `.searchPage()` (`Shared/Fields.swift`) is for long lists to choose from. Every field uses `.fieldBox()`, see [the iPhone base](iphone-base.md).
+- *Clients.* The directory and the search read `phone` from `workspace_clients`, as the web app does. No database change.
+- *Print* moved from the review bar into its menu.
+- *Designs in the chat.* "Add a background" uses `POST /api/v1/designs/background`, only with Premium and `ai_backgrounds_configured`. It sends the look, the kind of business and the colours, nothing else (`Core/DesignPictures.swift`, `Features/ChatDesigns.swift`). Tried with made-up answers only.
+- *Ready to send.* "Edit the message" changes one reminder before it goes out. `MessageDesk.check` runs first, so a paid invoice or an old plan sends nothing.
+- *Shared cases.* `contracts/messages/cases.json` and `VayadTests/Fixtures/message-cases.json` stay the same; `tests/test_apple_work.py` compares them.
+- *Privacy.* `PrivacyInfo.xcprivacy` lists 11 kinds of data, never for tracking. App Store Connect needs the same answers, see `store/README.md`.
+- *Linux only:* a few test runs stop in Linux's own networking library (`FoundationNetworking`). Run them again.
+
 **26 December 2026 — reminders a business lets Vayad send itself, all switched off.** The owner asked for sending on as many apps as possible. A business connects its own Telegram, WhatsApp, LINE, Semaphore or Twilio account, the client agrees on `/#reminders/<key>`, the person turns on "Send for me" after seeing every text, and a job every 15 minutes sends each reminder at most once. No real service has been contacted. Overview, the owner's steps and costs: [message channels](message-channels.md).
 
 - *Database.* `20261226020000_message_channels.sql` only adds. It goes to the live database shortly before its merge, with the owner's approval. Two fingerprints in `draft-release-check.sql` changed, because export and deletion of an account cover the new records.

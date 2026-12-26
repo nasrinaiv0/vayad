@@ -5,8 +5,8 @@ import XCTest
 
 /// Home, Clients and Automation with a made-up account. Nothing is requested.
 @MainActor final class WorkScreensTests: XCTestCase {
-    private func picture(_ name: String, dark: Bool = false, after seconds: Double = 1.2, _ view: some View) async throws {
-        let window = try show(view)
+    private func picture(_ name: String, dark: Bool = false, on screen: SmallScreen? = nil, after seconds: Double = 1.2, _ view: some View) async throws {
+        let window = try show(view, on: screen)
         if dark { window.overrideUserInterfaceStyle = .dark }
         defer { close(window) }
         try await Task.sleep(for: .seconds(seconds))
@@ -29,6 +29,40 @@ import XCTest
         try await picture("home-free-dark", dark: true, home(free))
         guard case .ready(let report) = work.account.owed.state else { return XCTFail("Nothing owed") }
         try await picture("owed", work.screen(OwedPage(report: report)))
+    }
+
+    /// The longest name, number and amount on the narrowest phone. Nothing runs off the screen or breaks inside a number.
+    func testLongContentOnASmallPhone() async throws {
+        let work = try await WorkWorld(long: true)
+        defer { work.close() }
+        let home = work.screen(HomeView(onNewInvoice: {}, onSetup: {}, onOpen: { _ in }, onOwed: { _ in }, onOpenDraft: { _ in }, onNotices: {}))
+        try await picture("long-home", on: .narrow, home)
+        try await picture("long-home-large", on: .narrow, home.dynamicTypeSize(.accessibility3))
+        let notices = work.account.notices
+        try await picture("long-notices", on: .narrow, work.screen(NoticesView(notices: notices, retry: {}) { _ in }))
+        guard case .ready(let report) = work.account.owed.state else { return XCTFail("Nothing owed") }
+        try await picture("long-owed-large", on: .narrow, work.screen(OwedPage(report: report)).dynamicTypeSize(.accessibility3))
+    }
+
+    /// The main button of a sheet stays on the screen of the smallest phone, whatever stands above it.
+    func testSheetsOnASmallPhone() async throws {
+        let work = try await WorkWorld()
+        defer { work.close() }
+        let grant = try XCTUnwrap(work.account.grant), studio = PlanStudio.open(for: grant.user.id), desk = MessageDesk()
+        studio.choose(.all)
+        await desk.load(work.account.service, grant)
+        func sheet(_ sheet: PlanSheet) -> some View { work.sheet(PlanSheetView(sheet: sheet, studio: studio, desk: desk)) }
+        try await picture("small-start", on: .narrow, after: 3, sheet(.start))
+        try await picture("small-start-side", on: .landscape, after: 3, sheet(.start))
+        try await picture("small-step", on: .narrow, sheet(.step(studio.plan.keys[1])).dynamicTypeSize(.xxxLarge))
+        try await picture("small-client", on: .narrow, work.sheet(ClientEditor(card: ClientCard(name: "Dirk"), isNew: true) { _ in }).dynamicTypeSize(.xxxLarge))
+        let open = ClientProfile.Estimate(id: UUID(), number: WorkWorld.longNumber, due_date: WorkWorld.day(0), currency: "PHP",
+                                          total: WorkWorld.longAmount, balance: WorkWorld.longAmount, state: .due)
+        try await picture("small-payment-side", on: .landscape, work.sheet(PaymentSheet(form: PaymentForm(open), client: UUID()) { _, _ in }))
+        let ready = try XCTUnwrap(desk.ready.first)
+        try await picture("small-codes", on: .narrow, work.screen(CallingCodeList(region: .constant("PH"))))
+        try await picture("small-zones", on: .narrow, work.screen(ZoneChooser(zone: .constant("Asia/Manila"))))
+        try await picture("small-message", on: .narrow, work.sheet(MessagePlanSheet(id: ready.id, desk: desk)))
     }
 
     func testClientScreens() async throws {
@@ -60,6 +94,7 @@ import XCTest
         try await picture("automation", after: 3, page)
         try await picture("automation-dark", dark: true, after: 8, page)
         try await picture("automation-large", page.dynamicTypeSize(.accessibility2))
+        try await picture("automation-small", on: .narrow, after: 8, page)
 
         func sheet(_ sheet: PlanSheet) -> some View { work.sheet(PlanSheetView(sheet: sheet, studio: studio, desk: desk)) }
         try await picture("plan-clients", sheet(.clients))

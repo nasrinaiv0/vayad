@@ -31,15 +31,18 @@ struct StepForm: View {
 
     var body: some View {
         SheetForm {
-            if let problem { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
             StepTiming(day: $day, count: $count)
             VStack(alignment: .leading, spacing: 8) {
                 ChoiceField(name: "App", choices: AutomationRule.Channel.allCases, current: app, label: \.label) { app = $0 }
                 if others { Toggle("Use this app for every message", isOn: $everywhere).vayadFont(.subheadline).frame(minHeight: Look.control) }
             }
             NamedField(name: "Message", note: Text("Vayad starts with the client’s name, and adds the amount, the due date and how to pay.")) {
-                TextField("Message", text: text, axis: .vertical).lineLimit(4...12).padding(.vertical, 12)
+                TextField("Message", text: text, prompt: Text(verbatim: ""), axis: .vertical).lineLimit(4...12).padding(.vertical, 12)
             }
+        }
+        .selectsNumbers()
+        .formFoot {
+            if let problem { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
             Button(action: save) { Text("Save changes").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary).disabled(count == nil)
         }
         .navigationTitle(Text(verbatim: plan.rule.steps[index].schedule.full))

@@ -54,6 +54,10 @@ struct StartReminders: View {
         SheetForm {
             if start.work == .done { StartDone(start: start, again: go, close: close) } else { asks }
         }
+        .formFoot(isShown: asksToStart) {
+            Button(action: go) { Text(verbatim: start.buttonWords).frame(maxWidth: .infinity) }
+                .buttonStyle(.vayadPrimary).disabled(start.isBusy || start.chosen.isEmpty)
+        }
         .navigationTitle(start.changes ? "Running reminders" : "Start reminders")
         // Going back would lose what started and what didn't.
         .navigationBarBackButtonHidden(start.isBusy)
@@ -61,6 +65,8 @@ struct StartReminders: View {
         .onChange(of: start.isBusy) { isBusy = start.isBusy }
         .sheet(item: $sheet) { shown($0).modifier(AppLockPrivacyCover()) }
     }
+
+    private var asksToStart: Bool { start.work != .done && start.shape == .ready && !start.ready.isEmpty }
 
     @ViewBuilder private var asks: some View {
         switch start.shape {
@@ -83,7 +89,12 @@ struct StartReminders: View {
             if !start.stopped.isEmpty { stopped }
         }
         .disabled(start.isBusy)
-        if !start.ready.isEmpty { foot }
+        if start.changes {
+            Button("Keep as they are", action: close).buttonStyle(.vayadQuiet).disabled(start.isBusy).frame(maxWidth: .infinity)
+        } else if !start.ready.isEmpty {
+            Text("On each day the message is ready, and you send it yourself. Reminders stop when the invoice is paid.")
+                .vayadFont(.footnote).foregroundStyle(Look.muted)
+        }
     }
 
     private var tools: some View {
@@ -106,19 +117,6 @@ struct StartReminders: View {
                 }
             }
         }
-    }
-
-    private var foot: some View {
-        VStack(spacing: 10) {
-            if !start.changes {
-                Text("On each day the message is ready, and you send it yourself. Reminders stop when the invoice is paid.")
-                    .vayadFont(.footnote).foregroundStyle(Look.muted).multilineTextAlignment(.center)
-            }
-            Button(action: go) { Text(verbatim: start.buttonWords).frame(maxWidth: .infinity) }
-                .buttonStyle(.vayadPrimary).disabled(start.isBusy || start.chosen.isEmpty)
-            if start.changes { Button("Keep as they are", action: close).buttonStyle(.vayadQuiet).disabled(start.isBusy) }
-        }
-        .frame(maxWidth: .infinity).padding(.top, 4)
     }
 
     /// What helps an invoice that can't start, where the person can do something about it.
@@ -159,7 +157,7 @@ private struct OfferFacts: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: offer.name).vayadFont(.body, .medium).foregroundStyle(Look.ink)
+            Text(verbatim: offer.name).vayadFont(.body, .medium).foregroundStyle(Look.ink).lineLimit(3)
             Text(verbatim: offer.facts()).vayadFont(.footnote).foregroundStyle(Look.muted)
             if let reason { Text(verbatim: reason).vayadFont(.footnote).foregroundStyle(Look.inkSoft) }
         }
@@ -207,7 +205,7 @@ private struct StartDone: View {
                     .vayadFont(.body, .semibold)
             }
             .accessibilityElement(children: .combine)
-            Text("You find each message under “Ready to send” in Automation and on the client’s page.").vayadFont(.subheadline).foregroundStyle(Look.muted)
+            Text("You find each message under “Ready to send” on Home, in Notifications and on the client’s page.").vayadFont(.subheadline).foregroundStyle(Look.muted)
         }
         if start.failed.isEmpty {
             Button(action: close) { Text("Done").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary)

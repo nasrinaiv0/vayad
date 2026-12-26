@@ -95,12 +95,12 @@ private struct InvoiceCard: View {
     private var client: Text { idea.client.isEmpty ? Text("No client yet") : Text(verbatim: idea.client) }
 
     private func line(_ item: InvoiceIdea.Item) -> some View {
-        Beside(alignment: .firstTextBaseline) {
+        BalanceRow {
             VStack(alignment: .leading, spacing: 2) {
                 if !item.description.isEmpty { Text(verbatim: item.description).vayadFont(.body, .medium).foregroundStyle(Look.ink) }
                 Text(verbatim: idea.sum(of: item, usual: draft.currency)).vayadFont(.footnote).foregroundStyle(Look.muted)
             }
-        } trailing: { total }
+        } balance: { total }
         .accessibilityElement(children: .combine)
     }
 

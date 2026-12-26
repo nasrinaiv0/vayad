@@ -40,7 +40,7 @@ struct NotesPage: View {
             }
             .listRowBackground(Look.surface)
             Section {
-                FieldRow("Terms and policies", text: $draft.fields.policies, prompt: "Such as when payment is due", lines: 4...12)
+                FieldRow("Terms and policies", text: $draft.fields.policies, prompt: "When payment is due and how changes are agreed", lines: 4...12)
                 Button { choosesTerms = true } label: { VayadRow("Choose ready-made terms", icon: .fileAdd, opens: true) }.buttonStyle(.plain)
             }
             .listRowBackground(Look.surface)
@@ -156,6 +156,7 @@ struct SenderPage: View {
             .listRowBackground(Look.surface)
         }
         .onAppear { logo = draft.fields.look.logo_png.flatMap { DraftImage.logo($0) }.flatMap { InvoiceLogo($0) } }
+        .selectsNumbers()
         .editorPage("Sender and references")
     }
 

@@ -90,8 +90,6 @@ private struct LineFields: View {
             NumberRow("Quantity", value: $line.quantity)
             FieldRow("Unit", text: $line.unit, prompt: "hr, pc, day")
             NumberRow("Unit price (\(currency))", value: $line.unitPrice)
-        } footer: {
-            if line.hasLongNumber { Text("Number too long. Replace the … with a shorter number.").foregroundStyle(Look.late) }
         }
         .listRowBackground(Look.surface)
         Section {

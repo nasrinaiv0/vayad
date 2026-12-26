@@ -15,12 +15,16 @@ struct OwedCard: View {
                     VayadMark().frame(width: 20, height: 20)
                     Text("Owed to you").font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 }
-                Spacer(minLength: 6)
+                Spacer(minLength: 2)
                 content
-                Spacer(minLength: 6)
+                Spacer(minLength: 2)
                 if let snapshot, snapshot.premium {
-                    Text("Updated \(snapshot.savedAt.formatted(.dateTime.month(.abbreviated).day().hour().minute()))")
-                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                    // The small widget has no room for the time. The day stays, so old figures never look new.
+                    ViewThatFits(in: .horizontal) {
+                        Text("Updated \(snapshot.savedAt.formatted(.dateTime.month(.abbreviated).day().hour().minute()))")
+                        Text("Updated \(snapshot.savedAt.formatted(.dateTime.month(.abbreviated).day()))")
+                    }
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.9)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

@@ -33,6 +33,7 @@ struct InvoicesView: View {
         .listStyle(.insetGrouped)
         #endif
         .scrollContentBackground(.hidden)
+        .readingWidth(720)
         .background(Look.canvas)
         .navigationTitle("Invoices")
         .safeAreaInset(edge: .bottom) { if account.premium { UndoMove(book: book) } }

@@ -24,17 +24,26 @@ struct StartCard: View {
     let title: LocalizedStringKey
     let text: LocalizedStringKey
     let start: () -> Void
+    /// Less room than this breaks the title into single words.
+    @ScaledMetric(relativeTo: .title2) private var leastName: CGFloat = 150
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Beside {
-                Text(title).vayadFont(.title2).accessibilityAddTraits(.isHeader)
-            } trailing: { FoxChase().frame(width: 124, height: 76) }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Look.gap) {
+                    name.frame(minWidth: leastName, idealWidth: leastName, maxWidth: .infinity, alignment: .leading)
+                    fox
+                }
+                VStack(alignment: .leading, spacing: 10) { fox; name }
+            }
             Text(text).vayadFont(.body).foregroundStyle(Look.muted)
             Button(action: start) { Label("New invoice", icon: .plus, size: 18) }.buttonStyle(.vayadPrimary).padding(.top, 4)
         }
         .card(padding: 20)
     }
+
+    private var name: some View { Text(title).vayadFont(.title2).accessibilityAddTraits(.isHeader) }
+    private var fox: some View { FoxChase().frame(width: 124, height: 76) }
 }
 
 /// Late and nearly due payments, from the same list as the bell. Nothing to do shows nothing.

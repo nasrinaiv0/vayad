@@ -28,6 +28,8 @@ struct PlanClients: View {
             Text("Choose who gets reminders. You see every invoice before anything starts.").vayadFont(.subheadline).foregroundStyle(Look.muted)
             Toggle("All my clients", isOn: $all).vayadFont(.body, .medium).frame(minHeight: Look.control)
             if !all { clients }
+        }
+        .formFoot {
             Button(action: save) { Text(button).frame(maxWidth: .infinity) }
                 .buttonStyle(.vayadPrimary).disabled(!all && chosen.isEmpty)
         }
@@ -65,7 +67,7 @@ struct PlanClients: View {
         }
     }
 
-    private var search: some View { ListSearch(label: "Find a client", prompt: "Search clients", text: $words) }
+    private var search: some View { SearchBox("Search clients", words: $words) }
 
     private var count: some View {
         Beside {
@@ -81,7 +83,7 @@ struct PlanClients: View {
             HStack(spacing: Look.gap) {
                 ClientAvatar(name: client.name)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: client.name).vayadFont(.body, .medium).foregroundStyle(Look.ink)
+                    Text(verbatim: client.name).vayadFont(.body, .medium).foregroundStyle(Look.ink).lineLimit(3)
                     if !client.email.isEmpty { Text(verbatim: client.email).vayadFont(.footnote).foregroundStyle(Look.muted) }
                 }
                 Spacer(minLength: 0)

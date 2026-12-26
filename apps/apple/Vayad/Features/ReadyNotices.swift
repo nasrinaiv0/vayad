@@ -26,8 +26,7 @@ struct ReadyNotices: View {
     }
 
     private func row(_ plan: MessagePlan, _ step: MessagePlan.Step) -> some View {
-        ReadyLine(plan: plan, step: step, opens: plan.way(step, in: step.channel, from: desk.sender).opens,
-                  isBusy: desk.isBusy) { wish in
+        ReadyLine(plan: plan, step: step, way: plan.way(step, in: step.channel, from: desk.sender), isBusy: desk.isBusy) { wish in
             switch wish {
             case .edit: shown = Shown(id: plan.id, edits: true)
             case .otherApp: shown = Shown(id: plan.id, edits: false)
@@ -49,30 +48,54 @@ struct ReadyNotices: View {
     }
 }
 
-/// Who gets it, what it is about, and the button that opens the app.
+/// Who gets it, what it is about, and the button that opens the app. On a phone the button has its own line, so the
+/// name keeps the room.
 private struct ReadyLine: View {
     enum Wish { case edit, otherApp, send, sent, skip }
     let plan: MessagePlan
     let step: MessagePlan.Step
-    /// False when the app isn't on this device or the client has no address for it. The reminder itself says why.
-    let opens: Bool
+    /// Doesn't open when the app isn't on this device or the client has no address for it. The reminder itself says why.
+    let way: SendWay
     let isBusy: Bool
     let act: (Wish) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Beside {
-            let row = VayadRow(verbatim: plan.name, detail: detail, icon: step.channel.icon)
-            if let client = plan.client {
-                NavigationLink { ClientProfileView(id: client.id, name: client.name) } label: { row }.buttonStyle(.plain)
-            } else { row }
-        } trailing: {
-            HStack(spacing: 0) {
-                Button(opens ? "Send" : "Choose another app") { act(opens ? .send : .otherApp) }
-                    .buttonStyle(.vayadQuiet).disabled(isBusy)
-                    .accessibilityLabel(opens ? Text("Send to \(plan.name) in \(step.channel.label)") : Text("Choose another app for \(plan.name)"))
-                more
+        ViewThatFits(in: .horizontal) {
+            if !typeSize.isAccessibilitySize {
+                HStack(spacing: Look.gap) {
+                    person.frame(minWidth: 280, idealWidth: 280, maxWidth: .infinity)
+                    button.fixedSize()
+                    more
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 0) {
+                    person
+                    more
+                }
+                // Under the words, not under the icon.
+                button.padding(.leading, typeSize.isAccessibilitySize ? 0 : 52).padding(.bottom, 4)
             }
         }
+    }
+
+    @ViewBuilder private var person: some View {
+        let row = VayadRow(verbatim: plan.name, detail: detail, icon: step.channel.icon)
+        if let client = plan.client {
+            NavigationLink { ClientProfileView(id: client.id, name: client.name) } label: { row }.buttonStyle(.plain)
+        } else { row }
+    }
+
+    private var button: some View {
+        Button { act(way.opens ? .send : .otherApp) } label: { Text(verbatim: words) }
+            .buttonStyle(.vayadQuiet).disabled(isBusy)
+            .accessibilityLabel(Text(verbatim: "\(words), \(plan.name)"))
+    }
+
+    /// People know what a tap does before they tap.
+    private var words: String {
+        way.opens ? step.channel.button(paste: way.pastes) : String(localized: "Choose another app")
     }
 
     private var more: some View {

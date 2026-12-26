@@ -115,7 +115,7 @@ private struct SignInEmail: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            SettingsField("Email address", text: $email, prompt: "you@example.com", kind: .email).submitLabel(.send).onSubmit(send).card()
+            SettingsField("Email address", text: $email, prompt: "you@example.com", kind: .email).submitLabel(.send).onSubmit(send)
             Button(action: send) { Text(account.busy ? "Sending…" : "Email me a sign-in code").frame(maxWidth: .infinity) }
                 .buttonStyle(.vayadPrimary).disabled(!EmailAddress.isLikely(address))
         }

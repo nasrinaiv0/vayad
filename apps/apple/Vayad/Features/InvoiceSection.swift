@@ -36,8 +36,13 @@ struct InvoiceSection: View {
             ForEach(InvoiceChoice.allCases) { Text(verbatim: $0.label).tag($0) }
         }
         return Group {
-            // Five words don't fit beside each other at the largest sizes.
-            if typeSize.isAccessibilitySize { picker.pickerStyle(.menu) } else { picker.pickerStyle(.segmented) }
+            // Five words don't fit beside each other at the largest sizes, or in a third of an iPad.
+            if typeSize.isAccessibilitySize { picker.pickerStyle(.menu) } else {
+                ViewThatFits(in: .horizontal) {
+                    picker.pickerStyle(.segmented).frame(minWidth: 290)
+                    picker.pickerStyle(.menu)
+                }
+            }
         }
         .padding(.vertical, 4)
     }
@@ -138,7 +143,7 @@ struct InvoiceRow: View {
     var body: some View {
         BalanceRow {
             VStack(alignment: .leading, spacing: 2) {
-                (line.client.isEmpty ? Text("No client") : Text(verbatim: line.client)).vayadFont(.body, .medium).foregroundStyle(Look.ink)
+                (line.client.isEmpty ? Text("No client") : Text(verbatim: line.client)).vayadFont(.body, .medium).foregroundStyle(Look.ink).lineLimit(2)
                 Text("\(number) · \(line.when())").vayadFont(.footnote).foregroundStyle(Look.muted)
             }
         } balance: {

@@ -140,7 +140,7 @@ private struct AskDetail: View {
             NamedField(name: name, problem: isWrong ? Text(problem) : nil) {
                 switch missing {
                 case .phone: PhoneEntry(name: name, region: region, number: $typed, chooseCountry: chooseCountry)
-                case .email: TextField(name, text: $typed).textContentType(.emailAddress).typesAddress(.email)
+                case .email: TextField(name, text: $typed, prompt: Text(verbatim: "client@example.com").foregroundStyle(Look.muted)).textContentType(.emailAddress).typesAddress(.email)
                 case .messenger, .instagram, .telegram:
                     TextField(name, text: $typed, prompt: Text("Username or profile link").foregroundStyle(Look.muted)).typesAddress(.plain)
                 }
@@ -148,8 +148,9 @@ private struct AskDetail: View {
             if !client.isEmpty {
                 Text("Vayad keeps it for \(client), so you’re asked only once.").vayadFont(.footnote).foregroundStyle(Look.muted)
             }
-            Button(action: next) { Text("Continue").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary)
         }
+        .selectsNumbers()
+        .formFoot { Button(action: next) { Text("Continue").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary) }
         .onSubmit(next)
         .onChange(of: typed) { isWrong = false }
         .onChange(of: region) { isWrong = false }

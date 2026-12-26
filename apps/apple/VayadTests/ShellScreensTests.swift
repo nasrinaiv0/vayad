@@ -99,8 +99,8 @@ import XCTest
         return account
     }
 
-    private func picture(_ name: String, title: String? = nil, dark: Bool = false, _ view: some View) async throws {
-        let window = try show(view)
+    private func picture(_ name: String, title: String? = nil, dark: Bool = false, on screen: SmallScreen? = nil, _ view: some View) async throws {
+        let window = try show(view, on: screen)
         if dark { window.overrideUserInterfaceStyle = .dark }
         defer { close(window) }
         try await Task.sleep(for: .seconds(1.5))
@@ -117,7 +117,7 @@ import XCTest
 
         var body: some View {
             NavigationStack {
-                MainPage("Home") { OwedSection(state: .failed("Vayad couldn’t check. Check your connection."), retry: {}) }
+                MainPage("Home") { ErrorState(message: "Vayad couldn’t check. Check your connection.") {} }
                     .toolbar {
                         MainHeader(welcome: welcome, today: account.notices.today, news: account.notices.news,
                                    face: AccountFace(welcome: welcome, logo: logo, isSynced: account.premium),
@@ -163,6 +163,7 @@ import XCTest
         try await picture("search-found", search("river"))
         try await picture("search-found-dark", dark: true, search("river"))
         try await picture("search-none", search("zebra"))
+        try await picture("search-side", on: .landscape, search("river"))
         try await picture("search-large", search("river").environment(\.dynamicTypeSize, .accessibility2))
     }
 
@@ -179,6 +180,7 @@ import XCTest
         await draft.follow(premium: true, service: paid.service)
         func chat() -> some View { ChatSheet { _ in }.environment(paid).environment(draft) }
         try await picture("chat-start", chat())
+        try await picture("chat-start-side", on: .landscape, chat())
 
         chats.send("What should a small website cost?", with: draft.chatReach)
         XCTAssertTrue(chats.asksAboutAI(draft.chatReach), "Nothing is sent before the person allows it")
@@ -202,6 +204,7 @@ import XCTest
         try await settled(chats)
         try await picture("chat-designs", chat())
         try await picture("chat-designs-dark", dark: true, chat())
+        try await picture("chat-designs-huge", on: .narrow, chat().environment(\.dynamicTypeSize, .accessibility5))
         try await picture("chat-history", NavigationStack { ChatList(chats: chats, ask: { _ in }) {} })
     }
 
@@ -218,7 +221,7 @@ import XCTest
         // One window for all three: an app that is closing can still take the request that is meant for the next one.
         let window = try show(app(account))
         /// Only the page itself marks things as seen, so this also says that the app went there.
-        func isOpen() -> Bool { !notices.late.isEmpty && notices.reminders.count == 1 && notices.replies.count == 1 && notices.news == 0 }
+        func isOpen() -> Bool { !notices.late.isEmpty && notices.messages.ready.count == 1 && notices.replies.count == 1 && notices.news == 0 }
         try await Task.sleep(for: .seconds(1.5))
         // A busy machine can need longer than the pause.
         for _ in 0..<100 where !isOpen() { try await Task.sleep(for: .milliseconds(200)) }

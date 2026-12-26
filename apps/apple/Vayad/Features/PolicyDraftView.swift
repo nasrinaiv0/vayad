@@ -79,7 +79,7 @@ private struct PolicyPage: View {
                         ErrorState(message: String(localized: "This copy can’t be opened. Write to support@nasrinai.com and we will send you one."))
                     }
                 }
-                .padding(16).frame(maxWidth: 760).frame(maxWidth: .infinity)
+                .padding(16).frame(maxWidth: 580).frame(maxWidth: .infinity)
             }
         }
         .background(Look.canvas)

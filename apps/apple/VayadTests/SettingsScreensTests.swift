@@ -61,8 +61,8 @@ import XCTest
         return account
     }
 
-    private func picture(_ name: String, dark: Bool = false, _ view: some View) async throws {
-        let window = try show(view)
+    private func picture(_ name: String, dark: Bool = false, on screen: SmallScreen? = nil, _ view: some View) async throws {
+        let window = try show(view, on: screen)
         if dark { window.overrideUserInterfaceStyle = .dark }
         defer { close(window) }
         try await Task.sleep(for: .seconds(1.2))
@@ -88,6 +88,7 @@ import XCTest
         let paid = try await account(paid: true)
         defer { paid.logout() }
         try await picture("appearance", shown(AppearanceSettings(), paid))
+        try await picture("appearance-small", on: .narrow, shown(AppearanceSettings(), paid).dynamicTypeSize(.xxxLarge))
         try await picture("appearance-dark", dark: true, shown(AppearanceSettings(), paid))
         try await picture("defaults", shown(InvoiceDefaultsSettings(), paid))
         try await picture("automation", shown(AutomationSettings(), paid))
@@ -128,6 +129,7 @@ import XCTest
         defer { free.logout() }
         try await picture("setup", SetupView {}.environment(free).environment(draft))
         try await picture("setup-large", SetupView {}.environment(free).environment(draft).environment(\.dynamicTypeSize, .accessibility2))
+        try await picture("setup-side", on: .landscape, SetupView {}.environment(free).environment(draft))
     }
 
     func testSigningIn() async throws {

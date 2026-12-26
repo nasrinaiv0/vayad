@@ -16,11 +16,11 @@ SCREENS = {
         "phone-bell-seen-dark", "phone-bell", "phone-notices-clear", "phone-notices"),
     "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview": ("phone-review", "phone-filled"),
     "InvoiceScreensTests/testTheListOfInvoices": (
-        "invoice-list-dark", "invoice-list-large", "invoice-list-free-new", "invoice-list-free-dark", "invoice-list-free", "invoice-list"),
+        "invoice-list-dark", "invoice-list-large", "invoice-list-small", "invoice-list-free-new", "invoice-list-free-dark", "invoice-list-free", "invoice-list"),
     "InvoiceScreensTests/testTheEditorAndItsPages": (
         "invoice-editor-new", "invoice-editor-dark", "invoice-editor", "invoice-line", "invoice-client", "invoice-sender",
         "invoice-number-used-dark", "invoice-number", "invoice-title-dark", "invoice-title", "invoice-large-text"),
-    "InvoiceScreensTests/testTheReview": ("invoice-review-dark", "invoice-review-free", "invoice-review"),
+    "InvoiceScreensTests/testTheReview": ("invoice-review-dark", "invoice-review-free", "invoice-review-small", "invoice-review"),
     "InvoiceScreensTests/testSendingTheInvoice": (
         "invoice-send-dark", "invoice-send-large", "invoice-send-message-dark", "invoice-send-message", "invoice-send-ask", "invoice-send-phone-dark",
         "invoice-send-pdf", "invoice-send-reminders", "invoice-send"),
@@ -28,14 +28,18 @@ SCREENS = {
         "invoice-payments-dark", "invoice-payments-free", "invoice-payments", "invoice-payment-new", "invoice-payment-edit"),
     "InvoiceScreensTests/testTheTemplates": (
         "invoice-templates-dark", "invoice-templates-locked", "invoice-templates-all", "invoice-templates", "invoice-design",
-        "invoice-customise-text", "invoice-customise"),
+        "invoice-customise-text", "invoice-customise-side", "invoice-customise"),
     "WorkScreensTests/testHomeScreens": (
         "work-home-dark", "work-home-large", "work-home-new", "work-home-free-dark", "work-home", "work-owed"),
+    "WorkScreensTests/testLongContentOnASmallPhone": ("work-long-home-large", "work-long-home", "work-long-notices", "work-long-owed-large"),
+    "WorkScreensTests/testSheetsOnASmallPhone": (
+        "work-small-start-side", "work-small-start", "work-small-step", "work-small-client", "work-small-payment-side", "work-small-codes",
+        "work-small-zones", "work-small-message"),
     "WorkScreensTests/testClientScreens": (
         "work-clients-dark", "work-clients-new", "work-clients", "work-client-dark", "work-client-large", "work-client-settings",
         "work-client-design", "work-client", "work-payment-dark"),
     "WorkScreensTests/testAutomationScreens": (
-        "work-automation-dark", "work-automation-large", "work-automation-wide", "work-automation-free", "work-automation",
+        "work-automation-dark", "work-automation-large", "work-automation-small", "work-automation-wide", "work-automation-free", "work-automation",
         "work-plan-clients-dark", "work-plan-clients", "work-plan-step", "work-plan-flows-dark", "work-plan-review", "work-plan-test-dark",
         "work-reminders-start-dark", "work-reminders-start-large", "work-reminders-start"),
     "WorkScreensTests/testMessageScreens": (
@@ -50,7 +54,7 @@ SCREENS = {
         "settings-business-dark", "settings-business-large", "settings-business", "settings-wording", "settings-terms-dark", "settings-terms",
         "settings-consent", "settings-country"),
     "SettingsScreensTests/testSetupOfABusinessAndOfOnePerson": ("settings-setup-business-dark", "settings-setup-business"),
-    "SettingsScreensTests/testSetupOnThisDevice": ("settings-setup-large", "settings-setup"),
+    "SettingsScreensTests/testSetupOnThisDevice": ("settings-setup-large", "settings-setup-side", "settings-setup"),
     "SettingsScreensTests/testSigningIn": (
         "settings-front-dark", "settings-front", "settings-signin-dark", "settings-signin-large", "settings-signin", "settings-code"),
     "SettingsScreensTests/testTheLockAndTheWidgets": (
@@ -61,15 +65,16 @@ SCREENS = {
     "SettingsScreensTests/testAskingForDeletion": ("settings-deletion-dark", "settings-deletion-large", "settings-deletion"),
     "SettingsScreensTests/testABusinessOnThisDeviceOnly": ("settings-business-free",),
     "SettingsScreensTests/testThePagesOfSettings": (
-        "settings-appearance-dark", "settings-appearance", "settings-defaults", "settings-automation", "settings-region", "settings-lock", "settings-devices",
+        "settings-appearance-dark", "settings-appearance-small", "settings-appearance", "settings-defaults",
+        "settings-automation", "settings-region", "settings-lock", "settings-devices",
         "settings-privacy", "settings-data", "settings-support-dark", "settings-support", "settings-plans-dark", "settings-plans-large", "settings-plans"),
     "ShellScreensTests/testTheHeader": (
         "shell-header-night-dark", "shell-header-scrolled", "shell-header-large", "shell-header-free", "shell-header"),
     "ShellScreensTests/testTheSearch": (
-        "shell-search-found-dark", "shell-search-found", "shell-search-none", "shell-search-large", "shell-search"),
+        "shell-search-found-dark", "shell-search-found", "shell-search-none", "shell-search-large", "shell-search-side", "shell-search"),
     "ShellScreensTests/testAries": (
-        "shell-chat-start", "shell-chat-asks-large", "shell-chat-asks", "shell-chat-answer-dark", "shell-chat-answer-large", "shell-chat-answer",
-        "shell-chat-terms", "shell-chat-looks", "shell-chat-designs-dark", "shell-chat-designs", "shell-chat-history"),
+        "shell-chat-start-side", "shell-chat-start", "shell-chat-asks-large", "shell-chat-asks", "shell-chat-answer-dark", "shell-chat-answer-large", "shell-chat-answer",
+        "shell-chat-terms", "shell-chat-looks", "shell-chat-designs-dark", "shell-chat-designs-huge", "shell-chat-designs", "shell-chat-history"),
     "ShellScreensTests/testTheNotifications": (
         "shell-notices-dark", "shell-notices-large", "shell-notices-settings", "shell-notices-off", "shell-notices-failed", "shell-notices"),
     "ShellScreensTests/testTheTabs": ("shell-tabs-dark", "shell-tabs-free", "shell-tabs"),

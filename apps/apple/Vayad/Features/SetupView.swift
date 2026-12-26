@@ -36,7 +36,7 @@ private struct DeviceSetup: View {
             case .sender:
                 SetupHeading("Who’s invoicing?", lead: "Your name or business name tops every invoice.")
                 SettingsGroup {
-                    SettingsField("Your name", text: $name, prompt: "NasrinAI Software Development")
+                    SettingsField("Your name", text: $name, prompt: "Dirk")
                         .onChange(of: name) { name = name.cut(to: BusinessProfile.Field.name.longest) }
                 }
             case .invoice:
