@@ -60,6 +60,7 @@ SCREENS = {
         "settings-privacy", "settings-data", "settings-support-dark", "settings-support", "settings-plans-dark", "settings-plans-large", "settings-plans"),
     "ShellScreensTests/testTheHeader": (
         "shell-header-night-dark", "shell-header-scrolled", "shell-header-large", "shell-header-free", "shell-header"),
+    "ShellScreensTests/testTheTabs": ("shell-tabs-dark", "shell-tabs-free", "shell-tabs"),
     "IntroScreensTests/testEverySceneHasItsPictureAndWords": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }
 

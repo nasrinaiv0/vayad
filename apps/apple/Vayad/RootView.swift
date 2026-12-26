@@ -1,34 +1,43 @@
 import SwiftUI
 
+/// The five places of Vayad, in the order of the web and Android app.
 enum AppTab: String, CaseIterable, Identifiable {
     case home, invoices, templates, automation, clients
     var id: Self { self }
-    var title: String { rawValue.capitalized }
-    /// How far a page scrolls before its own title is gone. Two of them have Apple's large title, which goes at once.
-    var titleLeavesAfter: CGFloat { self == .invoices || self == .templates ? 4 : 40 }
-    /// Native SF Symbols mirroring the web dock: house, two cards, stack, workflow, people.
-    var symbol: String {
+
+    var title: LocalizedStringKey {
         switch self {
-        case .home: "house.fill"
-        case .invoices: "doc.on.doc.fill"
-        case .templates: "square.stack.fill"
-        case .automation: "point.3.connected.trianglepath.dotted"
-        case .clients: "person.2.fill"
+        case .home: "Home"
+        case .invoices: "Invoices"
+        case .templates: "Templates"
+        case .automation: "Automation"
+        case .clients: "Clients"
         }
     }
+
+    var icon: VayadIcon.Name {
+        switch self {
+        case .home: .home
+        case .invoices: .invoices
+        case .templates: .templates
+        case .automation: .automation
+        case .clients: .clients
+        }
+    }
+
+    /// How far a page scrolls before its own title is gone. Two of them have Apple's large title, which goes at once.
+    var titleLeavesAfter: CGFloat { self == .invoices || self == .templates ? 4 : 40 }
 }
 
 /// Five native tabs on every device: bottom tab bar on iPhone, floating tabs on iPad,
 /// window tabs on Mac. No sidebar, matching the approved five-destination contract.
 struct RootView: View {
     @State private var tab: AppTab = .home
-    @State private var selections: [AppTab: Int] = [:]
     @State private var welcome = Welcome()
     /// The pages whose title has moved into the bar.
     @State private var scrolled = Set<AppTab>()
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.scenePhase) private var phase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// One sheet at a time. Changing it closes the open one and shows the next.
     private enum Sheet: String, Identifiable {
         case setup, chat, settings, account, editor, notices
@@ -59,10 +68,13 @@ struct RootView: View {
                             }
                         }
                 }
-                .tabItem { tabLabel(for: item) }
+                .tint(Look.tint)
+                .tabItem { Label(item.title, systemSized: item.icon) }
                 .tag(item)
             }
         }
+        // The chosen tab has the colour of a link. Plain yellow could not be read on the light bar.
+        .tint(Look.link)
         .onAppear {
             let routed = go()
             if !account.setupOffered {
@@ -90,33 +102,6 @@ struct RootView: View {
             Button("Replace", role: .destructive) { draft.fill(idea); sheet = .editor }
         } message: { _ in Text("You have an open draft. Replacing it can't be undone.") }
         .sensoryFeedback(.selection, trigger: tab)
-        .onChange(of: tab) { _, selected in
-            if !reduceMotion { selections[selected, default: 0] += 1 }
-        }
-    }
-
-    // Keep native tab art and selection behavior. Only the newly selected symbol receives a pulse.
-    @ViewBuilder private func tabLabel(for item: AppTab) -> some View {
-        let label = Label(item.title, systemImage: item.symbol)
-        let event = selections[item, default: 0]
-        switch item {
-        case .invoices:
-            label.symbolEffect(.bounce.byLayer, value: event)
-        case .automation:
-            label.symbolEffect(.variableColor.iterative, options: .nonRepeating, value: event)
-        case .templates:
-            #if compiler(>=6.0)
-            if #available(iOS 18.0, macOS 15.0, *) {
-                label.symbolEffect(.wiggle.byLayer, value: event)
-            } else {
-                label.symbolEffect(.bounce.down.byLayer, value: event)
-            }
-            #else
-            label.symbolEffect(.bounce.down.byLayer, value: event)
-            #endif
-        case .home, .clients:
-            label.symbolEffect(.bounce.wholeSymbol, value: event)
-        }
     }
 
     @ViewBuilder private func screen(for sheet: Sheet) -> some View {

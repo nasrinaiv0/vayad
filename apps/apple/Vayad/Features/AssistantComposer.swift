@@ -25,10 +25,10 @@ struct MessageBar<Accessory: View>: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 4) {
             accessory()
-            // The system's hint colour is too faint on a grey bar.
-            TextField(text: $text, prompt: Text(prompt).foregroundStyle(Color.primary.opacity(0.65)), axis: .vertical) { Text("Message") }
+            // The system's hint colour is too faint on the bar.
+            TextField(text: $text, prompt: Text(prompt).foregroundStyle(Look.muted), axis: .vertical) { Text("Message") }
                 .textFieldStyle(.plain)
-                .tint(Color.primary)
+                .vayadFont(.body).foregroundStyle(Look.ink).tint(Look.ink)
                 .lineLimit(1...6)
                 .padding(.vertical, 12).padding(.leading, 12)
                 .accessibilityLabel("Message")
@@ -47,11 +47,10 @@ struct MessageBar<Accessory: View>: View {
             sent += 1
             onSend(message)
         } label: {
-            Image(systemName: "paperplane.fill").font(.body.weight(.medium))
+            VayadIcon(.plane, size: 20)
                 .padding(7)
-                .frame(minWidth: 34, minHeight: 34)
                 .background(inactive ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(Look.accent), in: Circle())
-                .foregroundStyle(inactive ? Color.secondary : Color.black)
+                .foregroundStyle(inactive ? Look.muted : Look.onAccent)
                 .scaleEffect(inactive && !reduceMotion ? 0.94 : 1)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: inactive)
                 .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
@@ -71,13 +70,13 @@ struct AssistantComposer: View {
     @State private var text = ""
 
     var body: some View {
-        MessageBar(text: $text, prompt: "Ask AI or create an invoice…", onSend: onSend) {
+        MessageBar(text: $text, prompt: "Ask Aries…", onSend: onSend) {
             Menu {
-                Button("New invoice", systemImage: "doc.badge.plus", action: onNewInvoice)
-                Button("Browse templates", systemImage: "square.stack", action: onTemplates)
+                Button(action: onNewInvoice) { Label("New invoice", systemSized: .invoice) }
+                Button(action: onTemplates) { Label("Browse templates", systemSized: .grid) }
             } label: {
-                Image(systemName: "plus").font(.title3.weight(.medium))
-                    .foregroundStyle(Color.primary)
+                VayadIcon(.add)
+                    .foregroundStyle(Look.ink)
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .menuStyle(.button).buttonStyle(.plain)

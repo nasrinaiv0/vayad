@@ -98,5 +98,21 @@ import XCTest
         try await picture("header-large", Page(account: paid, welcome: day).environment(\.dynamicTypeSize, .accessibility3))
         try await picture("header-scrolled", Page(account: paid, welcome: day, isSmall: true))
     }
+
+    /// The whole app after signing in.
+    private func app(_ account: NativeAccount) throws -> some View {
+        RootView().environment(account).environment(try XCTUnwrap(account.draft)).environment(DeviceAppLock()).vayadLook()
+    }
+
+    func testTheTabs() async throws {
+        XCTAssertEqual(AppTab.allCases.map(\.icon), [.home, .invoices, .templates, .automation, .clients])
+        let paid = try await account(paid: true)
+        defer { paid.logout() }
+        try await picture("tabs", app(paid))
+        try await picture("tabs-dark", dark: true, app(paid))
+        let free = try await account(paid: false)
+        defer { free.logout() }
+        try await picture("tabs-free", app(free))
+    }
 }
 #endif
