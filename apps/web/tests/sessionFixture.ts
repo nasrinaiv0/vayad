@@ -1,10 +1,13 @@
 import {expect, type Page} from '@playwright/test';
+import {emptyAccount} from './helpers';
 
 export const identity=(n:number)=>('00000000-0000-4000-8000-'+String(n).padStart(12,'0'));
 export async function prepare(page:Page, paid=false, name='River Lane') {
   let number=1;
   const requests:string[]=[];
   await page.addInitScript(()=>localStorage.setItem('vayad.preferences', JSON.stringify({intro:false})));
+  // Nothing is saved yet. invoiceBook.ts keeps some invoices.
+  await emptyAccount(page);
   await page.context().route('https://vayad-fixture.supabase.co/**',async r=>{
     const path=new URL(r.request().url()).pathname;
     const id=identity(number);
@@ -32,12 +35,6 @@ export async function prepare(page:Page, paid=false, name='River Lane') {
     return r.fulfill({json:{starts_at:'2026-11-21T00:00:00Z',as_of:'2026-12-21T00:00:00Z',
       personal_client_count:0,currencies:[]}});
   });
-  await page.context().route('**/api/v1/personal/receivables/alerts*',r=>r.fulfill({json:{alerts:[],more:0}}));
-  await page.context().route('**/api/v1/personal/receivables?*',r=>r.fulfill({json:{money:[],clients:[]}}));
-  await page.context().route('**/api/v1/personal/messages?*',r=>r.fulfill({json:[]}));
-  // An account without saved invoices. invoiceBook.ts keeps some.
-  await page.context().route('**/api/v1/personal/invoices?*',r=>r.fulfill({json:{invoices:[],next:null}}));
-  await page.context().route('**/api/v1/personal/invoices/next-number',r=>r.fulfill({json:{number:'INV-0001'}}));
   // An invoice is saved before it goes out. This account takes every save and keeps nothing.
   await page.context().route('**/api/v1/personal/drafts/*',async r=>{
     if(r.request().method()!=='POST') return r.fulfill({status:404,json:{detail:'Unavailable'}});

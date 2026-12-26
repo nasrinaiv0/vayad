@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {AxeBuilder} from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
-import {completeEmailSignIn, noHorizontalOverflow, slides} from './helpers';
+import {completeEmailSignIn, emptyAccount, noHorizontalOverflow, slides} from './helpers';
 
 const uid = '11111111-1111-4111-8111-111111111111';
 const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: uid, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
@@ -29,6 +29,7 @@ async function studio(page: Page, {premium = true, backgrounds = true, source = 
     sent.backgrounds.push(route.request().postDataJSON() as Record<string, unknown>);
     return route.fulfill({json: {image}});
   });
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', route => {
     const request = route.request(), path = new URL(request.url()).pathname;
     if (path === '/auth/v1/verify' || path === '/auth/v1/token') return route.fulfill({json: {

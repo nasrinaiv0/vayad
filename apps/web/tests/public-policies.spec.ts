@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {settled} from './helpers';
+import {emptyAccount, settled} from './helpers';
 import AxeBuilder from '@axe-core/playwright';
 import {updatedOn} from '../src/components/ui/readingText';
 
@@ -77,6 +77,7 @@ for (const retry of [false, true]) test('deletion link verifies only an existing
   await page.addInitScript(()=>{
     localStorage.setItem('vayad.accountSlots.v1',JSON.stringify({salt:'fixture',ids:['a'.repeat(64)]}));
   });
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**',route=>{
     const req=route.request(), path=new URL(req.url()).pathname;
     if(path==='/auth/v1/otp') {

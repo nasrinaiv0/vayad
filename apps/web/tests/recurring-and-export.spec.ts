@@ -1,4 +1,4 @@
-import {completeEmailSignIn} from './helpers';
+import {completeEmailSignIn, emptyAccount} from './helpers';
 import {readFile} from 'node:fs/promises';
 import {expect, test} from '@playwright/test';
 
@@ -41,6 +41,7 @@ test('private schedules can be created, paused and cancelled, and personal recor
       records: section === 'business_profile' ? [{...profile, section}] : record ? [{section, record}] : []}});
   });
 
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', async route => {
     const request = route.request();
     const path = new URL(request.url());

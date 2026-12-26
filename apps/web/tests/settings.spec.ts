@@ -1,4 +1,4 @@
-import {completeEmailSignIn, reviewPage} from './helpers';
+import {completeEmailSignIn, emptyAccount, reviewPage} from './helpers';
 import {test, expect} from '@playwright/test';
 import documents from '../../../contracts/policies/documents.json' with {type: 'json'};
 import {updatedOn} from '../src/components/ui/readingText';
@@ -64,6 +64,7 @@ test('account deletion queues a review, with cancellation and no automatic delet
   const requestRow = {id: 'example-request', kind: 'account_deletion', status: 'received', created_at: '2026-12-07T00:00:00Z', due_on: '2099-01-06', on_hold: false};
   let opened = false;
   let available = true;
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -170,6 +171,7 @@ test('business settings save only changed fields and keep viewer settings read-o
     timezone: 'Asia/Manila', workspace_members: [{role: 'owner'}]};
   const viewer = {...owner, id: 'ijklmnop', name: 'Viewer workspace', workspace_members: [{role: 'viewer'}]};
   const patches: unknown[] = [];
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', async route => {
     const request = route.request();
     const url = new URL(request.url());

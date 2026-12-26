@@ -1,6 +1,6 @@
 import {test, expect, type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import {completeEmailSignIn} from './helpers';
+import {completeEmailSignIn, emptyAccount} from './helpers';
 
 const owner='11111111-1111-4111-8111-111111111111';
 const workspace='22222222-2222-4222-8222-222222222222';
@@ -13,6 +13,7 @@ async function setup(page:Page,role:'owner'|'viewer',extended=false,duplicates=f
     const r=await route.fetch();
     await route.fulfill({response:r,json:{...await r.json(),group_collection_sandbox_configured:true}});
   });
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', route=>{
     const {pathname}=new URL(route.request().url());
     if (pathname==='/auth/v1/otp') return route.fulfill({json:{}});

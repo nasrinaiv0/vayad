@@ -1,6 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import type {components} from '../src/schema';
-import {completeEmailSignIn, fromReviewMenu, reviewPage} from './helpers';
+import {completeEmailSignIn, emptyAccount, fromReviewMenu, reviewPage} from './helpers';
 
 const owner = '11111111-1111-4111-8111-111111111111';
 const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: owner, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
@@ -20,6 +20,7 @@ async function openReview(page: Page, layout: 'catalog' | 'custom' | 'standard' 
         catalog_template: layout === 'catalog' ? {id: 'VAY-090', orientation: 'landscape'} : null}},
     }));
   }, {owner, layout, design});
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/v1/otp') return route.fulfill({json: {}});

@@ -286,11 +286,12 @@ for (const change of ['reset','logout','navigate','current'] as const) {
     await page.route('**/api/v1/personal/drafts/*',async r=>{ await changed; await r.fallback(); });
     await Promise.all([page.waitForRequest('**/api/v1/personal/drafts/*'), print.click()]);
     await expect(print).toBeHidden();
+    // Leaving the page stops the save at once, so its end is awaited from before the change.
+    const isSave=(request:{url():string})=>request.url().includes('/api/v1/personal/drafts/');
+    const over=Promise.race([page.waitForEvent('requestfinished',isSave), page.waitForEvent('requestfailed',isSave)]);
     if (change==='reset') await page.evaluate(id=>localStorage.setItem('vayad.record-version.'+id,crypto.randomUUID()),identity(1));
     if (change==='logout') await page.context().clearCookies();
     if (change==='navigate') await page.evaluate(()=>{location.hash='#clients';});
-    const isSave=(request:{url():string})=>request.url().includes('/api/v1/personal/drafts/');
-    const over=Promise.race([page.waitForEvent('requestfinished',isSave), page.waitForEvent('requestfailed',isSave)]);
     answer();
     await over;
     const printed=async()=>{ await page.clock.runFor(150); return await page.evaluate(()=>Reflect.get(window,'printed')); };
