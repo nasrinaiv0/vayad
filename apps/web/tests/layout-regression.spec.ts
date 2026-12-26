@@ -150,10 +150,13 @@ test('a request for more contrast strengthens the lines and quiet text of both t
   await expect.poll(() => token('--hairline-strong')).toBe('rgba(255, 255, 255, .65)');
 });
 
+/** A phone's scale leaves 43.99998 for 44, which is not a smaller target. */
+const pixels = (value: number) => Math.round(value * 100) / 100;
+
 test('fingers get 44px on the period choice and the button that clears a search', async ({browser}) => {
   const page = await browser.newPage({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
   await page.goto('/#home');
-  const height = (target: ReturnType<typeof page.locator>) => target.evaluate(el => el.getBoundingClientRect().height);
+  const height = (target: ReturnType<typeof page.locator>) => target.evaluate(el => el.getBoundingClientRect().height).then(pixels);
   expect(await height(page.locator('.period select').first())).toBeGreaterThanOrEqual(44);
   await page.goto('/#invoices');
   const search = page.getByRole('searchbox', {name: 'Search invoices'});
@@ -181,6 +184,8 @@ test('sideways, Back and the five tabs stay on screen while the message bar wait
   const back = page.getByRole('button', {name: 'Back to Invoices'});
   const tabs = page.getByRole('navigation', {name: 'Primary'}).getByRole('button');
   const composer = page.locator('.composer');
+  // The page grows when the editor has loaded, so a scroll to its end has to wait for that.
+  await expect(page.getByRole('button', {name: /^Review/})).toBeVisible();
   await expect(composer).not.toBeInViewport();
   for (const top of [0, 200, 9999]) {
     await page.evaluate(y => window.scrollTo(0, y), top);

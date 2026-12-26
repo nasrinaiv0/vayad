@@ -6,7 +6,7 @@ The web app serves the approved draft-only build. Consult the current [Codex rel
 
 | Gate | Evidence | Owner |
 |---|---|---|
-| Exact-head CI green (`verify`, `draft-isolation` incl. DB isolation + race) | GitHub Actions run for the release SHA | Engineering |
+| Exact-head CI green (`verify`, `browser (1)` to `browser (4)`, `draft-isolation` incl. DB isolation + race) | GitHub Actions run for the release SHA | Engineering |
 | Known findings resolved. No second reviewer needed | Exact release PR record for each affected domain | Engineering |
 | Apple `apple-verify` green on Codemagic | Codemagic build log | ★ Owner starts the run |
 | Visual approval of new automation UI and native app | Screenshots in PR | ★ Owner |

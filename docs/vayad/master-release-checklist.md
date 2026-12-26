@@ -148,7 +148,7 @@ spells out the frontend acceptance needed across both active lanes. The
   classic protection and protected environment settings require authenticated
   inspection. Proposed main controls are up-to-date branch, a pull request
   with no required approvals (single developer), conversation resolution,
-  no force pushes, restricted bypass, and required `verify`,
+  no force pushes, restricted bypass, and required `verify`, `browser (1)` to `browser (4)`,
   `draft-isolation`, `source`, and `original-assets` check contexts.
   Make the branding workflow run for all release PR updates before requiring
   its contexts. Require manual production approval by the owner,

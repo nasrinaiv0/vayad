@@ -5,6 +5,10 @@
       {"context":"source","app_id":15368},
       {"context":"original-assets","app_id":15368},
       {"context":"verify","app_id":15368},
+      {"context":"browser (1)","app_id":15368},
+      {"context":"browser (2)","app_id":15368},
+      {"context":"browser (3)","app_id":15368},
+      {"context":"browser (4)","app_id":15368},
       {"context":"draft-isolation","app_id":15368}
     ]
   },
