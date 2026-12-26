@@ -15,7 +15,7 @@ export function paperFor(invoice: DemoInvoice, seller: string): PaperProps {
     currency: invoice.currency, issueDate: invoice.issue_date, dueDate: invoice.due_date,
     lines: invoice.lines.map(l => ({description: l.description, detail: `${l.quantity}${l.unit ? ' ' + l.unit : ''} × ${formatDecimal(invoice.currency, l.unit_price)}`, amount: l.amount})),
     subtotal: invoice.subtotal, discount: null, tax: invoice.tax_total,
-    total: minorToDecimal(invoice.currency, invoice.total_minor), draft: invoice.lifecycle === 'draft',
+    total: minorToDecimal(invoice.currency, invoice.total_minor),
   };
 }
 

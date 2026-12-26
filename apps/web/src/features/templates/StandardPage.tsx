@@ -8,7 +8,7 @@ const plain = (text: string | null): string | null => /-?\d[\d,]*(?:\.\d+)?$/.ex
 export function StandardPage({content}: {content: PremiumContent}) {
   const {seller, sample = false} = content;
   return <InvoicePaper number={content.number} status={sample ? 'Preview' : ''} seller={seller.name} logo={sample ? null : seller.logo} client={content.client}
-    currency={content.currency} issueDate={null} dueDate={null} draft={!sample} subtotal={plain(content.subtotal)} discount={plain(content.discount)}
+    currency={content.currency} issueDate={null} dueDate={null} subtotal={plain(content.subtotal)} discount={plain(content.discount)}
     beforeTax={plain(content.beforeTax ?? null)} tax={plain(content.tax)} total={plain(content.total)}
     lines={content.lines.map(line => ({description: line.description, detail: line.detail, amount: plain(line.amount) ?? ''}))}/>;
 }

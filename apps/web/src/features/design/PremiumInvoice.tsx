@@ -1,11 +1,12 @@
 import type {Party, SnapshotFields} from '../../lib/snapshotFields';
-import {useId, type CSSProperties, type ReactNode} from 'react';
+import {Fragment, useId, type CSSProperties, type ReactNode} from 'react';
 import '@fontsource-variable/cinzel';
 import '@fontsource-variable/playfair-display';
 import './premium.css';
 import {Artwork} from './Artwork';
 import {fieldPath} from './artwork';
 import {backdropStrength, headingInk, ruleInk} from './brand';
+import {documentTitle, titleLines} from './documentTitle';
 import {useLogoMark} from './logoMark';
 import {Payment} from './Payment';
 import {methodsText, type PaymentMethod} from './scan';
@@ -22,7 +23,7 @@ export interface PremiumSeller {
 export interface PremiumContent {
   seller: PremiumSeller; client: string; number: string; issueDate: string | null; dueDate: string | null; terms: string;
   currency: string; lines: readonly PremiumLine[]; subtotal: string | null; discount: string | null; tax: string | null;
-  beforeTax?: string | null; total: string | null; notes: string; draft: boolean; fields?: SnapshotFields | null;
+  beforeTax?: string | null; total: string | null; notes: string; fields?: SnapshotFields | null;
   /** A page without an invoice in it: the QR code's place is shown empty. */
   sample?: boolean;
 }
@@ -36,7 +37,6 @@ export const DISPLAY: Record<TemplateSpec['typography']['display'], string> = {
   playfair: "'Playfair Display Variable', Georgia, serif",
   nunito: "'Nunito Variable', ui-rounded, system-ui, sans-serif",
 };
-const NOTICE = 'Draft estimate, not a tax invoice, no payment obligation';
 /** Terms this short sit beside the dates. Longer ones are printed with the notes. */
 const SHORT_TERMS = 40;
 /** Payment details this short sit beside the QR code. Longer ones are printed above the notes. */
@@ -92,11 +92,11 @@ export function PremiumInvoice({design, content, label, background = null}: {des
   const payment = methods.length && written === methodsText(methods) ? '' : written;
   const beside = !methods.length && payment.split('\n').length <= SHORT_PAYMENT.lines && payment.length <= SHORT_PAYMENT.characters;
   const shortTerms = content.terms.length <= SHORT_TERMS;
-  const kind = content.draft ? 'Estimate' : 'Invoice';
+  const title = documentTitle(content.fields), printed = titleLines(title);
   const customer = content.fields?.customer;
 
   return <article className={['pi', `pi-table-${design.table}`, `pi-totals-${design.totals}`, `pi-footer-${design.footer}`].join(' ')} style={style}
-    aria-label={label ?? `${kind} ${content.number} from ${s.name || 'your business'}`}>
+    aria-label={label ?? `${[title, content.number].filter(Boolean).join(' ')} from ${s.name || 'your business'}`}>
     {picture && <img className="pi-background" src={picture} alt="" style={strength < 1 ? {opacity: strength} : undefined}/>}
     <Artwork design={design} mark={mark} id={id} plain={picture !== null}/>
     {/* Printed straight on the page: a logo saved on white takes the colour of the paper. */}
@@ -106,7 +106,10 @@ export function PremiumInvoice({design, content, label, background = null}: {des
       <header className="pi-head">
         {/* Without a logo the name is the mark, so it prints larger (owner direction). */}
         <div className={'pi-brand' + (s.logo ? '' : ' pi-wordmark')}><strong>{s.name || 'Your business'}</strong>{(s.tagline || s.category) && <small>{s.tagline || s.category}</small>}</div>
-        <div className="pi-title"><h2>{kind}</h2>{content.number && <p className="pi-number">{content.number}</p>}{content.draft && <p>Draft, not a tax invoice</p>}</div>
+        <div className="pi-title">
+          <h2 style={{fontSize: printed.size.toFixed(2) + 'cqi'}}>{printed.lines.map((line, i) => <Fragment key={i}>{i > 0 && ' '}<span>{line}</span></Fragment>)}</h2>
+          {content.number && <p className="pi-number">{content.number}</p>}
+        </div>
       </header>
 
       <section className="pi-facts">
@@ -114,8 +117,8 @@ export function PremiumInvoice({design, content, label, background = null}: {des
           <Contact party={{address: s.address, email: s.email, phone: s.phone, website: s.website, tax_id: s.taxId}}/></div>
         <div className="pi-to"><h3>Bill to</h3><strong>{customer?.name || content.client || 'Client name'}</strong><Contact party={customer}/></div>
         <div className="pi-when"><h3>Details</h3><dl>
-          <Field label={content.draft ? 'Estimate date' : 'Issue date'}>{content.issueDate ?? '—'}</Field>
-          <Field label={content.draft ? 'Proposed due date' : 'Due date'}>{content.dueDate ?? '—'}</Field>
+          <Field label="Invoice date">{content.issueDate ?? '—'}</Field>
+          <Field label="Due date">{content.dueDate ?? '—'}</Field>
           {content.terms && shortTerms && <Field label="Terms">{content.terms}</Field>}
           {content.fields?.reference && <Field label="Reference">{content.fields.reference}</Field>}
         </dl></div>
@@ -131,11 +134,11 @@ export function PremiumInvoice({design, content, label, background = null}: {des
       <section className="pi-sum">
         <Payment methods={methods} text={beside ? payment : ''} payment={payment} website={s.website} sample={content.sample === true} pictured={picture !== null}/>
         <dl className="pi-totals">
-          {content.subtotal && <Field label={content.beforeTax != null ? 'Quoted subtotal' : 'Subtotal'}>{content.subtotal}</Field>}
+          {content.subtotal && <Field label="Subtotal">{content.subtotal}</Field>}
           {content.discount && <Field label="Discount">{content.discount}</Field>}
           {content.beforeTax != null && <Field label="Subtotal before tax">{content.beforeTax}</Field>}
           {content.tax && <Field label={content.beforeTax != null ? 'Tax (included where marked)' : 'Tax'}>{content.tax}</Field>}
-          <div className="pi-grand"><dt>{content.draft ? 'Estimate total' : 'Total due'}</dt><dd style={fitted(content.total ?? '', 3, 39)}>{content.total ?? '—'}</dd></div>
+          <div className="pi-grand"><dt>Total due</dt><dd style={fitted(content.total ?? '', 3, 39)}>{content.total ?? '—'}</dd></div>
         </dl>
       </section>
 
@@ -145,8 +148,7 @@ export function PremiumInvoice({design, content, label, background = null}: {des
           {Object.entries(content.fields?.custom_fields ?? {}).map(([name, value]) => <p key={name}>{name}: {value}</p>)}
           {content.notes && <p>{content.notes}</p>}
           {content.fields?.policies && <p>{content.fields.policies}</p>}
-          {content.terms && <p>{shortTerms ? termsNote(content.terms) : content.terms}</p>}
-          {content.draft && <p className="pi-draft">{NOTICE}</p>}</div>
+          {content.terms && <p>{shortTerms ? termsNote(content.terms) : content.terms}</p>}</div>
       </section>
     </div>
 

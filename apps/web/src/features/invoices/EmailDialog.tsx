@@ -107,6 +107,6 @@ export function EmailDialog({draft, fields, number, assertDocument, onClose, onS
             : key === 'sender' ? <><span>{preview.envelope.sender}</span>{choices.length > 1 && from?.id ? null : <> <span className="email-address">{preview.envelope.address}</span></>}</> : preview.envelope[key]}</dd></div>)}
       </dl>}
     {!problem && <ClientView pages={preview.status === 'ready' ? preview.envelope.pages : NO_PAGES}/>}
-    <p className="fine-print">Your client sees this in the email and gets the same pages as a PDF. It says this is a draft estimate, not a tax invoice.</p>
+    <p className="fine-print">Your client sees this in the email and gets the same pages as a PDF.</p>
   </Dialog>;
 }

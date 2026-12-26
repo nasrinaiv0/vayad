@@ -22,7 +22,7 @@ function Thumb({choice, content}: {choice: ClientDesign; content: PremiumContent
   const background = useBackgroundUrl(choice.background ?? '');
   return <span className={'design-frame' + (choice.design ? '' : ' is-standard')} aria-hidden="true">{choice.design
     ? <PremiumInvoice design={choice.design} content={content} background={background}/>
-    : <InvoicePaper number="" status="Preview" seller={content.seller.name} client={content.client} currency="" issueDate={null} dueDate={null} draft={false}
+    : <InvoicePaper number="" status="Preview" seller={content.seller.name} client={content.client} currency="" issueDate={null} dueDate={null}
         subtotal={null} discount={null} tax={null} total={null} lines={[{description: 'Your items', detail: '', amount: ''}]}/>}</span>;
 }
 
