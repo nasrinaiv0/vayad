@@ -1,6 +1,6 @@
 import {BrandMark} from '../../components/ui/BrandMark';
 import {navigate} from '../../lib/router';
-import {PolicyLinks} from '../settings/Policies';
+import {PolicyLinks} from '../settings/PolicyLinks';
 import './welcome.css';
 
 const flight = 'M32 230 C8 149 55 86 93 104 C134 123 92 163 70 122 C38 61 151 13 274 26 C406 40 469 32 488 156 C505 275 449 373 367 386 C227 411 75 393 32 230Z';

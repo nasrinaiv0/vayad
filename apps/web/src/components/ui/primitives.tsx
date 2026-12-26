@@ -1,5 +1,6 @@
 import {useId, type KeyboardEvent, type CSSProperties, type ReactNode} from 'react';
 import {Search, X} from 'lucide-react';
+import {Fox} from './Fox';
 import {Glide} from './Glide';
 import {Icon, type IconType} from './ActionIcons';
 import {avatarHue, initials} from '../../lib/format';
@@ -54,7 +55,7 @@ export function EmptyState({art = 'curious', title, children, action, tips, smal
   const size = small ? 84 : 120;
   const Title = `h${level}` as const;
   return <div className={'empty' + (small ? ' empty-small' : '')} role={live ? 'status' : undefined}>
-    <span className="empty-art" aria-hidden="true"><img src={art === 'curious' ? '/fox/working.webp' : '/fox/welcome.webp'} alt="" width={size} height={size} decoding="async"/></span>
+    <span className="empty-art" aria-hidden="true"><Fox pose={art === 'curious' ? 'working' : 'welcome'} size={size}/></span>
     <Title>{title}</Title>
     {children && <p>{children}</p>}
     {action}

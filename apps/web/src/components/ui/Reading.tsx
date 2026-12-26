@@ -1,6 +1,7 @@
 import {Fragment} from 'react';
 import {BrandMark} from './BrandMark';
 import {labelled, updatedOn} from './readingText';
+import '../../styles/reading.css';
 import documents from '../../../../../contracts/policies/documents.json';
 
 export {documents};

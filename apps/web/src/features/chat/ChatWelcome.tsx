@@ -1,4 +1,5 @@
 import {FileText, MessageCircle, Palette, ScrollText, BellRing} from 'lucide-react';
+import {Fox} from '../../components/ui/Fox';
 import {Icon, type IconType} from '../../components/ui/primitives';
 import {START} from './deviceAnswers';
 
@@ -16,7 +17,7 @@ export function ChatWelcome({design, ai, onDesign, onTerms, onAsk}: {
   const start = (label: string, icon: IconType, act: () => void) => <li key={label}>
     <button type="button" onClick={act}><Icon as={icon} size={20}/>{label}</button></li>;
   return <div className="chat-welcome">
-    <span className="chat-fox" aria-hidden="true"><img src="/fox/welcome.webp" alt="" width={112} height={112} decoding="async"/></span>
+    <span className="chat-fox" aria-hidden="true"><Fox pose="welcome" size={112}/></span>
     <h2>{design ? 'Describe your invoice' : 'What are you working on?'}</h2>
     {design ? <>
       <p>Tell me the colors, mood or pattern. I’ll draw three templates you can change by chatting.</p>

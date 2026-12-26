@@ -1,9 +1,10 @@
-"""Verify byte-exact original Vayad packages and materialize approved web assets.
+"""Verify byte-exact original Vayad packages and write the web root's favicon.
 
 The root files were uploaded through GitHub's iPhone browser UI. The mascot
 archive is split for the browser upload limit. Join only the two pinned parts,
-in order, after individually verifying size and SHA-256. Never publish ZIPs,
-source scripts, proof screenshots or native resource trees to the web root.
+in order, after individually verifying size and SHA-256. Nothing from the
+archives goes to the web root: the app draws its own small pictures of Aries
+(public/fox), and 2 MB of unused files would ship inside the Android app.
 """
 import hashlib
 import io
@@ -99,7 +100,7 @@ def runtime_assets(entries):
 
 def build(root=ROOT):
     entries = read_packages(root)
-    selected = runtime_assets(entries)
+    checked = runtime_assets(entries)
     public = root / "public"
     # Validate every destination before performing any writes.
     if public.is_symlink():
@@ -108,16 +109,11 @@ def build(root=ROOT):
     logo = public / "logo"
     if logo.is_symlink() or (logo / "favicon.ico").is_symlink():
         raise ValueError("Unsafe favicon source")
-    selected["favicon.ico"] = (logo / "favicon.ico").read_bytes()
-    for name in selected:
-        dest = public / name
-        if dest.is_symlink() or any(p.is_symlink() for p in dest.parents if p != root.parent):
-            raise ValueError(f"Unsafe runtime destination: {name}")
-    for name, data in selected.items():
-        dest = public / name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(data)
-    print(f"Verified {len(entries)} original files; materialized {len(selected)} runtime assets")
+    favicon = public / "favicon.ico"
+    if favicon.is_symlink() or any(p.is_symlink() for p in favicon.parents if p != root.parent):
+        raise ValueError("Unsafe runtime destination: favicon.ico")
+    favicon.write_bytes((logo / "favicon.ico").read_bytes())
+    print(f"Verified {len(entries)} original files and {len(checked)} mascot files; wrote favicon.ico")
     print("Icon and reconstructed mascot SHA-256: exact matches")
 
 if __name__ == "__main__":

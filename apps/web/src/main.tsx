@@ -5,6 +5,7 @@ import {lazy, Suspense, StrictMode, useEffect, useLayoutEffect, useRef, useState
 import type {User} from '@supabase/supabase-js';
 import {createRoot} from 'react-dom/client';
 import '@fontsource-variable/nunito';
+import './styles/currency.css';
 import '@fontsource-variable/geist-mono';
 import './styles/tokens.css';
 import './styles/base.css';

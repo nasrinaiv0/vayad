@@ -6,6 +6,8 @@ import type {Plugin} from 'vite';
 import documents from '../contracts/policies/documents.json' with {type:'json'};
 
 const font=readFileSync(createRequire(import.meta.url).resolve('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2'));
+/** The same rules as in the app, so a policy looks alike in both places. */
+const styles=readFileSync(new URL('../apps/web/src/styles/reading.css',import.meta.url));
 const pages = [
   ['terms','terms-of-service','Terms'],
   ['privacy','privacy-policy','Privacy'],
@@ -118,6 +120,11 @@ export function publicPages():Plugin {
           res.end(req.method==='HEAD'?undefined:font);
           return;
         }
+        if (path==='/reading.css') {
+          res.setHeader('Content-Type','text/css; charset=utf-8');
+          res.end(req.method==='HEAD'?undefined:styles);
+          return;
+        }
         const page=path && html.get(path);
         if(!page || (req.method!=='GET' && req.method!=='HEAD'))return next();
         res.setHeader('Content-Type','text/html; charset=utf-8');
@@ -126,6 +133,7 @@ export function publicPages():Plugin {
     },
     generateBundle() {
       this.emitFile({type:'asset',fileName:'reader-nunito.woff2',source:font});
+      this.emitFile({type:'asset',fileName:'reading.css',source:styles});
       for(const [path,source] of html)this.emitFile({type:'asset',fileName:path.slice(1)+'/index.html',source});
     },
   };

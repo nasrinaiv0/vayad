@@ -79,11 +79,29 @@
       ]
     },
     {
-      "source": "/(branding|mascots|brands|logo)/(.*)",
+      "source": "/(fox|logo)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(reader-nunito.woff2|favicon.ico|vayad-dispatch.svg)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(film/.*|reading.css|public-pages.css|theme.js)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
         }
       ]
     },

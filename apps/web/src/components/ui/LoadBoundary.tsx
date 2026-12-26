@@ -10,6 +10,8 @@ type Props = {
   kind: 'view' | 'dialog';
   /** Clears the opener's state so a failed dialog can be dismissed. Dialog boundaries only. */
   onClose?: () => void;
+  /** Another way to get there, in place of reloading. Dialog boundaries only. */
+  instead?: ReactNode;
   children: ReactNode;
 };
 type State = {failed: boolean};
@@ -50,7 +52,7 @@ export class LoadBoundary extends Component<Props, State> {
       return <Dialog open size="sm" title={title} description={body} onClose={this.close}>
         <div className="button-row stretch">
           <button type="button" className="button secondary" data-autofocus onClick={this.close}>Close</button>
-          {reload}
+          {this.props.instead ?? reload}
         </div>
       </Dialog>;
     }

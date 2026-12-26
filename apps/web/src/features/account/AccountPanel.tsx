@@ -1,6 +1,7 @@
 import type {User} from '@supabase/supabase-js';
 import {ChevronRight, CreditCard, LogOut, ShieldCheck, UserRound, UserPlus} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
+import {Fox} from '../../components/ui/Fox';
 import {Icon} from '../../components/ui/primitives';
 import type {Route} from '../../lib/router';
 import './account.css';
@@ -21,7 +22,7 @@ export function AccountPanel({user,paid,busy,message,open,logout,close}:Props) {
           <strong dir="auto">{name}</strong>
           {user.email && <span dir="auto">{user.email}</span>}
         </div>
-        <img src="/fox/working.webp" alt="" width="100" height="100"/>
+        <Fox pose="working" size={100}/>
       </section>
       <div className="account-tools">
         <button type="button" disabled={busy} onClick={()=>open({view:'settings',section:'profile'})}><Icon as={UserRound}/>Profile</button>

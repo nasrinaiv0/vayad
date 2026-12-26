@@ -22,9 +22,11 @@
 .fox-trace { display:none; }
 @media (prefers-reduced-motion:no-preference) {
   :root:not([data-motion=reduce]) .fox-footfall {
-    display:block; width:100%; height:100%; background:url('/fox/walk.webp') 0 0 / 400% 200% no-repeat;
+    display:block; width:100%; height:100%; background:url('/fox/walk-960.webp') 0 0 / 400% 200% no-repeat;
     animation:walk-poses .74s steps(1,end) infinite;
   }
+  /* Setup draws the fox large, so it takes the sheet with every pixel. */
+  :root:not([data-motion=reduce]) [data-moment=setup] .fox-footfall { background-image:url('/fox/walk.webp'); }
   :root:not([data-motion=reduce]) .fox-walk {
     display:block; animation:chase-route var(--lap) linear infinite;
   }

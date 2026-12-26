@@ -35,8 +35,7 @@ class OriginalAssets(unittest.TestCase):
             branding.build(root)
             actual = {str(p.relative_to(root / "public")): p.read_bytes()
                       for p in (root / "public").rglob("*") if p.is_file()}
-            self.assertEqual(actual, {**selected, "logo/favicon.ico": favicon, "favicon.ico": favicon})
-            self.assertFalse(any(".zip" in p or p.endswith((".py", ".html")) for p in actual))
+            self.assertEqual(actual, {"logo/favicon.ico": favicon, "favicon.ico": favicon})
 
     def test_native_icon_sources_require_original_store_dimensions(self):
         entries = branding.read_packages()

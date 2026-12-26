@@ -3,7 +3,7 @@ import {CircleAlert, Mail} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
 import {useSound} from '../../lib/sound';
 import {android} from '../../utils/android';
-import {PolicyLinks} from '../settings/Policies';
+import {PolicyLinks} from '../settings/PolicyLinks';
 import {EmailCode} from './EmailCode';
 import {sendEmailCode, signInWithProvider, verifyEmailCode, type EmailAuthFailure, type EmailAuthResult, type OAuthProvider} from './privateWorkspace';
 import {AppleMark, GoogleMark} from './ProviderMarks';
