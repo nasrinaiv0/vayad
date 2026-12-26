@@ -28,8 +28,9 @@ import XCTest
 
     /// A hidden window still listens. Its app would take a request that is meant for the next one.
     func close(_ window: UIWindow) {
-        window.isHidden = true
+        window.rootViewController?.dismiss(animated: false)
         window.rootViewController = nil
+        window.isHidden = true
     }
 }
 #endif
