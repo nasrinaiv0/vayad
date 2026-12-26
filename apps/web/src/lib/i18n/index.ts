@@ -8,20 +8,23 @@ import {format, parse, type Part, type Values} from './message';
  */
 export type Words = Readonly<Record<string, string>>;
 
+/** What happens to a text that has no translation. In the released app: nothing, it stays English. */
+export interface Without {report?: (text: string) => void; write?: (english: readonly Part[]) => readonly Part[]}
+
 let current: Language = LANGUAGES[0] ?? {code: 'en', name: 'English', english: 'English'};
 let locales: string[] = ['en'];
 let words: Words = {};
-let report: ((text: string) => void) | null = null;
+let without: Without = {};
 const read = new Map<string, readonly Part[]>();
 
 export const language = (): Language => current;
 
-/** Called once, before the app starts. `missing` hears about each text that has no translation yet. */
-export function speak(next: Language, itsWords: Words, missing: ((text: string) => void) | null = null): void {
+/** Called once, before the app starts. */
+export function speak(next: Language, itsWords: Words, unknown: Without = {}): void {
   current = next;
   locales = [next.code, ...BORROWED[next.code] ?? [], 'en'];
   words = itsWords;
-  report = missing;
+  without = unknown;
   read.clear();
 }
 
@@ -30,10 +33,14 @@ function parts(text: string, context: string | undefined): readonly Part[] {
   const known = read.get(key);
   if (known) return known;
   const translated = words[key];
-  if (translated === undefined && current.code !== 'en') report?.(key);
   let found: readonly Part[];
-  // A broken translation never takes a screen down. The checker refuses such a file before it gets here.
-  try { found = parse(translated || text); } catch { found = parse(text); }
+  if (translated === undefined && current.code !== 'en') {
+    without.report?.(key);
+    found = without.write?.(parse(text)) ?? parse(text);
+  } else {
+    // A broken translation never takes a screen down. The checker refuses such a file before it gets here.
+    try { found = parse(translated || text); } catch { found = parse(text); }
+  }
   read.set(key, found);
   return found;
 }

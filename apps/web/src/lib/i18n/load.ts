@@ -1,4 +1,4 @@
-import {speak, type Words} from './index';
+import {speak, type Without, type Words} from './index';
 import {bestLanguage, LANGUAGES, type Language} from './languages';
 
 /* Which language, and where its words come from. Each language is a small file of its own. */
@@ -8,28 +8,38 @@ const files = import.meta.glob<Words>(['../../../../../contracts/languages/*.jso
 const codeOf = (path: string) => path.slice(path.lastIndexOf('/') + 1, -'.json'.length);
 const loaders = new Map(Object.entries(files).map(([path, load]) => [codeOf(path), load]));
 
+/**
+ * A switch for development. With "on" every language can be chosen, and gets made-up words where it has no translation:
+ * localStorage.setItem('vayad.test-words', 'on')
+ */
+const testing = import.meta.env.DEV && saved('vayad.test-words') === 'on';
+function saved(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
 /** Only languages with a finished file can be chosen. */
-export const OFFERED: readonly Language[] = LANGUAGES.filter(({code}) => code === 'en' || loaders.has(code));
+export const OFFERED: readonly Language[] = LANGUAGES.filter(({code}) => code === 'en' || loaders.has(code) || testing);
 export const offeredCodes: ReadonlySet<string> = new Set(OFFERED.map(({code}) => code));
 
 /** The person's own choice, or null while Vayad follows the device. */
 export function chosenLanguage(): string | null {
-  try {
-    const code = localStorage.getItem(KEY);
-    return code !== null && offeredCodes.has(code) ? code : null;
-  } catch { return null; }
+  const code = saved(KEY);
+  return code !== null && offeredCodes.has(code) ? code : null;
 }
 export const deviceLanguage = (): string => bestLanguage(navigator.languages, offeredCodes);
 
-/** While Vayad is being built, a text without a translation is named once in the console. */
-const missing = import.meta.env.DEV ? (text: string) => console.warn('No translation yet: ' + text) : null;
+/** While Vayad is being built, a text without a translation is named once in the console, or gets made-up words. */
+async function withoutWords(): Promise<Without> {
+  if (!import.meta.env.DEV) return {};
+  return testing ? {write: (await import('./testWords')).testWords} : {report: text => console.warn('No translation yet: ' + text)};
+}
 
 /** Runs before the app is read. Without a connection and without a copy of the words the app opens in English. */
 export async function loadLanguage(): Promise<void> {
   const code = chosenLanguage() ?? deviceLanguage();
-  const next = LANGUAGES.find(known => known.code === code), load = loaders.get(code);
-  if (!next || !load) return;
-  try { speak(next, await load(), missing); } catch { return; }
+  const next = OFFERED.find(offered => offered.code === code), load = loaders.get(code);
+  if (!next || next.code === 'en') return;
+  try { speak(next, await load?.() ?? {}, await withoutWords()); } catch { return; }
   document.documentElement.lang = next.code;
   document.documentElement.dir = next.dir ?? 'ltr';
 }

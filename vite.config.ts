@@ -37,7 +37,8 @@ export default defineConfig(({mode})=>{
       'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY':JSON.stringify(publicKey),
       'import.meta.env.VITE_REVISION':JSON.stringify(revision()),
     },
-    server:{host:'127.0.0.1',proxy:{'/api':{target:'http://127.0.0.1:8765',changeOrigin:true}}},
+    // start.ts asks for the app itself, so the server is told to have it ready before the first page.
+    server:{host:'127.0.0.1',warmup:{clientFiles:['./apps/web/src/main.tsx']},proxy:{'/api':{target:'http://127.0.0.1:8765',changeOrigin:true}}},
     build:{
       target:'es2022',
       // Keep the SDK and React cacheable when a release only changes screens.
