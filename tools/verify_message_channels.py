@@ -78,7 +78,9 @@ def prepare() -> tuple[str, date]:
 def a_week_passes() -> None:
     """Time is moved by editing this disposable database. The days are part of what was approved, so that moves along."""
     with connect(ADMIN) as db:
-        db.execute("update vayad_private.message_steps set send_on = send_on - 7 where plan_id = %s", (PLAN,))
+        # In two steps, because two reminders of a plan never share a day, not even while they are moved one by one.
+        for days in (-1007, 1000):
+            db.execute("update vayad_private.message_steps set send_on = send_on + %s where plan_id = %s", (days, PLAN))
         db.execute("update vayad_private.message_sends set claimed_at = claimed_at - interval '7 days', settled_at = settled_at - interval '7 days' where plan_id = %s", (PLAN,))
         db.execute("update vayad_private.message_approvals set digest = vayad_private.message_fingerprint(plan_id, wording) where plan_id = %s", (PLAN,))
 

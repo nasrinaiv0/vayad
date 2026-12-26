@@ -79,7 +79,8 @@ create table vayad_private.message_approvals (
 );
 create index message_approvals_owner on vayad_private.message_approvals (owner_id);
 create index message_approvals_client on vayad_private.message_approvals (client_id);
-create index message_approvals_retry on vayad_private.message_approvals (retry_at);
+create index message_approvals_taken on vayad_private.message_approvals (taken_at) where lease is not null;
+create index message_steps_planned on vayad_private.message_steps (send_on) where status = 'planned';
 
 -- One row for each message that was handed to a service, also after its plan is gone, because the limits count it.
 create table vayad_private.message_sends (
@@ -99,6 +100,7 @@ create table vayad_private.message_sends (
   constraint message_send_reason check ((status = 'refused') = (reason is not null))
 );
 create index message_sends_client on vayad_private.message_sends (client_id, claimed_at);
+create index message_sends_claimed on vayad_private.message_sends (claimed_at) where status = 'claimed';
 create index message_sends_reference on vayad_private.message_sends (owner_id, reference) where reference is not null;
 
 -- Services repeat their notices. A notice that was handled before does nothing.
@@ -542,8 +544,10 @@ language plpgsql security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
   a vayad_private.message_approvals;
+  today constant date := (clock_timestamp() at time zone 'UTC')::date;
   stale uuid;
   left_over uuid;
+  candidate uuid;
   turn smallint;
 begin
   -- A run that stopped halfway. A claimed message may have gone out, so it is never tried again.
@@ -555,11 +559,18 @@ begin
       for update skip locked loop
     perform vayad_private.settle_message_send(left_over, 'unknown', null, null);
   end loop;
-  select x.* into a from vayad_private.message_approvals x where x.lease is null and x.retry_at <= clock_timestamp()
-    and vayad_private.message_next(x, p_providers, p_wording) is not null
-    order by x.retry_at, x.plan_id limit 1 for update skip locked;
-  if not found then return; end if;
-  turn := vayad_private.message_next(a, p_providers, p_wording);
+  -- Only reminders whose day and hour have come where the client is are looked at closely. A finished plan costs nothing.
+  for candidate in select x.plan_id from vayad_private.message_steps s
+      join vayad_private.message_approvals x on x.plan_id = s.plan_id and s.position = any(x.positions) and x.lease is null and x.retry_at <= clock_timestamp()
+      join vayad_private.message_agreements g on g.client_id = x.client_id and g.channel = s.channel and g.state = 'agreed'
+      cross join lateral (select clock_timestamp() at time zone g.time_zone as here) l
+      where s.status = 'planned' and s.send_on between today - 2 and today + 1
+        and s.send_on between l.here::date - 1 and l.here::date and extract(hour from l.here) between 9 and 19
+      order by x.retry_at, x.plan_id loop
+    select x.* into a from vayad_private.message_approvals x where x.plan_id = candidate and x.lease is null for update skip locked;
+    if found then turn := vayad_private.message_next(a, p_providers, p_wording); end if;
+    exit when turn is not null;
+  end loop;
   if turn is null then return; end if;
   update vayad_private.message_approvals set lease = gen_random_uuid(), taken_at = clock_timestamp() where plan_id = a.plan_id returning * into a;
   return query select a.plan_id, a.lease, turn, w.account_id, a.owner_id, w.provider, w.credential

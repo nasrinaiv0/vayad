@@ -326,6 +326,34 @@ begin
   end loop;
 end $$;
 
+-- The job looks closely only at reminders whose hour has come, so finished plans and clients who are asleep never slow it down.
+do $$
+declare
+  what text;
+  looked bigint;
+begin
+  perform set_config('track_functions', 'all', true);
+  foreach what in array array['asleep', 'finished', 'next week', 'not approved', 'ready'] loop
+    begin
+      perform pg_temp.quiet();
+      perform pg_temp.save(1, 33, '80.00');
+      perform pg_temp.plan(1, 34, 33, 'telegram', 0, 1);
+      perform pg_temp.approve(1, 34, variadic case what when 'not approved' then '{2}'::int[] else '{1}' end);
+      case what
+        when 'asleep' then update vayad_private.message_agreements set time_zone = pg_temp.zone(3);
+        when 'finished' then update vayad_private.message_steps set status = 'sent', settled_at = now(); perform vayad_private.close_message_plan(pg_temp.thing(34));
+        when 'next week' then update vayad_private.message_steps set send_on = send_on + 7;
+        else null;
+      end case;
+      select coalesce(sum(calls), 0) into looked from pg_catalog.pg_stat_xact_user_functions where funcname = 'message_next';
+      perform vayad_private.take_message('{telegram}', 'v1');
+      select coalesce(sum(calls), 0) - looked into looked from pg_catalog.pg_stat_xact_user_functions where funcname = 'message_next';
+      perform pg_temp.must((looked > 0) = (what = 'ready'), 'The job looked closely ' || looked || ' times at a reminder that is ' || what);
+      raise exception using errcode = 'P0999';
+    exception when sqlstate 'P0999' then null; end;
+  end loop;
+end $$;
+
 -- A stop ends every way at once, and only the client's own yes starts again.
 do $$
 begin
