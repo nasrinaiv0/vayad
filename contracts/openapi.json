@@ -7279,6 +7279,105 @@
         "title": "RecurringRunExportRecord",
         "type": "object"
       },
+      "ReminderChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "business": {
+            "title": "Business",
+            "type": "string"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "LINE only: the client sends this once, so that Vayad knows the chat is theirs.",
+            "title": "Code"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opens the chat, right after the client said yes.",
+            "title": "Link"
+          },
+          "number": {
+            "description": "The client's own number with its middle hidden. Empty for Telegram and LINE.",
+            "title": "Number",
+            "type": "string"
+          },
+          "open": {
+            "description": "False while the business can't send here. Stopping always works.",
+            "title": "Open",
+            "type": "boolean"
+          },
+          "sender": {
+            "description": "The name a reminder comes from in the app or text message.",
+            "title": "Sender",
+            "type": "string"
+          },
+          "state": {
+            "description": "waiting: the client said yes and still has to open the chat, so nothing is sent yet.",
+            "enum": [
+              "asked",
+              "waiting",
+              "agreed",
+              "stopped"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "way": {
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "line",
+              "sms"
+            ],
+            "title": "Way",
+            "type": "string"
+          }
+        },
+        "required": [
+          "way",
+          "business",
+          "sender",
+          "address",
+          "number",
+          "state",
+          "open"
+        ],
+        "title": "ReminderChoice",
+        "type": "object"
+      },
+      "ReminderLink": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "ReminderLink",
+        "type": "object"
+      },
       "ReminderStep": {
         "additionalProperties": false,
         "properties": {
@@ -7303,6 +7402,28 @@
           "days"
         ],
         "title": "ReminderStep",
+        "type": "object"
+      },
+      "ReminderYes": {
+        "additionalProperties": false,
+        "properties": {
+          "time_zone": {
+            "description": "From the client's own device, so that nothing arrives at night.",
+            "pattern": "^[A-Za-z0-9_+/-]{1,64}$",
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "token": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "time_zone"
+        ],
+        "title": "ReminderYes",
         "type": "object"
       },
       "RemindersCard": {
@@ -13401,6 +13522,128 @@
           }
         },
         "summary": "Personal Summary"
+      }
+    },
+    "/api/v1/reminders/agree": {
+      "post": {
+        "operationId": "agreeToReminders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderYes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The link is not open"
+          },
+          "409": {
+            "description": "Reminders can't be switched on here"
+          },
+          "422": {
+            "description": "Invalid link or time zone"
+          },
+          "503": {
+            "description": "Reminders in apps are not available"
+          }
+        },
+        "summary": "Agree"
+      }
+    },
+    "/api/v1/reminders/lookup": {
+      "post": {
+        "description": "Only reads, so an app that opens the link for a preview changes nothing.",
+        "operationId": "readReminderChoice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The link is not open"
+          },
+          "409": {
+            "description": "Reminders can't be switched on here"
+          },
+          "422": {
+            "description": "Invalid link or time zone"
+          },
+          "503": {
+            "description": "Reminders in apps are not available"
+          }
+        },
+        "summary": "Read Choice"
+      }
+    },
+    "/api/v1/reminders/stop": {
+      "post": {
+        "description": "Stops every automatic reminder from this business, in every app and by email.",
+        "operationId": "stopReminders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The link is not open"
+          },
+          "409": {
+            "description": "Reminders can't be switched on here"
+          },
+          "422": {
+            "description": "Invalid link or time zone"
+          },
+          "503": {
+            "description": "Reminders in apps are not available"
+          }
+        },
+        "summary": "Stop"
       }
     },
     "/api/v1/settings/catalog": {

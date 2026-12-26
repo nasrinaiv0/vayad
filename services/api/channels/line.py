@@ -7,6 +7,7 @@ import json
 import re
 from hashlib import sha256
 from typing import Literal
+from urllib.parse import quote
 
 from pydantic import Field
 
@@ -16,7 +17,8 @@ from .wire import Account, Call, Notice, Refused, Sent, Wire, ask, deliver, fiel
 
 BASE = "https://api.line.me/v2/bot/"
 SIGNATURE_HEADER = "x-line-signature"
-CODE = re.compile(r"[A-HJ-NP-Z2-9]{8}")
+LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # nothing that looks like something else
+CODE = re.compile(f"[{LETTERS}]{{8}}")
 
 
 class LineAccess(StrictModel):
@@ -50,6 +52,11 @@ def send(wire: Wire, access: LineAccess, to: str, text: str, key: str) -> Sent:
     if reply.status in (401, 403):
         return Sent("reconnect")
     return Sent("refused", reason="other")
+
+
+def link(address: str) -> str:
+    """Opens the business in LINE, where the client can add it."""
+    return f"https://line.me/R/ti/p/{quote(address)}"
 
 
 def signed(headers: dict[str, str], access: LineAccess, body: bytes) -> bool:

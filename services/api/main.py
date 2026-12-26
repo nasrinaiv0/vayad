@@ -24,7 +24,9 @@ from .assistant import router as assistant_router
 from .assistant_report import router as assistant_report_router
 from .automation import RuleDefinition, example_rule, group_collection_rule
 from .channels import Way
-from .channels.accounts import message_ways
+from .channels.accounts import REPLIES_PATH, message_ways
+from .channels.webhooks import MAX_NOTICE_BYTES
+from .channels.webhooks import router as message_notices_router
 from .client_profiles import CLIENTS_PATH, MAX_CLIENT_REQUEST_BYTES
 from .client_profiles import router as client_profiles_router
 from .collection_api import router as collection_router
@@ -58,6 +60,7 @@ from .mail_connections import router as mail_connections_router
 from .mailboxes import mailboxes_configured
 from .mailboxes import router as mailboxes_router
 from .message_channels import router as message_channels_router
+from .message_choice import router as message_choice_router
 from .message_connections import router as message_connections_router
 from .message_plans import MAX_PLAN_REQUEST_BYTES
 from .message_plans import PATH as MESSAGE_PLANS_PATH
@@ -156,16 +159,18 @@ class BoundedRequests:
             await self.app(scope, receive, send)
             return
 
+        path = scope["path"]
+        notice = path.startswith(REPLIES_PATH)  # Twilio signs and sends a form
         content_types = Headers(scope=scope).getlist("content-type")
-        if len(content_types) != 1 or content_types[0].split(";")[0].strip().lower() != (
-            "application/json"
+        if len(content_types) != 1 or content_types[0].split(";")[0].strip().lower() not in (
+            ("application/json", "application/x-www-form-urlencoded") if notice else ("application/json",)
         ):
             await JSONResponse({"detail": "JSON required"}, 415)(scope, receive, send)
             return
-        path = scope["path"]
         limit = (MAX_EMAIL_REQUEST_BYTES if path in EMAIL_PATHS or path == FOLLOW_UPS_PATH else
                  MAX_CLIENT_REQUEST_BYTES if path.startswith(f"{CLIENTS_PATH}/") else
                  MAX_PLAN_REQUEST_BYTES if path == MESSAGE_PLANS_PATH else
+                 MAX_NOTICE_BYTES if notice else
                  MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
                  or DRAFT_PDF_PATH.fullmatch(path) else 16_384)
         # A full 100-line calculation can carry 200 Unicode characters per
@@ -209,6 +214,8 @@ app.include_router(personal_invoices_router)
 app.include_router(message_plans_router)
 app.include_router(message_connections_router)
 app.include_router(message_channels_router)
+app.include_router(message_choice_router)
+app.include_router(message_notices_router)
 app.include_router(collection_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(group_workflow_router, dependencies=[Depends(auth.require_subscription)])
 app.include_router(summary_router, dependencies=[Depends(auth.require_subscription)])

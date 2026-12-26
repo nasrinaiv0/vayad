@@ -1,10 +1,13 @@
 """A stand-in for the message tables. supabase/tests/message-channels.sql checks the real functions."""
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 from unittest.mock import Mock
 
 from services.api import channels
+from services.api.channels import records
 from services.api.tests.mailbox_fixtures import ENV
 from services.api.tests.test_client_profiles import CLIENT, Database
 
@@ -58,4 +61,41 @@ class Answers:
         return [values for told, values in self.db.calls if told == name]
 
 
-__all__ = ["ACCOUNT_IDS", "AT", "CLIENT", "MESSAGE_ENV", "PLAN", "Answers", "account", "agreement"]
+class Job:
+    """Answers the functions of the job's own role, one name at a time, and remembers what was asked."""
+
+    def __init__(self, monkeypatch: Any) -> None:
+        self.calls: list[tuple[str, tuple[Any, ...]]] = []
+        self.answers: dict[str, Any] = {}
+        self.open = 0
+        self.failure: Exception | None = None
+        monkeypatch.setattr(records, "psycopg", Mock(connect=self.connect))
+        monkeypatch.setattr(records, "verify_worker_login", Mock())
+        monkeypatch.setattr(records, "set_worker_role", Mock())
+
+    @contextmanager
+    def connect(self, *_: object, **options: object) -> Iterator[Job]:
+        assert options["sslmode"] == "verify-full"
+        if self.failure:
+            raise self.failure
+        self.open += 1
+        try:
+            yield self
+        finally:
+            self.open -= 1
+
+    def execute(self, sql: str, params: tuple[Any, ...] = ()) -> Any:
+        if "vayad_private." not in sql:
+            return None
+        assert sql.count("%s") == len(params)
+        name = sql.split("vayad_private.")[1].split("(")[0]
+        self.calls.append((name, params))
+        answer = self.answers[name]
+        row = answer(*params) if callable(answer) else answer
+        return Mock(fetchone=Mock(return_value=row))
+
+    def called(self, name: str) -> list[tuple[Any, ...]]:
+        return [params for told, params in self.calls if told == name]
+
+
+__all__ = ["ACCOUNT_IDS", "AT", "CLIENT", "MESSAGE_ENV", "PLAN", "Answers", "Job", "account", "agreement"]

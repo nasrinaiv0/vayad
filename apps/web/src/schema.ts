@@ -1249,6 +1249,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reminders/agree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Agree */
+        post: operations["agreeToReminders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Choice
+         * @description Only reads, so an app that opens the link for a preview changes nothing.
+         */
+        post: operations["readReminderChoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop
+         * @description Stops every automatic reminder from this business, in every app and by email.
+         */
+        post: operations["stopReminders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/catalog": {
         parameters: {
             query?: never;
@@ -4240,6 +4297,54 @@ export interface components {
             /** Timezone */
             timezone: string;
         };
+        /** ReminderChoice */
+        ReminderChoice: {
+            /** Address */
+            address: string;
+            /** Business */
+            business: string;
+            /**
+             * Code
+             * @description LINE only: the client sends this once, so that Vayad knows the chat is theirs.
+             */
+            code?: string | null;
+            /**
+             * Link
+             * @description Opens the chat, right after the client said yes.
+             */
+            link?: string | null;
+            /**
+             * Number
+             * @description The client's own number with its middle hidden. Empty for Telegram and LINE.
+             */
+            number: string;
+            /**
+             * Open
+             * @description False while the business can't send here. Stopping always works.
+             */
+            open: boolean;
+            /**
+             * Sender
+             * @description The name a reminder comes from in the app or text message.
+             */
+            sender: string;
+            /**
+             * State
+             * @description waiting: the client said yes and still has to open the chat, so nothing is sent yet.
+             * @enum {string}
+             */
+            state: "asked" | "waiting" | "agreed" | "stopped";
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "telegram" | "whatsapp" | "line" | "sms";
+        };
+        /** ReminderLink */
+        ReminderLink: {
+            /** Token */
+            token: string;
+        };
         /** ReminderStep */
         ReminderStep: {
             /** Days */
@@ -4249,6 +4354,16 @@ export interface components {
              * @enum {string}
              */
             when: "before" | "on" | "after";
+        };
+        /** ReminderYes */
+        ReminderYes: {
+            /**
+             * Time Zone
+             * @description From the client's own device, so that nothing arrives at night.
+             */
+            time_zone: string;
+            /** Token */
+            token: string;
         };
         /**
          * RemindersCard
@@ -9452,6 +9567,162 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiErrorDetail"];
                 };
+            };
+        };
+    };
+    agreeToReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderYes"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderChoice"];
+                };
+            };
+            /** @description The link is not open */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Reminders can't be switched on here */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid link or time zone */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Reminders in apps are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readReminderChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderLink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderChoice"];
+                };
+            };
+            /** @description The link is not open */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Reminders can't be switched on here */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid link or time zone */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Reminders in apps are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stopReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderLink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderChoice"];
+                };
+            };
+            /** @description The link is not open */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Reminders can't be switched on here */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid link or time zone */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Reminders in apps are not available */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
