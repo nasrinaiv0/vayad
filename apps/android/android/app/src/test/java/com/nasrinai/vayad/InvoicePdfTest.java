@@ -1,6 +1,7 @@
 package com.nasrinai.vayad;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -18,5 +19,16 @@ public class InvoicePdfTest {
         assertThrows(IllegalArgumentException.class, () -> InvoicePdf.decode(null));
         assertThrows(IllegalArgumentException.class, () -> InvoicePdf.decode("?bad?"));
         assertThrows(IllegalArgumentException.class, () -> InvoicePdf.decode("1".repeat(16 * 1024 * 1024 + 1)));
+    }
+
+    @Test
+    public void theSuggestedNameIsAPlainPdfName() {
+        for (String name : new String[] {"EST-7-Dirk.pdf", "INV-0104-Café-Müller.pdf", "請求書-7.pdf"}) {
+            assertEquals(name, InvoicePdf.fileName(name));
+        }
+        for (String unsafe : new String[] {null, "", ".pdf", ".hidden.pdf", "../up.pdf", "a/b.pdf", "a\\b.pdf", "a:b.pdf",
+                "line\nbreak.pdf", "\u202egnp.pdf", "invoice.pdf.exe", "invoice", "x".repeat(117) + ".pdf"}) {
+            assertEquals("invoice.pdf", InvoicePdf.fileName(unsafe));
+        }
     }
 }

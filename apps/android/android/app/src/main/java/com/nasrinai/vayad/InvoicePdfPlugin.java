@@ -42,7 +42,7 @@ public final class InvoicePdfPlugin extends Plugin {
         Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType(json ? "application/json" : "application/pdf")
-            .putExtra(Intent.EXTRA_TITLE, json ? filename : "vayad-draft.pdf");
+            .putExtra(Intent.EXTRA_TITLE, json ? filename : InvoicePdf.fileName(call.getString("title")));
         try {
             startActivityForResult(call, picker, "chosen");
         } catch (RuntimeException error) {
