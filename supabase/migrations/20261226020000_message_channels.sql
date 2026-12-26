@@ -331,6 +331,21 @@ begin
   return true;
 end $$;
 
+-- Removes an account and says which one it was. While it is away nobody hears a STOP, so every client of it is asked again.
+-- Semaphore never hears one. There a stop is made on the page, and that works without the account.
+create function vayad_private.drop_message_account(p_owner uuid, p_channel text, p_keep uuid)
+returns table(id uuid, provider text, credential bytea)
+language plpgsql set search_path = '' as $$
+#variable_conflict use_column
+begin
+  update vayad_private.message_agreements g set state = case when g.no_at is null then 'asked' else 'stopped' end, start_digest = null, start_until = null,
+      history = vayad_private.message_history(g.history, jsonb_build_object('what', 'disconnected', 'by', 'business', 'at', clock_timestamp()))
+    from vayad_private.message_accounts a where a.owner_id = p_owner and a.channel = p_channel and a.id is distinct from p_keep and a.provider <> 'semaphore'
+      and g.owner_id = a.owner_id and g.channel = a.channel and g.state in ('agreed', 'waiting');
+  return query delete from vayad_private.message_accounts a where a.owner_id = p_owner and a.channel = p_channel and a.id is distinct from p_keep
+    returning a.id, a.provider, a.credential;
+end $$;
+
 create function vayad_private.save_message_account(p_actor uuid, p_session uuid, p_aal text, p_id uuid, p_channel text, p_provider text,
   p_name text, p_address text, p_details jsonb, p_credential bytea, p_waiting boolean) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -339,7 +354,7 @@ declare
 begin
   perform vayad_private.require_draft_session(p_actor, p_session, p_aal);
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_actor::text, 670128));
-  delete from vayad_private.message_accounts a where a.owner_id = p_actor and a.channel = p_channel and a.id <> p_id;
+  perform vayad_private.drop_message_account(p_actor, p_channel, p_id);
   insert into vayad_private.message_accounts as a (id, owner_id, channel, provider, name, address, details, credential, waiting)
     values (p_id, p_actor, p_channel, p_provider, p_name, p_address, p_details, p_credential, p_waiting)
     on conflict (id) do update set provider = excluded.provider, name = excluded.name, address = excluded.address, details = excluded.details,
@@ -357,8 +372,7 @@ language plpgsql security definer set search_path = '' as $$
 #variable_conflict use_column
 begin
   perform vayad_private.require_draft_session(p_actor, p_session, p_aal);
-  return query delete from vayad_private.message_accounts a where a.owner_id = p_actor and a.channel = p_channel
-    returning a.id, a.provider, a.credential;
+  return query select d.id, d.provider, d.credential from vayad_private.drop_message_account(p_actor, p_channel, null) d;
 end $$;
 
 create function vayad_private.message_client_ways(p_client uuid) returns jsonb
@@ -825,7 +839,7 @@ begin
   for fn, name in select p.oid::regprocedure, p.proname::text from pg_catalog.pg_proc p
     where p.pronamespace = 'vayad_private'::regnamespace and p.proname in ('message_plan_client', 'message_facts', 'message_fingerprint', 'message_balance',
       'message_way', 'messages_since', 'message_approved', 'message_next', 'message_client_said_no', 'client_said_no', 'message_history', 'stop_message_client', 'start_message_agreement', 'message_yes', 'message_account_view', 'list_message_accounts',
-      'begin_message_check', 'save_message_account', 'forget_message_account', 'message_client_ways', 'read_message_client', 'ask_message_client',
+      'begin_message_check', 'drop_message_account', 'save_message_account', 'forget_message_account', 'message_client_ways', 'read_message_client', 'ask_message_client',
       'read_message_sending', 'approve_message_sending', 'stop_message_sending', 'list_message_sending', 'close_message_plan', 'settle_message_send', 'take_message',
       'decide_message', 'release_message', 'finish_message', 'read_message_agreement', 'agree_messages', 'stop_messages', 'read_message_account',
       'hear_message', 'clean_expired_records', 'clean_older_records') loop

@@ -75,7 +75,7 @@ def test_a_telegram_bot_is_checked_sealed_and_shown_without_its_token(db: Databa
     assert setup is not None and (way, provider, waiting) == ("telegram", "telegram", False)
     assert unseal(setup.keys, Binding(owner(db), new, "telegram"), sealed) == BOT and BOT.token.encode() not in sealed
     hook = json.loads(fake.calls[-1].body or b"")
-    assert hook["url"] == f"https://vayad.example/api/v1/message-apps/in/{new}" and hook["secret_token"] == setup.secret(new) and hook["drop_pending_updates"]
+    assert hook["url"] == f"https://vayad.example/api/v1/message-apps/in/{new}" and hook["secret_token"] == setup.secret(new) and hook["drop_pending_updates"] is False
     assert BOT.token not in reply.text + caplog.text and tables.called("begin_message_check") == [()]
 
 
@@ -114,6 +114,7 @@ def test_another_bot_replaces_the_first_and_the_same_one_keeps_its_place(db: Dat
     assert connect(db).status_code == 200
     assert str(tables.called("save_message_account")[1][0]) != ACCOUNT_IDS["telegram"]
     assert fake.calls[-1].url.endswith(old.token + "/deleteWebhook")
+    assert json.loads(fake.calls[-1].body or b"") == {"drop_pending_updates": False}  # a STOP that waits there is read when the bot comes back
 
 
 def test_whatsapp_and_line_wait_until_an_answer_arrived(db: Database, tables: Answers, monkeypatch: pytest.MonkeyPatch) -> None:

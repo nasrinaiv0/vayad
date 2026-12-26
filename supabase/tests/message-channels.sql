@@ -75,7 +75,7 @@ declare
     'read_message_account', 'hear_message'];
   inner_ones constant text[] := array['message_facts', 'message_fingerprint', 'message_way', 'message_next', 'stop_message_client', 'settle_message_send', 'messages_since',
     'message_client_ways', 'clean_expired_records', 'clean_older_records', 'message_balance', 'message_plan_client', 'message_approved', 'close_message_plan', 'client_said_no',
-    'message_client_said_no', 'message_history', 'start_message_agreement', 'message_yes'];
+    'message_client_said_no', 'message_history', 'start_message_agreement', 'message_yes', 'drop_message_account'];
   one regprocedure;
   item text;
   who text;
@@ -418,6 +418,50 @@ begin
         and not (select opted_out from public.workspace_clients where id = pg_temp.thing(1)), 'The new yes was not recorded at ' || provider);
       perform pg_temp.must(pg_temp.turn(services) is null, 'An approval from before the stop still counted at ' || provider);
       perform pg_temp.must(pg_temp.approve(1, 57, 1) = 'on' and pg_temp.turn(services) is not null, 'Nothing goes out after a new yes and a new approval at ' || provider);
+      raise exception using errcode = 'P0999';
+    exception when sqlstate 'P0999' then null; end;
+  end loop;
+end $$;
+
+-- While an account is away nobody hears a STOP, so a yes from before is asked again when it comes back.
+do $$
+declare
+  one constant uuid := pg_temp.person(1);
+  noon constant text := pg_temp.zone(12);
+  what text;
+begin
+  foreach what in array array['disconnected', 'replaced', 'connected again without a gap'] loop
+    begin
+      perform pg_temp.quiet();
+      delete from vayad_private.message_agreements;
+      update public.workspace_clients set opted_out = false where id = pg_temp.thing(1);
+      perform pg_temp.ask(1, 1, 'telegram', 49);
+      perform pg_temp.ask(1, 1, 'sms', 39);
+      perform vayad_private.agree_messages(pg_temp.code('page 39'), noon, 'v1', null, '{semaphore}');
+      perform vayad_private.agree_messages(pg_temp.code('page 49'), noon, 'v1', pg_temp.code('start 49'), '{telegram}');
+      perform vayad_private.hear_message(pg_temp.thing(15), pg_temp.code('h1'), 'start', '777', pg_temp.code('start 49'), null);
+      perform pg_temp.save(1, 31, '80.00');
+      perform pg_temp.plan(1, 58, 31, 'telegram', 0);
+      perform pg_temp.must(pg_temp.approve(1, 58, 1) = 'on', 'Not approved before it was ' || what);
+      case what
+        when 'disconnected' then
+          perform vayad_private.forget_message_account(one, one, 'aal1', 'telegram');
+          perform pg_temp.must(vayad_private.hear_message(pg_temp.thing(15), pg_temp.code('h2'), 'stop', '777', null, null)->>'answer' = 'missing', 'An account that is gone heard something');
+        when 'replaced' then perform pg_temp.connect(1, 18, 'telegram', 'telegram', '@luna_fourth_bot');
+        else null;
+      end case;
+      perform pg_temp.connect(1, case what when 'connected again without a gap' then 15 else 19 end, 'telegram', 'telegram', '@luna_third_bot');
+      perform pg_temp.must((select state from vayad_private.message_agreements where id = pg_temp.thing(49)) = case what when 'connected again without a gap' then 'agreed' else 'asked' end
+        and (pg_temp.turn() is null) = (what <> 'connected again without a gap'), 'A yes from before the gap counted after it was ' || what);
+      perform pg_temp.must((select state = 'agreed' from vayad_private.message_agreements where id = pg_temp.thing(39)), 'Another way lost its yes');
+      if what = 'disconnected' then
+        -- Telegram keeps what was written meanwhile and passes it on now.
+        perform vayad_private.hear_message(pg_temp.thing(19), pg_temp.code('h2'), 'stop', '777', null, null);
+        perform pg_temp.must((select bool_and(state = 'stopped' and by_reply) from vayad_private.message_agreements), 'A STOP from the gap was lost');
+      end if;
+      perform vayad_private.forget_message_account(one, one, 'aal1', 'sms');
+      perform pg_temp.connect(1, 13, 'sms', 'semaphore', 'LUNA');
+      perform pg_temp.must(what = 'disconnected' or (select state = 'agreed' from vayad_private.message_agreements where id = pg_temp.thing(39)), 'A way that hears nothing lost its yes');
       raise exception using errcode = 'P0999';
     exception when sqlstate 'P0999' then null; end;
   end loop;

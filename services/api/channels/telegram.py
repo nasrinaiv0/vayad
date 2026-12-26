@@ -43,16 +43,16 @@ def check(wire: Wire, access: TelegramAccess, ours: str) -> Account:
 
 
 def listen(wire: Wire, access: TelegramAccess, replies: str, secret: str) -> None:
-    """Asks Telegram to pass on what clients write to the bot, so that Start and STOP arrive."""
+    """Asks Telegram to pass on what clients write to the bot, so that Start and STOP arrive, also a STOP from before."""
     reply = ask(wire, _call(access, "setWebhook", {
         "url": replies, "secret_token": secret, "allowed_updates": ["message", "my_chat_member"], "max_connections": 5,
-        "drop_pending_updates": True}), "Telegram")
+        "drop_pending_updates": False}), "Telegram")
     if reply.status != 200 or field_of(reply.json(), "ok") is not True:
         raise Refused("Telegram didn’t connect this bot. Try again in a minute.")
 
 
 def leave(wire: Wire, access: TelegramAccess) -> None:
-    deliver(wire, _call(access, "deleteWebhook", {"drop_pending_updates": True}))
+    deliver(wire, _call(access, "deleteWebhook", {"drop_pending_updates": False}))
 
 
 def send(wire: Wire, access: TelegramAccess, to: str, text: str) -> Sent:

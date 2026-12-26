@@ -57,7 +57,8 @@ export function AppSheet({owner, account, onClose, onAgain, onChecked, onDisconn
       {state === 'reconnect' && <p className="connect-cost">{t('{app} no longer accepts this access. Your reminders wait, and you can send them yourself.', {app})}</p>}
       {next && <><p className="connect-cost">{next}</p><CopyLine label={t('Address')} value={account.replies_url ?? ''}/></>}
       {next && account.verify_code && <CopyLine label={t('Code')} value={account.verify_code}/>}
-      <p className="fine-print">{t('Disconnecting deletes the stored access at once. Your planned reminders stay, and you send them yourself.')}</p>
+      <p className="fine-print">{t('Disconnecting deletes the stored access at once. Your planned reminders stay, and you send them yourself.')}
+        {provider !== 'semaphore' && <> {t('If you connect it again, your clients have to say yes again.')}</>}</p>
     </div>
   </Dialog>;
 }
