@@ -94,6 +94,7 @@ import XCTest
         try await picture("automation", after: 3, page)
         try await picture("automation-dark", dark: true, after: 8, page)
         try await picture("automation-large", page.dynamicTypeSize(.accessibility2))
+        try await picture("automation-small", on: .narrow, after: 8, page)
 
         func sheet(_ sheet: PlanSheet) -> some View { work.sheet(PlanSheetView(sheet: sheet, studio: studio, desk: desk)) }
         try await picture("plan-clients", sheet(.clients))

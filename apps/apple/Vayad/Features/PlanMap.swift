@@ -9,7 +9,7 @@ struct PlanMap: View {
     let open: (PlanSheet) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .caption) private var narrowest: CGFloat = 72
+    @ScaledMetric(relativeTo: .caption) private var narrowest: CGFloat = 78
     @State private var room: CGFloat = 0
     @State private var size = CGSize.zero
     @State private var zoom: CGFloat = 1
@@ -30,7 +30,7 @@ struct PlanMap: View {
         VStack(spacing: 10) {
             ScrollView(.horizontal) {
                 map(shape, light, people)
-                    .frame(width: width(shape))
+                    .frame(width: width(shape, people))
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
                     .scaleEffect(zoom, anchor: .topLeading)
@@ -40,13 +40,13 @@ struct PlanMap: View {
             .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .simultaneousGesture(pinch)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
-            if width(shape) > room + 1 || zoom != 1 { zoomButtons(shape) }
+            if width(shape, people) > room + 1 || zoom != 1 { zoomButtons(width(shape, people)) }
         }
         .task(id: Trip(run: light, replay: replay)) { await travel(light) }
     }
 
-    private func width(_ shape: PlanShape) -> CGFloat {
-        let columns = CGFloat(shape.columns)
+    private func width(_ shape: PlanShape, _ people: Int) -> CGFloat {
+        let columns = CGFloat(max(shape.columns, people))
         return max(columns * narrowest + 2 * Self.sides, min(room, columns * 158))
     }
 
@@ -84,8 +84,8 @@ struct PlanMap: View {
 
     private func clamp(_ value: CGFloat) -> CGFloat { min(1.6, max(0.4, value)) }
 
-    private func zoomButtons(_ shape: PlanShape) -> some View {
-        let fit: CGFloat = width(shape) <= room ? 1 : max(0.4, (room / width(shape) * 100).rounded(.down) / 100)
+    private func zoomButtons(_ whole: CGFloat) -> some View {
+        let fit: CGFloat = whole <= room ? 1 : max(0.4, (room / whole * 100).rounded(.down) / 100)
         return HStack(spacing: 0) {
             IconButton("Zoom out", icon: .minus) { zoomTo(zoom - 0.2) }
             if zoom == fit && zoom != 1 { IconButton("Actual size", icon: .expand) { zoomTo(1) } }

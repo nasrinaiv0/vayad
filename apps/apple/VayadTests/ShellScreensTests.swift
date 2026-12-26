@@ -100,8 +100,8 @@ import XCTest
     }
 
     /// `isReady` says when the page has everything. A busy machine can need longer than the pause.
-    private func picture(_ name: String, title: String? = nil, dark: Bool = false, _ view: some View, isReady: @MainActor () -> Bool = { true }) async throws {
-        let window = try show(view)
+    private func picture(_ name: String, title: String? = nil, dark: Bool = false, on screen: SmallScreen? = nil, _ view: some View, isReady: @MainActor () -> Bool = { true }) async throws {
+        let window = try show(view, on: screen)
         if dark { window.overrideUserInterfaceStyle = .dark }
         defer { close(window) }
         try await Task.sleep(for: .seconds(1.5))
@@ -166,6 +166,7 @@ import XCTest
         try await picture("search-found", search("river"))
         try await picture("search-found-dark", dark: true, search("river"))
         try await picture("search-none", search("zebra"))
+        try await picture("search-side", on: .landscape, search("river"))
         try await picture("search-large", search("river").environment(\.dynamicTypeSize, .accessibility2))
     }
 
@@ -182,6 +183,7 @@ import XCTest
         await draft.follow(premium: true, service: paid.service)
         func chat() -> some View { ChatSheet { _ in }.environment(paid).environment(draft) }
         try await picture("chat-start", chat())
+        try await picture("chat-start-side", on: .landscape, chat())
 
         chats.send("What should a small website cost?", with: draft.chatReach)
         XCTAssertTrue(chats.asksAboutAI(draft.chatReach), "Nothing is sent before the person allows it")
@@ -205,6 +207,7 @@ import XCTest
         try await settled(chats)
         try await picture("chat-designs", chat())
         try await picture("chat-designs-dark", dark: true, chat())
+        try await picture("chat-designs-huge", on: .narrow, chat().environment(\.dynamicTypeSize, .accessibility5))
         try await picture("chat-history", NavigationStack { ChatList(chats: chats, ask: { _ in }) {} })
     }
 

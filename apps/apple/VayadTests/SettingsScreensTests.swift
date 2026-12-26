@@ -88,6 +88,7 @@ import XCTest
         let paid = try await account(paid: true)
         defer { paid.logout() }
         try await picture("appearance", shown(AppearanceSettings(), paid))
+        try await picture("appearance-small", on: .narrow, shown(AppearanceSettings(), paid).dynamicTypeSize(.xxxLarge))
         try await picture("appearance-dark", dark: true, shown(AppearanceSettings(), paid))
         try await picture("defaults", shown(InvoiceDefaultsSettings(), paid))
         try await picture("automation", shown(AutomationSettings(), paid))

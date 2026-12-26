@@ -21,6 +21,7 @@ struct CustomiseDesign: View {
     @State private var isDone = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.verticalSizeClass) private var height
 
     /// `start` is what an earlier visit left unsaved.
     init(base: TemplateSpec, start: TemplateSpec?, content: PaperContent, background: String, logoColours: [String], part: Part = .colours,
@@ -46,7 +47,7 @@ struct CustomiseDesign: View {
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
                 .sheetClose { dismiss() }
-                .safeAreaInset(edge: .bottom, spacing: 0) { foot }
+                .formFoot { foot }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         }
         .interactiveDismissDisabled(isSaving)
@@ -58,12 +59,13 @@ struct CustomiseDesign: View {
     }
 
     @ViewBuilder private var layout: some View {
-        if width >= 700 {
+        // A phone on its side has no height for a page above the controls.
+        if width >= 700 || height == .compact {
             HStack(alignment: .top, spacing: 24) {
-                page.frame(maxWidth: 340)
+                page.frame(maxWidth: height == .compact ? 220 : 340)
                 ScrollView { controls }
             }
-            .padding(24)
+            .padding(height == .compact ? 12 : 24)
         } else if textSize.isAccessibilitySize {
             ScrollView {
                 VStack(spacing: 20) {
@@ -125,21 +127,15 @@ struct CustomiseDesign: View {
         }
     }
 
-    private var foot: some View {
-        VStack(spacing: 8) {
-            if !problem.isEmpty { Text(verbatim: problem).vayadFont(.footnote).foregroundStyle(Look.late).multilineTextAlignment(.center) }
-            HStack(spacing: 8) {
-                if isChanged {
-                    Button { design = base } label: { Text("Start again").frame(maxWidth: .infinity) }.buttonStyle(.vayadQuiet)
-                }
-                Button { Task { await keep() } } label: { Text(isSaving ? "Saving…" : "Save").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary)
+    @ViewBuilder private var foot: some View {
+        if !problem.isEmpty { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
+        HStack(spacing: 8) {
+            if isChanged {
+                Button { design = base } label: { Text("Start again").frame(maxWidth: .infinity) }.buttonStyle(.vayadQuiet)
             }
-            .disabled(isSaving)
+            Button { Task { await keep() } } label: { Text(isSaving ? "Saving…" : "Save").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary)
         }
-        .frame(maxWidth: 560)
-        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 12)
-        .frame(maxWidth: .infinity)
-        .background(Look.surface)
+        .disabled(isSaving)
     }
 
     private func keep() async {

@@ -231,6 +231,7 @@ import XCTest
         }
         try await picture("customise", customise(.colours))
         try await picture("customise-text", customise(.text))
+        try await picture("customise-side", on: .landscape, customise(.colours))
 
         let free = try await account(paid: false)
         let own = try XCTUnwrap(free.draft)
